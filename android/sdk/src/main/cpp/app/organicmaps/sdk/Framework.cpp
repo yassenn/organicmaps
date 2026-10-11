@@ -3,6 +3,7 @@
 #include "app/organicmaps/sdk/FrameworkJni.hpp"
 #include "app/organicmaps/sdk/bookmarks/data/MapObject.hpp"
 #include "app/organicmaps/sdk/core/jni_helper.hpp"
+#include "app/organicmaps/sdk/hazards/HazardMarksJni.hpp"
 #include "app/organicmaps/sdk/opengl/androidoglcontextfactory.hpp"
 #include "app/organicmaps/sdk/platform/AndroidPlatform.hpp"
 #include "app/organicmaps/sdk/routing/RoutingJni.hpp"
@@ -11,6 +12,7 @@
 #include "app/organicmaps/sdk/vulkan/android_vulkan_context_factory.hpp"
 
 #include "map/bookmark_helpers.hpp"
+#include "map/hazard_mark.hpp"
 #include "map/framework.hpp"
 #include "map/place_page_info.hpp"
 #include "map/routing_mark.hpp"
@@ -1456,6 +1458,17 @@ JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeAddRoutePoint(JNIEnv
 
   bool const optimize = allowOptimization && routing::RoutingOptions::LoadRouteOptimizationFromSettings();
   return frm()->GetRoutingManager().AddRoutePoint(std::move(data), optimize);
+}
+
+JNIEXPORT jint Java_app_organicmaps_sdk_Framework_nativeGetHazardTypeOrdinal(JNIEnv * env, jclass, jstring typeName)
+{
+  return hazard_marks_jni::GetHazardTypeOrdinal(env, typeName);
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetHazardMarks(JNIEnv * env, jclass, jobjectArray hazardIds,
+                                                                       jdoubleArray latlons, jintArray typeOrdinals)
+{
+  hazard_marks_jni::SetHazardMarks(env, hazardIds, latlons, typeOrdinals);
 }
 
 JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeContinueRouteToPoint(JNIEnv * env, jclass, jstring title,

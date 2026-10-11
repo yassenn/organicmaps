@@ -278,6 +278,15 @@ public class Framework
                                                    boolean isMyPosition, double lat, double lon,
                                                    boolean allowOptimization);
 
+  /// Scar Hazard Maps hazard layer (app.scarpirates.hazards).
+  /// Ordinal of the wire type name ("fixed_camera", "police", ...); unknown -> hazard.
+  public static native int nativeGetHazardTypeOrdinal(@NonNull String typeName);
+
+  /// Replaces the whole HAZARD mark layer: parallel arrays hazardIds[n],
+  /// latlons[2n] (lat, lon pairs), typeOrdinals[n]. Call from the main thread.
+  public static native void nativeSetHazardMarks(@NonNull String[] hazardIds, @NonNull double[] latlons,
+                                                 @NonNull int[] typeOrdinals);
+
   public static native void nativeReplaceRoutePoint(String title, String subtitle, @NonNull RouteMarkType markType,
                                                     int intermediateIndex, boolean isMyPosition, double lat,
                                                     double lon);

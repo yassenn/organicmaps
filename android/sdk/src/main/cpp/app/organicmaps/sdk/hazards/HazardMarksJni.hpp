@@ -1,0 +1,19 @@
+#pragma once
+
+#include "map/hazard_mark.hpp"
+
+#include <jni.h>
+#include <vector>
+
+// JNI entry points for the hazard map layer (Scar Hazard Maps). Implemented in
+// hazard_marks_jni.cpp; declared on the Java side in Framework.java.
+namespace hazard_marks_jni
+{
+/// Returns the ordinal of `HazardMark.Type` matching a wire type name.
+jint GetHazardTypeOrdinal(JNIEnv * env, jstring typeName);
+
+/// Replaces the whole HAZARD mark layer with the given hazards.
+/// `hazardIds`/`latlons`/`typeOrdinals` are parallel arrays of equal length.
+void SetHazardMarks(JNIEnv * env, jobjectArray hazardIds, jdoubleArray latlons,
+                    jintArray typeOrdinals);
+}  // namespace hazard_marks_jni
