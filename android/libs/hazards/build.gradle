@@ -13,5 +13,8 @@ dependencies {
   implementation libs.gson
   implementation libs.okhttp
 
+  // App-layer wiring: the map-mark JNI bridge lives in :sdk (Framework.java).
+  api project(':sdk')
+
   testImplementation libs.junit
 }

@@ -17,9 +17,11 @@ object HazardTimes {
   private const val FORMAT = "yyyy-MM-dd'T'HH:mm:ss'Z'"
 
   /** True when `expiresAt <= nowUtc` in the API format. */
+  @JvmStatic
   fun isExpired(expiresAt: String, nowUtc: String): Boolean = expiresAt <= nowUtc
 
   /** Current device time in the API format. */
+  @JvmStatic
   fun nowUtc(millis: Long = System.currentTimeMillis()): String = format(millis)
 
   private fun format(millis: Long): String =
@@ -28,6 +30,7 @@ object HazardTimes {
     }.format(millis)
 
   /** Epoch millis, or null when the string does not match the API format. */
+  @JvmStatic
   fun parseOrNull(utc: String): Long? = try {
     SimpleDateFormat(FORMAT, Locale.US).apply {
       timeZone = TimeZone.getTimeZone("UTC")
