@@ -2,6 +2,7 @@
 #include "base/assert.hpp"
 #include "map/benchmark_tools.hpp"
 #include "map/gps_tracker.hpp"
+#include "map/hazard_mark.hpp"
 #include "map/place_page_info.hpp"
 #include "map/raster_tile_provider.hpp"
 #include "map/relation_track.hpp"
@@ -684,6 +685,11 @@ bool Framework::FillUserMarkInfo(UserMark const * mark, place_page::Info & outIn
     FillSpeedCameraMarkInfo(*static_cast<SpeedCameraMark const *>(mark), outInfo);
     break;
   }
+  case UserMark::Type::HAZARD:
+  {
+    FillHazardMarkInfo(*static_cast<HazardMark const *>(mark), outInfo);
+    break;
+  }
   default: CHECK(false, ("Unexpected user mark type", mark->GetMarkType()));
   }
 
@@ -925,6 +931,17 @@ void Framework::FillSpeedCameraMarkInfo(SpeedCameraMark const & speedCameraMark,
     title = title + " " + platform::GetLocalizedSpeedUnits(measurement_utils::GetMeasurementUnits());
 
   info.SetCustomNames(title, platform::GetLocalizedTypeName("highway-speed_camera"));
+}
+
+void Framework::FillHazardMarkInfo(HazardMark const & hazardMark, place_page::Info & info) const
+{
+  info.SetCanEditOrAdd(false);
+  info.SetMercator(hazardMark.GetPivot());
+
+  // GetLocalizedString resolves through the Android shell's Utils.getStringValueByKey,
+  // so the app supplies the localized hazard title; the client id stays in the
+  // subtitle for debugging and future report actions.
+  info.SetCustomNames(platform::GetLocalizedString("hazard"), hazardMark.GetHazardId());
 }
 
 void Framework::FillTransitMarkInfo(TransitMark const & transitMark, place_page::Info & info) const

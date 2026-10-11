@@ -54,6 +54,8 @@ set(SRC
   routing_manager.hpp
   routing_mark.cpp
   routing_mark.hpp
+  hazard_mark.cpp
+  hazard_mark.hpp
   search_api.cpp
   search_api.hpp
   search_mark.cpp
