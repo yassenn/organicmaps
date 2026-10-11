@@ -1,0 +1,239 @@
+package app.scarpirates.hazards
+
+import android.content.Context
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+
+/** Read side of the on-device hazard store. A JVM fake can implement this for tests. */
+interface HazardStoreReader {
+  /** Active hazards inside the given bbox (degrees), nearest first to the bbox center. */
+  fun activeHazardsInBox(
+    nowUtc: String,
+    minLat: Double,
+    minLon: Double,
+    maxLat: Double,
+    maxLon: Double,
+  ): List<Hazard>
+
+  fun activeHazardById(id: String, nowUtc: String): Hazard?
+
+  /** True when an active (non-expired) hazard with this id exists. */
+  fun hasActiveHazard(id: String, nowUtc: String): Boolean
+
+  /** All queued (not yet uploaded) reports, oldest first. */
+  fun pendingReports(): List<QueuedReport>
+}
+
+/** Columns of the SELECTs below, in mapper order. */
+private const val HAZARD_COLUMNS =
+  "id, type, lat, lon, heading, created_at, expires_at, confirms, dismisses, osm_id, road, payload"
+
+private const val SQL_UPSERT =
+  """
+  INSERT INTO hazards (id, type, lat, lon, heading, created_at, expires_at, confirms, dismisses, osm_id, road, payload)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT(id) DO UPDATE SET
+    type = excluded.type, lat = excluded.lat, lon = excluded.lon, heading = excluded.heading,
+    created_at = excluded.created_at, expires_at = excluded.expires_at, confirms = excluded.confirms,
+    dismisses = excluded.dismisses, osm_id = excluded.osm_id, road = excluded.road, payload = excluded.payload
+  """
+
+private const val SQL_QUEUE =
+  "INSERT INTO reports (client_id, uploaded, payload) VALUES (?, 0, ?) " +
+    "ON CONFLICT(client_id) DO NOTHING"
+
+/**
+ * On-device store — the only runtime source of truth for hazards (offline-first).
+ * Seeded from the bundled snapshot, refreshed by LAN sync, read by the map layer,
+ * the alert engine and the car screen.
+ *
+ * Plain `SQLiteOpenHelper` (the fork has no Room dependency); the JSON payload
+ * column keeps parsing lossless so `GET /hazards/region` deltas upsert by id
+ * without reshaping data. See the snapshot contract in hazard-service/API.md v2.
+ */
+class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore {
+  private val helper = DbHelper(context, "hazards.db")
+
+  // The adapter-aware Gson is required on BOTH sides: plain Gson would write
+  // enum names ("FIXED_CAMERA") instead of wire names ("fixed_camera").
+  private val gson = HazardGson.create()
+
+  /** The bbox center is only used for ordering, so any in-box value works. */
+  override fun activeHazardsInBox(
+    nowUtc: String,
+    minLat: Double,
+    minLon: Double,
+    maxLat: Double,
+    maxLon: Double,
+  ): List<Hazard> {
+    val centerLat = (minLat + maxLat) / 2
+    val centerLon = (minLon + maxLon) / 2
+    helper.readableDatabase.rawQuery(
+      // Column order must match [rowToHazard].
+      """
+      SELECT $HAZARD_COLUMNS
+      FROM hazards
+      WHERE (expires_at IS NULL OR expires_at > ?)
+        AND lat BETWEEN ? AND ?
+        AND lon BETWEEN ? AND ?
+      ORDER BY ((lat - ?) * (lat - ?) + (lon - ?) * (lon - ?)) ASC
+      """.trimIndent(),
+      arrayOf(
+        nowUtc,
+        minLat.toString(), maxLat.toString(),
+        minLon.toString(), maxLon.toString(),
+        centerLat.toString(), centerLat.toString(),
+        centerLon.toString(), centerLon.toString(),
+      ),
+    ).use { c -> return collectHazards(c) }
+  }
+
+  override fun activeHazardById(id: String, nowUtc: String): Hazard? {
+    helper.readableDatabase.rawQuery(
+      // Column order must match [rowToHazard].
+      """
+      SELECT $HAZARD_COLUMNS
+      FROM hazards
+      WHERE id = ? AND (expires_at IS NULL OR expires_at > ?)
+      LIMIT 1
+      """.trimIndent(),
+      arrayOf(id, nowUtc),
+    ).use { c -> return if (c.moveToFirst()) rowToHazard(c) else null }
+  }
+
+  override fun hasActiveHazard(id: String, nowUtc: String): Boolean =
+    helper.readableDatabase.rawQuery(
+      "SELECT 1 FROM hazards WHERE id = ? AND (expires_at IS NULL OR expires_at > ?) LIMIT 1",
+      arrayOf(id, nowUtc),
+    ).use { it.moveToFirst() }
+
+  override fun pendingReports(): List<QueuedReport> =
+    helper.readableDatabase
+      .rawQuery("SELECT payload FROM reports WHERE uploaded = 0 ORDER BY _id ASC", emptyArray())
+      .use { c ->
+        val reports = ArrayList<QueuedReport>(c.count)
+        while (c.moveToNext()) reports.add(gson.fromJson(c.getString(0), QueuedReport::class.java))
+        reports
+      }
+
+  /** Upserts hazards by id — the apply rule of both the snapshot loader and deltas. */
+  override fun upsert(hazards: Collection<Hazard>) {
+    if (hazards.isEmpty()) return
+    val db = helper.writableDatabase
+    db.beginTransaction()
+    try {
+      val stmt = db.compileStatement(SQL_UPSERT)
+      hazards.forEach { h ->
+        stmt.bindString(1, h.id)
+        stmt.bindString(2, h.type.wireName)
+        stmt.bindDouble(3, h.lat)
+        stmt.bindDouble(4, h.lon)
+        if (h.heading != null) stmt.bindLong(5, h.heading.toLong()) else stmt.bindNull(5)
+        stmt.bindString(6, h.createdAt)
+        if (h.expiresAt != null) stmt.bindString(7, h.expiresAt) else stmt.bindNull(7)
+        stmt.bindLong(8, h.confirms.toLong())
+        stmt.bindLong(9, h.dismisses.toLong())
+        if (h.osmId != null) stmt.bindString(10, h.osmId) else stmt.bindNull(10)
+        if (h.road != null) stmt.bindString(11, h.road) else stmt.bindNull(11)
+        stmt.bindString(12, gson.toJson(h))
+        stmt.execute()
+      }
+      db.setTransactionSuccessful()
+    } finally {
+      db.endTransaction()
+    }
+  }
+
+  /**
+   * Marks queued reports as uploaded after `POST /reports/batch`. Only ids that
+   * appear in [clientIds] are flipped (per-item statuses); a failed batch leaves
+   * the queue untouched for retry.
+   */
+  override fun markReportsUploaded(clientIds: Collection<String>) {
+    if (clientIds.isEmpty()) return
+    val db = helper.writableDatabase
+    db.beginTransaction()
+    try {
+      val stmt = db.compileStatement("UPDATE reports SET uploaded = 1 WHERE client_id = ?")
+      clientIds.forEach { clientId ->
+        stmt.bindString(1, clientId)
+        stmt.execute()
+      }
+      db.setTransactionSuccessful()
+    } finally {
+      db.endTransaction()
+    }
+  }
+
+  /** Queue one report for the next LAN sync. */
+  fun queueReport(report: QueuedReport) {
+    helper.writableDatabase.compileStatement(SQL_QUEUE).apply {
+      bindString(1, report.clientId)
+      bindString(2, gson.toJson(report))
+      execute()
+    }
+  }
+
+  /** Deletes every hazard row whose `expires_at` has passed (prune after apply). */
+  override fun pruneExpired(nowUtc: String) {
+    helper.writableDatabase.execSQL(
+      "DELETE FROM hazards WHERE expires_at IS NOT NULL AND expires_at <= ?",
+      arrayOf(nowUtc),
+    )
+  }
+
+  fun close() {
+    helper.close()
+  }
+
+  private fun collectHazards(c: Cursor): List<Hazard> {
+    val hazards = ArrayList<Hazard>(c.count)
+    while (c.moveToNext()) hazards.add(rowToHazard(c))
+    return hazards
+  }
+
+  private fun rowToHazard(c: Cursor): Hazard = gson.fromJson(c.getString(11), Hazard::class.java)
+
+  private class DbHelper(context: Context, name: String) : SQLiteOpenHelper(context, name, null, DB_VERSION) {
+    override fun onCreate(db: SQLiteDatabase) {
+      db.execSQL(
+        """
+        CREATE TABLE hazards (
+          id TEXT PRIMARY KEY NOT NULL,
+          type TEXT NOT NULL,
+          lat REAL NOT NULL,
+          lon REAL NOT NULL,
+          heading INTEGER,
+          created_at TEXT NOT NULL,
+          expires_at TEXT,
+          confirms INTEGER NOT NULL DEFAULT 0,
+          dismisses INTEGER NOT NULL DEFAULT 0,
+          osm_id TEXT,
+          road TEXT,
+          payload TEXT NOT NULL
+        )
+        """.trimIndent(),
+      )
+      db.execSQL("CREATE INDEX idx_hazards_geo ON hazards (lat, lon)")
+      db.execSQL(
+        """
+        CREATE TABLE reports (
+          _id INTEGER PRIMARY KEY AUTOINCREMENT,
+          client_id TEXT NOT NULL UNIQUE,
+          uploaded INTEGER NOT NULL DEFAULT 0,
+          payload TEXT NOT NULL
+        )
+        """.trimIndent(),
+      )
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+      // v1 is the first schema; future migrations go here.
+    }
+
+    companion object {
+      private const val DB_VERSION = 1
+    }
+  }
+}

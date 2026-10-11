@@ -1,0 +1,17 @@
+plugins {
+    id 'com.android.library'
+}
+
+apply from: "${rootProject.rootDir}/groovy/common-config.gradle"
+
+android {
+  namespace 'app.scarpirates.hazards'
+  enableKotlin = true  // see app/build.gradle
+}
+
+dependencies {
+  implementation libs.gson
+  implementation libs.okhttp
+
+  testImplementation libs.junit
+}
