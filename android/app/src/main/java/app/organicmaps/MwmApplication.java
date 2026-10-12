@@ -20,6 +20,7 @@ import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ProcessLifecycleOwner;
 import androidx.preference.PreferenceManager;
 import app.organicmaps.background.OsmUploadWork;
+import app.scarpirates.hazards.HazardAlertService;
 import app.scarpirates.hazards.HazardBootstrap;
 import app.organicmaps.downloader.DownloaderNotifier;
 import app.organicmaps.location.TrackRecordingService;
@@ -132,9 +133,11 @@ public class MwmApplication extends Application implements Application.ActivityL
 
     DownloaderNotifier.createNotificationChannel(this);
     // Hazard layer bootstrap (Scar Hazard Maps): seeds the store from the
-    // bundled snapshot on first run and keeps the LAN-sync worker in sync with
-    // settings. Idempotent; failure inside never breaks startup.
+    // bundled snapshot on first run, keeps the LAN-sync worker in sync with
+    // settings, and starts the shared proximity-alert pipeline (used by both
+    // the phone UI and the car session). Idempotent; never breaks startup.
     HazardBootstrap.onAppCreate(this);
+    HazardAlertService.start(this, getLocationHelper());
     initNavigationService();
     // Mirror navigation start/stop to a paired Wear OS device from the routing state owner, so every
     // trigger is covered (phone UI, Android Auto, notification stop). No-op unless the Google Wear
