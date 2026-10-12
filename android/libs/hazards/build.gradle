@@ -12,6 +12,7 @@ android {
 dependencies {
   implementation libs.gson
   implementation libs.okhttp
+  implementation libs.androidx.work
 
   // App-layer wiring: the map-mark JNI bridge lives in :sdk (Framework.java).
   api project(':sdk')

@@ -1,0 +1,57 @@
+package app.scarpirates.hazards
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/**
+ * User-facing hazard settings (SharedPreferences-backed, no Dagger in this fork).
+ *
+ * Keys are app-unique ("hazards_*"); defaults follow the hazard design doc:
+ * every type on, voice on, Normal distance (1.0x), LAN sync off, empty URL.
+ */
+class HazardSettings(context: Context) {
+  private val prefs: SharedPreferences =
+    context.getSharedPreferences("hazards_settings", Context.MODE_PRIVATE)
+
+  /** Per-type switches filter icons and alerts together. */
+  fun isTypeEnabled(type: HazardType): Boolean = prefs.getBoolean(type.wireName, true)
+
+  fun setTypeEnabled(type: HazardType, enabled: Boolean) {
+    prefs.edit().putBoolean(type.wireName, enabled).apply()
+  }
+
+  /** Master voice-alerts switch (independent of the route voice instructions). */
+  fun isVoiceEnabled(): Boolean = prefs.getBoolean(KEY_VOICE, true)
+
+  fun setVoiceEnabled(enabled: Boolean) {
+    prefs.edit().putBoolean(KEY_VOICE, enabled).apply()
+  }
+
+  /** Distance multiplier: Near 0.6, Normal 1.0, Far 1.5 (SCA-2 §6). */
+  fun distanceFactor(): Float = prefs.getFloat(KEY_DISTANCE_FACTOR, 1.0f)
+
+  fun setDistanceFactor(factor: Float) {
+    prefs.edit().putFloat(KEY_DISTANCE_FACTOR, factor).apply()
+  }
+
+  /** Opt-in LAN sync (plain HTTP, same Wi-Fi as the backend machine only). */
+  fun isLanSyncEnabled(): Boolean = prefs.getBoolean(KEY_LAN_ENABLED, false)
+
+  fun setLanSyncEnabled(enabled: Boolean) {
+    prefs.edit().putBoolean(KEY_LAN_ENABLED, enabled).apply()
+  }
+
+  /** Backend base URL, e.g. "http://192.168.1.23:8070". Empty = not configured. */
+  fun lanBaseUrl(): String = prefs.getString(KEY_LAN_URL, "") ?: ""
+
+  fun setLanBaseUrl(url: String) {
+    prefs.edit().putString(KEY_LAN_URL, url).apply()
+  }
+
+  private companion object {
+    const val KEY_VOICE = "hazards_voice"
+    const val KEY_DISTANCE_FACTOR = "hazards_distance_factor"
+    const val KEY_LAN_ENABLED = "hazards_lan_enabled"
+    const val KEY_LAN_URL = "hazards_lan_url"
+  }
+}

@@ -23,5 +23,6 @@ enum class HazardType(val isUserReport: Boolean) {
 }
 
 /** Wire name of this type, as used by the hazard API. */
+@get:JvmName("wireName")
 val HazardType.wireName: String
   get() = name.lowercase()

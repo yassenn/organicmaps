@@ -167,7 +167,7 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore {
   }
 
   /** Queue one report for the next LAN sync. */
-  fun queueReport(report: QueuedReport) {
+  override fun queueReport(report: QueuedReport) {
     helper.writableDatabase.compileStatement(SQL_QUEUE).apply {
       bindString(1, report.clientId)
       bindString(2, gson.toJson(report))

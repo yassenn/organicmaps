@@ -170,6 +170,10 @@ class HazardSyncTest {
       pending.removeIf { it.clientId in clientIds }
     }
 
+    override fun queueReport(report: QueuedReport) {
+      pending.add(report)
+    }
+
     fun queue(vararg reports: QueuedReport) {
       pending.addAll(reports)
     }

@@ -13,6 +13,9 @@ interface HazardSyncStore : HazardStoreWriter {
    * [clientIds] are flipped; a failed batch leaves the queue untouched.
    */
   fun markReportsUploaded(clientIds: Collection<String>)
+
+  /** Queues one report for the next LAN sync. */
+  fun queueReport(report: QueuedReport)
 }
 
 /**
