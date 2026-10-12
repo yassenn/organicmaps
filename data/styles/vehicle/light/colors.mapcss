@@ -70,23 +70,23 @@
 @water_intermittent: #C4E9EF;
 @river: #36B0BF;
 @wetland: #c9ddd6;
-@forest:  #C8DBAD;
+@forest:  #C6D1B7;
 /*
-@park: #C8DBAD;
-@natpark: #C8DBAD;
+@park: #C6D1B7;
+@natpark: #C6D1B7;
 */
 @beach: #E8E4D4;
 @barerock: #D9D2BF;
 @desert: #E8E2D2;
 
 /*forest-park*/
-@green0: #C6D9AB;
-@green1: #C6D9AB;
-@green2: #C6D9AB;
-@green3: #C6D9AB;
-@green4: #C6D9AB;
-@green5: #C6D9AB;
-@green6: #888C38;
+@green0: #C4CFB5;
+@green1: #C4CFB5;
+@green2: #C4CFB5;
+@green3: #C4CFB5;
+@green4: #C4CFB5;
+@green5: #C4CFB5;
+@green6: #77794B;
 
 @leisure: #EAE6DA;
 
@@ -152,5 +152,5 @@
 
 /* NATURAL LABELS */
 @water_label: #4499Bb;
-@park_label: #3A7921;
+@park_label: #436535;
 @halo_park_label: #FFFFFF;

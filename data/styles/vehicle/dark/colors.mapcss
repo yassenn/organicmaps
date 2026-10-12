@@ -48,14 +48,14 @@
 
 /*3.2 Vegetation*/
 
-@forest: #090F0A;
-@green0: #090F0A;
-@green1: #090F0A;
-@green2: #090F0A;
-@green3: #090F0A;
-@green4: #090F0A;
-@green5: #090F0A;
-@green6: #2F4000;
+@forest: #0A0E0B;
+@green0: #0A0E0B;
+@green1: #0A0E0B;
+@green2: #0A0E0B;
+@green3: #0A0E0B;
+@green4: #0A0E0B;
+@green5: #0A0E0B;
+@green6: #29330D;
 
 @leisure: #262222;
 

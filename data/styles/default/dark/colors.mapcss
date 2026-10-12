@@ -50,15 +50,15 @@
 
 /*3.2 Vegetation*/
 
-@forest: #363d19;
-@green0: #1f2310;
-@green1: #262a13;
-@green1b: #2a2f14;
-@green2: #2d3216;
-@green3: #313715;
-@green4: #383e19;
-@green5: #39401c;
-@green6: #47491d;
+@forest: #323620;
+@green0: #1D1F14;
+@green1: #232518;
+@green1b: #272A19;
+@green2: #292C1C;
+@green3: #2D301C;
+@green4: #333720;
+@green5: #353923;
+@green6: #3F4026;
 @flowers: #3d451c;
 
 /* 4.LANDUSE */
@@ -174,7 +174,7 @@
 /* 6.2 Natural labels */
 
 @water_label: #004A59;
-@park_label: #2B4918;
+@park_label: #2B3B21;
 @halo_park_label: #111;
 
 /* 6.3 Place labels */
