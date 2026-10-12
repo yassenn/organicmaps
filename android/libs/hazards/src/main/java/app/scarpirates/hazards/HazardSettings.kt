@@ -4,6 +4,13 @@ import android.content.Context
 import android.content.SharedPreferences
 
 /**
+ * Preference key of a hazard type switch, shared by the settings XML
+ * (prefs_hazards.xml) and this store. Beware: the wire name alone
+ * ("fixed_camera") collides with upstream OM camera settings keys.
+ */
+fun prefKey(type: HazardType): String = "hazards_" + type.wireName
+
+/**
  * User-facing hazard settings (SharedPreferences-backed, no Dagger in this fork).
  *
  * Keys are app-unique ("hazards_*"); defaults follow the hazard design doc:
@@ -14,10 +21,10 @@ class HazardSettings(context: Context) {
     context.getSharedPreferences("hazards_settings", Context.MODE_PRIVATE)
 
   /** Per-type switches filter icons and alerts together. */
-  fun isTypeEnabled(type: HazardType): Boolean = prefs.getBoolean(type.wireName, true)
+  fun isTypeEnabled(type: HazardType): Boolean = prefs.getBoolean(prefKey(type), true)
 
   fun setTypeEnabled(type: HazardType, enabled: Boolean) {
-    prefs.edit().putBoolean(type.wireName, enabled).apply()
+    prefs.edit().putBoolean(prefKey(type), enabled).apply()
   }
 
   /** Master voice-alerts switch (independent of the route voice instructions). */
@@ -50,7 +57,7 @@ class HazardSettings(context: Context) {
 
   private companion object {
     const val KEY_VOICE = "hazards_voice"
-    const val KEY_DISTANCE_FACTOR = "hazards_distance_factor"
+    const val KEY_DISTANCE_FACTOR = "hazards_distance"
     const val KEY_LAN_ENABLED = "hazards_lan_enabled"
     const val KEY_LAN_URL = "hazards_lan_url"
   }
