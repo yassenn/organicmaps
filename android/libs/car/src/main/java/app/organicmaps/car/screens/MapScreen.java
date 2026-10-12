@@ -77,6 +77,7 @@ public class MapScreen extends BaseMapScreen
     itemsBuilder.addItem(createSearchItem());
     itemsBuilder.addItem(createCategoriesItem());
     itemsBuilder.addItem(createBookmarksItem());
+    itemsBuilder.addItem(createHazardsItem());
     itemsBuilder.addItem(createSettingsItem());
 
     builder.setHeader(createHeader());
@@ -121,6 +122,24 @@ public class MapScreen extends BaseMapScreen
     builder.setTitle(getCarContext().getString(R.string.bookmarks));
     builder.setOnClickListener(this::openBookmarks);
     return builder.build();
+  }
+
+  @NonNull
+  private Item createHazardsItem()
+  {
+    final CarIcon iconHazards =
+        new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), R.drawable.ic_warning_amber)).build();
+
+    final GridItem.Builder builder = new GridItem.Builder();
+    builder.setImage(iconHazards);
+    builder.setTitle(getCarContext().getString(R.string.hazards_screen_title));
+    builder.setOnClickListener(this::openHazards);
+    return builder.build();
+  }
+
+  private void openHazards()
+  {
+    getScreenManager().push(new HazardsScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer()));
   }
 
   @NonNull

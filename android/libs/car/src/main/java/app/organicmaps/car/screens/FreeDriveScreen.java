@@ -1,25 +1,59 @@
 package app.organicmaps.car.screens;
 
-import androidx.annotation.NonNull;
 import androidx.car.app.CarContext;
+import androidx.annotation.NonNull;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.ActionStrip;
 import androidx.car.app.model.CarIcon;
 import androidx.car.app.model.Template;
+import androidx.car.app.navigation.model.MessageInfo;
 import androidx.car.app.navigation.model.NavigationTemplate;
 import androidx.core.graphics.drawable.IconCompat;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
 import app.organicmaps.car.R;
 import app.organicmaps.car.util.UiHelpers;
 import app.organicmaps.sdk.OrganicMaps;
 import app.organicmaps.sdk.car.renderer.Renderer;
 import app.organicmaps.sdk.car.screens.BaseMapScreen;
+import app.scarpirates.hazards.HazardAlert;
+import app.scarpirates.hazards.HazardAlertService;
+import app.scarpirates.hazards.HazardTypeKt;
 
-public class FreeDriveScreen extends BaseMapScreen
+/**
+ * Free-driving car screen (SCA-2 §7): the upstream NavigationTemplate with a
+ * hazards alert listener layered on top. An approaching hazard shows as the
+ * template's message row (visual) and is spoken by HazardAlertService through
+ * the shared TtsPlayer (voice), both driven by the same engine state so the
+ * phone and the car never double-alert. No custom drawing — templates only.
+ */
+public class FreeDriveScreen extends BaseMapScreen implements DefaultLifecycleObserver
 {
   public FreeDriveScreen(@NonNull CarContext carContext, @NonNull OrganicMaps organicMapsContext,
                          @NonNull Renderer surfaceRenderer)
   {
     super(carContext, organicMapsContext, surfaceRenderer);
+  }
+
+  @Override
+  public void onStart(@NonNull LifecycleOwner owner)
+  {
+    HazardAlertService.addListener(this::onHazardAlert);
+  }
+
+  @Override
+  public void onStop(@NonNull LifecycleOwner owner)
+  {
+    HazardAlertService.removeListener(this::onHazardAlert);
+  }
+
+  private void onHazardAlert(@NonNull HazardAlert alert)
+  {
+    // Hold the alert for the next template build, then refresh; speak()
+    // already happened in the service (voice toggle + TTS readiness checked
+    // there), so the car only renders the visual part.
+    CurrentHazardAlert.set(alert);
+    invalidate();
   }
 
   @NonNull
@@ -30,6 +64,16 @@ public class FreeDriveScreen extends BaseMapScreen
     builder.setMapActionStrip(
         UiHelpers.createMapActionStrip(getCarContext(), getSurfaceRenderer(), getLocationHelper()));
     builder.setActionStrip(createActionStrip());
+
+    final HazardAlert alert = CurrentHazardAlert.get();
+    if (alert != null)
+    {
+      final MessageInfo.Builder message = new MessageInfo.Builder(
+          getCarContext().getString(R.string.hazards_row_title_prefix) + " "
+              + HazardTypeKt.wireName(alert.getHazard().getType()).replace('_', ' ')
+              + ", " + (int) alert.getDistanceM() + " m");
+      builder.setNavigationInfo(message.build());
+    }
 
     return builder.build();
   }

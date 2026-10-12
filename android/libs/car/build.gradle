@@ -18,6 +18,7 @@ dependencies {
   implementation project(':libs:branding')
   implementation project(':libs:downloader')
   implementation project(':libs:googleassistant')
+  implementation project(':libs:hazards')
   implementation project(':libs:routing')
   implementation project(':libs:utils')
 

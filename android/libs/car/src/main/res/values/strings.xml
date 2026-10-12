@@ -108,4 +108,9 @@
     <string name="aa_request_permission_activity_text">Organic Maps in Android Auto needs location permissions to work effectively</string>
     <!-- Grant Permissions button. -->
     <string name="aa_grant_permissions">Grant Permissions</string>
+
+    <!-- SECTION: Hazards (Scar Hazard Maps) -->
+    <string name="hazards_screen_title">Hazards</string>
+    <string name="hazards_none_nearby">No hazards nearby</string>
+    <string name="hazards_row_title_prefix">Upcoming:</string>
 </resources>
