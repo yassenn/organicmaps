@@ -151,3 +151,31 @@ APK (with fixes): `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-261
 - APK (with fix): `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101209-fdroid-debug.apk`
   (versionCode 26101209, versionName `2026.10.12-9-FDroid-debug`).
   Commit `0ca032cfd5`.
+
+### Colour scheme "Quiet paper" (SCA-49, 2026-10-12)
+
+Implements the board-approved SCA-47 Rev B proposal (grey lightness street ramp,
+de-warmed landcover, zero-orange severity palette, new reserved UI tokens).
+
+- Style source of truth: `data/styles/{default,vehicle,outdoors}/{light,dark}/`
+  `colors.mapcss` + the `colors {}` block of `style.mapcss`. Map colour constants
+  (e.g. `TrafficG*`, and the new `ScarHazard*`) live in that block and are packed
+  into the per-family `drules_*.bin`; runtime lookup is `df::GetColorConstant(name)`.
+- **Trap:** after editing any mapcss you MUST regenerate the drawing rules or the
+  app renders the old palette (Android assets are symlinks into `data/`):
+  `bash tools/unix/generate_drules.sh` (~40 s). It also rewrites `data/colors.txt`,
+  `drules_*.bin/.txt`, `drules_design.bin`, `drules_merged.*`; commit them together
+  with the mapcss. `classificator.txt`/`patterns.txt` must stay byte-identical.
+- Hazard-mark severity ring: `libs/map/hazard_mark.*` draws a `ColoredSymbolViewParams`
+  circle behind the glyph, coloured by `ScarHazard{Critical,Warning,Caution,Info,Neutral}`.
+- UI tokens: `android/app/src/main/res/values[-night]/scar_colors_hazards.xml`
+  (severity + `scar_donation_action` + `scar_status_text`); `on_accent` in
+  `colors.xml`. `base_accent` in `libs/branding` must stay defined — `nonTransitiveRClass`
+  makes `branding.R.color.base_accent` a compile dependency of `NavigationService`.
+- Verify:
+  `cd android && ./gradlew :libs:hazards:testDebugUnitTest -Parm64 --console=plain`
+  `./gradlew :app:assembleFdroidDebug -Parm64 --console=plain` (native rebuild ~1.5 min warm).
+- APK (SCA-49): `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101214-fdroid-debug.apk`
+  (versionCode 26101214, versionName `2026.10.12-14-FDroid-debug`).
+  Commits `9a3225b33d` (styles), `0f9bd99302` (android), `7170b9b308` (map).
+
