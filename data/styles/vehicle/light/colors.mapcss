@@ -1,6 +1,6 @@
 /* BASE */
 
-@background: #E3E1D2;
+@background: #F2F5F8;
 
 /* BOUNDARIES */
 @border_country: #63635C;
@@ -10,20 +10,20 @@
 
 /* ROADS */
 
-@trunk0: #FF9140;
-@trunk1: #FF8742;
-@primary0:  #FF8726;
-@primary1: #FFAD57;
-@primary2: #FFAD57;
-@secondary0: #FFBF52;
-@residential: #FCFCFC;
-@unclassified: #FCFCFC;
-@pedestrian: #FCFCFC;
-@footway: #FCFCFC;
+@trunk0: #BAC1CB;
+@trunk1: #BAC1CB;
+@primary0:  #CCD2DB;
+@primary1: #CCD2DB;
+@primary2: #CCD2DB;
+@secondary0: #DDE1E7;
+@residential: #F4F5F7;
+@unclassified: #F4F5F7;
+@pedestrian: #F4F5F7;
+@footway: #F4F5F7;
 @cycleway: #5654FF;
 @construction: #BBBBAA;
 @track: #635730;
-@path: #A05012;
+@path: #6B7A54;
 @bridleway: #3D361E;
 
 
@@ -34,21 +34,21 @@
 
 /* tunnels */
 
-@primary_tunnel: #FCA462;
-@trunk_tunnel: #FCA462;
+@primary_tunnel: #CCD2DB;
+@trunk_tunnel: #BAC1CB;
 @primary_tunnel_casing: #808080;
 @trunk_tunnel_casing: #808080;
-@secondary_tunnel: #FFFFFF;
+@secondary_tunnel: #DDE1E7;
 @secondary_tunnel_casing:  #808080;
-@tertiary_tunnel: #FFFFFF;
+@tertiary_tunnel: #EAEDF1;
 @tertiary_tunnel_casing:  #808080;
-@unclassified_tunnel: #FFFFFF;
+@unclassified_tunnel: #F4F5F7;
 @unclassified_tunnel_casing: #808080;
 
 /* TRANSPORT */
 @railway_light: #B2B1A2;
 @railway: #8C8B80;
-@railway_tourism: #9C7D65;
+@railway_tourism: #8A8578;
 @railway_dash: #EEEEEE;
 @railway_tunnel: #808080;
 /* @aerialway: #444444; */
@@ -75,9 +75,9 @@
 @park: #C8DBAD;
 @natpark: #C8DBAD;
 */
-@beach: #FCEC7E;
+@beach: #E8E4D4;
 @barerock: #D9D2BF;
-@desert: #EEE5B2;
+@desert: #E8E2D2;
 
 /*forest-park*/
 @green0: #C6D9AB;
@@ -88,7 +88,7 @@
 @green5: #C6D9AB;
 @green6: #888C38;
 
-@leisure: #FAEFE1;
+@leisure: #EAE6DA;
 
 /* BUILDINGS */
 @housenumber: #65655E;
@@ -100,22 +100,22 @@
 /* LANDUSE */
 
 /*
-@unversity: #F8E4BA;
+@unversity: #EAE6DC;
 @hospital: #F8D9D9;
 */
 @industrial: #E1DCE3;
 @sport: #C8DBAD;
-@parking: #F2F2CE;
-@parking_l: #FCFCC2;
+@parking: #E9EAEA;
+@parking_l: #E9EAEA;
 @military: #E53935;
 @prison: #727272;
-@farmland: #ededc3;
-@farmyard: #e8dabb;
+@farmland: #DBD6BC;
+@farmyard: #E0D8C4;
 
 /* BARRIERS */
 @fence: #888888;
 @hedge: #36831C;
-@cliff: #8C5826;
+@cliff: #8A8578;
 
 
 /* LABELS COLORS */
