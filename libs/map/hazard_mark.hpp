@@ -54,7 +54,8 @@ public:
   static df::ColorConstant SeverityColor(Type type);
 
 private:
-  static int constexpr kMinZoom = 11;
+  // SCA-54 §5: plates-only city view — hazards visible from z7.
+  static int constexpr kMinZoom = 7;
 
   Type m_hazardType = Type::FixedCamera;
   std::string m_hazardId;

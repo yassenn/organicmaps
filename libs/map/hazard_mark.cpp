@@ -6,9 +6,12 @@
 
 namespace
 {
-// One pre-built drape symbol per hazard type — all present in the generated
-// raster atlases (data/symbols/<density>/<light|dark>/symbols.png), verified for
-// light and dark styles. No atlas regeneration and no custom SVG pipeline needed.
+// One drape symbol per hazard type. The SCA-54 Rev 10 marker spec calls for the
+// six Material Symbols glyphs vendored under
+// data/styles/<style>/<theme>/symbols/scar-hazard-*.svg; those land in the
+// raster atlases after `tools/unix/generate_symbols.sh` (+ skin_generator_tool).
+// Until that atlas pass ships, these pre-built atlas names stand in so the plate
+// colour work below is independently verifiable.
 char const * const kSymbolFixedCamera = "speedcam-alert-l";
 char const * const kSymbolMobileCamera = "speedcam-m";
 char const * const kSymbolPolice = "police-m";
@@ -24,10 +27,41 @@ df::ColorConstant constexpr kScarCaution = "ScarHazardCaution";
 df::ColorConstant constexpr kScarInfo = "ScarHazardInfo";
 df::ColorConstant constexpr kScarNeutral = "ScarHazardNeutral";
 
-float constexpr kSeverityRingRadius = 12.0f;
+// SCA-54 Rev 10: dedicated identity colour for the mobile speed camera — green
+// (#2E7D32 day / #81C784 night). It is deliberately NOT a `scar_severity_*`
+// token: the mobile camera is a category (temporary, driver-reported), not a
+// severity step, and no other type maps to it.
+df::ColorConstant constexpr kScarCamera = "ScarHazardCamera";
+
+// SCA-54 §3 marker spec: 35 dp plate (17.5 dp radius, was 12 px), 1.5 dp outline.
+float constexpr kSeverityRingRadius = 17.5f;
 float constexpr kSeverityRingOutlineWidth = 1.5f;
 
-int constexpr kWorldZoomLevel = 1;
+// Zoom ladder (SCA-54 §3/§5). The plate scales up as you zoom in; the glyph is
+// shown from z11 down, so z<=10 renders as severity-coloured plates only.
+int constexpr kWorldZoomLevel = 1;    // base scale entry — covers every zoom <= 12
+int constexpr kPlateZoomMid = 13;     // z13-14
+int constexpr kPlateZoomLarge = 15;   // z15+
+int constexpr kGlyphMinZoom = 11;     // first zoom at which the glyph appears
+float constexpr kPlateScaleBase = 1.00f;
+float constexpr kPlateScaleMid = 1.10f;
+float constexpr kPlateScaleLarge = 1.20f;
+
+df::ColoredSymbolViewParams MakePlateParams(float scale)
+{
+  auto const vs = static_cast<float>(df::VisualParams::Instance().GetVisualScale());
+  float const radius = kSeverityRingRadius * scale;
+
+  df::ColoredSymbolViewParams params;
+  params.m_anchor = dp::Center;
+  params.m_shape = df::ColoredSymbolViewParams::Shape::Circle;
+  params.m_radiusInPixels = radius * vs;
+  params.m_sizeInPixels = m2::PointF(radius * 2.0f, radius * 2.0f) * vs;
+  params.m_outlineColor = dp::Color::White();
+  params.m_outlineWidth = kSeverityRingOutlineWidth * vs;
+  params.m_depthTestEnabled = false;
+  return params;
+}
 }  // namespace
 
 HazardMark::HazardMark(m2::PointD const & ptOrg) : UserMark(ptOrg, UserMark::Type::HAZARD) {}
@@ -48,8 +82,9 @@ void HazardMark::SetHazardType(Type type)
 
 drape_ptr<df::UserPointMark::SymbolNameZoomInfo> HazardMark::GetSymbolNames() const
 {
+  // Plates only below z11; the type glyph joins the plate from z11 up (§5).
   auto info = make_unique_dp<df::UserPointMark::SymbolNameZoomInfo>();
-  info->emplace(kWorldZoomLevel, SymbolName(m_hazardType));
+  info->emplace(kGlyphMinZoom, SymbolName(m_hazardType));
   return info;
 }
 
@@ -72,14 +107,15 @@ char const * HazardMark::SymbolName(Type type)
 // static
 df::ColorConstant HazardMark::SeverityColor(Type type)
 {
-  // §3.6 mapping: accident -> Critical; police & mobile camera -> Warning;
-  // fixed camera -> Caution; traffic jam -> Info; barrier/other -> Neutral.
+  // §3.6 mapping: accident -> Critical; police -> Warning; fixed camera ->
+  // Caution; mobile camera -> dedicated ScarHazardCamera (Rev 10, green);
+  // traffic jam -> Info; hazard/other -> Neutral.
   switch (type)
   {
   case Type::Accident: return kScarCritical;
-  case Type::MobileCamera:
   case Type::Police: return kScarWarning;
   case Type::FixedCamera: return kScarCaution;
+  case Type::MobileCamera: return kScarCamera;
   case Type::TrafficJam: return kScarInfo;
   case Type::Hazard: return kScarNeutral;
   case Type::Count: UNREACHABLE();
@@ -89,19 +125,25 @@ df::ColorConstant HazardMark::SeverityColor(Type type)
 
 drape_ptr<df::UserPointMark::ColoredSymbolZoomInfo> HazardMark::GetColoredSymbols() const
 {
-  auto const vs = static_cast<float>(df::VisualParams::Instance().GetVisualScale());
+  auto const color = df::GetColorConstant(SeverityColor(m_hazardType));
 
-  df::ColoredSymbolViewParams params;
-  params.m_anchor = dp::Center;
-  params.m_shape = df::ColoredSymbolViewParams::Shape::Circle;
-  params.m_radiusInPixels = kSeverityRingRadius * vs;
-  params.m_sizeInPixels = m2::PointF(kSeverityRingRadius * 2.0f, kSeverityRingRadius * 2.0f) * vs;
-  params.m_color = df::GetColorConstant(SeverityColor(m_hazardType));
-  params.m_outlineColor = dp::Color::White();
-  params.m_outlineWidth = kSeverityRingOutlineWidth * vs;
-  params.m_depthTestEnabled = false;
+  struct ZoomScale
+  {
+    int zoom;
+    float scale;
+  };
+  ZoomScale const ladder[] = {
+      {kWorldZoomLevel, kPlateScaleBase},
+      {kPlateZoomMid, kPlateScaleMid},
+      {kPlateZoomLarge, kPlateScaleLarge},
+  };
 
   auto info = make_unique_dp<df::UserPointMark::ColoredSymbolZoomInfo>();
-  info->m_zoomInfo[kWorldZoomLevel] = params;
+  for (auto const & step : ladder)
+  {
+    auto params = MakePlateParams(step.scale);
+    params.m_color = color;
+    info->m_zoomInfo[step.zoom] = params;
+  }
   return info;
 }
