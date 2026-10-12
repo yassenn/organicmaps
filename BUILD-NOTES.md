@@ -83,3 +83,50 @@ cd android
 No device is attached to this machine, so on-device install is untested. The APK is
 debug-signed with the in-repo `android/app/debug.keystore` (upstream's checked-in
 debug key), installs as a normal sideload, and will not replace real Organic Maps.
+
+## Hazard layer (SCA-4, app.scarpirates.hazards)
+
+All hazard code lives in `android/libs/hazards/` (package `app.scarpirates.hazards`)
+plus thin touch points elsewhere; nothing upstream imports hazard code. Contract:
+`../hazard-service/API.md` v2 (Spain only for v1).
+
+- Core module `:libs:hazards`: data model (API v2 wire types), SQLite store
+  (`SQLiteOpenHelper`; the fork has no Room — a JVM fake keeps logic testable),
+  streaming gzip JSON-Lines snapshot loader, opt-in LAN sync (full sync tiles
+  Spain into ≤2° tiles per the region endpoint cap; delta via stored
+  `server_time` as `since=`; idempotent `client_id` batch upload), report
+  queue, settings, shared alert engine + service, WorkManager sync worker.
+- Map marks: `UserMark::Type::HAZARD` (session-scoped, non-persisted) in
+  `libs/map/user_mark.hpp` + `HazardMark` (`libs/map/hazard_mark.*`) using six
+  pre-built drape symbols — no atlas regeneration. JNI bridge:
+  `android/sdk/.../hazards/HazardMarksJni.cpp` (`nativeSetHazardMarks`,
+  `nativeGetHazardTypeOrdinal`).
+- Android Auto: `libs/car/.../HazardsScreen` (ListTemplate) + FreeDriveScreen
+  NavigationTemplate message row; templates only (no custom drawing).
+- Alerts: one `HazardAlertEngine` per process owned by `HazardAlertService`
+  (started in `MwmApplication`); speech via the existing `TtsPlayer`.
+
+### Hazard-layer build/verify commands
+
+```bash
+cd android
+./gradlew :libs:hazards:testDebugUnitTest -Parm64 --console=plain   # 38 JVM tests
+./gradlew :libs:car:compileDebugJavaWithJavac -Parm64 --console=plain
+./gradlew :app:assembleFdroidDebug -Parm64 --console=plain          # full APK
+```
+
+APK (2026-10-12): `app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101205-fdroid-debug.apk`
+(115 MB, arm64; debug-signed, sideload-only).
+
+### Traps found while building the hazard layer
+
+1. Kotlin `object` members called from Java need `@JvmStatic`; Kotlin extension
+   properties called from Java resolve as `HazardTypeKt.wireName(type)`.
+2. `car.app` 1.8.0-alpha02: `ItemList.Builder` method is `addItem` (not `add`);
+   spans use plain `android.text.SpannableString` (not a car-lib type).
+3. `:libs:hazards` pulls `:sdk` as `api` (JNI bridge access), so the module
+   cannot compile before the native layer; run `:sdk:externalNativeBuildDebug`
+   first on a cold tree.
+4. Unit-test time fixtures: use real epoch values (e.g. 2026-10-11T12:00Z),
+   not tiny millis — expiry is lexicographic on the UTC string.
+
