@@ -136,3 +136,18 @@ APK (2026-10-12): `app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101205-fd
 - Commit `449d6b7233` hardens every no-backend failure path; verified: 40/40 `:libs:hazards` unit tests green, `:libs:car` compiles, APK built.
 
 APK (with fixes): `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101206-fdroid-debug.apk`
+
+### Settings -> Hazards crash fix (SCA-26, 2026-10-12)
+
+- Crash: `Can't get preference by key: fixed_camera` — `HazardSettingsFragment`
+  looked up per-type switches by bare wire name while `prefs_hazards.xml` uses
+  `hazards_<wire name>` keys.
+- Contract now owned by top-level `HazardSettingsKt.prefKey(type)` (Kotlin file
+  `HazardSettings.kt`); store + XML + fragment share it.
+  Test: `HazardSettingsKeysTest` pins the keys against the XML.
+- Upstream trap reinforced: Kotlin top-level functions are `<File>Kt` from Java
+  — and the app module needs the explicit `import app.scarpirates.hazards.HazardSettingsKt;`
+  (javac does not resolve it from a same-package-less import of the class alone).
+- APK (with fix): `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101209-fdroid-debug.apk`
+  (versionCode 26101209, versionName `2026.10.12-9-FDroid-debug`).
+  Commit `0ca032cfd5`.
