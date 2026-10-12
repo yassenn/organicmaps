@@ -234,6 +234,12 @@
     <string name="pref_hazards_voice_title">Voice alerts</string>
     <string name="pref_hazards_voice_summary">Speak a warning when approaching a hazard ahead</string>
     <string name="pref_hazards_type_title">Show and warn for this type</string>
+    <string name="pref_hazards_fixed_camera">Fixed speed cameras</string>
+    <string name="pref_hazards_mobile_camera">Mobile speed cameras</string>
+    <string name="pref_hazards_police">Police</string>
+    <string name="pref_hazards_accident">Accidents</string>
+    <string name="pref_hazards_hazard">Hazards on the road</string>
+    <string name="pref_hazards_traffic_jam">Traffic jams</string>
     <string name="pref_hazards_distance_title">Alert distance</string>
     <string name="pref_hazards_lan_title">LAN sync (same Wi-Fi only)</string>
     <string name="pref_hazards_lan_summary">Refresh hazards from the local backend over plain HTTP. Off by default.</string>
