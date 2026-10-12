@@ -2,5 +2,5 @@
 <resources>
   <color name="logo">#006C35</color>
 
-  <color name="base_accent">#FF249CF2</color>
+  <color name="base_accent">#FF006C35</color>
 </resources>

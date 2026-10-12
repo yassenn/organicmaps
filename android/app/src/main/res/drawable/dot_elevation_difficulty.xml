@@ -13,7 +13,7 @@
       <size
         android:width="@dimen/elevation_profile_difficulty_dot_size"
         android:height="@dimen/elevation_profile_difficulty_dot_size" />
-      <solid android:color="@color/elevation_profile_dot_enabled" />
+      <solid android:color="@color/scar_severity_warning" />
     </shape>
   </item>
 </selector>

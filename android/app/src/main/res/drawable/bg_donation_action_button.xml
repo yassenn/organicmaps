@@ -4,7 +4,7 @@
   <item>
     <shape>
       <corners android:radius="@dimen/corner_radius_medium" />
-      <solid android:color="@color/donation_action_dark" />
+      <solid android:color="@color/scar_donation_action" />
     </shape>
   </item>
 
@@ -16,7 +16,7 @@
           android:centerY="0.1"
           android:endColor="@android:color/transparent"
           android:gradientRadius="40dp"
-          android:startColor="@color/donation_action_light"
+          android:startColor="@color/scar_donation_action"
           android:type="radial" />
     </shape>
   </item>

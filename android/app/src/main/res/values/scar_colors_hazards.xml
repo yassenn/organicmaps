@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Scar Hazard Maps reserved tokens — SCA-47 Rev B §3.4/§3.6.
+       The hazard severity scale is the only place warm saturated colour lives,
+       and even there no orange (hue 20-45) is used. -->
+  <color name="scar_severity_critical">#FFC62828</color>
+  <color name="scar_severity_warning">#FFB02A22</color>
+  <color name="scar_severity_caution">#FF77671E</color>
+  <color name="scar_severity_info">#FF1565C0</color>
+  <color name="scar_severity_neutral">#FF546E7A</color>
+  <color name="scar_donation_action">#FF0B5D2E</color>
+  <color name="scar_status_text">#FF77671E</color>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Scar Hazard Maps reserved tokens (dark) — SCA-47 Rev B §3.5/§3.6. -->
+  <color name="scar_severity_critical">#FFFF6B6B</color>
+  <color name="scar_severity_warning">#FFFFA298</color>
+  <color name="scar_severity_caution">#FFFFDD66</color>
+  <color name="scar_severity_info">#FF64B5F6</color>
+  <color name="scar_severity_neutral">#FF90A4AE</color>
+  <color name="scar_donation_action">#FF0B5D2E</color>
+  <color name="scar_status_text">#FFFFDD66</color>
+</resources>

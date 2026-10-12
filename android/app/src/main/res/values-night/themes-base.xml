@@ -41,7 +41,7 @@
     <item name="colorLogo">@color/white_primary</item>
     <item name="iconTint">@color/white_secondary</item>
     <item name="iconTintDisabled">@color/white_12</item>
-    <item name="iconTintActive">@color/yellow</item>
+    <item name="iconTintActive">@color/base_accent</item>
     <item name="iconTintLight">@color/icon_tint_light</item>
 
     <item name="secondary">@color/text_light_hint</item>

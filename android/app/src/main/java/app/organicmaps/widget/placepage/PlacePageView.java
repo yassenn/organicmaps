@@ -511,7 +511,7 @@ public class PlacePageView extends Fragment implements View.OnClickListener, Vie
       int end = text.lastIndexOf("★") + 1;
       if (start > -1)
       {
-        sb.setSpan(new ForegroundColorSpan(ContextCompat.getColor(requireContext(), R.color.base_yellow)), start, end,
+        sb.setSpan(new ForegroundColorSpan(ContextCompat.getColor(requireContext(), R.color.scar_status_text)), start, end,
                    Spanned.SPAN_INCLUSIVE_EXCLUSIVE);
       }
       mTvSubtitle.setText(sb);

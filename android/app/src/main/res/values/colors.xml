@@ -10,16 +10,15 @@
 
   <color name="cursor_edit_field">@color/text_dark</color>
 
-  <color name="base_accent">#FF249CF2</color>
-  <color name="base_accent_pressed">#FF1C85D6</color>
-  <color name="base_accent_transparent">#1E249CF2</color>
+  <color name="base_accent">#FF006C35</color>
+  <color name="base_accent_pressed">#FF055F30</color>
+  <color name="base_accent_transparent">#1E006C35</color>
 
-  <color name="base_red">#FFF54137</color>
-  <color name="dark_red">#F51E30</color>
-  <color name="base_yellow">#FFFFC30A</color>
+  <color name="base_red">#FFC62828</color>
+  <color name="dark_red">@color/base_red</color>
   <color name="base_green">#FF558B2F</color>
   <color name="light_green">#2D8953</color>
-  <color name="driving_options_bg_black">#25282B</color>
+  <color name="driving_options_bg_black">#FF1E2226</color>
 
   <color name="black_primary">#DE000000</color>   <!-- 87% black -->
   <color name="black_secondary">#8A000000</color> <!-- 54% black -->
@@ -51,7 +50,6 @@
   <color name="white_60">#99FFFFFF</color> <!-- 60% white -->
   <color name="dark_gray">#8B000000</color>
   <color name="light_gray">#F5F5F5</color>
-  <color name="extended_green">#3C8C3C</color>
 
   <color name="icon_tint">#FF757575</color>
 
@@ -59,8 +57,10 @@
 
   <color name="divider">#1E000000</color>
 
+  <color name="on_accent">#FFFFFFFF</color>
+
   <!-- Backgrounds -->
-  <color name="bg_window">#FFEEEEEE</color>
+  <color name="bg_window">#FFF2F5F8</color>
   <color name="bg_primary">#006C35</color>
   <color name="bg_cards">@android:color/white</color>
   <color name="bg_panel">@color/bg_window</color>
@@ -83,9 +83,9 @@
   <color name="button_text_disabled">#42000000</color>
 
   <color name="button_accent_normal">@color/base_accent</color>
-  <color name="button_accent_pressed">#FF1C85D6</color>
+  <color name="button_accent_pressed">#FF055F30</color>
   <color name="button_accent_disabled">@color/black_12</color>
-  <color name="button_accent_text">#FFFFFFFF</color>
+  <color name="button_accent_text">@color/on_accent</color>
   <color name="button_accent_text_disabled">#42000000</color>
 
   <color name="button_red">@color/button_red_normal</color>
@@ -113,9 +113,7 @@
   <color name="bg_editor_light_pressed">#3D000000</color>
 
   <color name="notification">@color/bg_primary</color>
-  <color name="yellow">#FFC800</color>
 
-  <color name="elevation_profile_dot_enabled">#FF9600</color>
   <color name="elevation_profile">#1E96F0</color>
 
   <color name="material_calendar_surface_dark">#929292</color>
@@ -124,8 +122,6 @@
   <color name="donation_bg_light">#537E4C</color>
   <color name="donation_bg_dark">#063100</color>
   <color name="donation_highlight">#1F000000</color>
-  <color name="donation_action_light">#FFE082</color>
-  <color name="donation_action_dark">#FFB300</color>
   <!-- Shimmer -->
   <color name="shimmer_bar">#1E000000</color>
   <color name="shimmer_highlight">#44FFFFFF</color>
