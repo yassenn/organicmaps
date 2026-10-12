@@ -130,3 +130,9 @@ APK (2026-10-12): `app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101205-fd
 4. Unit-test time fixtures: use real epoch values (e.g. 2026-10-11T12:00Z),
    not tiny millis — expiry is lexicographic on the UTC string.
 
+
+### Offline-first hardening (SCA-24, 2026-10-12)
+
+- Commit `449d6b7233` hardens every no-backend failure path; verified: 40/40 `:libs:hazards` unit tests green, `:libs:car` compiles, APK built.
+
+APK (with fixes): `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101206-fdroid-debug.apk`
