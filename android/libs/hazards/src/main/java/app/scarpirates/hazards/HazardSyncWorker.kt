@@ -26,14 +26,15 @@ class HazardSyncWorker(context: Context, params: WorkerParameters) : CoroutineWo
     if (url.isBlank()) return Result.success()
 
     val store = HazardStore(applicationContext)
-    val api = OkHttpHazardApi(url)
-    val sync = HazardSync(api, store, HazardSyncState(applicationContext))
     try {
+      val api = OkHttpHazardApi(url)
+      val sync = HazardSync(api, store, HazardSyncState(applicationContext))
       sync.deltaSync(HazardRegions.SPAIN)
       sync.flushReports()
     } catch (_: Exception) {
       // Transport problems are normal here (car away from home Wi-Fi); the
-      // queue is durable and the next run retries.
+      // queue is durable and the next run retries. Construction/parse failures
+      // are caught too — a worker must never crash the process.
     } finally {
       store.close()
     }

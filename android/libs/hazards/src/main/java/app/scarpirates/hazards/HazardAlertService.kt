@@ -82,6 +82,9 @@ object HazardAlertService {
         }
         listeners.forEach { listener -> mainHandler.post { listener.onHazardAlert(alert) } }
       }
+    } catch (_: Exception) {
+      // Runs on the main thread while driving: a locked/corrupt store must
+      // never crash the app. The next fix retries; no alert is emitted.
     } finally {
       store.close()
     }

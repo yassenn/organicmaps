@@ -37,7 +37,15 @@ public final class HazardLayerController {
     final String nowUtc = HazardTimes.nowUtc(System.currentTimeMillis());
     final double fMinLat = minLat, fMinLon = minLon, fMaxLat = maxLat, fMaxLon = maxLon;
     new Thread(() -> {
-      final List<Hazard> hazards = mStore.activeHazardsInBox(nowUtc, fMinLat, fMinLon, fMaxLat, fMaxLon);
+      final List<Hazard> hazards;
+      try {
+        hazards = mStore.activeHazardsInBox(nowUtc, fMinLat, fMinLon, fMaxLat, fMaxLon);
+      } catch (final Exception e) {
+        // A locked/corrupt store must never take the process down from this
+        // background read; the map simply renders without marks until the
+        // next refresh.
+        return;
+      }
       mMainHandler.post(() -> pushToNative(hazards));
     }).start();
   }

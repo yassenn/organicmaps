@@ -95,6 +95,34 @@ class HazardSyncTest {
   }
 
   @Test
+  fun flushReportsRetriesNextSyncAfterNetworkError() {
+    store.queue(QueuedReport("id-1", HazardType.POLICE, 40.41, -3.70, null, "2026-10-11T09:10:00Z"))
+    val api = RecordingApi(batchFailuresRemaining = 1)
+    val sync = HazardSync(api, store, state)
+
+    // First flush: backend unreachable — queue untouched, no crash, no throw.
+    assertEquals(0, sync.flushReports())
+    assertEquals(1, store.pending.size)
+    // Next sync (e.g. back on the home Wi-Fi): the same report uploads.
+    assertEquals(1, sync.flushReports())
+    assertEquals(0, store.pending.size)
+    assertEquals(2, api.batchCalls.size)
+  }
+
+  @Test
+  fun flushReportsStopsWhenServerAcknowledgesNothing() {
+    store.queue(QueuedReport("id-1", HazardType.POLICE, 40.41, -3.70, null, "2026-10-11T09:10:00Z"))
+    val api = RecordingApi(acknowledgeNone = true)
+    val sync = HazardSync(api, store, state)
+
+    // A Success that answers zero ids must not replay the same chunk forever:
+    // one attempt, then stop and keep the report queued for the next sync.
+    assertEquals(0, sync.flushReports())
+    assertEquals(1, api.batchCalls.size)
+    assertEquals(1, store.pending.size)
+  }
+
+  @Test
   fun flushReportsDropsPerItemServerErrors() {
     store.queue(
       QueuedReport("bad-1", HazardType.POLICE, 40.41, -3.70, null, "2026-10-11T09:10:00Z"),
@@ -115,11 +143,14 @@ class HazardSyncTest {
   private class RecordingApi(
     private val failTile: Int = -1,
     private val batchFails: Boolean = false,
+    private val batchFailuresRemaining: Int = 0,
+    private val acknowledgeNone: Boolean = false,
     private val errorClientIds: Set<String> = emptySet(),
   ) : HazardApi {
     val regionCalls = ArrayList<RegionCall>()
     val batchCalls = ArrayList<List<QueuedReport>>()
     private var tileIndex = 0
+    private var remainingBatchFailures = batchFailuresRemaining
 
     override fun syncRegion(
       minLat: Double,
@@ -144,6 +175,11 @@ class HazardSyncTest {
     override fun uploadReports(reports: List<QueuedReport>): BatchUploadResult {
       batchCalls.add(reports)
       if (batchFails) return BatchUploadResult.NetworkError("offline")
+      if (remainingBatchFailures > 0) {
+        remainingBatchFailures--
+        return BatchUploadResult.NetworkError("offline")
+      }
+      if (acknowledgeNone) return BatchUploadResult.Success(emptySet(), emptySet())
       val uploaded = reports.map { it.clientId }.filter { it !in errorClientIds }.toSet()
       return BatchUploadResult.Success(uploaded, errorClientIds)
     }

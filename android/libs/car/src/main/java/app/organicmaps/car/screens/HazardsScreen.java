@@ -82,6 +82,12 @@ public class HazardsScreen extends BaseMapScreen
       if (limit == 0)
         items.addItem(new Row.Builder().setTitle(getCarContext().getString(R.string.hazards_none_nearby)).build());
     }
+    catch (final Exception e)
+    {
+      // A locked/corrupt store must never crash the car session; the screen
+      // just shows "no hazards nearby" until the next template refresh.
+      items.addItem(new Row.Builder().setTitle(getCarContext().getString(R.string.hazards_none_nearby)).build());
+    }
     finally
     {
       store.close();

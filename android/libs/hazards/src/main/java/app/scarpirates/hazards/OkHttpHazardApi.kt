@@ -37,13 +37,19 @@ class OkHttpHazardApi(private val baseUrl: String) : HazardApi {
 
     val response = try {
       client.newCall(Request.Builder().url(url.toString()).build()).execute()
-    } catch (e: IOException) {
+    } catch (e: Exception) {
+      // Transport failure or a malformed user-entered base URL: both are just
+      // "backend unreachable" to the app — a typed failure, never a throw.
       return RegionSyncResult.Failure("region sync failed: ${e.message}")
     }
     response.use { resp ->
       if (!resp.isSuccessful) return RegionSyncResult.Failure("region sync HTTP ${resp.code}")
-      val body = resp.body?.string()
-        ?: return RegionSyncResult.Failure("region sync: empty body")
+      // Reading the body rides on the same connection and can fail mid-read.
+      val body = try {
+        resp.body?.string()
+      } catch (e: IOException) {
+        return RegionSyncResult.Failure("region sync: connection lost while reading (${e.message})")
+      } ?: return RegionSyncResult.Failure("region sync: empty body")
       return parseRegionResponse(body)
     }
   }
@@ -51,19 +57,29 @@ class OkHttpHazardApi(private val baseUrl: String) : HazardApi {
   override fun uploadReports(reports: List<QueuedReport>): BatchUploadResult {
     if (reports.isEmpty()) return BatchUploadResult.Success(emptySet(), emptySet())
     val json = gson.toJson(reports)
-    val request = Request.Builder()
-      .url(baseUrl.trimEnd('/') + "/reports/batch")
-      .post(json.toRequestBody("application/json; charset=utf-8".toMediaType()))
-      .build()
+    val request = try {
+      Request.Builder()
+        .url(baseUrl.trimEnd('/') + "/reports/batch")
+        .post(json.toRequestBody("application/json; charset=utf-8".toMediaType()))
+        .build()
+    } catch (e: Exception) {
+      // Malformed user-entered base URL: queued reports stay queued and the
+      // next sync retries; the app itself never sees an exception.
+      return BatchUploadResult.NetworkError("batch upload failed: ${e.message}")
+    }
     val response = try {
       client.newCall(request).execute()
-    } catch (e: IOException) {
+    } catch (e: Exception) {
       return BatchUploadResult.NetworkError("batch upload failed: ${e.message}")
     }
     response.use { resp ->
       if (!resp.isSuccessful) return BatchUploadResult.NetworkError("batch upload HTTP ${resp.code}")
-      val body = resp.body?.string()
-        ?: return BatchUploadResult.NetworkError("batch upload: empty body")
+      // Reading the body rides on the same connection and can fail mid-read.
+      val body = try {
+        resp.body?.string()
+      } catch (e: IOException) {
+        return BatchUploadResult.NetworkError("batch upload: connection lost while reading (${e.message})")
+      } ?: return BatchUploadResult.NetworkError("batch upload: empty body")
       return parseBatchResponse(body)
     }
   }

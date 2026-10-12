@@ -76,9 +76,10 @@ class HazardSync(
         is BatchUploadResult.Success -> {
           store.markReportsUploaded(result.uploadedClientIds + result.errored)
           flushed += result.uploadedClientIds.size
-          if (result.uploadedClientIds.isEmpty() && result.errored.size == chunk.size) {
-            // Defensive guard against a pathological server that always errors:
-            // the ids were marked, so the next read is empty and this cannot loop.
+          if (result.uploadedClientIds.size + result.errored.size < chunk.size) {
+            // The server answered fewer ids than we sent (empty/foreign
+            // `results`, truncated response). The queue is drained by the mark
+            // above, so the loop cannot replay the same chunk forever.
             break
           }
         }
