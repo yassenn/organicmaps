@@ -160,9 +160,16 @@
       android:persistent="false"
       android:order="4">
     </Preference>
+    <Preference
+      android:key="@string/pref_hazards_screen"
+      android:title="@string/pref_hazards_title"
+      app:singleLineTitle="false"
+      android:persistent="false"
+      android:order="5">
+    </Preference>
     <PreferenceScreen
       android:key="@string/prefs_routing"
-      android:order="5"
+      android:order="6"
       android:title="@string/driving_options_title">
       <intent
         android:targetClass="app.organicmaps.settings.DrivingOptionsActivity"

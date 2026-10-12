@@ -1,0 +1,92 @@
+package app.organicmaps.settings;
+
+import androidx.preference.EditTextPreference;
+import androidx.preference.ListPreference;
+import androidx.preference.Preference;
+import androidx.preference.SwitchPreferenceCompat;
+import androidx.preference.TwoStatePreference;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import app.organicmaps.R;
+import app.scarpirates.hazards.HazardSettings;
+import app.scarpirates.hazards.HazardSyncWorker;
+import app.scarpirates.hazards.HazardType;
+import app.scarpirates.hazards.HazardTypeKt;
+
+/**
+ * Hazards settings screen (SCA-2 §6): per-type toggles (filter icons and alerts
+ * together), master voice switch, alert distance, and the opt-in LAN sync
+ * section. Lives in the app module (needs the settings base classes) but only
+ * touches app.scarpirates.hazards types.
+ */
+public class HazardSettingsFragment extends BaseXmlSettingsFragment
+{
+  @Override
+  protected int getXmlResources()
+  {
+    return R.xml.prefs_hazards;
+  }
+
+  @Override
+  public void onStart()
+  {
+    super.onStart();
+    requireActivity().setTitle(R.string.pref_hazards_screen_title);
+  }
+
+  @Override
+  public void onResume()
+  {
+    super.onResume();
+    final HazardSettings settings = new HazardSettings(requireContext());
+
+    final TwoStatePreference voicePref = getPreference("hazards_voice");
+    voicePref.setChecked(settings.isVoiceEnabled());
+    voicePref.setOnPreferenceChangeListener((p, newValue) ->
+    {
+      settings.setVoiceEnabled((Boolean) newValue);
+      return true;
+    });
+
+    for (HazardType type : HazardType.values())
+    {
+      final HazardType t = type;
+      final TwoStatePreference typePref = getPreference(HazardTypeKt.wireName(type));
+      typePref.setChecked(settings.isTypeEnabled(type));
+      typePref.setOnPreferenceChangeListener((p, newValue) ->
+      {
+        settings.setTypeEnabled(t, (Boolean) newValue);
+        return true;
+      });
+    }
+
+    final ListPreference distancePref = getPreference("hazards_distance");
+    distancePref.setValue(Float.toString(settings.distanceFactor()));
+    distancePref.setOnPreferenceChangeListener((p, newValue) ->
+    {
+      settings.setDistanceFactor(Float.parseFloat((String) newValue));
+      return true;
+    });
+
+    final SwitchPreferenceCompat lanEnabledPref = getPreference("hazards_lan_enabled");
+    lanEnabledPref.setChecked(settings.isLanSyncEnabled());
+    lanEnabledPref.setOnPreferenceChangeListener((p, newValue) ->
+    {
+      final boolean enabled = (Boolean) newValue;
+      settings.setLanSyncEnabled(enabled);
+      if (enabled)
+        HazardSyncWorker.schedule(requireContext());
+      else
+        HazardSyncWorker.cancel(requireContext());
+      return true;
+    });
+
+    final EditTextPreference lanUrlPref = getPreference("hazards_lan_url");
+    lanUrlPref.setText(settings.lanBaseUrl());
+    lanUrlPref.setOnPreferenceChangeListener((p, newValue) ->
+    {
+      settings.setLanBaseUrl(newValue != null ? (String) newValue : "");
+      return true;
+    });
+  }
+}

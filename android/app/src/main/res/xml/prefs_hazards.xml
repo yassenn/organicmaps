@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+  <SwitchPreferenceCompat
+      android:key="hazards_voice"
+      android:title="@string/pref_hazards_voice_title"
+      android:summary="@string/pref_hazards_voice_summary"
+      android:defaultValue="true" />
+
+  <PreferenceCategory android:title="@string/pref_hazards_type_title">
+    <SwitchPreferenceCompat
+        android:key="hazards_fixed_camera"
+        android:title="Fixed speed cameras"
+        android:defaultValue="true" />
+    <SwitchPreferenceCompat
+        android:key="hazards_mobile_camera"
+        android:title="Mobile speed cameras"
+        android:defaultValue="true" />
+    <SwitchPreferenceCompat
+        android:key="hazards_police"
+        android:title="Police"
+        android:defaultValue="true" />
+    <SwitchPreferenceCompat
+        android:key="hazards_accident"
+        android:title="Accidents"
+        android:defaultValue="true" />
+    <SwitchPreferenceCompat
+        android:key="hazards_hazard"
+        android:title="Hazards on the road"
+        android:defaultValue="true" />
+    <SwitchPreferenceCompat
+        android:key="hazards_traffic_jam"
+        android:title="Traffic jams"
+        android:defaultValue="true" />
+  </PreferenceCategory>
+
+  <ListPreference
+      android:key="hazards_distance"
+      android:title="@string/pref_hazards_distance_title"
+      android:entries="@array/hazards_distance_entries"
+      android:entryValues="@array/hazards_distance_values"
+      android:defaultValue="1.0" />
+
+  <PreferenceCategory android:title="@string/pref_hazards_lan_title">
+    <SwitchPreferenceCompat
+        android:key="hazards_lan_enabled"
+        android:title="@string/pref_hazards_lan_title"
+        android:summary="@string/pref_hazards_lan_summary"
+        android:defaultValue="false" />
+    <EditTextPreference
+        android:key="hazards_lan_url"
+        android:title="@string/pref_hazards_lan_url_title"
+        android:hint="@string/pref_hazards_lan_url_hint" />
+  </PreferenceCategory>
+
+  <Preference
+      android:key="hazards_report_info"
+      android:title="@string/pref_hazards_report_title"
+      android:summary="@string/pref_hazards_report_summary"
+      android:selectable="false" />
+</androidx.preference.PreferenceScreen>

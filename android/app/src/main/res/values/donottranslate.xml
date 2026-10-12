@@ -17,6 +17,7 @@
   <string name="pref_map_appearance" translatable="false">MapStyle</string>
   <string name="pref_auto_night_in_navigation" translatable="false">AutoNightInNavigation</string>
   <string name="pref_tts_screen" translatable="false">TtsScreen</string>
+  <string name="pref_hazards_screen" translatable="false">HazardsScreen</string>
   <string name="pref_tts_enabled" translatable="false">TtsEnabled</string>
   <string name="pref_bg_tiles_screen" translatable="false">BgTilesScreen</string>
   <string name="pref_tts_street_names" translatable="false">TtsStreetNames</string>

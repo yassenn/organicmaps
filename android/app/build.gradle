@@ -219,6 +219,7 @@ dependencies {
   implementation project(':libs:downloader')
   implementation project(':libs:car')
   implementation project(':libs:googleassistant')
+  implementation project(':libs:hazards')
   implementation project(':libs:routing')
   implementation project(':libs:utils')
 

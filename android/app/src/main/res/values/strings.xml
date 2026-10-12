@@ -229,6 +229,18 @@
     <string name="pref_bg_tiles_disclaimer">Custom tile sources are provided by you. Use only services you are allowed to access. You are responsible for attribution, license terms, API keys, quotas, and usage limits.</string>
     <!-- Settings «Route» category: «Tts enabled» title -->
     <string name="pref_tts_enable_title">Voice Instructions</string>
+    <string name="pref_hazards_title">Hazards</string>
+    <string name="pref_hazards_screen_title">Hazards</string>
+    <string name="pref_hazards_voice_title">Voice alerts</string>
+    <string name="pref_hazards_voice_summary">Speak a warning when approaching a hazard ahead</string>
+    <string name="pref_hazards_type_title">Show and warn for this type</string>
+    <string name="pref_hazards_distance_title">Alert distance</string>
+    <string name="pref_hazards_lan_title">LAN sync (same Wi-Fi only)</string>
+    <string name="pref_hazards_lan_summary">Refresh hazards from the local backend over plain HTTP. Off by default.</string>
+    <string name="pref_hazards_lan_url_title">Backend address</string>
+    <string name="pref_hazards_lan_url_hint">http://192.168.1.23:8070</string>
+    <string name="pref_hazards_report_title">One-tap report</string>
+    <string name="pref_hazards_report_summary">Reports are queued offline and sent on the next LAN sync</string>
     <!-- Settings «Route» category: «Tts announce street names» title -->
     <string name="pref_tts_street_names_title">Announce Street Names</string>
     <!-- Settings «Route» category: «Tts announce street names» description -->
