@@ -2,6 +2,8 @@
 
 #include "map/user_mark.hpp"
 
+#include "drape_frontend/color_constants.hpp"
+
 #include <string>
 
 // Hazard marks are the runtime icon layer of app.scarpirates.hazards (Scar Hazard
@@ -41,7 +43,15 @@ public:
 
   drape_ptr<df::UserPointMark::SymbolNameZoomInfo> GetSymbolNames() const override;
 
+  // Severity ring: a coloured plate drawn behind the hazard glyph, coloured by the
+  // reserved severity token (§3.6). Shape/label keep the level separable without hue.
+  drape_ptr<df::UserPointMark::ColoredSymbolZoomInfo> GetColoredSymbols() const override;
+
   static char const * SymbolName(Type type);
+
+  // Reserved severity colour constant (defined in the styles' colours block) that a
+  // hazard type maps to, per the approved SCA-47 Rev B §3.6 mapping.
+  static df::ColorConstant SeverityColor(Type type);
 
 private:
   static int constexpr kMinZoom = 11;
