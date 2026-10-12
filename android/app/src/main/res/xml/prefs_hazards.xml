@@ -11,27 +11,27 @@
   <PreferenceCategory android:title="@string/pref_hazards_type_title">
     <SwitchPreferenceCompat
         android:key="hazards_fixed_camera"
-        android:title="Fixed speed cameras"
+        android:title="@string/pref_hazards_fixed_camera"
         android:defaultValue="true" />
     <SwitchPreferenceCompat
         android:key="hazards_mobile_camera"
-        android:title="Mobile speed cameras"
+        android:title="@string/pref_hazards_mobile_camera"
         android:defaultValue="true" />
     <SwitchPreferenceCompat
         android:key="hazards_police"
-        android:title="Police"
+        android:title="@string/pref_hazards_police"
         android:defaultValue="true" />
     <SwitchPreferenceCompat
         android:key="hazards_accident"
-        android:title="Accidents"
+        android:title="@string/pref_hazards_accident"
         android:defaultValue="true" />
     <SwitchPreferenceCompat
         android:key="hazards_hazard"
-        android:title="Hazards on the road"
+        android:title="@string/pref_hazards_hazard"
         android:defaultValue="true" />
     <SwitchPreferenceCompat
         android:key="hazards_traffic_jam"
-        android:title="Traffic jams"
+        android:title="@string/pref_hazards_traffic_jam"
         android:defaultValue="true" />
   </PreferenceCategory>
 

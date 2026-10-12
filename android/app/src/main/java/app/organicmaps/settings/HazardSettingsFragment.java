@@ -9,9 +9,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import app.organicmaps.R;
 import app.scarpirates.hazards.HazardSettings;
+import app.scarpirates.hazards.HazardSettingsKt;
 import app.scarpirates.hazards.HazardSyncWorker;
 import app.scarpirates.hazards.HazardType;
-import app.scarpirates.hazards.HazardTypeKt;
 
 /**
  * Hazards settings screen (SCA-2 §6): per-type toggles (filter icons and alerts
@@ -51,7 +51,9 @@ public class HazardSettingsFragment extends BaseXmlSettingsFragment
     for (HazardType type : HazardType.values())
     {
       final HazardType t = type;
-      final TwoStatePreference typePref = getPreference(HazardTypeKt.wireName(type));
+      // XML keys are "hazards_<wire name>"; the bare wire name would collide
+      // with upstream Organic Maps camera settings keys.
+      final TwoStatePreference typePref = getPreference(HazardSettingsKt.prefKey(type));
       typePref.setChecked(settings.isTypeEnabled(type));
       typePref.setOnPreferenceChangeListener((p, newValue) ->
       {
