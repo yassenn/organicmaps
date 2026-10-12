@@ -179,3 +179,31 @@ de-warmed landcover, zero-orange severity palette, new reserved UI tokens).
   (versionCode 26101214, versionName `2026.10.12-14-FDroid-debug`).
   Commits `9a3225b33d` (styles), `0f9bd99302` (android), `7170b9b308` (map).
 
+
+### SCA-54 Rev 10 marker system — wave 1 (colour + greenery), 2026-10-13
+
+- Marker plate: `HazardMark::SeverityColor(Type::MobileCamera)` now returns the
+  **dedicated `ScarHazardCamera`** colour (day `#2E7D32` / night `#81C784`)
+  instead of the shared Warning plate; the other five types keep their SCA-47
+  severity tokens. `hazard_mark.cpp` also carries the 35 dp plate (17.5 dp
+  radius), the z13/z15 scale ladder and minZoom 7 with the type glyph from z11.
+- Greenery mute (§2B): `@green0..6`/`@forest` (+`@flowers`/`@hedge`/`@park_label`)
+  desaturated — default light ×0.55, dark ×0.6, vehicle light/dark carried;
+  outdoors inherits default via `@import`.
+- Same drules trap as SCA-49: after editing mapcss run
+  `bash tools/unix/generate_drules.sh` (~40 s) or the app renders the old palette.
+  `classificator.txt`/`patterns.txt` must stay byte-identical (they do).
+- Verify: `cd android && ./gradlew :app:assembleFdroidDebug -Parm64 --console=plain`
+  → BUILD SUCCESSFUL (1m 4s, native incremental).
+- APK (SCA-54 wave 1): `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101214-fdroid-debug.apk`
+- Commits: `ba294cddc4` [styles], `fa2269dba8` [styles] Regenerated,
+  `2792e0471b` [map], `dcf49bd367` [android].
+- **Remaining (child issues of SCA-54/SCA-83):**
+  1. six Material Symbols glyph SVGs + atlas regen — needs `optipng` (not
+     installed, no passwordless sudo) and `skin_generator_tool`
+     (`tools/unix/generate_symbols.sh` builds it via CMake Release).
+  2. hazard legend bottom sheet (`hazard_legend_*` strings + rows from
+     `HazardType.entries`, mobile row on `scar_marker_camera`).
+  3. Rev 3 "quiet cockpit" screens — labelled 4-control dock, utility rail +
+     Report-hazard FAB, hazard status capsule with ⓘ, M3 menu sheet, report
+     type-chooser, `scar_dimens.xml` marker tokens.
