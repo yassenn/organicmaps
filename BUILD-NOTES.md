@@ -466,6 +466,23 @@ Verify:
 cd android && ./gradlew :libs:parking:testDebugUnitTest --console=plain
 ```
 
+### SCA-149 wave 3c-a: Home/Work saved places (2026-10-13)
+
+New thin module `android/libs/places` (`app.scarpirates.places`) — the offline half of Waze's
+`AddHomeWorkActivity` parity (plan §5): save/read/clear Home and Work destinations.
+
+- `PlaceKind` (HOME/WORK), `SavedPlace`, `SavedPlaceStore` (interface),
+  `SharedPrefsSavedPlaceStore` (local SharedPreferences only — one JSON entry per kind).
+- `SavedPlaceManager` — `set/get/has/clear` with coordinate validation over an injectable clock;
+  pure logic, JVM-unit-testable. Home and Work are stored independently.
+- The "navigate home/work" UI affordance is **not** wired yet — tracked as a follow-up child.
+
+Verify:
+
+```bash
+cd android && ./gradlew :libs:places:testDebugUnitTest --console=plain
+```
+
 ### SCA-149 wave 3b: parking save/clear UI on map home (2026-10-13)
 
 Gives the wave-3a offline store (`app.scarpirates.parking`) its UI entry point and a
