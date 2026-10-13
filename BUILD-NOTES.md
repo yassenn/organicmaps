@@ -208,6 +208,34 @@ de-warmed landcover, zero-orange severity palette, new reserved UI tokens).
      Report-hazard FAB, hazard status capsule with ⓘ, M3 menu sheet, report
      type-chooser, `scar_dimens.xml` marker tokens.
 
+### SCA-54 Rev 10 marker system — wave 3: hazard legend sheet (SCA-86), 2026-10-13
+
+- New `HazardLegendBottomSheetFragment` ("What the map shows") in
+  `android/app/src/main/java/app/organicmaps/hazards/`. M3 bottom sheet reusing
+  the menu-sheet chrome (handle + title + RecyclerView) with an added subtitle
+  and footer. Rows generated from `HazardType.entries`: 28 dp glyph-on-plate +
+  type name + one-line meaning + the spoken phrase in quotes; 56 dp min row
+  height.
+- Six plate vectors `res/drawable/scar_hazard_*.xml` (Material Symbols glyphs,
+  Apache-2.0) + a `scar_hazard_glyph` token (white day / `#1B1B1B` night) in
+  `values[-night]/scar_colors_hazards.xml`. Mobile-camera row plate =
+  `scar_marker_camera` (green); the other five reuse `scar_severity_*`.
+- Entry point: Settings › Hazards → "What the icons mean" (`prefs_hazards.xml`,
+  wired in `HazardSettingsFragment`). The capsule ⓘ entry lands with the
+  quiet-cockpit wave.
+- Verify: `cd android && ./gradlew :app:assembleFdroidDebug -Parm64 --console=plain`
+  → BUILD SUCCESSFUL (24s). Plate render QA: `~/scar-qa`-style HTML render.
+- APK: `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101301-fdroid-debug.apk`
+  (versionCode 26101301).
+- Commit: `251f21d7fa` [android] hazard legend bottom sheet.
+- **Shared-workspace note:** the `hazard_legend_*` / `pref_hazards_legend_*`
+  strings and the six `scar_hazard_*.xml` drawables were swept into the
+  concurrent quiet-cockpit commit `b118a251ad` by another run's `git add -A`;
+  both are on `master`. Commit `251f21d7fa` carries the remaining legend files.
+- On-device check not run: no device attached to this machine (`adb devices`
+  empty). Reachability from Settings › Hazards is wired and compiles in.
+
+
 ### SCA-54 Rev 3 "quiet cockpit" map home (SCA-87, 2026-10-13)
 
 The screens half of SCA-83: dock, utility rail + green Report-hazard FAB, hazard
