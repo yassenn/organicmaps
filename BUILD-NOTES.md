@@ -272,3 +272,24 @@ status capsule, M3 menu sheet, report type-chooser, SDS v1 tokens.
   → **BUILD SUCCESSFUL**. APK `ScarHazardMaps-26101219-fdroid-debug.apk`.
 - On-device screenshots (day idle / hazard-active / night) are the SCA-53/SCA-84 QA step;
   no device is attached to this box.
+
+### SCA-54 wave 5 — live hazard mark layer (viewport hook + per-type filter), 2026-10-13
+
+- `HazardLayerController.renderViewport(...)` now has a production caller. New
+  `HazardMapLayer` (`app.scarpirates.hazards`) drives it from the **existing**
+  `Framework::SetViewportListener` source via a new SDK JNI pair
+  (`nativeSetViewportChangedListener` / `nativeGetVisibleViewport`) — no second
+  camera listener. Viewport changes are debounced ~500 ms; a startup render of
+  `HazardRegions.SPAIN` runs on engine-ready so pins show before the user pans.
+- Repaint triggers: app resume (`MwmActivity.onResume`), hazard-sync completion
+  (`HazardSyncWorker`), and any hazard-type toggle (`HazardSettingsFragment`),
+  all via `HazardMapLayer.requestRefresh()`.
+- Per-type filter: `HazardLayerController.pushToNative` drops types with
+  `HazardSettings.isTypeEnabled(type)` before `nativeSetHazardMarks(...)`.
+- Hook site: `MwmActivity` — start in `onRenderingCreated`, stop in `onSafeDestroy`.
+- Verify: `cd android && ./gradlew :libs:hazards:testDebugUnitTest -Parm64 --console=plain`
+  → BUILD SUCCESSFUL; `./gradlew :app:assembleFdroidDebug -Parm64 --console=plain`
+  → BUILD SUCCESSFUL (APK `ScarHazardMaps-26101301-fdroid-debug.apk`, 115 MB arm64).
+  Both new JNI symbols confirmed present in the packaged `liborganicmaps.so`.
+- Device-visible glyph validation rides with SCA-84; atlas names are still the
+  wave-2 stand-ins (SCA-85).
