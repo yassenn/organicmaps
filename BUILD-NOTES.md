@@ -613,3 +613,37 @@ module `android/libs/voice` (package `app.scarpirates.voice`); no second TTS eng
 - APK: `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101322-fdroid-debug.apk`.
 - **Device QA pending** (Rafiki): fuel/SOS pins show offline; FAB chooser opens
   both lists; distance/price sort; "No price" rows; no network needed.
+
+## SCA-171 — DownloadResourcesActivity startup ANR: environment-only (debug multi-dex under ARM translation)
+
+- Repro on x86_64 emulator (API 36) with the **arm64** debug APK:
+  `am start -W -n app.scarpirates.hazardmaps.debug/app.organicmaps.DownloadResourcesActivity`
+  → `data_app_anr` with subject `Input dispatching timed out ... Waited 5000ms
+  for FocusEvent(hasFocus=true)`. The `app.organicmaps.DownloadResourcesActivity`
+  launcher entry is an `activity-alias` → our `SplashActivity`.
+- Root cause from the ANR dump (`dumpsys dropbox --print data_app_anr`): the
+  **main** thread is inside translated ARM **native** code constructing the C++
+  core — `OrganicMaps.nativeInitFramework ← OrganicMaps.init(:136) ←
+  MwmApplication.initOrganicMaps(:171) ← SplashActivity.init(:139)`. The native
+  frame reads `/memfd:exec` = the ARM→x86 translation layer. `SplashActivity.java`,
+  `OrganicMaps.java` and (minus the hazard/nearby bootstrap) `MwmApplication.java`
+  are byte-identical to `upstream/master` — no fork code involved.
+- Decisive A/B, same emulator, permissions pre-granted, 3 cold launches each:
+
+  | build type | ABI | dex | ANR | TotalTime |
+  |---|---|---|---|---|
+  | `fdroidDebug` | arm64 (translated) | 20 | 3/3 | 2.5–6.2 s |
+  | `fdroidDebug` | x86_64 (native) | 20 | 0/3 | ~1.0 s |
+  | `fdroidProfileable` (R8) | arm64 (translated) | 2 | 0/3 | 0.7–1.0 s |
+
+- Conclusion: **environment-only**. The 20-dex *debug* APK's class-init under ARM
+  translation exceeds the 5 s input-dispatch timeout; the R8 release-like build
+  (2 dex) starts <1 s even translated, and a native build is fast regardless.
+  No code change made. Retail arm64 hardware was not available here (all AVDs are
+  x86_64), so the release build was proven clean on the emulator instead.
+- Build commands used:
+  - `cd android && ./gradlew :app:assembleFdroidDebug -Px86_64` → native x86_64 debug APK
+  - `cd android && ./gradlew :app:assembleFdroidProfileable -Parm64` → R8 build.
+    Build type `profileable` = `initWith release` (minify+shrink), **debug-signed**
+    (`signingConfigs.debug`), installs as `app.scarpirates.hazardmaps.profileable`,
+    needs no `secure.properties` — the right target for release-like perf tests.
