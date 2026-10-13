@@ -43,6 +43,7 @@ public final class HazardLayerController {
       try {
         hazards = mStore.activeHazardsInBox(nowUtc, fMinLat, fMinLon, fMaxLat, fMaxLon);
       } catch (final Exception e) {
+        android.util.Log.w("ScarHazard", "store read failed", e);
         // A locked/corrupt store must never take the process down from this
         // background read; the map simply renders without marks until the
         // next refresh.
