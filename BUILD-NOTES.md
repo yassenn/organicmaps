@@ -342,3 +342,50 @@ Outputs land in `data/symbols/<density>/<light|dark>/symbols.{png,xml}` (commit
 separately as `[styles] Regenerated`). Hazard glyphs are named
 `scar-hazard-{fixed_camera,mobile_camera,police,accident,hazard,traffic_jam}`;
 the atlas symbol id is the SVG filename without extension.
+
+
+### Region map (.mwm) + on-device verification recipe (SCA-94 D2, 2026-10-13)
+
+The app ships only `World.mwm` + `WorldCoasts.mwm`. Without a region map the map canvas is empty,
+so any on-device pixel check is meaningless.
+
+`/sdcard/Android/data/<pkg>/files/` is not shell-writable and the in-app downloader needs taps, so
+push the region file into the app's private dir with `run-as`:
+
+```bash
+PKG=app.scarpirates.hazardmaps.debug
+VER=260714   # must match the existing files/<ver>/ dir (the app's dataVersion)
+URL="https://cdn.organicmaps.app/maps/$VER/Spain_Community%20of%20Madrid.mwm"
+curl -L -o /tmp/spainmadrid.mwm "$URL"          # 97,581,578 B, sha256 e6a69773...8877a
+adb push /tmp/spainmadrid.mwm /sdcard/Download/spainmadrid.mwm
+adb shell run-as $PKG cp /sdcard/Download/spainmadrid.mwm files/$VER/
+adb shell run-as $PKG ls files/$VER/            # World.mwm WorldCoasts.mwm "Spain_Community of Madrid.mwm"
+```
+
+Drive a fixed viewport without touching the screen (no blind taps) and capture:
+
+```bash
+adb shell am start -a android.intent.action.VIEW -d "geo:40.4168,-3.7038?z=13" -p $PKG
+adb exec-out screencap -p > cap.png
+```
+
+Plate colours are theme-dependent: day `ScarHazardCaution = #77671E` (olive), night `#FFDD66`.
+Toggle with `adb shell cmd uimode night no|yes` and restore afterwards. Pixel-check a capture by
+counting pixels within delta 25 of the expected plate colour (expect >=10k px at z7/z13).
+Live overlay handles must be VISIBLE for any of it to draw - see the SCA-94 D2 note below.
+
+### SCA-94 D2: UserMarkLayer overlays were never made visible (2026-10-13)
+
+Symptom: hazard marks reached the render tree (correct ids/latlons/params, group present and
+non-empty) but **zero plate pixels** at every zoom.
+
+Root cause: `FrontendRenderer::BuildOverlayTree` collects overlays only for
+`{OverlayLayer, RoutingBottomMarkLayer, RoutingMarkLayer}`. `DepthLayer::UserMarkLayer` is never
+collected, and nothing else makes its handles visible, so `OverlayHandle::m_isVisible` keeps its
+constructor default `false` (`drape/overlay_handle.hpp`). `RenderBucket::Render` then rebuilds the
+index buffer from zero visible handles and discards the whole batch.
+
+Fix: `FrontendRenderer::RenderUserMarksLayer` now calls `group->SetOverlayVisibility(true)` for
+`DepthLayer::UserMarkLayer`, mirroring `SearchInNonDisplaceableUserMarksLayer`'s treatment of
+non-search user marks. This is a generic user-mark rendering bug (bookmarks are affected too), so
+the fix lives in core drape rather than the hazard layer.

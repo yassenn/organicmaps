@@ -1784,7 +1784,19 @@ void FrontendRenderer::RenderUserMarksLayer(ScreenBase const & modelView, DepthL
   m_context->Clear(dp::ClearBits::DepthBit, dp::kClearBitsStoreAll);
 
   for (drape_ptr<RenderGroup> const & group : renderGroups)
+  {
+    if (layerId == DepthLayer::UserMarkLayer)
+    {
+      // UserMarkLayer overlays are non-displaceable: unlike OverlayLayer and RoutingMarkLayer they
+      // are never collected into the overlay tree in BuildOverlayTree, so their handles keep the
+      // OverlayHandle default m_isVisible == false. RenderBucket::Render would then rebuild the
+      // index buffer from zero visible handles, discarding the whole batch. Force visibility here,
+      // mirroring the existing treatment of non-search user marks in
+      // SearchInNonDisplaceableUserMarksLayer.
+      group->SetOverlayVisibility(true);
+    }
     RenderSingleGroup(m_context, modelView, make_ref(group));
+  }
 }
 
 void FrontendRenderer::RenderEmptyFrame()
