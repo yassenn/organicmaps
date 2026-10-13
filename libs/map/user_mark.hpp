@@ -52,6 +52,7 @@ public:
     COLORED,
     ROUTE_ALT,  // ETA balloon attached to a route variant (active or alternative).
     HAZARD,     // Scar Hazard Maps: hazard layer (app.scarpirates.hazards).
+    PARKING,    // Scar Hazard Maps: saved parking spot (app.scarpirates.parking).
     USER_MARK_TYPES_COUNT,
     USER_MARK_TYPES_COUNT_MAX = 1000,
   };

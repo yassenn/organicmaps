@@ -56,6 +56,8 @@ set(SRC
   routing_mark.hpp
   hazard_mark.cpp
   hazard_mark.hpp
+  parking_mark.cpp
+  parking_mark.hpp
   search_api.cpp
   search_api.hpp
   search_mark.cpp
