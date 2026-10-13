@@ -31,6 +31,8 @@ class HazardSyncWorker(context: Context, params: WorkerParameters) : CoroutineWo
       val sync = HazardSync(api, store, HazardSyncState(applicationContext))
       sync.deltaSync(HazardRegions.SPAIN)
       sync.flushReports()
+      // Repaint the live map layer if a session is showing (no-op otherwise).
+      HazardMapLayer.requestRefresh()
     } catch (_: Exception) {
       // Transport problems are normal here (car away from home Wi-Fi); the
       // queue is durable and the next run retries. Construction/parse failures

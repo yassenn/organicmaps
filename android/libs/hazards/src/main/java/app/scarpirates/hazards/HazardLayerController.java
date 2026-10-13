@@ -20,11 +20,13 @@ public final class HazardLayerController {
   }
 
   private final HazardStoreReader mStore;
+  private final HazardSettings mSettings;
   private final Handler mMainHandler;
   private final Listener mListener;
 
-  public HazardLayerController(HazardStoreReader store, @Nullable Listener listener) {
+  public HazardLayerController(HazardStoreReader store, HazardSettings settings, @Nullable Listener listener) {
     mStore = store;
+    mSettings = settings;
     mMainHandler = new Handler(Looper.getMainLooper());
     mListener = listener;
   }
@@ -51,20 +53,32 @@ public final class HazardLayerController {
   }
 
   private void pushToNative(List<Hazard> hazards) {
-    final int n = hazards.size();
-    String[] ids = new String[n];
-    double[] latlons = new double[2 * n];
-    int[] ordinals = new int[n];
-    for (int i = 0; i < n; i++) {
-      Hazard h = hazards.get(i);
-      ids[i] = h.getId();
-      latlons[2 * i] = h.getLat();
-      latlons[2 * i + 1] = h.getLon();
-      ordinals[i] = ordinalFor(h.getType());
+    // Per-type filter (SCA-54 wave 5): drop types the user has switched off
+    // before crossing JNI, so hidden types never reach the native mark layer.
+    int enabled = 0;
+    for (int i = 0; i < hazards.size(); i++) {
+      if (mSettings.isTypeEnabled(hazards.get(i).getType()))
+        enabled++;
     }
+
+    String[] ids = new String[enabled];
+    double[] latlons = new double[2 * enabled];
+    int[] ordinals = new int[enabled];
+    int k = 0;
+    for (int i = 0; i < hazards.size(); i++) {
+      Hazard h = hazards.get(i);
+      if (!mSettings.isTypeEnabled(h.getType()))
+        continue;
+      ids[k] = h.getId();
+      latlons[2 * k] = h.getLat();
+      latlons[2 * k + 1] = h.getLon();
+      ordinals[k] = ordinalFor(h.getType());
+      k++;
+    }
+
     Framework.nativeSetHazardMarks(ids, latlons, ordinals);
     if (mListener != null)
-      mListener.onHazardsRendered(n);
+      mListener.onHazardsRendered(enabled);
   }
 
   /// Mirrors HazardMark::Type in libs/map/hazard_mark.hpp (FixedCamera=0 .. TrafficJam=5).

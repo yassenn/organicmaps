@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import app.organicmaps.R;
 import app.organicmaps.hazards.HazardLegendBottomSheetFragment;
+import app.scarpirates.hazards.HazardMapLayer;
 import app.scarpirates.hazards.HazardSettings;
 import app.scarpirates.hazards.HazardSettingsKt;
 import app.scarpirates.hazards.HazardSyncWorker;
@@ -59,6 +60,8 @@ public class HazardSettingsFragment extends BaseXmlSettingsFragment
       typePref.setOnPreferenceChangeListener((p, newValue) ->
       {
         settings.setTypeEnabled(t, (Boolean) newValue);
+        // Repaint the map marks so the toggled type appears/disappears at once.
+        HazardMapLayer.requestRefresh();
         return true;
       });
     }

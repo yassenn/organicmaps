@@ -1169,6 +1169,37 @@ JNIEXPORT jdoubleArray Java_app_organicmaps_sdk_Framework_nativeGetScreenRectCen
   return jLatLon;
 }
 
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetViewportChangedListener(JNIEnv * env, jclass,
+                                                                                   jobject jListener)
+{
+  if (jListener == nullptr)
+  {
+    frm()->SetViewportListener(nullptr);
+    return;
+  }
+
+  auto listener = jni::make_global_ref(jListener);
+  frm()->SetViewportListener([listener](auto const &)
+  {
+    JNIEnv * env = jni::GetEnv();
+    jmethodID const methodId = jni::GetMethodID(env, *listener, "onViewportChanged", "()V");
+    env->CallVoidMethod(*listener, methodId);
+  });
+}
+
+JNIEXPORT jdoubleArray Java_app_organicmaps_sdk_Framework_nativeGetVisibleViewport(JNIEnv * env, jclass)
+{
+  m2::RectD const rect = frm()->GetCurrentViewport();
+
+  // RectD is mercator; larger y is further north. Return {minLat, minLon, maxLat, maxLon}.
+  double bbox[] = {mercator::YToLat(rect.minY()), mercator::XToLon(rect.minX()),
+                   mercator::YToLat(rect.maxY()), mercator::XToLon(rect.maxX())};
+  jdoubleArray result = env->NewDoubleArray(4);
+  env->SetDoubleArrayRegion(result, 0, 4, bbox);
+
+  return result;
+}
+
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeRestoreDownloadQueue(JNIEnv * env, jclass)
 {
   frm()->GetStorage().RestoreDownloadQueue();

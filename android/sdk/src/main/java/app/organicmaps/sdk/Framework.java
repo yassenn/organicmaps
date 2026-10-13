@@ -406,6 +406,21 @@ public class Framework
 
   public static native void nativeSetVisibleRect(int left, int top, int right, int bottom);
 
+  /// Called on the GUI thread whenever the map viewport (pan/zoom) changes.
+  public interface ViewportChangedListener
+  {
+    void onViewportChanged();
+  }
+
+  /// Registers the single viewport-change listener; pass null to clear it.
+  public static native void nativeSetViewportChangedListener(@Nullable ViewportChangedListener listener);
+
+  /// Current map viewport as {minLat, minLon, maxLat, maxLon} in degrees. Returns
+  /// an invalid/empty box before the engine has reported its first viewport.
+  @Nullable
+  @Size(4)
+  public static native double[] nativeGetVisibleViewport();
+
   // Navigation.
   public static native boolean nativeIsRouteFinished();
 
