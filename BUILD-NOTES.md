@@ -448,3 +448,20 @@ Verify:
 cd android && ./gradlew :libs:interop:testDebugUnitTest --console=plain
 cd android && ./gradlew :app:assembleFdroidDebug -Parm64 --console=plain   # runs the APK permission check
 ```
+
+### SCA-149 wave 3a: local parking spot (2026-10-13)
+
+New thin module `android/libs/parking` (`app.scarpirates.parking`) — the offline half of Waze's
+`ParkingUpdateLocationActivity` parity (plan §5): remember/read/clear a single parking point.
+
+- `ParkingSpot` (data), `ParkingSpotStore` (interface), `SharedPrefsParkingSpotStore` (local
+  SharedPreferences only — no network, no upload).
+- `ParkingSpotManager` — `remember/current/clear`, coordinate validation, and staleness
+  (`DEFAULT_STALE_AFTER_MILLIS` = 12h) over an injectable clock; pure logic, JVM-unit-testable.
+- The map-home UI affordance (save/clear) is **not** wired yet — tracked as a follow-up child.
+
+Verify:
+
+```bash
+cd android && ./gradlew :libs:parking:testDebugUnitTest --console=plain
+```
