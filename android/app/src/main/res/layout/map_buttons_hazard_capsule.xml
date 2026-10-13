@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SCA-54 Rev 3 §3.3 — top hazard status capsule. Idle: "All clear" + neutral dot.
+     Active: severity dot + short text, driven by the HazardAlertService pipeline.
+     Tap (capsule) → Hazards settings; ⓘ (scar_capsule_info) → legend sheet. -->
+<LinearLayout
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/scar_hazard_capsule"
+  style="@style/MwmWidget.ScarCapsule"
+  android:layout_width="wrap_content"
+  android:layout_height="wrap_content"
+  android:orientation="horizontal"
+  android:clickable="true"
+  android:focusable="true">
+  <View
+    android:id="@+id/scar_capsule_dot"
+    android:layout_width="8dp"
+    android:layout_height="8dp"
+    android:layout_marginEnd="@dimen/scar_space_2"
+    android:background="@drawable/bg_scar_dot" />
+  <TextView
+    android:id="@+id/scar_capsule_text"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:maxLines="1"
+    android:ellipsize="end"
+    android:textColor="?android:textColorPrimary"
+    android:text="@string/scar_capsule_all_clear" />
+  <ImageView
+    android:id="@+id/scar_capsule_info"
+    android:layout_width="24dp"
+    android:layout_height="24dp"
+    android:layout_marginStart="@dimen/scar_space_2"
+    android:padding="@dimen/scar_space_1"
+    android:background="?attr/selectableItemBackgroundBorderless"
+    android:src="@drawable/ic_scar_info"
+    android:clickable="true"
+    android:focusable="true"
+    android:contentDescription="@string/scar_capsule_info" />
+</LinearLayout>

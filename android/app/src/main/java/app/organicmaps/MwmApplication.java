@@ -138,6 +138,10 @@ public class MwmApplication extends Application implements Application.ActivityL
     // the phone UI and the car session). Idempotent; never breaks startup.
     HazardBootstrap.onAppCreate(this);
     HazardAlertService.start(this, getLocationHelper());
+    // SCA-54 Rev 3 §3.4 — the debug scale/FPS overlay ships OFF by default; a developer
+    // can re-enable it with the "show_debug_overlay" preference.
+    app.organicmaps.sdk.Map.setShowDebugInfo(
+        PreferenceManager.getDefaultSharedPreferences(this).getBoolean("show_debug_overlay", false));
     initNavigationService();
     // Mirror navigation start/stop to a paired Wear OS device from the routing state owner, so every
     // trigger is covered (phone UI, Android Auto, notification stop). No-op unless the Google Wear

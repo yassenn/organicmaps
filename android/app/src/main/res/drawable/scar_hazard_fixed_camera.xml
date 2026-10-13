@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scar Hazard Maps legend glyph-on-plate (SCA-54 Rev 10 §6). Glyph from
+     Material Symbols (speed-camera, Apache-2.0); plate colour = scar_severity_caution. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:fillColor="@color/scar_severity_caution"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeWidth="0.75"
+      android:pathData="M12,12 m-11.4,0 a11.4,11.4 0 1,0 22.8,0 a11.4,11.4 0 1,0 -22.8,0" />
+  <group
+      android:pivotX="12"
+      android:pivotY="12"
+      android:scaleX="0.6"
+      android:scaleY="0.6">
+    <path
+        android:fillColor="@color/scar_hazard_glyph"
+        android:pathData="m17.525 15l-2.175-1.25l3.5-2.6L21 12.4zM4 20v-2h5v-5.95l-3-1.725q-.725-.425-.937-1.212T5.275 7.6l1.5-2.6q.425-.725 1.213-.937t1.512.212l9.525 5.5l-6.1 4.55l-1.925-1.1V18q0 .825-.588 1.413T9 20z" />
+  </group>
+</vector>

@@ -241,12 +241,43 @@
     <string name="pref_hazards_hazard">Hazards on the road</string>
     <string name="pref_hazards_traffic_jam">Traffic jams</string>
     <string name="pref_hazards_distance_title">Alert distance</string>
+    <!-- Settings «Hazards»: entry point that opens the hazard legend bottom sheet (SCA-54 §6) -->
+    <string name="pref_hazards_legend_title">What the icons mean</string>
+    <string name="pref_hazards_legend_summary">See each hazard icon and the words the voice uses</string>
+    <!-- Hazard legend bottom sheet (SCA-54 Rev 10 §6) -->
+    <string name="hazard_legend_title">What the map shows</string>
+    <string name="hazard_legend_subtitle">Every hazard icon on the map, and what you will hear</string>
+    <string name="hazard_legend_footer">Voice alerts use the same words.</string>
+    <string name="hazard_legend_meaning_fixed_camera">Permanent camera — always shown (open data)</string>
+    <string name="hazard_legend_meaning_mobile_camera">Reported by drivers — expires</string>
+    <string name="hazard_legend_meaning_police">Reported nearby police</string>
+    <string name="hazard_legend_meaning_accident">Crash reported ahead</string>
+    <string name="hazard_legend_meaning_hazard">Anything dangerous on the road</string>
+    <string name="hazard_legend_meaning_traffic_jam">Slow or stopped traffic</string>
+    <string name="hazard_legend_says_fixed_camera">Speed camera 400 meters ahead</string>
+    <string name="hazard_legend_says_mobile_camera">Mobile speed camera 300 meters ahead</string>
+    <string name="hazard_legend_says_police">Police 300 meters ahead</string>
+    <string name="hazard_legend_says_accident">Accident 500 meters ahead</string>
+    <string name="hazard_legend_says_hazard">Hazard 200 meters ahead</string>
+    <string name="hazard_legend_says_traffic_jam">Traffic jam 1.0 km ahead</string>
     <string name="pref_hazards_lan_title">LAN sync (same Wi-Fi only)</string>
     <string name="pref_hazards_lan_summary">Refresh hazards from the local backend over plain HTTP. Off by default.</string>
     <string name="pref_hazards_lan_url_title">Backend address</string>
     <string name="pref_hazards_lan_url_hint">http://192.168.1.23:8070</string>
     <string name="pref_hazards_report_title">One-tap report</string>
     <string name="pref_hazards_report_summary">Reports are queued offline and sent on the next LAN sync</string>
+
+    <!-- SCA-54 Rev 3 "quiet cockpit" map home (dock, rail, capsule, report, legend). -->
+    <string name="scar_dock_directions">Directions</string>
+    <string name="scar_dock_search">Search</string>
+    <string name="scar_dock_saved">Saved</string>
+    <string name="scar_dock_menu">Menu</string>
+    <string name="scar_report_hazard">Report hazard</string>
+    <string name="scar_report_title">Report a hazard</string>
+    <string name="scar_report_queued">Report queued · sent on next sync</string>
+    <string name="scar_capsule_all_clear">All clear</string>
+    <string name="scar_capsule_info">What the map shows</string>
+    <string name="scar_map_layers">Map layers</string>
     <!-- Settings «Route» category: «Tts announce street names» title -->
     <string name="pref_tts_street_names_title">Announce Street Names</string>
     <!-- Settings «Route» category: «Tts announce street names» description -->
@@ -516,7 +547,7 @@
     <string name="error_enter_correct_twitter_page">Enter a valid Twitter username or web address</string>
     <string name="error_enter_correct_vk_page">Enter a valid VK username or web address</string>
     <string name="error_enter_correct_line_page">Enter a valid LINE ID or web address</string>
-    <string name="placepage_add_place_button">Add Place to OpenStreetMap</string>
+    <string name="placepage_add_place_button">Suggest an edit</string>
     <string name="osm_note_hint">Or, alternatively, leave a note to OpenStreetMap community so that someone else can add or fix a place here.</string>
     <string name="osm_note_toast">Note will be sent to OpenStreetMap</string>
     <!-- Displayed when saving some edits to the map to warn against publishing personal data -->

@@ -56,6 +56,16 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
       iv.setImageResource(item.iconRes);
     viewHolder.getContainer().setOnClickListener((v) -> onMenuItemClick(item));
     viewHolder.getTitleTextView().setText(item.titleRes);
+    TextView subtitle = viewHolder.getSubtitleTextView();
+    if (item.subtitleRes != 0)
+    {
+      subtitle.setText(item.subtitleRes);
+      subtitle.setVisibility(View.VISIBLE);
+    }
+    else
+    {
+      subtitle.setVisibility(View.GONE);
+    }
     TextView badge = viewHolder.getBadgeTextView();
     if (item.badgeCount > 0)
     {
@@ -88,6 +98,7 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
     private final LinearLayout container;
     private final ImageView iconImageView;
     private final TextView titleTextView;
+    private final TextView subtitleTextView;
     private final TextView badgeTextView;
 
     public ViewHolder(View view)
@@ -96,6 +107,7 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
       container = view.findViewById(R.id.bottom_sheet_menu_item);
       iconImageView = view.findViewById(R.id.bottom_sheet_menu_item_icon);
       titleTextView = view.findViewById(R.id.bottom_sheet_menu_item_text);
+      subtitleTextView = view.findViewById(R.id.bottom_sheet_menu_item_subtitle);
       badgeTextView = view.findViewById(R.id.bottom_sheet_menu_item_badge);
     }
 
@@ -107,6 +119,11 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
     public TextView getTitleTextView()
     {
       return titleTextView;
+    }
+
+    public TextView getSubtitleTextView()
+    {
+      return subtitleTextView;
     }
 
     public TextView getBadgeTextView()

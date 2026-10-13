@@ -328,16 +328,32 @@ public final class Map
     updateBottomWidgetsOffset(context, mBottomWidgetOffsetX, mBottomWidgetOffsetY);
     if (mDisplayType == DisplayType.Device)
     {
-      nativeSetupWidget(WIDGET_SCALE_FPS_LABEL, Utils.dimen(context, R.dimen.margin_base),
-                        Utils.dimen(context, R.dimen.margin_base) * 2, ANCHOR_LEFT_TOP);
+      // SCA-54 Rev 3 §3.4 — the scale/FPS debug overlay is opt-in (default off, even in debug).
+      if (sShowDebugInfo)
+        nativeSetupWidget(WIDGET_SCALE_FPS_LABEL, Utils.dimen(context, R.dimen.margin_base),
+                          Utils.dimen(context, R.dimen.margin_base) * 2, ANCHOR_LEFT_TOP);
       updateCompassOffset(context, mCurrentCompassOffsetX, mCurrentCompassOffsetY, false);
     }
     else
     {
-      nativeSetupWidget(WIDGET_SCALE_FPS_LABEL, (float) mWidth / 2 + Utils.dimen(context, R.dimen.margin_base) * 2,
-                        Utils.dimen(context, R.dimen.margin_base), ANCHOR_LEFT_TOP);
+      if (sShowDebugInfo)
+        nativeSetupWidget(WIDGET_SCALE_FPS_LABEL, (float) mWidth / 2 + Utils.dimen(context, R.dimen.margin_base) * 2,
+                          Utils.dimen(context, R.dimen.margin_base), ANCHOR_LEFT_TOP);
       updateCompassOffset(context, mWidth, mCurrentCompassOffsetY, true);
     }
+  }
+
+  private static boolean sShowDebugInfo = false;
+
+  /** SCA-54 Rev 3 §3.4 — developer toggle for the scale/FPS overlay (default off). */
+  public static void setShowDebugInfo(boolean show)
+  {
+    sShowDebugInfo = show;
+  }
+
+  public static boolean isShowDebugInfo()
+  {
+    return sShowDebugInfo;
   }
 
   private void updateRulerOffset(final Context context, int offsetX, int offsetY)

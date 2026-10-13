@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Scar Design System v1 — semantic colour tokens, night (SCA-54 Rev 3 §7 / Rev 10 §9). -->
+  <color name="scar_text_primary">@color/text_light</color>
+  <color name="scar_text_secondary">#B3FFFFFF</color>
+  <color name="scar_icon_tint">#8AFFFFFF</color>
+  <color name="scar_stroke">#14FFFFFF</color>
+  <color name="scar_state_layer">#14FFFFFF</color>
+  <color name="scar_accent">@color/base_accent</color>
+</resources>

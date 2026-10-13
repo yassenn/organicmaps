@@ -3,18 +3,24 @@ package app.organicmaps.maplayer;
 import android.animation.ArgbEvaluator;
 import android.animation.ObjectAnimator;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.widget.ImageView;
+import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
@@ -23,7 +29,9 @@ import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
 import app.organicmaps.MwmActivity;
 import app.organicmaps.R;
+import app.organicmaps.hazards.HazardLegendBottomSheetFragment;
 import app.organicmaps.routing.RoutingPlanViewModel;
+import app.organicmaps.settings.SettingsActivity;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.downloader.UpdateInfo;
@@ -38,6 +46,9 @@ import app.organicmaps.util.ThemeUtils;
 import app.organicmaps.util.UiUtils;
 import app.organicmaps.util.Utils;
 import app.organicmaps.util.WindowInsetUtils;
+import app.scarpirates.hazards.HazardAlert;
+import app.scarpirates.hazards.HazardAlertService;
+import app.scarpirates.hazards.HazardType;
 import app.organicmaps.widget.menu.MyPositionButton;
 import app.organicmaps.widget.placepage.PlacePageViewModel;
 import com.google.android.material.badge.BadgeDrawable;
@@ -45,6 +56,7 @@ import com.google.android.material.badge.BadgeUtils;
 import com.google.android.material.badge.ExperimentalBadgeUtils;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 public class MapButtonsController extends Fragment
@@ -67,6 +79,17 @@ public class MapButtonsController extends Fragment
   private ObjectAnimator mBlinkingAnimator;
   private float mContentHeight;
   private float mContentWidth;
+
+  // SCA-54 Rev 3 §3.2/§3.3 — the green Report-hazard FAB and the hazard status capsule.
+  @Nullable
+  private View mHazardCapsule;
+  @Nullable
+  private TextView mCapsuleText;
+  @Nullable
+  private ImageView mCapsuleDot;
+  private final HazardAlertService.Listener mHazardAlertListener = this::onHazardAlert;
+  private final Handler mCapsuleHandler = new Handler(Looper.getMainLooper());
+  private static final long CAPSULE_ACTIVE_MS = 8000L;
 
   private MapButtonClickListener mMapButtonClickListener;
   private PlacePageViewModel mPlacePageViewModel;
@@ -176,7 +199,83 @@ public class MapButtonsController extends Fragment
     if (mTrackRecordingStatusButton != null)
       mButtonsMap.put(MapButtons.trackRecordingStatus, mTrackRecordingStatusButton);
     showButton(false, MapButtons.trackRecordingStatus);
+    setupReportHazardFab();
+    setupHazardCapsule();
     return mFrame;
+  }
+
+  /** SCA-54 Rev 3 §3.2 — the single green Report-hazard FAB opens the type chooser. */
+  private void setupReportHazardFab()
+  {
+    final View fab = mFrame.findViewById(R.id.report_hazard_fab);
+    if (fab != null)
+      fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showHazardReportSheet());
+  }
+
+  /** SCA-54 Rev 3 §3.3 — idle "All clear"; tap → Hazards settings; ⓘ → the legend sheet. */
+  private void setupHazardCapsule()
+  {
+    mHazardCapsule = mFrame.findViewById(R.id.scar_hazard_capsule);
+    if (mHazardCapsule == null)
+      return;
+    mCapsuleText = mHazardCapsule.findViewById(R.id.scar_capsule_text);
+    mCapsuleDot = mHazardCapsule.findViewById(R.id.scar_capsule_dot);
+    mHazardCapsule.setOnClickListener(v -> SettingsActivity.startForHazards(requireContext()));
+    final View info = mHazardCapsule.findViewById(R.id.scar_capsule_info);
+    if (info != null)
+      info.setOnClickListener(v -> HazardLegendBottomSheetFragment.show(getParentFragmentManager()));
+  }
+
+  private void onHazardAlert(@NonNull HazardAlert alert)
+  {
+    if (mCapsuleText == null || mCapsuleDot == null)
+      return;
+    final HazardType type = alert.getHazard().getType();
+    mCapsuleText.setText(shortLabel(type) + " · " + distanceText(alert.getDistanceM()));
+    mCapsuleDot.setBackgroundTintList(
+        ColorStateList.valueOf(ContextCompat.getColor(requireContext(), dotColorRes(type))));
+    mCapsuleHandler.removeCallbacksAndMessages(null);
+    mCapsuleHandler.postDelayed(this::resetHazardCapsule, CAPSULE_ACTIVE_MS);
+  }
+
+  private void resetHazardCapsule()
+  {
+    if (mCapsuleText == null || mCapsuleDot == null)
+      return;
+    mCapsuleText.setText(R.string.scar_capsule_all_clear);
+    mCapsuleDot.setBackgroundTintList(
+        ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.scar_severity_neutral)));
+  }
+
+  private String shortLabel(@NonNull HazardType type)
+  {
+    return requireContext().getString(switch (type)
+    {
+      case FIXED_CAMERA -> R.string.pref_hazards_fixed_camera;
+      case MOBILE_CAMERA -> R.string.pref_hazards_mobile_camera;
+      case POLICE -> R.string.pref_hazards_police;
+      case ACCIDENT -> R.string.pref_hazards_accident;
+      case HAZARD -> R.string.pref_hazards_hazard;
+      case TRAFFIC_JAM -> R.string.pref_hazards_traffic_jam;
+    });
+  }
+
+  private String distanceText(double meters)
+  {
+    return meters < 1000 ? Math.round(meters) + " m" : String.format(Locale.getDefault(), "%.1f km", meters / 1000.0);
+  }
+
+  private static int dotColorRes(@NonNull HazardType type)
+  {
+    return switch (type)
+    {
+      case FIXED_CAMERA -> R.color.scar_severity_caution;
+      case MOBILE_CAMERA -> R.color.scar_marker_camera;
+      case POLICE -> R.color.scar_severity_warning;
+      case ACCIDENT -> R.color.scar_severity_critical;
+      case HAZARD -> R.color.scar_severity_neutral;
+      case TRAFFIC_JAM -> R.color.scar_severity_info;
+    };
   }
   // For disabling bottom buttons which are visible in tablets
   private void setBottomButtonsHidden(boolean hide)
@@ -476,6 +575,7 @@ public class MapButtonsController extends Fragment
     mMapButtonsViewModel.getSearchOption().observe(viewLifecycleOwner, mSearchOptionObserver);
     mMapButtonsViewModel.getTrackRecorderState().observe(viewLifecycleOwner, mTrackRecorderObserver);
     mMapButtonsViewModel.getTopButtonsMarginTop().observe(viewLifecycleOwner, mTopButtonMarginObserver);
+    HazardAlertService.addListener(mHazardAlertListener);
   }
 
   @Override
@@ -493,6 +593,8 @@ public class MapButtonsController extends Fragment
   public void onStop()
   {
     super.onStop();
+    HazardAlertService.removeListener(mHazardAlertListener);
+    mCapsuleHandler.removeCallbacksAndMessages(null);
     if (mBlinkingAnimator != null)
     {
       mBlinkingAnimator.cancel();

@@ -37,9 +37,11 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.IntentSenderRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.CallSuper;
+import androidx.annotation.DrawableRes;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.annotation.UiThread;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.widget.Toolbar;
@@ -78,6 +80,10 @@ import app.organicmaps.sdk.ChoosePositionMode;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.Map;
 import app.organicmaps.sdk.MapController;
+import app.scarpirates.hazards.HazardMapLayer;
+import app.scarpirates.hazards.HazardReporter;
+import app.scarpirates.hazards.HazardStore;
+import app.scarpirates.hazards.HazardType;
 import app.organicmaps.sdk.MapRenderingListener;
 import app.organicmaps.sdk.PlacePageActivationListener;
 import app.organicmaps.sdk.Router;
@@ -148,12 +154,17 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   private static final String MAIN_MENU_ID = "MAIN_MENU_BOTTOM_SHEET";
   private static final String LAYERS_MENU_ID = "LAYERS_MENU_BOTTOM_SHEET";
+  private static final String HAZARD_REPORT_ID = "HAZARD_REPORT_BOTTOM_SHEET";
 
   private static final String POWER_SAVE_DISCLAIMER_SHOWN = "POWER_SAVE_DISCLAIMER_SHOWN";
 
   @SuppressWarnings("NotNullFieldNotInitialized")
   @NonNull
   private MapController mMapController;
+
+  /** Live hazard mark layer (SCA-54 wave 5); created on first use. */
+  @Nullable
+  private HazardMapLayer mHazardMapLayer;
 
   private View mPointChooser;
   private Toolbar mPointChooserToolbar;
@@ -215,6 +226,17 @@ public class MwmActivity extends BaseMwmFragmentActivity
   public void onRenderingCreated()
   {
     checkMeasurementSystem();
+    // Wire the hazard mark layer to the live map: registers the viewport hook and
+    // paints the startup (Spain) bbox so pins show before the user pans.
+    hazardMapLayer().start();
+  }
+
+  @NonNull
+  private HazardMapLayer hazardMapLayer()
+  {
+    if (mHazardMapLayer == null)
+      mHazardMapLayer = new HazardMapLayer(this);
+    return mHazardMapLayer;
   }
 
   @Override
@@ -1020,6 +1042,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
     mNavigationController.refresh();
     refreshLightStatusBar();
 
+    // Re-render hazard pins on app resume (the store may have changed while stopped).
+    hazardMapLayer().refresh();
+
     MwmApplication.from(this).getSensorHelper().addListener(this);
   }
 
@@ -1092,6 +1117,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
     mPowerSaveSettings = null;
     if (mRemoveDisplayListener && !isChangingConfigurations())
       mDisplayManager.removeListener(DisplayType.Device);
+
+    if (mHazardMapLayer != null)
+      mHazardMapLayer.stop();
   }
 
   @Override
@@ -2090,6 +2118,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
     shareMyLocation();
   }
 
+  /** SCA-54 Rev 3 §3.4 — the "Map layers" menu row opens the layers sheet. */
+  public void onMapLayersOptionSelected()
+  {
+    closeFloatingPanels();
+    toggleMapLayerBottomSheet();
+  }
+
   @Override
   @Nullable
   public ArrayList<MenuBottomSheetItem> getMenuBottomSheetItems(String id)
@@ -2109,9 +2144,90 @@ public class MwmActivity extends BaseMwmFragmentActivity
                                         this::onTrackRecordingOptionSelected));
       items.add(new MenuBottomSheetItem(R.string.share_my_location, R.drawable.ic_share,
                                         this::onShareLocationOptionSelected));
+      // SCA-54 Rev 3 §3.4 — the layers FAB has moved off the map into the menu.
+      items.add(new MenuBottomSheetItem(R.string.scar_map_layers, R.drawable.ic_layers,
+                                        this::onMapLayersOptionSelected));
       return items;
     }
+    if (id.equals(HAZARD_REPORT_ID))
+      return buildHazardReportItems();
     return null;
+  }
+
+  /** SCA-54 Rev 3 §6 — the report type-chooser: one uniform row per HazardType. */
+  @NonNull
+  private ArrayList<MenuBottomSheetItem> buildHazardReportItems()
+  {
+    final ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
+    for (final HazardType type : HazardType.values())
+      items.add(new MenuBottomSheetItem(hazardTitleRes(type), hazardIconRes(type), () -> reportHazard(type)));
+    return items;
+  }
+
+  /** Opens the report type-chooser sheet (the green Report-hazard FAB). */
+  public void showHazardReportSheet()
+  {
+    closeFloatingPanels();
+    showBottomSheet(HAZARD_REPORT_ID);
+  }
+
+  private void reportHazard(@NonNull HazardType type)
+  {
+    final LocationHelper locationHelper = MwmApplication.from(this).getLocationHelper();
+    Location loc = locationHelper.getSavedLocation();
+    double lat;
+    double lon;
+    if (loc != null)
+    {
+      lat = loc.getLatitude();
+      lon = loc.getLongitude();
+    }
+    else
+    {
+      final MapObject myPosition = locationHelper.getMyPosition();
+      if (myPosition == null)
+        return; // No fix yet: nothing to report, and inventing a position would be wrong.
+      lat = myPosition.getLat();
+      lon = myPosition.getLon();
+    }
+    final HazardStore store = new HazardStore(this);
+    try
+    {
+      new HazardReporter(this, store).report(type, lat, lon, null);
+    }
+    finally
+    {
+      store.close();
+    }
+    Toast.makeText(this, R.string.scar_report_queued, Toast.LENGTH_SHORT).show();
+  }
+
+  @StringRes
+  private static int hazardTitleRes(@NonNull HazardType type)
+  {
+    return switch (type)
+    {
+      case FIXED_CAMERA -> R.string.pref_hazards_fixed_camera;
+      case MOBILE_CAMERA -> R.string.pref_hazards_mobile_camera;
+      case POLICE -> R.string.pref_hazards_police;
+      case ACCIDENT -> R.string.pref_hazards_accident;
+      case HAZARD -> R.string.pref_hazards_hazard;
+      case TRAFFIC_JAM -> R.string.pref_hazards_traffic_jam;
+    };
+  }
+
+  @DrawableRes
+  private static int hazardIconRes(@NonNull HazardType type)
+  {
+    return switch (type)
+    {
+      case FIXED_CAMERA -> R.drawable.scar_hazard_fixed_camera;
+      case MOBILE_CAMERA -> R.drawable.scar_hazard_mobile_camera;
+      case POLICE -> R.drawable.scar_hazard_police;
+      case ACCIDENT -> R.drawable.scar_hazard_accident;
+      case HAZARD -> R.drawable.scar_hazard_hazard;
+      case TRAFFIC_JAM -> R.drawable.scar_hazard_traffic_jam;
+    };
   }
 
   @Override

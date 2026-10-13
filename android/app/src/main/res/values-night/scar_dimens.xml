@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Scar Design System v1 — dimension tokens, night (SCA-54 Rev 3 §7 / Rev 10 §9).
+       Values are theme-independent; this file keeps day/night parity so every
+       scar_* token resolves identically in both themes. -->
+  <dimen name="scar_space_1">4dp</dimen>
+  <dimen name="scar_space_2">8dp</dimen>
+  <dimen name="scar_space_3">12dp</dimen>
+  <dimen name="scar_space_4">16dp</dimen>
+  <dimen name="scar_space_5">24dp</dimen>
+
+  <dimen name="scar_shape_sheet">28dp</dimen>
+  <dimen name="scar_shape_panel">12dp</dimen>
+
+  <dimen name="scar_dock_height">76dp</dimen>
+  <dimen name="scar_dock_radius">32dp</dimen>
+  <dimen name="scar_dock_margin">16dp</dimen>
+  <dimen name="scar_dock_control_min">56dp</dimen>
+  <dimen name="scar_dock_icon_size">28dp</dimen>
+
+  <dimen name="scar_menu_row_height">64dp</dimen>
+  <dimen name="scar_menu_icon_container">40dp</dimen>
+  <dimen name="scar_type_label_size">11sp</dimen>
+
+  <dimen name="scar_capsule_height">44dp</dimen>
+  <dimen name="scar_rail_radius">12dp</dimen>
+  <dimen name="scar_fab_size">56dp</dimen>
+  <dimen name="scar_control_icon_size">28dp</dimen>
+
+  <dimen name="scar_marker_plate">35dp</dimen>
+  <dimen name="scar_marker_glyph">20dp</dimen>
+  <dimen name="scar_marker_halo">42dp</dimen>
+  <dimen name="scar_marker_outline">1.5dp</dimen>
+  <dimen name="scar_marker_ring_radius">17.5dp</dimen>
+  <dimen name="scar_marker_tap_target">48dp</dimen>
+</resources>

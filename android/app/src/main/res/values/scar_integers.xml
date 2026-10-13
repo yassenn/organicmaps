@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Scar Design System v1 — motion tokens (SCA-54 Rev 3 §5). Milliseconds. -->
+  <integer name="scar_motion_fast">120</integer>
+  <integer name="scar_motion_std">220</integer>
+  <integer name="scar_motion_screen">280</integer>
+  <integer name="scar_stagger_ms">40</integer>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Scar Design System v1 — semantic colour tokens (SCA-54 Rev 3 §7 / Rev 10 §9).
+       Colour-only aliases of the SCA-47 palette: no new hue enters the UI. -->
+  <color name="scar_text_primary">@color/text_dark</color>
+  <color name="scar_text_secondary">@color/text_dark_subtitle</color>
+  <color name="scar_icon_tint">@color/black_54</color>
+  <color name="scar_stroke">#141B1C1E</color>
+  <color name="scar_state_layer">#0F1B1C1E</color>
+  <color name="scar_accent">@color/base_accent</color>
+</resources>

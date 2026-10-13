@@ -8,23 +8,16 @@
   android:clipChildren="false"
   android:clipToPadding="false"
   tools:background="@color/bg_primary">
-  <androidx.constraintlayout.widget.ConstraintLayout
-    android:id="@+id/map_buttons_top"
+
+  <!-- SCA-54 Rev 3 §3.3 — top hazard status capsule (the app's purpose, made visible). -->
+  <include
+    layout="@layout/map_buttons_hazard_capsule"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:layout_alignParentTop="true"
-    android:layout_alignParentStart="true"
-    android:clipChildren="false"
-    android:clipToPadding="false"
-    android:padding="@dimen/nav_frame_padding">
-    <include
-      layout="@layout/map_buttons_layers"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:layout_alignParentBottom="true"
-      app:layout_constraintStart_toStartOf="parent"
-      app:layout_constraintTop_toTopOf="parent" />
-  </androidx.constraintlayout.widget.ConstraintLayout>
+    android:layout_centerHorizontal="true"
+    android:layout_marginTop="@dimen/nav_frame_padding" />
+
   <include
     layout="@layout/map_status_track_recording"
     android:layout_width="wrap_content"
@@ -32,6 +25,9 @@
     android:layout_alignParentTop="true"
     android:layout_alignParentEnd="true"
     android:layout_margin="@dimen/nav_frame_padding" />
+
+  <!-- SCA-54 Rev 3 §3.2 — utility rail: the one green Report-hazard FAB, then zoom, then my position.
+       The layers FAB has moved into the menu ("Map layers"). -->
   <androidx.constraintlayout.widget.ConstraintLayout
     android:id="@+id/map_buttons_inner_right"
     android:layout_width="wrap_content"
@@ -43,21 +39,27 @@
     android:clipToPadding="false"
     android:padding="@dimen/nav_frame_padding">
     <include
+      layout="@layout/map_buttons_report_hazard"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      app:layout_constraintTop_toTopOf="parent"
+      app:layout_constraintEnd_toEndOf="parent" />
+    <include
       layout="@layout/map_buttons_zoom"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-      android:layout_alignParentBottom="true"
-      android:layout_marginBottom="@dimen/margin_half"
-      app:layout_constraintBottom_toTopOf="@+id/my_position"
+      android:layout_marginTop="@dimen/margin_half"
+      app:layout_constraintTop_toBottomOf="@+id/report_hazard_fab"
       app:layout_constraintEnd_toEndOf="parent" />
     <include
       layout="@layout/map_buttons_myposition"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-      android:layout_alignParentBottom="true"
-      app:layout_constraintBottom_toBottomOf="parent"
+      android:layout_marginTop="@dimen/margin_half"
+      app:layout_constraintTop_toBottomOf="@+id/zoom_buttons_container"
       app:layout_constraintEnd_toEndOf="parent" />
   </androidx.constraintlayout.widget.ConstraintLayout>
+
   <include
     layout="@layout/map_buttons_bottom"
     android:layout_width="match_parent"

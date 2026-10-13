@@ -207,3 +207,40 @@ de-warmed landcover, zero-orange severity palette, new reserved UI tokens).
   3. Rev 3 "quiet cockpit" screens — labelled 4-control dock, utility rail +
      Report-hazard FAB, hazard status capsule with ⓘ, M3 menu sheet, report
      type-chooser, `scar_dimens.xml` marker tokens.
+
+### SCA-54 Rev 3 "quiet cockpit" map home (SCA-87, 2026-10-13)
+
+The screens half of SCA-83: dock, utility rail + green Report-hazard FAB, hazard
+status capsule, M3 menu sheet, report type-chooser, SDS v1 tokens.
+
+- **SDS v1 tokens** (new): `android/app/src/main/res/values{,-night}/scar_tokens.xml`
+  (colour aliases of the SCA-47 palette — no new hue), `…/scar_dimens.xml` (spacing/
+  shape/row/dock tokens + the `scar_marker_*` set that mirrors the marker spec §3),
+  `…/scar_integers.xml` (motion ms: `scar_motion_fast/std/screen`).
+- **Dock** (`res/layout/map_buttons_bottom.xml`): one `bg_scar_dock` pill holding exactly
+  four labelled controls (Directions · Search · Saved · Menu). The four control ids
+  (`help_button`, `btn_search`, `btn_bookmarks`, `menu_button`) are unchanged so
+  `MapButtonsController` handlers keep working; new style `MwmWidget.MapButton.Dock`.
+- **Rail** (`res/layout/map_buttons_layout_regular.xml`): the layers FAB include is gone
+  (moved into the menu), the green `report_hazard_fab` (`MwmWidget.ScarReportFab`,
+  `@color/scar_accent`) sits at the rail top, zoom + my-position below.
+- **Capsule** (`res/layout/map_buttons_hazard_capsule.xml`): idle "All clear" + neutral
+  dot; bound in `MapButtonsController` from `HazardAlertService` (severity colour per type,
+  tap → Hazards settings, ⓘ → the SCA-86 legend sheet).
+- **Menu sheet** (`bottom_sheet_menu_item.xml` + `MenuAdapter`/`MenuBottomSheetItem`):
+  64 dp rows (`scar_menu_row_height`), 40 dp icon container, optional subtitle line;
+  "Add Place to OpenStreetMap" → "Suggest an edit"; new **Map layers** row
+  (`MwmActivity.getMenuBottomSheetItems`).
+- **Report flow** (`MwmActivity`): green FAB → `HAZARD_REPORT_ID` sheet, one row per
+  `HazardType` using the six `scar_hazard_*` vector glyphs + `pref_hazards_*` labels;
+  a tap queues a `HazardReporter` report at the last known fix and toasts
+  "Report queued · sent on next sync".
+- **Debug overlay default-off**: `Map.setShowDebugInfo()` gates the scale/FPS widget;
+  `MwmApplication` reads the `show_debug_overlay` pref (default false).
+- New vector drawables: `scar_hazard_{fixed_camera,mobile_camera,police,accident,hazard,traffic_jam}.xml`
+  (Material Symbols, Apache-2.0 — same six paths the SCA-85 atlases use), `ic_scar_report`,
+  `ic_scar_info`, and the four `bg_scar_*` shapes.
+- Verify: `cd android && ./gradlew :app:assembleFdroidDebug -Parm64 --console=plain`
+  → **BUILD SUCCESSFUL**. APK `ScarHazardMaps-26101219-fdroid-debug.apk`.
+- On-device screenshots (day idle / hazard-active / night) are the SCA-53/SCA-84 QA step;
+  no device is attached to this box.

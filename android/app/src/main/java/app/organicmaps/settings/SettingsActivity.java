@@ -18,10 +18,18 @@ public class SettingsActivity
                                            PreferenceFragmentCompat.OnPreferenceStartScreenCallback
 {
   private static final String EXTRA_OPEN_VOICE_INSTRUCTIONS = "open_voice_instructions";
+  private static final String EXTRA_OPEN_HAZARDS = "open_hazards";
 
   public static void startForVoiceInstructions(@NonNull Context context)
   {
     final Intent intent = new Intent(context, SettingsActivity.class).putExtra(EXTRA_OPEN_VOICE_INSTRUCTIONS, true);
+    context.startActivity(intent);
+  }
+
+  /** SCA-54 Rev 3 §3.3 — the hazard status capsule opens Hazards settings in one tap. */
+  public static void startForHazards(@NonNull Context context)
+  {
+    final Intent intent = new Intent(context, SettingsActivity.class).putExtra(EXTRA_OPEN_HAZARDS, true);
     context.startActivity(intent);
   }
 
@@ -44,6 +52,9 @@ public class SettingsActivity
 
     if (savedInstanceState == null && getIntent().getBooleanExtra(EXTRA_OPEN_VOICE_INSTRUCTIONS, false))
       stackFragment(VoiceInstructionsSettingsFragment.class, getString(R.string.pref_tts_enable_title), null);
+
+    if (savedInstanceState == null && getIntent().getBooleanExtra(EXTRA_OPEN_HAZARDS, false))
+      stackFragment(HazardSettingsFragment.class, getString(R.string.pref_hazards_screen_title), null);
   }
 
   @Override
