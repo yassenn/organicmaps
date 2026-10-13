@@ -1,0 +1,14 @@
+plugins {
+  id 'com.android.library'
+}
+
+apply from: "${rootProject.rootDir}/groovy/common-config.gradle"
+
+android {
+  namespace 'app.scarpirates.voice'
+  enableKotlin = true  // see app/build.gradle
+}
+
+dependencies {
+  testImplementation libs.junit
+}

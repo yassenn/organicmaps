@@ -223,6 +223,7 @@ dependencies {
   implementation project(':libs:interop')
   implementation project(':libs:parking')
   implementation project(':libs:places')
+  implementation project(':libs:voice')
   implementation project(':libs:routing')
   implementation project(':libs:utils')
 
@@ -297,6 +298,11 @@ def allowedPermissions = [
     "name='androidx.car.app.ACCESS_SURFACE'",
     // SCA-149: Waze car capability parity (SCA-138 §4.4)
     "name='android.car.permission.CAR_INFO'",
+    // SCA-166 voice parity (wave 5): the optional "record custom prompts" half of Waze's
+    // CustomPromptsRecordingActivity needs the microphone. Requested at runtime only when the
+    // user taps record in the voice settings; audio is stored in app-private storage and never
+    // leaves the device. Declared in android/libs/voice/src/main/AndroidManifest.xml.
+    "name='android.permission.RECORD_AUDIO'",
     // storage
     "name='android.permission.READ_EXTERNAL_STORAGE' maxSdkVersion='22'",
     // internal permissions

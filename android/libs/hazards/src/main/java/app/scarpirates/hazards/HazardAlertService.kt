@@ -8,6 +8,14 @@ import androidx.annotation.VisibleForTesting
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.LocationListener
 import app.organicmaps.sdk.sound.TtsPlayer
+import app.scarpirates.voice.CustomPromptKey
+import app.scarpirates.voice.SharedPrefsCustomPromptStore
+import app.scarpirates.voice.SharedPrefsVoiceProfileStore
+import app.scarpirates.voice.SpeechSink
+import app.scarpirates.voice.VoiceProfileManager
+import app.scarpirates.voice.VoicePromptPlayer
+import app.scarpirates.voice.VoicePromptResolver
+import java.io.File
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
@@ -32,6 +40,15 @@ object HazardAlertService {
   @Volatile
   private var appContext: Context? = null
   private val locationListener = LocationListener { location -> onLocationChanged(location) }
+
+  // SCA-166 voice parity: when the user has recorded their own navigation prompts and switched
+  // them on, play the recording; otherwise speak the standard phrase through the existing TTS
+  // path. Built once from the app context; a null resolver (custom prompts unavailable) keeps
+  // the original TTS-only behaviour.
+  @Volatile
+  private var promptResolver: VoicePromptResolver? = null
+  private val speechSink = SpeechSink { text -> TtsPlayer.INSTANCE.speak(text) }
+  private val promptPlayer by lazy { VoicePromptPlayer(speechSink) }
 
   /** One hazard warning; delivered on the main thread. */
   fun interface Listener {
@@ -78,7 +95,7 @@ object HazardAlertService {
       val alert = engine.onLocation(fix, System.currentTimeMillis(), nearby)
       if (alert != null) {
         if (settings.isVoiceEnabled() && TtsPlayer.getState().isReady) {
-          TtsPlayer.INSTANCE.speak(speech(alert))
+          speakAlert(context, alert)
         }
         listeners.forEach { listener -> mainHandler.post { listener.onHazardAlert(alert) } }
       }
@@ -116,5 +133,37 @@ object HazardAlertService {
     return "$kind ${alert.distanceM.toInt()} meters ahead"
   }
 
+  /**
+   * Deliver one hazard warning: the user's own recording for this hazard kind when custom prompts
+   * are enabled and a clip exists, otherwise the standard spoken phrase via TTS. A playback failure
+   * inside [VoicePromptPlayer] degrades to the same TTS fallback, so the driver is always warned.
+   */
+  private fun speakAlert(context: Context, alert: HazardAlert) {
+    val resolver = promptResolver ?: synchronized(this) {
+      promptResolver ?: buildResolver(context).also { promptResolver = it }
+    }
+    promptPlayer.play(resolver.resolve(promptKey(alert.hazard.type)), speech(alert))
+  }
+
+  private fun buildResolver(context: Context): VoicePromptResolver {
+    val profileManager = VoiceProfileManager(SharedPrefsVoiceProfileStore(context))
+    return VoicePromptResolver(
+      { profileManager.get() },
+      SharedPrefsCustomPromptStore(context),
+      File(context.filesDir, VOICE_PROMPTS_DIR),
+    )
+  }
+
+  /** The recorded-prompt slot a hazard kind maps onto. */
+  private fun promptKey(type: HazardType): CustomPromptKey = when (type) {
+    HazardType.FIXED_CAMERA -> CustomPromptKey.FIXED_CAMERA
+    HazardType.MOBILE_CAMERA -> CustomPromptKey.MOBILE_CAMERA
+    HazardType.POLICE -> CustomPromptKey.POLICE
+    HazardType.ACCIDENT -> CustomPromptKey.ACCIDENT
+    HazardType.HAZARD -> CustomPromptKey.HAZARD
+    HazardType.TRAFFIC_JAM -> CustomPromptKey.TRAFFIC_JAM
+  }
+
   private const val BOX_DEG = 0.02 // ~2.2 km square around the fix: enough for the 1 km jam threshold.
+  private const val VOICE_PROMPTS_DIR = "voice-prompts"
 }

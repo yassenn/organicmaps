@@ -545,3 +545,48 @@ minimal core edits (no native/JNI change — navigation reuses the existing rout
 - APK: `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101320-fdroid-debug.apk`.
 - **Device QA pending** (hand off to Rafiki): set Home → navigate (route starts from the current
   position, not (0,0)) → clear; Home/Work persist across an app restart.
+
+### SCA-149 wave 5 / SCA-166: voice parity — custom voice picker + prompt recording (2026-10-13)
+
+The offline half of Waze's `CustomVoicesFallbackVoicePickerActivity` /
+`CustomPromptsRecordingActivity` parity (plan §5/§7), over Organic Maps' **existing** TTS. New thin
+module `android/libs/voice` (package `app.scarpirates.voice`); no second TTS engine, offline only.
+
+- **Voice profile / picker** — `VoiceProfile` (voice id + language + rate/pitch/volume +
+  custom-prompts flag) persisted locally in `SharedPrefsVoiceProfileStore`; `VoiceProfileManager`
+  clamps every numeric field on read and write and falls back to the engine default when a saved
+  voice is no longer on the device. `VoiceCatalog` distils the platform TTS voice list into the
+  languages Organic Maps actually speaks and that are **downloaded** (so every picker option works
+  with no network) — pure logic, unit-tested.
+- **Custom prompts** — `CustomPromptKey` (the six hazard alert kinds), `CustomPrompt` +
+  `CustomPromptStore`/`SharedPrefsCustomPromptStore` (metadata only), and
+  `CustomPromptRecordingManager` (writes a `.tmp` clip, commits it atomically on stop, discards
+  clips < 300 ms or > 30 s, deletes file+metadata together). Real capture is
+  `MediaRecorderPromptRecorder` (AAC/MPEG-4, mic released immediately on stop); tests inject a fake
+  recorder, so the manager is JVM-testable against a temp dir.
+- **Used by the existing voice-guidance path** — `VoicePromptResolver` decides, per alert, between
+  the user's recording and the standard phrase; `VoicePromptPlayer` plays the clip via `MediaPlayer`
+  and degrades to a `SpeechSink` (TTS) on any failure. Thin touch point:
+  `HazardAlertService.speakAlert()` — when custom prompts are off (default) or no clip exists the
+  behaviour is byte-for-byte the old `TtsPlayer.INSTANCE.speak(speech(alert))` path.
+- **New permission: `android.permission.RECORD_AUDIO`** (the only one). Needed for the optional
+  "record custom prompts" half; requested at runtime only when the user starts recording, audio is
+  written to app-private storage (`filesDir/voice-prompts`) and never leaves the device. Declared in
+  `android/libs/voice/src/main/AndroidManifest.xml` and allowlisted in `app/build.gradle`
+  `allowedPermissions` (remove both together if the recording half is dropped).
+- Wiring: `settings.gradle` (`include ':libs:voice'`), `app/build.gradle`
+  (`implementation project(':libs:voice')`), `libs/hazards/build.gradle`
+  (`implementation project(':libs:voice')`).
+- Verify (build log, 2026-10-13):
+  `cd android && JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ./gradlew \
+   :libs:voice:testDebugUnitTest :libs:hazards:testDebugUnitTest :app:assembleFdroidDebug -Parm64 --console=plain`
+  → BUILD SUCCESSFUL; `:libs:voice` 24 tests (0 failures: 8 profile, 5 catalog, 7 recording,
+  4 resolver); `:libs:hazards` 42 tests (0 failures, unchanged); `checkFdroidDebugApkPermissions`
+  passed with `RECORD_AUDIO` present in the merged manifest.
+- APK: `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101321-fdroid-debug.apk`.
+- **Not in this wave (UI affordance)** — the settings screen to browse and pick a voice and to
+  record/delete prompts is a follow-up child (`VoiceInstructionsSettingsFragment` + new
+  `prefs_*`). The offline logic it will drive is complete and tested here.
+- **Device QA pending** (Rafiki): custom-prompts off → unchanged TTS alerts; record a prompt for one
+  hazard kind, enable custom prompts → that alert plays the recording; delete → TTS again; mic only
+  prompts on the record tap.

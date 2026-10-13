@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!--
+    SCA-166 (voice parity, wave 5). The ONLY new permission this feature needs is RECORD_AUDIO:
+    the optional "record custom prompts" half of Waze's CustomPromptsRecordingActivity parity
+    captures the user's own voice for the standard navigation phrases. It is declared here (so the
+    app module manifest merge picks it up) but is requested at runtime ONLY when the user taps
+    "record" in the voice settings; nothing records in the background and no audio ever leaves the
+    device. This is allowlisted in android/app/build.gradle `allowedPermissions`.
+    If the recording half is ever dropped, delete this line and the allowlist entry together.
+  -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+</manifest>

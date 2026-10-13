@@ -17,5 +17,8 @@ dependencies {
   // App-layer wiring: the map-mark JNI bridge lives in :sdk (Framework.java).
   api project(':sdk')
 
+  // SCA-166 voice parity: recorded navigation prompts play through the existing TTS path.
+  implementation project(':libs:voice')
+
   testImplementation libs.junit
 }
