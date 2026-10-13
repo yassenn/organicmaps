@@ -1,0 +1,19 @@
+plugins {
+    id 'com.android.library'
+}
+
+apply from: "${rootProject.rootDir}/groovy/common-config.gradle"
+
+android {
+  namespace 'app.scarpirates.nearby'
+  enableKotlin = true  // see app/build.gradle
+}
+
+dependencies {
+  implementation libs.gson
+
+  // App-layer wiring: the map-mark JNI bridge lives in :sdk (Framework.java).
+  api project(':sdk')
+
+  testImplementation libs.junit
+}

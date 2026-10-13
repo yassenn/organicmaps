@@ -221,6 +221,7 @@ dependencies {
   implementation project(':libs:googleassistant')
   implementation project(':libs:hazards')
   implementation project(':libs:interop')
+  implementation project(':libs:nearby')
   implementation project(':libs:parking')
   implementation project(':libs:places')
   implementation project(':libs:voice')
