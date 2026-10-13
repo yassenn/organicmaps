@@ -415,3 +415,27 @@ Verify:
 cd android && JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ./gradlew \
   :libs:interop:testDebugUnitTest :app:assembleFdroidDebug -Parm64 --console=plain
 ```
+
+### SCA-149 wave 2: clean-room SDK automation surface (AIDL) (2026-10-13)
+
+Third-party automation surface under our own namespace `app.scarpirates.interop` — the capability
+Waze exposes via `com.waze.sdk.*` (SCA-138 §4.2), reimplemented clean-room. No `com.waze.*`
+identifier is declared or bound. Contract/spec/mapping: `android/libs/interop/INTEROP-SDK.md`.
+
+- AIDL: `android/libs/interop/src/main/aidl/app/scarpirates/interop/ISdkService.aidl`
+  (`getApiVersion`, `openRoute`, `openRouteFromCurrentLocation`, `search`, `showPoint`).
+- Implementation: `SdkService` (exported `Service`) → `SdkRequestHandler` (pure, JVM-testable) →
+  `SdkUrlBuilder` builds `om://route|search|map` URLs → opened via the app's existing deep-link
+  path. No network I/O; offline behaviour unchanged.
+- Manifest (`android/libs/interop/src/main/AndroidManifest.xml`): service `exported="true"`, guarded
+  by the app-declared permission `app.scarpirates.interop.permission.BIND_SDK_SERVICE`; bind action
+  `app.scarpirates.interop.action.BIND_SDK`. Declaring a `<permission>` does not add a
+  `<uses-permission>`, so the APK permission-checker is unaffected.
+- AIDL is enabled for the module via `android { buildFeatures { aidl = true } }`.
+
+Verify:
+
+```bash
+cd android && ./gradlew :libs:interop:testDebugUnitTest --console=plain
+cd android && ./gradlew :app:assembleFdroidDebug -Parm64 --console=plain   # runs the APK permission check
+```
