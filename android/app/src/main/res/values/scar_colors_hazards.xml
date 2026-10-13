@@ -9,6 +9,7 @@
   <color name="scar_severity_info">#FF1565C0</color>
   <color name="scar_severity_neutral">#FF546E7A</color>
   <color name="scar_marker_camera">#FF2E7D32</color>
+  <color name="scar_hazard_glyph">#FFFFFFFF</color>
   <color name="scar_donation_action">#FF0B5D2E</color>
   <color name="scar_status_text">#FF77671E</color>
 </resources>

@@ -35,6 +35,11 @@
         android:defaultValue="true" />
   </PreferenceCategory>
 
+  <Preference
+      android:key="hazards_legend"
+      android:title="@string/pref_hazards_legend_title"
+      android:summary="@string/pref_hazards_legend_summary" />
+
   <ListPreference
       android:key="hazards_distance"
       android:title="@string/pref_hazards_distance_title"

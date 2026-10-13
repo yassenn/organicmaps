@@ -8,6 +8,7 @@ import androidx.preference.TwoStatePreference;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import app.organicmaps.R;
+import app.organicmaps.hazards.HazardLegendBottomSheetFragment;
 import app.scarpirates.hazards.HazardSettings;
 import app.scarpirates.hazards.HazardSettingsKt;
 import app.scarpirates.hazards.HazardSyncWorker;
@@ -61,6 +62,13 @@ public class HazardSettingsFragment extends BaseXmlSettingsFragment
         return true;
       });
     }
+
+    final Preference legendPref = getPreference("hazards_legend");
+    legendPref.setOnPreferenceClickListener((p) ->
+    {
+      HazardLegendBottomSheetFragment.show(getParentFragmentManager());
+      return true;
+    });
 
     final ListPreference distancePref = getPreference("hazards_distance");
     distancePref.setValue(Float.toString(settings.distanceFactor()));

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One hazard legend row (SCA-54 Rev 10 §6): 28 dp glyph-on-plate + type name +
+     one-line meaning + the spoken phrase. 56 dp min row height. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:id="@+id/hazard_legend_row"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:minHeight="56dp"
+  android:paddingStart="@dimen/margin_base"
+  android:paddingEnd="@dimen/margin_base"
+  android:paddingTop="8dp"
+  android:paddingBottom="8dp"
+  android:gravity="center_vertical"
+  android:orientation="horizontal">
+
+  <ImageView
+    android:id="@+id/hazard_legend_row_icon"
+    android:layout_width="28dp"
+    android:layout_height="28dp"
+    android:layout_gravity="center_vertical"
+    android:contentDescription="@null"
+    tools:src="@drawable/scar_hazard_mobile_camera" />
+
+  <LinearLayout
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:layout_marginStart="@dimen/margin_base"
+    android:orientation="vertical">
+
+    <TextView
+      android:id="@+id/hazard_legend_row_name"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textAppearance="@style/MwmTextAppearance.Body1"
+      tools:text="Mobile speed cameras" />
+
+    <TextView
+      android:id="@+id/hazard_legend_row_meaning"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="2dp"
+      android:textAppearance="@style/MwmTextAppearance.Body2"
+      tools:text="Reported by drivers — expires" />
+
+    <TextView
+      android:id="@+id/hazard_legend_row_says"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="2dp"
+      android:textAppearance="@style/MwmTextAppearance.Body2"
+      android:textStyle="italic"
+      tools:text="“Mobile speed camera 300 meters ahead”" />
+
+  </LinearLayout>
+
+</LinearLayout>
