@@ -416,6 +416,15 @@ cd android && JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ./gradlew \
   :libs:interop:testDebugUnitTest :app:assembleFdroidDebug -Parm64 --console=plain
 ```
 
+### SCA-149 follow-up: route origin must be the current position (2026-10-13)
+
+A destination-only Waze/Google navigation link carries no origin, so `WazeInterop` emits the
+placeholder `sll=0,0`. Passing that to `RoutingController.prepare()` makes the native router fail with
+"Unable to create route" (open-ocean start; QA on SCA-151, matrix rows 3/4/6). `Factory.UrlProcessor`
+now calls `WazeInterop.isPlaceholderOrigin(lat, lon)` and substitutes the current position
+(`MapObject.MY_POSITION`), falling back to a my-position-flagged point when no fix is available.
+When touching route deep links, keep this substitution — do not route from `(0,0)`.
+
 ### SCA-149 wave 2: clean-room SDK automation surface (AIDL) (2026-10-13)
 
 Third-party automation surface under our own namespace `app.scarpirates.interop` — the capability
