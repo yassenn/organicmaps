@@ -15,7 +15,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
-import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -86,7 +85,8 @@ public class MapButtonsController extends Fragment
   @Nullable
   private TextView mCapsuleText;
   @Nullable
-  private ImageView mCapsuleDot;
+  // A plain <View> dot in the capsule layout; tinted per severity.
+  private View mCapsuleDot;
   private final HazardAlertService.Listener mHazardAlertListener = this::onHazardAlert;
   private final Handler mCapsuleHandler = new Handler(Looper.getMainLooper());
   private static final long CAPSULE_ACTIVE_MS = 8000L;
