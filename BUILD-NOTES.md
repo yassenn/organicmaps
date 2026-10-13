@@ -293,3 +293,52 @@ status capsule, M3 menu sheet, report type-chooser, SDS v1 tokens.
   Both new JNI symbols confirmed present in the packaged `liborganicmaps.so`.
 - Device-visible glyph validation rides with SCA-84; atlas names are still the
   wave-2 stand-ins (SCA-85).
+
+## Symbol-atlas regeneration (SCA-54 wave 2 / SCA-85) — the Qt6 + optipng trap
+
+`tools/unix/generate_symbols.sh` needs two things the host box lacks, and it is
+NOT part of the Gradle Android build (so the usual `assembleFdroidDebug` never
+exercises it):
+
+1. **`skin_generator_tool`** — a CMake Release host binary that links
+   `Qt6::Xml / Qt6::Svg / Qt6::Widgets`. Root `CMakeLists.txt` `find_package(Qt6)`
+   requires the Qt6 **dev** packages, which are not installed and cannot be
+   `apt install`ed here (no passwordless sudo). Also needs the X dev headers
+   (`libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libx11-dev libxext-dev`)
+   because the configure pulls in `3party/glfw`; and Qt6 **Positioning** must be
+   present (`qt6-positioning-dev`) even though the CMake call lists it as optional
+   (Qt 6.4 treats `OPTIONAL_COMPONENTS` as required).
+2. **`optipng`** — missing; the script hard-aborts without it.
+
+Both are solved without sudo:
+
+- **Docker** (user is in the `docker` group) carries Qt6 + optipng. Image recipe
+  and a pinned copy live at `~/.local/omim-skinbuild/Dockerfile` →
+  `docker build -t omim-skinbuild:latest ~/.local/omim-skinbuild`. Packages:
+  `build-essential cmake ninja-build git python3 optipng qt6-base-dev qt6-svg-dev
+  libqt6svg6-dev qt6-positioning-dev libgl1-mesa-dev libxrandr-dev libxinerama-dev
+  libxcursor-dev libxi-dev libx11-dev libxext-dev`.
+- Run it against the repo (host uid so outputs stay host-owned; the skin generator
+  needs a Qt platform plugin — use the offscreen one):
+
+```bash
+REPO=$PWD   # .../_default/organicmaps
+docker run --rm -v "$REPO":/src -w /src -u "$(id -u):$(id -g)" \
+  -e HOME=/tmp -e QT_QPA_PLATFORM=offscreen omim-skinbuild:latest \
+  bash -lc 'bash tools/unix/generate_symbols.sh'
+```
+
+  `QT_QPA_PLATFORM=offscreen` is mandatory; without it `skin_generator_tool`
+  aborts with "could not connect to display" / "Could not load the Qt platform
+  plugin xcb".
+- **`optipng` on the host PATH** (for other callers): extracted, not installed —
+  `apt-get download optipng && dpkg-deb -x optipng_*.deb ~/.local/optipng &&
+  ln -sf ~/.local/optipng/usr/bin/optipng ~/.local/bin/optipng`. `~/.local/bin`
+  is already on PATH.
+- `tools/unix/generate_drules.sh` is pure Python (kothic) and needs NO Qt/optipng —
+  run it on the host with `python3`.
+
+Outputs land in `data/symbols/<density>/<light|dark>/symbols.{png,xml}` (commit
+separately as `[styles] Regenerated`). Hazard glyphs are named
+`scar-hazard-{fixed_camera,mobile_camera,police,accident,hazard,traffic_jam}`;
+the atlas symbol id is the SVG filename without extension.
