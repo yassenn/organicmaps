@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SCA-149 wave 3c-b — saved-places (Home/Work) FAB. Tap opens the set/navigate sheet. -->
+<com.google.android.material.floatingactionbutton.FloatingActionButton
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  android:id="@+id/places_fab"
+  style="@style/MwmWidget.ScarPlacesFab"
+  android:contentDescription="@string/scar_places"
+  app:srcCompat="@drawable/ic_scar_places" />

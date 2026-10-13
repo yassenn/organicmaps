@@ -285,6 +285,22 @@
     <string name="scar_parking_saved">Parking spot saved</string>
     <string name="scar_parking_cleared">Parking spot cleared</string>
     <string name="scar_parking_no_location">Waiting for your location…</string>
+    <string name="scar_places">Saved places</string>
+    <string name="scar_home">Home</string>
+    <string name="scar_work">Work</string>
+    <string name="scar_set_home">Set home</string>
+    <string name="scar_set_work">Set work</string>
+    <string name="scar_set_home_point">Set home from map point</string>
+    <string name="scar_set_work_point">Set work from map point</string>
+    <string name="scar_navigate_home">Navigate home</string>
+    <string name="scar_navigate_work">Navigate work</string>
+    <string name="scar_clear_home">Clear home</string>
+    <string name="scar_clear_work">Clear work</string>
+    <string name="scar_home_saved">Home saved</string>
+    <string name="scar_work_saved">Work saved</string>
+    <string name="scar_home_cleared">Home cleared</string>
+    <string name="scar_work_cleared">Work cleared</string>
+    <string name="scar_places_no_location">Waiting for your location…</string>
     <!-- Settings «Route» category: «Tts announce street names» title -->
     <string name="pref_tts_street_names_title">Announce Street Names</string>
     <!-- Settings «Route» category: «Tts announce street names» description -->

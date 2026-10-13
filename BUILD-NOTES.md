@@ -517,3 +517,31 @@ map marker, mirroring the hazard layer's thin-layer pattern.
   `liborganicmaps.so` (arm64-v8a).
 - **Device QA pending** (Rafiki): no device attached here. Save → marker visible; kill+relaunch
   → marker persists (re-rendered from SharedPreferences); Clear → marker gone.
+
+### SCA-149 wave 3c-b: Home/Work save + navigate UI (2026-10-13)
+
+Gives the wave-3c-a offline store (`app.scarpirates.places`) its UI entry point: set/clear Home and
+Work and one-tap navigate, mirroring the wave-3b parking pattern. Thin `app.scarpirates.*` layer,
+minimal core edits (no native/JNI change — navigation reuses the existing route path).
+
+- **Android glue** (`libs/places`): `SavedPlaceManager` ctor and `set(...)` gained `@JvmOverloads`
+  so Java callers can use the default clock / label (Java cannot use Kotlin default args).
+- **UI** (`app`): new saved-places FAB `@layout/map_buttons_places` (`MwmWidget.ScarPlacesFab`,
+  `ic_scar_places` = Material Symbols "home") added to the utility rail in all four
+  `map_buttons_layout_regular` buckets, below the parking FAB; `MapButtonsController.setupPlacesFab()`
+  → `MwmActivity.showSavedPlacesSheet()`.
+- **`MwmActivity`** SAVED_PLACES bottom sheet, one Home block + one Work block:
+  unset → "Set home/work" (current fix, offline; refuses to invent a position) plus, when a map point
+  is selected, "Set home/work from map point"; set → "Navigate home/work" / "Clear home/work".
+  Navigation calls `startLocationToPoint(...)` so the route origin is the **current position** — the
+  same origin the `om://route` placeholder path resolves — never `(0,0)` (SCA-151 failure mode).
+  Rows dismiss the sheet on tap (existing `MenuAdapter` behaviour). Persistence is the store's
+  SharedPreferences; no map marker is needed for a destination. New `scar_*` places strings.
+- No new permissions; offline only; `checkFdroidDebugApkPermissions` passed.
+- Verify (build log, 2026-10-13):
+  `cd android && JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ./gradlew \
+   :libs:places:testDebugUnitTest :app:assembleFdroidDebug -Parm64 --console=plain`
+  → BUILD SUCCESSFUL in 1m 31s; `:libs:places:testDebugUnitTest` 6 tests, 0 failures.
+- APK: `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101320-fdroid-debug.apk`.
+- **Device QA pending** (hand off to Rafiki): set Home → navigate (route starts from the current
+  position, not (0,0)) → clear; Home/Work persist across an app restart.

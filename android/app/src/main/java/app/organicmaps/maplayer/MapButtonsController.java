@@ -202,6 +202,7 @@ public class MapButtonsController extends Fragment
     setupReportHazardFab();
     setupHazardCapsule();
     setupParkingFab();
+    setupPlacesFab();
     return mFrame;
   }
 
@@ -211,6 +212,14 @@ public class MapButtonsController extends Fragment
     final View fab = mFrame.findViewById(R.id.parking_fab);
     if (fab != null)
       fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showParkingSheet());
+  }
+
+  /** SCA-149 wave 3c-b — the saved-places FAB opens the Home/Work set/navigate sheet. */
+  private void setupPlacesFab()
+  {
+    final View fab = mFrame.findViewById(R.id.places_fab);
+    if (fab != null)
+      fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showSavedPlacesSheet());
   }
 
   /** SCA-54 Rev 3 §3.2 — the single green Report-hazard FAB opens the type chooser. */

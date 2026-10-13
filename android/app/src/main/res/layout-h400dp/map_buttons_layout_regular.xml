@@ -66,6 +66,14 @@
       android:layout_marginTop="@dimen/margin_half"
       app:layout_constraintTop_toBottomOf="@+id/my_position"
       app:layout_constraintEnd_toEndOf="parent" />
+    <!-- SCA-149 wave 3c-b — saved-places (Home/Work) set/navigate FAB. -->
+    <include
+      layout="@layout/map_buttons_places"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/margin_half"
+      app:layout_constraintTop_toBottomOf="@+id/parking_fab"
+      app:layout_constraintEnd_toEndOf="parent" />
   </androidx.constraintlayout.widget.ConstraintLayout>
 
   <include
