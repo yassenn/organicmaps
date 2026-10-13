@@ -58,6 +58,14 @@
       android:layout_marginTop="@dimen/margin_half"
       app:layout_constraintTop_toBottomOf="@+id/zoom_buttons_container"
       app:layout_constraintEnd_toEndOf="parent" />
+    <!-- SCA-149 wave 3b — parking-spot save/clear FAB, at the foot of the rail. -->
+    <include
+      layout="@layout/map_buttons_parking"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/margin_half"
+      app:layout_constraintTop_toBottomOf="@+id/my_position"
+      app:layout_constraintEnd_toEndOf="parent" />
   </androidx.constraintlayout.widget.ConstraintLayout>
 
   <include

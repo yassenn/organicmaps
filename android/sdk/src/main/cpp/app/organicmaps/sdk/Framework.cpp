@@ -5,6 +5,7 @@
 #include "app/organicmaps/sdk/core/jni_helper.hpp"
 #include "app/organicmaps/sdk/hazards/HazardMarksJni.hpp"
 #include "app/organicmaps/sdk/opengl/androidoglcontextfactory.hpp"
+#include "app/organicmaps/sdk/parking/ParkingMarksJni.hpp"
 #include "app/organicmaps/sdk/platform/AndroidPlatform.hpp"
 #include "app/organicmaps/sdk/routing/RoutingJni.hpp"
 #include "app/organicmaps/sdk/util/Distance.hpp"
@@ -1500,6 +1501,12 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetHazardMarks(JNIEnv * 
                                                                        jdoubleArray latlons, jintArray typeOrdinals)
 {
   hazard_marks_jni::SetHazardMarks(env, hazardIds, latlons, typeOrdinals);
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetParkingMark(JNIEnv * env, jclass, jdoubleArray latlon,
+                                                                       jboolean hasSpot)
+{
+  parking_marks_jni::SetParkingMark(env, latlon, hasSpot);
 }
 
 JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeContinueRouteToPoint(JNIEnv * env, jclass, jstring title,

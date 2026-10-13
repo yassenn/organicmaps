@@ -287,6 +287,11 @@ public class Framework
   public static native void nativeSetHazardMarks(@NonNull String[] hazardIds, @NonNull double[] latlons,
                                                  @NonNull int[] typeOrdinals);
 
+  /// Scar Hazard Maps parking layer (app.scarpirates.parking). Replaces the
+  /// PARKING mark layer with at most one mark at latlon[2] (lat, lon); when
+  /// hasSpot is false the layer is cleared. Call from the main thread.
+  public static native void nativeSetParkingMark(@NonNull double[] latlon, boolean hasSpot);
+
   public static native void nativeReplaceRoutePoint(String title, String subtitle, @NonNull RouteMarkType markType,
                                                     int intermediateIndex, boolean isMyPosition, double lat,
                                                     double lon);

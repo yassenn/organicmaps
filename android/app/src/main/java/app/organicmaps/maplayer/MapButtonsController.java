@@ -201,7 +201,16 @@ public class MapButtonsController extends Fragment
     showButton(false, MapButtons.trackRecordingStatus);
     setupReportHazardFab();
     setupHazardCapsule();
+    setupParkingFab();
     return mFrame;
+  }
+
+  /** SCA-149 wave 3b — the parking FAB opens the save/clear sheet. */
+  private void setupParkingFab()
+  {
+    final View fab = mFrame.findViewById(R.id.parking_fab);
+    if (fab != null)
+      fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showParkingSheet());
   }
 
   /** SCA-54 Rev 3 §3.2 — the single green Report-hazard FAB opens the type chooser. */

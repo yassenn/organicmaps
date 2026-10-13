@@ -465,3 +465,38 @@ Verify:
 ```bash
 cd android && ./gradlew :libs:parking:testDebugUnitTest --console=plain
 ```
+
+### SCA-149 wave 3b: parking save/clear UI on map home (2026-10-13)
+
+Gives the wave-3a offline store (`app.scarpirates.parking`) its UI entry point and a
+map marker, mirroring the hazard layer's thin-layer pattern.
+
+- **Native marker** (`libs/map`): new `UserMark::Type::PARKING` (enum in `user_mark.hpp`,
+  `DebugPrint` case in `user_mark.cpp`) + `ParkingMark` (`parking_mark.{hpp,cpp}`) using the
+  pre-built `bookmark-parking-m` atlas symbol (no atlas regen). Registered in
+  `libs/map/CMakeLists.txt`. Session-scoped: the group is cleared/refilled on every push,
+  so nothing leaks into the user's bookmarks.
+- **JNI** (`android/sdk/.../parking/ParkingMarksJni.{hpp,cpp}`): `SetParkingMark(env,
+  latlon[2], hasSpot)` clears/refills the PARKING group. Wired in `Framework.cpp`
+  (`nativeSetParkingMark`) and declared in `Framework.java`; registered in
+  `sdk/src/main/cpp/CMakeLists.txt`.
+- **Android glue** (`libs/parking`): new `ParkingMapLayer` (thin `Framework.nativeSetParkingMark`
+  wrapper) + `api project(':sdk')` dep. `ParkingSpotManager` ctor and `remember(...)` gained
+  `@JvmOverloads` so Java callers can use the default clock / note (Java cannot use Kotlin
+  default args otherwise — compile error caught on the first build).
+- **UI** (`app`): blue parking FAB `@layout/map_buttons_parking` (`MwmWidget.ScarParkingFab`,
+  `ic_scar_parking`) added to the utility rail in all four `map_buttons_layout_regular`
+  buckets; `MapButtonsController.setupParkingFab()` → `MwmActivity.showParkingSheet()`.
+  `MwmActivity` PARKING bottom sheet: no spot → "Save parking spot" (current fix, offline);
+  spot → "Go to parking spot" / "Clear parking spot". `renderParkingSpot()` re-pushes the
+  stored spot onto the map in `onRenderingCreated` (survives restart). New `scar_parking*`
+  strings. No new permissions.
+- Verify:
+  `cd android && ./gradlew :libs:parking:testDebugUnitTest --console=plain`
+  → BUILD SUCCESSFUL (8 tests); `./gradlew :app:assembleFdroidDebug -Parm64 --console=plain`
+  → BUILD SUCCESSFUL (native incremental ~35 s; `checkFdroidDebugApkPermissions` passed).
+- APK: `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101317-fdroid-debug.apk`.
+  `Java_app_organicmaps_sdk_Framework_nativeSetParkingMark` confirmed in the packaged
+  `liborganicmaps.so` (arm64-v8a).
+- **Device QA pending** (Rafiki): no device attached here. Save → marker visible; kill+relaunch
+  → marker persists (re-rendered from SharedPreferences); Clear → marker gone.

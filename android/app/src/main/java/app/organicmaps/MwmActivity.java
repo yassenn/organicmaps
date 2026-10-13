@@ -84,6 +84,10 @@ import app.scarpirates.hazards.HazardMapLayer;
 import app.scarpirates.hazards.HazardReporter;
 import app.scarpirates.hazards.HazardStore;
 import app.scarpirates.hazards.HazardType;
+import app.scarpirates.parking.ParkingMapLayer;
+import app.scarpirates.parking.ParkingSpot;
+import app.scarpirates.parking.ParkingSpotManager;
+import app.scarpirates.parking.SharedPrefsParkingSpotStore;
 import app.organicmaps.sdk.MapRenderingListener;
 import app.organicmaps.sdk.PlacePageActivationListener;
 import app.organicmaps.sdk.Router;
@@ -155,6 +159,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private static final String MAIN_MENU_ID = "MAIN_MENU_BOTTOM_SHEET";
   private static final String LAYERS_MENU_ID = "LAYERS_MENU_BOTTOM_SHEET";
   private static final String HAZARD_REPORT_ID = "HAZARD_REPORT_BOTTOM_SHEET";
+  private static final String PARKING_ID = "PARKING_BOTTOM_SHEET";
 
   private static final String POWER_SAVE_DISCLAIMER_SHOWN = "POWER_SAVE_DISCLAIMER_SHOWN";
 
@@ -165,6 +170,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
   /** Live hazard mark layer (SCA-54 wave 5); created on first use. */
   @Nullable
   private HazardMapLayer mHazardMapLayer;
+
+  /** Remembered parking spot (SCA-149 wave 3b); created on first use. */
+  @Nullable
+  private ParkingSpotManager mParkingSpotManager;
 
   private View mPointChooser;
   private Toolbar mPointChooserToolbar;
@@ -229,6 +238,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     // Wire the hazard mark layer to the live map: registers the viewport hook and
     // paints the startup (Spain) bbox so pins show before the user pans.
     hazardMapLayer().start();
+    // SCA-149 wave 3b — re-push the remembered parking spot (if any) on start.
+    renderParkingSpot();
   }
 
   @NonNull
@@ -237,6 +248,24 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (mHazardMapLayer == null)
       mHazardMapLayer = new HazardMapLayer(this);
     return mHazardMapLayer;
+  }
+
+  @NonNull
+  private ParkingSpotManager parkingSpotManager()
+  {
+    if (mParkingSpotManager == null)
+      mParkingSpotManager = new ParkingSpotManager(new SharedPrefsParkingSpotStore(this));
+    return mParkingSpotManager;
+  }
+
+  /** SCA-149 wave 3b — push the remembered parking spot onto the map (or clear it). */
+  private void renderParkingSpot()
+  {
+    final ParkingSpot spot = parkingSpotManager().current();
+    if (spot != null)
+      ParkingMapLayer.show(spot.getLatitude(), spot.getLongitude());
+    else
+      ParkingMapLayer.hide();
   }
 
   @Override
@@ -2151,7 +2180,78 @@ public class MwmActivity extends BaseMwmFragmentActivity
     }
     if (id.equals(HAZARD_REPORT_ID))
       return buildHazardReportItems();
+    if (id.equals(PARKING_ID))
+      return buildParkingItems();
     return null;
+  }
+
+  /** SCA-149 wave 3b — the parking sheet: save a spot, or go to / clear the remembered one. */
+  @NonNull
+  private ArrayList<MenuBottomSheetItem> buildParkingItems()
+  {
+    final ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
+    final ParkingSpot spot = parkingSpotManager().current();
+    if (spot == null)
+      items.add(new MenuBottomSheetItem(R.string.scar_parking_save, R.drawable.ic_scar_parking,
+                                        this::saveParkingSpotHere));
+    else
+    {
+      items.add(new MenuBottomSheetItem(R.string.scar_parking_go, R.drawable.ic_scar_parking,
+                                        () -> showParkingSpotOnMap(spot)));
+      items.add(new MenuBottomSheetItem(R.string.scar_parking_clear, R.drawable.ic_delete,
+                                        this::clearParkingSpot));
+    }
+    return items;
+  }
+
+  /** Opens the parking save/clear sheet (the blue parking FAB). */
+  public void showParkingSheet()
+  {
+    closeFloatingPanels();
+    showBottomSheet(PARKING_ID);
+  }
+
+  /** Remembers the current position as the parking spot and drops a marker on the map. */
+  private void saveParkingSpotHere()
+  {
+    final LocationHelper locationHelper = MwmApplication.from(this).getLocationHelper();
+    final Location loc = locationHelper.getSavedLocation();
+    final double lat;
+    final double lon;
+    if (loc != null)
+    {
+      lat = loc.getLatitude();
+      lon = loc.getLongitude();
+    }
+    else
+    {
+      final MapObject myPosition = locationHelper.getMyPosition();
+      if (myPosition == null)
+      {
+        // No fix yet: inventing a position would remember the wrong place.
+        Toast.makeText(this, R.string.scar_parking_no_location, Toast.LENGTH_SHORT).show();
+        return;
+      }
+      lat = myPosition.getLat();
+      lon = myPosition.getLon();
+    }
+    parkingSpotManager().remember(lat, lon);
+    ParkingMapLayer.show(lat, lon);
+    Toast.makeText(this, R.string.scar_parking_saved, Toast.LENGTH_SHORT).show();
+  }
+
+  /** Forgets the parking spot and removes its marker. */
+  private void clearParkingSpot()
+  {
+    parkingSpotManager().clear();
+    ParkingMapLayer.hide();
+    Toast.makeText(this, R.string.scar_parking_cleared, Toast.LENGTH_SHORT).show();
+  }
+
+  /** Recenters the map on the remembered parking spot. */
+  private void showParkingSpotOnMap(@NonNull ParkingSpot spot)
+  {
+    Framework.nativeZoomToPoint(spot.getLatitude(), spot.getLongitude(), 16, true);
   }
 
   /** SCA-54 Rev 3 §6 — the report type-chooser: one uniform row per HazardType. */

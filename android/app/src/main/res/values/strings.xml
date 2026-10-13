@@ -278,6 +278,13 @@
     <string name="scar_capsule_all_clear">All clear</string>
     <string name="scar_capsule_info">What the map shows</string>
     <string name="scar_map_layers">Map layers</string>
+    <string name="scar_parking">Parking</string>
+    <string name="scar_parking_save">Save parking spot</string>
+    <string name="scar_parking_clear">Clear parking spot</string>
+    <string name="scar_parking_go">Go to parking spot</string>
+    <string name="scar_parking_saved">Parking spot saved</string>
+    <string name="scar_parking_cleared">Parking spot cleared</string>
+    <string name="scar_parking_no_location">Waiting for your location…</string>
     <!-- Settings «Route» category: «Tts announce street names» title -->
     <string name="pref_tts_street_names_title">Announce Street Names</string>
     <!-- Settings «Route» category: «Tts announce street names» description -->
