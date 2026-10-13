@@ -99,7 +99,7 @@ public class Factory
         final RoutePoint from = data.mPoints[0];
         final RoutePoint to = data.mPoints[1];
         RoutingController.get().prepare(
-            MapObject.createMapObject(MapObject.API_POINT, from.mName, "", from.mLat, from.mLon),
+            resolveStartPoint(target, from),
             MapObject.createMapObject(MapObject.API_POINT, to.mName, "", to.mLat, to.mLon));
         return true;
       case RequestType.SEARCH:
@@ -151,6 +151,25 @@ public class Factory
       }
 
       return false;
+    }
+
+    /**
+     * SCA-149: a destination-only Waze/Google navigation link carries a placeholder origin (0,0),
+     * which the router rejects as an open-ocean start ("Unable to create route", SCA-151 QA finding).
+     * Resolve that placeholder to the user's current position; any real origin is kept as-is.
+     */
+    @NonNull
+    private static MapObject resolveStartPoint(@NonNull MwmActivity target, @NonNull RoutePoint from)
+    {
+      if (!WazeInterop.isPlaceholderOrigin(from.mLat, from.mLon))
+        return MapObject.createMapObject(MapObject.API_POINT, from.mName, "", from.mLat, from.mLon);
+
+      final MapObject myPosition = MwmApplication.from(target).getLocationHelper().getMyPosition();
+      // If the position is not known yet, still flag it as "my position" so the native router
+      // resolves it once a fix is available instead of routing from (0,0).
+      return myPosition != null
+          ? myPosition
+          : MapObject.createMapObject(MapObject.MY_POSITION, from.mName, "", from.mLat, from.mLon);
     }
   }
 

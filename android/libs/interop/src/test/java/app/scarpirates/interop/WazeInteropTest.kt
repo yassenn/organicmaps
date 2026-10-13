@@ -1,7 +1,9 @@
 package app.scarpirates.interop
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WazeInteropTest {
@@ -97,5 +99,13 @@ class WazeInteropTest {
         for (entry in DeepLinkMatrix.entries) {
             assertEquals(entry.example, entry.normalized, WazeInterop.normalize(entry.example))
         }
+    }
+
+    @Test
+    fun `route placeholder origin is detected so callers can resolve current position`() {
+        assertTrue(WazeInterop.isPlaceholderOrigin(0.0, 0.0))
+        assertFalse(WazeInterop.isPlaceholderOrigin(48.8584, 2.2945))
+        assertFalse(WazeInterop.isPlaceholderOrigin(0.0, 2.2945))
+        assertFalse(WazeInterop.isPlaceholderOrigin(48.8584, 0.0))
     }
 }

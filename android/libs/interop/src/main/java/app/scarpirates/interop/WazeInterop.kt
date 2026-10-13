@@ -154,6 +154,15 @@ object WazeInterop {
 
     private fun searchUrl(query: String): String = "om://search?query=" + encode(query)
 
+    /**
+     * True when a parsed route origin is the placeholder emitted by [routeUrl] for a
+     * destination-only navigation link (Waze/Google carry no origin). Callers must resolve such an
+     * origin to the user's current position — routing from `(0,0)` fails as an open-ocean start
+     * (SCA-151 QA finding).
+     */
+    @JvmStatic
+    fun isPlaceholderOrigin(lat: Double, lon: Double): Boolean = lat == 0.0 && lon == 0.0
+
     private fun routeUrl(coords: Pair<Double, Double>, name: String?): String {
         val (lat, lon) = coords
         // Param order is fixed and all five keys are required by the native parser:
