@@ -23,6 +23,10 @@ organizations and licensed in different ways:
 
 Please refer to their LICENCE, COPYING or NOTICE files for terms of use.
 Some icons files may be copyrighted by (C) 2020 My.com B.V. (Mail.Ru Group)
+The Scar Hazard Maps hazard-layer glyphs
+(`data/styles/*/*/symbols/scar-hazard-*.svg`) are Material Symbols by Google,
+licensed under the Apache License, Version 2.0
+(https://github.com/google/material-design-icons/blob/master/LICENSE).
 See also the `.reuse/dep5` and `data/copyright.html` file for a full list of copyright notices.
 
 Windows runtime packages include Qt 6 libraries and plugins, copyright The Qt Company Ltd.

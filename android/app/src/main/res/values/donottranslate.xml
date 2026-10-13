@@ -78,5 +78,7 @@
   <string name="telegram" translatable="false">Telegram</string>
   <string name="twitter" translatable="false">X (Twitter)</string>
   <string name="vk" translatable="false">VK</string>
+  <!-- Scar Hazard Maps: attribution shown on the About screen for the vendored hazard glyphs. -->
+  <string name="map_icons_credit" translatable="false">Map icons: Material Symbols by Google, Apache-2.0</string>
 
 </resources>

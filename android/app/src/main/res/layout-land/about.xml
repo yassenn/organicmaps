@@ -294,9 +294,19 @@
 
       <TextView
         android:id="@+id/copyright"
-        android:textAlignment="viewStart"
         style="@style/MwmWidget.TextView.Item"
+        android:textAlignment="viewStart"
         android:text="@string/copyright" />
+
+    <!-- Scar Hazard Maps: required attribution for the vendored Material Symbols hazard glyphs. -->
+    <TextView
+        android:id="@+id/map_icons_credit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/margin_half"
+        android:text="@string/map_icons_credit"
+        android:textAlignment="viewStart"
+        android:textAppearance="@style/MwmTextAppearance.Body3" />
 
     </LinearLayout>
   </ScrollView>
