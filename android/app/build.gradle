@@ -220,6 +220,7 @@ dependencies {
   implementation project(':libs:car')
   implementation project(':libs:googleassistant')
   implementation project(':libs:hazards')
+  implementation project(':libs:interop')
   implementation project(':libs:routing')
   implementation project(':libs:utils')
 
@@ -292,6 +293,8 @@ def allowedPermissions = [
     // Android Auto
     "name='androidx.car.app.NAVIGATION_TEMPLATES'",
     "name='androidx.car.app.ACCESS_SURFACE'",
+    // SCA-149: Waze car capability parity (SCA-138 §4.4)
+    "name='android.car.permission.CAR_INFO'",
     // storage
     "name='android.permission.READ_EXTERNAL_STORAGE' maxSdkVersion='22'",
     // internal permissions

@@ -3,5 +3,7 @@
 
   <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
   <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+  <!-- SCA-149: parity with the Waze car capability set (SCA-138 §4.1/§4.4). -->
+  <uses-permission android:name="android.car.permission.CAR_INFO" />
 
 </manifest>

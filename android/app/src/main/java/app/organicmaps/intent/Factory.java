@@ -22,6 +22,7 @@ import app.organicmaps.sdk.routing.RoutingController;
 import app.organicmaps.sdk.search.SearchEngine;
 import app.organicmaps.sdk.util.StorageUtils;
 import app.organicmaps.sdk.util.concurrency.ThreadPool;
+import app.scarpirates.interop.WazeInterop;
 import java.io.File;
 import java.util.Collections;
 import java.util.List;
@@ -70,9 +71,15 @@ public class Factory
     @Override
     public boolean process(@NonNull Intent intent, @NonNull MwmActivity target)
     {
-      final Uri uri = intent.getData();
+      Uri uri = intent.getData();
       if (uri == null)
         return false;
+
+      // SCA-149: normalize the Waze/Google inbound link surface (waze://, google.navigation:,
+      // google.maps:, *.waze.com) into our own om:// API URL grammar before the native parser runs.
+      final String interopUrl = WazeInterop.normalize(uri.toString());
+      if (interopUrl != null)
+        uri = Uri.parse(interopUrl);
 
       switch (Framework.nativeParseAndSetApiUrl(uri.toString()))
       {

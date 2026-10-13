@@ -178,6 +178,33 @@
           android:scheme="mapsme"/>
       </intent-filter>
 
+      <!-- SCA-149: Waze/Google inbound interop surface (feature-level parity, clean-room).
+           Normalized in app.scarpirates.interop.WazeInterop; see the SCA-149 plan document.
+           *.waze.com hosts are registered BROWSABLE only — we do NOT claim App-Link autoVerify
+           ownership of hosts we do not control. -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+
+        <data android:scheme="waze"/>
+        <data android:scheme="google.maps"/>
+        <data android:scheme="google.navigation"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+
+        <data android:scheme="http"/>
+        <data android:scheme="https"/>
+        <data android:host="waze.com"/>
+        <data android:host="www.waze.com"/>
+        <data android:host="beta.waze.com"/>
+      </intent-filter>
+
       <intent-filter>
         <action android:name="android.intent.action.VIEW"/>
         <category android:name="android.intent.category.DEFAULT"/>
@@ -533,7 +560,12 @@
         tools:ignore="ExportedService">
       <intent-filter>
         <action android:name="androidx.car.app.CarAppService" />
+        <!-- SCA-149: parity with the Waze car service declaration (SCA-138 §4.4) — template
+             navigation app covering Android Auto projection AND AAOS feature cluster. -->
         <category android:name="androidx.car.app.category.NAVIGATION" />
+        <category android:name="androidx.car.app.category.FEATURE_CLUSTER" />
+        <category android:name="android.intent.category.APP_MAPS" />
+        <category android:name="com.google.android.gearhead.vanagon.category.CATEGORY_NAVIGATION" />
       </intent-filter>
       <intent-filter>
         <action android:name="androidx.car.app.action.NAVIGATE" />
@@ -581,8 +613,11 @@
         android:name="com.google.android.gms.car.application"
         android:resource="@xml/automotive_app_desc" />
 
+    <!-- SCA-149: match Waze's declared minimum (SCA-138 §4.4) to widen the addressable head-unit
+         surface. Car screens gate nothing on the level today, so this is a car-QA item: verify on
+         an AA/AAOS unit that no unsupported-template call is reached below level 7, else revert. -->
     <meta-data
         android:name="androidx.car.app.minCarApiLevel"
-        android:value="7" />
+        android:value="5" />
   </application>
 </manifest>

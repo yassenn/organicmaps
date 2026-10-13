@@ -389,3 +389,29 @@ Fix: `FrontendRenderer::RenderUserMarksLayer` now calls `group->SetOverlayVisibi
 `DepthLayer::UserMarkLayer`, mirroring `SearchInNonDisplaceableUserMarksLayer`'s treatment of
 non-search user marks. This is a generic user-mark rendering bug (bookmarks are affected too), so
 the fix lives in core drape rather than the hazard layer.
+
+### SCA-149 wave 1: Waze/Google inbound interop surface (2026-10-13)
+
+New thin module `android/libs/interop` (`app.scarpirates.interop`) normalizes the Waze/Google
+deep-link surface (SCA-138 §4.3) into our own `om://` API URL grammar before
+`Framework.nativeParseAndSetApiUrl()` runs. No core parser changes.
+
+- `WazeInterop.normalize(String): String?` is pure (String in / out, no `android.net.Uri`) so it is
+  JVM-unit-testable and callable from Java as `WazeInterop.normalize(...)` (`@JvmStatic`).
+- Route links must emit params in the native parser's fixed order and all five keys:
+  `om://route?sll=0,0&saddr=&dll=<lat>,<lon>&daddr=<name>&type=vehicle` (see `libs/map/mwm_url.cpp`).
+- Call site: `app/organicmaps/intent/Factory.java` `UrlProcessor` (one delegation edit).
+- Manifest: `waze`/`google.maps`/`google.navigation` schemes + `waze.com`/`www.waze.com`/
+  `beta.waze.com` https hosts added to `SplashActivity`. These hosts are **BROWSABLE only** — we do
+  NOT claim `autoVerify` ownership of `waze.com` (we do not control it).
+- Car parity (SCA-138 §4.4): `AndroidAutoService` filter gains `FEATURE_CLUSTER`, `APP_MAPS`,
+  gearhead `CATEGORY_NAVIGATION`; `minCarApiLevel` 7 → 5; `android.car.permission.CAR_INFO` added in
+  `sdk/car`. Lowering minCarApiLevel is a **car-QA item** — revert to 7 if an unsupported-template
+  call is reached below level 7.
+
+Verify:
+
+```bash
+cd android && JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ./gradlew \
+  :libs:interop:testDebugUnitTest :app:assembleFdroidDebug -Parm64 --console=plain
+```
