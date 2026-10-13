@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SCA-149 wave 4 — nearby fuel/SOS FAB. Tap opens the layer chooser. -->
+<com.google.android.material.floatingactionbutton.FloatingActionButton
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  android:id="@+id/nearby_fab"
+  style="@style/MwmWidget.ScarNearbyFab"
+  android:contentDescription="@string/scar_nearby"
+  app:srcCompat="@drawable/ic_scar_nearby" />

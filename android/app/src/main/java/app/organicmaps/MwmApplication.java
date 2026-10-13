@@ -22,6 +22,7 @@ import androidx.preference.PreferenceManager;
 import app.organicmaps.background.OsmUploadWork;
 import app.scarpirates.hazards.HazardAlertService;
 import app.scarpirates.hazards.HazardBootstrap;
+import app.scarpirates.nearby.NearbyBootstrap;
 import app.organicmaps.downloader.DownloaderNotifier;
 import app.organicmaps.location.TrackRecordingService;
 import app.organicmaps.routing.NavigationService;
@@ -138,6 +139,10 @@ public class MwmApplication extends Application implements Application.ActivityL
     // the phone UI and the car session). Idempotent; never breaks startup.
     HazardBootstrap.onAppCreate(this);
     HazardAlertService.start(this, getLocationHelper());
+    // Nearby layer bootstrap (SCA-149 wave 4): seeds the on-device fuel/SOS store
+    // from the bundled snapshot on first run so both layers work fully offline.
+    // Idempotent; never breaks startup.
+    NearbyBootstrap.onAppCreate(this);
     // SCA-54 Rev 3 §3.4 — the debug scale/FPS overlay ships OFF by default; a developer
     // can re-enable it with the "show_debug_overlay" preference.
     app.organicmaps.sdk.Map.setShowDebugInfo(

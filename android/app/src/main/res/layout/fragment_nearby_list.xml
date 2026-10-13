@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SCA-149 wave 4 — shared list body for the nearby fuel and SOS screens. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="vertical">
+
+  <!-- Distance/price sort toggle (fuel only; the SOS fragment hides it). -->
+  <LinearLayout
+    android:id="@+id/nearbySortToggle"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="8dp"
+    android:visibility="gone">
+
+    <TextView
+      android:id="@+id/nearbySortDistance"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:background="?attr/selectableItemBackground"
+      android:paddingHorizontal="16dp"
+      android:paddingVertical="8dp"
+      android:text="@string/scar_nearby_sort_distance" />
+
+    <TextView
+      android:id="@+id/nearbySortPrice"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="8dp"
+      android:background="?attr/selectableItemBackground"
+      android:paddingHorizontal="16dp"
+      android:paddingVertical="8dp"
+      android:text="@string/scar_nearby_sort_price" />
+  </LinearLayout>
+
+  <FrameLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <androidx.recyclerview.widget.RecyclerView
+      android:id="@+id/nearbyList"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:clipToPadding="false"
+      android:paddingBottom="16dp" />
+
+    <TextView
+      android:id="@+id/nearbyEmpty"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_gravity="center"
+      android:gravity="center"
+      android:padding="32dp"
+      android:text="@string/scar_nearby_fuel_empty"
+      android:textSize="16sp"
+      android:visibility="gone" />
+  </FrameLayout>
+</LinearLayout>

@@ -499,6 +499,19 @@
       </intent-filter>
     </activity>
 
+    <!-- SCA-149 wave 4 — nearby fuel-station and SOS-provider lists (open data). -->
+    <activity
+        android:name="app.organicmaps.nearby.NearbyFuelActivity"
+        android:label="@string/scar_nearby_fuel_title"
+        android:parentActivityName="app.organicmaps.MwmActivity"
+        android:exported="false" />
+
+    <activity
+        android:name="app.organicmaps.nearby.SosProvidersActivity"
+        android:label="@string/scar_nearby_sos_title"
+        android:parentActivityName="app.organicmaps.MwmActivity"
+        android:exported="false" />
+
     <activity
         android:name="app.organicmaps.bookmarks.BookmarkCategoriesActivity"
         android:theme="@style/MwmTheme.CardBg"

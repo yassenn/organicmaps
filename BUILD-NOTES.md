@@ -590,3 +590,26 @@ module `android/libs/voice` (package `app.scarpirates.voice`); no second TTS eng
 - **Device QA pending** (Rafiki): custom-prompts off → unchanged TTS alerts; record a prompt for one
   hazard kind, enable custom prompts → that alert plays the recording; delete → TTS again; mic only
   prompts on the record tap.
+
+## SCA-149 wave 4 — nearby fuel stations + SOS providers (open-data client)
+
+- Thin layer: `android/libs/nearby` (`app.scarpirates.nearby`) — store
+  (`nearby.db`, `places` table), snapshot loader, query rules, `NearbyMapLayer`
+  (viewport-driven, mirrors `HazardMapLayer`), settings, bootstrap.
+- Native overlay: `libs/map/nearby_mark.{hpp,cpp}` + `UserMark::Type::NEARBY`;
+  JNI `Framework.nativeSetNearbyMarks(...)` in
+  `android/sdk/src/main/cpp/app/organicmaps/sdk/nearby/NearbyMarksJni.cpp`.
+- UI: `NearbyFuelActivity`/`NearbyFuelFragment` (distance/price sort) and
+  `SosProvidersActivity`/`SosProvidersFragment`; one map FAB (`nearby_fab`)
+  opens a two-item chooser. No new permissions.
+- Offline seed: `android/libs/nearby/qa/make_snapshot.py` writes the bundled
+  `android/app/src/main/assets/nearby/spain.places` (contract v1, gzip JSONL).
+  Replace it with the backend export (`hazard-service/export_places.py`,
+  `GET /places/region`) once Shenzi imports the real open-data set.
+- Verify (build log, 2026-10-13):
+  `cd android && ./gradlew :libs:nearby:testDebugUnitTest :app:assembleFdroidDebug -Parm64 --console=plain`
+  → BUILD SUCCESSFUL; `:libs:nearby` 18 tests (0 failures);
+  `checkFdroidDebugApkPermissions` passed (no new permissions).
+- APK: `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101322-fdroid-debug.apk`.
+- **Device QA pending** (Rafiki): fuel/SOS pins show offline; FAB chooser opens
+  both lists; distance/price sort; "No price" rows; no network needed.

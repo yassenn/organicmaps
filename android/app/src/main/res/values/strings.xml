@@ -286,6 +286,25 @@
     <string name="scar_parking_cleared">Parking spot cleared</string>
     <string name="scar_parking_no_location">Waiting for your location…</string>
     <string name="scar_places">Saved places</string>
+    <!-- SCA-149 wave 4 — nearby fuel stations + SOS providers (open data). -->
+    <string name="scar_nearby">Nearby</string>
+    <string name="scar_nearby_fuel">Fuel stations</string>
+    <string name="scar_nearby_sos">Emergency &amp; SOS</string>
+    <string name="scar_nearby_fuel_title">Nearby fuel</string>
+    <string name="scar_nearby_sos_title">Emergency &amp; SOS</string>
+    <string name="scar_nearby_sort_distance">Distance</string>
+    <string name="scar_nearby_sort_price">Price</string>
+    <string name="scar_nearby_no_price">No price</string>
+    <string name="scar_nearby_fuel_empty">No fuel stations nearby in the offline data.</string>
+    <string name="scar_nearby_sos_empty">No emergency services nearby in the offline data.</string>
+    <string name="scar_nearby_waiting_location">Waiting for your location…</string>
+    <string name="scar_nearby_sos_emergency_phone">Emergency phone</string>
+    <string name="scar_nearby_sos_defibrillator">Defibrillator</string>
+    <string name="scar_nearby_sos_fire_station">Fire station</string>
+    <string name="scar_nearby_sos_police">Police</string>
+    <string name="scar_nearby_sos_hospital">Hospital</string>
+    <string name="scar_nearby_sos_doctor">Doctor</string>
+    <string name="scar_nearby_sos_other">Emergency service</string>
     <string name="scar_home">Home</string>
     <string name="scar_work">Work</string>
     <string name="scar_set_home">Set home</string>

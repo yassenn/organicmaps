@@ -84,6 +84,7 @@ import app.scarpirates.hazards.HazardMapLayer;
 import app.scarpirates.hazards.HazardReporter;
 import app.scarpirates.hazards.HazardStore;
 import app.scarpirates.hazards.HazardType;
+import app.scarpirates.nearby.NearbyMapLayer;
 import app.scarpirates.parking.ParkingMapLayer;
 import app.scarpirates.parking.ParkingSpot;
 import app.scarpirates.parking.ParkingSpotManager;
@@ -176,6 +177,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Nullable
   private HazardMapLayer mHazardMapLayer;
 
+  /** Live nearby fuel/SOS mark layer (SCA-149 wave 4); created on first use. */
+  @Nullable
+  private NearbyMapLayer mNearbyMapLayer;
+
   /** Remembered parking spot (SCA-149 wave 3b); created on first use. */
   @Nullable
   private ParkingSpotManager mParkingSpotManager;
@@ -251,6 +256,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     // Wire the hazard mark layer to the live map: registers the viewport hook and
     // paints the startup (Spain) bbox so pins show before the user pans.
     hazardMapLayer().start();
+    // SCA-149 wave 4 — wire the nearby fuel/SOS mark layer to the live map the same way.
+    nearbyMapLayer().start();
     // SCA-149 wave 3b — re-push the remembered parking spot (if any) on start.
     renderParkingSpot();
   }
@@ -261,6 +268,14 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (mHazardMapLayer == null)
       mHazardMapLayer = new HazardMapLayer(this);
     return mHazardMapLayer;
+  }
+
+  @NonNull
+  private NearbyMapLayer nearbyMapLayer()
+  {
+    if (mNearbyMapLayer == null)
+      mNearbyMapLayer = new NearbyMapLayer(this);
+    return mNearbyMapLayer;
   }
 
   @NonNull
@@ -1094,6 +1109,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
     // Re-render hazard pins on app resume (the store may have changed while stopped).
     hazardMapLayer().refresh();
+    // SCA-149 wave 4 — same for the nearby fuel/SOS pins.
+    nearbyMapLayer().refresh();
 
     MwmApplication.from(this).getSensorHelper().addListener(this);
   }
@@ -1170,6 +1187,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
     if (mHazardMapLayer != null)
       mHazardMapLayer.stop();
+    if (mNearbyMapLayer != null)
+      mNearbyMapLayer.stop();
   }
 
   @Override

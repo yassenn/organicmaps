@@ -2,6 +2,7 @@ package app.organicmaps.maplayer;
 
 import android.animation.ArgbEvaluator;
 import android.animation.ObjectAnimator;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
@@ -29,6 +30,8 @@ import androidx.lifecycle.ViewModelProvider;
 import app.organicmaps.MwmActivity;
 import app.organicmaps.R;
 import app.organicmaps.hazards.HazardLegendBottomSheetFragment;
+import app.organicmaps.nearby.NearbyFuelActivity;
+import app.organicmaps.nearby.SosProvidersActivity;
 import app.organicmaps.routing.RoutingPlanViewModel;
 import app.organicmaps.settings.SettingsActivity;
 import app.organicmaps.sdk.Framework;
@@ -203,6 +206,7 @@ public class MapButtonsController extends Fragment
     setupHazardCapsule();
     setupParkingFab();
     setupPlacesFab();
+    setupNearbyFab();
     return mFrame;
   }
 
@@ -220,6 +224,22 @@ public class MapButtonsController extends Fragment
     final View fab = mFrame.findViewById(R.id.places_fab);
     if (fab != null)
       fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showSavedPlacesSheet());
+  }
+
+  /** SCA-149 wave 4 — the Nearby FAB opens a chooser for the two open-data layers. */
+  private void setupNearbyFab()
+  {
+    final View fab = mFrame.findViewById(R.id.nearby_fab);
+    if (fab == null)
+      return;
+    fab.setOnClickListener(v -> new AlertDialog.Builder(requireContext())
+        .setTitle(R.string.scar_nearby)
+        .setItems(new CharSequence[] { getString(R.string.scar_nearby_fuel), getString(R.string.scar_nearby_sos) },
+            (dialog, which) -> {
+              final Class<?> target = which == 0 ? NearbyFuelActivity.class : SosProvidersActivity.class;
+              startActivity(new android.content.Intent(requireContext(), target));
+            })
+        .show());
   }
 
   /** SCA-54 Rev 3 §3.2 — the single green Report-hazard FAB opens the type chooser. */
