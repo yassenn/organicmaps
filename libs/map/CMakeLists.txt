@@ -58,6 +58,8 @@ set(SRC
   hazard_mark.hpp
   parking_mark.cpp
   parking_mark.hpp
+  nearby_mark.cpp
+  nearby_mark.hpp
   search_api.cpp
   search_api.hpp
   search_mark.cpp

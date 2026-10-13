@@ -4,6 +4,7 @@
 #include "app/organicmaps/sdk/bookmarks/data/MapObject.hpp"
 #include "app/organicmaps/sdk/core/jni_helper.hpp"
 #include "app/organicmaps/sdk/hazards/HazardMarksJni.hpp"
+#include "app/organicmaps/sdk/nearby/NearbyMarksJni.hpp"
 #include "app/organicmaps/sdk/opengl/androidoglcontextfactory.hpp"
 #include "app/organicmaps/sdk/parking/ParkingMarksJni.hpp"
 #include "app/organicmaps/sdk/platform/AndroidPlatform.hpp"
@@ -1507,6 +1508,13 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetParkingMark(JNIEnv * 
                                                                        jboolean hasSpot)
 {
   parking_marks_jni::SetParkingMark(env, latlon, hasSpot);
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetNearbyMarks(JNIEnv * env, jclass, jobjectArray fuelIds,
+                                                                      jdoubleArray fuelLatlons, jobjectArray sosIds,
+                                                                      jdoubleArray sosLatlons, jintArray sosKinds)
+{
+  nearby_marks_jni::SetNearbyMarks(env, fuelIds, fuelLatlons, sosIds, sosLatlons, sosKinds);
 }
 
 JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeContinueRouteToPoint(JNIEnv * env, jclass, jstring title,

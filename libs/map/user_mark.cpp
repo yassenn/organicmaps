@@ -103,6 +103,7 @@ std::string DebugPrint(UserMark::Type type)
   case UserMark::Type::ROUTE_ALT: return "ROUTE_ALT";
   case UserMark::Type::HAZARD: return "HAZARD";
   case UserMark::Type::PARKING: return "PARKING";
+  case UserMark::Type::NEARBY: return "NEARBY";
   case UserMark::Type::USER_MARK_TYPES_COUNT: return "USER_MARK_TYPES_COUNT";
   case UserMark::Type::USER_MARK_TYPES_COUNT_MAX: return "USER_MARK_TYPES_COUNT_MAX";
   }

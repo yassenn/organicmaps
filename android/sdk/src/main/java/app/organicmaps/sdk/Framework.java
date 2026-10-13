@@ -292,6 +292,14 @@ public class Framework
   /// hasSpot is false the layer is cleared. Call from the main thread.
   public static native void nativeSetParkingMark(@NonNull double[] latlon, boolean hasSpot);
 
+  /// Scar Hazard Maps nearby-places layer (app.scarpirates.nearby). Replaces the
+  /// whole NEARBY mark layer: fuel stations (+ SOS providers) as parallel arrays,
+  /// `latlons` holding (lat, lon) pairs and `sosKinds` the NearbyMark.Kind ordinal
+  /// per SOS row. Call from the main thread.
+  public static native void nativeSetNearbyMarks(@NonNull String[] fuelIds, @NonNull double[] fuelLatlons,
+                                                 @NonNull String[] sosIds, @NonNull double[] sosLatlons,
+                                                 @NonNull int[] sosKinds);
+
   public static native void nativeReplaceRoutePoint(String title, String subtitle, @NonNull RouteMarkType markType,
                                                     int intermediateIndex, boolean isMyPosition, double lat,
                                                     double lon);
