@@ -735,3 +735,33 @@ Five deviations fixed; all are Android-side (layout / resources / wiring), no na
   SCA-224) — this heartbeat had no device.
 - Commits (local; fork has no push remote, only `upstream`): `4d626a5ddc` (rail), `bb2fde31ec`
   (quick cells), `8d838acfbf` (contrast), `88e9c95080` (a11y).
+
+### SCA-227: Android Auto on-device QA harness (Desktop Head Unit)
+
+AA support is compiled in and shipped — nothing to toggle in Gradle. Verified on the shipped APK:
+`aapt2 dump xmltree` shows `com.google.android.gms.car.application` + `androidx.car.app.minCarApiLevel`
+meta-data, `CarAppService` with `category.NAVIGATION`, and a packaged `res/xml/automotive_app_desc.xml`
+= `<automotiveApp><uses name="template"/></automotiveApp>` (correct for Car App Library, NOT `media`).
+
+- A **sideloaded** build appears in the AA launcher only when the AA app's Developer settings →
+  **Unknown sources** is ON. Exact labels pulled from the shipped gearhead APK (17.8.663874):
+  "You're %N step(s) away from developer mode.", "Developer mode enabled…", "Developer settings",
+  "Unknown sources", "Start head unit server".
+- DHU on this box (all no-sudo, like the optipng trick):
+  1. `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "extras;google;auto"`
+     → `$ANDROID_HOME/extras/google/auto/desktop-head-unit`.
+  2. DHU needs `libc++.so.1`, `libc++abi.so.1`, `libunwind.so.1`. Extract from debs into
+     `~/.local/dhu-libs`: `apt-get download libc++1-18 libc++abi1-18 libunwind8`, `dpkg-deb -x`,
+     copy `root/usr/lib/llvm-18/lib/libc++.so.1.0` + `libc++abi.so.1.0` + `libunwind.so.8.0.1` flat
+     with `.so.1` symlinks.
+  3. **TRAP — DHU exits instantly (exit 0) right after "connected." when its stdin is at EOF.**
+     strace shows `read(0,"",1)=0` → `exit_group(0)`. Keep stdin open: `sleep 100000 | desktop-head-unit …`.
+  4. **Use the USB accessory transport** (`--usb=<serial>`), not the adb-forward/TCP-5277 path.
+     Over TCP the phone accepted the socket but never started the session ("Waiting for phone…");
+     over USB it completed the handshake ("Phone reported protocol version 1.7", TLSv1.2, "Verify
+     returned: ok") and rendered the car screen. USB mode drops adb (AOA accessory mode);
+     `adb kill-server && adb start-server` restores it.
+  5. Screenshot the DHU window (no ImageMagick): `ffmpeg -f x11grab -window_id <id> -i :0 -frames:v 1 f.png`;
+     drive it with `xdotool` (extracted to `~/.local/bin`). `DISPLAY=:0` on this box.
+- Status: DHU connects and renders "Connected to Yassine's S25"; the session then waits on the phone
+  ("When safe, check your phone to start Android Auto"). Still to capture: the app in the AA launcher grid.
