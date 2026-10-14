@@ -38,49 +38,52 @@
     android:clipChildren="false"
     android:clipToPadding="false"
     android:padding="@dimen/nav_frame_padding">
+    <!-- SCA-228 (spec check 1) — the report-hazard FAB is the bottom-most action of the rail, so
+         it reads at bottom-right and stays on screen when the rail lifts for the place card /
+         route sheet (check 2), instead of being pushed under the status bar. -->
     <include
       layout="@layout/map_buttons_report_hazard"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-      app:layout_constraintTop_toTopOf="parent"
-      app:layout_constraintEnd_toEndOf="parent" />
-    <include
-      layout="@layout/map_buttons_zoom"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:layout_marginTop="@dimen/margin_half"
-      app:layout_constraintTop_toBottomOf="@+id/report_hazard_fab"
-      app:layout_constraintEnd_toEndOf="parent" />
-    <include
-      layout="@layout/map_buttons_myposition"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:layout_marginTop="@dimen/margin_half"
-      app:layout_constraintTop_toBottomOf="@+id/zoom_buttons_container"
-      app:layout_constraintEnd_toEndOf="parent" />
-    <!-- SCA-149 wave 3b — parking-spot save/clear FAB, at the foot of the rail. -->
-    <include
-      layout="@layout/map_buttons_parking"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:layout_marginTop="@dimen/margin_half"
-      app:layout_constraintTop_toBottomOf="@+id/my_position"
-      app:layout_constraintEnd_toEndOf="parent" />
-    <!-- SCA-149 wave 3c-b — saved-places (Home/Work) set/navigate FAB. -->
-    <include
-      layout="@layout/map_buttons_places"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:layout_marginTop="@dimen/margin_half"
-      app:layout_constraintTop_toBottomOf="@+id/parking_fab"
+      app:layout_constraintBottom_toBottomOf="parent"
       app:layout_constraintEnd_toEndOf="parent" />
     <!-- SCA-149 wave 4 — nearby fuel/SOS layer chooser FAB. -->
     <include
       layout="@layout/map_buttons_nearby"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-      android:layout_marginTop="@dimen/margin_half"
-      app:layout_constraintTop_toBottomOf="@+id/places_fab"
+      android:layout_marginBottom="@dimen/margin_half"
+      app:layout_constraintBottom_toTopOf="@+id/report_hazard_fab"
+      app:layout_constraintEnd_toEndOf="parent" />
+    <!-- SCA-149 wave 3c-b — saved-places (Home/Work) set/navigate FAB. -->
+    <include
+      layout="@layout/map_buttons_places"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginBottom="@dimen/margin_half"
+      app:layout_constraintBottom_toTopOf="@+id/nearby_fab"
+      app:layout_constraintEnd_toEndOf="parent" />
+    <!-- SCA-149 wave 3b — parking-spot save/clear FAB. -->
+    <include
+      layout="@layout/map_buttons_parking"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginBottom="@dimen/margin_half"
+      app:layout_constraintBottom_toTopOf="@+id/places_fab"
+      app:layout_constraintEnd_toEndOf="parent" />
+    <include
+      layout="@layout/map_buttons_myposition"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginBottom="@dimen/margin_half"
+      app:layout_constraintBottom_toTopOf="@+id/parking_fab"
+      app:layout_constraintEnd_toEndOf="parent" />
+    <include
+      layout="@layout/map_buttons_zoom"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginBottom="@dimen/margin_half"
+      app:layout_constraintBottom_toTopOf="@+id/my_position"
       app:layout_constraintEnd_toEndOf="parent" />
   </androidx.constraintlayout.widget.ConstraintLayout>
 
