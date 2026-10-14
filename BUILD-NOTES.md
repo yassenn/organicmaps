@@ -692,3 +692,46 @@ module `android/libs/voice` (package `app.scarpirates.voice`); no second TTS eng
   `btn_search` bounds; `uiautomator` shows the `query` EditText with `text="Where to?"` and
   `hint="Where to?"` (screenshot evidence on SCA-217). Quick cells Home / Work / Add a stop present.
 - Commit: `d736087bec` [android] SCA-217 (local; fork has no push remote, only `upstream`).
+
+### SCA-228: Waze-parity deviations from on-device QA (SCA-225)
+
+Five deviations fixed; all are Android-side (layout / resources / wiring), no native change.
+
+1. **Report FAB was top-right, not bottom-right** (spec check 1) and **pinned to y=0 under the
+   status bar** (40 dp) in place-card / routing modes (check 2). Root cause: the FAB was the
+   *first* entry of the bottom-anchored-later rail, and `MapButtonsController.move()` lifts the
+   whole right rail (`mInnerRightButtonsFrame`) up behind the place card / route sheet. Fixed by
+   re-anchoring the rail to the bottom and making the report FAB its bottom-most entry (nearby /
+   places / parking / my-position / zoom stack above it). Applied to all four buckets:
+   `res/layout/`, `res/layout-land/`, `res/layout-h400dp/`, `res/layout-h400dp-land/`.
+   (`layout-h400dp*`/`layout-land` have no Nearby FAB, so their chain is report→places→…→zoom.)
+2. **Search empty state had no Home / Work / Add-a-stop quick cells** (check 4). The cells were
+   inside the CATEGORIES tab (`fragment_search_categories.xml`), and the empty state opens on the
+   HISTORY tab. Moved the `<include layout="@layout/scar_search_quick_cells"/>` into
+   `fragment_search.xml`, inside `@id/tab_frame` above the `TabLayout` (so it shows on either tab,
+   and hides with `mTabFrame` when a query is active). Wiring moved from `SearchCategoriesFragment`
+   to a new `SearchFragment.setupQuickCells()`.
+3. **Colour contrast** (check 4). Distance label: Blue500 `#0099FF` text on `#F2F5F8` = 2.74:1 →
+   new token `@color/scar_text_accent` `#FF0059B3` (6.2:1). Active route-alternative chip:
+   blue-on-purple-tint 3.44:1 → solid Purple500 `#963EFF` pill (`route_alternative_chip_bg_active`)
+   with white text `@color/on_accent` (4.74:1), per the selected-route-label spec.
+4. **A11y labels** (check 8): `search_icon` (search-field magnifier) got
+   `contentDescription="@string/search"` (was `importantForAccessibility="no"`);
+   `driving_options_btn_img` got `contentDescription="@string/driving_options_title"`.
+
+- Verify: `cd android && JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ./gradlew :app:assembleFdroidDebug -Parm64`
+  → **BUILD SUCCESSFUL** (~10–28 s incremental; `checkFdroidDebugApkPermissions` passes).
+  APK: `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101413-fdroid-debug.apk`
+  (versionCode `26101413`, versionName `2026.10.14-13-FDroid-debug`). Note `versionCode` is derived
+  from the last commit's date + commit count that day (`tools/unix/version.sh`), so it moves
+  automatically — no manual bump.
+- Artifact check (proves the *shipped* APK carries the fix, not just the source):
+  `aapt2 dump xmltree --file res/layout/map_buttons_layout_regular.xml <apk>` shows
+  `report_hazard_fab` with `layout_constraintBottom_toBottomOf=parent` and the other rail entries
+  chained via `layout_constraintBottom_toTopOf` (no `constraintTop`); `res/layout/fragment_search.xml`
+  shows the `<include>` as the first child of `@id/tab_frame`, before the `TabLayout`.
+- On-device re-verification (FAB at bottom-right + ≥48 dp in place/routing, quick cells visible in
+  the empty state, sampled contrast, `uiautomator` labels) belongs to QA on `RZCY12KM30W` (SCA-225 /
+  SCA-224) — this heartbeat had no device.
+- Commits (local; fork has no push remote, only `upstream`): `4d626a5ddc` (rail), `bb2fde31ec`
+  (quick cells), `8d838acfbf` (contrast), `88e9c95080` (a11y).
