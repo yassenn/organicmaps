@@ -28,6 +28,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager.widget.ViewPager;
+import app.organicmaps.MwmActivity;
 import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
 import app.organicmaps.downloader.CountrySuggestFragment;
@@ -248,6 +249,17 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
     updatePeekHeight();
   }
 
+  /** SCA-228 — the Where-to quick cells (Home / Work / Add a stop) in the empty-state chrome. */
+  private void setupQuickCells(@NonNull View root)
+  {
+    final View home = root.findViewById(R.id.quick_cell_home);
+    if (home == null || !(requireActivity() instanceof MwmActivity mwmActivity))
+      return;
+    home.setOnClickListener(v -> mwmActivity.onSearchQuickCellHome());
+    root.findViewById(R.id.quick_cell_work).setOnClickListener(v -> mwmActivity.onSearchQuickCellWork());
+    root.findViewById(R.id.quick_cell_add_stop).setOnClickListener(v -> mwmActivity.onSearchQuickCellAddStop());
+  }
+
   // Location fixes and mode changes cannot end a pick, so they can skip the refresh entirely while
   // none is armed. Callers that can end one (updateFrames()) must stay unguarded to run the reset.
   private void updatePickerRowsIfPicking()
@@ -437,6 +449,9 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
     mPickerActions = root.findViewById(R.id.picker_actions);
     mSearchIcon = root.findViewById(R.id.search_icon);
     mSearchIconWidth = mSearchIcon.getLayoutParams().width;
+    // SCA-228 (spec check 4) — the Where-to quick cells now live in the empty-state chrome above
+    // the tabs, so wire them here (they used to be wired from the CATEGORIES tab fragment).
+    setupQuickCells(root);
     mYourLocation = root.findViewById(R.id.your_location);
     mYourLocation.setOnClickListener(v -> onYourLocationClicked());
     root.findViewById(R.id.choose_on_map).setOnClickListener(v -> mSearchFragmentListener.onChooseOnMapClicked());

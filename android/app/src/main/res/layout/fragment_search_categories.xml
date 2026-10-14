@@ -5,8 +5,8 @@
   android:layout_width="match_parent"
   android:layout_height="match_parent"
   android:orientation="vertical">
-  <!-- SCA-180 Rev 3 §R5 — Home / Work / Add a stop quick cells above the categories. -->
-  <include layout="@layout/scar_search_quick_cells" />
+  <!-- SCA-228 — the Home / Work / Add a stop quick cells moved to the empty-state chrome above
+       the tabs (see fragment_search.xml), so they are always visible in the empty state. -->
   <androidx.recyclerview.widget.RecyclerView
     android:id="@+id/recycler"
     android:layout_width="match_parent"

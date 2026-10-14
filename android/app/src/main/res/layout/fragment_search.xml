@@ -33,6 +33,9 @@
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:orientation="vertical">
+      <!-- SCA-228 (spec check 4) — the Home / Work / Add-a-stop quick cells live in the empty-state
+           chrome, above the HISTORY/CATEGORIES tabs, so they show regardless of the active tab. -->
+      <include layout="@layout/scar_search_quick_cells" />
       <com.google.android.material.tabs.TabLayout
         android:id="@+id/tabs"
         style="@style/MwmWidget.TabLayout"
