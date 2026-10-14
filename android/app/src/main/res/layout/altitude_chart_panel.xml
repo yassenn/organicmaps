@@ -174,6 +174,20 @@
     </FrameLayout>
   </LinearLayout>
 
+  <!-- Planning-only: route alternatives offered by the engine (ETA + distance per variant). Populated
+       from code; hidden when there is no alternative (single route) or while navigating. -->
+  <LinearLayout
+    android:id="@+id/route_alternatives"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/margin_half"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/routing_plan_horizontal_padding"
+    android:paddingEnd="@dimen/routing_plan_horizontal_padding"
+    android:visibility="gone"
+    tools:ignore="UselessParent"
+    tools:visibility="visible" />
+
   <LinearLayout
     android:id="@+id/altitude_chart_container"
     android:layout_width="match_parent"

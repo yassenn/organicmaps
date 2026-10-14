@@ -386,6 +386,18 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
       mRoutingBottomMenuController.resetBuildProgress();
   }
 
+  /**
+   * Called by the activity when the engine finished (re)building the route — including after switching the
+   * active route alternative. Refreshes the ETA bar and the alternatives row from the freshly cached route
+   * info. No-op before the view (and controller) exist.
+   */
+  public void onRouteBuilt()
+  {
+    if (mRoutingBottomMenuController == null || getView() == null)
+      return;
+    updateProgressLabels();
+  }
+
   @Override
   public void onSaveInstanceState(@NonNull Bundle outState)
   {

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Planning route-alternative chip background (inactive variant). Reuses the existing routing pill token,
+     no new hue: the active variant differs only by the accent stroke (route_alternative_chip_bg_active). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+  android:shape="rectangle">
+  <solid android:color="?attr/routingTabPillBg" />
+  <corners android:radius="@dimen/routing_toolbar_pill_corner_radius" />
+</shape>

@@ -173,6 +173,13 @@ public:
   /// a tap-area threshold (kTapPixels * |mercatorPerPixel|), swaps it to active and returns true.
   /// No-op when navigation is active (alts aren't drawn then) or there are no alternatives.
   bool TryTapOnAlternativeRoute(m2::PointD const & mercator, double mercatorPerPixel);
+
+  /// \brief Returns the last built route result (active route plus any alternatives), or nullptr when no
+  /// route has been built yet. The returned pointer aliases the routing session's cached result and is only
+  /// valid for immediate, synchronous inspection on the routing thread; do not store it. Alternatives are
+  /// only present while planning (not following): FollowRoute() clears them by design.
+  routing::RoutesResult const * GetRoutesResult() const;
+
   void GetRouteFollowingInfo(routing::FollowingInfo & info) const { m_routingSession.GetRouteFollowingInfo(info); }
 
   TransitRouteInfo GetTransitRouteInfo() const;

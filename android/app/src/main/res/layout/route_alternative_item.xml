@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One entry in the planning route-alternatives row: per-route ETA + distance, tap to make it active.
+     Text/background are set from code (active vs inactive); the layout stays restylable by design. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:id="@+id/route_alternative_text"
+  style="@style/MwmWidget.TextView.PlanDetail.Number.Secondary"
+  android:layout_width="wrap_content"
+  android:layout_height="wrap_content"
+  android:layout_marginEnd="@dimen/margin_half"
+  android:background="@drawable/route_alternative_chip_bg"
+  android:clickable="true"
+  android:focusable="true"
+  android:gravity="center"
+  android:paddingStart="@dimen/margin_half"
+  android:paddingTop="@dimen/margin_quarter"
+  android:paddingEnd="@dimen/margin_half"
+  android:paddingBottom="@dimen/margin_quarter"
+  tools:text="12 min • 8.4 km" />

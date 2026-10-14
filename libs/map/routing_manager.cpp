@@ -951,6 +951,14 @@ bool RoutingManager::SwapActiveAlternative(size_t idx)
   return true;
 }
 
+routing::RoutesResult const * RoutingManager::GetRoutesResult() const
+{
+  // RouteCall is a no-op when no result has been delivered yet, so the out param stays null.
+  routing::RoutesResult const * result = nullptr;
+  m_routingSession.RouteCall([&result](routing::RoutesResult const & r) { result = &r; });
+  return result;
+}
+
 bool RoutingManager::TryTapOnAlternativeRoute(m2::PointD const & mercator, double mercatorPerPixel)
 {
   // Alts aren't drawn during navigation and the active route shouldn't be tap-swappable.

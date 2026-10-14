@@ -68,6 +68,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <cmath>
 
 #include <android/api-level.h>
 
@@ -1419,6 +1420,57 @@ JNIEXPORT jobject Java_app_organicmaps_sdk_Framework_nativeGetRouteAltitudeData(
                         static_cast<jint>(altInfo.m_maxAltitude));
 }
 
+JNIEXPORT jobjectArray Java_app_organicmaps_sdk_Framework_nativeGetRouteAlternatives(JNIEnv * env, jclass)
+{
+  RoutingManager & rm = frm()->GetRoutingManager();
+  // Alternatives are a planning-only affordance: FollowRoute() clears them, and the engine builds a
+  // single route while navigating. Report "none" there so the UI hides the section instead of showing it empty.
+  if (!rm.IsRoutingActive() || rm.IsRoutingFollowing())
+    return nullptr;
+
+  routing::RoutesResult const * result = rm.GetRoutesResult();
+  // A single route (no accepted alternative) is not an alternatives list.
+  if (result == nullptr || result->m_routes.size() < 2)
+    return nullptr;
+
+  static jclass const altClass = jni::GetGlobalClassRef(env, "app/organicmaps/sdk/routing/RouteAlt");
+  // Java signature : RouteAlt(int idx, int etaSec, double distM, boolean isActive, double diffMidLat, double diffMidLon)
+  static jmethodID const altConstructor = jni::GetConstructorID(env, altClass, "(IIDZDD)V");
+
+  size_t const size = result->m_routes.size();
+  jobjectArray jAlts = env->NewObjectArray(static_cast<jsize>(size), altClass, nullptr);
+  CHECK(jAlts, ());
+  for (size_t i = 0; i < size; ++i)
+  {
+    auto const & route = result->m_routes[i];
+    // Alternatives carry a divergence midpoint (set by IndexRouter::CalculateRoute); the active route has
+    // none, so fall back to its geometric midpoint — same pivot CreateRouteAltMarks uses for the balloons.
+    auto const & diffMid = route.GetDiffMidpoint();
+    m2::PointD const pivot = diffMid ? *diffMid : route.GetMidpoint();
+    ms::LatLon const ll = mercator::ToLatLon(pivot);
+    // RouteBase exposes per-segment distances, not a total; mirror GetTotalTimeSec() and read the last
+    // segment's accumulated distance from the route beginning.
+    auto const & segments = route.GetRouteSegments();
+    double const distM = segments.empty() ? 0.0 : segments.back().GetDistFromBeginningMeters();
+    jni::TScopedLocalRef const alt(env, env->NewObject(altClass, altConstructor, static_cast<jint>(i),
+                                                      static_cast<jint>(std::lround(route.GetTotalTimeSec())), distM,
+                                                      static_cast<jboolean>(i == result->m_activeIdx), ll.m_lat,
+                                                      ll.m_lon));
+    CHECK(alt.get(), ());
+    env->SetObjectArrayElement(jAlts, static_cast<jsize>(i), alt.get());
+  }
+  return jAlts;
+}
+
+JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeSwapActiveAlternative(JNIEnv * env, jclass, jint idx)
+{
+  if (idx < 0)
+    return static_cast<jboolean>(false);
+  // SwapActiveAlternative re-fires the built-route callback, so the Java RoutingController refreshes its
+  // cached info (and this alternatives list) on its own — nothing else to do here.
+  return static_cast<jboolean>(frm()->GetRoutingManager().SwapActiveAlternative(static_cast<size_t>(idx)));
+}
+
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeRouteSetElevationActivePoint(JNIEnv * env, jclass,
                                                                                      jdouble distanceMeters)
 {
@@ -2015,6 +2067,10 @@ namespace
 JNINativeMethod const frameworkMethods[] = {
     {"nativeGetRouteFollowingInfo", "()Lapp/organicmaps/sdk/routing/RoutingInfo;",
      reinterpret_cast<void *>(&Java_app_organicmaps_sdk_Framework_nativeGetRouteFollowingInfo)},
+    {"nativeGetRouteAlternatives", "()[Lapp/organicmaps/sdk/routing/RouteAlt;",
+     reinterpret_cast<void *>(&Java_app_organicmaps_sdk_Framework_nativeGetRouteAlternatives)},
+    {"nativeSwapActiveAlternative", "(I)Z",
+     reinterpret_cast<void *>(&Java_app_organicmaps_sdk_Framework_nativeSwapActiveAlternative)},
 };
 }
 

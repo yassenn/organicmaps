@@ -116,6 +116,10 @@ public class RoutingController
   private RoutingInfo mCachedRoutingInfo;
   @Nullable
   private TransitRouteInfo mCachedTransitRouteInfo;
+  // Route variants (active + alternatives) for the current planning route. Null when the engine offers no
+  // alternative (single route, or any state while navigating). Kept in sync with mCachedRoutingInfo.
+  @Nullable
+  private RouteAlt[] mCachedRouteAlternatives;
 
   private boolean mRouteSaved;
   private int mInvalidRoutePointsTransactionId;
@@ -150,6 +154,7 @@ public class RoutingController
   private void onBuiltRoute()
   {
     mCachedRoutingInfo = Framework.nativeGetRouteFollowingInfo();
+    mCachedRouteAlternatives = Framework.nativeGetRouteAlternatives();
     if (mLastRouterType == Router.Transit)
       mCachedTransitRouteInfo = Framework.nativeGetTransitRouteInfo();
     setBuildState(BuildState.BUILT);
@@ -907,6 +912,27 @@ public class RoutingController
   public TransitRouteInfo getCachedTransitInfo()
   {
     return mCachedTransitRouteInfo;
+  }
+
+  /**
+   * Route variants (active + alternatives) of the current planning route, i.e. real engine output, or null
+   * when the engine offers no alternative (a single route, or any state while navigating). Re-read after
+   * every build, including a swap via {@link #swapActiveAlternative(int)}.
+   */
+  @Nullable
+  public RouteAlt[] getCachedRouteAlternatives()
+  {
+    return mCachedRouteAlternatives;
+  }
+
+  /**
+   * Switches the active planning route to alternative {@code idx}. No-op (returns false) while navigating,
+   * or when the index is out of range or already active. On success the native side re-fires the built-route
+   * callback, so the cached route info and alternative list refresh on their own.
+   */
+  public boolean swapActiveAlternative(int idx)
+  {
+    return Framework.nativeSwapActiveAlternative(idx);
   }
 
   private void setPointsInternal(@Nullable MapObject startPoint, @Nullable MapObject endPoint)

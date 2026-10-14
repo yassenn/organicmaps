@@ -12,6 +12,7 @@ import app.organicmaps.sdk.bookmarks.data.DistanceAndAzimut;
 import app.organicmaps.sdk.bookmarks.data.MapObject;
 import app.organicmaps.sdk.products.ProductsConfig;
 import app.organicmaps.sdk.routing.JunctionInfo;
+import app.organicmaps.sdk.routing.RouteAlt;
 import app.organicmaps.sdk.routing.RouteMarkData;
 import app.organicmaps.sdk.routing.RouteMarkType;
 import app.organicmaps.sdk.routing.RoutingInfo;
@@ -235,6 +236,20 @@ public class Framework
   @FastNative
   @Nullable
   public static native RoutingInfo nativeGetRouteFollowingInfo();
+
+  /**
+   * Route variants (active + alternatives) computed for the current planning route, or null when there is
+   * no alternative to show (a single route, or any state while navigating). Indices are stable and can be
+   * passed back to {@link #nativeSwapActiveAlternative(int)}.
+   */
+  @Nullable
+  public static native RouteAlt[] nativeGetRouteAlternatives();
+
+  /**
+   * Switches the active planning route to alternative {@code idx}. Returns false when the index is out of
+   * range or already active. Re-fires the built-route callback, so cached route info refreshes.
+   */
+  public static native boolean nativeSwapActiveAlternative(int idx);
 
   @Nullable
   /// @param[in] maxDistM Max distance between points in meters.
