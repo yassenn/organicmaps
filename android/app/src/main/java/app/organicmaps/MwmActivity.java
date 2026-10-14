@@ -164,6 +164,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private static final String MAIN_MENU_ID = "MAIN_MENU_BOTTOM_SHEET";
   private static final String LAYERS_MENU_ID = "LAYERS_MENU_BOTTOM_SHEET";
   private static final String HAZARD_REPORT_ID = "HAZARD_REPORT_BOTTOM_SHEET";
+  private static final String HAZARD_REPORT_SUBTYPE_ID = "HAZARD_REPORT_SUBTYPE_BOTTOM_SHEET";
+  private static final String HAZARD_REPORT_CONFIRM_ID = "HAZARD_REPORT_CONFIRM_BOTTOM_SHEET";
   private static final String PARKING_ID = "PARKING_BOTTOM_SHEET";
   private static final String SAVED_PLACES_ID = "SAVED_PLACES_BOTTOM_SHEET";
   private static final String MAP_TYPE_ID = "MAP_TYPE_BOTTOM_SHEET";
@@ -2233,7 +2235,11 @@ public class MwmActivity extends BaseMwmFragmentActivity
       return items;
     }
     if (id.equals(HAZARD_REPORT_ID))
-      return buildHazardReportItems();
+      return buildHazardCategoryItems();
+    if (id.equals(HAZARD_REPORT_SUBTYPE_ID))
+      return buildHazardSubtypeItems();
+    if (id.equals(HAZARD_REPORT_CONFIRM_ID))
+      return buildHazardConfirmItems();
     if (id.equals(PARKING_ID))
       return buildParkingItems();
     if (id.equals(SAVED_PLACES_ID))
@@ -2452,20 +2458,116 @@ public class MwmActivity extends BaseMwmFragmentActivity
     return kind == PlaceKind.HOME;
   }
 
-  /** SCA-54 Rev 3 §6 — the report type-chooser: one uniform row per HazardType. */
+  /** R2 — the chosen report category/sub-type carried across the two sheet steps. */
+  @Nullable
+  private HazardReportCategory mPendingCategory;
+  @Nullable
+  private HazardType mPendingType;
+
+  /**
+   * R2 — the report flow groups the six frozen hazard types into categories (never a
+   * new type): the FAB opens the category chooser, then a sub-type chooser, then a confirm.
+   */
+  private enum HazardReportCategory
+  {
+    CAMERAS(R.string.scar_report_category_cameras, R.drawable.scar_hazard_fixed_camera),
+    POLICE(R.string.scar_report_category_police, R.drawable.scar_hazard_police),
+    ROAD(R.string.scar_report_category_road, R.drawable.scar_hazard_accident),
+    TRAFFIC(R.string.scar_report_category_traffic, R.drawable.scar_hazard_traffic_jam);
+
+    final int titleRes;
+    final int iconRes;
+
+    HazardReportCategory(int titleRes, int iconRes)
+    {
+      this.titleRes = titleRes;
+      this.iconRes = iconRes;
+    }
+  }
+
   @NonNull
-  private ArrayList<MenuBottomSheetItem> buildHazardReportItems()
+  private static HazardType[] subtypesOf(@NonNull HazardReportCategory category)
+  {
+    return switch (category)
+    {
+      case CAMERAS -> new HazardType[] { HazardType.FIXED_CAMERA, HazardType.MOBILE_CAMERA };
+      case POLICE -> new HazardType[] { HazardType.POLICE };
+      case ROAD -> new HazardType[] { HazardType.ACCIDENT, HazardType.HAZARD };
+      case TRAFFIC -> new HazardType[] { HazardType.TRAFFIC_JAM };
+    };
+  }
+
+  /** R2 step 1 — the category chooser (the blue Report-hazard FAB opens this). */
+  @NonNull
+  private ArrayList<MenuBottomSheetItem> buildHazardCategoryItems()
   {
     final ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
-    for (final HazardType type : HazardType.values())
-      items.add(new MenuBottomSheetItem(hazardTitleRes(type), hazardIconRes(type), () -> reportHazard(type)));
+    for (final HazardReportCategory category : HazardReportCategory.values())
+      items.add(new MenuBottomSheetItem(category.titleRes, category.iconRes,
+                                        () -> onHazardCategorySelected(category)));
     return items;
   }
 
-  /** Opens the report type-chooser sheet (the green Report-hazard FAB). */
+  private void onHazardCategorySelected(@NonNull HazardReportCategory category)
+  {
+    mPendingCategory = category;
+    mPendingType = null;
+    showBottomSheet(HAZARD_REPORT_SUBTYPE_ID);
+  }
+
+  /** R2 step 2 — the sub-type chooser for the selected category. */
+  @NonNull
+  private ArrayList<MenuBottomSheetItem> buildHazardSubtypeItems()
+  {
+    final ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
+    if (mPendingCategory == null)
+      return items;
+    for (final HazardType type : subtypesOf(mPendingCategory))
+      items.add(new MenuBottomSheetItem(hazardTitleRes(type), hazardIconRes(type),
+                                        () -> onHazardSubtypeSelected(type)));
+    return items;
+  }
+
+  private void onHazardSubtypeSelected(@NonNull HazardType type)
+  {
+    mPendingType = type;
+    showBottomSheet(HAZARD_REPORT_CONFIRM_ID);
+  }
+
+  /** R2 step 3 — confirm the chosen sub-type, or cancel the whole flow. */
+  @NonNull
+  private ArrayList<MenuBottomSheetItem> buildHazardConfirmItems()
+  {
+    final ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
+    if (mPendingType == null)
+      return items;
+    items.add(new MenuBottomSheetItem(R.string.scar_report_send, hazardIconRes(mPendingType),
+                                      this::confirmHazardReport));
+    items.add(new MenuBottomSheetItem(R.string.cancel, R.drawable.ic_close, this::cancelHazardReport));
+    return items;
+  }
+
+  private void confirmHazardReport()
+  {
+    final HazardType type = mPendingType;
+    mPendingCategory = null;
+    mPendingType = null;
+    if (type != null)
+      reportHazard(type);
+  }
+
+  private void cancelHazardReport()
+  {
+    mPendingCategory = null;
+    mPendingType = null;
+  }
+
+  /** Opens the report category chooser (the blue Report-hazard FAB). */
   public void showHazardReportSheet()
   {
     closeFloatingPanels();
+    mPendingCategory = null;
+    mPendingType = null;
     showBottomSheet(HAZARD_REPORT_ID);
   }
 

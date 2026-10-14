@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SCA-180 Rev 3 §R3 — primary verb fill (Blue500, white glyph/text). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+  android:shape="rectangle">
+  <solid android:color="@color/scar_accent" />
+  <corners android:radius="@dimen/scar_space_3" />
+</shape>

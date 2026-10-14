@@ -16,7 +16,9 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.widget.RelativeLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
@@ -50,6 +52,8 @@ import app.organicmaps.util.Utils;
 import app.organicmaps.util.WindowInsetUtils;
 import app.scarpirates.hazards.HazardAlert;
 import app.scarpirates.hazards.HazardAlertService;
+import app.scarpirates.hazards.HazardStore;
+import app.scarpirates.hazards.HazardTimes;
 import app.scarpirates.hazards.HazardType;
 import app.organicmaps.widget.menu.MyPositionButton;
 import app.organicmaps.widget.placepage.PlacePageViewModel;
@@ -93,6 +97,14 @@ public class MapButtonsController extends Fragment
   private final HazardAlertService.Listener mHazardAlertListener = this::onHazardAlert;
   private final Handler mCapsuleHandler = new Handler(Looper.getMainLooper());
   private static final long CAPSULE_ACTIVE_MS = 8000L;
+
+  // SCA-180 Rev 3 §R3 — optional hazard alerter card (Still there / Not there), shown with the capsule.
+  @Nullable
+  private View mAlertCard;
+  @Nullable
+  private HazardAlert mAlertCardHazard;
+  private final Handler mAlerterHandler = new Handler(Looper.getMainLooper());
+  private static final long ALERTER_ACTIVE_MS = 10000L;
 
   private MapButtonClickListener mMapButtonClickListener;
   private PlacePageViewModel mPlacePageViewModel;
@@ -274,6 +286,87 @@ public class MapButtonsController extends Fragment
         ColorStateList.valueOf(ContextCompat.getColor(requireContext(), dotColorRes(type))));
     mCapsuleHandler.removeCallbacksAndMessages(null);
     mCapsuleHandler.postDelayed(this::resetHazardCapsule, CAPSULE_ACTIVE_MS);
+    showHazardAlerter(alert);
+  }
+
+  /** SCA-180 Rev 3 §R3 — show the optional Still-there / Not-there card alongside the capsule. */
+  private void showHazardAlerter(@NonNull HazardAlert alert)
+  {
+    final View card = ensureAlerterCard();
+    if (card == null)
+      return;
+    mAlertCardHazard = alert;
+    final TextView text = card.findViewById(R.id.scar_alerter_text);
+    if (text != null)
+      text.setText(shortLabel(alert.getHazard().getType()) + " · " + distanceText(alert.getDistanceM()));
+    card.setVisibility(View.VISIBLE);
+    mAlerterHandler.removeCallbacksAndMessages(null);
+    mAlerterHandler.postDelayed(this::hideHazardAlerter, ALERTER_ACTIVE_MS);
+  }
+
+  @Nullable
+  private View ensureAlerterCard()
+  {
+    if (mAlertCard != null)
+      return mAlertCard;
+    // The alerter belongs to the free-driving (regular) chrome; the navigation layout has its own.
+    if (!(mFrame instanceof RelativeLayout))
+      return null;
+    final View card = LayoutInflater.from(requireContext())
+                       .inflate(R.layout.scar_hazard_alerter_card, (ViewGroup) mFrame, false);
+    final RelativeLayout.LayoutParams lp =
+        new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
+    lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+    lp.bottomMargin = (int) (96 * getResources().getDisplayMetrics().density);
+    final View still = card.findViewById(R.id.scar_alerter_still);
+    if (still != null)
+      still.setOnClickListener(v -> onHazardVote(true));
+    final View notThere = card.findViewById(R.id.scar_alerter_not);
+    if (notThere != null)
+      notThere.setOnClickListener(v -> onHazardVote(false));
+    ((ViewGroup) mFrame).addView(card, lp);
+    mAlertCard = card;
+    return card;
+  }
+
+  private void hideHazardAlerter()
+  {
+    if (mAlertCard != null)
+      mAlertCard.setVisibility(View.GONE);
+    mAlertCardHazard = null;
+    mAlerterHandler.removeCallbacksAndMessages(null);
+  }
+
+  /**
+   * SCA-180 Rev 3 §R3 — a local confirm/dismiss vote. Optional and offline-first: it writes the
+   * on-device store only, so it never blocks on the backend and never surfaces an error when the
+   * backend is unreachable.
+   */
+  private void onHazardVote(boolean confirm)
+  {
+    final HazardAlert alert = mAlertCardHazard;
+    hideHazardAlerter();
+    if (alert == null)
+      return;
+    HazardStore store = null;
+    try
+    {
+      store = new HazardStore(requireContext());
+      store.recordVote(alert.getHazard().getId(), HazardTimes.nowUtc(System.currentTimeMillis()), confirm);
+    }
+    catch (Exception ignored)
+    {
+      // Local persistence is best-effort: a locked store must never break the map.
+    }
+    finally
+    {
+      if (store != null)
+        store.close();
+    }
+    Toast.makeText(requireContext(),
+                   confirm ? R.string.scar_alert_thanks_still : R.string.scar_alert_thanks_gone,
+                   Toast.LENGTH_SHORT).show();
   }
 
   private void resetHazardCapsule()
@@ -633,6 +726,7 @@ public class MapButtonsController extends Fragment
     super.onStop();
     HazardAlertService.removeListener(mHazardAlertListener);
     mCapsuleHandler.removeCallbacksAndMessages(null);
+    hideHazardAlerter();
     if (mBlinkingAnimator != null)
     {
       mBlinkingAnimator.cancel();

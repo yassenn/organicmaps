@@ -183,6 +183,19 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore {
     )
   }
 
+  /**
+   * SCA-180 Rev 3 §R3 — records a local confirm/dismiss vote on a hazard. Offline-first:
+   * the vote is written to the on-device store only, so the alerter card never blocks on
+   * the backend and never errors when it is unreachable. Returns false if the row is gone.
+   */
+  fun recordVote(id: String, nowUtc: String, confirm: Boolean): Boolean {
+    val current = activeHazardById(id, nowUtc) ?: return false
+    val updated = if (confirm) current.copy(confirms = current.confirms + 1)
+    else current.copy(dismisses = current.dismisses + 1)
+    upsert(listOf(updated))
+    return true
+  }
+
   fun close() {
     helper.close()
   }

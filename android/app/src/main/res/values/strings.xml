@@ -275,6 +275,17 @@
     <string name="scar_report_hazard">Report hazard</string>
     <string name="scar_report_title">Report a hazard</string>
     <string name="scar_report_queued">Report queued · sent on next sync</string>
+    <!-- SCA-180 Rev 3 §R2 — two-level report sheet (category → sub-type → confirm). -->
+    <string name="scar_report_category_cameras">Cameras</string>
+    <string name="scar_report_category_police">Police</string>
+    <string name="scar_report_category_road">Road</string>
+    <string name="scar_report_category_traffic">Traffic</string>
+    <string name="scar_report_send">Send report</string>
+    <!-- SCA-180 Rev 3 §R3 — optional alerter card (works offline; no error if the backend is unreachable). -->
+    <string name="scar_alert_still_there">Still there</string>
+    <string name="scar_alert_not_there">Not there</string>
+    <string name="scar_alert_thanks_still">Thanks — marked as still there</string>
+    <string name="scar_alert_thanks_gone">Thanks — marked as not there</string>
     <string name="scar_capsule_all_clear">All clear</string>
     <string name="scar_capsule_info">What the map shows</string>
     <string name="scar_map_layers">Map layers</string>
