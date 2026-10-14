@@ -96,7 +96,7 @@
           android:layout_height="match_parent"
           android:minHeight="0dp"
           android:saveEnabled="false"
-          android:hint="@string/search"
+          android:hint="@string/scar_where_to"
           android:imeOptions="actionSearch|flagNoExtractUi"
           android:inputType="text"
           android:singleLine="true"

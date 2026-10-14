@@ -1,9 +1,11 @@
 package app.organicmaps.search;
 
+import android.app.Activity;
 import android.os.Bundle;
 import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.core.view.ViewCompat;
+import app.organicmaps.MwmActivity;
 import app.organicmaps.R;
 import app.organicmaps.base.BaseMwmRecyclerFragment;
 
@@ -18,6 +20,16 @@ public class SearchCategoriesFragment
     getAdapter().updateCategories(this);
 
     ((SearchFragment) getParentFragment()).setRecyclerScrollListener(getRecyclerView());
+
+    // SCA-180 Rev 3 §R5 — the Where-to quick cells. The hosting activity is MwmActivity; the
+    // cells navigate to a saved Home/Work place (or offer to set it) and arm a route stop.
+    final Activity activity = requireActivity();
+    if (activity instanceof MwmActivity mwmActivity)
+    {
+      view.findViewById(R.id.quick_cell_home).setOnClickListener(v -> mwmActivity.onSearchQuickCellHome());
+      view.findViewById(R.id.quick_cell_work).setOnClickListener(v -> mwmActivity.onSearchQuickCellWork());
+      view.findViewById(R.id.quick_cell_add_stop).setOnClickListener(v -> mwmActivity.onSearchQuickCellAddStop());
+    }
   }
 
   @NonNull

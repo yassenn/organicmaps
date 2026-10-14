@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SCA-180 Rev 3 §R5 — the "Where to?" quick cells surfaced on the search screen:
+     Home / Work (saved places) + Add a stop. Material Symbols glyphs, one tap each. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  android:id="@+id/scar_search_quick_cells"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:orientation="horizontal"
+  android:baselineAligned="false"
+  android:paddingStart="@dimen/scar_space_2"
+  android:paddingEnd="@dimen/scar_space_2"
+  android:paddingTop="@dimen/scar_space_2"
+  android:paddingBottom="@dimen/scar_space_1">
+
+  <LinearLayout
+    android:id="@+id/quick_cell_home"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:paddingTop="@dimen/scar_space_2"
+    android:paddingBottom="@dimen/scar_space_2"
+    android:clickable="true"
+    android:focusable="true"
+    android:background="?attr/selectableItemBackgroundBorderless">
+    <ImageView
+      android:layout_width="24dp"
+      android:layout_height="24dp"
+      android:scaleType="centerInside"
+      android:contentDescription="@string/scar_home"
+      app:srcCompat="@drawable/ic_scar_home"
+      app:tint="?android:textColorPrimary" />
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/scar_space_1"
+      android:text="@string/scar_home"
+      android:textSize="12sp"
+      android:maxLines="1"
+      android:ellipsize="end"
+      android:textColor="?android:textColorPrimary" />
+  </LinearLayout>
+
+  <LinearLayout
+    android:id="@+id/quick_cell_work"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:paddingTop="@dimen/scar_space_2"
+    android:paddingBottom="@dimen/scar_space_2"
+    android:clickable="true"
+    android:focusable="true"
+    android:background="?attr/selectableItemBackgroundBorderless">
+    <ImageView
+      android:layout_width="24dp"
+      android:layout_height="24dp"
+      android:scaleType="centerInside"
+      android:contentDescription="@string/scar_work"
+      app:srcCompat="@drawable/ic_scar_work"
+      app:tint="?android:textColorPrimary" />
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/scar_space_1"
+      android:text="@string/scar_work"
+      android:textSize="12sp"
+      android:maxLines="1"
+      android:ellipsize="end"
+      android:textColor="?android:textColorPrimary" />
+  </LinearLayout>
+
+  <LinearLayout
+    android:id="@+id/quick_cell_add_stop"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:paddingTop="@dimen/scar_space_2"
+    android:paddingBottom="@dimen/scar_space_2"
+    android:clickable="true"
+    android:focusable="true"
+    android:background="?attr/selectableItemBackgroundBorderless">
+    <ImageView
+      android:layout_width="24dp"
+      android:layout_height="24dp"
+      android:scaleType="centerInside"
+      android:contentDescription="@string/scar_add_a_stop"
+      app:srcCompat="@drawable/ic_scar_add_stop"
+      app:tint="?android:textColorPrimary" />
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/scar_space_1"
+      android:text="@string/scar_add_a_stop"
+      android:textSize="12sp"
+      android:maxLines="1"
+      android:ellipsize="end"
+      android:textColor="?android:textColorPrimary" />
+  </LinearLayout>
+</LinearLayout>

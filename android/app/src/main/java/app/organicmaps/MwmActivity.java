@@ -37,6 +37,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.IntentSenderRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.CallSuper;
+import androidx.annotation.ColorRes;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
@@ -2458,6 +2459,50 @@ public class MwmActivity extends BaseMwmFragmentActivity
     return kind == PlaceKind.HOME;
   }
 
+  // ---- SCA-180 Rev 3 §R5: search-screen quick cells (Home / Work / Add a stop) ---------------
+
+  /** R5 — the Home quick cell on the search screen: navigate home, or offer to set it. */
+  public void onSearchQuickCellHome()
+  {
+    onSearchQuickCellPlace(PlaceKind.HOME);
+  }
+
+  /** R5 — the Work quick cell on the search screen: navigate work, or offer to set it. */
+  public void onSearchQuickCellWork()
+  {
+    onSearchQuickCellPlace(PlaceKind.WORK);
+  }
+
+  private void onSearchQuickCellPlace(@NonNull PlaceKind kind)
+  {
+    if (savedPlaceManager().get(kind) == null)
+      showSavedPlacesSheet(); // unset: reuse the saved-places sheet so the user can set it here
+    else
+      navigateToPlace(kind);
+  }
+
+  /**
+   * R5 — the Add-a-stop quick cell: arm a stop POI pick on the active route so the next search
+   * result (or map tap) is appended as an intermediate stop. With no route yet there is nothing
+   * to attach a stop to, so we tell the user instead of silently doing nothing.
+   */
+  public void onSearchQuickCellAddStop()
+  {
+    final RoutingController controller = RoutingController.get();
+    if (controller.getStartPoint() == null || controller.getEndPoint() == null)
+    {
+      Toast.makeText(this, R.string.scar_add_stop_no_route, Toast.LENGTH_SHORT).show();
+      return;
+    }
+    if (Framework.nativeIsRoutePointsLimitReached())
+    {
+      onStopPointLimitReached();
+      return;
+    }
+    controller.waitForPoiPickToAppend();
+    Toast.makeText(this, R.string.scar_add_a_stop, Toast.LENGTH_SHORT).show();
+  }
+
   /** R2 — the chosen report category/sub-type carried across the two sheet steps. */
   @Nullable
   private HazardReportCategory mPendingCategory;
@@ -2470,10 +2515,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
    */
   private enum HazardReportCategory
   {
-    CAMERAS(R.string.scar_report_category_cameras, R.drawable.scar_hazard_fixed_camera),
-    POLICE(R.string.scar_report_category_police, R.drawable.scar_hazard_police),
-    ROAD(R.string.scar_report_category_road, R.drawable.scar_hazard_accident),
-    TRAFFIC(R.string.scar_report_category_traffic, R.drawable.scar_hazard_traffic_jam);
+    CAMERAS(R.string.scar_report_category_cameras, R.drawable.ic_scar_type_fixed_camera),
+    POLICE(R.string.scar_report_category_police, R.drawable.ic_scar_type_police),
+    ROAD(R.string.scar_report_category_road, R.drawable.ic_scar_type_accident),
+    TRAFFIC(R.string.scar_report_category_traffic, R.drawable.ic_scar_type_traffic_jam);
 
     final int titleRes;
     final int iconRes;
@@ -2503,8 +2548,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     final ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
     for (final HazardReportCategory category : HazardReportCategory.values())
-      items.add(new MenuBottomSheetItem(category.titleRes, category.iconRes,
-                                        () -> onHazardCategorySelected(category)));
+      items.add(MenuBottomSheetItem.withChip(category.titleRes, category.iconRes,
+                                             categoryChipRes(category), categoryChipFillRes(category),
+                                             () -> onHazardCategorySelected(category)));
     return items;
   }
 
@@ -2523,8 +2569,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (mPendingCategory == null)
       return items;
     for (final HazardType type : subtypesOf(mPendingCategory))
-      items.add(new MenuBottomSheetItem(hazardTitleRes(type), hazardIconRes(type),
-                                        () -> onHazardSubtypeSelected(type)));
+      items.add(MenuBottomSheetItem.withChip(hazardTitleRes(type), hazardIconRes(type),
+                                             hazardReportChipRes(type), hazardReportChipFillRes(type),
+                                             () -> onHazardSubtypeSelected(type)));
     return items;
   }
 
@@ -2541,8 +2588,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     final ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
     if (mPendingType == null)
       return items;
-    items.add(new MenuBottomSheetItem(R.string.scar_report_send, hazardIconRes(mPendingType),
-                                      this::confirmHazardReport));
+    items.add(MenuBottomSheetItem.primary(R.string.scar_report_send, hazardIconRes(mPendingType),
+                                          this::confirmHazardReport));
     items.add(new MenuBottomSheetItem(R.string.cancel, R.drawable.ic_close, this::cancelHazardReport));
     return items;
   }
@@ -2621,12 +2668,66 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     return switch (type)
     {
-      case FIXED_CAMERA -> R.drawable.scar_hazard_fixed_camera;
-      case MOBILE_CAMERA -> R.drawable.scar_hazard_mobile_camera;
-      case POLICE -> R.drawable.scar_hazard_police;
-      case ACCIDENT -> R.drawable.scar_hazard_accident;
-      case HAZARD -> R.drawable.scar_hazard_hazard;
-      case TRAFFIC_JAM -> R.drawable.scar_hazard_traffic_jam;
+      case FIXED_CAMERA -> R.drawable.ic_scar_type_fixed_camera;
+      case MOBILE_CAMERA -> R.drawable.ic_scar_type_mobile_camera;
+      case POLICE -> R.drawable.ic_scar_type_police;
+      case ACCIDENT -> R.drawable.ic_scar_type_accident;
+      case HAZARD -> R.drawable.ic_scar_type_hazard;
+      case TRAFFIC_JAM -> R.drawable.ic_scar_type_traffic_jam;
+    };
+  }
+
+  /**
+   * R2 — the per-type report-chip glyph colour from the SCA-180 visual board: cameras and
+   * police are report_police (Blue400), accident is report_closure (Orange300), hazardous is
+   * report_hazard (Yellow500), traffic is report_jam (Red500).
+   */
+  @ColorRes
+  private static int hazardReportChipRes(@NonNull HazardType type)
+  {
+    return switch (type)
+    {
+      case FIXED_CAMERA, MOBILE_CAMERA, POLICE -> R.color.scar_report_police;
+      case ACCIDENT -> R.color.scar_report_closure;
+      case HAZARD -> R.color.scar_report_hazard;
+      case TRAFFIC_JAM -> R.color.scar_report_jam;
+    };
+  }
+
+  /** R2 — the matching low-alpha chip fill token for a hazard type. */
+  @ColorRes
+  private static int hazardReportChipFillRes(@NonNull HazardType type)
+  {
+    return switch (type)
+    {
+      case FIXED_CAMERA, MOBILE_CAMERA, POLICE -> R.color.scar_report_chip_police;
+      case ACCIDENT -> R.color.scar_report_chip_closure;
+      case HAZARD -> R.color.scar_report_chip_hazard;
+      case TRAFFIC_JAM -> R.color.scar_report_chip_jam;
+    };
+  }
+
+  /** R2 — the category chip glyph colour (a member of the category sets the hue). */
+  @ColorRes
+  private static int categoryChipRes(@NonNull HazardReportCategory category)
+  {
+    return switch (category)
+    {
+      case CAMERAS, POLICE -> R.color.scar_report_police;
+      case ROAD -> R.color.scar_report_closure;
+      case TRAFFIC -> R.color.scar_report_jam;
+    };
+  }
+
+  /** R2 — the matching low-alpha chip fill token for a report category. */
+  @ColorRes
+  private static int categoryChipFillRes(@NonNull HazardReportCategory category)
+  {
+    return switch (category)
+    {
+      case CAMERAS, POLICE -> R.color.scar_report_chip_police;
+      case ROAD -> R.color.scar_report_chip_closure;
+      case TRAFFIC -> R.color.scar_report_chip_jam;
     };
   }
 

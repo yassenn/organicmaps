@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SCA-180 Rev 3 §R5 — Material Symbols "home" (Apache-2.0, Iconify path data,
+     24-viewport family). The Home quick cell on the search screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp"
+  android:height="24dp"
+  android:viewportWidth="24"
+  android:viewportHeight="24"
+  android:tint="?android:attr/colorControlNormal">
+  <path android:fillColor="#FF000000" android:pathData="M4 21V9l8-6l8 6v12h-6v-7h-4v7z"/>
+</vector>

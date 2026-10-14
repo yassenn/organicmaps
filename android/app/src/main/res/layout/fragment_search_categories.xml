@@ -1,15 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout
+<LinearLayout
   xmlns:android="http://schemas.android.com/apk/res/android"
   style="@style/MwmWidget.FrameLayout"
   android:layout_width="match_parent"
-  android:layout_height="match_parent">
+  android:layout_height="match_parent"
+  android:orientation="vertical">
+  <!-- SCA-180 Rev 3 §R5 — Home / Work / Add a stop quick cells above the categories. -->
+  <include layout="@layout/scar_search_quick_cells" />
   <androidx.recyclerview.widget.RecyclerView
     android:id="@+id/recycler"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
     android:background="?windowBackgroundForced"
     android:clipToPadding="false"
     android:scrollbars="vertical"
     android:scrollbarSize="@dimen/scrollbar_size" />
-</FrameLayout>
+</LinearLayout>

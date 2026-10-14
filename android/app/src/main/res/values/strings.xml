@@ -288,6 +288,7 @@
     <string name="scar_alert_thanks_gone">Thanks — marked as not there</string>
     <string name="scar_capsule_all_clear">All clear</string>
     <string name="scar_capsule_info">What the map shows</string>
+    <string name="scar_capsule_content_description">Hazard status</string>
     <string name="scar_map_layers">Map layers</string>
     <string name="scar_parking">Parking</string>
     <string name="scar_parking_save">Save parking spot</string>
@@ -340,6 +341,10 @@
     <string name="scar_map_type_day">Day</string>
     <string name="scar_map_type_night">Night</string>
     <string name="scar_map_type_applied">Map type: %1$s</string>
+    <!-- SCA-180 Rev 3 §R5 — "Where to?" search field + Home/Work quick cells + add-a-stop. -->
+    <string name="scar_where_to">Where to?</string>
+    <string name="scar_add_a_stop">Add a stop</string>
+    <string name="scar_add_stop_no_route">Start a route first to add a stop</string>
     <!-- Settings «Route» category: «Tts announce street names» title -->
     <string name="pref_tts_street_names_title">Announce Street Names</string>
     <!-- Settings «Route» category: «Tts announce street names» description -->

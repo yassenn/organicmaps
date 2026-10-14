@@ -282,6 +282,8 @@ public class MapButtonsController extends Fragment
       return;
     final HazardType type = alert.getHazard().getType();
     mCapsuleText.setText(shortLabel(type) + " · " + distanceText(alert.getDistanceM()));
+    // R8 — keep the clickable capsule's accessibility label in sync with what it announces.
+    mHazardCapsule.setContentDescription(mCapsuleText.getText());
     mCapsuleDot.setBackgroundTintList(
         ColorStateList.valueOf(ContextCompat.getColor(requireContext(), dotColorRes(type))));
     mCapsuleHandler.removeCallbacksAndMessages(null);
@@ -374,6 +376,7 @@ public class MapButtonsController extends Fragment
     if (mCapsuleText == null || mCapsuleDot == null)
       return;
     mCapsuleText.setText(R.string.scar_capsule_all_clear);
+    mHazardCapsule.setContentDescription(requireContext().getString(R.string.scar_capsule_content_description));
     mCapsuleDot.setBackgroundTintList(
         ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.scar_severity_neutral)));
   }

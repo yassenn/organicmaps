@@ -10,7 +10,8 @@
   android:layout_height="wrap_content"
   android:orientation="horizontal"
   android:clickable="true"
-  android:focusable="true">
+  android:focusable="true"
+  android:contentDescription="@string/scar_capsule_content_description">
   <View
     android:id="@+id/scar_capsule_dot"
     android:layout_width="8dp"
