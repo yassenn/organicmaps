@@ -753,11 +753,14 @@ meta-data, `CarAppService` with `category.NAVIGATION`, and a packaged `res/xml/a
 - Our declarations are fine: the app is never in the `Uses for TEMPLATE not defined` denials; it sits in
   the *same* denial bucket as stock `app.organicmaps` (both sideloaded, both denied). The AA
   **Developer settings → Unknown sources** toggle did not change the verdict on this AA build.
-- Test-only workaround for a production head unit: `adb install -r -i com.android.vending <apk>`
-  (verify `dumpsys package <pkg> | grep installerPackageName`). Fakes the install source — dev hack,
-  NOT a distribution path.
-- Proper path: publish to Google Play with the **Android Auto form factor** enabled (internal testing
-  track is enough) and install from Play.
+- **Disproved workaround:** spoofing the install source (`adb install -r -i com.android.vending <apk>`,
+  which does set `installerPackageName=com.android.vending`) does **not** help — the package is still
+  `Package DENIED; failed all other checks`. The Play check is a real GMS verification
+  (`isPackageInstalledByPlayCheck`), not an install-source lookup, and the AA **Unknown sources**
+  developer toggle does not change it either.
+- Only path for a production head unit: publish to Google Play (**internal app sharing** or an internal
+  testing track is enough) with the **Android Auto form factor** enabled, and install from Play.
+  The DHU (developer head unit) remains the only place a sideloaded car app will render.
 
 - A **sideloaded** build appears in the AA launcher only when the AA app's Developer settings →
   **Unknown sources** is ON. Exact labels pulled from the shipped gearhead APK (17.8.663874):
