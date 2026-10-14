@@ -305,7 +305,8 @@ final class RoutingBottomMenuController
       final boolean active = alt.isActive();
       chip.setBackgroundResource(
           active ? R.drawable.route_alternative_chip_bg_active : R.drawable.route_alternative_chip_bg);
-      chip.setTextColor(ThemeUtils.getColor(mContext, active ? android.R.attr.colorAccent : android.R.attr.textColorPrimary));
+      chip.setTextColor(active ? ContextCompat.getColor(mContext, R.color.base_accent_pressed)
+                                : ThemeUtils.getColor(mContext, android.R.attr.textColorPrimary));
       chip.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
       chip.setContentDescription(eta + ", " + distance);
       chip.setOnClickListener(v ->

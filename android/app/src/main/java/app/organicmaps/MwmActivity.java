@@ -166,6 +166,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private static final String HAZARD_REPORT_ID = "HAZARD_REPORT_BOTTOM_SHEET";
   private static final String PARKING_ID = "PARKING_BOTTOM_SHEET";
   private static final String SAVED_PLACES_ID = "SAVED_PLACES_BOTTOM_SHEET";
+  private static final String MAP_TYPE_ID = "MAP_TYPE_BOTTOM_SHEET";
 
   private static final String POWER_SAVE_DISCLAIMER_SHOWN = "POWER_SAVE_DISCLAIMER_SHOWN";
 
@@ -2226,6 +2227,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
       // SCA-54 Rev 3 §3.4 — the layers FAB has moved off the map into the menu.
       items.add(new MenuBottomSheetItem(R.string.scar_map_layers, R.drawable.ic_layers,
                                         this::onMapLayersOptionSelected));
+      // SCA-180 Rev 3 §R6 — the map type (Auto/Day/Night) control.
+      items.add(new MenuBottomSheetItem(R.string.scar_map_type, R.drawable.ic_scar_dark_mode,
+                                        this::onMapTypeOptionSelected));
       return items;
     }
     if (id.equals(HAZARD_REPORT_ID))
@@ -2234,7 +2238,46 @@ public class MwmActivity extends BaseMwmFragmentActivity
       return buildParkingItems();
     if (id.equals(SAVED_PLACES_ID))
       return buildSavedPlacesItems();
+    if (id.equals(MAP_TYPE_ID))
+      return buildMapTypeItems();
     return null;
+  }
+
+  /** SCA-180 Rev 3 §R6 — opens the map type (Auto/Day/Night) sheet. */
+  public void onMapTypeOptionSelected()
+  {
+    closeFloatingPanels();
+    showBottomSheet(MAP_TYPE_ID);
+  }
+
+  /** SCA-180 Rev 3 §R6 — Auto/Day/Night rows wired to {@link ThemeSwitcher} via Config.UiTheme. */
+  @NonNull
+  private ArrayList<MenuBottomSheetItem> buildMapTypeItems()
+  {
+    final ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
+    items.add(new MenuBottomSheetItem(R.string.scar_map_type_auto, R.drawable.ic_scar_theme_auto,
+                                      () -> applyMapType(Config.UiTheme.SYSTEM)));
+    items.add(new MenuBottomSheetItem(R.string.scar_map_type_day, R.drawable.ic_scar_light_mode,
+                                      () -> applyMapType(Config.UiTheme.LIGHT)));
+    items.add(new MenuBottomSheetItem(R.string.scar_map_type_night, R.drawable.ic_scar_dark_mode,
+                                      () -> applyMapType(Config.UiTheme.DARK)));
+    return items;
+  }
+
+  /** Persists the chosen map type and re-applies the application + map theme immediately. */
+  private void applyMapType(@NonNull Config.UiTheme theme)
+  {
+    Config.UiTheme.setUiThemePreference(theme);
+    ThemeSwitcher.INSTANCE.synchronizeApplicationTheme();
+    ThemeSwitcher.INSTANCE.synchronizeMapStyle(this, mMapController.isRenderingActive());
+    final int labelRes = switch (theme)
+    {
+      case LIGHT -> R.string.scar_map_type_day;
+      case DARK -> R.string.scar_map_type_night;
+      default -> R.string.scar_map_type_auto;
+    };
+    closeFloatingPanels();
+    Toast.makeText(this, getString(R.string.scar_map_type_applied, getString(labelRes)), Toast.LENGTH_SHORT).show();
   }
 
   /** SCA-149 wave 3b — the parking sheet: save a spot, or go to / clear the remembered one. */

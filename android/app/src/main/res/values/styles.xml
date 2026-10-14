@@ -83,27 +83,30 @@
     <item name="elevation">@dimen/scar_space_1</item>
   </style>
 
-  <!-- SCA-149 wave 3b — parking-spot save/clear FAB (a second utility FAB). -->
+  <!-- SCA-149 wave 3b — parking-spot save/clear FAB (a second utility FAB).
+       SCA-180 Rev 3 §R10 — utility FABs use the neutral surface; only the report FAB stays saturated. -->
   <style name="MwmWidget.ScarParkingFab" parent="MwmWidget.MapButton">
-    <item name="android:backgroundTint">@color/scar_severity_info</item>
+    <item name="android:backgroundTint">@color/bg_scar_fab_neutral</item>
     <item name="android:tint">@color/white_primary</item>
     <item name="fabCustomSize">@dimen/scar_fab_size</item>
     <item name="maxImageSize">@dimen/scar_control_icon_size</item>
     <item name="elevation">@dimen/scar_space_1</item>
   </style>
 
-  <!-- SCA-149 wave 3c-b — saved-places (Home/Work) set/navigate FAB (a third utility FAB). -->
+  <!-- SCA-149 wave 3c-b — saved-places (Home/Work) set/navigate FAB (a third utility FAB).
+       SCA-180 Rev 3 §R10 — neutral surface, not @color/scar_accent. -->
   <style name="MwmWidget.ScarPlacesFab" parent="MwmWidget.MapButton">
-    <item name="android:backgroundTint">@color/scar_accent</item>
+    <item name="android:backgroundTint">@color/bg_scar_fab_neutral</item>
     <item name="android:tint">@color/white_primary</item>
     <item name="fabCustomSize">@dimen/scar_fab_size</item>
     <item name="maxImageSize">@dimen/scar_control_icon_size</item>
     <item name="elevation">@dimen/scar_space_1</item>
   </style>
 
-  <!-- SCA-149 wave 4 — nearby fuel/SOS layer FAB (a fourth utility FAB). -->
+  <!-- SCA-149 wave 4 — nearby fuel/SOS layer FAB (a fourth utility FAB).
+       SCA-180 Rev 3 §R10 — neutral surface; only the report FAB stays saturated. -->
   <style name="MwmWidget.ScarNearbyFab" parent="MwmWidget.MapButton">
-    <item name="android:backgroundTint">@color/scar_severity_info</item>
+    <item name="android:backgroundTint">@color/bg_scar_fab_neutral</item>
     <item name="android:tint">@color/white_primary</item>
     <item name="fabCustomSize">@dimen/scar_fab_size</item>
     <item name="maxImageSize">@dimen/scar_control_icon_size</item>

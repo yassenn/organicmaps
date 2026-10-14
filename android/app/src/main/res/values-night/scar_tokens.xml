@@ -6,5 +6,20 @@
   <color name="scar_icon_tint">#8AFFFFFF</color>
   <color name="scar_stroke">#14FFFFFF</color>
   <color name="scar_state_layer">#14FFFFFF</color>
+  <!-- scar_accent stays an alias of @color/base_accent (no double source of truth). -->
   <color name="scar_accent">@color/base_accent</color>
+
+  <!-- SCA-180 Rev 3 §R9 — Waze-derived palette, night. -->
+  <color name="scar_brand">#66D9FF</color>
+  <color name="scar_ui_accent">#B388FF</color>
+  <color name="scar_ui_accent_tint_8">#14B388FF</color>
+  <color name="scar_report_hazard">#FFD54F</color>
+  <color name="scar_report_jam">#FF8A80</color>
+  <color name="scar_report_police">#6FCBFF</color>
+  <color name="scar_report_closure">#FFCC9E</color>
+  <color name="scar_surface">#202124</color>
+  <color name="scar_separator">#3C4043</color>
+
+  <!-- SCA-180 Rev 3 §R10 — neutral utility-FAB surface (night). -->
+  <color name="bg_scar_fab_neutral">#9E202124</color>
 </resources>

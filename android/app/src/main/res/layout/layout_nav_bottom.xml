@@ -48,6 +48,7 @@
       android:layout_height="@dimen/nav_icon_size"
       android:layout_weight="0.2"
       android:background="?selectableItemBackgroundBorderless"
+      android:contentDescription="@string/volume"
       android:scaleType="center"
       app:srcCompat="@drawable/ic_voice_on" />
 
@@ -58,6 +59,7 @@
       android:layout_marginEnd="@dimen/nav_bottom_gap"
       android:layout_weight="0.2"
       android:background="?selectableItemBackgroundBorderless"
+      android:contentDescription="@string/settings"
       android:scaleType="center"
       app:srcCompat="@drawable/ic_menu_settings"
       app:tint="?iconTint" />

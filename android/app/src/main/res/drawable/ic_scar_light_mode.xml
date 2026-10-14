@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols "light_mode" (Apache-2.0) — the Day map-type glyph (SCA-180 Rev 3 §R6/§R10). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp"
+  android:height="24dp"
+  android:viewportWidth="960"
+  android:viewportHeight="960"
+  android:tint="?android:attr/colorControlNormal">
+  <path
+    android:fillColor="#FF000000"
+    android:pathData="M480,280q-83,0 -141.5,58.5T280,480q0,83 58.5,141.5T480,680q83,0 141.5,-58.5T680,480q0,-83 -58.5,-141.5T480,280Zm0,80q50,0 85,35t35,85q0,50 -35,85t-85,35q-50,0 -85,-35t-35,-85q0,-50 35,-85t85,-35Zm-280,120H40v-80h160v80Zm720,0H760v-80h160v80ZM440,760v160h-80v-160h80Zm0,-720v160h-80v-160h80ZM256,650l-101,97 -59,-57 100,-96 60,56Zm492,-496l-97,101 -55,-53 101,-97 51,49Zm-98,550l97,101 -57,59 -96,-100 56,-60ZM154,212l101,97 -53,55 -97,-101 49,-51Z" />
+</vector>

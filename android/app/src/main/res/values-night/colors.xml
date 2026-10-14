@@ -2,12 +2,12 @@
 <resources>
   <color name="cursor_edit_field">@color/text_light</color>
 
-  <color name="base_accent">#FF4DBE86</color>
-  <color name="base_accent_pressed">#FF3FA26E</color>
+  <color name="base_accent">#FF4DBEFF</color>
+  <color name="base_accent_pressed">#FF33A6E6</color>
 
   <color name="icon_tint">#FFC4C6C7</color>
 
-  <color name="on_accent">#FF06281A</color>
+  <color name="on_accent">#FF00284D</color>
   <color name="base_red">#FFFF6B6B</color>
 
   <color name="icon_tint_light">#FF76797C</color>

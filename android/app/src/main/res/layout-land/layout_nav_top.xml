@@ -55,6 +55,7 @@
           android:layout_marginBottom="@dimen/nav_next_turn_space"
           android:layout_gravity="center_horizontal"
           app:tint="?iconTint"
+          android:contentDescription="@string/scar_nav_next_turn"
           tools:src="@drawable/ic_roundabout_exit_12"/>
 
       <TextView
@@ -86,6 +87,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         app:tint="?iconTint"
+        android:contentDescription="@string/scar_nav_next_turn"
         tools:src="@drawable/ic_then_left_sharp"/>
     </FrameLayout>
   </RelativeLayout>

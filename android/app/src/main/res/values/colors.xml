@@ -10,9 +10,9 @@
 
   <color name="cursor_edit_field">@color/text_dark</color>
 
-  <color name="base_accent">#FF006C35</color>
-  <color name="base_accent_pressed">#FF055F30</color>
-  <color name="base_accent_transparent">#1E006C35</color>
+  <color name="base_accent">#FF0099FF</color>
+  <color name="base_accent_pressed">#FF0075E3</color>
+  <color name="base_accent_transparent">#1E0099FF</color>
 
   <color name="base_red">#FFC62828</color>
   <color name="dark_red">@color/base_red</color>
@@ -83,7 +83,7 @@
   <color name="button_text_disabled">#42000000</color>
 
   <color name="button_accent_normal">@color/base_accent</color>
-  <color name="button_accent_pressed">#FF055F30</color>
+  <color name="button_accent_pressed">#FF0075E3</color>
   <color name="button_accent_disabled">@color/black_12</color>
   <color name="button_accent_text">@color/on_accent</color>
   <color name="button_accent_text_disabled">#42000000</color>

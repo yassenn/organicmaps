@@ -320,6 +320,15 @@
     <string name="scar_home_cleared">Home cleared</string>
     <string name="scar_work_cleared">Work cleared</string>
     <string name="scar_places_no_location">Waiting for your location…</string>
+    <!-- SCA-180 Rev 3 §R8 — contentDescription strings for icon-only controls. -->
+    <string name="scar_nav_next_turn">Next maneuver</string>
+    <string name="scar_sheet_drag_handle">Drag to expand</string>
+    <!-- SCA-180 Rev 3 §R6 — map type Auto/Day/Night control. -->
+    <string name="scar_map_type">Map type</string>
+    <string name="scar_map_type_auto">Auto</string>
+    <string name="scar_map_type_day">Day</string>
+    <string name="scar_map_type_night">Night</string>
+    <string name="scar_map_type_applied">Map type: %1$s</string>
     <!-- Settings «Route» category: «Tts announce street names» title -->
     <string name="pref_tts_street_names_title">Announce Street Names</string>
     <!-- Settings «Route» category: «Tts announce street names» description -->

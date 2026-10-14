@@ -10,4 +10,10 @@
   <color name="scar_hazard_glyph">#FF1B1B1B</color>
   <color name="scar_donation_action">#FF0B5D2E</color>
   <color name="scar_status_text">#FFFFDD66</color>
+
+  <!-- SCA-180 Rev 3 §R9 (night) — report-chip tokens mapped onto scar_report_*. -->
+  <color name="scar_report_chip_hazard">@color/scar_report_hazard</color>
+  <color name="scar_report_chip_jam">@color/scar_report_jam</color>
+  <color name="scar_report_chip_police">@color/scar_report_police</color>
+  <color name="scar_report_chip_closure">@color/scar_report_closure</color>
 </resources>

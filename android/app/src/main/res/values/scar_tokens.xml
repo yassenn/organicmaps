@@ -7,5 +7,21 @@
   <color name="scar_icon_tint">@color/black_54</color>
   <color name="scar_stroke">#141B1C1E</color>
   <color name="scar_state_layer">#0F1B1C1E</color>
+  <!-- scar_accent stays an alias of @color/base_accent (no double source of truth). -->
   <color name="scar_accent">@color/base_accent</color>
+
+  <!-- SCA-180 Rev 3 §R9 — Waze-derived palette, accepted as a system convention.
+       Blue500 (#0099FF) is fills only; blue text uses #0075E3 or darker (WCAG 2.2). -->
+  <color name="scar_brand">#33CCFF</color>
+  <color name="scar_ui_accent">#963EFF</color>
+  <color name="scar_ui_accent_tint_8">#14963EFF</color>
+  <color name="scar_report_hazard">#FFC400</color>
+  <color name="scar_report_jam">#FF5252</color>
+  <color name="scar_report_police">#1AB3FF</color>
+  <color name="scar_report_closure">#FEB87F</color>
+  <color name="scar_surface">#F2F4F7</color>
+  <color name="scar_separator">#E8EAED</color>
+
+  <!-- SCA-180 Rev 3 §R10 — neutral utility-FAB surface. Only the report FAB stays saturated. -->
+  <color name="bg_scar_fab_neutral">#9E202124</color>
 </resources>
