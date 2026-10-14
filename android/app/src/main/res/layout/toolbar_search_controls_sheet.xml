@@ -56,7 +56,7 @@
       android:layout_height="@dimen/place_page_icon_size"
       app:srcCompat="@drawable/ic_search"
       android:scaleType="center"
-      android:importantForAccessibility="no"
+      android:contentDescription="@string/search"
       app:tint="?attr/textSearchField" />
     <ImageView
       android:id="@+id/back"

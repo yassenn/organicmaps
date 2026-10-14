@@ -154,6 +154,7 @@
         android:layout_width="@dimen/margin_double"
         android:layout_height="@dimen/margin_double"
         android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/driving_options_title"
         app:srcCompat="@drawable/ic_menu_settings"
         app:tint="?iconTint" />
 
