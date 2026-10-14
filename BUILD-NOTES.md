@@ -647,3 +647,31 @@ module `android/libs/voice` (package `app.scarpirates.voice`); no second TTS eng
     Build type `profileable` = `initWith release` (minify+shrink), **debug-signed**
     (`signingConfigs.debug`), installs as `app.scarpirates.hazardmaps.profileable`,
     needs no `secure.properties` — the right target for release-like perf tests.
+
+### SCA-216 (SCA-180 Rev 3 remainder): R5 Where-to cells, R10 icon swap, R2 chip palette
+
+- R10 — utility-chrome glyphs regenerated from the vendored Material Symbols family
+  (Apache-2.0; Iconify path data, 24 viewport). **No egress was used**: the path data came from
+  the already-fetched local Iconify cache (`/tmp/ms.json`, `/tmp/sca54/ms.json`); RULE-EGRESS-001's
+  allowlist is empty, so nothing was fetched. Swapped: `ic_check`, `ic_close`, `ic_close_rounded`,
+  `ic_not_follow`+`ic_follow` (my-position states), `ic_search_my_position`, `ic_scar_parking`,
+  `ic_scar_places`, `ic_category_parking`.
+- R2 — report-sheet rows carry a coloured chip: glyph tinted with `scar_report_*`, chip fill with
+  the (redefined) low-alpha `scar_report_chip_*`. New plate-free type glyphs `ic_scar_type_*`
+  (the `scar_hazard_*` glyph-on-plate drawables stay for the map/legend — using them in a menu row
+  renders an identical grey disc, which was the design defect Kiara flagged). "Send report" is a
+  filled Blue500 pill (`bg_scar_primary_action` + `MenuBottomSheetItem.primary`).
+- R5 — `scar_search_quick_cells` (Home / Work / Add a stop) above the search CATEGORIES list;
+  `SearchCategoriesFragment` → `MwmActivity.onSearchQuickCell{Home,Work,AddStop}`. The search field
+  hint is now "Where to?" (`scar_where_to`).
+- R8 residual — the clickable hazard capsule carries a content description (default + live status).
+- Verify: `cd android && ./gradlew :app:assembleFdroidDebug :app:testFdroidDebugUnitTest -Parm64`
+  → BUILD SUCCESSFUL (checkFdroidDebugApkPermissions passes).
+  APK: `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101406-fdroid-debug.apk`.
+- On-device QA on `emulator-5554` (blue-light filter OFF), targets from `uiautomator` bounds (no
+  blind taps): map home shows the sole saturated disc; report L1 shows four *distinct* category
+  glyphs (blue camera / blue police shield / orange crash / red jam) on tinted chips; confirm step
+  shows the Blue500 "Send report" pill + secondary "Cancel"; search CATEGORIES shows Home (house) /
+  Work (briefcase) / Add a stop (pin+) cells; capsule content-desc = "Mobile speed cameras · 561 m".
+- Commits (local, board decision): `744ce9b48b` (R10), `65cae91a16` (R2 chips), `d7ed36d7f8`
+  (R5 + wiring + a11y).
