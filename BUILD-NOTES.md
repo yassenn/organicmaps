@@ -675,3 +675,20 @@ module `android/libs/voice` (package `app.scarpirates.voice`); no second TTS eng
   Work (briefcase) / Add a stop (pin+) cells; capsule content-desc = "Mobile speed cameras · 561 m".
 - Commits (local, board decision): `744ce9b48b` (R10), `65cae91a16` (R2 chips), `d7ed36d7f8`
   (R5 + wiring + a11y).
+
+### SCA-217: R5 "Where to?" hint was clobbered at runtime
+
+- The XML hint (`@string/scar_where_to`) was correct, but `SearchFragment.updatePickerRows()`
+  ended with `mToolbarController.setHint(pickType == null ? R.string.search : …)`. That method
+  runs from `updateFrames()` on first show and on every keystroke, and `setHint()` applies
+  unconditionally to the live `EditText`, so the null-pick branch overwrote the XML hint with
+  "Search". One-line fix: pass `R.string.scar_where_to` in the null branch; the
+  `RoutePointLabels.pickTitle(...)` branch is untouched.
+- Verify: `cd android && ./gradlew :app:assembleFdroidDebug :app:testFdroidDebugUnitTest -Parm64`
+  → BUILD SUCCESSFUL (checkFdroidDebugApkPermissions passes).
+  APK: `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26101408-fdroid-debug.apk`
+  (versionCode 26101408, versionName `2026.10.14-8-FDroid-debug`).
+- On-device QA on `emulator-5554` (blue-light filter OFF): opened Search via the dock
+  `btn_search` bounds; `uiautomator` shows the `query` EditText with `text="Where to?"` and
+  `hint="Where to?"` (screenshot evidence on SCA-217). Quick cells Home / Work / Add a stop present.
+- Commit: `d736087bec` [android] SCA-217 (local; fork has no push remote, only `upstream`).
