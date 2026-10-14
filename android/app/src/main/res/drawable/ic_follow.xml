@@ -1,5 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SCA-180 Rev 3 §R10 — Material Symbols "navigation" (Apache-2.0, Iconify path
+     data, 24-viewport family). The my-position button's following state (arrow).
+     Replaces the legacy custom arrow. -->
 <vector android:height="24dp" android:tint="#FFFFFF"
     android:viewportHeight="24" android:viewportWidth="24"
     android:width="24dp" xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="@android:color/white" android:pathData="M 20.215 3.79 L 2.215 11.32 L 2.215 12.29 L 9.055 14.95 L 11.715 21.79 L 12.675 21.79 Z"/>
+  <path android:fillColor="@android:color/white"
+      android:pathData="m5 21l-1-1l8-18l8 18l-1 1l-7-3z"/>
 </vector>

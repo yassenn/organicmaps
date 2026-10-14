@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols "home" (Apache-2.0) — the saved-places (Home/Work) FAB glyph. -->
+<!-- SCA-180 Rev 3 §R10 — Material Symbols "home" (Apache-2.0, Iconify path data,
+     24-viewport family). The saved-places (Home/Work) FAB glyph. Replaces the
+     legacy Material Icons home. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
   android:width="24dp"
   android:height="24dp"
   android:viewportWidth="24"
   android:viewportHeight="24"
   android:tint="?android:attr/colorControlNormal">
-  <path android:fillColor="#FF000000" android:pathData="M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z"/>
+  <path android:fillColor="#FF000000" android:pathData="M4 21V9l8-6l8 6v12h-6v-7h-4v7z"/>
 </vector>
