@@ -743,6 +743,22 @@ AA support is compiled in and shipped — nothing to toggle in Gradle. Verified 
 meta-data, `CarAppService` with `category.NAVIGATION`, and a packaged `res/xml/automotive_app_desc.xml`
 = `<automotiveApp><uses name="template"/></automotiveApp>` (correct for Car App Library, NOT `media`).
 
+#### Follow-up: why a sideloaded build *vanishes* from a production car launcher
+
+- gearhead's `CAR.VALIDATOR` approves an Android Auto car app only when the package is **installed by
+  Google Play**. A sideloaded car app logs `isPackageInstalledByPlayCheck service not connected` →
+  `Package DENIED; failed all other checks`, and is then **dropped from the car launcher a moment after
+  connect** — hence "it appeared for a second, then disappeared"
+  (`GH.LauncherApps: Creating launcher apps with filters: [IGNORE_CACHE]` re-validates at connect).
+- Our declarations are fine: the app is never in the `Uses for TEMPLATE not defined` denials; it sits in
+  the *same* denial bucket as stock `app.organicmaps` (both sideloaded, both denied). The AA
+  **Developer settings → Unknown sources** toggle did not change the verdict on this AA build.
+- Test-only workaround for a production head unit: `adb install -r -i com.android.vending <apk>`
+  (verify `dumpsys package <pkg> | grep installerPackageName`). Fakes the install source — dev hack,
+  NOT a distribution path.
+- Proper path: publish to Google Play with the **Android Auto form factor** enabled (internal testing
+  track is enough) and install from Play.
+
 - A **sideloaded** build appears in the AA launcher only when the AA app's Developer settings →
   **Unknown sources** is ON. Exact labels pulled from the shipped gearhead APK (17.8.663874):
   "You're %N step(s) away from developer mode.", "Developer mode enabled…", "Developer settings",
