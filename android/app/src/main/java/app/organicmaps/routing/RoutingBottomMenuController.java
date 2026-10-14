@@ -305,7 +305,9 @@ final class RoutingBottomMenuController
       final boolean active = alt.isActive();
       chip.setBackgroundResource(
           active ? R.drawable.route_alternative_chip_bg_active : R.drawable.route_alternative_chip_bg);
-      chip.setTextColor(active ? ContextCompat.getColor(mContext, R.color.base_accent_pressed)
+      // SCA-228 (spec check 4) — the active chip is a filled Purple500 pill, so its label is white
+      // (white on #963EFF = 4.74:1) instead of the 3.44:1 blue-on-tint it used to be.
+      chip.setTextColor(active ? ContextCompat.getColor(mContext, R.color.on_accent)
                                 : ThemeUtils.getColor(mContext, android.R.attr.textColorPrimary));
       chip.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
       chip.setContentDescription(eta + ", " + distance);

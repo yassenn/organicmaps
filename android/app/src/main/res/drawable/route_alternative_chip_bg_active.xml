@@ -1,25 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Active planning route-alternative chip background (SCA-180 Rev 3 §R4):
-     the routing pill token, an 8% scar_ui_accent tint, and a 2dp scar_ui_accent border.
-     The ETA text colour is set from code (base_accent_pressed, never lighter than #0075E3). -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-  <item>
-    <shape android:shape="rectangle">
-      <solid android:color="?attr/routingTabPillBg" />
-      <corners android:radius="@dimen/routing_toolbar_pill_corner_radius" />
-    </shape>
-  </item>
-  <item>
-    <shape android:shape="rectangle">
-      <solid android:color="@color/scar_ui_accent_tint_8" />
-      <corners android:radius="@dimen/routing_toolbar_pill_corner_radius" />
-    </shape>
-  </item>
-  <item>
-    <shape android:shape="rectangle">
-      <solid android:color="@android:color/transparent" />
-      <corners android:radius="@dimen/routing_toolbar_pill_corner_radius" />
-      <stroke android:width="2dp" android:color="@color/scar_ui_accent" />
-    </shape>
-  </item>
-</layer-list>
+<!-- Active planning route-alternative chip background (SCA-228, spec check 4): the Waze-parity
+     spec calls for a solid Purple500 (#963EFF) selected-route label with WHITE text. White on
+     #963EFF = 4.74:1 (AA). The previous accent-tinted fill + accent border + blue text read only
+     3.44:1, so the active chip is now a filled Purple500 pill. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+  android:shape="rectangle">
+  <solid android:color="@color/scar_ui_accent" />
+  <corners android:radius="@dimen/routing_toolbar_pill_corner_radius" />
+</shape>
