@@ -269,7 +269,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
     animatePickerActions(picking);
     final RouteMarkType pickType = controller.getWaitingPoiPickType();
     mToolbarController.setHint(
-        pickType == null ? R.string.search : RoutePointLabels.pickTitle(pickType, controller.isPoiPickReplaceStop()));
+        pickType == null ? R.string.scar_where_to : RoutePointLabels.pickTitle(pickType, controller.isPoiPickReplaceStop()));
   }
 
   // Not TransitionManager: ChangeBounds suppresses layout on the toolbar row while the sheet re-layouts
