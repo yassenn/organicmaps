@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SCA-180 Rev 3 §R2 — the report sheet's primary action ("Send report"): a filled pill,
+     tinted at runtime with @color/scar_accent (Blue500, white text). Vertical insets make the
+     pill read as a button inside the 64 dp menu row. Mirrors the R3 alerter's "Still there". -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+  android:insetTop="8dp"
+  android:insetBottom="8dp">
+  <shape android:shape="rectangle">
+    <corners android:radius="24dp" />
+    <solid android:color="#FFFFFFFF" />
+  </shape>
+</inset>

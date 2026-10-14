@@ -13,11 +13,12 @@
   <color name="scar_donation_action">#FF0B5D2E</color>
   <color name="scar_status_text">#FF77671E</color>
 
-  <!-- SCA-180 Rev 3 §R9 — report-chip tokens mapped onto the Waze report palette
+  <!-- SCA-180 Rev 3 §R9/§R2 — report-chip tokens mapped onto the Waze report palette
        (scar_report_*). The six frozen severity tokens above keep their glyph+label
-       pairing (never hue-only); these are the chip fills for the report sheet. -->
-  <color name="scar_report_chip_hazard">@color/scar_report_hazard</color>
-  <color name="scar_report_chip_jam">@color/scar_report_jam</color>
-  <color name="scar_report_chip_police">@color/scar_report_police</color>
-  <color name="scar_report_chip_closure">@color/scar_report_closure</color>
+       pairing (never hue-only). R2: the chip_* tokens are the low-alpha *fill* behind
+       the saturated scar_report_* glyph in the report sheet rows. -->
+  <color name="scar_report_chip_hazard">#38FFC400</color>
+  <color name="scar_report_chip_jam">#38FF5252</color>
+  <color name="scar_report_chip_police">#381AB3FF</color>
+  <color name="scar_report_chip_closure">#38FEB87F</color>
 </resources>

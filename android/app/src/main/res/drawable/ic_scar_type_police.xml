@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SCA-180 Rev 3 §R2/§R10 — plain Material Symbols "local-police" glyph (Apache-2.0, Iconify path
+     data, 24-viewport family) for the report-sheet rows. Plate-free so the row tint reads as a
+     tinted glyph, not a grey disc (the map glyph-on-plate drawables stay for the legend/map). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp"
+  android:height="24dp"
+  android:viewportWidth="24"
+  android:viewportHeight="24">
+  <path android:fillColor="#FF000000" android:pathData="m9.2 15.6l2.8-2.1l2.75 2.1l-1.05-3.4l2.8-2.2h-3.4L12 6.6L10.9 10H7.5l2.75 2.2zM12 22q-3.475-.875-5.737-3.988T4 11.1V5l8-3l8 3v6.1q0 3.8-2.262 6.913T12 22"/>
+</vector>
