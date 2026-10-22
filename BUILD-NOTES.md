@@ -784,3 +784,41 @@ meta-data, `CarAppService` with `category.NAVIGATION`, and a packaged `res/xml/a
      drive it with `xdotool` (extracted to `~/.local/bin`). `DISPLAY=:0` on this box.
 - Status: DHU connects and renders "Connected to Yassine's S25"; the session then waits on the phone
   ("When safe, check your phone to start Android Auto"). Still to capture: the app in the AA launcher grid.
+
+## Route-planning C++ (libs/routing) — build and unit tests
+
+Android build of the routing core (fastest proof that a C++ route change compiles, no extra deps):
+
+```bash
+cd android && ./gradlew :app:assembleFdroidDebug -Parm64 --console=plain
+```
+
+Desktop C++ unit tests use CMake + ctest and need **Qt6 >= 6.4 including Widgets**, even with
+`-DSKIP_QT_GUI=ON`: `CMakeLists.txt:167` calls `find_package(Qt6 ... Widgets)` whenever
+`BUILD_TESTING=ON`. Qt6 is NOT installed on this box — without it configure dies with
+`Could not find a package configuration file provided by "Qt6"`. Fix (needs sudo; mirrors CI's
+dependency list in `.github/workflows/build-cmake.yaml`):
+
+```bash
+sudo apt-get install -y qt6-base-dev qt6-positioning-dev libqt6svg6-dev \
+                        libgl1-mesa-dev libglvnd-dev ninja-build build-essential clang-19 cmake
+```
+
+Then:
+
+```bash
+cd organicmaps
+cmake --preset debug -B build-kion -DBUILD_TESTING=ON     # own build dir per agent, see AGENTS.md
+cmake --build build-kion --target routing_tests -j"$(nproc)"
+ctest --test-dir build-kion -R '^routing_tests$' --output-on-failure
+# or: ./build-kion/routing_tests --filter='DistanceBiased|RouteOptimization'
+```
+
+- Test binaries land in the **build root** (`CMAKE_RUNTIME_OUTPUT_DIRECTORY` =
+  `${CMAKE_CURRENT_BINARY_DIR}`), not under `libs/routing/...`.
+- `build/` in the repo root is stale: its `CMakeCache.txt` points at `CMAKE_HOME_DIRECTORY=/src`
+  (configured in another container). Always use a fresh `-B build-<name>`.
+- Relevant suites: `edge_estimator_tests.cpp` (DistanceBiased strategy + heuristic admissibility),
+  `routing_options_tests.cpp` (avoid mask + `RouteOptimizationEnabled` persistence),
+  `route_weight_tests.cpp`, `astar_algorithm_test.cpp`, `route_tests.cpp`,
+  `routing_session_test.cpp` (needs map data).
