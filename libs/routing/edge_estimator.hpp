@@ -1,5 +1,6 @@
 #pragma once
 
+#include "routing/drive_style/drive_style.hpp"
 #include "routing/segment.hpp"
 #include "routing/vehicle_mask.hpp"
 
@@ -39,10 +40,17 @@ public:
   /// Non-segment penalties applied at the graph layer (u-turn, ferry, etc. in
   /// IndexGraph::CalculateEdgeWeight) still take effect. Used to compute a reasonable,
   /// distance-biased alternative alongside the normal route.
+  /// FuelEfficient — biases the Normal |weight| (time) away from both very slow segments (idling,
+  /// traffic, stop-and-go: worst real-world fuel economy) and very fast ones (aerodynamic drag
+  /// dominates above ~90 km/h), via a quadratic penalty centered on a cruising speed that is a
+  /// reasonable fuel-efficiency sweet spot. This is a routing-time proxy, not a physical fuel model;
+  /// it scales the Normal weight rather than replacing it, so every other cost already in that
+  /// weight (traffic, climb, surface) still applies. ETA stays the real time, same as DistanceBiased.
   enum class Strategy
   {
     Normal,
-    DistanceBiased
+    DistanceBiased,
+    FuelEfficient
   };
 
   EdgeEstimator(double maxWeightSpeedKMpH, double distanceBiasCapSpeedKMpH, SpeedKMpH const & offroadSpeedKMpH,
@@ -58,6 +66,11 @@ public:
     m_tightHeuristicAllowed = tightHeuristicAllowed;
   }
   Strategy GetStrategy() const { return m_strategy; }
+
+  /// Drive-style bias (Fun/Relaxing), applied by the car estimator on top of the vehicle model's
+  /// normal weight for Purpose::Weight only. Independent of Strategy — Normal means "no bias".
+  void SetDriveStyle(drivestyle::DriveStyle style) { m_driveStyle = style; }
+  drivestyle::DriveStyle GetDriveStyle() const { return m_driveStyle; }
 
   /// \brief Transit alternative route bias, applied to the routing weight only (Purpose::Weight,
   /// ETA stays the real time): scales walking legs and adds a fixed penalty per boarding, to favour
@@ -106,20 +119,38 @@ public:
                                                std::shared_ptr<NumMwmIds> numMwmIds);
 
 protected:
-  /// Applies Strategy::DistanceBiased to a Normal |weight|: roads not slower than the cap tie by
-  /// pure distance, slower ones keep their full cost. No-op for Purpose::ETA and Strategy::Normal.
+  /// Applies Strategy::DistanceBiased or Strategy::FuelEfficient to a Normal |weight|. DistanceBiased:
+  /// roads not slower than the cap tie by pure distance, slower ones keep their full cost.
+  /// FuelEfficient: scales |weight| by a quadratic penalty centered on kFuelEfficientSpeedMpS (see
+  /// Strategy). No-op for Purpose::ETA and Strategy::Normal.
   double ApplyStrategy(Purpose purpose, double weight, double distanceM) const
   {
-    if (purpose == Purpose::Weight && m_strategy == Strategy::DistanceBiased)
+    if (purpose != Purpose::Weight)
+      return weight;
+    if (m_strategy == Strategy::DistanceBiased)
       return std::max(weight, distanceM * m_distanceBiasSecPerM);
+    if (m_strategy == Strategy::FuelEfficient && weight > 0.0)
+    {
+      double const speedMpS = distanceM / weight;
+      double const relDiff = (speedMpS - kFuelEfficientSpeedMpS) / kFuelEfficientSpeedMpS;
+      return weight * (1.0 + kFuelPenaltyCoeff * relDiff * relDiff);
+    }
     return weight;
   }
 
 private:
+  // ~72 km/h: a commonly cited real-world fuel-efficiency sweet spot for a car (EPA/DOE city-vs-
+  // highway data puts the knee of the curve around 50-80 km/h; aero drag then grows with speed^2).
+  static double constexpr kFuelEfficientSpeedMpS = 20.0;
+  // At 2x or 0.5x the sweet-spot speed (relDiff == ±1), the fuel-biased weight is 1.6x Normal —
+  // enough to steer the search toward moderate, steady roads without ignoring the real time cost.
+  static double constexpr kFuelPenaltyCoeff = 0.6;
+
   double const m_maxWeightSpeedMpS;
   double const m_distanceBiasSecPerM;
   SpeedKMpH const m_offroadSpeedKMpH;
   Strategy m_strategy = Strategy::Normal;
+  drivestyle::DriveStyle m_driveStyle = drivestyle::DriveStyle::Normal;
   bool m_tightHeuristicAllowed = true;
   double m_transitWalkWeightFactor = 1.0;
   double m_transitAltBoardingPenaltyS = 0.0;

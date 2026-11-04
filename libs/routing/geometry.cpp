@@ -1,6 +1,7 @@
 #include "routing/geometry.hpp"
 
 #include "routing/city_roads.hpp"
+#include "routing/drive_style/scenic_classifier.hpp"
 #include "routing/maxspeeds.hpp"
 
 #include "indexer/altitude_loader.hpp"
@@ -13,6 +14,8 @@
 #include "base/assert.hpp"
 #include "base/string_utils.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <string>
 
 namespace routing
@@ -168,6 +171,8 @@ void RoadGeometry::Load(VehicleModelInterface const & vehicleModel, FeatureType 
 
   feature::TypesHolder types(feature);
   m_highwayType = vehicleModel.GetHighwayType(types);
+  m_scenic = drivestyle::ClassifyScenic(types);
+  m_curviness = -1.0;
 
   m_valid = vehicleModel.IsRoad(types);
   m_isOneWay = vehicleModel.IsOneWay(types);
@@ -261,6 +266,54 @@ void RoadGeometry::Load(VehicleModelInterface const & vehicleModel, FeatureType 
 
   if (m_valid)
     ASSERT(m_forwardS.IsValid() && m_backwardS.IsValid(), (feature.DebugString()));
+}
+
+double RoadGeometry::GetCurviness() const
+{
+  if (m_curviness >= 0.0)
+    return m_curviness;
+
+  double const lengthM = GetRoadLengthM();
+  if (m_junctions.size() < 3 || lengthM <= 0.0)
+  {
+    m_curviness = 0.0;
+    return m_curviness;
+  }
+
+  // Sum the absolute heading change at every interior vertex.
+  double totalTurnRad = 0.0;
+  for (size_t i = 1; i + 1 < m_junctions.size(); ++i)
+  {
+    m2::PointD const a = mercator::FromLatLon(m_junctions[i - 1].GetLatLon());
+    m2::PointD const b = mercator::FromLatLon(m_junctions[i].GetLatLon());
+    m2::PointD const c = mercator::FromLatLon(m_junctions[i + 1].GetLatLon());
+    m2::PointD const in = b - a;
+    m2::PointD const out = c - b;
+    double const lenIn = in.Length();
+    double const lenOut = out.Length();
+    if (lenIn <= 0.0 || lenOut <= 0.0)
+      continue;
+    double const cosAngle = std::clamp((in.x * out.x + in.y * out.y) / (lenIn * lenOut), -1.0, 1.0);
+    totalTurnRad += std::acos(cosAngle);
+  }
+
+  // ~0.02 rad/m (~1.15 deg/m) of average turning reads as "very curvy".
+  double constexpr kCurvyRefRadPerM = 0.02;
+  m_curviness = std::clamp(totalTurnRad / lengthM / kCurvyRefRadPerM, 0.0, 1.0);
+  return m_curviness;
+}
+
+double RoadGeometry::GetClimbPerKm() const
+{
+  double const lengthM = GetRoadLengthM();
+  if (lengthM <= 0.0)
+    return 0.0;
+
+  double gainM = 0.0;
+  for (size_t i = 1; i < m_junctions.size(); ++i)
+    gainM += std::abs(m_junctions[i].GetAltitude() - m_junctions[i - 1].GetAltitude());
+
+  return gainM / (lengthM / 1000.0);
 }
 
 double RoadGeometry::GetDistance(uint32_t idx) const

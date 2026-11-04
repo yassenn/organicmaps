@@ -49,6 +49,12 @@ set(SRC
   directions_engine_helpers.cpp
   directions_engine_helpers.hpp
   dummy_world_graph.hpp
+  drive_style/drive_style.cpp
+  drive_style/drive_style.hpp
+  drive_style/round_trip_planner.cpp
+  drive_style/round_trip_planner.hpp
+  drive_style/scenic_classifier.cpp
+  drive_style/scenic_classifier.hpp
   edge_estimator.cpp
   edge_estimator.hpp
   fake_edges_container.hpp

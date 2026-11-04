@@ -460,6 +460,22 @@ double CarEstimator::CalcSegmentWeight(Segment const & segment, RoadGeometry con
     }
   }
 
+  if (purpose == Purpose::Weight && GetDriveStyle() != drivestyle::DriveStyle::Normal)
+  {
+    // Fun/Relaxing bias: scale the car weight by the segment's OSM tags and geometry. ETA is left
+    // untouched so the biased route still reports truthful travel time.
+    drivestyle::SegmentTraits traits;
+    traits.distanceM = distanceM;
+    traits.curviness = road.GetCurviness();
+    traits.climbPerKmM = road.GetClimbPerKm();
+    traits.hasHighwayType = road.GetHighwayType().has_value();
+    if (traits.hasHighwayType)
+      traits.highwayType = *road.GetHighwayType();
+    traits.isInCity = road.IsInCity();
+    traits.scenic = road.GetScenicMask();
+    result *= drivestyle::CalcWeightFactor(GetDriveStyle(), traits);
+  }
+
   return ApplyStrategy(purpose, result, distanceM);
 }
 

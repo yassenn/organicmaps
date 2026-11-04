@@ -166,4 +166,47 @@ UNIT_TEST(DistanceBiasedStrategy_CapsFastRoadsKeepsSlowRoads)
                           (c.m_type));
   }
 }
+
+// FuelEfficient strategy: a road at the cruising sweet spot must be cheaper, relative to its Normal
+// weight, than both a much slower (jammed/idling) and a much faster (highway) road of equal
+// distance. ETA stays strategy-independent, same as DistanceBiased.
+UNIT_TEST(FuelEfficientStrategy_PenalizesTooSlowAndTooFast)
+{
+  auto const makeRoad = [](uint16_t speedKmPH)
+  {
+    return RoadGeometry(true /* oneWay */, Maxspeed(measurement_utils::Units::Metric, speedKmPH, kInvalidSpeed),
+                        RoadGeometry::Points({{0.0, 0.0}, {0.0, 0.01}}));
+  };
+
+  auto const estimator = EdgeEstimator::Create(VehicleType::Car, 200.0 /* maxWeightSpeedKMpH */,
+                                                SpeedKMpH{0.01, kNotUsed} /* offroad */, nullptr /* trafficStash */,
+                                                nullptr /* dataSourcePtr */, nullptr /* numMwmIds */);
+  Segment const segment(0 /* mwmId */, 0 /* featureId */, 0 /* segmentIdx */, true /* forward */);
+
+  auto const roadSlow = makeRoad(10);     // well below the sweet spot
+  auto const roadSweetSpot = makeRoad(72);  // ~kFuelEfficientSpeedMpS
+  auto const roadFast = makeRoad(160);    // well above the sweet spot
+
+  auto const calc = [&](RoadGeometry const & road, EdgeEstimator::Purpose purpose)
+  { return estimator->CalcSegmentWeight(segment, road, purpose, 0 /* arrivalTime */); };
+
+  double const etaSweetSpot = calc(roadSweetSpot, EdgeEstimator::Purpose::ETA);
+  double const normalSlow = calc(roadSlow, EdgeEstimator::Purpose::Weight);
+  double const normalSweetSpot = calc(roadSweetSpot, EdgeEstimator::Purpose::Weight);
+  double const normalFast = calc(roadFast, EdgeEstimator::Purpose::Weight);
+
+  estimator->SetStrategy(EdgeEstimator::Strategy::FuelEfficient);
+  double const fuelSlow = calc(roadSlow, EdgeEstimator::Purpose::Weight);
+  double const fuelSweetSpot = calc(roadSweetSpot, EdgeEstimator::Purpose::Weight);
+  double const fuelFast = calc(roadFast, EdgeEstimator::Purpose::Weight);
+
+  // The sweet-spot road is barely biased; the far-from-sweet-spot roads are biased much more
+  // relative to their own Normal weight.
+  TEST_ALMOST_EQUAL_ABS(fuelSweetSpot, normalSweetSpot, kAccuracyEps, ());
+  TEST_GREATER(fuelSlow / normalSlow, fuelSweetSpot / normalSweetSpot, ());
+  TEST_GREATER(fuelFast / normalFast, fuelSweetSpot / normalSweetSpot, ());
+
+  // ETA is strategy-independent.
+  TEST_ALMOST_EQUAL_ABS(calc(roadSweetSpot, EdgeEstimator::Purpose::ETA), etaSweetSpot, kAccuracyEps, ());
+}
 }  // namespace

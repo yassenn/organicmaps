@@ -822,3 +822,14 @@ ctest --test-dir build-kion -R '^routing_tests$' --output-on-failure
   `routing_options_tests.cpp` (avoid mask + `RouteOptimizationEnabled` persistence),
   `route_weight_tests.cpp`, `astar_algorithm_test.cpp`, `route_tests.cpp`,
   `routing_session_test.cpp` (needs map data).
+- **Drive styles + random drive (SCA-306):** `libs/routing/drive_style/` (drive_style,
+  scenic_classifier, round_trip_planner) is a self-contained package holding the Fun/Relaxing weight
+  bias and the round-trip loop planner. The only core edits are additive trait hooks in
+  `geometry.hpp` (scenic mask from OSM types, curviness/climb from geometry) and `edge_estimator.hpp`
+  (`SetDriveStyle`), plus the Car extra-route block in `index_router.cpp`. Fun/Relaxing show up as
+  ordinary route alternatives because `Framework.nativeGetRouteAlternatives` already surfaces every
+  `RoutesResult.m_routes` entry. Run just these:
+  ```bash
+  cmake --build build-banzai --target routing_tests -j"$(nproc)"
+  ./build-banzai/routing_tests --filter='DriveStyle|RoundTrip'
+  ```

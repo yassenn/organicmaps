@@ -3,6 +3,7 @@
 #include "routing/base/astar_progress.hpp"
 
 #include "routing/car_directions.hpp"
+#include "routing/drive_style/drive_style.hpp"
 #include "routing/fake_ending.hpp"
 #include "routing/index_graph.hpp"
 #include "routing/index_graph_loader.hpp"
@@ -451,8 +452,14 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
 
   Route route;
   Route altRoute;
+  Route fuelRoute;
+  Route funRoute;
+  Route relaxingRoute;
   RouterResultCode code;
   RouterResultCode altCode = RouterResultCode::RouteNotFound;
+  RouterResultCode fuelCode = RouterResultCode::RouteNotFound;
+  RouterResultCode funCode = RouterResultCode::RouteNotFound;
+  RouterResultCode relaxingCode = RouterResultCode::RouteNotFound;
 
   try
   {
@@ -524,6 +531,47 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
           m_estimator->SetStrategy(OtherStrategy(m_activeStrategy), !m_guides.IsAttached() /* tightHeuristicAllowed */);
         }
         altCode = DoCalculateRoute(checkpoints, startDirection, delegate, altRoute);
+
+        // Third ranked option: fuel-efficient (Car only — the FuelEfficient weight bias is a car
+        // fuel-economy proxy, see EdgeEstimator::Strategy). This is a display-only extra route, never
+        // promoted to "active" by SwapAltRouteToActive, so unlike the alt above it needs no adjust-
+        // cache of its own; save/restore m_lastRoute around it purely to keep the alt's cache (about
+        // to be captured by restoreActive on this scope's exit) from being clobbered.
+        if (m_vehicleType == VehicleType::Car)
+        {
+          auto savedLastRouteForFuel = std::move(m_lastRoute);
+          auto savedLastFakeEdgesForFuel = std::move(m_lastFakeEdges);
+          SCOPE_GUARD(restoreAfterFuel, [&]
+          {
+            m_lastRoute = std::move(savedLastRouteForFuel);
+            m_lastFakeEdges = std::move(savedLastFakeEdgesForFuel);
+          });
+          m_estimator->SetStrategy(EdgeEstimator::Strategy::FuelEfficient, false /* tightHeuristicAllowed */);
+          fuelCode = DoCalculateRoute(checkpoints, startDirection, delegate, fuelRoute);
+        }
+
+        // Drive-style extras (Car only): the same trip shaped for a "fun" (curvy, away from
+        // motorways) or "relaxing" (scenic) drive, using the drive-style weight bias from
+        // routing/drive_style/. Display-only options, never promoted to "active" — the same
+        // save/restore of m_lastRoute the fuel route uses keeps the alt's adjust-cache intact.
+        if (m_vehicleType == VehicleType::Car)
+        {
+          auto savedLastRouteForStyle = std::move(m_lastRoute);
+          auto savedLastFakeEdgesForStyle = std::move(m_lastFakeEdges);
+          SCOPE_GUARD(restoreAfterDriveStyle, [&]
+          {
+            m_estimator->SetDriveStyle(drivestyle::DriveStyle::Normal);
+            m_lastRoute = std::move(savedLastRouteForStyle);
+            m_lastFakeEdges = std::move(savedLastFakeEdgesForStyle);
+          });
+          // Base strategy stays Normal; the weights differ only by the drive-style bias. Guides edges
+          // are priced at max speed, so keep the loose heuristic (false) like the other extras here.
+          m_estimator->SetStrategy(EdgeEstimator::Strategy::Normal, false /* tightHeuristicAllowed */);
+          m_estimator->SetDriveStyle(drivestyle::DriveStyle::Fun);
+          funCode = DoCalculateRoute(checkpoints, startDirection, delegate, funRoute);
+          m_estimator->SetDriveStyle(drivestyle::DriveStyle::Relaxing);
+          relaxingCode = DoCalculateRoute(checkpoints, startDirection, delegate, relaxingRoute);
+        }
       }
     }
   }
@@ -539,9 +587,11 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
     // Calculate middle point of the longest length-diff part. nullopt if routes are equal.
     // Transit is distinguished by fake transit (subway/bus) segments, so compare by geometry;
     // road vehicles compare by real-road feature identity.
+    // |route| is moved into |result| below, so capture its ETA now for the fuel-route check too.
+    double const activeTotalTimeSec = route.GetTotalTimeSec();
     std::optional<m2::PointD> diffMidpoint;
     if ((altCode == RouterResultCode::NoError || altCode == RouterResultCode::HasWarnings) && altRoute.IsValid() &&
-        IsAlternativeEtaAcceptable(m_vehicleType, route.GetTotalTimeSec(), altRoute.GetTotalTimeSec()))
+        IsAlternativeEtaAcceptable(m_vehicleType, activeTotalTimeSec, altRoute.GetTotalTimeSec()))
     {
       diffMidpoint = m_vehicleType == VehicleType::Transit
                        ? altRoute.FindMaxDiffMidpointByGeometry(route.GetRouteSegments())
@@ -569,6 +619,25 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
       // promoted by a stray SwapAltRouteToActive.
       m_lastAltRoute.reset();
       m_lastAltFakeEdges.reset();
+    }
+
+    if ((fuelCode == RouterResultCode::NoError || fuelCode == RouterResultCode::HasWarnings) && fuelRoute.IsValid() &&
+        IsAlternativeEtaAcceptable(m_vehicleType, activeTotalTimeSec, fuelRoute.GetTotalTimeSec()))
+    {
+      result.m_routes.emplace_back(std::move(static_cast<RouteBase &>(fuelRoute)));
+    }
+
+    if ((funCode == RouterResultCode::NoError || funCode == RouterResultCode::HasWarnings) && funRoute.IsValid() &&
+        IsAlternativeEtaAcceptable(m_vehicleType, activeTotalTimeSec, funRoute.GetTotalTimeSec()))
+    {
+      result.m_routes.emplace_back(std::move(static_cast<RouteBase &>(funRoute)));
+    }
+
+    if ((relaxingCode == RouterResultCode::NoError || relaxingCode == RouterResultCode::HasWarnings) &&
+        relaxingRoute.IsValid() &&
+        IsAlternativeEtaAcceptable(m_vehicleType, activeTotalTimeSec, relaxingRoute.GetTotalTimeSec()))
+    {
+      result.m_routes.emplace_back(std::move(static_cast<RouteBase &>(relaxingRoute)));
     }
   }
 

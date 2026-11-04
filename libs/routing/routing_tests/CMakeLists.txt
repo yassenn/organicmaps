@@ -14,6 +14,7 @@ set(SRC
   cross_border_graph_tests.cpp
   cross_mwm_connector_test.cpp
   cumulative_restriction_test.cpp
+  drive_style_tests.cpp
   edge_estimator_tests.cpp
   fake_graph_test.cpp
   followed_polyline_test.cpp

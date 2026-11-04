@@ -1,5 +1,6 @@
 #pragma once
 
+#include "routing/drive_style/drive_style.hpp"
 #include "routing/latlon_with_altitude.hpp"
 #include "routing/road_point.hpp"
 #include "routing/routing_options.hpp"
@@ -81,6 +82,14 @@ public:
 
   RoutingOptions GetRoutingOptions() const { return m_routingOptions; }
 
+  // Drive-style traits (Fun/Relaxing scoring, see routing/drive_style/). Loaded from the feature's
+  // OSM types and geometry so the scorer stays out of the road graph internals.
+  drivestyle::ScenicMask GetScenicMask() const { return m_scenic; }
+  /// Mean turn angle per metre, normalised to [0, 1] (0 = straight, 1 = very curvy).
+  double GetCurviness() const;
+  /// Cumulative absolute altitude gain per kilometre (>= 0; 0 when altitudes are unknown).
+  double GetClimbPerKm() const;
+
 private:
   std::vector<LatLonWithAltitude> m_junctions;
   mutable std::vector<double> m_distances;  ///< as cache, @see GetDistance()
@@ -90,6 +99,8 @@ private:
 
   std::optional<HighwayType> m_highwayType;
   RoutingOptions m_routingOptions;
+  drivestyle::ScenicMask m_scenic = drivestyle::kScenicNone;
+  mutable double m_curviness = -1.0;  ///< cache, @see GetCurviness()
   bool m_isOneWay : 1;
   bool m_valid : 1;
   bool m_isPassThroughAllowed : 1;
