@@ -866,7 +866,8 @@ Wires the engine half (SCA-306, `libs/routing/drive_style/`) into the Android ap
   ```
   Confirmed `Java_app_organicmaps_sdk_Framework_nativeBuildRoundTrip` is a defined symbol in the
   packaged `lib/arm64-v8a/liborganicmaps.so` (`nm -D`).
-- APK (SCA-309): `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26110401-fdroid-debug.apk`
+- APK (SCA-309): `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26110402-fdroid-debug.apk`
   (119 MB, arm64; debug-signed, sideload-only). **No device attached to this box** (`adb devices`
   empty) — on-device verification of the loop + the alternative-surfacing rides with SCA-310 (QA).
 
+/usr/bin/bash: line 7: /tmp/paperclip-run-sca-309-439ee3c8-392-4bh1Cp/hermes-cwd-d64765a06350.txt: No such file or directory
