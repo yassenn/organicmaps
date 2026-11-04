@@ -345,6 +345,15 @@
     <string name="scar_where_to">Where to?</string>
     <string name="scar_add_a_stop">Add a stop</string>
     <string name="scar_add_stop_no_route">Start a route first to add a stop</string>
+    <!-- SCA-306 / SCA-309 — Random Drive: a Fun/Relaxing round-trip loop from the current position. -->
+    <string name="scar_random_drive">Random drive</string>
+    <string name="scar_random_drive_fun">Fun drive</string>
+    <string name="scar_random_drive_relaxing">Relaxing drive</string>
+    <string name="scar_random_drive_min_15">15 min</string>
+    <string name="scar_random_drive_min_30">30 min</string>
+    <string name="scar_random_drive_min_45">45 min</string>
+    <string name="scar_random_drive_min_60">60 min</string>
+    <string name="scar_random_drive_failed">Couldn\'t plan a drive from here</string>
     <!-- Settings «Route» category: «Tts announce street names» title -->
     <string name="pref_tts_street_names_title">Announce Street Names</string>
     <!-- Settings «Route» category: «Tts announce street names» description -->

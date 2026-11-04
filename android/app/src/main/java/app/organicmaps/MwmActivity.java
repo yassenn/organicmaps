@@ -81,6 +81,10 @@ import app.organicmaps.sdk.ChoosePositionMode;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.Map;
 import app.organicmaps.sdk.MapController;
+import app.scarpirates.drive.DriveStyle;
+import app.scarpirates.drive.LatLon;
+import app.scarpirates.drive.RandomDrive;
+import app.scarpirates.drive.RoundTripPlan;
 import app.scarpirates.hazards.HazardMapLayer;
 import app.scarpirates.hazards.HazardReporter;
 import app.scarpirates.hazards.HazardStore;
@@ -170,6 +174,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private static final String PARKING_ID = "PARKING_BOTTOM_SHEET";
   private static final String SAVED_PLACES_ID = "SAVED_PLACES_BOTTOM_SHEET";
   private static final String MAP_TYPE_ID = "MAP_TYPE_BOTTOM_SHEET";
+  private static final String RANDOM_DRIVE_ID = "RANDOM_DRIVE_BOTTOM_SHEET";
+  private static final String RANDOM_DRIVE_DURATION_ID = "RANDOM_DRIVE_DURATION_BOTTOM_SHEET";
 
   private static final String POWER_SAVE_DISCLAIMER_SHOWN = "POWER_SAVE_DISCLAIMER_SHOWN";
 
@@ -2233,6 +2239,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
       // SCA-180 Rev 3 §R6 — the map type (Auto/Day/Night) control.
       items.add(new MenuBottomSheetItem(R.string.scar_map_type, R.drawable.ic_scar_dark_mode,
                                         this::onMapTypeOptionSelected));
+      // SCA-306 / SCA-309 — Random Drive: a Fun/Relaxing round-trip loop from the current position.
+      items.add(new MenuBottomSheetItem(R.string.scar_random_drive, R.drawable.ic_scar_random_drive,
+                                        this::onRandomDriveOptionSelected));
       return items;
     }
     if (id.equals(HAZARD_REPORT_ID))
@@ -2247,6 +2256,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
       return buildSavedPlacesItems();
     if (id.equals(MAP_TYPE_ID))
       return buildMapTypeItems();
+    if (id.equals(RANDOM_DRIVE_ID))
+      return buildRandomDriveStyleItems();
+    if (id.equals(RANDOM_DRIVE_DURATION_ID))
+      return buildRandomDriveDurationItems();
     return null;
   }
 
@@ -2508,6 +2521,113 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private HazardReportCategory mPendingCategory;
   @Nullable
   private HazardType mPendingType;
+
+  // ---- SCA-306 / SCA-309: Random Drive (Fun / Relaxing round-trip loops) -----------------------
+
+  /** The drive flavour carried from the style sheet to the duration sheet. */
+  @Nullable
+  private DriveStyle mPendingDriveStyle;
+
+  /** Duration choices (minutes) offered by the Random Drive duration sheet. */
+  private static final int[] RANDOM_DRIVE_DURATION_MINUTES = { 15, 30, 45, 60 };
+  /** Matching labels, index-aligned with {@link #RANDOM_DRIVE_DURATION_MINUTES}. */
+  private static final int[] RANDOM_DRIVE_DURATION_LABELS = {
+      R.string.scar_random_drive_min_15, R.string.scar_random_drive_min_30,
+      R.string.scar_random_drive_min_45, R.string.scar_random_drive_min_60 };
+
+  /** Opens the Random Drive style chooser (the menu row). */
+  public void onRandomDriveOptionSelected()
+  {
+    closeFloatingPanels();
+    mPendingDriveStyle = null;
+    showBottomSheet(RANDOM_DRIVE_ID);
+  }
+
+  /** Random Drive step 1 — pick the drive flavour. */
+  @NonNull
+  private ArrayList<MenuBottomSheetItem> buildRandomDriveStyleItems()
+  {
+    final ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
+    items.add(new MenuBottomSheetItem(R.string.scar_random_drive_fun, R.drawable.ic_scar_random_drive,
+                                      () -> onRandomDriveStyleSelected(DriveStyle.FUN)));
+    items.add(new MenuBottomSheetItem(R.string.scar_random_drive_relaxing, R.drawable.ic_scar_random_drive,
+                                      () -> onRandomDriveStyleSelected(DriveStyle.RELAXING)));
+    return items;
+  }
+
+  private void onRandomDriveStyleSelected(@NonNull DriveStyle style)
+  {
+    mPendingDriveStyle = style;
+    showBottomSheet(RANDOM_DRIVE_DURATION_ID);
+  }
+
+  /** Random Drive step 2 — pick the approximate duration; the target loop length follows from it. */
+  @NonNull
+  private ArrayList<MenuBottomSheetItem> buildRandomDriveDurationItems()
+  {
+    final ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
+    if (mPendingDriveStyle == null)
+      return items;
+    for (int i = 0; i < RANDOM_DRIVE_DURATION_MINUTES.length; ++i)
+    {
+      final int minutes = RANDOM_DRIVE_DURATION_MINUTES[i];
+      items.add(new MenuBottomSheetItem(RANDOM_DRIVE_DURATION_LABELS[i], R.drawable.ic_scar_random_drive,
+                                        () -> startRandomDrive(minutes)));
+    }
+    return items;
+  }
+
+  /**
+   * SCA-306 / SCA-309 — builds the chosen loop. The native round-trip planner proposes the via-points
+   * for a loop that starts and finishes at the current position; the ordinary router then builds
+   * start -> vias -> start, so every routing preference (tolls/highways/eco/vehicle) and offline
+   * behaviour is preserved by the engine itself.
+   */
+  private void startRandomDrive(final int durationMinutes)
+  {
+    final DriveStyle style = mPendingDriveStyle != null ? mPendingDriveStyle : DriveStyle.FUN;
+    mPendingDriveStyle = null;
+
+    final LocationHelper locationHelper = MwmApplication.from(this).getLocationHelper();
+    final Location loc = locationHelper.getSavedLocation();
+    final MapObject myPosition = locationHelper.getMyPosition();
+    final double lat;
+    final double lon;
+    if (loc != null)
+    {
+      lat = loc.getLatitude();
+      lon = loc.getLongitude();
+    }
+    else if (myPosition != null)
+    {
+      lat = myPosition.getLat();
+      lon = myPosition.getLon();
+    }
+    else
+    {
+      // No fix yet: inventing a start would route from the wrong place.
+      Toast.makeText(this, R.string.scar_places_no_location, Toast.LENGTH_SHORT).show();
+      return;
+    }
+
+    final RoundTripPlan plan = RandomDrive.plan(new LatLon(lat, lon), style, durationMinutes,
+                                                System.currentTimeMillis());
+    if (plan == null || !plan.isUsable())
+    {
+      Toast.makeText(this, R.string.scar_random_drive_failed, Toast.LENGTH_SHORT).show();
+      return;
+    }
+
+    closeFloatingPanels();
+    final String title = getString(R.string.scar_random_drive);
+    final MapObject start = MapObject.createMapObject(MapObject.API_POINT, title, "", lat, lon);
+    final MapObject finish = MapObject.createMapObject(MapObject.API_POINT, title, "", lat, lon);
+    final RoutingController controller = RoutingController.get();
+    // A car loop, regardless of the point-pair heuristic (start and finish share coordinates here).
+    controller.prepare(start, finish, Router.Vehicle);
+    for (final LatLon via : plan.getWaypoints())
+      controller.addStop(MapObject.createMapObject(MapObject.API_POINT, title, "", via.getLat(), via.getLon()));
+  }
 
   /**
    * R2 — the report flow groups the six frozen hazard types into categories (never a

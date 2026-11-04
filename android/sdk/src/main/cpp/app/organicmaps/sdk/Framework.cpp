@@ -8,6 +8,7 @@
 #include "app/organicmaps/sdk/opengl/androidoglcontextfactory.hpp"
 #include "app/organicmaps/sdk/parking/ParkingMarksJni.hpp"
 #include "app/organicmaps/sdk/platform/AndroidPlatform.hpp"
+#include "app/organicmaps/sdk/routing/DriveStyleJni.hpp"
 #include "app/organicmaps/sdk/routing/RoutingJni.hpp"
 #include "app/organicmaps/sdk/util/Distance.hpp"
 #include "app/organicmaps/sdk/util/NetworkPolicy.hpp"
@@ -1560,6 +1561,16 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetParkingMark(JNIEnv * 
                                                                        jboolean hasSpot)
 {
   parking_marks_jni::SetParkingMark(env, latlon, hasSpot);
+}
+
+// SCA-306/SCA-309 — the "Random Drive" round-trip planner. Returns the loop's via-points flattened as
+// [approxLoopLengthM, lat0, lon0, lat1, lon1, ...]; the caller routes start -> vias -> start through
+// the normal router so every routing preference and offline behaviour is preserved.
+JNIEXPORT jdoubleArray Java_app_organicmaps_sdk_Framework_nativeBuildRoundTrip(
+    JNIEnv * env, jclass, jdouble startLat, jdouble startLon, jint style, jdouble targetDistanceM, jint viaCount,
+    jlong seed)
+{
+  return drivestyle_jni::BuildRoundTrip(env, startLat, startLon, style, targetDistanceM, viaCount, seed);
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetNearbyMarks(JNIEnv * env, jclass, jobjectArray fuelIds,

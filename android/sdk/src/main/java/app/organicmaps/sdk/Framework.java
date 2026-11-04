@@ -251,6 +251,19 @@ public class Framework
    */
   public static native boolean nativeSwapActiveAlternative(int idx);
 
+  /**
+   * Random Drive (SCA-306) — asks the routing engine's round-trip planner for the via-points of a loop
+   * that starts and finishes at {@code (startLat, startLon)} and is roughly {@code targetDistanceM}
+   * long. The result is a flattened double[] laid out as
+   * {@code [approxLoopLengthM, lat0, lon0, lat1, lon1, ...]}; an invalid request yields a single-element
+   * {@code [0.0]} array. The caller routes start -> vias -> start through the normal router.
+   *
+   * @param style 0 = Normal, 1 = Fun, 2 = Relaxing (mirrors the native DriveStyle enum).
+   */
+  @Nullable
+  public static native double[] nativeBuildRoundTrip(double startLat, double startLon, int style,
+                                                     double targetDistanceM, int viaCount, long seed);
+
   @Nullable
   /// @param[in] maxDistM Max distance between points in meters.
   public static native JunctionInfo[] nativeGetRouteJunctionPoints(double maxDistM);

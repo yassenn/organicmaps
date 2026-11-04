@@ -1,0 +1,17 @@
+plugins {
+    id 'com.android.library'
+}
+
+apply from: "${rootProject.rootDir}/groovy/common-config.gradle"
+
+android {
+  namespace 'app.scarpirates.drive'
+  enableKotlin = true  // see app/build.gradle
+}
+
+dependencies {
+  // App-layer wiring: the round-trip planner JNI bridge lives in :sdk (Framework.java).
+  api project(':sdk')
+
+  testImplementation libs.junit
+}

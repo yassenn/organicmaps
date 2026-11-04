@@ -833,3 +833,40 @@ ctest --test-dir build-kion -R '^routing_tests$' --output-on-failure
   cmake --build build-banzai --target routing_tests -j"$(nproc)"
   ./build-banzai/routing_tests --filter='DriveStyle|RoundTrip'
   ```
+
+### SCA-309: Android UI — drive-style surfacing + round-trip "Random Drive" screen
+
+Wires the engine half (SCA-306, `libs/routing/drive_style/`) into the Android app.
+
+- **JNI wrapper** for `routing::drivestyle::BuildRoundTrip`:
+  `android/sdk/src/main/cpp/app/organicmaps/sdk/routing/DriveStyleJni.{hpp,cpp}` (added to
+  `sdk/src/main/cpp/CMakeLists.txt`), registered by symbol name as
+  `Java_app_organicmaps_sdk_Framework_nativeBuildRoundTrip` and declared in `Framework.java`.
+  Signature: `double[] nativeBuildRoundTrip(startLat, startLon, style, targetDistanceM, viaCount, seed)`
+  with a flattened result `[approxLoopLengthM, lat0, lon0, lat1, lon1, ...]`; an invalid request
+  yields `[0.0]`.
+- **Thin module `android/libs/drive`** (package `app.scarpirates.drive`, an `api project(':sdk')`
+  module like `libs/parking`): `DriveStyle` (native ordinals 1 = Fun, 2 = Relaxing), `LatLon`,
+  `RoundTripPlan.fromNative(...)` (pure parser), and `RandomDrive` (duration → target distance at a
+  nominal 60 km/h, then the planner call). Pure logic is JVM-tested.
+- **Screen** = two-step bottom sheet in `MwmActivity` (the existing `MenuBottomSheet` pattern, like the
+  hazard-report flow): a **"Random drive"** row in the main menu → style chooser (Fun / Relaxing) →
+  duration chooser (15/30/45/60 min) → `startRandomDrive(...)`. It builds the loop through the
+  **ordinary router**: `RoutingController.prepare(start, finish, Router.Vehicle)` then `addStop(via)`
+  for each planner via-point, so routing prefs (tolls/highways/eco/vehicle) and offline behaviour are
+  preserved by the engine; `prepare()` does not itself build, so the first build already has the loop
+  closed (start == finish coordinates — no zero-length build).
+- **Drive-style surfacing needs no app change**: Fun/Relaxing already arrive as ordinary route
+  alternatives (`nativeGetRouteAlternatives` reads every `RoutesResult.m_routes` entry).
+- Verify:
+  ```bash
+  cd android && JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ./gradlew \
+    :libs:drive:testDebugUnitTest -Parm64 --console=plain          # 6 JVM tests green
+  cd android && ./gradlew :app:assembleFdroidDebug -Parm64 --console=plain   # BUILD SUCCESSFUL
+  ```
+  Confirmed `Java_app_organicmaps_sdk_Framework_nativeBuildRoundTrip` is a defined symbol in the
+  packaged `lib/arm64-v8a/liborganicmaps.so` (`nm -D`).
+- APK (SCA-309): `android/app/build/outputs/apk/fdroid/debug/ScarHazardMaps-26110401-fdroid-debug.apk`
+  (119 MB, arm64; debug-signed, sideload-only). **No device attached to this box** (`adb devices`
+  empty) — on-device verification of the loop + the alternative-surfacing rides with SCA-310 (QA).
+
