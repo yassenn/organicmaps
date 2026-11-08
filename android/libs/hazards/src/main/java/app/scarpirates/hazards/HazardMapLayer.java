@@ -79,7 +79,10 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
     // Guard against the invalid box the engine returns before its first viewport.
     if (!(bbox[0] < bbox[2] && bbox[1] < bbox[3]))
       return;
-    mController.renderViewport(bbox[0], bbox[1], bbox[2], bbox[3]);
+    // Route-aware view: an active route restricts radars/cameras to those on the route;
+    // an empty polyline means "no route" and the controller then shows everything in view.
+    final double[] route = Framework.nativeGetRoutePolyline();
+    mController.renderViewport(bbox[0], bbox[1], bbox[2], bbox[3], route);
   }
 
   /**

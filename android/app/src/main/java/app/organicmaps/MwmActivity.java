@@ -1467,6 +1467,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     mMapButtonsViewModel.setLayoutMode(MapButtonsController.LayoutMode.regular);
     refreshLightStatusBar();
     Utils.keepScreenOn(Config.isKeepScreenOnEnabled(), getWindow());
+    // Route cleared -> the hazard layer falls back to showing all radars/cameras in view.
+    HazardMapLayer.requestRefresh();
   }
 
   private void restoreRoutingUI(@NonNull MapButtonsController.LayoutMode layoutMode)
@@ -1528,6 +1530,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     mMapButtonsViewModel.setSearchOption(null);
     mMapButtonsViewModel.setLayoutMode(MapButtonsController.LayoutMode.planning);
     refreshLightStatusBar();
+    // Back to planning (no active route) -> show all radars/cameras in view.
+    HazardMapLayer.requestRefresh();
   }
 
   @Override
@@ -1565,6 +1569,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     Fragment fragment = getSupportFragmentManager().findFragmentByTag(RoutingPlanFragment.TAG);
     if (fragment instanceof RoutingPlanFragment plan)
       plan.onRouteBuilt();
+    // Route-aware hazard layer: a route now exists, so restrict radars/cameras to the route.
+    HazardMapLayer.requestRefresh();
   }
 
   @Override

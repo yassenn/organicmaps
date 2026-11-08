@@ -1204,6 +1204,34 @@ JNIEXPORT jdoubleArray Java_app_organicmaps_sdk_Framework_nativeGetVisibleViewpo
   return result;
 }
 
+// Returns the active route polyline as a flat [lat, lon, lat, lon, ...] array, or an
+// empty array when no valid route is built. Used by the hazard layer to show only the
+// radars/cameras that lie on the calculated route (SCA traffic-surveillance wave).
+JNIEXPORT jdoubleArray Java_app_organicmaps_sdk_Framework_nativeGetRoutePolyline(JNIEnv * env, jclass)
+{
+  auto & rm = frm()->GetRoutingManager();
+  // Guard: GetRoutePolyline() dereferences the session route, which is null when no
+  // valid route is built.
+  if (!rm.IsRouteValid())
+    return env->NewDoubleArray(0);
+
+  m2::PolylineD const & poly = rm.GetRoutePolyline();
+  size_t const n = poly.GetSize();
+  std::vector<jdouble> coords(2 * n);
+  for (size_t i = 0; i < n; ++i)
+  {
+  // Mercator -> lat/lon; polyline points are in global mercator (EPSG:3857).
+    m2::PointD const & p = poly.GetPoint(i);
+    coords[2 * i] = mercator::YToLat(p.y);
+    coords[2 * i + 1] = mercator::XToLon(p.x);
+  }
+
+  jdoubleArray result = env->NewDoubleArray(static_cast<jsize>(coords.size()));
+  if (result != nullptr && !coords.empty())
+    env->SetDoubleArrayRegion(result, 0, static_cast<jsize>(coords.size()), coords.data());
+  return result;
+}
+
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeRestoreDownloadQueue(JNIEnv * env, jclass)
 {
   frm()->GetStorage().RestoreDownloadQueue();

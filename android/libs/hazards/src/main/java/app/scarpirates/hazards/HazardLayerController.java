@@ -24,6 +24,9 @@ public final class HazardLayerController {
   private final Handler mMainHandler;
   private final Listener mListener;
 
+  /** Shared empty route: "no route" -> the layer shows every hazard in view. */
+  private static final double[] EMPTY_ROUTE = new double[0];
+
   public HazardLayerController(HazardStoreReader store, HazardSettings settings, @Nullable Listener listener) {
     mStore = store;
     mSettings = settings;
@@ -32,12 +35,24 @@ public final class HazardLayerController {
   }
 
   /**
-   * Renders hazards inside the viewport box (degrees) on the map. Async; safe
-   * to call from any thread. Expired rows are already filtered by the store.
+   * Renders hazards inside the viewport box (degrees) on the map, with NO route filter
+   * (all hazards in view). Async; safe to call from any thread.
    */
   public void renderViewport(double minLat, double minLon, double maxLat, double maxLon) {
+    renderViewport(minLat, minLon, maxLat, maxLon, null);
+  }
+
+  /**
+   * Renders hazards inside the viewport box (degrees). When [routeLatLon] is a non-empty
+   * `[lat, lon, ...]` route polyline, only hazards within the route corridor are shown
+   * (traffic-surveillance wave); otherwise every active hazard in view is shown. Async;
+   * safe to call from any thread. Expired rows are already filtered by the store.
+   */
+  public void renderViewport(double minLat, double minLon, double maxLat, double maxLon,
+                             @Nullable double[] routeLatLon) {
     final String nowUtc = HazardTimes.nowUtc(System.currentTimeMillis());
     final double fMinLat = minLat, fMinLon = minLon, fMaxLat = maxLat, fMaxLon = maxLon;
+    final double[] route = (routeLatLon != null) ? routeLatLon : EMPTY_ROUTE;
     new Thread(() -> {
       final List<Hazard> hazards;
       try {
@@ -49,7 +64,9 @@ public final class HazardLayerController {
         // next refresh.
         return;
       }
-      mMainHandler.post(() -> pushToNative(hazards));
+      // No route (empty polyline) -> show everything; route -> corridor only.
+      final List<Hazard> shown = HazardRouteFilter.INSTANCE.filter(hazards, route);
+      mMainHandler.post(() -> pushToNative(shown));
     }).start();
   }
 

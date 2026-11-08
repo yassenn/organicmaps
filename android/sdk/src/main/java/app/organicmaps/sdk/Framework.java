@@ -462,6 +462,12 @@ public class Framework
   @Size(4)
   public static native double[] nativeGetVisibleViewport();
 
+  /// Active route polyline as a flat [lat, lon, lat, lon, ...] array, or an empty
+  /// array when no valid route is built. Used to show only the radars/cameras that
+  /// lie on the calculated route.
+  @NonNull
+  public static native double[] nativeGetRoutePolyline();
+
   // Navigation.
   public static native boolean nativeIsRouteFinished();
 
