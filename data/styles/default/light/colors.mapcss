@@ -96,25 +96,25 @@
 
 /* 4.4 Buildings */
 
-@building0: #C9C8BB;
-@building1: #C2C0B3;
-@building_border0: #A1A096;
-@building_border1: #9B9A8F;
+@building0: #C3C1B2;
+@building1: #BBB9AA;
+@building_border0: #979686;
+@building_border1: #91907F;
 
 /* 5.ROADS */
 /* 5.1 All roads */
 
-@trunk0: #BAC1CB;
-@trunk1: #BAC1CB;
-@primary0:  #CCD2DB;
-@primary1: #CCD2DB;
-@primary2: #CCD2DB;
-@secondary0: #DDE1E7;
-@secondary1: #DDE1E7;
-@tertiary: #EAEDF1;
-@residential: #F4F5F7;
-@pedestrian: #F4F5F7;
-@footway: #FAFBFC;
+@trunk0: #7E8894;
+@trunk1: #88929E;
+@primary0:  #8E98A4;
+@primary1: #98A1AD;
+@primary2: #A1AAB5;
+@secondary0: #ACB4BF;
+@secondary1: #B3BBC5;
+@tertiary: #BCC4CE;
+@residential: #C7CED7;
+@pedestrian: #CCD2DA;
+@footway: #D2D7DE;
 @cycleway: #5654FF;
 @construction: #BBBBAA;
 @track: #635730;
@@ -129,15 +129,15 @@
 
 /* 5.3 Tunnels */
 
-@trunk_tunnel: #BAC1CB;
+@trunk_tunnel: #7E8894;
 @trunk_tunnel_casing: #808080;
-@primary_tunnel: #CCD2DB;
+@primary_tunnel: #8E98A4;
 @primary_tunnel_casing: #808080;
-@secondary_tunnel: #DDE1E7;
+@secondary_tunnel: #ACB4BF;
 @secondary_tunnel_casing:  #808080;
-@tertiary_tunnel: #EAEDF1;
+@tertiary_tunnel: #BCC4CE;
 @tertiary_tunnel_casing:  #808080;
-@residential_tunnel: #F4F5F7;
+@residential_tunnel: #C7CED7;
 @residential_tunnel_casing: #808080;
 
 /* 5.4 Piste */

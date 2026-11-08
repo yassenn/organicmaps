@@ -10,16 +10,16 @@
 
 /* ROADS */
 
-@trunk0: #BAC1CB;
-@trunk1: #BAC1CB;
-@primary0:  #CCD2DB;
-@primary1: #CCD2DB;
-@primary2: #CCD2DB;
-@secondary0: #DDE1E7;
-@residential: #F4F5F7;
-@unclassified: #F4F5F7;
-@pedestrian: #F4F5F7;
-@footway: #F4F5F7;
+@trunk0: #7E8894;
+@trunk1: #88929E;
+@primary0:  #8E98A4;
+@primary1: #98A1AD;
+@primary2: #A1AAB5;
+@secondary0: #ACB4BF;
+@residential: #C7CED7;
+@unclassified: #C7CED7;
+@pedestrian: #CCD2DA;
+@footway: #D2D7DE;
 @cycleway: #5654FF;
 @construction: #BBBBAA;
 @track: #635730;
@@ -93,9 +93,9 @@
 /* BUILDINGS */
 @housenumber: #65655E;
 @building_label: #61615A;
-@building0: #D4D3CA;
-@building1: #C7C6BF;
-@building_border0: #D4D3CA;
+@building0: #C3C1B2;
+@building1: #BBB9AA;
+@building_border0: #979686;
 
 /* LANDUSE */
 

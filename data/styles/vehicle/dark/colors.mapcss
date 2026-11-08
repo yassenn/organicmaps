@@ -98,16 +98,16 @@
 /* 5.ROADS */
 /* 5.1 All roads */
 
-@trunk0: #3A414A;
-@trunk1: #3A414A;
-@primary0:  #323A42;
-@primary1: #323A42;
-@primary2: #323A42;
-@secondary0: #2B313A;
-@residential: #21252B;
-@unclassified: #21252B;
-@pedestrian: #21252B;
-@footway: #1C2026;
+@trunk0: #6E7783;
+@trunk1: #666F7B;
+@primary0:  #5E6673;
+@primary1: #59616D;
+@primary2: #545C68;
+@secondary0: #4C535E;
+@residential: #3E454E;
+@unclassified: #3E454E;
+@pedestrian: #3B424A;
+@footway: #373D45;
 @cycleway: #6E3D47;
 @construction: #332F2D;
 @track: #5F532D;
