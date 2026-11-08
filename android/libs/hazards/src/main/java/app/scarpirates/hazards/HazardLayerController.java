@@ -82,6 +82,7 @@ public final class HazardLayerController {
     String[] ids = new String[enabled];
     double[] latlons = new double[2 * enabled];
     int[] ordinals = new int[enabled];
+    int[] headings = new int[enabled];
     int k = 0;
     for (int i = 0; i < hazards.size(); i++) {
       Hazard h = hazards.get(i);
@@ -91,10 +92,13 @@ public final class HazardLayerController {
       latlons[2 * k] = h.getLat();
       latlons[2 * k + 1] = h.getLon();
       ordinals[k] = ordinalFor(h.getType());
+      // Compass direction the camera enforces (0..359); -1 when the row has none.
+      final Integer heading = h.getHeading();
+      headings[k] = (heading != null) ? heading : -1;
       k++;
     }
 
-    Framework.nativeSetHazardMarks(ids, latlons, ordinals);
+    Framework.nativeSetHazardMarks(ids, latlons, ordinals, headings);
     if (mListener != null)
       mListener.onHazardsRendered(enabled);
   }
@@ -114,6 +118,8 @@ public final class HazardLayerController {
         return 4;
       case TRAFFIC_JAM:
         return 5;
+      case RED_LIGHT_CAMERA:
+        return 6;
     }
     return 4; // Defensive: unknown type -> generic hazard.
   }

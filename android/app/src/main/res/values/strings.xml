@@ -240,6 +240,7 @@
     <string name="pref_hazards_accident">Accidents</string>
     <string name="pref_hazards_hazard">Hazards on the road</string>
     <string name="pref_hazards_traffic_jam">Traffic jams</string>
+    <string name="pref_hazards_red_light_camera">Red-light cameras</string>
     <string name="pref_hazards_distance_title">Alert distance</string>
     <!-- Settings «Hazards»: entry point that opens the hazard legend bottom sheet (SCA-54 §6) -->
     <string name="pref_hazards_legend_title">What the icons mean</string>
@@ -254,12 +255,14 @@
     <string name="hazard_legend_meaning_accident">Crash reported ahead</string>
     <string name="hazard_legend_meaning_hazard">Anything dangerous on the road</string>
     <string name="hazard_legend_meaning_traffic_jam">Slow or stopped traffic</string>
+    <string name="hazard_legend_meaning_red_light_camera">Camera at a traffic light that catches red-light runners</string>
     <string name="hazard_legend_says_fixed_camera">Speed camera 400 meters ahead</string>
     <string name="hazard_legend_says_mobile_camera">Mobile speed camera 300 meters ahead</string>
     <string name="hazard_legend_says_police">Police 300 meters ahead</string>
     <string name="hazard_legend_says_accident">Accident 500 meters ahead</string>
     <string name="hazard_legend_says_hazard">Hazard 200 meters ahead</string>
     <string name="hazard_legend_says_traffic_jam">Traffic jam 1.0 km ahead</string>
+    <string name="hazard_legend_says_red_light_camera">Red-light camera 200 meters ahead</string>
     <string name="pref_hazards_lan_title">LAN sync (same Wi-Fi only)</string>
     <string name="pref_hazards_lan_summary">Refresh hazards from the local backend over plain HTTP. Off by default.</string>
     <string name="pref_hazards_lan_url_title">Backend address</string>

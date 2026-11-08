@@ -28,6 +28,7 @@ data class HazardAlertThresholds(
       HazardType.ACCIDENT -> accidentM
       HazardType.HAZARD -> hazardM
       HazardType.TRAFFIC_JAM -> trafficJamM
+      HazardType.RED_LIGHT_CAMERA -> fixedCameraM
     }
     val speedBased = type == HazardType.MOBILE_CAMERA || type == HazardType.POLICE
     val effective = if (speedBased && speedMps != null && speedMps > 0)

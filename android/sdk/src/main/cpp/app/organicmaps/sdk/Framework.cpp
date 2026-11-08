@@ -1580,9 +1580,10 @@ JNIEXPORT jint Java_app_organicmaps_sdk_Framework_nativeGetHazardTypeOrdinal(JNI
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetHazardMarks(JNIEnv * env, jclass, jobjectArray hazardIds,
-                                                                       jdoubleArray latlons, jintArray typeOrdinals)
+                                                                       jdoubleArray latlons, jintArray typeOrdinals,
+                                                                       jintArray headings)
 {
-  hazard_marks_jni::SetHazardMarks(env, hazardIds, latlons, typeOrdinals);
+  hazard_marks_jni::SetHazardMarks(env, hazardIds, latlons, typeOrdinals, headings);
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetParkingMark(JNIEnv * env, jclass, jdoubleArray latlon,

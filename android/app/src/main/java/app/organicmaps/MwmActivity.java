@@ -2786,6 +2786,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
       case ACCIDENT -> R.string.pref_hazards_accident;
       case HAZARD -> R.string.pref_hazards_hazard;
       case TRAFFIC_JAM -> R.string.pref_hazards_traffic_jam;
+      case RED_LIGHT_CAMERA -> R.string.pref_hazards_red_light_camera;
     };
   }
 
@@ -2800,6 +2801,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
       case ACCIDENT -> R.drawable.ic_scar_type_accident;
       case HAZARD -> R.drawable.ic_scar_type_hazard;
       case TRAFFIC_JAM -> R.drawable.ic_scar_type_traffic_jam;
+      case RED_LIGHT_CAMERA -> R.drawable.ic_scar_type_traffic_jam;
     };
   }
 
@@ -2814,6 +2816,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     return switch (type)
     {
       case FIXED_CAMERA, MOBILE_CAMERA, POLICE -> R.color.scar_report_police;
+      case RED_LIGHT_CAMERA -> R.color.scar_report_police;
       case ACCIDENT -> R.color.scar_report_closure;
       case HAZARD -> R.color.scar_report_hazard;
       case TRAFFIC_JAM -> R.color.scar_report_jam;
@@ -2827,6 +2830,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     return switch (type)
     {
       case FIXED_CAMERA, MOBILE_CAMERA, POLICE -> R.color.scar_report_chip_police;
+      case RED_LIGHT_CAMERA -> R.color.scar_report_chip_police;
       case ACCIDENT -> R.color.scar_report_chip_closure;
       case HAZARD -> R.color.scar_report_chip_hazard;
       case TRAFFIC_JAM -> R.color.scar_report_chip_jam;

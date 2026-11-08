@@ -129,6 +129,7 @@ object HazardAlertService {
       HazardType.ACCIDENT -> "Accident"
       HazardType.HAZARD -> "Hazard"
       HazardType.TRAFFIC_JAM -> "Traffic jam"
+      HazardType.RED_LIGHT_CAMERA -> "Red-light camera"
     }
     return "$kind ${alert.distanceM.toInt()} meters ahead"
   }
@@ -162,6 +163,7 @@ object HazardAlertService {
     HazardType.ACCIDENT -> CustomPromptKey.ACCIDENT
     HazardType.HAZARD -> CustomPromptKey.HAZARD
     HazardType.TRAFFIC_JAM -> CustomPromptKey.TRAFFIC_JAM
+    HazardType.RED_LIGHT_CAMERA -> CustomPromptKey.FIXED_CAMERA
   }
 
   private const val BOX_DEG = 0.02 // ~2.2 km square around the fix: enough for the 1 km jam threshold.

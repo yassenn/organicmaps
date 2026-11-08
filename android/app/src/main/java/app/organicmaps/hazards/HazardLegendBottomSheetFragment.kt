@@ -91,6 +91,7 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             HazardType.ACCIDENT -> R.drawable.scar_hazard_accident
             HazardType.HAZARD -> R.drawable.scar_hazard_hazard
             HazardType.TRAFFIC_JAM -> R.drawable.scar_hazard_traffic_jam
+            HazardType.RED_LIGHT_CAMERA -> R.drawable.scar_hazard_traffic_jam
         }
 
         @StringRes
@@ -101,6 +102,7 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             HazardType.ACCIDENT -> R.string.pref_hazards_accident
             HazardType.HAZARD -> R.string.pref_hazards_hazard
             HazardType.TRAFFIC_JAM -> R.string.pref_hazards_traffic_jam
+            HazardType.RED_LIGHT_CAMERA -> R.string.pref_hazards_red_light_camera
         }
 
         @StringRes
@@ -111,6 +113,7 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             HazardType.ACCIDENT -> R.string.hazard_legend_meaning_accident
             HazardType.HAZARD -> R.string.hazard_legend_meaning_hazard
             HazardType.TRAFFIC_JAM -> R.string.hazard_legend_meaning_traffic_jam
+            HazardType.RED_LIGHT_CAMERA -> R.string.hazard_legend_meaning_red_light_camera
         }
 
         @StringRes
@@ -121,6 +124,7 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             HazardType.ACCIDENT -> R.string.hazard_legend_says_accident
             HazardType.HAZARD -> R.string.hazard_legend_says_hazard
             HazardType.TRAFFIC_JAM -> R.string.hazard_legend_says_traffic_jam
+            HazardType.RED_LIGHT_CAMERA -> R.string.hazard_legend_says_red_light_camera
         }
     }
 }

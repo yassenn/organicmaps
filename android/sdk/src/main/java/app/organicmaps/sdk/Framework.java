@@ -311,9 +311,10 @@ public class Framework
   public static native int nativeGetHazardTypeOrdinal(@NonNull String typeName);
 
   /// Replaces the whole HAZARD mark layer: parallel arrays hazardIds[n],
-  /// latlons[2n] (lat, lon pairs), typeOrdinals[n]. Call from the main thread.
+  /// latlons[2n] (lat, lon pairs), typeOrdinals[n], headings[n] (compass 0..359,
+  /// -1 when the hazard carries no direction). Call from the main thread.
   public static native void nativeSetHazardMarks(@NonNull String[] hazardIds, @NonNull double[] latlons,
-                                                 @NonNull int[] typeOrdinals);
+                                                 @NonNull int[] typeOrdinals, @NonNull int[] headings);
 
   /// Scar Hazard Maps parking layer (app.scarpirates.parking). Replaces the
   /// PARKING mark layer with at most one mark at latlon[2] (lat, lon); when

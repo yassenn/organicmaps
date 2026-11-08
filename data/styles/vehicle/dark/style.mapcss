@@ -75,6 +75,7 @@ colors
   ScarHazardInfo-color: #64B5F6;
   ScarHazardNeutral-color: #90A4AE;
   ScarHazardCamera-color: #81C784;
+  ScarHazardRedLight-color: #F06292;
 
   RoadShieldBlackText-color: #212121;
   RoadShieldWhiteText-color: #B7B6B6;

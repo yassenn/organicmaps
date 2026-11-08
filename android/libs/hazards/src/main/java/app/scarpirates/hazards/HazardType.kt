@@ -13,7 +13,10 @@ enum class HazardType(val isUserReport: Boolean) {
   POLICE(true),
   ACCIDENT(true),
   HAZARD(true),
-  TRAFFIC_JAM(true);
+  TRAFFIC_JAM(true),
+
+  /** Red-light camera (imported open data; municipal — no national ES source). */
+  RED_LIGHT_CAMERA(false);
 
   companion object {
     /** Parses the wire value; unknown values (future server types) fall back to HAZARD. */

@@ -391,6 +391,7 @@ public class MapButtonsController extends Fragment
       case ACCIDENT -> R.string.pref_hazards_accident;
       case HAZARD -> R.string.pref_hazards_hazard;
       case TRAFFIC_JAM -> R.string.pref_hazards_traffic_jam;
+      case RED_LIGHT_CAMERA -> R.string.pref_hazards_red_light_camera;
     });
   }
 
@@ -409,6 +410,7 @@ public class MapButtonsController extends Fragment
       case ACCIDENT -> R.color.scar_severity_critical;
       case HAZARD -> R.color.scar_severity_neutral;
       case TRAFFIC_JAM -> R.color.scar_severity_info;
+      case RED_LIGHT_CAMERA -> R.color.scar_marker_red_light;
     };
   }
   // For disabling bottom buttons which are visible in tablets

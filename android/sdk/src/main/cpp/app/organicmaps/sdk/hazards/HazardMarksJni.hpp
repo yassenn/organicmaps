@@ -13,7 +13,8 @@ namespace hazard_marks_jni
 jint GetHazardTypeOrdinal(JNIEnv * env, jstring typeName);
 
 /// Replaces the whole HAZARD mark layer with the given hazards.
-/// `hazardIds`/`latlons`/`typeOrdinals` are parallel arrays of equal length.
+/// `hazardIds`/`latlons`/`typeOrdinals`/`headings` are parallel arrays of equal
+/// length (`headings` may be null or shorter when no mark has a direction).
 void SetHazardMarks(JNIEnv * env, jobjectArray hazardIds, jdoubleArray latlons,
-                    jintArray typeOrdinals);
+                    jintArray typeOrdinals, jintArray headings);
 }  // namespace hazard_marks_jni

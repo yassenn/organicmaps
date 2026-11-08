@@ -33,6 +33,10 @@
         android:key="hazards_traffic_jam"
         android:title="@string/pref_hazards_traffic_jam"
         android:defaultValue="true" />
+    <SwitchPreferenceCompat
+        android:key="hazards_red_light_camera"
+        android:title="@string/pref_hazards_red_light_camera"
+        android:defaultValue="true" />
   </PreferenceCategory>
 
   <Preference

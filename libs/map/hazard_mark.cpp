@@ -18,6 +18,9 @@ char const * const kSymbolPolice = "police-m";
 char const * const kSymbolAccident = "warning-unpaved_road";
 char const * const kSymbolHazard = "cycle_barrier-s";
 char const * const kSymbolTrafficJam = "traffic_signals-m";
+// Stand-in for the red-light type until a dedicated scar-hazard-red_light glyph
+// ships with the next atlas pass; a traffic-signal glyph reads correctly at size.
+char const * const kSymbolRedLight = "traffic_signals-m";
 
 // Reserved severity colour constants (SCA-47 Rev B §3.6). Defined in the styles'
 // `colors` block and packed into every style variant, both light and dark.
@@ -32,6 +35,10 @@ df::ColorConstant constexpr kScarNeutral = "ScarHazardNeutral";
 // token: the mobile camera is a category (temporary, driver-reported), not a
 // severity step, and no other type maps to it.
 df::ColorConstant constexpr kScarCamera = "ScarHazardCamera";
+
+// Red-light cameras: dedicated token (same SCA-47 palette family), distinct from
+// the fixed-camera Caution token so the two read apart at marker size.
+df::ColorConstant constexpr kScarRedLight = "ScarHazardRedLight";
 
 // SCA-54 §3 marker spec: 35 dp plate (17.5 dp radius, was 12 px), 1.5 dp outline.
 float constexpr kSeverityRingRadius = 17.5f;
@@ -80,6 +87,12 @@ void HazardMark::SetHazardType(Type type)
   m_hazardType = type;
 }
 
+void HazardMark::SetHeading(int heading)
+{
+  SetDirty();
+  m_heading = heading;
+}
+
 drape_ptr<df::UserPointMark::SymbolNameZoomInfo> HazardMark::GetSymbolNames() const
 {
   // Plates only below z11; the type glyph joins the plate from z11 up (§5).
@@ -99,6 +112,7 @@ char const * HazardMark::SymbolName(Type type)
   case Type::Accident: return kSymbolAccident;
   case Type::Hazard: return kSymbolHazard;
   case Type::TrafficJam: return kSymbolTrafficJam;
+  case Type::RedLightCamera: return kSymbolRedLight;
   case Type::Count: UNREACHABLE();
   }
   UNREACHABLE();
@@ -109,13 +123,15 @@ df::ColorConstant HazardMark::SeverityColor(Type type)
 {
   // §3.6 mapping: accident -> Critical; police -> Warning; fixed camera ->
   // Caution; mobile camera -> dedicated ScarHazardCamera (Rev 10, green);
-  // traffic jam -> Info; hazard/other -> Neutral.
+  // red-light camera -> dedicated ScarHazardRedLight; traffic jam -> Info;
+  // hazard/other -> Neutral.
   switch (type)
   {
   case Type::Accident: return kScarCritical;
   case Type::Police: return kScarWarning;
   case Type::FixedCamera: return kScarCaution;
   case Type::MobileCamera: return kScarCamera;
+  case Type::RedLightCamera: return kScarRedLight;
   case Type::TrafficJam: return kScarInfo;
   case Type::Hazard: return kScarNeutral;
   case Type::Count: UNREACHABLE();

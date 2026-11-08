@@ -22,6 +22,7 @@ public:
     Accident,
     Hazard,
     TrafficJam,
+    RedLightCamera,
     Count
   };
 
@@ -34,6 +35,11 @@ public:
 
   void SetHazardType(Type type);
   Type GetHazardType() const { return m_hazardType; }
+
+  // Compass direction (0..359) the camera enforces, or -1 when unknown (most
+  // imports). Selects the direction-indicator glyph (SCA traffic-surveillance wave).
+  void SetHeading(int heading);
+  int GetHeading() const { return m_heading; }
 
   // df::UserPointMark overrides.
   bool SymbolIsPOI() const override { return true; }
@@ -58,5 +64,6 @@ private:
   static int constexpr kMinZoom = 7;
 
   Type m_hazardType = Type::FixedCamera;
+  int m_heading = -1;
   std::string m_hazardId;
 };
