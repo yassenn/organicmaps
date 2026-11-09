@@ -316,6 +316,11 @@ public class Framework
   public static native void nativeSetHazardMarks(@NonNull String[] hazardIds, @NonNull double[] latlons,
                                                  @NonNull int[] typeOrdinals, @NonNull int[] headings);
 
+  /// Red "enforced segment" overlay on the active route (WS4b). `latlons` is the flat
+  /// (lat, lon) coordinates of every polyline point concatenated; `linePointCounts[m]` is
+  /// the number of points in polyline m. Empty arrays clear the overlay. Call from main thread.
+  public static native void nativeSetHazardSegments(@NonNull double[] latlons, @NonNull int[] linePointCounts);
+
   /// Scar Hazard Maps parking layer (app.scarpirates.parking). Replaces the
   /// PARKING mark layer with at most one mark at latlon[2] (lat, lon); when
   /// hasSpot is false the layer is cleared. Call from the main thread.

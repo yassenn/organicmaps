@@ -4,6 +4,7 @@ import android.os.Handler;
 import android.os.Looper;
 import androidx.annotation.Nullable;
 import app.organicmaps.sdk.Framework;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -66,28 +67,25 @@ public final class HazardLayerController {
       }
       // No route (empty polyline) -> show everything; route -> corridor only.
       final List<Hazard> shown = HazardRouteFilter.INSTANCE.filter(hazards, route);
-      mMainHandler.post(() -> pushToNative(shown));
+      mMainHandler.post(() -> pushToNative(shown, route));
     }).start();
   }
 
-  private void pushToNative(List<Hazard> hazards) {
-    // Per-type filter (SCA-54 wave 5): drop types the user has switched off
-    // before crossing JNI, so hidden types never reach the native mark layer.
-    int enabled = 0;
-    for (int i = 0; i < hazards.size(); i++) {
+  private void pushToNative(List<Hazard> hazards, double[] route) {
+    // Per-type filter (SCA-54 wave 5): drop types the user has switched off before
+    // crossing JNI, so hidden types never reach the native mark layer (or get a band).
+    final List<Hazard> shown = new ArrayList<>(hazards.size());
+    for (int i = 0; i < hazards.size(); i++)
       if (mSettings.isTypeEnabled(hazards.get(i).getType()))
-        enabled++;
-    }
+        shown.add(hazards.get(i));
 
+    final int enabled = shown.size();
     String[] ids = new String[enabled];
     double[] latlons = new double[2 * enabled];
     int[] ordinals = new int[enabled];
     int[] headings = new int[enabled];
-    int k = 0;
-    for (int i = 0; i < hazards.size(); i++) {
-      Hazard h = hazards.get(i);
-      if (!mSettings.isTypeEnabled(h.getType()))
-        continue;
+    for (int k = 0; k < enabled; k++) {
+      final Hazard h = shown.get(k);
       ids[k] = h.getId();
       latlons[2 * k] = h.getLat();
       latlons[2 * k + 1] = h.getLon();
@@ -95,15 +93,19 @@ public final class HazardLayerController {
       // Compass direction the camera enforces (0..359); -1 when the row has none.
       final Integer heading = h.getHeading();
       headings[k] = (heading != null) ? heading : -1;
-      k++;
     }
 
     Framework.nativeSetHazardMarks(ids, latlons, ordinals, headings);
+
+    // Red "enforced segment" overlay: the stretch of route before each camera (WS4b Stage 1).
+    final HazardRouteSegments.Result segments = HazardRouteSegments.build(shown, route);
+    Framework.nativeSetHazardSegments(segments.latlons, segments.linePointCounts);
+
     if (mListener != null)
       mListener.onHazardsRendered(enabled);
   }
 
-  /// Mirrors HazardMark::Type in libs/map/hazard_mark.hpp (FixedCamera=0 .. TrafficJam=5).
+  /// Mirrors HazardMark::Type in libs/map/hazard_mark.hpp (FixedCamera=0 .. RedLightCamera=6).
   private static int ordinalFor(HazardType type) {
     switch (type) {
       case FIXED_CAMERA:

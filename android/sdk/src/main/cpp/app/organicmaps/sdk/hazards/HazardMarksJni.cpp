@@ -6,8 +6,13 @@
 #include "map/bookmark_manager.hpp"
 #include "map/user_mark.hpp"
 
+#include "drape/color.hpp"
+
+#include "kml/types.hpp"
+
 #include "geometry/mercator.hpp"
 
+#include <algorithm>
 #include <string>
 
 namespace
@@ -23,6 +28,10 @@ jint HazardTypeToOrdinal(HazardMark::Type type)
 {
   return static_cast<jint>(type);
 }
+
+// Enforced-segment red, packed RGBA (dp::Color layout: r<<24 | g<<16 | b<<8 | a).
+uint32_t constexpr kEnforcedSegmentRGBA = 0xE53935FF;
+double constexpr kEnforcedSegmentWidthPx = 8.0;
 }  // namespace
 
 namespace hazard_marks_jni
@@ -81,5 +90,60 @@ void SetHazardMarks(JNIEnv * env, jobjectArray hazardIds, jdoubleArray latlons, 
     mark->SetHazardType(HazardTypeFromOrdinal(ordinals[i]));
     mark->SetHeading(hasHeadings ? headingVals[i] : -1);
   }
+}
+
+void SetHazardSegments(JNIEnv * env, jdoubleArray latlons, jintArray linePointCounts)
+{
+  auto & bm = frm()->GetBookmarkManager();
+
+  jint const coordCount = latlons != nullptr ? env->GetArrayLength(latlons) : 0;
+  jint const lineCount = linePointCounts != nullptr ? env->GetArrayLength(linePointCounts) : 0;
+  if (coordCount < 4 || lineCount <= 0)
+  {
+    bm.ClearTempRelationTrack();
+    return;
+  }
+
+  std::vector<jdouble> coords(static_cast<size_t>(coordCount));
+  env->GetDoubleArrayRegion(latlons, 0, coordCount, coords.data());
+  std::vector<jint> counts(static_cast<size_t>(lineCount));
+  env->GetIntArrayRegion(linePointCounts, 0, lineCount, counts.data());
+
+  // All red bands ride one temporary (non-persisted) track: a TrackData holds many lines,
+  // each line being one camera's enforced stretch. This reuses the map's temp-track slot.
+  size_t const totalPoints = static_cast<size_t>(coordCount) / 2;
+  kml::TrackData data;
+  size_t pointIndex = 0;
+  for (jint l = 0; l < lineCount; ++l)
+  {
+    jint const n = counts[static_cast<size_t>(l)];
+    if (n < 2)
+    {
+      pointIndex += static_cast<size_t>(std::max(0, n));
+      continue;
+    }
+    kml::TrackGeometry line;
+    line.reserve(static_cast<size_t>(n));
+    for (jint i = 0; i < n && pointIndex < totalPoints; ++i, ++pointIndex)
+      line.emplace_back(mercator::FromLatLon(coords[2 * pointIndex], coords[2 * pointIndex + 1]));
+    if (line.size() >= 2)
+      data.m_geometry.m_lines.push_back(std::move(line));
+  }
+
+  if (data.m_geometry.m_lines.empty())
+  {
+    bm.ClearTempRelationTrack();
+    return;
+  }
+
+  data.m_geometry.m_timestamps.resize(data.m_geometry.m_lines.size());
+  data.m_visible = true;
+
+  kml::TrackLayer layer;
+  layer.m_lineWidth = kEnforcedSegmentWidthPx;
+  layer.m_color.m_rgba = kEnforcedSegmentRGBA;
+  data.m_layers.emplace_back(layer);
+
+  bm.SetTempRelationTrack(std::move(data));
 }
 }  // namespace hazard_marks_jni

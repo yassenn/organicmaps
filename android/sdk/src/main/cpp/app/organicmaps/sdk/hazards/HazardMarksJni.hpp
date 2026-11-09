@@ -17,4 +17,9 @@ jint GetHazardTypeOrdinal(JNIEnv * env, jstring typeName);
 /// length (`headings` may be null or shorter when no mark has a direction).
 void SetHazardMarks(JNIEnv * env, jobjectArray hazardIds, jdoubleArray latlons,
                     jintArray typeOrdinals, jintArray headings);
+
+/// Replaces the red enforced-segment overlay on the active route. `latlons` is the flat
+/// (lat, lon) coordinates of every polyline point concatenated; `linePointCounts[m]` is the
+/// number of points in polyline m. Empty arrays clear the overlay.
+void SetHazardSegments(JNIEnv * env, jdoubleArray latlons, jintArray linePointCounts);
 }  // namespace hazard_marks_jni

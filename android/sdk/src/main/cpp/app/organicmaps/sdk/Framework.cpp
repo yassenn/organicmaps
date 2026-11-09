@@ -1586,6 +1586,12 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetHazardMarks(JNIEnv * 
   hazard_marks_jni::SetHazardMarks(env, hazardIds, latlons, typeOrdinals, headings);
 }
 
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetHazardSegments(JNIEnv * env, jclass, jdoubleArray latlons,
+                                                                          jintArray linePointCounts)
+{
+  hazard_marks_jni::SetHazardSegments(env, latlons, linePointCounts);
+}
+
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetParkingMark(JNIEnv * env, jclass, jdoubleArray latlon,
                                                                        jboolean hasSpot)
 {
