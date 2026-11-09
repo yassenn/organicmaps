@@ -99,6 +99,8 @@ public final class HazardLayerController {
 
     // Red "enforced segment" overlay: the stretch of route before each camera (WS4b Stage 1).
     final HazardRouteSegments.Result segments = HazardRouteSegments.build(shown, route);
+    android.util.Log.i("ScarHazard", "marks=" + enabled + " segments=" + segments.linePointCounts.length
+        + " routePts=" + (route.length / 2));
     Framework.nativeSetHazardSegments(segments.latlons, segments.linePointCounts);
 
     if (mListener != null)
@@ -122,6 +124,14 @@ public final class HazardLayerController {
         return 5;
       case RED_LIGHT_CAMERA:
         return 6;
+      case ROADWORKS:
+        return 7;
+      case CLOSURE:
+        return 8;
+      case WEATHER:
+        return 9;
+      case OBSTACLE:
+        return 10;
     }
     return 4; // Defensive: unknown type -> generic hazard.
   }

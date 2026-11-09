@@ -31,7 +31,8 @@ jint HazardTypeToOrdinal(HazardMark::Type type)
 
 // Enforced-segment red, packed RGBA (dp::Color layout: r<<24 | g<<16 | b<<8 | a).
 uint32_t constexpr kEnforcedSegmentRGBA = 0xE53935FF;
-double constexpr kEnforcedSegmentWidthPx = 8.0;
+// Drawn at UserLineLayer, above the route line (GeometryLayer): a solid red band on the road.
+double constexpr kEnforcedSegmentWidthPx = 14.0;
 }  // namespace
 
 namespace hazard_marks_jni
@@ -144,6 +145,6 @@ void SetHazardSegments(JNIEnv * env, jdoubleArray latlons, jintArray linePointCo
   layer.m_color.m_rgba = kEnforcedSegmentRGBA;
   data.m_layers.emplace_back(layer);
 
-  bm.SetTempRelationTrack(std::move(data));
+  bm.SetHazardSegmentsTrack(std::move(data));
 }
 }  // namespace hazard_marks_jni

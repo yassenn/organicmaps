@@ -1224,7 +1224,19 @@ void BookmarkManager::ClearTempRelationTrack()
 
   m_changesTracker.OnDeleteLine(kml::kTempRelationTrackId);
   m_tempRelationTrack.reset();
+  m_hazardSegLineIds.clear();
 
+  NotifyChanges(false /* saveChangesOnDisk */);
+}
+
+void BookmarkManager::SetHazardSegmentsTrack(kml::TrackData && trackData)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+
+  // Same transient slot as the relation track, but this path must notify the drape and expose
+  // the line under the visible HAZARD group so it renders as a map line at all.
+  SetTempRelationTrack(std::move(trackData));
+  m_hazardSegLineIds = {kml::kTempRelationTrackId};
   NotifyChanges(false /* saveChangesOnDisk */);
 }
 
@@ -3094,6 +3106,9 @@ kml::MarkIdSet const & BookmarkManager::MarksChangesTracker::GetGroupPointIds(km
 
 kml::TrackIdSet const & BookmarkManager::MarksChangesTracker::GetGroupLineIds(kml::MarkGroupId groupId) const
 {
+  // The enforced-segment band rides the temp track but is drawn under the HAZARD group.
+  if (groupId == static_cast<kml::MarkGroupId>(UserMark::Type::HAZARD))
+    return m_bmManager->m_hazardSegLineIds;
   return m_bmManager->GetTrackIds(groupId);
 }
 
