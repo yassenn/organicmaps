@@ -79,10 +79,32 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
     // Guard against the invalid box the engine returns before its first viewport.
     if (!(bbox[0] < bbox[2] && bbox[1] < bbox[3]))
       return;
-    // Route-aware view: an active route restricts radars/cameras to those on the route;
-    // an empty polyline means "no route" and the controller then shows everything in view.
+    // Route-aware view: with an active route, render EVERY hazard along the WHOLE route,
+    // not just those currently on screen, so upcoming radars/cameras are already in the
+    // mark layer and appear as you drive. The corridor filter keeps only on-route ones.
     final double[] route = Framework.nativeGetRoutePolyline();
-    mController.renderViewport(bbox[0], bbox[1], bbox[2], bbox[3], route);
+    final double[] query = routeBounds(route, bbox);
+    mController.renderViewport(query[0], query[1], query[2], query[3], route);
+  }
+
+  /**
+   * Bounding box of the route polyline (flat [lat,lon,...]) with a small margin, or
+   * [fallback] when there is no usable route.
+   */
+  private static double[] routeBounds(@Nullable double[] route, double[] fallback) {
+    if (route == null || route.length < 4)
+      return fallback;
+    double minLat = Double.MAX_VALUE, minLon = Double.MAX_VALUE;
+    double maxLat = -Double.MAX_VALUE, maxLon = -Double.MAX_VALUE;
+    for (int i = 0; i + 1 < route.length; i += 2) {
+      final double lat = route[i], lon = route[i + 1];
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+      if (lon < minLon) minLon = lon;
+      if (lon > maxLon) maxLon = lon;
+    }
+    final double margin = 0.002; // ~220 m, covers the corridor edge
+    return new double[] {minLat - margin, minLon - margin, maxLat + margin, maxLon + margin};
   }
 
   /**
