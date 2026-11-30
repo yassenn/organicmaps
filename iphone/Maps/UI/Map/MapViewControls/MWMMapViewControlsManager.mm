@@ -397,7 +397,7 @@ NSString * const kMapToCategorySelectorSegue = @"MapToCategorySelectorSegue";
       (void)[DeepLinkHandler.shared getInAppFeatureHighlightData];
     _pendingMenuURL = nil;
     [self dismissBottomMenuAnimated:animated
-                         completion:^{ [weakOwnerController refreshMapAccessibilityAfterMenuDismissal]; }];
+                         completion:^{ [weakOwnerController refreshMapAccessibilityAfterOverlayDismissal]; }];
     break;
   }
   default: break;

@@ -38,9 +38,11 @@ class GraphicsContextFactory;
 
 - (id)accessibilityHitTest:(CGPoint)point withEvent:(UIEvent *)event
 {
-  if (UIAccessibilityIsVoiceOverRunning() && !self.accessibilityElementsHidden && self.accessibilityHitTestHandler)
+  if (UIAccessibilityIsVoiceOverRunning() && !self.accessibilityElementsHidden && self.accessibilityHitTestHandler &&
+      self.window)
   {
-    if (id element = self.accessibilityHitTestHandler(point))
+    CGPoint const screenPoint = [self convertPoint:point toCoordinateSpace:self.window.screen.coordinateSpace];
+    if (id element = self.accessibilityHitTestHandler(screenPoint))
       return element;
   }
   if (@available(iOS 18.0, *))

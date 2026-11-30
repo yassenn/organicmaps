@@ -403,7 +403,6 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
 @implementation MapViewController
 {
   std::shared_ptr<MapAccessibilityRenderState> m_accessibilityRenderState;
-  uint64_t m_accessibilityAppliedRenderRevision;
 }
 @synthesize mapView, controlsView;
 
@@ -1058,7 +1057,7 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
                                }];
 }
 
-- (void)refreshMapAccessibilityAfterMenuDismissal
+- (void)refreshMapAccessibilityAfterOverlayDismissal
 {
   if (UIAccessibilityIsVoiceOverRunning())
     [self scheduleMapAccessibilityRefresh];
@@ -1153,7 +1152,6 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
     m_accessibilityRenderState.reset();
     if (auto engine = GetFramework().GetDrapeEngine())
       engine->SetAccessibilityObjectsChangedListener({});
-    GetFramework().GetBookmarkManager().SetBookmarksChangedCallback({});
   }
   [self.mapAccessibilityRefreshTimer invalidate];
   self.mapAccessibilityRefreshTimer = nil;
@@ -1193,22 +1191,28 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
           [controller scheduleMapAccessibilityRefresh];
       });
     });
-    GetFramework().GetBookmarkManager().SetBookmarksChangedCallback([weakSelf]
-    { [weakSelf scheduleMapAccessibilityRefresh]; });
   }
 
-  [self.mapAccessibilityRefreshTimer invalidate];
-  self.mapAccessibilityRefreshTimer = nil;
-  NSUInteger const revision = ++self.mapAccessibilityRevision;
+  ++self.mapAccessibilityRevision;
   self.mapView.accessibilityElementsHidden = ![self isMapFullyVisible];
   if (self.mapView.accessibilityElementsHidden)
+  {
+    [self.mapAccessibilityRefreshTimer invalidate];
+    self.mapAccessibilityRefreshTimer = nil;
+    return;
+  }
+  if (self.mapAccessibilityRefreshTimer)
     return;
 
-  // A renderer update can arrive during map movement or after a stationary viewport's tiles load.
+  // Keep a pending request while the camera animates so continuous updates cannot postpone it forever.
   self.mapAccessibilityRefreshTimer =
       [NSTimer timerWithTimeInterval:0.2
                              repeats:NO
-                               block:^(NSTimer * timer) { [weakSelf requestMapAccessibilitySnapshot:revision]; }];
+                               block:^(NSTimer * timer) {
+                                 MapViewController * controller = weakSelf;
+                                 if (controller)
+                                   [controller requestMapAccessibilitySnapshot:controller.mapAccessibilityRevision];
+                               }];
   [NSRunLoop.mainRunLoop addTimer:self.mapAccessibilityRefreshTimer forMode:NSRunLoopCommonModes];
 }
 
@@ -1242,7 +1246,6 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
       auto & objects = result->m_objects;
       objects.insert(objects.end(), std::make_move_iterator(tracks.begin()), std::make_move_iterator(tracks.end()));
       [controller applyMapAccessibilitySnapshot:*result];
-      controller->m_accessibilityAppliedRenderRevision = renderRevision;
       controller.mapAccessibilityAppliedRevision = revision;
     });
   });
@@ -1306,9 +1309,7 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
                               revision:(NSUInteger)revision
                                   zoom:(int)zoom
 {
-  if (![self isMapFullyVisible] || !m_accessibilityRenderState ||
-      m_accessibilityRenderState->m_revision != m_accessibilityAppliedRenderRevision ||
-      revision != self.mapAccessibilityRevision || revision != self.mapAccessibilityAppliedRevision)
+  if (![self isMapFullyVisible] || !m_accessibilityRenderState || revision != self.mapAccessibilityAppliedRevision)
     return NO;
 
   auto & framework = GetFramework();
@@ -1598,6 +1599,16 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
 }
 
 #pragma mark - MWMBookmarksObserver
+- (void)onBookmarksChanged
+{
+  __weak MapViewController * weakSelf = self;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    MapViewController * controller = weakSelf;
+    if (controller && controller->m_accessibilityRenderState)
+      [controller scheduleMapAccessibilityRefresh];
+  });
+}
+
 - (void)onBookmarksFileLoadSuccess
 {
   [[MWMAlertViewController activeAlertController] presentInfoAlert:L(@"load_kmz_title") text:L(@"load_kmz_successful")];
