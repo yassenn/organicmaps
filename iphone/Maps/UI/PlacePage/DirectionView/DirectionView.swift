@@ -12,6 +12,7 @@ class DirectionView: SolidTouchView {
     distanceLabel.font = alternative(iPhone: .regular32, iPad: .regular52)
     typeLabel.font = alternative(iPhone: .regular16, iPad: .regular24)
     isAccessibilityElement = true
+    accessibilityViewIsModal = true
     accessibilityTraits = .button
     accessibilityHint = L("close")
     directionArrow.isAccessibilityElement = false

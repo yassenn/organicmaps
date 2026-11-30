@@ -245,7 +245,7 @@ class PlacePageInfoViewController: UIViewController {
     guard let coordFormats = placePageInfoData.coordFormats as? [String] else { return }
     coordinatesFormatId = formatId
     let coordinates: String = coordFormats[formatId]
-    coordinatesView?.setTitle(coordinates, style: .link)
+    coordinatesView?.setTitle(coordinates, style: .link, isCopyable: true)
   }
 
   private func copyCoordinatesToPasteboard() {

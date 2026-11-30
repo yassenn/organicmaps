@@ -47385,12 +47385,12 @@ ru = Выбрать трек
 uk = Вибрати трек
 
 [placepage_elevation_point]
-comment = VoiceOver value for a point on the iOS elevation profile. First %@ is distance along the track, second %@ is altitude.
+comment = VoiceOver value for a point on the iOS elevation profile. %1$@ is distance along the track and %2$@ is altitude.
 tags = apple-maps
-en = Distance %@, elevation %@
-pl = Odległość %@, wysokość %@
-ru = Расстояние %@, высота %@
-uk = Відстань %@, висота %@
+en = Distance %1$@, elevation %2$@
+pl = Odległość %1$@, wysokość %2$@
+ru = Расстояние %1$@, высота %2$@
+uk = Відстань %1$@, висота %2$@
 
 [routing_accessibility_car]
 comment = VoiceOver name of the car mode in the iOS route planning transport selector.
