@@ -282,6 +282,7 @@ static NSString * const kAlertControllerNibIdentifier = @"MWMAlertViewController
                    }
                    completion:nil];
 
+  self.view.accessibilityViewIsModal = YES;
   [self removeFromParentViewController];
   alert.alertController = self;
   [ownerVC addChildViewController:self];
@@ -289,11 +290,15 @@ static NSString * const kAlertControllerNibIdentifier = @"MWMAlertViewController
   CGFloat const scale = 1.1;
   alert.transform = CGAffineTransformMakeScale(scale, scale);
   [UIView animateWithDuration:AppConstants.defaultAnimationDuration
-                   animations:^{
-                     self.view.alpha = 1.;
-                     alert.alpha = 1.;
-                     alert.transform = CGAffineTransformIdentity;
-                   }];
+      animations:^{
+        self.view.alpha = 1.;
+        alert.alpha = 1.;
+        alert.transform = CGAffineTransformIdentity;
+      }
+      completion:^(BOOL finished) {
+        if (UIAccessibilityIsVoiceOverRunning())
+          UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, nil);
+      }];
   [ownerVC.view.window endEditing:YES];
 }
 
@@ -321,6 +326,10 @@ static NSString * const kAlertControllerNibIdentifier = @"MWMAlertViewController
         }
         if (completion)
           completion();
+        if ([self.ownerViewController isKindOfClass:[MapViewController class]])
+          [(MapViewController *)self.ownerViewController refreshMapAccessibilityAfterOverlayDismissal];
+        if (UIAccessibilityIsVoiceOverRunning())
+          UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, nil);
       }];
 }
 
