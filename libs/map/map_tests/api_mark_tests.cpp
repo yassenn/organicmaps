@@ -48,4 +48,14 @@ UNIT_TEST(ApiPoint_PointIdIsIndependentOfBackUrl)
     TEST_NOT_EQUAL(mark->GetApiID(), fm.GenerateApiBackUrl(*mark), ("point id and back URL are distinct"));
   }
 }
+
+UNIT_TEST(ApiPoint_VisiblePinHasAccessibleText)
+{
+  Framework fm(FrameworkParams(false /* m_enableDiffs */));
+  auto const * mark = CreateSingleApiMark(fm, "om://map?ll=1,2&n=Meetingpoint");
+  TEST(mark->HasAccessibilitySymbolBounds(), ());
+  TEST(fm.IsAccessibleMapObjectCurrent({}, mark->GetId(), kml::kInvalidTrackId, 10), ());
+  auto const [title, subtitle] = fm.GetAccessibleUserMarkText(mark->GetId());
+  TEST_EQUAL(title, "Meetingpoint", ());
+}
 }  // namespace api_mark_tests

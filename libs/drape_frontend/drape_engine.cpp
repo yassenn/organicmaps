@@ -255,7 +255,8 @@ void DrapeEngine::UpdateBookmarksTextPlacement(UserMarksProvider * provider)
   {
     m_bookmarksTextPlacement = s;
 
-    PostUserMarksUpdate(CollectUserMarksUpdate(provider, UserMarksUpdateMode::Titles, s));
+    PostUserMarksUpdate(CollectUserMarksUpdate(provider, UserMarksUpdateMode::Titles, s,
+                                               m_accessibilityEnabled.load(std::memory_order_relaxed)));
 
     InvalidateUserMarks();
   }
@@ -263,8 +264,9 @@ void DrapeEngine::UpdateBookmarksTextPlacement(UserMarksProvider * provider)
 
 void DrapeEngine::UpdateUserMarks(UserMarksProvider * provider, bool firstTime)
 {
-  PostUserMarksUpdate(CollectUserMarksUpdate(
-      provider, firstTime ? UserMarksUpdateMode::All : UserMarksUpdateMode::Changes, m_bookmarksTextPlacement));
+  PostUserMarksUpdate(
+      CollectUserMarksUpdate(provider, firstTime ? UserMarksUpdateMode::All : UserMarksUpdateMode::Changes,
+                             m_bookmarksTextPlacement, m_accessibilityEnabled.load(std::memory_order_relaxed)));
 }
 
 void DrapeEngine::PostUserMarksUpdate(UserMarksUpdate && update)
@@ -289,7 +291,8 @@ void DrapeEngine::PostUserMarksUpdate(UserMarksUpdate && update)
 
 DrapeEngine::UserMarksUpdate DrapeEngine::CollectUserMarksUpdate(UserMarksProvider const * provider,
                                                                  UserMarksUpdateMode mode,
-                                                                 settings::Placement textPlacement)
+                                                                 settings::Placement textPlacement,
+                                                                 bool accessibilityEnabled)
 {
   UserMarksUpdate update;
   auto const updatedGroupIds =
@@ -328,7 +331,7 @@ DrapeEngine::UserMarksUpdate DrapeEngine::CollectUserMarksUpdate(UserMarksProvid
       auto const mark = provider->GetUserPointMark(markId);
       if (filter == nullptr || filter(mark->GetGroupId()))
       {
-        auto renderInfo = GenerateMarkRenderInfo(mark, outlineColor, textPlacement);
+        auto renderInfo = GenerateMarkRenderInfo(mark, outlineColor, textPlacement, accessibilityEnabled);
         renderInfo->m_animateCreation = created && mark->HasCreationAnimation();
         marksRenderCollection->emplace(markId, std::move(renderInfo));
       }
@@ -585,6 +588,9 @@ void DrapeEngine::RequestVisibleAccessibilityObjects(AccessibilityObjectsCallbac
 
 void DrapeEngine::SetAccessibilityObjectsChangedListener(std::function<void()> listener)
 {
+  bool const enabled = static_cast<bool>(listener);
+  if (m_accessibilityEnabled.exchange(enabled) != enabled)
+    InvalidateUserMarks();
   auto request = [this, listener = std::move(listener)](uint64_t) mutable
   { m_frontend->SetAccessibilityObjectsChangedListener(std::move(listener)); };
   m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread,
@@ -963,7 +969,8 @@ void DrapeEngine::EnableDebugRectRendering(bool enabled)
 }
 
 drape_ptr<UserMarkRenderParams> DrapeEngine::GenerateMarkRenderInfo(UserPointMark const * mark, dp::Color outlineColor,
-                                                                    settings::Placement textPlacement)
+                                                                    settings::Placement textPlacement,
+                                                                    bool accessibilityEnabled)
 {
   auto renderInfo = make_unique_dp<UserMarkRenderParams>();
   renderInfo->m_markId = mark->GetId();
@@ -997,7 +1004,7 @@ drape_ptr<UserMarkRenderParams> DrapeEngine::GenerateMarkRenderInfo(UserPointMar
   renderInfo->m_isMarkAboveText = mark->IsMarkAboveText();
   renderInfo->m_symbolOpacity = mark->GetSymbolOpacity();
   renderInfo->m_isSymbolSelectable = mark->IsSymbolSelectable();
-  renderInfo->m_hasAccessibilitySymbolBounds = mark->HasAccessibilitySymbolBounds();
+  renderInfo->m_hasAccessibilitySymbolBounds = accessibilityEnabled && mark->HasAccessibilitySymbolBounds();
   return renderInfo;
 }
 

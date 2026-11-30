@@ -172,7 +172,7 @@ public:
     Titles,
   };
   static UserMarksUpdate CollectUserMarksUpdate(UserMarksProvider const * provider, UserMarksUpdateMode mode,
-                                                settings::Placement textPlacement);
+                                                settings::Placement textPlacement, bool accessibilityEnabled = false);
 
   void SetRenderingEnabled(ref_ptr<dp::GraphicsContextFactory> contextFactory = nullptr);
   void SetRenderingDisabled(bool const destroySurface);
@@ -311,10 +311,12 @@ private:
   void PostUserMarksUpdate(UserMarksUpdate && update);
 
   static drape_ptr<UserMarkRenderParams> GenerateMarkRenderInfo(UserPointMark const * mark, dp::Color outlineColor,
-                                                                settings::Placement textPlacement);
+                                                                settings::Placement textPlacement,
+                                                                bool accessibilityEnabled);
   static drape_ptr<UserLineRenderParams> GenerateLineRenderInfo(UserLineMark const * mark);
 
   drape_ptr<FrontendRenderer> m_frontend;
+  std::atomic_bool m_accessibilityEnabled{false};
   drape_ptr<BackendRenderer> m_backend;
   drape_ptr<ThreadsCommutator> m_threadCommutator;
   drape_ptr<dp::TextureManager> m_textureManager;

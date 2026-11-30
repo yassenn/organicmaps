@@ -1354,6 +1354,8 @@ std::pair<FeatureID, kml::MarkId> FrontendRenderer::GetVisiblePOI(m2::PointD con
 AccessibleMapSnapshot FrontendRenderer::GetVisibleAccessibilityObjects()
 {
   auto const & screen = m_userEventStream.GetCurrentScreen();
+  if (!IsValidCurrentZoom())
+    return {screen, {}, 0, {}};
   if (m_overlayTree->IsNeedUpdate())
     BuildOverlayTree(screen);
   if (m_searchMarkTextOverlayTree->IsNeedUpdate())
@@ -1381,9 +1383,10 @@ AccessibleMapSnapshot FrontendRenderer::GetVisibleAccessibilityObjects()
     if (!rect.Intersect(snapshot.m_pixelViewport) || rect.IsEmptyInterior())
       return;
 
-    // A bookmark's pin and caption may come from different render layers.
-    auto const featureId = id.m_markId == kml::kInvalidMarkId ? id.m_featureId : FeatureID{};
-    auto const [it, inserted] = indices.try_emplace({featureId, id.m_markId}, snapshot.m_objects.size());
+    // A feature and its search or routing mark share one accessible object.
+    auto const featureId = id.m_featureId;
+    auto const keyMarkId = featureId.IsValid() ? kml::kInvalidMarkId : id.m_markId;
+    auto const [it, inserted] = indices.try_emplace({featureId, keyMarkId}, snapshot.m_objects.size());
     if (inserted)
     {
       auto & object = snapshot.m_objects.emplace_back();
@@ -1392,6 +1395,8 @@ AccessibleMapSnapshot FrontendRenderer::GetVisibleAccessibilityObjects()
       object.m_mercator = PtoGWrap(screen.P3dtoP(rect.Center()), screen);
     }
     auto & object = snapshot.m_objects[it->second];
+    if (id.m_markId != kml::kInvalidMarkId)
+      object.m_markId = id.m_markId;
     object.m_pixelRect.Add(rect);
     object.m_pixelRects.push_back(rect);
   };
@@ -1400,6 +1405,12 @@ AccessibleMapSnapshot FrontendRenderer::GetVisibleAccessibilityObjects()
     collect(handle, false);
   for (auto const & handle : m_searchMarkTextOverlayTree->GetHandlesCache())
     collect(handle, false);
+  for (auto const & group : m_layers[static_cast<size_t>(DepthLayer::SearchMarkLayer)].m_renderGroups)
+  {
+    if (group->CanBeDeleted())
+      continue;
+    group->ForEachOverlay([&](ref_ptr<dp::OverlayHandle> const & handle) { collect(handle, false); });
+  }
   for (auto const & group : m_layers[static_cast<size_t>(DepthLayer::UserMarkLayer)].m_renderGroups)
   {
     if (group->CanBeDeleted())
@@ -1409,6 +1420,22 @@ AccessibleMapSnapshot FrontendRenderer::GetVisibleAccessibilityObjects()
       if (!handle->IndexesRequired())
         collect(handle, true);
     });
+  }
+
+  if (m_myPositionController->IsModeHasPosition())
+  {
+    auto const position = m_myPositionController->Position();
+    auto const pixel = screen.PtoP3d(GtoPWrap(position, screen));
+    double const radius = VisualParams::Instance().GetTouchRectRadius();
+    m2::PointD const halfSize(radius, radius);
+    m2::RectD rect(pixel - halfSize, pixel + halfSize);
+    if (rect.Intersect(snapshot.m_pixelViewport) && !rect.IsEmptyInterior())
+    {
+      auto & object = snapshot.m_objects.emplace_back();
+      object.m_mercator = position;
+      object.m_pixelRect = rect;
+      object.m_pixelRects.push_back(rect);
+    }
   }
 
   return snapshot;

@@ -2364,13 +2364,61 @@ std::pair<std::string, std::string> Framework::GetAccessibleFeatureText(FeatureI
   return {info.GetTitle(), info.GetSubtitle()};
 }
 
-std::pair<std::string, std::string> Framework::GetAccessibleBookmarkText(kml::MarkId markId) const
+std::pair<std::string, std::string> Framework::GetAccessibleUserMarkText(kml::MarkId markId) const
 {
   auto const & manager = GetBookmarkManager();
-  auto const * bookmark = manager.GetBookmark(markId);
-  if (bookmark == nullptr)
+  if (BookmarkManager::IsBookmark(markId))
+  {
+    auto const * bookmark = manager.GetBookmark(markId);
+    if (bookmark == nullptr)
+      return {};
+    auto title = bookmark->GetPreferredName();
+    if (title.empty())
+      title = m_stringsBundle.GetString("bookmark");
+    return {std::move(title), manager.GetCategoryName(bookmark->GetGroupId())};
+  }
+
+  auto const * mark = manager.GetUserMark(markId);
+  if (mark == nullptr)
     return {};
-  return {bookmark->GetPreferredName(), manager.GetCategoryName(bookmark->GetGroupId())};
+  place_page::Info info;
+  switch (mark->GetMarkType())
+  {
+  case UserMark::Type::API: FillApiMarkInfo(*static_cast<ApiMarkPoint const *>(mark), info); break;
+  case UserMark::Type::SEARCH: FillSearchResultInfo(*static_cast<SearchMarkPoint const *>(mark), info); break;
+  case UserMark::Type::ROUTING:
+  {
+    auto const & route = *static_cast<RouteMarkPoint const *>(mark);
+    auto const & data = route.GetMarkData();
+    if (!data.m_title.empty())
+      return {data.m_title, data.m_subTitle};
+    if (route.IsMyPosition())
+      return {m_stringsBundle.GetString("core_my_position"), {}};
+    FillRouteMarkInfo(route, info);
+    break;
+  }
+  case UserMark::Type::ROAD_WARNING: FillRoadTypeMarkInfo(*static_cast<RoadWarningMark const *>(mark), info); break;
+  case UserMark::Type::TRANSIT: FillTransitMarkInfo(*static_cast<TransitMark const *>(mark), info); break;
+  case UserMark::Type::SPEED_CAM: FillSpeedCameraMarkInfo(*static_cast<SpeedCameraMark const *>(mark), info); break;
+  case UserMark::Type::ROUTE_ALT:
+  {
+    auto const & alternative = *static_cast<RouteAltMark const *>(mark);
+    return {m_stringsBundle.GetString(alternative.IsActive() ? "map_accessibility_active_route"
+                                                             : "map_accessibility_alternative_route"),
+            alternative.GetEta()};
+  }
+  default: return {};
+  }
+  auto title = info.GetTitle();
+  auto subtitle = info.GetSubtitle();
+  if (title.empty())
+  {
+    title = std::move(subtitle);
+    subtitle.clear();
+  }
+  if (title.empty())
+    title = m_stringsBundle.GetString("core_placepage_unknown_place");
+  return {std::move(title), std::move(subtitle)};
 }
 
 std::pair<std::string, std::string> Framework::GetAccessibleTrackText(kml::TrackId trackId) const
@@ -2379,7 +2427,10 @@ std::pair<std::string, std::string> Framework::GetAccessibleTrackText(kml::Track
   auto const * track = manager.GetTrack(trackId);
   if (track == nullptr)
     return {};
-  return {track->GetName(), manager.GetCategoryName(track->GetGroupId())};
+  auto title = track->GetName();
+  if (title.empty())
+    title = m_stringsBundle.GetString("map_accessibility_track");
+  return {std::move(title), manager.GetCategoryName(track->GetGroupId())};
 }
 
 bool Framework::IsAccessibleMapObjectCurrent(FeatureID const & featureId, kml::MarkId markId, kml::TrackId trackId,
@@ -2388,11 +2439,26 @@ bool Framework::IsAccessibleMapObjectCurrent(FeatureID const & featureId, kml::M
   auto const & manager = GetBookmarkManager();
   if (markId != kml::kInvalidMarkId)
   {
-    if (!BookmarkManager::IsBookmark(markId))
+    if (BookmarkManager::IsBookmark(markId))
+    {
+      auto const * bookmark = manager.GetBookmark(markId);
+      return bookmark != nullptr && bookmark->IsVisible() && bookmark->GetMinZoom() <= zoom &&
+             manager.IsVisible(bookmark->GetGroupId());
+    }
+    auto const * mark = manager.GetUserMark(markId);
+    if (mark == nullptr || !mark->IsVisible() || mark->GetMinZoom() > zoom || !manager.IsVisible(mark->GetGroupId()))
       return false;
-    auto const * bookmark = manager.GetBookmark(markId);
-    return bookmark != nullptr && bookmark->IsVisible() && bookmark->GetMinZoom() <= zoom &&
-           manager.IsVisible(bookmark->GetGroupId());
+    switch (mark->GetMarkType())
+    {
+    case UserMark::Type::API:
+    case UserMark::Type::SEARCH:
+    case UserMark::Type::ROUTING:
+    case UserMark::Type::ROAD_WARNING:
+    case UserMark::Type::TRANSIT:
+    case UserMark::Type::SPEED_CAM:
+    case UserMark::Type::ROUTE_ALT: return true;
+    default: return false;
+    }
   }
   if (trackId != kml::kInvalidTrackId)
   {
@@ -2400,7 +2466,7 @@ bool Framework::IsAccessibleMapObjectCurrent(FeatureID const & featureId, kml::M
     return track != nullptr && track->IsVisible() && manager.IsVisible(track->GetGroupId());
   }
   if (!featureId.IsValid())
-    return false;
+    return GetCurrentPosition().has_value();
   auto const status = osm::Editor::Instance().GetFeatureStatus(featureId);
   return status != FeatureStatus::Deleted;
 }
@@ -2677,7 +2743,7 @@ void Framework::OnTapEvent(place_page::BuildInfo const & buildInfo)
   // A map tap moves a track preview's entry to the tapped track point, like its chart. Marks, POIs and the position
   // keep their place pages, as do points opened from map links.
   if (buildInfo.m_source == place_page::BuildInfo::Source::User && umID == kml::kInvalidMarkId &&
-      !buildInfo.m_featureId.IsValid() && !buildInfo.m_isMyPosition)
+      buildInfo.m_trackId == kml::kInvalidTrackId && !buildInfo.m_featureId.IsValid() && !buildInfo.m_isMyPosition)
   {
     auto const touchRect = df::TapInfo::GetDefaultTapRect(buildInfo.m_mercator, m_currentModelView).GetGlobalRect();
     if (m_routingManager.TryTapOnFollowedTrack(touchRect))
@@ -2906,24 +2972,10 @@ place_page::Info Framework::BuildPlacePageInfoImpl(place_page::BuildInfo const &
     return outInfo;
   }
 
-  // 4. User Tracks. A VoiceOver action can supply a visible point; other explicit IDs use their selection mark.
+  // 4. User Tracks. Explicit IDs use the stored selection mark, including after elevation edits.
   if (buildInfo.IsTrackMatchingEnabled() && (buildInfo.m_trackId != kml::kInvalidTrackId || m_drapeEngine != nullptr))
   {
-    std::vector<Track::TrackSelectionInfo> trackSelectionCandidates;
-    if (buildInfo.m_trackId != kml::kInvalidTrackId && buildInfo.m_trackSelectionPoint)
-    {
-      auto const * track = GetBookmarkManager().GetTrack(buildInfo.m_trackId);
-      if (track == nullptr)
-        return outInfo;
-      Track::TrackSelectionInfo selection;
-      track->UpdateSelectionInfo(*buildInfo.m_trackSelectionPoint, selection);
-      ASSERT(selection.IsValid(), ());
-      trackSelectionCandidates.push_back(selection);
-    }
-    else
-    {
-      trackSelectionCandidates = FindTracksInTapPosition(buildInfo);
-    }
+    auto trackSelectionCandidates = FindTracksInTapPosition(buildInfo);
     if (buildInfo.m_trackId != kml::kInvalidTrackId && trackSelectionCandidates.empty())
       return outInfo;
     if (!trackSelectionCandidates.empty() && buildInfo.m_trackId == kml::kInvalidTrackId && isFeatureMatchingEnabled)

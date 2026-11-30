@@ -1559,6 +1559,25 @@ UNIT_CLASS_TEST(Runner, Bookmarks_CreationAnimationOnIncrementalUpdates)
   }
 }
 
+UNIT_CLASS_TEST(Runner, Bookmarks_AccessibilityBoundsOnlyWhenEnabled)
+{
+  BookmarkManager manager(BM_CALLBACKS);
+  manager.EnableTestMode(true);
+  auto const group = manager.CreateBookmarkCategory("Accessible bookmarks", false /* autoSave */);
+  manager.GetEditSession().NotifyChanges();
+  manager.ResetDrapeChangesForTests();
+  auto const markId = AddBookmark(manager, group, 1.0);
+  auto const & changes = manager.GetDrapeChangesForTests();
+
+  using Engine = df::DrapeEngine;
+  auto const inactive =
+      Engine::CollectUserMarksUpdate(&changes, Engine::UserMarksUpdateMode::Changes, settings::Placement::None);
+  auto const active = Engine::CollectUserMarksUpdate(&changes, Engine::UserMarksUpdateMode::Changes,
+                                                     settings::Placement::None, true /* accessibilityEnabled */);
+  TEST(!inactive.m_marks->at(markId)->m_hasAccessibilitySymbolBounds, ());
+  TEST(active.m_marks->at(markId)->m_hasAccessibilitySymbolBounds, ());
+}
+
 UNIT_CLASS_TEST(VisualParamsFixture, Bookmarks_BatchDelete)
 {
   ScopedBookmarksDir scopedDir;
