@@ -24,6 +24,7 @@
 #include "drape_frontend/drape_engine.hpp"
 #include "drape_frontend/screen_operations.hpp"
 #include "drape_frontend/user_event_stream.hpp"
+#include "drape_frontend/visual_params.hpp"
 
 #include "geometry/mercator.hpp"
 #include "geometry/parametrized_segment.hpp"
@@ -35,6 +36,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <tuple>
 
 #import "../../../private.h"
@@ -242,10 +244,16 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
     return;
   m_textLoaded = YES;
   auto const & [featureId, markId, trackId] = m_identity;
+  if (!featureId.IsValid() && markId == kml::kInvalidMarkId && trackId == kml::kInvalidTrackId)
+  {
+    m_title = L(@"core_my_position");
+    m_subtitle = nil;
+    return;
+  }
   std::pair<std::string, std::string> text;
   auto & framework = GetFramework();
   if (markId != kml::kInvalidMarkId)
-    text = framework.GetAccessibleBookmarkText(markId);
+    text = framework.GetAccessibleUserMarkText(markId);
   else if (trackId != kml::kInvalidTrackId)
     text = framework.GetAccessibleTrackText(trackId);
   else
@@ -329,9 +337,12 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
 
 - (NSInteger)mapSelectionPriority
 {
+  if (!std::get<0>(m_identity).IsValid() && std::get<1>(m_identity) == kml::kInvalidMarkId &&
+      std::get<2>(m_identity) == kml::kInvalidTrackId)
+    return 4;
   if (std::get<1>(m_identity) != kml::kInvalidMarkId)
-    return 2;
-  return std::get<2>(m_identity) == kml::kInvalidTrackId ? 1 : 0;
+    return BookmarkManager::IsBookmark(std::get<1>(m_identity)) ? 3 : 2;
+  return std::get<2>(m_identity) == kml::kInvalidTrackId ? 1 : 2;
 }
 
 - (CGFloat)squaredDistanceToScreenPoint:(CGPoint)point
@@ -393,6 +404,7 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
 @property(nonatomic, weak) MWMMapFeatureAccessibilityElement * lastActivatedMapAccessibilityElement;
 
 - (void)scheduleMapAccessibilityRefresh;
+- (BOOL)isMapAccessibleForVoiceOver;
 - (void)stopMapAccessibilityUpdates;
 - (void)applyMapAccessibilitySnapshot:(df::AccessibleMapSnapshot &)snapshot;
 
@@ -417,6 +429,7 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
 {
   // Map API requests deselect and select in one call: remove the closing page before showing the new one.
   [self.placePageVC finishClosingIfNeeded];
+  self.mapView.accessibilityElementsHidden = UIAccessibilityIsVoiceOverRunning();
 
   if (self.searchManager.isSearching)
     [self.searchManager setPlaceOnMapSelected:YES];
@@ -541,6 +554,19 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
   BOOL const isAlertControllerClosed = !self.alertController.isAlertDisplayed;
   return isMapVisible && isPlacePageClosed && isNavigationDashboardClosed && isSearchingClosed &&
          isMapDownloadDialogClosed && isAlertControllerClosed;
+}
+
+- (BOOL)isMapAccessibleForVoiceOver
+{
+  if (!self.isMapVisible || self.navigationController.visibleViewController != self || self.placePageVC ||
+      self.presentedViewController || self.alertController.isAlertDisplayed)
+    return NO;
+
+  for (UIViewController * child in self.childViewControllers)
+    if ([child isKindOfClass:[MapPointPickerViewController class]])
+      return NO;
+
+  return YES;
 }
 
 - (void)hideRegularPlacePage
@@ -778,7 +804,7 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
   __weak MapViewController * weakSelf = self;
   self.mapView.accessibilityHitTestHandler = ^id(CGPoint point) {
     MapViewController * controller = weakSelf;
-    if (controller == nil || ![controller isMapFullyVisible])
+    if (controller == nil || ![controller isMapAccessibleForVoiceOver])
       return nil;
 
     MWMMapFeatureAccessibilityElement * selected = nil;
@@ -1194,7 +1220,7 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
   }
 
   ++self.mapAccessibilityRevision;
-  self.mapView.accessibilityElementsHidden = ![self isMapFullyVisible];
+  self.mapView.accessibilityElementsHidden = ![self isMapAccessibleForVoiceOver];
   if (self.mapView.accessibilityElementsHidden)
   {
     [self.mapAccessibilityRefreshTimer invalidate];
@@ -1221,7 +1247,7 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
   self.mapAccessibilityRefreshTimer = nil;
   auto const state = m_accessibilityRenderState;
   if (!state || revision != self.mapAccessibilityRevision || !UIAccessibilityIsVoiceOverRunning() ||
-      ![self isMapFullyVisible] || self.mapView.superview != self.view)
+      ![self isMapAccessibleForVoiceOver] || self.mapView.superview != self.view)
     return;
 
   auto engine = GetFramework().GetDrapeEngine();
@@ -1237,7 +1263,7 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
       MapViewController * controller = weakSelf;
       if (!controller || controller->m_accessibilityRenderState != state || state->m_revision != renderRevision ||
           controller.mapAccessibilityRevision != revision || !UIAccessibilityIsVoiceOverRunning() ||
-          ![controller isMapFullyVisible] || controller.mapView.superview != controller.view)
+          ![controller isMapAccessibleForVoiceOver] || controller.mapView.superview != controller.view)
         return;
 
       auto tracks = GetFramework().GetAccessibleTrackObjects(*result);
@@ -1255,6 +1281,42 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
 {
   auto & objects = snapshot.m_objects;
   auto & framework = GetFramework();
+
+  // A bookmark pin can cover the original POI symbol while its label remains visible. Expose both
+  // rendered shapes as one bookmark element when their visible symbol centres coincide.
+  std::vector<df::AccessibleMapObject *> features;
+  for (auto & object : objects)
+    if (object.m_featureId.IsValid() && object.m_markId == kml::kInvalidMarkId)
+      features.push_back(&object);
+  std::set<FeatureID> coveredFeatures;
+  double const radius = df::VisualParams::Instance().GetTouchRectRadius();
+  for (auto & bookmarkObject : objects)
+  {
+    if (bookmarkObject.m_markId == kml::kInvalidMarkId || !BookmarkManager::IsBookmark(bookmarkObject.m_markId))
+      continue;
+    auto const * bookmark = framework.GetBookmarkManager().GetBookmark(bookmarkObject.m_markId);
+    if (bookmark == nullptr)
+      continue;
+    auto const pixel = snapshot.m_screen.PtoP3d(df::GtoPWrap(bookmark->GetPivot(), snapshot.m_screen));
+    for (auto const * feature : features)
+    {
+      if (coveredFeatures.contains(feature->m_featureId))
+        continue;
+      auto const symbolIsCovered = std::any_of(feature->m_pixelRects.begin(), feature->m_pixelRects.end(),
+                                               [pixel, radius](m2::RectD const & rect)
+      { return rect.Center().SquaredLength(pixel) <= radius * radius; });
+      if (!symbolIsCovered)
+        continue;
+      coveredFeatures.insert(feature->m_featureId);
+      for (auto const & rect : feature->m_pixelRects)
+      {
+        bookmarkObject.m_pixelRect.Add(rect);
+        bookmarkObject.m_pixelRects.push_back(rect);
+      }
+    }
+  }
+  std::erase_if(objects, [&coveredFeatures](df::AccessibleMapObject const & object)
+  { return object.m_markId == kml::kInvalidMarkId && coveredFeatures.contains(object.m_featureId); });
 
   auto const identity = [](df::AccessibleMapObject const & object)
   { return MapAccessibilityID{object.m_featureId, object.m_markId, object.m_trackId}; };
@@ -1309,7 +1371,8 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
                               revision:(NSUInteger)revision
                                   zoom:(int)zoom
 {
-  if (![self isMapFullyVisible] || !m_accessibilityRenderState || revision != self.mapAccessibilityAppliedRevision)
+  if (![self isMapAccessibleForVoiceOver] || !m_accessibilityRenderState ||
+      revision != self.mapAccessibilityAppliedRevision)
     return NO;
 
   auto & framework = GetFramework();
@@ -1335,10 +1398,23 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
   info.m_userMarkId = markId;
   info.m_trackId = trackId;
   info.m_mercator = mercator;
-  if (trackId != kml::kInvalidTrackId)
+  if (!featureId.IsValid() && markId == kml::kInvalidMarkId && trackId == kml::kInvalidTrackId)
   {
+    info.m_isMyPosition = true;
+  }
+  else if (trackId != kml::kInvalidTrackId)
+  {
+    auto & bm = framework.GetBookmarkManager();
+    auto const * track = bm.GetTrack(trackId);
+    if (track == nullptr)
+      return NO;
+    Track::TrackSelectionInfo selection;
+    track->UpdateSelectionInfo(mercator, selection);
+    if (!selection.IsValid())
+      return NO;
+    bm.SetTrackSelectionInfo(selection, false /* notifyListeners */);
+    info.m_mercator = selection.m_trackPoint;
     info.m_match = place_page::BuildInfo::Match::TrackOnly;
-    info.m_trackSelectionPoint = mercator;
   }
   else if (markId != kml::kInvalidMarkId)
   {
@@ -1346,7 +1422,7 @@ CGRect PaddedMapAccessibilityFrame(CGRect frame)
   }
   else
   {
-    info.m_match = place_page::BuildInfo::Match::FeatureOnly;
+    info.m_match = place_page::BuildInfo::Match::Everything;
   }
   framework.BuildAndSetPlacePageInfo(info);
   return YES;

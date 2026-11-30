@@ -134,6 +134,7 @@ NSString * const kMapToCategorySelectorSegue = @"MapToCategorySelectorSegue";
   self.isAddingPlace = NO;
   self.trafficButtonHidden = NO;
   self.menuState = self.closedMenuState;
+  [self.ownerController refreshMapAccessibilityAfterOverlayDismissal];
 }
 
 - (void)addPlace
@@ -176,6 +177,7 @@ NSString * const kMapToCategorySelectorSegue = @"MapToCategorySelectorSegue";
   };
   picker.cancelHandler = ^{ [self didFinishAddingPlace]; };
   [picker presentIn:ownerController];
+  [ownerController refreshMapAccessibilityAfterOverlayDismissal];
 }
 
 #pragma mark - MWMNavigationDashboardManager
