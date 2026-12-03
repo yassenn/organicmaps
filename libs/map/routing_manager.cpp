@@ -869,6 +869,9 @@ void RoutingManager::InsertSingleRoute(RouteBase const & route, bool isActive, d
       {
         FillTrafficForRendering(segments, subroute->m_traffic);
         FillTurnsDistancesForRendering(segments, subroute->m_baseDistance, subroute->m_turns);
+        std::lock_guard<std::mutex> lock(m_routeHighlightsMutex);
+        subroute->m_segmentColors =
+            route_highlights::ComputeSegmentColors(subroute->m_polyline.GetPoints(), m_routeHighlights);
       }
       break;
     }
@@ -934,6 +937,19 @@ void RoutingManager::FollowRoute()
   ClearAlternativeRoutes();
 
   CancelRecommendation(Recommendation::RebuildAfterPointsLoading);
+}
+
+void RoutingManager::SetRouteHighlights(std::vector<RouteHighlight> && highlights)
+{
+  {
+    std::lock_guard<std::mutex> lock(m_routeHighlightsMutex);
+    if (m_routeHighlights == highlights)
+      return;
+    m_routeHighlights = std::move(highlights);
+  }
+
+  if (m_currentRouterType == RouterType::Vehicle && IsRouteBuilt())
+    m_routingSession.RouteCall([this](RoutesResult const & result) { InsertRoute(result); });
 }
 
 bool RoutingManager::SwapActiveAlternative(size_t idx)

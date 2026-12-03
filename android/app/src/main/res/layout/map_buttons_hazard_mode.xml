@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SCA hazard icon display-mode chip: sits right under the hazard status capsule.
+     Tap toggles between "minimized / route only" (icons appear only along a set route)
+     and "show all" (every camera in view). State is read from HazardSettings by
+     MapButtonsController; the label + icon here are set at runtime. -->
+<LinearLayout
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/scar_hazard_mode_chip"
+  style="@style/MwmWidget.ScarCapsule"
+  android:layout_width="wrap_content"
+  android:layout_height="wrap_content"
+  android:orientation="horizontal"
+  android:clickable="true"
+  android:focusable="true"
+  android:contentDescription="@string/scar_hazard_mode_content_description">
+  <ImageView
+    android:id="@+id/scar_hazard_mode_icon"
+    android:layout_width="16dp"
+    android:layout_height="16dp"
+    android:layout_marginEnd="@dimen/scar_space_2"
+    android:src="@drawable/ic_scar_type_fixed_camera"
+    android:contentDescription="@null" />
+  <TextView
+    android:id="@+id/scar_hazard_mode_label"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:maxLines="1"
+    android:ellipsize="end"
+    android:textColor="?android:textColorPrimary"
+    android:text="@string/scar_hazard_mode_route_only" />
+</LinearLayout>

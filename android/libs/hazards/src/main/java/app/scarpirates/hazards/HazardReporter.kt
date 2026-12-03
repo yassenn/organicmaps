@@ -3,48 +3,64 @@ package app.scarpirates.hazards
 import android.content.Context
 
 /**
- * One-tap hazard report (SCA-2 §5): builds a [QueuedReport] at the given
- * position with a client-generated UUID `client_id` (kept for the report's
- * lifetime on the device so batch retries can never create server twins) and
- * queues it in the local store. The next LAN sync flushes the queue; the map
- * shows the queued row immediately through the normal mark refresh.
+ * One-tap hazard report (SCA-2 §5). Works fully on-device: the report is written straight into
+ * the local store as a hazard row (`local-<client_id>`) with the same lifetime the backend
+ * would give it, so it shows on the map, alerts and paints the route (jams) with no backend.
+ * It is also queued with a fresh UUID `client_id` for an eventual LAN sync; once that upload
+ * succeeds the local twin is dropped in favour of the server's row.
  */
 class HazardReporter(
-  private val context: Context,
+  @Suppress("UNUSED_PARAMETER") context: Context,
   private val store: HazardSyncStore,
 ) {
-  /** UUID persisted in prefs: stable across app restarts, unique per device install. */
-  private val clientId: String
-
-  init {
-    val prefs = context.getSharedPreferences("hazards_reporter", Context.MODE_PRIVATE)
-    val existing = prefs.getString(KEY_CLIENT_ID, null)
-    clientId = if (existing != null) existing else {
-      val fresh = java.util.UUID.randomUUID().toString()
-      prefs.edit().putString(KEY_CLIENT_ID, fresh).apply()
-      fresh
-    }
-  }
-
   /**
-   * Reports a hazard at [lat]/[lon] with the chosen [type]. Returns the queued
-   * report for optimistic UI updates. Device timestamp is UTC per the contract;
-   * the server keeps it as `created_at` but starts expiry at receipt.
+   * Reports a hazard at [lat]/[lon] with the chosen [type]. Returns the queued report for
+   * optimistic UI updates. Device timestamp is UTC per the contract.
    */
   fun report(type: HazardType, lat: Double, lon: Double, heading: Int? = null): QueuedReport {
+    val nowMs = System.currentTimeMillis()
     val report = QueuedReport(
-      clientId = clientId,
+      // One id per report (not per install): the server dedupes retries by it, and the queue
+      // table is keyed by it, so a shared id would silently drop every report after the first.
+      clientId = java.util.UUID.randomUUID().toString(),
       type = type,
       lat = lat,
       lon = lon,
       heading = heading,
-      timestamp = HazardTimes.nowUtc(),
+      timestamp = HazardTimes.nowUtc(nowMs),
     )
+    store.upsert(listOf(localHazard(report, nowMs)))
     store.queueReport(report)
+    HazardMapLayer.requestRefresh()
     return report
   }
 
-  private companion object {
-    const val KEY_CLIENT_ID = "hazards_client_id"
+  companion object {
+    const val LOCAL_ID_PREFIX = "local-"
+
+    /** Report lifetimes, hours — same as hazard-service EXPIRY_HOURS. */
+    private val LIFETIME_HOURS = mapOf(
+      HazardType.POLICE to 2,
+      HazardType.MOBILE_CAMERA to 2,
+      HazardType.ACCIDENT to 6,
+      HazardType.HAZARD to 24,
+      HazardType.TRAFFIC_JAM to 1,
+    )
+    private const val DEFAULT_LIFETIME_HOURS = 2
+
+    /** The on-device hazard row for [report], expiring like a server-side report would. */
+    @JvmStatic
+    fun localHazard(report: QueuedReport, nowMs: Long): Hazard {
+      val hours = LIFETIME_HOURS[report.type] ?: DEFAULT_LIFETIME_HOURS
+      return Hazard(
+        id = LOCAL_ID_PREFIX + report.clientId,
+        type = report.type,
+        lat = report.lat,
+        lon = report.lon,
+        heading = report.heading,
+        createdAt = report.timestamp,
+        expiresAt = HazardTimes.nowUtc(nowMs + hours * 3_600_000L),
+      )
+    }
   }
 }

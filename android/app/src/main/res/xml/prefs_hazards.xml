@@ -8,6 +8,15 @@
       android:summary="@string/pref_hazards_voice_summary"
       android:defaultValue="true" />
 
+  <!-- Icon display mode: on = minimized (icons only along a route); off = show every
+       camera in view. Persisted through HazardSettings ("hazards_settings"), like the
+       voice switch — the XML defaultValue below is only a placeholder. -->
+  <SwitchPreferenceCompat
+      android:key="hazards_route_only_display"
+      android:title="@string/pref_hazards_route_only_title"
+      android:summary="@string/pref_hazards_route_only_summary"
+      android:defaultValue="true" />
+
   <PreferenceCategory android:title="@string/pref_hazards_type_title">
     <SwitchPreferenceCompat
         android:key="hazards_fixed_camera"
@@ -36,6 +45,22 @@
     <SwitchPreferenceCompat
         android:key="hazards_red_light_camera"
         android:title="@string/pref_hazards_red_light_camera"
+        android:defaultValue="true" />
+    <SwitchPreferenceCompat
+        android:key="hazards_roadworks"
+        android:title="@string/pref_hazards_roadworks"
+        android:defaultValue="true" />
+    <SwitchPreferenceCompat
+        android:key="hazards_closure"
+        android:title="@string/pref_hazards_closure"
+        android:defaultValue="true" />
+    <SwitchPreferenceCompat
+        android:key="hazards_weather"
+        android:title="@string/pref_hazards_weather"
+        android:defaultValue="true" />
+    <SwitchPreferenceCompat
+        android:key="hazards_obstacle"
+        android:title="@string/pref_hazards_obstacle"
         android:defaultValue="true" />
   </PreferenceCategory>
 

@@ -23,6 +23,12 @@ public:
     Hazard,
     TrafficJam,
     RedLightCamera,
+    // Live DGT/SCT DATEX II incident types (import_dgt_live on the backend).
+    // Ordinals MUST mirror HazardLayerController.ordinalFor (Java side).
+    Roadworks,
+    Closure,
+    Weather,
+    Obstacle,
     Count
   };
 
@@ -41,8 +47,19 @@ public:
   void SetHeading(int heading);
   int GetHeading() const { return m_heading; }
 
+  // The driver answered "other side" for this camera: still drawn (the answer may be wrong),
+  // but GREEN instead of red so it reads as "not enforcing you".
+  void SetOtherSide(bool otherSide);
+  bool IsOtherSide() const { return m_otherSide; }
+
+  // Speed / mobile / red-light cameras: drawn as the red camera glyph with no plate.
+  static bool IsCamera(Type type);
+
   // df::UserPointMark overrides.
-  bool SymbolIsPOI() const override { return true; }
+  // Not a POI: POI symbols take part in overlay collision and can be hidden by other marks or
+  // labels. Hazards must ALWAYS be drawn, so they render as plain (never displaced) quads.
+  bool SymbolIsPOI() const override { return false; }
+  bool IsMarkAboveText() const override { return true; }
   bool IsSymbolSelectable() const override { return true; }
   uint16_t GetPriority() const override { return static_cast<uint16_t>(Priority::SpeedCamera); }
   int GetMinZoom() const override { return kMinZoom; }
@@ -65,5 +82,6 @@ private:
 
   Type m_hazardType = Type::FixedCamera;
   int m_heading = -1;
+  bool m_otherSide = false;
   std::string m_hazardId;
 };

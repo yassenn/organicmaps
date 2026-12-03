@@ -16,6 +16,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.widget.ImageView;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -50,11 +51,17 @@ import app.organicmaps.util.ThemeUtils;
 import app.organicmaps.util.UiUtils;
 import app.organicmaps.util.Utils;
 import app.organicmaps.util.WindowInsetUtils;
+import app.scarpirates.hazards.Hazard;
 import app.scarpirates.hazards.HazardAlert;
 import app.scarpirates.hazards.HazardAlertService;
+import app.scarpirates.hazards.HazardDirectionStore;
+import app.scarpirates.hazards.HazardRouteFilter;
+import app.scarpirates.hazards.HazardMapLayer;
+import app.scarpirates.hazards.HazardSettings;
 import app.scarpirates.hazards.HazardStore;
 import app.scarpirates.hazards.HazardTimes;
 import app.scarpirates.hazards.HazardType;
+import app.scarpirates.hazards.UserDirection;
 import app.organicmaps.widget.menu.MyPositionButton;
 import app.organicmaps.widget.placepage.PlacePageViewModel;
 import com.google.android.material.badge.BadgeDrawable;
@@ -98,6 +105,12 @@ public class MapButtonsController extends Fragment
   private final Handler mCapsuleHandler = new Handler(Looper.getMainLooper());
   private static final long CAPSULE_ACTIVE_MS = 8000L;
 
+  // Icon display-mode chip (minimized/route-only <-> show-all), under the status capsule.
+  @Nullable
+  private View mHazardModeChip;
+  @Nullable
+  private TextView mHazardModeLabel;
+
   // SCA-180 Rev 3 §R3 — optional hazard alerter card (Still there / Not there), shown with the capsule.
   @Nullable
   private View mAlertCard;
@@ -105,6 +118,16 @@ public class MapButtonsController extends Fragment
   private HazardAlert mAlertCardHazard;
   private final Handler mAlerterHandler = new Handler(Looper.getMainLooper());
   private static final long ALERTER_ACTIVE_MS = 10000L;
+
+  // Direction card: asks the driver which side a camera with an unknown direction enforces.
+  @Nullable
+  private View mDirectionCard;
+  @Nullable
+  private Hazard mDirectionCardHazard;
+  @Nullable
+  private HazardDirectionStore mDirectionStore;
+  private final Handler mDirectionHandler = new Handler(Looper.getMainLooper());
+  private static final long DIRECTION_ACTIVE_MS = 15000L;
 
   private MapButtonClickListener mMapButtonClickListener;
   private PlacePageViewModel mPlacePageViewModel;
@@ -216,6 +239,7 @@ public class MapButtonsController extends Fragment
     showButton(false, MapButtons.trackRecordingStatus);
     setupReportHazardFab();
     setupHazardCapsule();
+    setupHazardModeChip();
     setupParkingFab();
     setupPlacesFab();
     setupNearbyFab();
@@ -276,6 +300,50 @@ public class MapButtonsController extends Fragment
       info.setOnClickListener(v -> HazardLegendBottomSheetFragment.show(getParentFragmentManager()));
   }
 
+  /**
+   * Icon display-mode chip, right under the status capsule: tap to switch between
+   * "minimized / route only" (icons appear only along a set route) and "show all"
+   * (every camera in view). The choice is persisted in {@link HazardSettings}.
+   */
+  private void setupHazardModeChip()
+  {
+    mHazardModeChip = mFrame.findViewById(R.id.scar_hazard_mode_chip);
+    if (mHazardModeChip == null)
+      return;
+    mHazardModeLabel = mHazardModeChip.findViewById(R.id.scar_hazard_mode_label);
+    mHazardModeChip.setOnClickListener(v -> toggleHazardDisplayMode());
+    updateHazardModeChip();
+  }
+
+  private void toggleHazardDisplayMode()
+  {
+    final HazardSettings settings = new HazardSettings(requireContext());
+    final boolean routeOnly = !settings.isRouteOnlyDisplay();
+    settings.setRouteOnlyDisplay(routeOnly);
+    updateHazardModeChip();
+    // Repaint at once: hides the carpet (route-only) or brings every camera back.
+    HazardMapLayer.requestRefresh();
+    Toast.makeText(requireContext(),
+                   routeOnly ? R.string.scar_hazard_mode_route_only_toast : R.string.scar_hazard_mode_all_toast,
+                   Toast.LENGTH_SHORT)
+        .show();
+  }
+
+  /** Keeps the chip's label / accessibility text in sync with the stored mode. */
+  private void updateHazardModeChip()
+  {
+    if (mHazardModeChip == null)
+      return;
+    final boolean routeOnly = new HazardSettings(requireContext()).isRouteOnlyDisplay();
+    if (mHazardModeLabel != null)
+      mHazardModeLabel.setText(routeOnly ? R.string.scar_hazard_mode_route_only : R.string.scar_hazard_mode_all);
+    final ImageView icon = mHazardModeChip.findViewById(R.id.scar_hazard_mode_icon);
+    if (icon != null)
+      icon.setImageResource(R.drawable.ic_scar_type_fixed_camera);
+    mHazardModeChip.setContentDescription(
+        getString(routeOnly ? R.string.scar_hazard_mode_route_only_cd : R.string.scar_hazard_mode_all_cd));
+  }
+
   private void onHazardAlert(@NonNull HazardAlert alert)
   {
     if (mCapsuleText == null || mCapsuleDot == null)
@@ -288,7 +356,9 @@ public class MapButtonsController extends Fragment
         ColorStateList.valueOf(ContextCompat.getColor(requireContext(), dotColorRes(type))));
     mCapsuleHandler.removeCallbacksAndMessages(null);
     mCapsuleHandler.postDelayed(this::resetHazardCapsule, CAPSULE_ACTIVE_MS);
-    showHazardAlerter(alert);
+    // A camera with an unknown direction gets the direction question; otherwise the alerter.
+    if (!maybeAskDirection(alert))
+      showHazardAlerter(alert);
   }
 
   /** SCA-180 Rev 3 §R3 — show the optional Still-there / Not-there card alongside the capsule. */
@@ -338,6 +408,97 @@ public class MapButtonsController extends Fragment
       mAlertCard.setVisibility(View.GONE);
     mAlertCardHazard = null;
     mAlerterHandler.removeCallbacksAndMessages(null);
+  }
+
+  /**
+   * Ask the driver which side a camera enforces whenever the data cannot say: a camera with no
+   * heading, asked on EVERY approach until the answer is "My side". A camera marked "Other
+   * side" (drawn green) is asked again too, so a wrong answer can be taken back. Returns true
+   * when the direction card was shown (it then takes the place of the still-there alerter).
+   */
+  private boolean maybeAskDirection(@NonNull HazardAlert alert)
+  {
+    final Hazard hazard = alert.getHazard();
+    final java.util.Map<String, UserDirection> answers = directionStore().all();
+    if (!HazardRouteFilter.needsDirectionAnswer(hazard, answers))
+      return false;
+    showDirectionCard(alert, answers.get(hazard.getId()) == UserDirection.OPPOSITE);
+    return true;
+  }
+
+  private HazardDirectionStore directionStore()
+  {
+    if (mDirectionStore == null)
+      mDirectionStore = new HazardDirectionStore(requireContext());
+    return mDirectionStore;
+  }
+
+  private void showDirectionCard(@NonNull HazardAlert alert, boolean markedOtherSide)
+  {
+    final View card = ensureDirectionCard();
+    if (card == null)
+      return;
+    mDirectionCardHazard = alert.getHazard();
+    final TextView question = card.findViewById(R.id.scar_direction_question);
+    if (question != null)
+      question.setText(markedOtherSide ? R.string.scar_direction_question_recheck
+                                       : R.string.scar_direction_question);
+    final TextView text = card.findViewById(R.id.scar_direction_text);
+    if (text != null)
+      text.setText(shortLabel(alert.getHazard().getType()) + " · " + distanceText(alert.getDistanceM()));
+    card.setVisibility(View.VISIBLE);
+    mDirectionHandler.removeCallbacksAndMessages(null);
+    mDirectionHandler.postDelayed(this::hideDirectionCard, DIRECTION_ACTIVE_MS);
+  }
+
+  @Nullable
+  private View ensureDirectionCard()
+  {
+    if (mDirectionCard != null)
+      return mDirectionCard;
+    // Like the alerter, this belongs to the free-driving (regular) chrome only.
+    if (!(mFrame instanceof RelativeLayout))
+      return null;
+    final View card = LayoutInflater.from(requireContext())
+                       .inflate(R.layout.scar_hazard_direction_card, (ViewGroup) mFrame, false);
+    final RelativeLayout.LayoutParams lp =
+        new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
+    lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+    lp.bottomMargin = (int) (96 * getResources().getDisplayMetrics().density);
+    bindDirection(card, R.id.scar_direction_ours, UserDirection.OURS);
+    bindDirection(card, R.id.scar_direction_opposite, UserDirection.OPPOSITE);
+    bindDirection(card, R.id.scar_direction_unsure, UserDirection.UNSURE);
+    ((ViewGroup) mFrame).addView(card, lp);
+    mDirectionCard = card;
+    return card;
+  }
+
+  private void bindDirection(@NonNull View card, int id, @NonNull UserDirection direction)
+  {
+    final View button = card.findViewById(id);
+    if (button != null)
+      button.setOnClickListener(v -> onDirectionAnswer(direction));
+  }
+
+  /** Store the driver's answer for this camera and repaint so the filter picks it up at once. */
+  private void onDirectionAnswer(@NonNull UserDirection direction)
+  {
+    final Hazard hazard = mDirectionCardHazard;
+    hideDirectionCard();
+    if (hazard == null)
+      return;
+    directionStore().set(hazard.getId(), direction);
+    HazardMapLayer.requestRefresh();
+    Toast.makeText(requireContext(), R.string.scar_direction_thanks, Toast.LENGTH_SHORT).show();
+  }
+
+  private void hideDirectionCard()
+  {
+    if (mDirectionCard != null)
+      mDirectionCard.setVisibility(View.GONE);
+    mDirectionCardHazard = null;
+    mDirectionHandler.removeCallbacksAndMessages(null);
   }
 
   /**
@@ -392,6 +553,10 @@ public class MapButtonsController extends Fragment
       case HAZARD -> R.string.pref_hazards_hazard;
       case TRAFFIC_JAM -> R.string.pref_hazards_traffic_jam;
       case RED_LIGHT_CAMERA -> R.string.pref_hazards_red_light_camera;
+      case ROADWORKS -> R.string.pref_hazards_roadworks;
+      case CLOSURE -> R.string.pref_hazards_closure;
+      case WEATHER -> R.string.pref_hazards_weather;
+      case OBSTACLE -> R.string.pref_hazards_obstacle;
     });
   }
 
@@ -411,6 +576,10 @@ public class MapButtonsController extends Fragment
       case HAZARD -> R.color.scar_severity_neutral;
       case TRAFFIC_JAM -> R.color.scar_severity_info;
       case RED_LIGHT_CAMERA -> R.color.scar_marker_red_light;
+      case ROADWORKS -> R.color.scar_severity_caution;
+      case CLOSURE -> R.color.scar_severity_critical;
+      case WEATHER -> R.color.scar_severity_info;
+      case OBSTACLE -> R.color.scar_severity_warning;
     };
   }
   // For disabling bottom buttons which are visible in tablets
@@ -546,9 +715,8 @@ public class MapButtonsController extends Fragment
     else
     {
       helpButton.setImageResource(app.organicmaps.branding.R.drawable.logo);
-      // Keep this button colorful in normal theme.
-      if (!ThemeUtils.isDarkTheme(requireContext()))
-        helpButton.getDrawable().setTintList(null);
+      // Scar Hazard Maps: the radar-scope logo is full colour in both themes.
+      helpButton.getDrawable().setTintList(null);
     }
   }
 
@@ -723,6 +891,7 @@ public class MapButtonsController extends Fragment
     updateMenuBadge();
     updateLayerButton();
     updateHelpButtonIcon();
+    updateHazardModeChip();
   }
 
   @Override

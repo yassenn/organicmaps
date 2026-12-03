@@ -50,6 +50,17 @@ public class HazardSettingsFragment extends BaseXmlSettingsFragment
       return true;
     });
 
+    // Icon display mode (minimized route-only <-> always show). Repaints the map marks
+    // at once so the carpet disappears/appears without panning.
+    final TwoStatePreference routeOnlyPref = getPreference("hazards_route_only_display");
+    routeOnlyPref.setChecked(settings.isRouteOnlyDisplay());
+    routeOnlyPref.setOnPreferenceChangeListener((p, newValue) ->
+    {
+      settings.setRouteOnlyDisplay((Boolean) newValue);
+      HazardMapLayer.requestRefresh();
+      return true;
+    });
+
     for (HazardType type : HazardType.values())
     {
       final HazardType t = type;

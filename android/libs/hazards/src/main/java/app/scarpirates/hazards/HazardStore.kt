@@ -159,6 +159,8 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore {
       clientIds.forEach { clientId ->
         stmt.bindString(1, clientId)
         stmt.execute()
+        // The server now owns this report (it comes back as its own row): drop the local twin.
+        db.delete("hazards", "id = ?", arrayOf(HazardReporter.LOCAL_ID_PREFIX + clientId))
       }
       db.setTransactionSuccessful()
     } finally {
@@ -172,6 +174,28 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore {
       bindString(1, report.clientId)
       bindString(2, gson.toJson(report))
       execute()
+    }
+  }
+
+  /**
+   * Makes the rows under one live-feed id prefix (e.g. `dgt-live-`) exactly [hazards]: upserts
+   * them and deletes every row of that prefix that is gone from the feed (incident cleared).
+   * One transaction, so the map never sees a half-applied feed.
+   */
+  fun replaceLiveSource(idPrefix: String, hazards: Collection<Hazard>) {
+    val db = helper.writableDatabase
+    db.beginTransaction()
+    try {
+      upsert(hazards)
+      val keep = hazards.mapTo(HashSet()) { it.id }
+      val stale = ArrayList<String>()
+      db.rawQuery("SELECT id FROM hazards WHERE id LIKE ?", arrayOf("$idPrefix%")).use { c ->
+        while (c.moveToNext()) c.getString(0).let { if (it !in keep) stale.add(it) }
+      }
+      stale.forEach { db.delete("hazards", "id = ?", arrayOf(it)) }
+      db.setTransactionSuccessful()
+    } finally {
+      db.endTransaction()
     }
   }
 

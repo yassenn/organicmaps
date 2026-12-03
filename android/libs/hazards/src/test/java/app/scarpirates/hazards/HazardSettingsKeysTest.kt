@@ -31,4 +31,11 @@ class HazardSettingsKeysTest {
       assertEquals("hazards_${type.wireName}", prefKey(type))
     }
   }
+
+  @Test
+  fun displayModeKeyMatchesXml() {
+    // Must equal the android:key of the route-only display switch in
+    // prefs_hazards.xml; a drift here would silently ignore the settings toggle.
+    assertEquals("hazards_route_only_display", ROUTE_ONLY_DISPLAY_KEY)
+  }
 }

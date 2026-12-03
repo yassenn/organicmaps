@@ -525,11 +525,23 @@ drape_ptr<df::SubrouteData> RouteShape::CacheRoute(ref_ptr<dp::GraphicsContext> 
     return nullptr;
 
   std::vector<glsl::vec4> segmentsColors;
-  if (!subroute->m_traffic.empty())
+  if (!subroute->m_traffic.empty() || !subroute->m_segmentColors.empty())
   {
     segmentsColors.reserve(endIndex - startIndex);
     for (size_t i = startIndex; i < endIndex; ++i)
     {
+      // Highlights (tramo sections, jams) win over traffic; alpha 0 keeps the base route colour.
+      if (i < subroute->m_segmentColors.size() && !subroute->m_segmentColors[i].empty())
+      {
+        dp::Color const color = df::GetColorConstant(subroute->m_segmentColors[i]);
+        segmentsColors.emplace_back(color.GetRedF(), color.GetGreenF(), color.GetBlueF(), 1.0f);
+        continue;
+      }
+      if (i >= subroute->m_traffic.size())
+      {
+        segmentsColors.emplace_back(0.0f, 0.0f, 0.0f, 0.0f);
+        continue;
+      }
       auto const speedGroup = TrafficGenerator::CheckColorsSimplification(subroute->m_traffic[i]);
       auto const colorConstant = TrafficGenerator::GetColorBySpeedGroup(speedGroup, true /* route */);
       dp::Color const color = df::GetColorConstant(colorConstant);

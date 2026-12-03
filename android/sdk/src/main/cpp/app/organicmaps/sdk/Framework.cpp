@@ -15,9 +15,10 @@
 #include "app/organicmaps/sdk/vulkan/android_vulkan_context_factory.hpp"
 
 #include "map/bookmark_helpers.hpp"
-#include "map/hazard_mark.hpp"
 #include "map/framework.hpp"
+#include "map/hazard_mark.hpp"
 #include "map/place_page_info.hpp"
+#include "map/route_highlights.hpp"
 #include "map/routing_mark.hpp"
 #include "map/user_mark.hpp"
 
@@ -65,11 +66,11 @@
 
 #include "ge0/url_generator.hpp"
 
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <string>
 #include <vector>
-#include <cmath>
 
 #include <android/api-level.h>
 
@@ -1196,8 +1197,8 @@ JNIEXPORT jdoubleArray Java_app_organicmaps_sdk_Framework_nativeGetVisibleViewpo
   m2::RectD const rect = frm()->GetCurrentViewport();
 
   // RectD is mercator; larger y is further north. Return {minLat, minLon, maxLat, maxLon}.
-  double bbox[] = {mercator::YToLat(rect.minY()), mercator::XToLon(rect.minX()),
-                   mercator::YToLat(rect.maxY()), mercator::XToLon(rect.maxX())};
+  double bbox[] = {mercator::YToLat(rect.minY()), mercator::XToLon(rect.minX()), mercator::YToLat(rect.maxY()),
+                   mercator::XToLon(rect.maxX())};
   jdoubleArray result = env->NewDoubleArray(4);
   env->SetDoubleArrayRegion(result, 0, 4, bbox);
 
@@ -1220,7 +1221,7 @@ JNIEXPORT jdoubleArray Java_app_organicmaps_sdk_Framework_nativeGetRoutePolyline
   std::vector<jdouble> coords(2 * n);
   for (size_t i = 0; i < n; ++i)
   {
-  // Mercator -> lat/lon; polyline points are in global mercator (EPSG:3857).
+    // Mercator -> lat/lon; polyline points are in global mercator (EPSG:3857).
     m2::PointD const & p = poly.GetPoint(i);
     coords[2 * i] = mercator::YToLat(p.y);
     coords[2 * i + 1] = mercator::XToLon(p.x);
@@ -1463,7 +1464,8 @@ JNIEXPORT jobjectArray Java_app_organicmaps_sdk_Framework_nativeGetRouteAlternat
     return nullptr;
 
   static jclass const altClass = jni::GetGlobalClassRef(env, "app/organicmaps/sdk/routing/RouteAlt");
-  // Java signature : RouteAlt(int idx, int etaSec, double distM, boolean isActive, double diffMidLat, double diffMidLon)
+  // Java signature : RouteAlt(int idx, int etaSec, double distM, boolean isActive, double diffMidLat, double
+  // diffMidLon)
   static jmethodID const altConstructor = jni::GetConstructorID(env, altClass, "(IIDZDD)V");
 
   size_t const size = result->m_routes.size();
@@ -1481,10 +1483,10 @@ JNIEXPORT jobjectArray Java_app_organicmaps_sdk_Framework_nativeGetRouteAlternat
     // segment's accumulated distance from the route beginning.
     auto const & segments = route.GetRouteSegments();
     double const distM = segments.empty() ? 0.0 : segments.back().GetDistFromBeginningMeters();
-    jni::TScopedLocalRef const alt(env, env->NewObject(altClass, altConstructor, static_cast<jint>(i),
-                                                      static_cast<jint>(std::lround(route.GetTotalTimeSec())), distM,
-                                                      static_cast<jboolean>(i == result->m_activeIdx), ll.m_lat,
-                                                      ll.m_lon));
+    jni::TScopedLocalRef const alt(env,
+                                   env->NewObject(altClass, altConstructor, static_cast<jint>(i),
+                                                  static_cast<jint>(std::lround(route.GetTotalTimeSec())), distM,
+                                                  static_cast<jboolean>(i == result->m_activeIdx), ll.m_lat, ll.m_lon));
     CHECK(alt.get(), ());
     env->SetObjectArrayElement(jAlts, static_cast<jsize>(i), alt.get());
   }
@@ -1581,15 +1583,44 @@ JNIEXPORT jint Java_app_organicmaps_sdk_Framework_nativeGetHazardTypeOrdinal(JNI
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetHazardMarks(JNIEnv * env, jclass, jobjectArray hazardIds,
                                                                        jdoubleArray latlons, jintArray typeOrdinals,
-                                                                       jintArray headings)
+                                                                       jintArray headings, jintArray otherSide)
 {
-  hazard_marks_jni::SetHazardMarks(env, hazardIds, latlons, typeOrdinals, headings);
+  hazard_marks_jni::SetHazardMarks(env, hazardIds, latlons, typeOrdinals, headings, otherSide);
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetHazardSegments(JNIEnv * env, jclass, jdoubleArray latlons,
-                                                                          jintArray linePointCounts)
+                                                                          jintArray linePointCounts,
+                                                                          jdoubleArray arrowLatlons,
+                                                                          jintArray arrowPointCounts)
 {
-  hazard_marks_jni::SetHazardSegments(env, latlons, linePointCounts);
+  hazard_marks_jni::SetHazardSegments(env, latlons, linePointCounts, arrowLatlons, arrowPointCounts);
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetRouteHighlights(JNIEnv * env, jclass, jdoubleArray latlons,
+                                                                           jintArray kinds)
+{
+  jsize const count = env->GetArrayLength(kinds);
+  if (env->GetArrayLength(latlons) != 4 * count)
+  {
+    LOG(LERROR, ("nativeSetRouteHighlights: need 4 coordinates per highlight"));
+    return;
+  }
+  std::vector<jdouble> coords(4 * count);
+  std::vector<jint> kindValues(count);
+  env->GetDoubleArrayRegion(latlons, 0, 4 * count, coords.data());
+  env->GetIntArrayRegion(kinds, 0, count, kindValues.data());
+
+  std::vector<RouteHighlight> highlights;
+  highlights.reserve(count);
+  for (jsize i = 0; i < count; ++i)
+  {
+    if (kindValues[i] < 0 || kindValues[i] > static_cast<jint>(RouteHighlight::Kind::ModerateJam))
+      continue;
+    highlights.push_back({ms::LatLon(coords[4 * i], coords[4 * i + 1]),
+                          ms::LatLon(coords[4 * i + 2], coords[4 * i + 3]),
+                          static_cast<RouteHighlight::Kind>(kindValues[i])});
+  }
+  frm()->GetRoutingManager().SetRouteHighlights(std::move(highlights));
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetParkingMark(JNIEnv * env, jclass, jdoubleArray latlon,
@@ -1601,16 +1632,17 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetParkingMark(JNIEnv * 
 // SCA-306/SCA-309 — the "Random Drive" round-trip planner. Returns the loop's via-points flattened as
 // [approxLoopLengthM, lat0, lon0, lat1, lon1, ...]; the caller routes start -> vias -> start through
 // the normal router so every routing preference and offline behaviour is preserved.
-JNIEXPORT jdoubleArray Java_app_organicmaps_sdk_Framework_nativeBuildRoundTrip(
-    JNIEnv * env, jclass, jdouble startLat, jdouble startLon, jint style, jdouble targetDistanceM, jint viaCount,
-    jlong seed)
+JNIEXPORT jdoubleArray Java_app_organicmaps_sdk_Framework_nativeBuildRoundTrip(JNIEnv * env, jclass, jdouble startLat,
+                                                                               jdouble startLon, jint style,
+                                                                               jdouble targetDistanceM, jint viaCount,
+                                                                               jlong seed)
 {
   return drivestyle_jni::BuildRoundTrip(env, startLat, startLon, style, targetDistanceM, viaCount, seed);
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetNearbyMarks(JNIEnv * env, jclass, jobjectArray fuelIds,
-                                                                      jdoubleArray fuelLatlons, jobjectArray sosIds,
-                                                                      jdoubleArray sosLatlons, jintArray sosKinds)
+                                                                       jdoubleArray fuelLatlons, jobjectArray sosIds,
+                                                                       jdoubleArray sosLatlons, jintArray sosKinds)
 {
   nearby_marks_jni::SetNearbyMarks(env, fuelIds, fuelLatlons, sosIds, sosLatlons, sosKinds);
 }

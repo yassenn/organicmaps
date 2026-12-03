@@ -502,7 +502,11 @@ void RouteRenderer::RenderSubroute(ref_ptr<dp::GraphicsContext> context, ref_ptr
   params.m_modelView = glsl::make_mat4(adjScreen.GetShapeModelView().m_data);
   params.m_color = glsl::ToVec4(df::GetColorConstant(style.m_color));
   params.m_color.a *= subrouteInfo.m_subroute->m_alphaMul;
-  params.m_routeParams = glsl::vec4(currentHalfWidth, screenHalfWidth, dist, trafficShown ? 1.0f : 0.0f);
+  // The shader only applies per-segment colours when w != 0. Highlights must show regardless of
+  // the traffic layer; traffic colours on such a route then show too, which is moot here (no
+  // traffic data source in this app).
+  bool const segmentColorsShown = trafficShown || !subrouteInfo.m_subroute->m_segmentColors.empty();
+  params.m_routeParams = glsl::vec4(currentHalfWidth, screenHalfWidth, dist, segmentColorsShown ? 1.0f : 0.0f);
 
   // Adjust line color depending on route type and subroute distance. After the first stop point
   // route color is adjusted according to RouteMaskCar, RouteMaskBicycle or RouteMaskPedestrian properties.

@@ -35,7 +35,7 @@
     <string name="country_status_download_failed">Download has failed</string>
     <!-- Button text for the button under the country_status_download_failed message -->
     <string name="try_again">Try Again</string>
-    <string name="about_menu_title">About Organic Maps</string>
+    <string name="about_menu_title">About Scar Hazard Maps</string>
     <!-- Text in About screen -->
     <string name="about_headline">Free for everyone, made with love</string>
     <!-- Text in About screen -->
@@ -52,7 +52,7 @@
     <string name="unsupported_phone">The app requires hardware accelerated OpenGL. Unfortunately, your device is not supported.</string>
     <string name="download">Download</string>
     <!-- Used in DownloadResources startup screen -->
-    <string name="disconnect_usb_cable">Please disconnect USB cable or insert memory card to use Organic Maps</string>
+    <string name="disconnect_usb_cable">Please disconnect USB cable or insert memory card to use Scar Hazard Maps</string>
     <!-- Used in DownloadResources startup screen -->
     <string name="not_enough_free_space_on_sdcard">Please free up some space on the SD card/USB storage first in order to use the app</string>
     <string name="download_resources">Before you start using the app, please download the world overview map to your device.\nIt will use %s of storage.</string>
@@ -151,8 +151,8 @@
     <!-- Notes field in Bookmarks view -->
     <string name="description">Notes</string>
     <!-- Email Subject when sharing bookmark list -->
-    <string name="share_bookmarks_email_subject">Organic Maps bookmarks were shared with you</string>
-    <string name="share_bookmarks_email_body">Hello!\n\nAttached are my bookmarks; please open them in Organic Maps. If you don\'t have it installed you can download it here: https://omaps.app/get?kmz\n\nEnjoy travelling with Organic Maps!</string>
+    <string name="share_bookmarks_email_subject">Scar Hazard Maps bookmarks were shared with you</string>
+    <string name="share_bookmarks_email_body">Hello!\n\nAttached are my bookmarks; please open them in Scar Hazard Maps. If you don\'t have it installed you can download it here: https://omaps.app/get?kmz\n\nEnjoy travelling with Scar Hazard Maps!</string>
     <!-- message title of loading file -->
     <string name="load_kmz_title">Loading Bookmarks</string>
     <!-- Kmz file successful loading -->
@@ -161,7 +161,7 @@
     <string name="load_kmz_failed">Failed to load bookmarks. The file may be corrupted or defective.</string>
     <!-- Failed to recognize the format of a bookmarks or tracks file. -->
     <string name="unknown_file_type">The file type is not recognized by the app:\n%1$s</string>
-    <!-- Failed to open a bookmarks or tracks file in Organic Maps. -->
+    <!-- Failed to open a bookmarks or tracks file in Scar Hazard Maps. -->
     <string name="failed_to_open_file">Failed to open file %1$s\n\n%2$s</string>
     <!-- resource for context menu -->
     <string name="edit">Edit</string>
@@ -174,9 +174,9 @@
     <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
     <string name="share">Share</string>
     <!-- Email subject when sharing a place. %1$@ is the place name or address. -->
-    <string name="share_place_subject">%1$s on Organic Maps</string>
+    <string name="share_place_subject">%1$s on Scar Hazard Maps</string>
     <!-- Email subject when sharing a place that has no name or address. -->
-    <string name="share_place_subject_default">A place on Organic Maps</string>
+    <string name="share_place_subject_default">A place on Scar Hazard Maps</string>
     <!-- Share by email button text, also used in editor and About. -->
     <string name="email">Email</string>
     <!-- Text for message when used successfully copied something -->
@@ -233,6 +233,8 @@
     <string name="pref_hazards_screen_title">Hazards</string>
     <string name="pref_hazards_voice_title">Voice alerts</string>
     <string name="pref_hazards_voice_summary">Speak a warning when approaching a hazard ahead</string>
+    <string name="pref_hazards_route_only_title">Show icons only on a route</string>
+    <string name="pref_hazards_route_only_summary">Minimize icons: they appear only when a route is set. Off shows every camera in view.</string>
     <string name="pref_hazards_type_title">Show and warn for this type</string>
     <string name="pref_hazards_fixed_camera">Fixed speed cameras</string>
     <string name="pref_hazards_mobile_camera">Mobile speed cameras</string>
@@ -241,6 +243,10 @@
     <string name="pref_hazards_hazard">Hazards on the road</string>
     <string name="pref_hazards_traffic_jam">Traffic jams</string>
     <string name="pref_hazards_red_light_camera">Red-light cameras</string>
+    <string name="pref_hazards_roadworks">Roadworks</string>
+    <string name="pref_hazards_closure">Road closures</string>
+    <string name="pref_hazards_weather">Weather warnings</string>
+    <string name="pref_hazards_obstacle">Obstacles on the road</string>
     <string name="pref_hazards_distance_title">Alert distance</string>
     <!-- Settings «Hazards»: entry point that opens the hazard legend bottom sheet (SCA-54 §6) -->
     <string name="pref_hazards_legend_title">What the icons mean</string>
@@ -256,6 +262,10 @@
     <string name="hazard_legend_meaning_hazard">Anything dangerous on the road</string>
     <string name="hazard_legend_meaning_traffic_jam">Slow or stopped traffic</string>
     <string name="hazard_legend_meaning_red_light_camera">Camera at a traffic light that catches red-light runners</string>
+    <string name="hazard_legend_meaning_roadworks">Roadworks reported by DGT — live, expires</string>
+    <string name="hazard_legend_meaning_closure">Road or lane closed — live from DGT/SCT</string>
+    <string name="hazard_legend_meaning_weather">Adverse weather affecting the road — live</string>
+    <string name="hazard_legend_meaning_obstacle">Obstacle on the road — live from DGT/SCT</string>
     <string name="hazard_legend_says_fixed_camera">Speed camera 400 meters ahead</string>
     <string name="hazard_legend_says_mobile_camera">Mobile speed camera 300 meters ahead</string>
     <string name="hazard_legend_says_police">Police 300 meters ahead</string>
@@ -263,6 +273,10 @@
     <string name="hazard_legend_says_hazard">Hazard 200 meters ahead</string>
     <string name="hazard_legend_says_traffic_jam">Traffic jam 1.0 km ahead</string>
     <string name="hazard_legend_says_red_light_camera">Red-light camera 200 meters ahead</string>
+    <string name="hazard_legend_says_roadworks">Roadworks 400 meters ahead</string>
+    <string name="hazard_legend_says_closure">Road closure 600 meters ahead</string>
+    <string name="hazard_legend_says_weather">Weather warning 500 meters ahead</string>
+    <string name="hazard_legend_says_obstacle">Obstacle 400 meters ahead</string>
     <string name="pref_hazards_lan_title">LAN sync (same Wi-Fi only)</string>
     <string name="pref_hazards_lan_summary">Refresh hazards from the local backend over plain HTTP. Off by default.</string>
     <string name="pref_hazards_lan_url_title">Backend address</string>
@@ -292,6 +306,13 @@
     <string name="scar_capsule_all_clear">All clear</string>
     <string name="scar_capsule_info">What the map shows</string>
     <string name="scar_capsule_content_description">Hazard status</string>
+    <string name="scar_hazard_mode_route_only">Icons: on route</string>
+    <string name="scar_hazard_mode_all">Icons: show all</string>
+    <string name="scar_hazard_mode_route_only_toast">Hazard icons: on-route only (minimized)</string>
+    <string name="scar_hazard_mode_all_toast">Hazard icons: showing every camera</string>
+    <string name="scar_hazard_mode_content_description">Hazard icon display mode</string>
+    <string name="scar_hazard_mode_route_only_cd">Hazard icons are minimized, shown only along a route. Tap to show all cameras.</string>
+    <string name="scar_hazard_mode_all_cd">All hazard icons are shown. Tap to minimize and show them only along a route.</string>
     <string name="scar_map_layers">Map layers</string>
     <string name="scar_parking">Parking</string>
     <string name="scar_parking_save">Save parking spot</string>
@@ -357,6 +378,13 @@
     <string name="scar_random_drive_min_45">45 min</string>
     <string name="scar_random_drive_min_60">60 min</string>
     <string name="scar_random_drive_failed">Couldn\'t plan a drive from here</string>
+    <!-- Approach card: does this headingless camera enforce the driver's direction? -->
+    <string name="scar_direction_question">Camera ahead, direction unknown. Does it check your side?</string>
+    <string name="scar_direction_ours">My side</string>
+    <string name="scar_direction_opposite">Other side</string>
+    <string name="scar_direction_unsure">Not sure</string>
+    <string name="scar_direction_question_recheck">You marked this camera as the other side. Still right?</string>
+    <string name="scar_direction_thanks">Thanks — noted for next time</string>
     <!-- Settings «Route» category: «Tts announce street names» title -->
     <string name="pref_tts_street_names_title">Announce Street Names</string>
     <!-- Settings «Route» category: «Tts announce street names» description -->
@@ -376,7 +404,7 @@
     <string name="menu">Menu</string>
     <!-- Text in menu -->
     <string name="website">Website</string>
-    <!-- Text in About menu, opens Organic Maps news website -->
+    <!-- Text in About menu, opens Scar Hazard Maps news website -->
     <string name="news">News</string>
     <!-- Settings: Send feedback button and dialog title -->
     <string name="feedback">Feedback</string>
@@ -390,7 +418,7 @@
     <string name="donate">Donate</string>
     <string name="already_donated">Already donated</string>
     <string name="remind_me_later">Remind later</string>
-    <string name="support_organic_maps">Support Organic Maps</string>
+    <string name="support_organic_maps">Support Scar Hazard Maps</string>
     <!-- Button in the main Help dialog -->
     <string name="how_to_support_us">Support the project</string>
     <!-- Button in the main Help dialog -->
@@ -569,7 +597,7 @@
     <!-- Text in About and OSM Login screens. First %@ is replaced by a local, human readable date. -->
     <string name="osm_presentation">Community-created OpenStreetMap data as of %s. Learn more about how to edit and update the map at OpenStreetMap.org</string>
     <!-- OSM explanation on Android login screen -->
-    <string name="login_osm_presentation">OpenStreetMap.org (OSM) is a community project to build a free and open map. It\'s the main source of map data in Organic Maps and works similar to Wikipedia. You can add or edit places and they become available to millions of users all over the World.\nJoin the community and help to make a better map for everyone!</string>
+    <string name="login_osm_presentation">OpenStreetMap.org (OSM) is a community project to build a free and open map. It\'s the main source of map data in Scar Hazard Maps and works similar to Wikipedia. You can add or edit places and they become available to millions of users all over the World.\nJoin the community and help to make a better map for everyone!</string>
     <string name="login_to_make_edits_visible">Create an OpenStreetMap account or log in to publish your map edits to the world.</string>
     <!-- Downloaded 10 **of** 20 <- it is that "of" -->
     <string name="downloader_of">%1$d of %2$d</string>
@@ -584,7 +612,7 @@
     <!-- Title for OSM note section in the editor -->
     <string name="editor_other_info">Note to OpenStreetMap volunteers (optional)</string>
     <!-- Hint of the input field in the OSM note section of the editor -->
-    <string name="editor_note_hint">Describe errors on the map or things that cannot be edited with Organic Maps</string>
+    <string name="editor_note_hint">Describe errors on the map or things that cannot be edited with Scar Hazard Maps</string>
     <!-- Information about OSM at the top of the editing page -->
     <string name="editor_about_osm">Your edits are uploaded to the public <a href="https://wiki.openstreetmap.org/wiki/About_OpenStreetMap">OpenStreetMap</a> database. Please do not add personal or copyrighted information.</string>
     <string name="editor_more_about_osm">More about OpenStreetMap</string>
@@ -594,7 +622,7 @@
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Operator: %s</string>
     <string name="editor_category_unsuitable_title">Can\'t find a suitable category?</string>
-    <string name="editor_category_unsuitable_text">Organic Maps allows to add simple point categories only, that means no towns, roads, lakes, building outlines, etc. Please add such categories directly to <a href="https://www.openstreetmap.org">OpenStreetMap.org</a>. Check our <a href="https://organicmaps.app/faq/editing/advanced-map-editing">guide</a> for detailed step by step instructions.</string>
+    <string name="editor_category_unsuitable_text">Scar Hazard Maps allows to add simple point categories only, that means no towns, roads, lakes, building outlines, etc. Please add such categories directly to <a href="https://www.openstreetmap.org">OpenStreetMap.org</a>. Check our <a href="https://organicmaps.app/faq/editing/advanced-map-editing">guide</a> for detailed step by step instructions.</string>
     <string name="downloader_no_downloaded_maps_title">You haven\'t downloaded any maps</string>
     <string name="downloader_no_downloaded_maps_message">Download maps to search and navigate offline.</string>
     <string name="current_location_unknown_error_title">Current location is unknown.</string>
@@ -901,9 +929,9 @@
     <!-- App tip #09 -->
     <string name="app_tip_09">Our main goal is to build fast, privacy-focused, easy-to-use maps that you will love.</string>
     <!-- Text on the Android Auto or CarPlay placeholder screen that maps are displayed on the phone screen -->
-    <string name="car_used_on_the_phone_screen">You are now using Organic Maps on the phone screen</string>
+    <string name="car_used_on_the_phone_screen">You are now using Scar Hazard Maps on the phone screen</string>
     <!-- Text on the phone placeholder screen that maps are displayed on the car screen -->
-    <string name="car_used_on_the_car_screen">You are now using Organic Maps on the car screen</string>
+    <string name="car_used_on_the_car_screen">You are now using Scar Hazard Maps on the car screen</string>
     <!-- Displayed on the phone screen. Android Auto connected -->
     <string name="aa_connected_title">You are connected to Android Auto</string>
     <!-- Displayed on the phone screen. Button to display maps on the phone screen instead of a car -->
@@ -911,7 +939,7 @@
     <!-- Displayed on the Android Auto or CarPlay screen. Button to display maps on the car screen instead of a phone. Must be no more than 18 symbols! -->
     <string name="car_continue_in_the_car">To the car screen</string>
     <!-- Ask user to grant location permissions -->
-    <string name="aa_location_permissions_request">Organic Maps needs location access. When it\'s safe, check the notification on your phone.</string>
+    <string name="aa_location_permissions_request">Scar Hazard Maps needs location access. When it\'s safe, check the notification on your phone.</string>
     <!-- Notification title for permission request from AA. -->
     <string name="aa_request_permission_notification">This app needs your permission</string>
     <!-- Grant Permissions button. -->

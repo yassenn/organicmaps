@@ -1,17 +1,26 @@
 package app.scarpirates.hazards
 
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
+import kotlin.math.sin
 
 /**
  * Route-corridor filter for the map layer.
  *
  * Behaviour required by the traffic-surveillance wave:
- *  - a route is active  -> keep ONLY the hazards within [DEFAULT_CORRIDOR_METERS] of the
- *    calculated route polyline (main-corridor radars/cameras);
- *  - no route           -> keep EVERYTHING (the whole viewport is shown).
+ *  - no route -> keep EVERYTHING (the whole viewport is shown);
+ *  - route active -> keep only the hazards that (a) lie within [DEFAULT_CORRIDOR_METERS] of the
+ *    route polyline AND (b) do not monitor the opposite carriageway, i.e. whose known heading
+ *    points the same way the route travels there (within [DEFAULT_MAX_HEADING_OFFSET_DEG]).
+ *    Cameras with NO heading are never dropped (a missed radar costs a fine): they show and
+ *    trigger the approach card, where the driver says "my side" / "other side". An "other side"
+ *    answer keeps the camera on the map, drawn green ([isOtherSide]), so a wrong answer can be
+ *    undone on the next approach. Cameras use the tighter [CAMERA_CORRIDOR_METERS] corridor so
+ *    radars on parallel roads never show.
+ *    A driver override from the approach card ([UserDirection]) always wins over the heading.
  *
  * A "route" is the flat `[lat, lon, lat, lon, ...]` array from
  * `Framework.nativeGetRoutePolyline()`; an empty (or single-point) array means "no route",
@@ -22,31 +31,80 @@ object HazardRouteFilter {
   const val DEFAULT_CORRIDOR_METERS = 200.0
 
   /**
+   * Max angle between a camera's monitored heading and the route's travel bearing for the
+   * camera to count as "our side". An opposite-carriageway camera sits at ~180 deg and is
+   * dropped; ~90 deg (perpendicular, ambiguous) is the cutoff.
+   */
+  const val DEFAULT_MAX_HEADING_OFFSET_DEG = 90.0
+
+  /** Corridor for camera-type hazards: radars on parallel roads / slip roads stay hidden. */
+  const val CAMERA_CORRIDOR_METERS = 60.0
+
+  /**
+   * A point's relation to the nearest route segment: perpendicular distance (m), the route's
+   * travel bearing there (deg) and the signed lateral offset (m, + = LEFT of travel).
+   */
+  class Segment(
+    @JvmField val distanceM: Double,
+    @JvmField val bearingDeg: Double,
+    @JvmField val lateralM: Double = 0.0,
+  )
+
+  private fun isCamera(type: HazardType) =
+    type == HazardType.FIXED_CAMERA || type == HazardType.MOBILE_CAMERA || type == HazardType.RED_LIGHT_CAMERA
+
+  /**
    * Returns the hazards to render. With no route (empty/degenerate polyline) the whole
-   * input is returned; otherwise only the hazards within [corridorMeters] of the route.
+   * input is returned; otherwise only the hazards within [corridorMeters] of the route that
+   * are not monitoring the opposite carriageway. [overrides] carries the driver's answers
+   * from the approach card (id -> [UserDirection]); an override wins over the row's heading.
    */
   @JvmOverloads
   fun filter(
     hazards: List<Hazard>,
     routeLatLon: DoubleArray,
     corridorMeters: Double = DEFAULT_CORRIDOR_METERS,
+    maxHeadingOffsetDeg: Double = DEFAULT_MAX_HEADING_OFFSET_DEG,
+    overrides: Map<String, UserDirection> = emptyMap(),
   ): List<Hazard> {
     // Fewer than two points is not a usable polyline -> no route -> show everything.
     if (routeLatLon.size < 4) return hazards
     val corridor = if (corridorMeters > 0) corridorMeters else DEFAULT_CORRIDOR_METERS
-    return hazards.filter { distanceMetersToPolyline(it.lat, it.lon, routeLatLon) <= corridor }
+    return hazards.filter { h ->
+      val seg = nearestSegment(h.lat, h.lon, routeLatLon) ?: return@filter true
+      val camera = isCamera(h.type)
+      if (seg.distanceM > (if (camera) minOf(corridor, CAMERA_CORRIDOR_METERS) else corridor)) return@filter false
+      when (overrides[h.id]) {
+        // Driver's answers always keep the camera: "other side" is drawn green, not hidden.
+        UserDirection.OPPOSITE, UserDirection.OURS -> true
+        // UNSURE (or no answer): a known heading decides; no heading -> kept (unknown side).
+        else -> {
+          val heading = h.heading
+          heading == null || headingDeltaDeg(heading.toDouble(), seg.bearingDeg) <= maxHeadingOffsetDeg
+        }
+      }
+    }
   }
 
   /**
-   * Minimum distance in metres from a point to the polyline, using an equirectangular
-   * projection local to [lat] (accurate to well under a metre at these scales).
+   * Distance in metres from a point to the polyline, using an equirectangular projection
+   * local to [lat] (accurate to well under a metre at these scales).
    */
-  fun distanceMetersToPolyline(lat: Double, lon: Double, routeLatLon: DoubleArray): Double {
-    if (routeLatLon.size < 4) return 0.0
+  fun distanceMetersToPolyline(lat: Double, lon: Double, routeLatLon: DoubleArray): Double =
+    nearestSegment(lat, lon, routeLatLon)?.distanceM ?: 0.0
+
+  /**
+   * Nearest route segment to (lat, lon): its perpendicular distance (m) and its travel
+   * bearing (deg, 0..359), or null when the polyline is not usable.
+   */
+  fun nearestSegment(lat: Double, lon: Double, routeLatLon: DoubleArray): Segment? {
+    if (routeLatLon.size < 4) return null
     val metersPerDegLat = 111_132.0
     val metersPerDegLon = 111_320.0 * cos(Math.toRadians(lat))
 
-    var best = Double.MAX_VALUE
+    var bestDist = Double.MAX_VALUE
+    var bestBearing = 0.0
+    var bestLateral = 0.0
     var i = 0
     while (i + 3 < routeLatLon.size) {
       // Project the segment into a local east/north frame centred on the hazard (0,0).
@@ -54,10 +112,39 @@ object HazardRouteFilter {
       val ay = (routeLatLon[i] - lat) * metersPerDegLat
       val bx = (routeLatLon[i + 3] - lon) * metersPerDegLon
       val by = (routeLatLon[i + 2] - lat) * metersPerDegLat
-      best = min(best, pointSegmentDistance(ax, ay, bx, by))
+      val d = pointSegmentDistance(ax, ay, bx, by)
+      if (d < bestDist) {
+        bestDist = d
+        // Hazard is the origin: cross(AB, AP) with AP = -A; + means the hazard is LEFT of A->B.
+        val dx = bx - ax
+        val dy = by - ay
+        val len = hypot(dx, dy)
+        bestLateral = if (len <= 1e-9) 0.0 else (dy * ax - dx * ay) / len
+        bestBearing = initialBearingDeg(routeLatLon[i], routeLatLon[i + 1], routeLatLon[i + 2], routeLatLon[i + 3])
+      }
       i += 2
     }
-    return if (best == Double.MAX_VALUE) 0.0 else best
+    return if (bestDist == Double.MAX_VALUE) null else Segment(bestDist, bestBearing, bestLateral)
+  }
+
+  /** True when the driver marked this camera as watching the other side (draw it green). */
+  @JvmStatic
+  fun isOtherSide(h: Hazard, overrides: Map<String, UserDirection>): Boolean =
+    isCamera(h.type) && overrides[h.id] == UserDirection.OPPOSITE
+
+  /**
+   * True when the app cannot tell which side this camera enforces and should ask the driver on
+   * approach: a camera with no heading whose answer is missing, "not sure", or "other side"
+   * (asked again so a wrong "other side" can be taken back). "My side" is never asked again.
+   */
+  @JvmStatic
+  fun needsDirectionAnswer(h: Hazard, overrides: Map<String, UserDirection>): Boolean =
+    isCamera(h.type) && h.heading == null && overrides[h.id] != UserDirection.OURS
+
+  /** Smallest angle (0..180) between two compass bearings, in degrees. */
+  fun headingDeltaDeg(a: Double, b: Double): Double {
+    val d = abs((a - b) % 360.0)
+    return min(d, 360.0 - d)
   }
 
   /** Distance from the origin to the segment A-B (local planar metres). */
@@ -69,5 +156,15 @@ object HazardRouteFilter {
     var t = (-ax * dx - ay * dy) / len2
     t = t.coerceIn(0.0, 1.0)
     return hypot(ax + t * dx, ay + t * dy)
+  }
+
+  /** Initial great-circle bearing from point 1 to point 2, degrees true 0..359. */
+  private fun initialBearingDeg(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+    val p1 = Math.toRadians(lat1)
+    val p2 = Math.toRadians(lat2)
+    val dl = Math.toRadians(lon2 - lon1)
+    val y = sin(dl) * cos(p2)
+    val x = cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl)
+    return (Math.toDegrees(atan2(y, x)) + 360.0) % 360.0
   }
 }

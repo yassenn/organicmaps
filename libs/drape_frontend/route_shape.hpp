@@ -135,6 +135,9 @@ struct Subroute
   m2::PolylineD m_polyline;
   std::vector<double> m_turns;
   std::vector<traffic::SpeedGroup> m_traffic;
+  // Per-polyline-segment colour constant painted over the route ("" = none): tramo camera
+  // sections and traffic jams. Unlike m_traffic, always shown, even with the traffic layer off.
+  std::vector<std::string> m_segmentColors;
   double m_baseDistance = 0.0;
   double m_baseDepthIndex = 0.0;
   float m_maxPixelWidth = -1.0f;

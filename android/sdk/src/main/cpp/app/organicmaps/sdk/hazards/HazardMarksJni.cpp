@@ -31,8 +31,11 @@ jint HazardTypeToOrdinal(HazardMark::Type type)
 
 // Enforced-segment red, packed RGBA (dp::Color layout: r<<24 | g<<16 | b<<8 | a).
 uint32_t constexpr kEnforcedSegmentRGBA = 0xE53935FF;
-// Drawn at UserLineLayer, above the route line (GeometryLayer): a solid red band on the road.
-double constexpr kEnforcedSegmentWidthPx = 14.0;
+// Drawn at UserMarkLayer (after the route pass), slightly narrower than the route: paints it red.
+double constexpr kEnforcedSegmentWidthPx = 8.0;
+// Direction arrow: thin, darker red so it reads apart from the band it sits on.
+uint32_t constexpr kArrowRGBA = 0xB71C1CFF;
+double constexpr kArrowWidthPx = 3.0;
 }  // namespace
 
 namespace hazard_marks_jni
@@ -53,7 +56,7 @@ jint GetHazardTypeOrdinal(JNIEnv * env, jstring typeName)
 }
 
 void SetHazardMarks(JNIEnv * env, jobjectArray hazardIds, jdoubleArray latlons, jintArray typeOrdinals,
-                    jintArray headings)
+                    jintArray headings, jintArray otherSide)
 {
   auto * fm = frm();
   auto editSession = fm->GetBookmarkManager().GetEditSession();
@@ -80,6 +83,15 @@ void SetHazardMarks(JNIEnv * env, jobjectArray hazardIds, jdoubleArray latlons, 
     env->GetIntArrayRegion(headings, 0, count, headingVals.data());
   }
 
+  // Optional per mark: 1 = the driver said this camera watches the OTHER side (drawn green).
+  std::vector<jint> otherSideVals;
+  bool const hasOtherSide = otherSide != nullptr && env->GetArrayLength(otherSide) == count;
+  if (hasOtherSide)
+  {
+    otherSideVals.resize(static_cast<size_t>(count));
+    env->GetIntArrayRegion(otherSide, 0, count, otherSideVals.data());
+  }
+
   for (jint i = 0; i < count; ++i)
   {
     jni::TScopedLocalRef idRef(env, env->GetObjectArrayElement(hazardIds, i));
@@ -90,30 +102,28 @@ void SetHazardMarks(JNIEnv * env, jobjectArray hazardIds, jdoubleArray latlons, 
     mark->SetHazardId(hazardId);
     mark->SetHazardType(HazardTypeFromOrdinal(ordinals[i]));
     mark->SetHeading(hasHeadings ? headingVals[i] : -1);
+    mark->SetOtherSide(hasOtherSide && otherSideVals[i] != 0);
   }
 }
 
-void SetHazardSegments(JNIEnv * env, jdoubleArray latlons, jintArray linePointCounts)
+namespace
 {
-  auto & bm = frm()->GetBookmarkManager();
-
+// Flat (lat, lon) coords + per-line point counts -> one TrackData (no lines if empty/invalid).
+kml::TrackData MakeOverlayTrack(JNIEnv * env, jdoubleArray latlons, jintArray linePointCounts, uint32_t rgba,
+                                double widthPx)
+{
+  kml::TrackData data;
   jint const coordCount = latlons != nullptr ? env->GetArrayLength(latlons) : 0;
   jint const lineCount = linePointCounts != nullptr ? env->GetArrayLength(linePointCounts) : 0;
   if (coordCount < 4 || lineCount <= 0)
-  {
-    bm.ClearTempRelationTrack();
-    return;
-  }
+    return data;
 
   std::vector<jdouble> coords(static_cast<size_t>(coordCount));
   env->GetDoubleArrayRegion(latlons, 0, coordCount, coords.data());
   std::vector<jint> counts(static_cast<size_t>(lineCount));
   env->GetIntArrayRegion(linePointCounts, 0, lineCount, counts.data());
 
-  // All red bands ride one temporary (non-persisted) track: a TrackData holds many lines,
-  // each line being one camera's enforced stretch. This reuses the map's temp-track slot.
   size_t const totalPoints = static_cast<size_t>(coordCount) / 2;
-  kml::TrackData data;
   size_t pointIndex = 0;
   for (jint l = 0; l < lineCount; ++l)
   {
@@ -130,21 +140,24 @@ void SetHazardSegments(JNIEnv * env, jdoubleArray latlons, jintArray linePointCo
     if (line.size() >= 2)
       data.m_geometry.m_lines.push_back(std::move(line));
   }
-
   if (data.m_geometry.m_lines.empty())
-  {
-    bm.ClearTempRelationTrack();
-    return;
-  }
+    return data;
 
   data.m_geometry.m_timestamps.resize(data.m_geometry.m_lines.size());
   data.m_visible = true;
-
   kml::TrackLayer layer;
-  layer.m_lineWidth = kEnforcedSegmentWidthPx;
-  layer.m_color.m_rgba = kEnforcedSegmentRGBA;
+  layer.m_lineWidth = widthPx;
+  layer.m_color.m_rgba = rgba;
   data.m_layers.emplace_back(layer);
+  return data;
+}
+}  // namespace
 
-  bm.SetHazardSegmentsTrack(std::move(data));
+void SetHazardSegments(JNIEnv * env, jdoubleArray latlons, jintArray linePointCounts, jdoubleArray arrowLatlons,
+                       jintArray arrowPointCounts)
+{
+  frm()->GetBookmarkManager().SetHazardOverlayTracks(
+      MakeOverlayTrack(env, latlons, linePointCounts, kEnforcedSegmentRGBA, kEnforcedSegmentWidthPx),
+      MakeOverlayTrack(env, arrowLatlons, arrowPointCounts, kArrowRGBA, kArrowWidthPx));
 }
 }  // namespace hazard_marks_jni

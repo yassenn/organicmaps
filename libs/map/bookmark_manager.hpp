@@ -439,11 +439,13 @@ public:
   /// Removes the current temporary relation track, if any.
   void ClearTempRelationTrack();
 
-  /// Replaces the transient hazard "enforced segment" overlay (one temporary non-persisted
-  /// track, many lines) and pushes the change to the drape so it redraws immediately.
-  /// Unlike SetTempRelationTrack this notifies the renderer, which is required for the
-  /// hazard bands to appear without an unrelated map update.
-  void SetHazardSegmentsTrack(kml::TrackData && trackData);
+  /// Replaces the transient hazard overlay: red "enforced segment" bands and the small direction
+  /// arrows at directional cameras. Each is one non-persisted track (many lines) with its own
+  /// reserved id, attached to the HAZARD group and drawn above the route. A TrackData with no
+  /// lines removes that part. One drape notification for both.
+  void SetHazardOverlayTracks(kml::TrackData && bands, kml::TrackData && arrows);
+  /// Removes the whole hazard overlay, if any.
+  void ClearHazardOverlayTracks();
 
   void UpdateBookmarksTextPlacement();
 
@@ -771,8 +773,10 @@ private:
   BookmarksCollection m_bookmarks;
   TracksCollection m_tracks;
   std::unique_ptr<Track> m_tempRelationTrack;
-  // Line ids reported under the HAZARD session group so the enforced-segment band (carried by
-  // the temp track) renders through the user-line-mark pipeline. Populated only for hazard bands.
+  // Hazard overlay tracks (own slots: map taps / relation highlighting never touch them):
+  // [0] enforced-segment bands, [1] direction arrows. m_hazardSegLineIds lists the live ids and is
+  // what the HAZARD group reports as its lines.
+  std::unique_ptr<Track> m_hazardOverlay[2];
   kml::TrackIdSet m_hazardSegLineIds;
 
   StaticMarkPoint * m_selectionMark = nullptr;

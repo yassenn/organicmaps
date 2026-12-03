@@ -15,6 +15,11 @@ data class HazardAlertThresholds(
   val accidentM: Double = 300.0,
   val hazardM: Double = 300.0,
   val trafficJamM: Double = 1000.0,
+  /** Live DATEX II incidents (import_dgt_live). */
+  val roadworksM: Double = 400.0,
+  val closureM: Double = 600.0,
+  val weatherM: Double = 500.0,
+  val obstacleM: Double = 400.0,
   /** Seconds-ahead span for speed-based types. */
   val speedLookaheadS: Double = 20.0,
   /** Distance multiplier from settings: Near 0.6, Normal 1.0, Far 1.5. */
@@ -29,6 +34,10 @@ data class HazardAlertThresholds(
       HazardType.HAZARD -> hazardM
       HazardType.TRAFFIC_JAM -> trafficJamM
       HazardType.RED_LIGHT_CAMERA -> fixedCameraM
+      HazardType.ROADWORKS -> roadworksM
+      HazardType.CLOSURE -> closureM
+      HazardType.WEATHER -> weatherM
+      HazardType.OBSTACLE -> obstacleM
     }
     val speedBased = type == HazardType.MOBILE_CAMERA || type == HazardType.POLICE
     val effective = if (speedBased && speedMps != null && speedMps > 0)
@@ -143,11 +152,12 @@ class HazardAlertEngine(
     val halfPlane = minOf(delta, 360.0 - delta) // 0..180
     if (halfPlane > 90.0) return true
     val h = hazard.heading ?: return false
-    // Directional hazard (e.g. camera facing traffic): it applies when the driver's
-    // travel bearing is within ±90° of the hazard's heading.
+    // Directional hazard: suppress only when the driver travels clearly AGAINST the direction
+    // the camera enforces (> [WRONG_WAY_DEG] off). The old ±90° window dropped real warnings on
+    // curves, roundabouts and rows whose heading is only approximate.
     val hDelta = abs(normalize(h.toDouble()) - bearing)
     val hHalfPlane = minOf(hDelta, 360.0 - hDelta)
-    return hHalfPlane > 90.0
+    return hHalfPlane > WRONG_WAY_DEG
   }
 
   private fun normalize(deg: Double): Double = ((deg % 360.0) + 360.0) % 360.0
@@ -175,5 +185,6 @@ class HazardAlertEngine(
   private companion object {
     const val EARTH_RADIUS_M = 6371000.0
     const val MIN_BEARING_DISTANCE_M = 5.0
+    const val WRONG_WAY_DEG = 135.0
   }
 }

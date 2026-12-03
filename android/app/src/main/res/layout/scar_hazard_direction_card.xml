@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Direction card: shown when the driver approaches a camera whose monitored direction is
+     unknown, so the driver can tell us which side it enforces. Mirrors the alerter card. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:id="@+id/scar_direction_card"
+  android:layout_width="wrap_content"
+  android:layout_height="wrap_content"
+  android:background="@drawable/bg_scar_alerter_card"
+  android:elevation="@dimen/scar_space_1"
+  android:orientation="vertical"
+  android:padding="@dimen/scar_space_3"
+  android:visibility="gone"
+  tools:visibility="visible">
+
+  <TextView
+    android:id="@+id/scar_direction_text"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:fontFamily="@string/robotoMedium"
+    android:textColor="@color/white_primary"
+    android:textSize="15sp"
+    tools:text="Speed camera · 300 m" />
+
+  <TextView
+    android:id="@+id/scar_direction_question"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="2dp"
+    android:text="@string/scar_direction_question"
+    android:textColor="@color/white_primary"
+    android:textSize="13sp" />
+
+  <LinearLayout
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/scar_space_2"
+    android:orientation="horizontal">
+
+    <Button
+      android:id="@+id/scar_direction_ours"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:background="@drawable/bg_scar_alert_primary"
+      android:fontFamily="@string/robotoMedium"
+      android:minWidth="0dp"
+      android:minHeight="0dp"
+      android:paddingStart="@dimen/scar_space_3"
+      android:paddingTop="@dimen/scar_space_2"
+      android:paddingEnd="@dimen/scar_space_3"
+      android:paddingBottom="@dimen/scar_space_2"
+      android:text="@string/scar_direction_ours"
+      android:textAllCaps="false"
+      android:textColor="@color/white_primary" />
+
+    <Button
+      android:id="@+id/scar_direction_opposite"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="@dimen/scar_space_2"
+      android:background="@drawable/bg_scar_alert_secondary"
+      android:fontFamily="@string/robotoMedium"
+      android:minWidth="0dp"
+      android:minHeight="0dp"
+      android:paddingStart="@dimen/scar_space_3"
+      android:paddingTop="@dimen/scar_space_2"
+      android:paddingEnd="@dimen/scar_space_3"
+      android:paddingBottom="@dimen/scar_space_2"
+      android:text="@string/scar_direction_opposite"
+      android:textAllCaps="false"
+      android:textColor="@color/white_primary" />
+
+    <Button
+      android:id="@+id/scar_direction_unsure"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="@dimen/scar_space_2"
+      android:background="@drawable/bg_scar_alert_secondary"
+      android:fontFamily="@string/robotoMedium"
+      android:minWidth="0dp"
+      android:minHeight="0dp"
+      android:paddingStart="@dimen/scar_space_3"
+      android:paddingTop="@dimen/scar_space_2"
+      android:paddingEnd="@dimen/scar_space_3"
+      android:paddingBottom="@dimen/scar_space_2"
+      android:text="@string/scar_direction_unsure"
+      android:textAllCaps="false"
+      android:textColor="@color/white_primary" />
+  </LinearLayout>
+</LinearLayout>

@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import app.organicmaps.sdk.Framework;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Pushes the on-device hazards into the map's HAZARD user-mark layer.
@@ -22,15 +23,28 @@ public final class HazardLayerController {
 
   private final HazardStoreReader mStore;
   private final HazardSettings mSettings;
+  private final HazardDirectionStore mDirections;
   private final Handler mMainHandler;
   private final Listener mListener;
+
+  private static final long RETRY_MS = 1000L;
+  private final java.util.concurrent.atomic.AtomicLong mGeneration = new java.util.concurrent.atomic.AtomicLong();
 
   /** Shared empty route: "no route" -> the layer shows every hazard in view. */
   private static final double[] EMPTY_ROUTE = new double[0];
 
-  public HazardLayerController(HazardStoreReader store, HazardSettings settings, @Nullable Listener listener) {
+  /**
+   * Parked (2026-11-12): the per-camera direction arrows depend on the same uncertain
+   * headings, so they are switched OFF too. {@link HazardRouteSegments#buildArrows} and its
+   * tests are kept — flip this to true to restore them.
+   */
+  private static final boolean ARROWS_ENABLED = false;
+
+  public HazardLayerController(HazardStoreReader store, HazardSettings settings,
+                               HazardDirectionStore directions, @Nullable Listener listener) {
     mStore = store;
     mSettings = settings;
+    mDirections = directions;
     mMainHandler = new Handler(Looper.getMainLooper());
     mListener = listener;
   }
@@ -51,27 +65,68 @@ public final class HazardLayerController {
    */
   public void renderViewport(double minLat, double minLon, double maxLat, double maxLon,
                              @Nullable double[] routeLatLon) {
+    renderBoxes(new double[][] {{minLat, minLon, maxLat, maxLon}}, routeLatLon);
+  }
+
+  /**
+   * Renders the union of several boxes ({minLat, minLon, maxLat, maxLon} each, deduped by
+   * hazard id) — e.g. the viewport plus the area around the user. Route semantics as in
+   * {@link #renderViewport(double, double, double, double, double[])}. Async; any thread.
+   */
+  public void renderBoxes(final double[][] boxes, @Nullable double[] routeLatLon) {
     final String nowUtc = HazardTimes.nowUtc(System.currentTimeMillis());
-    final double fMinLat = minLat, fMinLon = minLon, fMaxLat = maxLat, fMaxLon = maxLon;
     final double[] route = (routeLatLon != null) ? routeLatLon : EMPTY_ROUTE;
+    // Each request gets a generation; only the newest one may reach the map, so a slow,
+    // older query (old viewport / old route) can never overwrite a newer result.
+    final long generation = mGeneration.incrementAndGet();
     new Thread(() -> {
-      final List<Hazard> hazards;
+      final List<Hazard> hazards = new ArrayList<>();
+      final java.util.HashSet<String> seen = new java.util.HashSet<>();
       try {
-        hazards = mStore.activeHazardsInBox(nowUtc, fMinLat, fMinLon, fMaxLat, fMaxLon);
+        for (final double[] box : boxes) {
+          for (final Hazard h : mStore.activeHazardsInBox(nowUtc, box[0], box[1], box[2], box[3]))
+            if (seen.add(h.getId()))
+              hazards.add(h);
+        }
       } catch (final Exception e) {
         android.util.Log.w("ScarHazard", "store read failed", e);
-        // A locked/corrupt store must never take the process down from this
-        // background read; the map simply renders without marks until the
-        // next refresh.
+        // A locked/corrupt store must never take the process down; retry shortly instead of
+        // leaving the map without marks until the next viewport change.
+        mMainHandler.postDelayed(() -> {
+          if (mGeneration.get() == generation)
+            renderBoxes(boxes, routeLatLon);
+        }, RETRY_MS);
         return;
       }
-      // No route (empty polyline) -> show everything; route -> corridor only.
-      final List<Hazard> shown = HazardRouteFilter.INSTANCE.filter(hazards, route);
-      mMainHandler.post(() -> pushToNative(shown, route));
+      // No route (empty polyline) -> show everything; route -> corridor + direction filter.
+      // The driver's approach-card answers win over the rows' headings.
+      final Map<String, UserDirection> overrides = mDirections.all();
+      final List<Hazard> shown = HazardRouteFilter.INSTANCE.filter(
+          hazards, route, HazardRouteFilter.DEFAULT_CORRIDOR_METERS,
+          HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG, overrides);
+      mMainHandler.post(() -> {
+        if (mGeneration.get() == generation)
+          pushToNative(shown, route, overrides);
+      });
     }).start();
   }
 
-  private void pushToNative(List<Hazard> hazards, double[] route) {
+  /**
+   * Clears the native hazard mark layer (no marks, no route highlights). Used by the "minimized /
+   * route only" display mode while there is no active route, where nothing must be drawn.
+   * Async; safe to call from any thread. Bumps the generation so a stale in-flight query
+   * cannot repaint marks afterwards.
+   */
+  public void clearMarks() {
+    final long generation = mGeneration.incrementAndGet();
+    mMainHandler.post(() -> {
+      if (mGeneration.get() == generation)
+        pushToNative(java.util.Collections.<Hazard>emptyList(), EMPTY_ROUTE,
+                     java.util.Collections.<String, UserDirection>emptyMap());
+    });
+  }
+
+  private void pushToNative(List<Hazard> hazards, double[] route, Map<String, UserDirection> overrides) {
     // Per-type filter (SCA-54 wave 5): drop types the user has switched off before
     // crossing JNI, so hidden types never reach the native mark layer (or get a band).
     final List<Hazard> shown = new ArrayList<>(hazards.size());
@@ -84,6 +139,8 @@ public final class HazardLayerController {
     double[] latlons = new double[2 * enabled];
     int[] ordinals = new int[enabled];
     int[] headings = new int[enabled];
+    // 1 = the driver said this camera watches the other side: drawn GREEN, not hidden.
+    int[] otherSide = new int[enabled];
     for (int k = 0; k < enabled; k++) {
       final Hazard h = shown.get(k);
       ids[k] = h.getId();
@@ -93,15 +150,28 @@ public final class HazardLayerController {
       // Compass direction the camera enforces (0..359); -1 when the row has none.
       final Integer heading = h.getHeading();
       headings[k] = (heading != null) ? heading : -1;
+      otherSide[k] = HazardRouteFilter.isOtherSide(h, overrides) ? 1 : 0;
     }
 
-    Framework.nativeSetHazardMarks(ids, latlons, ordinals, headings);
+    Framework.nativeSetHazardMarks(ids, latlons, ordinals, headings, otherSide);
 
-    // Red "enforced segment" overlay: the stretch of route before each camera (WS4b Stage 1).
-    final HazardRouteSegments.Result segments = HazardRouteSegments.build(shown, route);
-    android.util.Log.i("ScarHazard", "marks=" + enabled + " segments=" + segments.linePointCounts.length
-        + " routePts=" + (route.length / 2));
-    Framework.nativeSetHazardSegments(segments.latlons, segments.linePointCounts);
+    // Tramo sections (red) and jams (red/yellow) recolour the route line itself; native snaps
+    // them onto the route and only redraws it when the set changes. Route-only.
+    final boolean hasRoute = route.length >= 4;
+    final HazardRouteHighlights.Result highlights =
+        hasRoute ? HazardRouteHighlights.build(shown) : HazardRouteHighlights.empty();
+    Framework.nativeSetRouteHighlights(highlights.latlons, highlights.kinds);
+
+    // Small arrow showing the direction each directional camera monitors: PARKED — see
+    // ARROWS_ENABLED. Kept for when the headings are trustworthy. (The old separate red band
+    // overlay is gone: replaced by the route highlights above.)
+    final HazardRouteSegments.Result arrows =
+        ARROWS_ENABLED ? HazardRouteSegments.buildArrows(shown) : HazardRouteSegments.empty();
+    final HazardRouteSegments.Result noBands = HazardRouteSegments.empty();
+    android.util.Log.i("ScarHazard", "marks=" + enabled + " routeHighlights=" + highlights.kinds.length
+        + " arrows=" + (arrows.linePointCounts.length / 2) + " routePts=" + (route.length / 2));
+    Framework.nativeSetHazardSegments(noBands.latlons, noBands.linePointCounts, arrows.latlons,
+                                      arrows.linePointCounts);
 
     if (mListener != null)
       mListener.onHazardsRendered(enabled);

@@ -25,6 +25,13 @@ data class Hazard(
   @SerializedName("osm_id") val osmId: String? = null,
   /** Road name/number, only on imported cameras. */
   @SerializedName("road") val road: String? = null,
+  /**
+   * Stretch of road covered, `[[lat, lon], [lat, lon]]` in the direction of travel. Set on DGT
+   * tramo (average-speed) camera sections and on linear live incidents such as jams.
+   */
+  @SerializedName("line") val line: List<List<Double>>? = null,
+  /** Traffic-jam severity: "heavy" (stopped/queuing) or "moderate"; null otherwise. */
+  @SerializedName("severity") val severity: String? = null,
 ) {
   /** True when this row can expire (user report whose `expires_at` has passed at [nowUtc]). */
   fun isExpired(nowUtc: String): Boolean =

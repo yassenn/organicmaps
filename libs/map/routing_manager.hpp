@@ -2,6 +2,7 @@
 
 #include "map/bookmark_manager.hpp"
 #include "map/extrapolation/extrapolator.hpp"
+#include "map/route_highlights.hpp"
 #include "map/routing_mark.hpp"
 #include "map/transit/transit_display.hpp"
 #include "map/transit/transit_reader.hpp"
@@ -168,6 +169,10 @@ public:
   /// Returns false if the index is out of range or already active. Re-renders the drape so
   /// the newly-active variant is highlighted and the previously-active becomes the alternative.
   bool SwapActiveAlternative(size_t idx);
+
+  /// Stretches (tramo camera sections, traffic jams) painted red/yellow over the active car route.
+  /// Kept across rebuilds; the route is redrawn only when the set changes. GUI thread.
+  void SetRouteHighlights(std::vector<RouteHighlight> && highlights);
 
   /// \brief Hit-tests |mercator| against the alternative-route polylines. If one is closer than
   /// a tap-area threshold (kTapPixels * |mercatorPerPixel|), swaps it to active and returns true.
@@ -388,6 +393,9 @@ private:
 
   std::vector<dp::DrapeID> m_drapeSubroutes;
   mutable std::mutex m_drapeSubroutesMutex;
+
+  std::vector<RouteHighlight> m_routeHighlights;
+  mutable std::mutex m_routeHighlightsMutex;
 
   std::unique_ptr<location::GpsInfo> m_gpsInfoCache;
 

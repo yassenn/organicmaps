@@ -178,14 +178,14 @@ UNIT_TEST(FuelEfficientStrategy_PenalizesTooSlowAndTooFast)
                         RoadGeometry::Points({{0.0, 0.0}, {0.0, 0.01}}));
   };
 
-  auto const estimator = EdgeEstimator::Create(VehicleType::Car, 200.0 /* maxWeightSpeedKMpH */,
-                                                SpeedKMpH{0.01, kNotUsed} /* offroad */, nullptr /* trafficStash */,
-                                                nullptr /* dataSourcePtr */, nullptr /* numMwmIds */);
+  auto const estimator =
+      EdgeEstimator::Create(VehicleType::Car, 200.0 /* maxWeightSpeedKMpH */, SpeedKMpH{0.01, kNotUsed} /* offroad */,
+                            nullptr /* trafficStash */, nullptr /* dataSourcePtr */, nullptr /* numMwmIds */);
   Segment const segment(0 /* mwmId */, 0 /* featureId */, 0 /* segmentIdx */, true /* forward */);
 
-  auto const roadSlow = makeRoad(10);     // well below the sweet spot
+  auto const roadSlow = makeRoad(10);       // well below the sweet spot
   auto const roadSweetSpot = makeRoad(72);  // ~kFuelEfficientSpeedMpS
-  auto const roadFast = makeRoad(160);    // well above the sweet spot
+  auto const roadFast = makeRoad(160);      // well above the sweet spot
 
   auto const calc = [&](RoadGeometry const & road, EdgeEstimator::Purpose purpose)
   { return estimator->CalcSegmentWeight(segment, road, purpose, 0 /* arrivalTime */); };
@@ -208,5 +208,16 @@ UNIT_TEST(FuelEfficientStrategy_PenalizesTooSlowAndTooFast)
 
   // ETA is strategy-independent.
   TEST_ALMOST_EQUAL_ABS(calc(roadSweetSpot, EdgeEstimator::Purpose::ETA), etaSweetSpot, kAccuracyEps, ());
+}
+
+UNIT_TEST(CarTurnPenalty_GrowsWithAngle)
+{
+  TEST_EQUAL(EdgeEstimator::CalcCarTurnPenaltySec(0.0), 0.0, ());
+  TEST_EQUAL(EdgeEstimator::CalcCarTurnPenaltySec(30.0), 0.0, ());
+  TEST_ALMOST_EQUAL_ABS(EdgeEstimator::CalcCarTurnPenaltySec(60.0), 4.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(EdgeEstimator::CalcCarTurnPenaltySec(90.0), 8.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(EdgeEstimator::CalcCarTurnPenaltySec(180.0), 15.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(EdgeEstimator::CalcCarTurnPenaltySec(500.0), 15.0, 1e-9, ());
+  TEST_LESS(EdgeEstimator::CalcCarTurnPenaltySec(45.0), EdgeEstimator::CalcCarTurnPenaltySec(120.0), ());
 }
 }  // namespace

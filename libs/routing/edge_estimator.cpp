@@ -408,6 +408,12 @@ public:
     return 2 * 60;  // seconds
   }
 
+  double GetTurnPenalty(Purpose purpose, double turnAngleDeg) const override
+  {
+    // Weight only: ETA stays the model's travel time.
+    return purpose == Purpose::Weight ? CalcCarTurnPenaltySec(turnAngleDeg) : 0.0;
+  }
+
   double GetFerryLandingPenalty(Purpose purpose) const override
   {
     switch (purpose)
@@ -480,6 +486,23 @@ double CarEstimator::CalcSegmentWeight(Segment const & segment, RoadGeometry con
 }
 
 // EdgeEstimator -----------------------------------------------------------------------------------
+// static
+double EdgeEstimator::CalcCarTurnPenaltySec(double turnAngleDeg)
+{
+  double constexpr kFreeAngleDeg = 30.0;
+  double constexpr kRightAngleDeg = 90.0;
+  double constexpr kRightAnglePenaltySec = 8.0;
+  double constexpr kMaxPenaltySec = 15.0;
+
+  double const angle = std::clamp(turnAngleDeg, 0.0, 180.0);
+  if (angle <= kFreeAngleDeg)
+    return 0.0;
+  if (angle <= kRightAngleDeg)
+    return kRightAnglePenaltySec * (angle - kFreeAngleDeg) / (kRightAngleDeg - kFreeAngleDeg);
+  return kRightAnglePenaltySec +
+         (kMaxPenaltySec - kRightAnglePenaltySec) * (angle - kRightAngleDeg) / (180.0 - kRightAngleDeg);
+}
+
 // static
 std::shared_ptr<EdgeEstimator> EdgeEstimator::Create(VehicleType vehicleType, double maxWeighSpeedKMpH,
                                                      SpeedKMpH const & offroadSpeedKMpH,

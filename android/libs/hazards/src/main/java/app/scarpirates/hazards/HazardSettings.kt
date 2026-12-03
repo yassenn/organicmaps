@@ -11,6 +11,13 @@ import android.content.SharedPreferences
 fun prefKey(type: HazardType): String = "hazards_" + type.wireName
 
 /**
+ * Preference key of the icon display-mode switch: shared by the settings XML
+ * (prefs_hazards.xml) and [HazardSettings]. Kept here so the JVM key-contract
+ * test can pin it (same SCA-26 class of bug as [prefKey]).
+ */
+const val ROUTE_ONLY_DISPLAY_KEY = "hazards_route_only_display"
+
+/**
  * User-facing hazard settings (SharedPreferences-backed, no Dagger in this fork).
  *
  * Keys are app-unique ("hazards_*"); defaults follow the hazard design doc:
@@ -27,7 +34,31 @@ class HazardSettings(context: Context) {
     prefs.edit().putBoolean(prefKey(type), enabled).apply()
   }
 
+  /**
+   * Icon display mode.
+   *
+   *  - true  = "minimized / route only": hazard icons are drawn ONLY along an active
+   *            route; with no route set the layer draws nothing.
+   *  - false = "always show": every hazard in view plus a radius around the user
+   *            (the original behaviour, incl. the fixed-camera carpet).
+   *
+   * The proximity voice warning is unaffected by this mode — it keeps running either
+   * way. Default is minimized (route only).
+   */
+  fun isRouteOnlyDisplay(): Boolean = prefs.getBoolean(ROUTE_ONLY_DISPLAY_KEY, true)
+
+  fun setRouteOnlyDisplay(enabled: Boolean) {
+    prefs.edit().putBoolean(ROUTE_ONLY_DISPLAY_KEY, enabled).apply()
+  }
+
   /** Master voice-alerts switch (independent of the route voice instructions). */
+  /** Pull live DGT/SCT incidents straight from DGT whenever there is internet (default on). */
+  fun isLiveDgtEnabled(): Boolean = prefs.getBoolean(KEY_LIVE_DGT, true)
+
+  fun setLiveDgtEnabled(enabled: Boolean) {
+    prefs.edit().putBoolean(KEY_LIVE_DGT, enabled).apply()
+  }
+
   fun isVoiceEnabled(): Boolean = prefs.getBoolean(KEY_VOICE, true)
 
   fun setVoiceEnabled(enabled: Boolean) {
@@ -59,6 +90,7 @@ class HazardSettings(context: Context) {
     const val KEY_VOICE = "hazards_voice"
     const val KEY_DISTANCE_FACTOR = "hazards_distance"
     const val KEY_LAN_ENABLED = "hazards_lan_enabled"
+    const val KEY_LIVE_DGT = "hazards_live_dgt"
     const val KEY_LAN_URL = "hazards_lan_url"
   }
 }

@@ -101,6 +101,16 @@ public class HelpFragment extends BaseMwmFragment implements View.OnClickListene
     privacyPolicyView.setOnClickListener(
         v -> Utils.openUrl(requireActivity(), getResources().getString(R.string.translated_om_site_url) + "privacy/"));
 
+    // Scar Hazard Maps: these entries point to Organic Maps' own website, socials, support and policies.
+    for (int hiddenId : new int[] {R.id.news, R.id.web, R.id.email, R.id.github, R.id.telegram, R.id.instagram,
+                                   R.id.facebook, R.id.twitter, R.id.matrix, R.id.mastodon, R.id.faq, R.id.report,
+                                   R.id.support_us, R.id.rate, R.id.term_of_use_link, R.id.privacy_policy})
+    {
+      final View hidden = root.findViewById(hiddenId);
+      if (hidden != null)
+        hidden.setVisibility(View.GONE);
+    }
+
     shareLauncher = SharingUtils.RegisterLauncher(this);
 
     ViewCompat.setOnApplyWindowInsetsListener(root, new ScrollableContentInsetsListener(root));
@@ -117,7 +127,7 @@ public class HelpFragment extends BaseMwmFragment implements View.OnClickListene
     else if (id == R.id.news)
       Utils.openUrl(requireActivity(), getResources().getString(R.string.translated_om_site_url) + "news/");
     else if (id == R.id.email)
-      Utils.sendTo(requireContext(), BuildConfig.SUPPORT_MAIL, "Organic Maps");
+      Utils.sendTo(requireContext(), BuildConfig.SUPPORT_MAIL, "Scar Hazard Maps");
     else if (id == R.id.github)
       Utils.openUrl(requireActivity(), Constants.Url.GITHUB);
     else if (id == R.id.telegram)

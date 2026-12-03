@@ -122,6 +122,10 @@ public class HazardsScreen extends BaseMapScreen
       case POLICE: return "Police";
       case ACCIDENT: return "Accident";
       case TRAFFIC_JAM: return "Traffic jam";
+      case ROADWORKS: return "Roadworks";
+      case CLOSURE: return "Road closure";
+      case WEATHER: return "Weather";
+      case OBSTACLE: return "Obstacle";
       case HAZARD:
       default: return "Hazard";
     }

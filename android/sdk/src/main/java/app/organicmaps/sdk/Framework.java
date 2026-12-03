@@ -314,12 +314,20 @@ public class Framework
   /// latlons[2n] (lat, lon pairs), typeOrdinals[n], headings[n] (compass 0..359,
   /// -1 when the hazard carries no direction). Call from the main thread.
   public static native void nativeSetHazardMarks(@NonNull String[] hazardIds, @NonNull double[] latlons,
-                                                 @NonNull int[] typeOrdinals, @NonNull int[] headings);
+                                                 @NonNull int[] typeOrdinals, @NonNull int[] headings,
+                                                 @NonNull int[] otherSide);
 
   /// Red "enforced segment" overlay on the active route (WS4b). `latlons` is the flat
   /// (lat, lon) coordinates of every polyline point concatenated; `linePointCounts[m]` is
   /// the number of points in polyline m. Empty arrays clear the overlay. Call from main thread.
-  public static native void nativeSetHazardSegments(@NonNull double[] latlons, @NonNull int[] linePointCounts);
+  public static native void nativeSetHazardSegments(@NonNull double[] latlons, @NonNull int[] linePointCounts,
+                                                    @NonNull double[] arrowLatlons, @NonNull int[] arrowPointCounts);
+
+  /// Stretches painted over the active car route (route line recoloured). `latlons` holds 4
+  /// values per stretch: fromLat, fromLon, toLat, toLon in the direction of travel (from == to:
+  /// the 400 m before that point). `kinds`: 0 tramo camera section (red), 1 heavy jam (red),
+  /// 2 moderate jam (yellow). Empty arrays clear them. Call from the main thread.
+  public static native void nativeSetRouteHighlights(@NonNull double[] latlons, @NonNull int[] kinds);
 
   /// Scar Hazard Maps parking layer (app.scarpirates.parking). Replaces the
   /// PARKING mark layer with at most one mark at latlon[2] (lat, lon); when

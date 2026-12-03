@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -45,6 +47,15 @@ class HazardSyncWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
   companion object {
     private const val UNIQUE_WORK_NAME = "sca_hazards_lan_sync"
+    private const val UNIQUE_ONESHOT_WORK_NAME = "sca_hazards_lan_sync_now"
+
+    /**
+     * Poll cadence for the periodic delta sync. The backend refreshes its live
+     * DGT/SCT incidents every ~2 min; 15 min keeps the phone's hazard layer close
+     * to live without waking the radio constantly. LAN sync is opt-in and
+     * Wi-Fi-only (never metered data — SCA-2 §2/§5 and the owner addendum).
+     */
+    private const val SYNC_INTERVAL_MINUTES = 15L
 
     /** Enqueues (or updates) the periodic sync; Wi-Fi-only per the contract. */
     @JvmStatic
@@ -52,11 +63,29 @@ class HazardSyncWorker(context: Context, params: WorkerParameters) : CoroutineWo
       val constraints = Constraints.Builder()
         .setRequiredNetworkType(NetworkType.UNMETERED)
         .build()
-      val request = PeriodicWorkRequestBuilder<HazardSyncWorker>(6, TimeUnit.HOURS)
+      val request = PeriodicWorkRequestBuilder<HazardSyncWorker>(SYNC_INTERVAL_MINUTES, TimeUnit.MINUTES)
         .setConstraints(constraints)
         .build()
       WorkManager.getInstance(context)
         .enqueueUniquePeriodicWork(UNIQUE_WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
+    }
+
+    /**
+     * Enqueues an immediate one-shot delta poll (used on app start and whenever
+     * connectivity returns). WorkManager's UNMETERED constraint holds it until the
+     * service is actually reachable, so a call while offline is harmless: the work
+     * simply waits for Wi-Fi. `KEEP` so rapid calls do not stack duplicate runs.
+     */
+    @JvmStatic
+    fun syncNow(context: Context) {
+      val constraints = Constraints.Builder()
+        .setRequiredNetworkType(NetworkType.UNMETERED)
+        .build()
+      val request = OneTimeWorkRequestBuilder<HazardSyncWorker>()
+        .setConstraints(constraints)
+        .build()
+      WorkManager.getInstance(context)
+        .enqueueUniqueWork(UNIQUE_ONESHOT_WORK_NAME, ExistingWorkPolicy.KEEP, request)
     }
 
     /** Cancels the periodic sync (LAN sync disabled in settings). */

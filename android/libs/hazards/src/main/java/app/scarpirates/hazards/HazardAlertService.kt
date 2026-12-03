@@ -5,6 +5,7 @@ import android.location.Location
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.VisibleForTesting
+import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.LocationListener
 import app.organicmaps.sdk.sound.TtsPlayer
@@ -78,6 +79,8 @@ object HazardAlertService {
   /** Feeds one location fix (called by the internal LocationListener). */
   @JvmStatic
   fun onLocationChanged(location: Location) {
+    // Keep the map layer's "around the user" area and route-change detection current.
+    HazardMapLayer.onUserLocation(location.latitude, location.longitude)
     val context = appContext ?: return
     val settings = HazardSettings(context)
     val store = HazardStore(context)
@@ -85,16 +88,30 @@ object HazardAlertService {
       val fix = HazardFix(
         lat = location.latitude,
         lon = location.longitude,
-        headingDeg = if (location.hasBearing()) location.bearing.toDouble() else null,
+        // GPS bearing is noise when (nearly) stopped; let the engine derive it from fixes.
+        headingDeg = if (location.hasBearing() && (!location.hasSpeed() || location.speed >= MIN_BEARING_SPEED_MPS))
+          location.bearing.toDouble() else null,
         speedMps = if (location.hasSpeed()) location.speed.toDouble() else null,
       )
       val nowUtc = HazardTimes.nowUtc()
       val nearby = store.activeHazardsInBox(
         nowUtc, fix.lat - BOX_DEG, fix.lon - BOX_DEG, fix.lat + BOX_DEG, fix.lon + BOX_DEG,
       ).filter { settings.isTypeEnabled(it.type) }
-      val alert = engine.onLocation(fix, System.currentTimeMillis(), nearby)
+      // With an active route, warn ONLY about what the map shows: hazards on the route that
+      // enforce our direction of travel (same filter as the map layer, incl. the driver's
+      // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
+      val answers = HazardDirectionStore(context).all()
+      val route = try { Framework.nativeGetRoutePolyline() } catch (_: Throwable) { null }
+      val candidates = if (route != null && route.size >= 4)
+        HazardRouteFilter.filter(nearby, route, overrides = answers)
+      else nearby
+      val alert = engine.onLocation(fix, System.currentTimeMillis(), candidates)
       if (alert != null) {
-        if (settings.isVoiceEnabled() && TtsPlayer.getState().isReady) {
+        // A camera the driver marked "other side" (green) is not spoken: it only re-opens the
+        // direction card so a wrong answer can be taken back. Everything else is warned,
+        // including cameras whose direction is still unknown.
+        val otherSide = HazardRouteFilter.isOtherSide(alert.hazard, answers)
+        if (!otherSide && settings.isVoiceEnabled() && TtsPlayer.getState().isReady) {
           speakAlert(context, alert)
         }
         listeners.forEach { listener -> mainHandler.post { listener.onHazardAlert(alert) } }
@@ -130,6 +147,10 @@ object HazardAlertService {
       HazardType.HAZARD -> "Hazard"
       HazardType.TRAFFIC_JAM -> "Traffic jam"
       HazardType.RED_LIGHT_CAMERA -> "Red-light camera"
+      HazardType.ROADWORKS -> "Roadworks"
+      HazardType.CLOSURE -> "Road closure"
+      HazardType.WEATHER -> "Weather warning"
+      HazardType.OBSTACLE -> "Obstacle"
     }
     return "$kind ${alert.distanceM.toInt()} meters ahead"
   }
@@ -164,8 +185,15 @@ object HazardAlertService {
     HazardType.HAZARD -> CustomPromptKey.HAZARD
     HazardType.TRAFFIC_JAM -> CustomPromptKey.TRAFFIC_JAM
     HazardType.RED_LIGHT_CAMERA -> CustomPromptKey.FIXED_CAMERA
+    // Live DATEX II incidents reuse the generic "hazard" recording slot (the voice
+    // lib's prompt keys are the six reportable kinds; adding keys there is out of scope).
+    HazardType.ROADWORKS -> CustomPromptKey.HAZARD
+    HazardType.CLOSURE -> CustomPromptKey.HAZARD
+    HazardType.WEATHER -> CustomPromptKey.HAZARD
+    HazardType.OBSTACLE -> CustomPromptKey.HAZARD
   }
 
+  private const val MIN_BEARING_SPEED_MPS = 2.0f
   private const val BOX_DEG = 0.02 // ~2.2 km square around the fix: enough for the 1 km jam threshold.
   private const val VOICE_PROMPTS_DIR = "voice-prompts"
 }

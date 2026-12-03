@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scar Hazard Maps launcher foreground: radar scope + nav arrow (512 design space, scaled into the 108dp adaptive canvas safe zone). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+  <group android:scaleX="0.17" android:scaleY="0.17" android:translateX="10.48" android:translateY="10.48">
+    <path android:fillColor="#FF0C2219" android:pathData="M78,256 a178,178 0 1,0 356,0 a178,178 0 1,0 -356,0"/>
+    <path android:fillColor="#FF3DDC97" android:fillAlpha="0.35" android:pathData="M256,256 L256,78 A178,178 0 0,1 410.2,167 Z"/>
+    <path android:strokeColor="#FF3DDC97" android:strokeWidth="6" android:strokeLineCap="round" android:pathData="M256,256 L256,78"/>
+    <path android:strokeColor="#FF3DDC97" android:strokeWidth="14" android:pathData="M78,256 a178,178 0 1,0 356,0 a178,178 0 1,0 -356,0"/>
+    <path android:strokeColor="#FF3DDC97" android:strokeAlpha="0.45" android:strokeWidth="4" android:pathData="M138,256 a118,118 0 1,0 236,0 a118,118 0 1,0 -236,0"/>
+    <path android:strokeColor="#FF3DDC97" android:strokeAlpha="0.45" android:strokeWidth="4" android:pathData="M198,256 a58,58 0 1,0 116,0 a58,58 0 1,0 -116,0"/>
+    <path android:strokeColor="#FF3DDC97" android:strokeAlpha="0.3" android:strokeWidth="3" android:pathData="M78,256 H434 M256,78 V434"/>
+    <path android:fillColor="#FFFF4D3D" android:pathData="M308,150 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0"/>
+    <path android:strokeColor="#FFFF4D3D" android:strokeAlpha="0.5" android:strokeWidth="5" android:pathData="M294,150 a28,28 0 1,0 56,0 a28,28 0 1,0 -56,0"/>
+    <path android:fillColor="#FFFFB31A" android:pathData="M161,330 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0"/>
+    <path android:fillColor="#FFF4F1EA" android:strokeColor="#FFF4F1EA" android:strokeWidth="8" android:strokeLineJoin="round" android:pathData="M256,214 L292,306 L256,288 L220,306 Z"/>
+  </group>
+</vector>

@@ -162,6 +162,9 @@ private:
 
   PenaltyData GetRoadPenaltyData(Segment const & segment) const;
 
+  /// Deviation in degrees [0, 180] from going straight when moving from |u| onto |v|.
+  double CalcTurnAngleDeg(Segment const & u, Segment const & v) const;
+
   /// \brief Calculates penalties for moving from |u| to |v|.
   /// \param |prevWeight| uses for fetching access:conditional. In fact it is time when user
   /// will be at |u|. This time is based on start time of route building and weight of calculated

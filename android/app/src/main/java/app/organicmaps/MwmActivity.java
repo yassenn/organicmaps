@@ -2787,6 +2787,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
       case HAZARD -> R.string.pref_hazards_hazard;
       case TRAFFIC_JAM -> R.string.pref_hazards_traffic_jam;
       case RED_LIGHT_CAMERA -> R.string.pref_hazards_red_light_camera;
+      case ROADWORKS -> R.string.pref_hazards_roadworks;
+      case CLOSURE -> R.string.pref_hazards_closure;
+      case WEATHER -> R.string.pref_hazards_weather;
+      case OBSTACLE -> R.string.pref_hazards_obstacle;
     };
   }
 
@@ -2802,6 +2806,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
       case HAZARD -> R.drawable.ic_scar_type_hazard;
       case TRAFFIC_JAM -> R.drawable.ic_scar_type_traffic_jam;
       case RED_LIGHT_CAMERA -> R.drawable.ic_scar_type_traffic_jam;
+      case ROADWORKS -> R.drawable.ic_scar_type_hazard;
+      case CLOSURE -> R.drawable.ic_scar_type_hazard;
+      case WEATHER -> R.drawable.ic_scar_type_hazard;
+      case OBSTACLE -> R.drawable.ic_scar_type_hazard;
     };
   }
 
@@ -2820,6 +2828,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
       case ACCIDENT -> R.color.scar_report_closure;
       case HAZARD -> R.color.scar_report_hazard;
       case TRAFFIC_JAM -> R.color.scar_report_jam;
+      case ROADWORKS -> R.color.scar_report_closure;
+      case CLOSURE -> R.color.scar_report_jam;
+      case WEATHER -> R.color.scar_report_hazard;
+      case OBSTACLE -> R.color.scar_report_hazard;
     };
   }
 
@@ -2834,6 +2846,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
       case ACCIDENT -> R.color.scar_report_chip_closure;
       case HAZARD -> R.color.scar_report_chip_hazard;
       case TRAFFIC_JAM -> R.color.scar_report_chip_jam;
+      case ROADWORKS -> R.color.scar_report_chip_closure;
+      case CLOSURE -> R.color.scar_report_chip_jam;
+      case WEATHER -> R.color.scar_report_chip_hazard;
+      case OBSTACLE -> R.color.scar_report_chip_hazard;
     };
   }
 

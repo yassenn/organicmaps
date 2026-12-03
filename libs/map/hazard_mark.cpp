@@ -21,6 +21,14 @@ char const * const kSymbolTrafficJam = "traffic_signals-m";
 // Stand-in for the red-light type until a dedicated scar-hazard-red_light glyph
 // ships with the next atlas pass; a traffic-signal glyph reads correctly at size.
 char const * const kSymbolRedLight = "traffic_signals-m";
+// Live DGT/SCT incident glyphs. As with the six above, these are stand-in atlas
+// names until the dedicated `scar-hazard-<type>.svg` assets land in the raster
+// atlas via `tools/unix/generate_symbols.sh`; distinct plate colours (below) keep
+// them visually separable on the map today.
+char const * const kSymbolRoadworks = "cycle_barrier-s";    // roadworks/hazard glyph
+char const * const kSymbolClosure = "traffic_signals-m";    // closure glyph
+char const * const kSymbolWeather = "warning-unpaved_road"; // weather-warning glyph
+char const * const kSymbolObstacle = "cycle_barrier-s";     // obstacle glyph
 
 // Reserved severity colour constants (SCA-47 Rev B §3.6). Defined in the styles'
 // `colors` block and packed into every style variant, both light and dark.
@@ -39,6 +47,11 @@ df::ColorConstant constexpr kScarCamera = "ScarHazardCamera";
 // Red-light cameras: dedicated token (same SCA-47 palette family), distinct from
 // the fixed-camera Caution token so the two read apart at marker size.
 df::ColorConstant constexpr kScarRedLight = "ScarHazardRedLight";
+
+// Green "other side" camera tile: same footprint as the red speedcam-alert-l tile (24 dp).
+char const * const kSymbolCameraGlyph = "scar-hazard-fixed_camera";  // white camera, transparent
+float constexpr kCameraTileSize = 24.0f;
+float constexpr kCameraTileCorner = 4.0f;
 
 // SCA-54 §3 marker spec: 35 dp plate (17.5 dp radius, was 12 px), 1.5 dp outline.
 float constexpr kSeverityRingRadius = 17.5f;
@@ -93,17 +106,38 @@ void HazardMark::SetHeading(int heading)
   m_heading = heading;
 }
 
+void HazardMark::SetOtherSide(bool otherSide)
+{
+  SetDirty();
+  m_otherSide = otherSide;
+}
+
 drape_ptr<df::UserPointMark::SymbolNameZoomInfo> HazardMark::GetSymbolNames() const
 {
-  // Plates only below z11; the type glyph joins the plate from z11 up (§5).
   auto info = make_unique_dp<df::UserPointMark::SymbolNameZoomInfo>();
-  info->emplace(kGlyphMinZoom, SymbolName(m_hazardType));
+  // Cameras have no plate, so their red glyph must show from the layer's first zoom.
+  // Other types: plates only below z11; the type glyph joins the plate from z11 up (§5).
+  if (IsCamera(m_hazardType))
+    // Red camera tile; "other side" cameras: the white camera glyph on a green tile (below).
+    info->emplace(kMinZoom, m_otherSide ? kSymbolCameraGlyph : SymbolName(m_hazardType));
+  else
+    info->emplace(kGlyphMinZoom, SymbolName(m_hazardType));
   return info;
+}
+
+// static
+bool HazardMark::IsCamera(Type type)
+{
+  return type == Type::FixedCamera || type == Type::MobileCamera || type == Type::RedLightCamera;
 }
 
 // static
 char const * HazardMark::SymbolName(Type type)
 {
+  // Every camera type uses the red camera glyph (speedcam-alert-l, #F51E30).
+  if (IsCamera(type))
+    return kSymbolFixedCamera;
+
   switch (type)
   {
   case Type::FixedCamera: return kSymbolFixedCamera;
@@ -113,6 +147,10 @@ char const * HazardMark::SymbolName(Type type)
   case Type::Hazard: return kSymbolHazard;
   case Type::TrafficJam: return kSymbolTrafficJam;
   case Type::RedLightCamera: return kSymbolRedLight;
+  case Type::Roadworks: return kSymbolRoadworks;
+  case Type::Closure: return kSymbolClosure;
+  case Type::Weather: return kSymbolWeather;
+  case Type::Obstacle: return kSymbolObstacle;
   case Type::Count: UNREACHABLE();
   }
   UNREACHABLE();
@@ -134,6 +172,10 @@ df::ColorConstant HazardMark::SeverityColor(Type type)
   case Type::RedLightCamera: return kScarRedLight;
   case Type::TrafficJam: return kScarInfo;
   case Type::Hazard: return kScarNeutral;
+  case Type::Roadworks: return kScarCaution;
+  case Type::Closure: return kScarCritical;
+  case Type::Weather: return kScarInfo;
+  case Type::Obstacle: return kScarWarning;
   case Type::Count: UNREACHABLE();
   }
   UNREACHABLE();
@@ -141,6 +183,29 @@ df::ColorConstant HazardMark::SeverityColor(Type type)
 
 drape_ptr<df::UserPointMark::ColoredSymbolZoomInfo> HazardMark::GetColoredSymbols() const
 {
+  if (IsCamera(m_hazardType))
+  {
+    // Red cameras: the red glyph alone (no plate — it read as a yellow circle).
+    if (!m_otherSide)
+      return nullptr;
+    // "Other side" cameras: a green rounded tile, the same shape as the red camera tile, with
+    // the white camera glyph on top. Never displaced, like the glyph itself.
+    auto const vs = static_cast<float>(df::VisualParams::Instance().GetVisualScale());
+    df::ColoredSymbolViewParams params;
+    params.m_anchor = dp::Center;
+    params.m_shape = df::ColoredSymbolViewParams::Shape::RoundedRectangle;
+    params.m_sizeInPixels = m2::PointF(kCameraTileSize, kCameraTileSize) * vs;
+    params.m_radiusInPixels = kCameraTileCorner * vs;
+    params.m_color = df::GetColorConstant(kScarCamera);
+    params.m_outlineColor = dp::Color::White();
+    params.m_outlineWidth = kSeverityRingOutlineWidth * vs;
+    params.m_depthTestEnabled = false;
+    auto info = make_unique_dp<df::UserPointMark::ColoredSymbolZoomInfo>();
+    info->m_needOverlay = false;
+    info->m_zoomInfo[kWorldZoomLevel] = params;
+    return info;
+  }
+
   auto const color = df::GetColorConstant(SeverityColor(m_hazardType));
 
   struct ZoomScale

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scar Hazard Maps legend glyph-on-plate (SCA-54 Rev 10 §6). Glyph from
+     Material Symbols (warning, Apache-2.0); plate colour = scar_severity_caution.
+     Live DGT/SCT roadworks incident type. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:fillColor="@color/scar_severity_caution"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeWidth="0.75"
+      android:pathData="M12,12 m-11.4,0 a11.4,11.4 0 1,0 22.8,0 a11.4,11.4 0 1,0 -22.8,0" />
+  <group
+      android:pivotX="12"
+      android:pivotY="12"
+      android:scaleX="0.6"
+      android:scaleY="0.6">
+    <path
+        android:fillColor="@color/scar_hazard_glyph"
+        android:pathData="M1 21L12 2l11 19zm11.713-3.287Q13 17.425 13 17t-.288-.712T12 16t-.712.288T11 17t.288.713T12 18t.713-.288M11 15h2v-5h-2z" />
+  </group>
+</vector>

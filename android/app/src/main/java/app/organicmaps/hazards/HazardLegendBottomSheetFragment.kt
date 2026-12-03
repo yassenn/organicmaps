@@ -92,6 +92,10 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             HazardType.HAZARD -> R.drawable.scar_hazard_hazard
             HazardType.TRAFFIC_JAM -> R.drawable.scar_hazard_traffic_jam
             HazardType.RED_LIGHT_CAMERA -> R.drawable.scar_hazard_traffic_jam
+            HazardType.ROADWORKS -> R.drawable.scar_hazard_roadworks
+            HazardType.CLOSURE -> R.drawable.scar_hazard_closure
+            HazardType.WEATHER -> R.drawable.scar_hazard_weather
+            HazardType.OBSTACLE -> R.drawable.scar_hazard_obstacle
         }
 
         @StringRes
@@ -103,6 +107,10 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             HazardType.HAZARD -> R.string.pref_hazards_hazard
             HazardType.TRAFFIC_JAM -> R.string.pref_hazards_traffic_jam
             HazardType.RED_LIGHT_CAMERA -> R.string.pref_hazards_red_light_camera
+            HazardType.ROADWORKS -> R.string.pref_hazards_roadworks
+            HazardType.CLOSURE -> R.string.pref_hazards_closure
+            HazardType.WEATHER -> R.string.pref_hazards_weather
+            HazardType.OBSTACLE -> R.string.pref_hazards_obstacle
         }
 
         @StringRes
@@ -114,6 +122,10 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             HazardType.HAZARD -> R.string.hazard_legend_meaning_hazard
             HazardType.TRAFFIC_JAM -> R.string.hazard_legend_meaning_traffic_jam
             HazardType.RED_LIGHT_CAMERA -> R.string.hazard_legend_meaning_red_light_camera
+            HazardType.ROADWORKS -> R.string.hazard_legend_meaning_roadworks
+            HazardType.CLOSURE -> R.string.hazard_legend_meaning_closure
+            HazardType.WEATHER -> R.string.hazard_legend_meaning_weather
+            HazardType.OBSTACLE -> R.string.hazard_legend_meaning_obstacle
         }
 
         @StringRes
@@ -125,6 +137,10 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             HazardType.HAZARD -> R.string.hazard_legend_says_hazard
             HazardType.TRAFFIC_JAM -> R.string.hazard_legend_says_traffic_jam
             HazardType.RED_LIGHT_CAMERA -> R.string.hazard_legend_says_red_light_camera
+            HazardType.ROADWORKS -> R.string.hazard_legend_says_roadworks
+            HazardType.CLOSURE -> R.string.hazard_legend_says_closure
+            HazardType.WEATHER -> R.string.hazard_legend_says_weather
+            HazardType.OBSTACLE -> R.string.hazard_legend_says_obstacle
         }
     }
 }

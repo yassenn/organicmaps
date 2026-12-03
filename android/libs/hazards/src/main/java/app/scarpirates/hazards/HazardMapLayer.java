@@ -25,13 +25,18 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
   @Nullable
   private static volatile HazardMapLayer sActive;
 
+  private final Context mAppContext;
   private final Handler mMainHandler = new Handler(Looper.getMainLooper());
   private final HazardLayerController mController;
+  private final HazardSettings mSettings;
   private boolean mStarted;
 
   public HazardMapLayer(Context context) {
     final Context appContext = context.getApplicationContext();
-    mController = new HazardLayerController(new HazardStore(appContext), new HazardSettings(appContext), null);
+    mAppContext = appContext;
+    mSettings = new HazardSettings(appContext);
+    mController = new HazardLayerController(new HazardStore(appContext), mSettings,
+                                            new HazardDirectionStore(appContext), null);
   }
 
   /** Registers the viewport listener and paints the startup (Spain) bbox. Idempotent. */
@@ -41,11 +46,33 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
     mStarted = true;
     sActive = this;
     Framework.nativeSetViewportChangedListener(this);
-    // Pins on first launch before the user pans: the bundled snapshot is
-    // Spain-wide, so render the whole region once the engine is ready.
-    final double[] spain = HazardRegions.INSTANCE.getSPAIN();
-    mController.renderViewport(spain[0], spain[1], spain[2], spain[3]);
+    // Live DGT/SCT incidents: pull now (throttled) and every LIVE_POLL_MS while showing.
+    mMainHandler.removeCallbacks(mLivePoll);
+    mMainHandler.post(mLivePoll);
+    // In the minimized (route-only) mode the launch view must stay clean: nothing is
+    // drawn until a route exists. Otherwise pin the whole Spain region once the engine
+    // is ready (the bundled snapshot is Spain-wide) so radars show before the user pans.
+    if (mSettings.isRouteOnlyDisplay())
+      mController.clearMarks();
+    else
+    {
+      final double[] spain = HazardRegions.INSTANCE.getSPAIN();
+      mController.renderViewport(spain[0], spain[1], spain[2], spain[3]);
+    }
   }
+
+  /** Foreground cadence for pulling DGT/SCT live incidents while the map is showing. */
+  private static final long LIVE_POLL_MS = 120_000L;
+
+  private final Runnable mLivePoll = new Runnable() {
+    @Override
+    public void run() {
+      if (!mStarted)
+        return;
+      new Thread(() -> DgtLiveSync.pollIfDue(mAppContext), "scar-dgt-live").start();
+      mMainHandler.postDelayed(this, LIVE_POLL_MS);
+    }
+  };
 
   /** Unregisters the viewport listener; safe to call when never started. */
   public void stop() {
@@ -55,6 +82,7 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
     if (sActive == this)
       sActive = null;
     mMainHandler.removeCallbacks(mDebouncedRefresh);
+    mMainHandler.removeCallbacks(mLivePoll);
     Framework.nativeSetViewportChangedListener(null);
   }
 
@@ -83,8 +111,78 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
     // not just those currently on screen, so upcoming radars/cameras are already in the
     // mark layer and appear as you drive. The corridor filter keeps only on-route ones.
     final double[] route = Framework.nativeGetRoutePolyline();
-    final double[] query = routeBounds(route, bbox);
-    mController.renderViewport(query[0], query[1], query[2], query[3], route);
+    mLastRenderMs = android.os.SystemClock.elapsedRealtime();
+    mLastRouteLen = (route != null) ? route.length : 0;
+    if (route != null && route.length >= 4)
+    {
+      final double[] query = routeBounds(route, bbox);
+      mController.renderViewport(query[0], query[1], query[2], query[3], route);
+      return;
+    }
+    // Minimized (route-only) display mode with NO active route: hide every hazard icon.
+    // The proximity voice warning still runs (it lives in HazardAlertService, independent
+    // of what the mark layer draws), so cameras are still announced as you approach them.
+    if (mSettings.isRouteOnlyDisplay())
+    {
+      mController.clearMarks();
+      return;
+    }
+    // No route: everything in view PLUS every camera around the user's position, even when the
+    // map is panned away, so nearby radars and their bands are always on the map.
+    final double lat = sUserLat, lon = sUserLon;
+    if (Double.isNaN(lat))
+    {
+      mController.renderViewport(bbox[0], bbox[1], bbox[2], bbox[3], null);
+      return;
+    }
+    mLastRenderLat = lat;
+    mLastRenderLon = lon;
+    final double dLat = USER_RADIUS_M / 111_320.0;
+    final double dLon = USER_RADIUS_M / (111_320.0 * Math.cos(Math.toRadians(lat)));
+    mController.renderBoxes(new double[][] {bbox, {lat - dLat, lon - dLon, lat + dLat, lon + dLon}}, null);
+  }
+
+  /** Radius of the always-rendered area around the user when no route is active, metres. */
+  private static final double USER_RADIUS_M = 3000.0;
+  /** Re-render once the user has moved this far since the last render (no viewport change). */
+  private static final double MOVE_REFRESH_M = 250.0;
+  /** Re-render at least this often while location fixes arrive (catches route set/cleared). */
+  private static final long MAX_STALE_MS = 5000L;
+
+  private static volatile double sUserLat = Double.NaN;
+  private static volatile double sUserLon = Double.NaN;
+  private long mLastRenderMs;
+  private int mLastRouteLen;
+  private double mLastRenderLat = Double.NaN;
+  private double mLastRenderLon = Double.NaN;
+
+  /**
+   * Location fix from the alert pipeline (main thread). Keeps the user-area query current and
+   * re-renders when the user moved, the route appeared/changed/cleared, or the layer is stale —
+   * route building or driving does not always produce a viewport callback.
+   */
+  public static void onUserLocation(double lat, double lon) {
+    sUserLat = lat;
+    sUserLon = lon;
+    final HazardMapLayer layer = sActive;
+    if (layer != null)
+      layer.mMainHandler.post(() -> layer.maybeRefreshForLocation(lat, lon));
+  }
+
+  private void maybeRefreshForLocation(double lat, double lon) {
+    if (!mStarted)
+      return;
+    final long now = android.os.SystemClock.elapsedRealtime();
+    final double[] route = Framework.nativeGetRoutePolyline();
+    final int routeLen = (route != null) ? route.length : 0;
+    boolean moved = Double.isNaN(mLastRenderLat);
+    if (!moved) {
+      final double dy = (lat - mLastRenderLat) * 111_320.0;
+      final double dx = (lon - mLastRenderLon) * 111_320.0 * Math.cos(Math.toRadians(lat));
+      moved = Math.hypot(dx, dy) > MOVE_REFRESH_M;
+    }
+    if (routeLen != mLastRouteLen || now - mLastRenderMs > MAX_STALE_MS || (routeLen < 4 && moved))
+      refresh();
   }
 
   /**

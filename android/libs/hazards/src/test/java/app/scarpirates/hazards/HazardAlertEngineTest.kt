@@ -56,11 +56,17 @@ class HazardAlertEngineTest {
 
   @Test
   fun directionalHazardWrongWaySuppressed() {
-    // Camera heading 120 (ESE-facing); driver heading north, camera ahead.
-    // Inside the ahead half-plane, but the camera's own direction window is
-    // 120° off the travel bearing — outside its ±90° window -> suppressed.
-    val h = hazard("c1", HazardType.FIXED_CAMERA, 40.404, -3.7, heading = 120)
+    // Camera heading 180 (enforces southbound traffic); driver heading north, camera ahead.
+    // Clearly the opposite direction (> 135° off) -> suppressed.
+    val h = hazard("c1", HazardType.FIXED_CAMERA, 40.404, -3.7, heading = 180)
     assertNull(feed(h, fix(40.400, -3.7, heading = 0.0)))
+  }
+
+  @Test
+  fun directionalHazardOnCurveStillAlerts() {
+    // Camera heading 120, driver heading north: not clearly opposite -> must still warn.
+    val h = hazard("c1b", HazardType.FIXED_CAMERA, 40.404, -3.7, heading = 120)
+    assertNotNull(feed(h, fix(40.400, -3.7, heading = 0.0)))
   }
 
   @Test

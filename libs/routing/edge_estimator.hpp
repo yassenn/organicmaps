@@ -108,6 +108,14 @@ public:
                                    time_t arrivalTime = 0) const = 0;
   virtual double GetUTurnPenalty(Purpose purpose) const = 0;
   virtual double GetFerryLandingPenalty(Purpose purpose) const = 0;
+  /// Penalty for switching to another road at a junction, by |turnAngleDeg| in [0, 180]
+  /// (0 = straight on). Defaults to none.
+  virtual double GetTurnPenalty(Purpose /* purpose */, double /* turnAngleDeg */) const { return 0.0; }
+
+  /// Car turn cost in seconds: free up to 30 deg, 8 s at 90 deg, 15 s at 180 deg (piecewise linear).
+  /// Keeps the router from trading a straight road for a zig-zag through side streets to save a few
+  /// seconds of modelled time that the extra turns never actually give back.
+  static double CalcCarTurnPenaltySec(double turnAngleDeg);
 
   static std::shared_ptr<EdgeEstimator> Create(VehicleType vehicleType, double maxWeighSpeedKMpH,
                                                SpeedKMpH const & offroadSpeedKMpH,

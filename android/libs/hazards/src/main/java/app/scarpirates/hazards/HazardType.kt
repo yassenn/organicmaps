@@ -16,7 +16,22 @@ enum class HazardType(val isUserReport: Boolean) {
   TRAFFIC_JAM(true),
 
   /** Red-light camera (imported open data; municipal — no national ES source). */
-  RED_LIGHT_CAMERA(false);
+  RED_LIGHT_CAMERA(false),
+
+  // Live incidents imported from the DGT + SCT (Catalonia) DATEX II feeds by the
+  // hazard service (import_dgt_live). They are open data, never user reports, and
+  // carry `expiresAt` from the feed's validity window, so they prune like reports.
+  /** Roadworks / road maintenance. */
+  ROADWORKS(false),
+
+  /** Road, carriageway or lane closure. */
+  CLOSURE(false),
+
+  /** Adverse weather affecting the road. */
+  WEATHER(false),
+
+  /** Obstacle on the road (debris, stopped vehicle, infrastructure damage). */
+  OBSTACLE(false);
 
   companion object {
     /** Parses the wire value; unknown values (future server types) fall back to HAZARD. */

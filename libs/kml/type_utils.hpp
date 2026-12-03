@@ -59,6 +59,10 @@ MarkId constexpr kInvalidMarkId = std::numeric_limits<MarkId>::max();
 MarkId constexpr kDebugMarkId = kInvalidMarkId - 1;
 TrackId constexpr kInvalidTrackId = std::numeric_limits<TrackId>::max();
 TrackId constexpr kTempRelationTrackId = kInvalidTrackId - 1;
+// Scar Hazard Maps: transient red "enforced segment" overlay on the active route.
+TrackId constexpr kHazardSegmentsTrackId = kInvalidTrackId - 2;
+// Scar Hazard Maps: small direction arrows drawn at directional cameras.
+TrackId constexpr kHazardArrowsTrackId = kInvalidTrackId - 3;
 // The only values Organic Maps ever writes into the vestigial "Collections" slots,
 // see CategoryData::m_unusedCompilationId.
 uint64_t constexpr kUnusedCompilationId = std::numeric_limits<uint64_t>::max();

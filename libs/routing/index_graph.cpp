@@ -4,10 +4,15 @@
 #include "routing/routing_options.hpp"
 #include "routing/world_graph.hpp"
 
+#include "geometry/mercator.hpp"
+#include "geometry/point2d.hpp"
+
 #include "base/assert.hpp"
 #include "base/checked_cast.hpp"
+#include "base/math.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <iterator>
 #include <limits>
@@ -25,6 +30,19 @@ bool IsUTurn(Segment const & u, Segment const & v)
 bool IsBoarding(bool prevIsFerry, bool nextIsFerry)
 {
   return !prevIsFerry && nextIsFerry;
+}
+
+double IndexGraph::CalcTurnAngleDeg(Segment const & u, Segment const & v) const
+{
+  // |u| ends where |v| starts. Mercator keeps local angles undistorted.
+  m2::PointD const in =
+      mercator::FromLatLon(GetPoint(u, true /* front */)) - mercator::FromLatLon(GetPoint(u, false /* front */));
+  m2::PointD const out =
+      mercator::FromLatLon(GetPoint(v, true /* front */)) - mercator::FromLatLon(GetPoint(v, false /* front */));
+  double const lengths = in.Length() * out.Length();
+  if (lengths <= 0.0)
+    return 0.0;
+  return math::RadToDeg(std::acos(std::clamp(m2::DotProduct(in, out) / lengths, -1.0, 1.0)));
 }
 
 IndexGraph::IndexGraph(std::shared_ptr<Geometry> geometry, std::shared_ptr<EdgeEstimator> estimator,
@@ -465,6 +483,8 @@ RouteWeight IndexGraph::GetPenalties(EdgeEstimator::Purpose purpose, Segment con
   double weightPenalty = 0.0;
   if (IsUTurn(u, v))
     weightPenalty += m_estimator->GetUTurnPenalty(purpose);
+  else if (u.GetFeatureId() != v.GetFeatureId())
+    weightPenalty += m_estimator->GetTurnPenalty(purpose, CalcTurnAngleDeg(u, v));
 
   if (IsBoarding(fromPenaltyData.m_isFerry, toPenaltyData.m_isFerry))
     weightPenalty += m_estimator->GetFerryLandingPenalty(purpose);

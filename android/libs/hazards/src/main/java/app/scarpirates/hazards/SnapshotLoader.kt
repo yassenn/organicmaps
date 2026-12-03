@@ -95,4 +95,36 @@ object SnapshotLoader {
   } catch (_: Exception) {
     null
   }
+
+  /**
+   * Upgrade path for an already-seeded store: copies the `line` of every snapshot row that has
+   * one onto the stored row with the same id when that row has none (older snapshots shipped
+   * tramo sections without their entry -> exit line, so they could never be painted red).
+   * Everything else on the stored row (votes, heading, newer position) is kept. Returns the
+   * number of rows updated, or -1 when the file cannot be read.
+   */
+  fun backfillLines(stream: InputStream, lookup: (String) -> Hazard?, store: HazardStoreWriter): Int {
+    val gson = HazardGson.create()
+    val updated = ArrayList<Hazard>()
+    try {
+      BufferedReader(InputStreamReader(GZIPInputStream(stream), Charsets.UTF_8)).use { reader ->
+        reader.readLine() ?: return -1 // header
+        while (true) {
+          val line = reader.readLine() ?: break
+          if (!line.contains("\"line\"")) continue
+          val row = try { gson.fromJson(line, Hazard::class.java) } catch (_: Exception) { null } ?: continue
+          val rowLine = row.line?.takeIf { it.size >= 2 } ?: continue
+          val stored = lookup(row.id)
+          when {
+            stored == null -> updated.add(row)
+            stored.line == null -> updated.add(stored.copy(line = rowLine))
+          }
+        }
+      }
+    } catch (e: IOException) {
+      return -1
+    }
+    if (updated.isNotEmpty()) store.upsert(updated)
+    return updated.size
+  }
 }

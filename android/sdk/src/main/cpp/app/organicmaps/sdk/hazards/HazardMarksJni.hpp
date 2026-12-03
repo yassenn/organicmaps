@@ -14,12 +14,14 @@ jint GetHazardTypeOrdinal(JNIEnv * env, jstring typeName);
 
 /// Replaces the whole HAZARD mark layer with the given hazards.
 /// `hazardIds`/`latlons`/`typeOrdinals`/`headings` are parallel arrays of equal
-/// length (`headings` may be null or shorter when no mark has a direction).
+/// length (`headings` may be null or shorter when no mark has a direction). `otherSide`
+/// (optional, same length) flags cameras the driver marked as watching the other side.
 void SetHazardMarks(JNIEnv * env, jobjectArray hazardIds, jdoubleArray latlons,
-                    jintArray typeOrdinals, jintArray headings);
+                    jintArray typeOrdinals, jintArray headings, jintArray otherSide);
 
-/// Replaces the red enforced-segment overlay on the active route. `latlons` is the flat
-/// (lat, lon) coordinates of every polyline point concatenated; `linePointCounts[m]` is the
-/// number of points in polyline m. Empty arrays clear the overlay.
-void SetHazardSegments(JNIEnv * env, jdoubleArray latlons, jintArray linePointCounts);
+/// Replaces the hazard overlay. Bands: `latlons` is the flat (lat, lon) coordinates of every
+/// polyline point concatenated and `linePointCounts[m]` the point count of polyline m. Arrows use
+/// the same layout. Empty arrays clear that part.
+void SetHazardSegments(JNIEnv * env, jdoubleArray latlons, jintArray linePointCounts, jdoubleArray arrowLatlons,
+                       jintArray arrowPointCounts);
 }  // namespace hazard_marks_jni
