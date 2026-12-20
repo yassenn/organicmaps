@@ -127,13 +127,13 @@ class HazardRouteFilterTest {
   }
 
   @Test
-  fun perpendicularIsTheCutoff() {
+  fun headingCutoffIs135Degrees() {
     val seg = HazardRouteFilter.nearestSegment(41.0, 2.005, route)!!
-    // 90 deg off the route bearing sits exactly on the cutoff -> kept.
+    // Perpendicular is well inside the cutoff -> kept.
     val edge = hazard("e", 41.0, 2.005, heading = ((seg.bearingDeg + 90.0) % 360.0).toInt())
     assertFalse(HazardRouteFilter.filter(listOf(edge), route).isEmpty())
-    // Just past perpendicular -> dropped.
-    val past = hazard("p", 41.0, 2.005, heading = ((seg.bearingDeg + 100.0) % 360.0).toInt())
+    // Past the 135 deg cutoff -> dropped.
+    val past = hazard("p", 41.0, 2.005, heading = ((seg.bearingDeg + 145.0) % 360.0).toInt())
     assertTrue(HazardRouteFilter.filter(listOf(past), route).isEmpty())
   }
 

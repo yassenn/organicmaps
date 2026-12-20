@@ -31,11 +31,12 @@ object HazardRouteFilter {
   const val DEFAULT_CORRIDOR_METERS = 200.0
 
   /**
-   * Max angle between a camera's monitored heading and the route's travel bearing for the
-   * camera to count as "our side". An opposite-carriageway camera sits at ~180 deg and is
-   * dropped; ~90 deg (perpendicular, ambiguous) is the cutoff.
+   * Max angle between a camera's monitored heading and the travel bearing for the camera to
+   * count as "our side". An opposite-carriageway camera sits at ~180 deg and is dropped. Shared
+   * with [HazardAlertEngine], so the map never hides a camera the driver is warned about:
+   * headings are approximate and curves/roundabouts swing the bearing well past 90 deg.
    */
-  const val DEFAULT_MAX_HEADING_OFFSET_DEG = 90.0
+  const val DEFAULT_MAX_HEADING_OFFSET_DEG = 135.0
 
   /** Corridor for camera-type hazards: radars on parallel roads / slip roads stay hidden. */
   const val CAMERA_CORRIDOR_METERS = 60.0

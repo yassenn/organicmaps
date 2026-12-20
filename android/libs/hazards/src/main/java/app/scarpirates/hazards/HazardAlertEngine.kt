@@ -153,11 +153,11 @@ class HazardAlertEngine(
     if (halfPlane > 90.0) return true
     val h = hazard.heading ?: return false
     // Directional hazard: suppress only when the driver travels clearly AGAINST the direction
-    // the camera enforces (> [WRONG_WAY_DEG] off). The old ±90° window dropped real warnings on
+    // the camera enforces (> [HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG] off). The old ±90° window dropped real warnings on
     // curves, roundabouts and rows whose heading is only approximate.
     val hDelta = abs(normalize(h.toDouble()) - bearing)
     val hHalfPlane = minOf(hDelta, 360.0 - hDelta)
-    return hHalfPlane > WRONG_WAY_DEG
+    return hHalfPlane > HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG
   }
 
   private fun normalize(deg: Double): Double = ((deg % 360.0) + 360.0) % 360.0
@@ -185,6 +185,5 @@ class HazardAlertEngine(
   private companion object {
     const val EARTH_RADIUS_M = 6371000.0
     const val MIN_BEARING_DISTANCE_M = 5.0
-    const val WRONG_WAY_DEG = 135.0
   }
 }

@@ -116,4 +116,17 @@ class BugAudit20261217Test {
     }
     assertEquals(listOf(tf5bTo, tf5bFrom), lines(feed(a, twins.getValue("GUID_O")))["dgt-guid_o-mid"])
   }
+
+  @Test
+  fun bug4_routeFilterUsesTheAlertHeadingTolerance() {
+    // West -> east route (bearing ~090); cameras on it, monitoring 120 / 135 / 150 deg off.
+    val route = doubleArrayOf(41.0, 2.000, 41.0, 2.010, 41.0, 2.020)
+    val bearing = HazardRouteFilter.nearestSegment(41.0, 2.005, route)!!.bearingDeg
+    fun cam(id: String, off: Double) =
+      hazard(id, HazardType.FIXED_CAMERA, 41.0, 2.005, heading = Math.round((bearing + off) % 360.0).toInt())
+    val kept = HazardRouteFilter.filter(listOf(cam("a", 120.0), cam("b", 134.0), cam("c", 150.0)), route)
+    // The alert engine still warns up to 135 deg off, so the map must still show those cameras.
+    assertEquals(listOf("a", "b"), kept.map { it.id })
+    assertEquals(135.0, HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG, 0.0)
+  }
 }
