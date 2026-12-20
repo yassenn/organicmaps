@@ -61,4 +61,31 @@ UNIT_TEST(RouteHighlights_RedWinsOverYellow)
     TEST_EQUAL(colors[5], yellow, ());
   }
 }
+UNIT_TEST(RouteHighlights_RouteJoinsSectionPartway)
+{
+  // The section starts ~222 m before the route does: paint from the route start to the exit.
+  RouteHighlight const tramo{{40.998, 2.0}, {41.004, 2.0}, RouteHighlight::Kind::SectionCamera};
+  auto const colors = ComputeSegmentColors(Road(), {tramo});
+  TEST_EQUAL(colors.size(), 10, ());
+  for (size_t i = 0; i < colors.size(); ++i)
+    TEST_EQUAL(colors[i].empty(), i >= 4, (i));
+}
+
+UNIT_TEST(RouteHighlights_RouteLeavesSectionPartway)
+{
+  // The section ends ~333 m after the route does: paint from the entry to the route end.
+  RouteHighlight const tramo{{41.006, 2.0}, {41.013, 2.0}, RouteHighlight::Kind::SectionCamera};
+  auto const colors = ComputeSegmentColors(Road(), {tramo});
+  TEST_EQUAL(colors.size(), 10, ());
+  for (size_t i = 0; i < colors.size(); ++i)
+    TEST_EQUAL(colors[i].empty(), i < 6, (i));
+}
+
+UNIT_TEST(RouteHighlights_PartialSectionAgainstRouteIgnored)
+{
+  // Same partial overlaps, but the sections run against the route: the other carriageway.
+  RouteHighlight const endsOnRoute{{41.013, 2.0}, {41.006, 2.0}, RouteHighlight::Kind::SectionCamera};
+  RouteHighlight const startsOnRoute{{41.004, 2.0}, {40.998, 2.0}, RouteHighlight::Kind::SectionCamera};
+  TEST(ComputeSegmentColors(Road(), {endsOnRoute, startsOnRoute}).empty(), ());
+}
 }  // namespace route_highlights_tests
