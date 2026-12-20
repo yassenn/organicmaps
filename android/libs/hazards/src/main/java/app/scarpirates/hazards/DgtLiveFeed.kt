@@ -68,7 +68,7 @@ object DgtLiveFeed {
       val causeType = childText(cause, "causeType")
       val detail = cause?.let { first(it, "detailedCauseType") }
       val detailValue = detail?.let { firstElementChild(it) }?.let { text(it) }
-      val type = HazardType.fromWire(classify(xsi, causeType, detailValue))
+      val type = HazardType.fromWire(classify(xsi, causeType, detailValue, firstText(rec, "roadOrCarriagewayOrLaneManagementType")))
 
       val vts = first(rec, "validityTimeSpecification")
       val start = toUtc(if (vts != null) childText(vts, "overallStartTime") else firstText(rec, "overallStartTime"))
@@ -92,9 +92,16 @@ object DgtLiveFeed {
     return out
   }
 
+  /** roadOrCarriagewayOrLaneManagementType values that close the road (lane closures only narrow it). */
+  private val CLOSED_MANAGEMENT = setOf("roadclosed", "carriagewayclosures")
+
   /** Same mapping as import_dgt_live._classify (wire names). */
   @JvmStatic
-  fun classify(recordType: String?, causeType: String?, detailValue: String?): String {
+  @JvmOverloads
+  fun classify(recordType: String?, causeType: String?, detailValue: String?, managementType: String? = null): String {
+    // DGT gives closures the cause of the closure (e.g. roadMaintenance): the management type
+    // says whether the road is actually closed, so it is read first.
+    if ((managementType ?: "").lowercase() in CLOSED_MANAGEMENT) return "closure"
     val ct = (causeType ?: "").lowercase()
     val rt = (recordType ?: "").lowercase()
     val dv = (detailValue ?: "").lowercase()

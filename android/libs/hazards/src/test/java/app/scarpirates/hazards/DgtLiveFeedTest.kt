@@ -16,7 +16,7 @@ class DgtLiveFeedTest {
   fun parsesDgtV3SampleLikeTheBackend() {
     val rows = DgtLiveFeed.parse(sample("dgt_situation_sample.xml"), DgtLiveFeed.SOURCE_DGT, now)
     assertEquals(19, rows.size)
-    assertEquals(setOf(HazardType.OBSTACLE, HazardType.ROADWORKS), rows.map { it.type }.toSet())
+    assertEquals(setOf(HazardType.CLOSURE, HazardType.ROADWORKS), rows.map { it.type }.toSet())
     assertEquals(4, rows.count { it.heading != null })
     val first = rows.first { it.id == "dgt-live-18811074" }
     assertEquals(HazardType.ROADWORKS, first.type)

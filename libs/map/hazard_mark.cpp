@@ -26,7 +26,7 @@ char const * const kSymbolRedLight = "traffic_signals-m";
 // atlas via `tools/unix/generate_symbols.sh`; distinct plate colours (below) keep
 // them visually separable on the map today.
 char const * const kSymbolRoadworks = "cycle_barrier-s";    // roadworks/hazard glyph
-char const * const kSymbolClosure = "traffic_signals-m";    // closure glyph
+char const * const kSymbolClosure = "lift_gate-m";          // closure: barrier arm, unlike jams/red-light
 char const * const kSymbolWeather = "warning-unpaved_road"; // weather-warning glyph
 char const * const kSymbolObstacle = "cycle_barrier-s";     // obstacle glyph
 

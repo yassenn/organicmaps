@@ -1,6 +1,7 @@
 package app.scarpirates.hazards
 
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,5 +51,18 @@ class BugAudit20261217Test {
       intArrayOf(HazardRouteHighlights.KIND_MODERATE_JAM, HazardRouteHighlights.KIND_SECTION_CAMERA),
       r.kinds,
     )
+  }
+
+  @Test
+  fun bug2_roadClosedManagementTypeWinsOverCause() {
+    val xml = javaClass.classLoader!!.getResourceAsStream("dgt/dgt_situation_sample.xml")!!.readBytes()
+    val rows = DgtLiveFeed.parse(xml, DgtLiveFeed.SOURCE_DGT, "2026-11-17T10:00:00Z").associateBy { it.id }
+    // cause roadMaintenance / infrastructureDamageObstruction, management type roadClosed.
+    assertEquals(HazardType.CLOSURE, rows["dgt-live-5684393"]!!.type)
+    assertEquals(HazardType.CLOSURE, rows["dgt-live-16676270"]!!.type)
+    // Lane closures only narrow the road.
+    assertEquals(HazardType.ROADWORKS, rows["dgt-live-21045344"]!!.type)
+    assertEquals("closure", DgtLiveFeed.classify(null, "roadMaintenance", null, "carriagewayClosures"))
+    assertEquals("roadworks", DgtLiveFeed.classify(null, "roadMaintenance", null, "laneClosures"))
   }
 }
