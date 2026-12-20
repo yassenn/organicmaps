@@ -23,6 +23,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
+import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -346,16 +347,18 @@ public class MapButtonsController extends Fragment
 
   private void onHazardAlert(@NonNull HazardAlert alert)
   {
-    if (mCapsuleText == null || mCapsuleDot == null)
-      return;
-    final HazardType type = alert.getHazard().getType();
-    mCapsuleText.setText(shortLabel(type) + " · " + distanceText(alert.getDistanceM()));
-    // R8 — keep the clickable capsule's accessibility label in sync with what it announces.
-    mHazardCapsule.setContentDescription(mCapsuleText.getText());
-    mCapsuleDot.setBackgroundTintList(
-        ColorStateList.valueOf(ContextCompat.getColor(requireContext(), dotColorRes(type))));
-    mCapsuleHandler.removeCallbacksAndMessages(null);
-    mCapsuleHandler.postDelayed(this::resetHazardCapsule, CAPSULE_ACTIVE_MS);
+    // The capsule is free-driving chrome only; the direction question is asked in both layouts.
+    if (mCapsuleText != null && mCapsuleDot != null)
+    {
+      final HazardType type = alert.getHazard().getType();
+      mCapsuleText.setText(shortLabel(type) + " · " + distanceText(alert.getDistanceM()));
+      // R8 — keep the clickable capsule's accessibility label in sync with what it announces.
+      mHazardCapsule.setContentDescription(mCapsuleText.getText());
+      mCapsuleDot.setBackgroundTintList(
+          ColorStateList.valueOf(ContextCompat.getColor(requireContext(), dotColorRes(type))));
+      mCapsuleHandler.removeCallbacksAndMessages(null);
+      mCapsuleHandler.postDelayed(this::resetHazardCapsule, CAPSULE_ACTIVE_MS);
+    }
     // A camera with an unknown direction gets the direction question; otherwise the alerter.
     if (!maybeAskDirection(alert))
       showHazardAlerter(alert);
@@ -456,16 +459,33 @@ public class MapButtonsController extends Fragment
   {
     if (mDirectionCard != null)
       return mDirectionCard;
-    // Like the alerter, this belongs to the free-driving (regular) chrome only.
-    if (!(mFrame instanceof RelativeLayout))
+    // Free driving (RelativeLayout) and navigation (ConstraintLayout): bottom centre, above the
+    // navigation menu in the latter.
+    final ViewGroup.MarginLayoutParams lp;
+    if (mFrame instanceof RelativeLayout)
+    {
+      final RelativeLayout.LayoutParams rlp =
+          new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+      rlp.addRule(RelativeLayout.CENTER_HORIZONTAL);
+      rlp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+      rlp.bottomMargin = (int) (96 * getResources().getDisplayMetrics().density);
+      lp = rlp;
+    }
+    else if (mFrame instanceof ConstraintLayout)
+    {
+      final ConstraintLayout.LayoutParams clp =
+          new ConstraintLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+      clp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
+      clp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;
+      clp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
+      clp.bottomMargin = getResources().getDimensionPixelSize(R.dimen.nav_menu_height)
+                         + (int) (16 * getResources().getDisplayMetrics().density);
+      lp = clp;
+    }
+    else
       return null;
     final View card = LayoutInflater.from(requireContext())
                        .inflate(R.layout.scar_hazard_direction_card, (ViewGroup) mFrame, false);
-    final RelativeLayout.LayoutParams lp =
-        new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-    lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
-    lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
-    lp.bottomMargin = (int) (96 * getResources().getDisplayMetrics().density);
     bindDirection(card, R.id.scar_direction_ours, UserDirection.OURS);
     bindDirection(card, R.id.scar_direction_opposite, UserDirection.OPPOSITE);
     bindDirection(card, R.id.scar_direction_unsure, UserDirection.UNSURE);
@@ -901,6 +921,7 @@ public class MapButtonsController extends Fragment
     HazardAlertService.removeListener(mHazardAlertListener);
     mCapsuleHandler.removeCallbacksAndMessages(null);
     hideHazardAlerter();
+    hideDirectionCard();
     if (mBlinkingAnimator != null)
     {
       mBlinkingAnimator.cancel();
