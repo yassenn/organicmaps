@@ -65,4 +65,55 @@ class BugAudit20261217Test {
     assertEquals("closure", DgtLiveFeed.classify(null, "roadMaintenance", null, "carriagewayClosures"))
     assertEquals("roadworks", DgtLiveFeed.classify(null, "roadMaintenance", null, "laneClosures"))
   }
+
+  private fun section(guid: String, road: String, from: List<Double>, to: List<Double>) = """
+    <_0:predefinedLocation id="$guid"><_0:predefinedLocation xsi:type="_0:Linear"><_0:tpeglinearLocation>
+      <_0:to><_0:pointCoordinates><_0:latitude>${to[0]}</_0:latitude><_0:longitude>${to[1]}</_0:longitude></_0:pointCoordinates></_0:to>
+      <_0:from><_0:pointCoordinates><_0:latitude>${from[0]}</_0:latitude><_0:longitude>${from[1]}</_0:longitude></_0:pointCoordinates></_0:from>
+    </_0:tpeglinearLocation><_0:referencePoint><_0:roadName><_0:value lang="es">$road</_0:value></_0:roadName></_0:referencePoint>
+    </_0:predefinedLocation></_0:predefinedLocation>"""
+
+  private fun feed(vararg sections: String) = (
+    """<?xml version="1.0" encoding="UTF-8"?><d2LogicalModel xmlns="http://datex2.eu/schema/1_0/1_0" """ +
+      """xmlns:_0="http://datex2.eu/schema/1_0/1_0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">""" +
+      """<payloadPublication xsi:type="_0:PredefinedLocationsPublication"><_0:predefinedLocationSet id="S1">""" +
+      sections.joinToString("") + "</_0:predefinedLocationSet></payloadPublication></d2LogicalModel>" +
+      "<!-- pointCoordinates referencePoint -->"
+    ).toByteArray()
+
+  private fun lines(xml: ByteArray) =
+    DgtCameraFeed.parse(xml, "2026-12-17T00:00:00Z").associate { it.id to it.line }
+
+  // The two TF-5 sections exactly as DGT lists them: both north-east -> south-west, ~50 m apart.
+  private val tf5aFrom = listOf(28.47246, -16.42673)
+  private val tf5aTo = listOf(28.46436, -16.4397)
+  private val tf5bFrom = listOf(28.47274, -16.42682)
+  private val tf5bTo = listOf(28.46483, -16.43921)
+
+  @Test
+  fun bug3_tf5TwinOnTheLeftOfTravelIsReversed() {
+    val a = section("GUID_CVM_165315", "TF-5", tf5aFrom, tf5aTo)
+    val b = section("GUID_CVM_165308", "TF-5", tf5bFrom, tf5bTo)
+    for (xml in listOf(feed(a, b), feed(b, a))) {
+      val l = lines(xml)
+      // Right-hand traffic: B (north-west) is the south-west-bound carriageway, A is on its left.
+      assertEquals(listOf(tf5bFrom, tf5bTo), l["dgt-guid_cvm_165308-mid"])
+      assertEquals(listOf(tf5aTo, tf5aFrom), l["dgt-guid_cvm_165315-mid"])
+    }
+  }
+
+  @Test
+  fun bug3_oppositeFarOrOtherRoadSectionsUntouched() {
+    val a = section("GUID_A", "TF-5", tf5aFrom, tf5aTo)
+    val twins = mapOf(
+      "GUID_O" to section("GUID_O", "TF-5", tf5bTo, tf5bFrom),
+      "GUID_R" to section("GUID_R", "TF-1", tf5bFrom, tf5bTo),
+      "GUID_F" to section("GUID_F", "TF-5", listOf(28.57274, -16.42682), listOf(28.56483, -16.43921)),
+    )
+    for ((guid, twin) in twins) {
+      val l = lines(feed(a, twin))
+      assertEquals(guid, listOf(tf5aFrom, tf5aTo), l["dgt-guid_a-mid"])
+    }
+    assertEquals(listOf(tf5bTo, tf5bFrom), lines(feed(a, twins.getValue("GUID_O")))["dgt-guid_o-mid"])
+  }
 }
