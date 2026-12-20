@@ -162,15 +162,12 @@ public final class HazardLayerController {
     Framework.nativeSetRouteHighlights(highlights.latlons, highlights.kinds);
 
     // Small arrow showing the direction each directional camera monitors: PARKED — see
-    // ARROWS_ENABLED. Kept for when the headings are trustworthy. (The old separate red band
-    // overlay is gone: replaced by the route highlights above.)
+    // ARROWS_ENABLED. Kept for when the headings are trustworthy.
     final HazardRouteSegments.Result arrows =
         ARROWS_ENABLED ? HazardRouteSegments.buildArrows(shown) : HazardRouteSegments.empty();
-    final HazardRouteSegments.Result noBands = HazardRouteSegments.empty();
     android.util.Log.i("ScarHazard", "marks=" + enabled + " routeHighlights=" + highlights.kinds.length
         + " arrows=" + (arrows.linePointCounts.length / 2) + " routePts=" + (route.length / 2));
-    Framework.nativeSetHazardSegments(noBands.latlons, noBands.linePointCounts, arrows.latlons,
-                                      arrows.linePointCounts);
+    Framework.nativeSetHazardArrows(arrows.latlons, arrows.linePointCounts);
 
     if (mListener != null)
       mListener.onHazardsRendered(enabled);

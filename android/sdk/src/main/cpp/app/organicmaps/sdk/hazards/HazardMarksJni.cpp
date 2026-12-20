@@ -29,11 +29,7 @@ jint HazardTypeToOrdinal(HazardMark::Type type)
   return static_cast<jint>(type);
 }
 
-// Enforced-segment red, packed RGBA (dp::Color layout: r<<24 | g<<16 | b<<8 | a).
-uint32_t constexpr kEnforcedSegmentRGBA = 0xE53935FF;
-// Drawn at UserMarkLayer (after the route pass), slightly narrower than the route: paints it red.
-double constexpr kEnforcedSegmentWidthPx = 8.0;
-// Direction arrow: thin, darker red so it reads apart from the band it sits on.
+// Direction arrow: thin, dark red, packed RGBA (dp::Color layout: r<<24 | g<<16 | b<<8 | a).
 uint32_t constexpr kArrowRGBA = 0xB71C1CFF;
 double constexpr kArrowWidthPx = 3.0;
 }  // namespace
@@ -153,11 +149,9 @@ kml::TrackData MakeOverlayTrack(JNIEnv * env, jdoubleArray latlons, jintArray li
 }
 }  // namespace
 
-void SetHazardSegments(JNIEnv * env, jdoubleArray latlons, jintArray linePointCounts, jdoubleArray arrowLatlons,
-                       jintArray arrowPointCounts)
+void SetHazardArrows(JNIEnv * env, jdoubleArray latlons, jintArray linePointCounts)
 {
-  frm()->GetBookmarkManager().SetHazardOverlayTracks(
-      MakeOverlayTrack(env, latlons, linePointCounts, kEnforcedSegmentRGBA, kEnforcedSegmentWidthPx),
-      MakeOverlayTrack(env, arrowLatlons, arrowPointCounts, kArrowRGBA, kArrowWidthPx));
+  frm()->GetBookmarkManager().SetHazardArrowsTrack(
+      MakeOverlayTrack(env, latlons, linePointCounts, kArrowRGBA, kArrowWidthPx));
 }
 }  // namespace hazard_marks_jni

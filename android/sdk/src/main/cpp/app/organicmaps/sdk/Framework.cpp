@@ -1588,12 +1588,10 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetHazardMarks(JNIEnv * 
   hazard_marks_jni::SetHazardMarks(env, hazardIds, latlons, typeOrdinals, headings, otherSide);
 }
 
-JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetHazardSegments(JNIEnv * env, jclass, jdoubleArray latlons,
-                                                                          jintArray linePointCounts,
-                                                                          jdoubleArray arrowLatlons,
-                                                                          jintArray arrowPointCounts)
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetHazardArrows(JNIEnv * env, jclass, jdoubleArray latlons,
+                                                                        jintArray linePointCounts)
 {
-  hazard_marks_jni::SetHazardSegments(env, latlons, linePointCounts, arrowLatlons, arrowPointCounts);
+  hazard_marks_jni::SetHazardArrows(env, latlons, linePointCounts);
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetRouteHighlights(JNIEnv * env, jclass, jdoubleArray latlons,

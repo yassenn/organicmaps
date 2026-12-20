@@ -317,11 +317,10 @@ public class Framework
                                                  @NonNull int[] typeOrdinals, @NonNull int[] headings,
                                                  @NonNull int[] otherSide);
 
-  /// Red "enforced segment" overlay on the active route (WS4b). `latlons` is the flat
-  /// (lat, lon) coordinates of every polyline point concatenated; `linePointCounts[m]` is
-  /// the number of points in polyline m. Empty arrays clear the overlay. Call from main thread.
-  public static native void nativeSetHazardSegments(@NonNull double[] latlons, @NonNull int[] linePointCounts,
-                                                    @NonNull double[] arrowLatlons, @NonNull int[] arrowPointCounts);
+  /// Camera direction arrows. `latlons` is the flat (lat, lon) coordinates of every polyline
+  /// point concatenated; `linePointCounts[m]` is the number of points in polyline m. Empty
+  /// arrays clear them. Call from main thread.
+  public static native void nativeSetHazardArrows(@NonNull double[] latlons, @NonNull int[] linePointCounts);
 
   /// Stretches painted over the active car route (route line recoloured). `latlons` holds 4
   /// values per stretch: fromLat, fromLon, toLat, toLon in the direction of travel (from == to:

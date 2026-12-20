@@ -51,7 +51,7 @@ object HazardRouteFilter {
     @JvmField val lateralM: Double = 0.0,
   )
 
-  private fun isCamera(type: HazardType) =
+  internal fun isCamera(type: HazardType) =
     type == HazardType.FIXED_CAMERA || type == HazardType.MOBILE_CAMERA || type == HazardType.RED_LIGHT_CAMERA
 
   /**
