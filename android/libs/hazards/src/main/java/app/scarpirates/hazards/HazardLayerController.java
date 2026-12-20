@@ -165,8 +165,6 @@ public final class HazardLayerController {
     // ARROWS_ENABLED. Kept for when the headings are trustworthy.
     final HazardRouteSegments.Result arrows =
         ARROWS_ENABLED ? HazardRouteSegments.buildArrows(shown) : HazardRouteSegments.empty();
-    android.util.Log.i("ScarHazard", "marks=" + enabled + " routeHighlights=" + highlights.kinds.length
-        + " arrows=" + (arrows.linePointCounts.length / 2) + " routePts=" + (route.length / 2));
     Framework.nativeSetHazardArrows(arrows.latlons, arrows.linePointCounts);
 
     if (mListener != null)
