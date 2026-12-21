@@ -35,3 +35,9 @@
 
 # Firebase: keep no-arg constructors for component registrars (fixed in firebase-components:19.0.0, needed for 18.0.0)
 -keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+
+# Called only from JNI (Framework.nativeSetViewportChangedListener), so R8 sees no caller and
+# strips it from every implementation: the first map pan then crashes with NoSuchMethodError.
+-keepclassmembers class * implements app.organicmaps.sdk.Framework$ViewportChangedListener {
+  void onViewportChanged();
+}

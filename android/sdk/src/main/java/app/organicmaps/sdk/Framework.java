@@ -463,6 +463,8 @@ public class Framework
   /// Called on the GUI thread whenever the map viewport (pan/zoom) changes.
   public interface ViewportChangedListener
   {
+    // Called from JNI; implementations are kept by a rule in app/proguard-rules.pro.
+    @Keep
     void onViewportChanged();
   }
 
