@@ -917,4 +917,6 @@
     <string name="scar_report_roadworks">Obras</string>
     <!-- Toast after a report that is kept on the device only (never uploaded) -->
     <string name="scar_report_saved_local">Avisado · guardado en este teléfono</string>
+    <!-- Free-drive speedometer: accessibility label of the road's speed limit sign -->
+    <string name="scar_speed_limit">Límite de velocidad</string>
 </resources>

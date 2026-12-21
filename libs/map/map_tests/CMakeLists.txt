@@ -26,6 +26,7 @@ set(SRC
   search_viewport_tests.cpp
   transliteration_test.cpp
   relation_track_tests.cpp
+  road_speed_limit_tests.cpp
   route_highlights_tests.cpp
   routing_manager_tests.cpp
   track_tests.cpp

@@ -1158,6 +1158,12 @@ JNIEXPORT jint Java_app_organicmaps_sdk_Framework_nativeGetDrawScale(JNIEnv * en
   return static_cast<jint>(frm()->GetDrawScale());
 }
 
+JNIEXPORT jdouble Java_app_organicmaps_sdk_Framework_nativeGetRoadSpeedLimitMps(JNIEnv *, jclass, jdouble lat,
+                                                                                jdouble lon, jdouble bearing)
+{
+  return frm()->GetRoadSpeedLimitMps(ms::LatLon(lat, lon), bearing);
+}
+
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativePokeSearchInViewport(JNIEnv * env, jclass)
 {
   frm()->GetSearchAPI().PokeSearchInViewport();

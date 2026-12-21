@@ -87,6 +87,7 @@ import app.scarpirates.drive.RandomDrive;
 import app.scarpirates.drive.RoundTripPlan;
 import app.scarpirates.hazards.HazardMapLayer;
 import app.scarpirates.hazards.HazardReporter;
+import app.scarpirates.hazards.HazardSettings;
 import app.scarpirates.hazards.HazardStore;
 import app.scarpirates.hazards.HazardType;
 import app.scarpirates.nearby.NearbyMapLayer;
@@ -141,6 +142,7 @@ import app.organicmaps.util.Utils;
 import app.organicmaps.util.WindowInsetUtils.BaselinePaddingInsetsListener;
 import app.organicmaps.util.bottomsheet.MenuBottomSheetFragment;
 import app.organicmaps.util.bottomsheet.MenuBottomSheetItem;
+import app.organicmaps.widget.FreeDriveSpeedPanel;
 import app.organicmaps.widget.placepage.PlacePageController;
 import app.organicmaps.widget.placepage.PlacePageViewModel;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
@@ -209,6 +211,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private TextView mPointChooserHint;
 
   private NavigationController mNavigationController;
+
+  private final FreeDriveSpeedPanel mFreeDriveSpeedPanel = new FreeDriveSpeedPanel();
   @Nullable
   private OnmapDownloader mOnmapDownloader;
 
@@ -1185,6 +1189,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   protected void onSafeDestroy()
   {
     super.onSafeDestroy();
+    mFreeDriveSpeedPanel.release();
     mLocationPermissionRequest.unregister();
     mLocationPermissionRequest = null;
     mLocationResolutionRequest.unregister();
@@ -1745,6 +1750,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     dismissLocationErrorDialog();
 
     final RoutingController routing = RoutingController.get();
+    mFreeDriveSpeedPanel.update(findViewById(R.id.free_drive_speed), location, routing.isNavigating(),
+                                new HazardSettings(this).isVoiceEnabled());
     if (!routing.isNavigating())
       return;
 

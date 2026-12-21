@@ -94,6 +94,14 @@ public class Framework
 
   public static native int nativeGetDrawScale();
 
+  /**
+   * Car speed limit of the road at the position, without a route (free drive). Pass the GPS
+   * bearing, or a negative value when it is unknown.
+   *
+   * @return m/s; 0 when the road has no limit; negative when the limit is unknown.
+   */
+  public static native double nativeGetRoadSpeedLimitMps(double lat, double lon, double bearing);
+
   public static native void nativePokeSearchInViewport();
 
   @Size(2)
