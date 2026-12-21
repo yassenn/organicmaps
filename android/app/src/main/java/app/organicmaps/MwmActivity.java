@@ -916,6 +916,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
       showBottomSheet(MAIN_MENU_ID);
     }
     case help -> showHelp();
+    case directions -> startLocationToPoint(null);
     case trackRecordingStatus -> toggleTrackRecordingPP();
     }
   }

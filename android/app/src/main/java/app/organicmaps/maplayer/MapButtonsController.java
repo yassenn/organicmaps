@@ -171,6 +171,8 @@ public class MapButtonsController extends Fragment
     mBottomButtonsFrame = mFrame.findViewById(R.id.map_buttons_bottom);
 
     final FloatingActionButton helpButton = mFrame.findViewById(R.id.help_button);
+    // Portrait dock: the first slot is Directions (route planning), not the upstream Help button.
+    final View directionsButton = mFrame.findViewById(R.id.btn_directions);
     final View zoomFrame = mFrame.findViewById(R.id.zoom_buttons_container);
     mFrame.findViewById(R.id.nav_zoom_in)
         .setOnClickListener((v) -> mMapButtonClickListener.onMapButtonClick(MapButtons.zoomIn));
@@ -212,6 +214,8 @@ public class MapButtonsController extends Fragment
     }
     if (helpButton != null)
       helpButton.setOnClickListener((v) -> mMapButtonClickListener.onMapButtonClick(MapButtons.help));
+    if (directionsButton != null)
+      directionsButton.setOnClickListener((v) -> mMapButtonClickListener.onMapButtonClick(MapButtons.directions));
 
     mSearchWheel =
         new SearchWheel(mFrame,
@@ -235,6 +239,8 @@ public class MapButtonsController extends Fragment
       mButtonsMap.put(MapButtons.menu, menuButton);
     if (helpButton != null)
       mButtonsMap.put(MapButtons.help, helpButton);
+    if (directionsButton != null)
+      mButtonsMap.put(MapButtons.directions, directionsButton);
     if (mTrackRecordingStatusButton != null)
       mButtonsMap.put(MapButtons.trackRecordingStatus, mTrackRecordingStatusButton);
     showButton(false, MapButtons.trackRecordingStatus);
@@ -953,6 +959,7 @@ public class MapButtonsController extends Fragment
     bookmarks,
     menu,
     help,
+    directions,
     trackRecordingStatus
   }
 
