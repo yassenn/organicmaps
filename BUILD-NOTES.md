@@ -883,3 +883,40 @@ Wires the engine half (SCA-306, `libs/routing/drive_style/`) into the Android ap
   empty) — on-device verification of the loop + the alternative-surfacing rides with SCA-310 (QA).
 
 /usr/bin/bash: line 7: /tmp/paperclip-run-sca-309-439ee3c8-392-4bh1Cp/hermes-cwd-d64765a06350.txt: No such file or directory
+
+## Radar follow-ups and faster route calculation (2026-12-21, versionCode 26122115)
+
+Version: `tools/unix/version.sh` derives it from git, so this commit makes it
+**versionCode 26122115, versionName `2026.12.21-15`** (`-FDroid-debug` / `-FDroid-profileable`
+suffixes per variant). APK: `ScarHazardMaps-26122115-fdroid-debug.apk` (x86_64).
+
+- **Danger zones** (France) and **surveillance cameras** (traffic CCTV, ALPR) are their own
+  `HazardType`s (`DANGER_ZONE`, `SURVEILLANCE_CAMERA`; native `HazardMark::Type` 11 and 12, Java
+  ordinals in `HazardLayerController.ordinalFor`). Glyphs `scar-hazard-danger_zone` /
+  `scar-hazard-surveillance` were packed into the atlases with `tools/python/scar_hazard_glyphs.py`
+  (no Qt here for `skin_generator_tool`); SVG sources sit beside the other scar glyphs.
+  Surveillance alerts are opt-in: `HazardSettings.isAlertEnabled`, key `hazards_surveillance_alerts`.
+- **Public bundle server**: `hazards_public_url` (Settings > Hazards). Region bundles are fetched
+  from it first, then the LAN URL (`FallbackRegionBundleApi`); neither set = local data only.
+- **Route calculation**: one car request runs five searches (active, alternative, fuel, fun,
+  relaxing). They now share one world graph and the checkpoint snapping (`IndexRouter::RequestCache`),
+  which used to be rebuilt per search. Profileable x86_64 build on the shared emulator, warm app,
+  Community of Madrid map, two runs each (seconds, request start to "Route found"):
+
+  | route | before | after |
+  |---|---|---|
+  | short, Sol -> Bernabeu, 5.6 km | 6.4 / 6.5 | 1.9 / 2.5 |
+  | medium, Sol -> Alcala de Henares, 34 km | 16.1 / 9.7 | 10.1 / 7.6 |
+  | long, Somosierra -> Aranjuez, 160 km | 25.9 / 24.7 | 32.1 / 21.3 |
+
+  The emulator renders in software, so single runs swing by several seconds; compare runs, not
+  absolutes. Where the time went before: graph loads 0.3-2.5 s per search, start/finish snapping up
+  to 1.5 s per search, the A* searches themselves 0.05-0.3 s (short) to 3-6.5 s each (long). The
+  added turn penalty is about 1% of routing-thread CPU (simpleperf). Debug native code is about 3x
+  slower than these release numbers.
+- Around a route: closure snapping is cached per position (it ran on the UI thread every minute),
+  the closure feed queries closures only, location fixes read the route's point count instead of
+  copying the polyline, and the on-route radar filter uses a segment grid (350 km route, 4000
+  hazards: 2 s -> 16 ms, same hazards kept; `HazardRouteIndexTest`).
+- R8: the `Framework$ViewportChangedListener` keep rule (`app/proguard-rules.pro`) makes the
+  optimized build usable; the profileable build above ran through all routes without a crash.
