@@ -142,4 +142,25 @@ class HazardRouteFilterTest {
     assertEquals(20.0, HazardRouteFilter.headingDeltaDeg(350.0, 10.0), 1e-9)
     assertEquals(180.0, HazardRouteFilter.headingDeltaDeg(0.0, 180.0), 1e-9)
   }
+
+  @Test
+  fun hazardThatCannotBeMeasuredIsKept() {
+    // No segment compares against NaN coordinates: never hide what could not be checked.
+    val broken = hazard("n", Double.NaN, 2.005)
+    assertEquals(listOf(broken), HazardRouteFilter.filter(listOf(broken), route))
+  }
+
+  @Test
+  fun longRouteKeepsTheSameHazardsAsThePerHazardSearch() {
+    // Enough work to take the batched path where the native library is present (on the host
+    // it is not, so this pins the Kotlin path the native one must agree with).
+    val long = DoubleArray(2 * 2001) { i -> if (i % 2 == 0) 41.0 + 0.0001 * Math.sin(i / 40.0) else 2.0 + 0.0001 * (i / 2) }
+    val hazards = (0 until 50).map { k -> hazard("h$k", 41.0 + 0.0005 * (k % 7 - 3), 2.0 + 0.004 * k) }
+    val expected = hazards.filter { h ->
+      val seg = HazardRouteFilter.nearestSegment(h.lat, h.lon, long)!!
+      seg.distanceM <= HazardRouteFilter.CAMERA_CORRIDOR_METERS
+    }
+    assertEquals(expected, HazardRouteFilter.filter(hazards, long))
+    assertTrue(expected.isNotEmpty() && expected.size < hazards.size)
+  }
 }
