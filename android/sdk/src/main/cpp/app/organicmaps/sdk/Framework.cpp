@@ -1252,6 +1252,14 @@ JNIEXPORT jdoubleArray Java_app_organicmaps_sdk_Framework_nativeGetRoutePolyline
   return result;
 }
 
+JNIEXPORT jint Java_app_organicmaps_sdk_Framework_nativeGetRoutePointCount(JNIEnv *, jclass)
+{
+  auto & rm = frm()->GetRoutingManager();
+  if (!rm.IsRouteValid())
+    return 0;
+  return static_cast<jint>(rm.GetRoutePolyline().GetSize());
+}
+
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeRestoreDownloadQueue(JNIEnv * env, jclass)
 {
   frm()->GetStorage().RestoreDownloadQueue();

@@ -196,6 +196,7 @@ std::pair<MwmSet::MwmId, MwmSet::RegResult> Framework::RegisterMap(LocalCountryF
   auto res = m_featuresFetcher.RegisterMap(file);
   if (res.second == MwmSet::RegResult::Success)
   {
+    ++m_mapsGeneration;
     auto const & id = res.first;
     ASSERT(id.IsAlive(), ());
     LOG(LINFO, ("Loaded", file.GetCountryName(), "map, of version", id.GetInfo()->GetVersion()));
@@ -518,6 +519,7 @@ bool Framework::OnCountryFileDelete(storage::CountryId const & countryId, storag
 
 void Framework::OnMapDeregistered(platform::LocalCountryFile const & localFile)
 {
+  ++m_mapsGeneration;
   auto action = [this, localFile]
   {
     m_transitManager.OnMwmDeregistered(localFile);
@@ -627,6 +629,7 @@ void Framework::DeregisterAllMaps()
 
   m_featuresFetcher.Clear();
   m_storage.Clear();
+  ++m_mapsGeneration;
 }
 
 void Framework::LoadBookmarks()
@@ -2192,19 +2195,35 @@ bool Framework::SetRoadClosures(std::vector<ms::LatLon> const & closures)
   // Reported positions are a few metres off the road; farther than this there is no road to close.
   double constexpr kSnapRadiusM = 40.0;
   using traffic::TrafficInfo;
+  // The same closures come back every minute while a route is planned or followed: snap each
+  // position once (a feature read on the UI thread), until the set of maps changes.
+  size_t constexpr kMaxCachedSnaps = 4096;
+  auto const generation = m_mapsGeneration.load();
+  if (generation != m_closureSnapsGeneration || m_closureSnaps.size() > kMaxCachedSnaps)
+  {
+    m_closureSnaps.clear();
+    m_closureSnapsGeneration = generation;
+  }
+
   std::map<MwmSet::MwmId, TrafficInfo::Coloring> colorings;
   for (auto const & ll : closures)
   {
-    m2::PointD const pt = mercator::FromLatLon(ll);
-    std::vector<road_speed_limit::Road> roads;
-    std::vector<FeatureID> ids;
-    CollectCarRoads(m_featuresFetcher.GetDataSource(), pt, kSnapRadiusM, roads, ids);
-    auto const match = road_speed_limit::PickNearestRoad(roads, pt, -1.0 /* bearing */, kSnapRadiusM);
-    if (!match)
+    auto const [it, isNew] = m_closureSnaps.try_emplace(std::make_pair(ll.m_lat, ll.m_lon));
+    if (isNew)
+    {
+      m2::PointD const pt = mercator::FromLatLon(ll);
+      std::vector<road_speed_limit::Road> roads;
+      std::vector<FeatureID> ids;
+      CollectCarRoads(m_featuresFetcher.GetDataSource(), pt, kSnapRadiusM, roads, ids);
+      auto const match = road_speed_limit::PickNearestRoad(roads, pt, -1.0 /* bearing */, kSnapRadiusM);
+      if (match)
+        it->second = ClosureSnap{ids[match->m_index], static_cast<uint16_t>(match->m_segmentIdx)};
+    }
+    if (!it->second)
       continue;
-    FeatureID const & fid = ids[match->m_index];
+    FeatureID const & fid = it->second->m_featureId;
     auto & coloring = colorings[fid.m_mwmId];
-    auto const segmentIdx = static_cast<uint16_t>(match->m_segmentIdx);
+    auto const segmentIdx = it->second->m_segmentIdx;
     coloring[TrafficInfo::RoadSegmentId(fid.m_index, segmentIdx, TrafficInfo::RoadSegmentId::kForwardDirection)] =
         traffic::SpeedGroup::TempBlock;
     coloring[TrafficInfo::RoadSegmentId(fid.m_index, segmentIdx, TrafficInfo::RoadSegmentId::kReverseDirection)] =

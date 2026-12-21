@@ -71,8 +71,16 @@ object HazardRouteFilter {
     // Fewer than two points is not a usable polyline -> no route -> show everything.
     if (routeLatLon.size < 4) return hazards
     val corridor = if (corridorMeters > 0) corridorMeters else DEFAULT_CORRIDOR_METERS
+    // A long route has thousands of segments and its box thousands of hazards: index the
+    // segments once so each hazard only measures the few near it. Same answer as the full scan
+    // for every hazard inside the corridor; the ones farther out are dropped either way.
+    val index = if (hazards.size * (routeLatLon.size / 2) > INDEX_MIN_WORK) RouteIndex(routeLatLon) else null
     return hazards.filter { h ->
-      val seg = nearestSegment(h.lat, h.lon, routeLatLon) ?: return@filter true
+      val seg = if (index != null) {
+        index.nearestWithin(h.lat, h.lon, corridor) ?: return@filter false
+      } else {
+        nearestSegment(h.lat, h.lon, routeLatLon) ?: return@filter true
+      }
       val camera = isCamera(h.type)
       if (seg.distanceM > (if (camera) minOf(corridor, CAMERA_CORRIDOR_METERS) else corridor)) return@filter false
       when (overrides[h.id]) {
@@ -100,13 +108,22 @@ object HazardRouteFilter {
    */
   fun nearestSegment(lat: Double, lon: Double, routeLatLon: DoubleArray): Segment? {
     if (routeLatLon.size < 4) return null
+    return nearestOf(lat, lon, routeLatLon, null, 0)
+  }
+
+  /**
+   * The full scan behind [nearestSegment], over every segment ([candidates] null) or over the
+   * first [count] segment start offsets of [candidates] (ascending, so ties resolve the same way).
+   */
+  private fun nearestOf(lat: Double, lon: Double, routeLatLon: DoubleArray, candidates: IntArray?, count: Int): Segment? {
     val metersPerDegLat = 111_132.0
     val metersPerDegLon = 111_320.0 * cos(Math.toRadians(lat))
 
     var bestDist = Double.MAX_VALUE
     var bestBearing = 0.0
     var bestLateral = 0.0
-    var i = 0
+    var k = 0
+    var i = if (candidates == null) 0 else if (count > 0) candidates[0] else routeLatLon.size
     while (i + 3 < routeLatLon.size) {
       // Project the segment into a local east/north frame centred on the hazard (0,0).
       val ax = (routeLatLon[i + 1] - lon) * metersPerDegLon
@@ -123,9 +140,116 @@ object HazardRouteFilter {
         bestLateral = if (len <= 1e-9) 0.0 else (dy * ax - dx * ay) / len
         bestBearing = initialBearingDeg(routeLatLon[i], routeLatLon[i + 1], routeLatLon[i + 2], routeLatLon[i + 3])
       }
-      i += 2
+      if (candidates == null) {
+        i += 2
+      } else {
+        k++
+        i = if (k < count) candidates[k] else routeLatLon.size
+      }
     }
     return if (bestDist == Double.MAX_VALUE) null else Segment(bestDist, bestBearing, bestLateral)
+  }
+
+  /** Below this many hazard x segment pairs the plain scan is cheaper than building an index. */
+  private const val INDEX_MIN_WORK = 20_000
+
+  /**
+   * Uniform lat/lon grid over the route's segments. [nearestWithin] returns exactly what
+   * [nearestSegment] returns whenever that segment lies within the given radius, and null
+   * otherwise: every segment within the radius has its bounding box inside the query box, and
+   * candidates are scanned in route order with the same arithmetic.
+   */
+  internal class RouteIndex(private val route: DoubleArray) {
+    private val minLat: Double
+    private val minLon: Double
+    private val cols: Int
+    private val rows: Int
+    private val cellStart: IntArray // CSR: cell -> range in cellItems
+    private val cellItems: IntArray // segment start offsets into [route]
+    private val seen: IntArray // per segment: last query stamp
+    private var stamp = 0
+    private var buf = IntArray(64)
+
+    init {
+      var aLat = Double.MAX_VALUE
+      var aLon = Double.MAX_VALUE
+      var bLat = -Double.MAX_VALUE
+      var bLon = -Double.MAX_VALUE
+      var i = 0
+      while (i + 1 < route.size) {
+        aLat = min(aLat, route[i])
+        bLat = maxOf(bLat, route[i])
+        aLon = min(aLon, route[i + 1])
+        bLon = maxOf(bLon, route[i + 1])
+        i += 2
+      }
+      minLat = aLat
+      minLon = aLon
+      cols = (((bLon - aLon) / CELL_DEG).toInt() + 1).coerceIn(1, MAX_SIDE)
+      rows = (((bLat - aLat) / CELL_DEG).toInt() + 1).coerceIn(1, MAX_SIDE)
+      val segments = route.size / 2 - 1
+      seen = IntArray(maxOf(segments, 0))
+      val counts = IntArray(cols * rows + 1)
+      forEachCell { cell, _ -> counts[cell + 1]++ }
+      for (c in 1 until counts.size) counts[c] += counts[c - 1]
+      cellStart = counts.copyOf()
+      cellItems = IntArray(counts[counts.size - 1])
+      val fill = counts.copyOf()
+      forEachCell { cell, seg -> cellItems[fill[cell]++] = seg }
+    }
+
+    private fun col(lon: Double) = ((lon - minLon) / CELL_DEG).toInt().coerceIn(0, cols - 1)
+
+    private fun row(lat: Double) = ((lat - minLat) / CELL_DEG).toInt().coerceIn(0, rows - 1)
+
+    private inline fun forEachCell(action: (Int, Int) -> Unit) {
+      var i = 0
+      while (i + 3 < route.size) {
+        val r0 = row(min(route[i], route[i + 2]))
+        val r1 = row(maxOf(route[i], route[i + 2]))
+        val c0 = col(min(route[i + 1], route[i + 3]))
+        val c1 = col(maxOf(route[i + 1], route[i + 3]))
+        for (r in r0..r1) for (c in c0..c1) action(r * cols + c, i)
+        i += 2
+      }
+    }
+
+    fun nearestWithin(lat: Double, lon: Double, radiusM: Double): Segment? {
+      // 1% slack over the radius in the hazard's own local metric (see nearestOf).
+      val dLat = radiusM * 1.01 / 111_132.0
+      val dLon = radiusM * 1.01 / (111_320.0 * cos(Math.toRadians(lat)))
+      val r0 = row(lat - dLat)
+      val r1 = row(lat + dLat)
+      val c0 = col(lon - dLon)
+      val c1 = col(lon + dLon)
+      if (++stamp == Int.MAX_VALUE) {
+        seen.fill(0)
+        stamp = 1
+      }
+      var n = 0
+      for (r in r0..r1) {
+        for (c in c0..c1) {
+          val cell = r * cols + c
+          for (j in cellStart[cell] until cellStart[cell + 1]) {
+            val seg = cellItems[j]
+            val s = seg / 2
+            if (seen[s] == stamp) continue
+            seen[s] = stamp
+            if (n == buf.size) buf = buf.copyOf(n * 2)
+            buf[n++] = seg
+          }
+        }
+      }
+      if (n == 0) return null
+      java.util.Arrays.sort(buf, 0, n)
+      val best = nearestOf(lat, lon, route, buf, n) ?: return null
+      return if (best.distanceM <= radiusM) best else null
+    }
+
+    private companion object {
+      const val CELL_DEG = 0.01 // ~1.1 km
+      const val MAX_SIDE = 512
+    }
   }
 
   /** True when the driver marked this camera as watching the other side (draw it green). */

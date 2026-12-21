@@ -89,6 +89,43 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
     ).use { c -> return collectHazards(c) }
   }
 
+  /**
+   * Active hazards of one [type] in the bbox, same order as [activeHazardsInBox]. The closure feed
+   * asks for all of Spain every minute while a route is up; filtering in SQL skips reading and
+   * parsing the thousands of radars and sections it would throw away.
+   */
+  fun activeHazardsOfTypeInBox(
+    nowUtc: String,
+    type: HazardType,
+    minLat: Double,
+    minLon: Double,
+    maxLat: Double,
+    maxLon: Double,
+  ): List<Hazard> {
+    val centerLat = (minLat + maxLat) / 2
+    val centerLon = (minLon + maxLon) / 2
+    helper.readableDatabase.rawQuery(
+      // Column order must match [rowToHazard].
+      """
+      SELECT $HAZARD_COLUMNS
+      FROM hazards
+      WHERE type = ?
+        AND (expires_at IS NULL OR expires_at > ?)
+        AND lat BETWEEN ? AND ?
+        AND lon BETWEEN ? AND ?
+      ORDER BY ((lat - ?) * (lat - ?) + (lon - ?) * (lon - ?)) ASC
+      """.trimIndent(),
+      arrayOf(
+        type.wireName,
+        nowUtc,
+        minLat.toString(), maxLat.toString(),
+        minLon.toString(), maxLon.toString(),
+        centerLat.toString(), centerLat.toString(),
+        centerLon.toString(), centerLon.toString(),
+      ),
+    ).use { c -> return collectHazards(c) }
+  }
+
   override fun activeHazardById(id: String, nowUtc: String): Hazard? {
     helper.readableDatabase.rawQuery(
       // Column order must match [rowToHazard].
