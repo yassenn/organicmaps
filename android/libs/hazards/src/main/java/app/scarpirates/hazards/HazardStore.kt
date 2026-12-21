@@ -52,7 +52,7 @@ private const val SQL_QUEUE =
  * column keeps parsing lossless so `GET /hazards/region` deltas upsert by id
  * without reshaping data. See the snapshot contract in hazard-service/API.md v2.
  */
-class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore {
+class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, RegionBundleStore {
   private val helper = DbHelper(context, "hazards.db")
 
   // The adapter-aware Gson is required on BOTH sides: plain Gson would write
@@ -220,6 +220,71 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore {
     return true
   }
 
+  override fun hasRegionBundle(regionId: String): Boolean =
+    helper.readableDatabase.rawQuery("SELECT 1 FROM region_rows WHERE region_id = ? LIMIT 1", arrayOf(regionId))
+      .use { it.moveToFirst() } ||
+      // An applied bundle with zero rows still counts: remembered by its marker row.
+      helper.readableDatabase.rawQuery("SELECT 1 FROM region_bundles WHERE region_id = ?", arrayOf(regionId))
+        .use { it.moveToFirst() }
+
+  /** Makes [regionId]'s rows exactly [hazards], keeping rows other sources or regions brought. */
+  override fun applyRegionBundle(regionId: String, hazards: List<Hazard>) {
+    replaceRegion(regionId, hazards, keepMarker = true)
+  }
+
+  override fun removeRegionBundle(regionId: String) {
+    replaceRegion(regionId, emptyList(), keepMarker = false)
+  }
+
+  private fun replaceRegion(regionId: String, hazards: List<Hazard>, keepMarker: Boolean) {
+    val db = helper.writableDatabase
+    db.beginTransaction()
+    try {
+      val previous = HashMap<String, Boolean>()
+      db.rawQuery("SELECT hazard_id, owned FROM region_rows WHERE region_id = ?", arrayOf(regionId)).use { c ->
+        while (c.moveToNext()) previous[c.getString(0)] = c.getInt(1) != 0
+      }
+      val plan = RegionBundlePolicy.plan(
+        hazards.map { it.id },
+        previous,
+        existsInStore = { id ->
+          db.rawQuery("SELECT 1 FROM hazards WHERE id = ? LIMIT 1", arrayOf(id)).use { it.moveToFirst() }
+        },
+        linkedElsewhere = { id ->
+          db.rawQuery(
+            "SELECT 1 FROM region_rows WHERE hazard_id = ? AND region_id != ? LIMIT 1",
+            arrayOf(id, regionId),
+          ).use { it.moveToFirst() }
+        },
+      )
+      upsert(hazards)
+      plan.delete.forEach { db.delete("hazards", "id = ?", arrayOf(it)) }
+      plan.handOver.forEach {
+        db.execSQL(
+          "UPDATE region_rows SET owned = 1 WHERE hazard_id = ? AND region_id = " +
+            "(SELECT region_id FROM region_rows WHERE hazard_id = ? AND region_id != ? LIMIT 1)",
+          arrayOf(it, it, regionId),
+        )
+      }
+      db.delete("region_rows", "region_id = ?", arrayOf(regionId))
+      val stmt = db.compileStatement("INSERT INTO region_rows (region_id, hazard_id, owned) VALUES (?, ?, ?)")
+      plan.links.forEach { (id, owned) ->
+        stmt.bindString(1, regionId)
+        stmt.bindString(2, id)
+        stmt.bindLong(3, if (owned) 1 else 0)
+        stmt.executeInsert()
+      }
+      if (keepMarker) {
+        db.execSQL("INSERT OR REPLACE INTO region_bundles (region_id) VALUES (?)", arrayOf(regionId))
+      } else {
+        db.delete("region_bundles", "region_id = ?", arrayOf(regionId))
+      }
+      db.setTransactionSuccessful()
+    } finally {
+      db.endTransaction()
+    }
+  }
+
   fun close() {
     helper.close()
   }
@@ -263,14 +328,31 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore {
         )
         """.trimIndent(),
       )
+      createRegionTables(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-      // v1 is the first schema; future migrations go here.
+      if (oldVersion < 2) createRegionTables(db)
+    }
+
+    /** v2: which map region's bundle brought which hazard row (RegionBundles.kt). */
+    private fun createRegionTables(db: SQLiteDatabase) {
+      db.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS region_rows (
+          region_id TEXT NOT NULL,
+          hazard_id TEXT NOT NULL,
+          owned INTEGER NOT NULL,
+          PRIMARY KEY (region_id, hazard_id)
+        )
+        """.trimIndent(),
+      )
+      db.execSQL("CREATE INDEX IF NOT EXISTS idx_region_rows_hazard ON region_rows (hazard_id)")
+      db.execSQL("CREATE TABLE IF NOT EXISTS region_bundles (region_id TEXT PRIMARY KEY NOT NULL)")
     }
 
     companion object {
-      private const val DB_VERSION = 1
+      private const val DB_VERSION = 2
     }
   }
 }

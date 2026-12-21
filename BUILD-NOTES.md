@@ -106,6 +106,18 @@ plus thin touch points elsewhere; nothing upstream imports hazard code. Contract
 - Alerts: one `HazardAlertEngine` per process owned by `HazardAlertService`
   (started in `MwmApplication`); speech via the existing `TtsPlayer`.
 
+### Per-map-region radar bundles
+
+When a map region finishes downloading or updating, `RegionBundleWatcher` (MapManager
+storage callback, attached once the core is up) enqueues `RegionBundleWorker`, which
+fetches `GET /bundles/{region_id}` from the hazard backend (the LAN base URL in hazard
+settings) with the cached ETag, keeps the file in `files/hazard_bundles/` and applies the
+rows to the hazard store. `region_rows` (HazardStore schema v2) records which rows a
+region's bundle brought, so deleting the map removes exactly those. No backend, no
+network or a bad answer: the cached bundle or the bundled snapshot stays in use. French
+regions only ever get `danger_zone` rows (shown as generic hazards); camera rows there
+are dropped client-side too. Logic + tests: `RegionBundles.kt`, `RegionBundlesTest.kt`.
+
 ### Hazard-layer build/verify commands
 
 ```bash
