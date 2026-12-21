@@ -23,6 +23,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
+import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -57,6 +58,7 @@ import app.scarpirates.hazards.HazardAlertService;
 import app.scarpirates.hazards.HazardDirectionStore;
 import app.scarpirates.hazards.HazardRouteFilter;
 import app.scarpirates.hazards.HazardMapLayer;
+import app.scarpirates.hazards.HazardReporter;
 import app.scarpirates.hazards.HazardSettings;
 import app.scarpirates.hazards.HazardStore;
 import app.scarpirates.hazards.HazardTimes;
@@ -170,6 +172,8 @@ public class MapButtonsController extends Fragment
     mBottomButtonsFrame = mFrame.findViewById(R.id.map_buttons_bottom);
 
     final FloatingActionButton helpButton = mFrame.findViewById(R.id.help_button);
+    // Portrait dock: the first slot is Directions (route planning), not the upstream Help button.
+    final View directionsButton = mFrame.findViewById(R.id.btn_directions);
     final View zoomFrame = mFrame.findViewById(R.id.zoom_buttons_container);
     mFrame.findViewById(R.id.nav_zoom_in)
         .setOnClickListener((v) -> mMapButtonClickListener.onMapButtonClick(MapButtons.zoomIn));
@@ -211,6 +215,8 @@ public class MapButtonsController extends Fragment
     }
     if (helpButton != null)
       helpButton.setOnClickListener((v) -> mMapButtonClickListener.onMapButtonClick(MapButtons.help));
+    if (directionsButton != null)
+      directionsButton.setOnClickListener((v) -> mMapButtonClickListener.onMapButtonClick(MapButtons.directions));
 
     mSearchWheel =
         new SearchWheel(mFrame,
@@ -234,6 +240,8 @@ public class MapButtonsController extends Fragment
       mButtonsMap.put(MapButtons.menu, menuButton);
     if (helpButton != null)
       mButtonsMap.put(MapButtons.help, helpButton);
+    if (directionsButton != null)
+      mButtonsMap.put(MapButtons.directions, directionsButton);
     if (mTrackRecordingStatusButton != null)
       mButtonsMap.put(MapButtons.trackRecordingStatus, mTrackRecordingStatusButton);
     showButton(false, MapButtons.trackRecordingStatus);
@@ -250,16 +258,20 @@ public class MapButtonsController extends Fragment
   private void setupParkingFab()
   {
     final View fab = mFrame.findViewById(R.id.parking_fab);
-    if (fab != null)
-      fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showParkingSheet());
+    if (fab == null)
+      return;
+    fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showParkingSheet());
+    mButtonsMap.put(MapButtons.parking, fab);
   }
 
   /** SCA-149 wave 3c-b — the saved-places FAB opens the Home/Work set/navigate sheet. */
   private void setupPlacesFab()
   {
     final View fab = mFrame.findViewById(R.id.places_fab);
-    if (fab != null)
-      fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showSavedPlacesSheet());
+    if (fab == null)
+      return;
+    fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showSavedPlacesSheet());
+    mButtonsMap.put(MapButtons.places, fab);
   }
 
   /** SCA-149 wave 4 — the Nearby FAB opens a chooser for the two open-data layers. */
@@ -268,6 +280,7 @@ public class MapButtonsController extends Fragment
     final View fab = mFrame.findViewById(R.id.nearby_fab);
     if (fab == null)
       return;
+    mButtonsMap.put(MapButtons.nearby, fab);
     fab.setOnClickListener(v -> new AlertDialog.Builder(requireContext())
         .setTitle(R.string.scar_nearby)
         .setItems(new CharSequence[] { getString(R.string.scar_nearby_fuel), getString(R.string.scar_nearby_sos) },
@@ -282,8 +295,12 @@ public class MapButtonsController extends Fragment
   private void setupReportHazardFab()
   {
     final View fab = mFrame.findViewById(R.id.report_hazard_fab);
-    if (fab != null)
-      fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showHazardReportSheet());
+    if (fab == null)
+      return;
+    fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showHazardReportSheet());
+    // The rail FABs are tracked like the upstream rail buttons, so they hide when the search
+    // sheet lifts the rail instead of floating over the sheet at the top of the screen.
+    mButtonsMap.put(MapButtons.reportHazard, fab);
   }
 
   /** SCA-54 Rev 3 §3.3 — idle "All clear"; tap → Hazards settings; ⓘ → the legend sheet. */
@@ -346,18 +363,20 @@ public class MapButtonsController extends Fragment
 
   private void onHazardAlert(@NonNull HazardAlert alert)
   {
-    if (mCapsuleText == null || mCapsuleDot == null)
-      return;
-    final HazardType type = alert.getHazard().getType();
-    mCapsuleText.setText(shortLabel(type) + " · " + distanceText(alert.getDistanceM()));
-    // R8 — keep the clickable capsule's accessibility label in sync with what it announces.
-    mHazardCapsule.setContentDescription(mCapsuleText.getText());
-    mCapsuleDot.setBackgroundTintList(
-        ColorStateList.valueOf(ContextCompat.getColor(requireContext(), dotColorRes(type))));
-    mCapsuleHandler.removeCallbacksAndMessages(null);
-    mCapsuleHandler.postDelayed(this::resetHazardCapsule, CAPSULE_ACTIVE_MS);
+    // The capsule is free-driving chrome only; the direction question is asked in both layouts.
+    if (mCapsuleText != null && mCapsuleDot != null)
+    {
+      final HazardType type = alert.getHazard().getType();
+      mCapsuleText.setText(shortLabel(type) + " · " + distanceText(alert.getDistanceM()));
+      // R8 — keep the clickable capsule's accessibility label in sync with what it announces.
+      mHazardCapsule.setContentDescription(mCapsuleText.getText());
+      mCapsuleDot.setBackgroundTintList(
+          ColorStateList.valueOf(ContextCompat.getColor(requireContext(), dotColorRes(type))));
+      mCapsuleHandler.removeCallbacksAndMessages(null);
+      mCapsuleHandler.postDelayed(this::resetHazardCapsule, CAPSULE_ACTIVE_MS);
+    }
     // A camera with an unknown direction gets the direction question; otherwise the alerter.
-    if (!maybeAskDirection(alert))
+    if (!maybeAskDirection(alert) && HazardReporter.asksToConfirm(alert.getHazard()))
       showHazardAlerter(alert);
   }
 
@@ -456,16 +475,33 @@ public class MapButtonsController extends Fragment
   {
     if (mDirectionCard != null)
       return mDirectionCard;
-    // Like the alerter, this belongs to the free-driving (regular) chrome only.
-    if (!(mFrame instanceof RelativeLayout))
+    // Free driving (RelativeLayout) and navigation (ConstraintLayout): bottom centre, above the
+    // navigation menu in the latter.
+    final ViewGroup.MarginLayoutParams lp;
+    if (mFrame instanceof RelativeLayout)
+    {
+      final RelativeLayout.LayoutParams rlp =
+          new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+      rlp.addRule(RelativeLayout.CENTER_HORIZONTAL);
+      rlp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+      rlp.bottomMargin = (int) (96 * getResources().getDisplayMetrics().density);
+      lp = rlp;
+    }
+    else if (mFrame instanceof ConstraintLayout)
+    {
+      final ConstraintLayout.LayoutParams clp =
+          new ConstraintLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+      clp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
+      clp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;
+      clp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
+      clp.bottomMargin = getResources().getDimensionPixelSize(R.dimen.nav_menu_height)
+                         + (int) (16 * getResources().getDisplayMetrics().density);
+      lp = clp;
+    }
+    else
       return null;
     final View card = LayoutInflater.from(requireContext())
                        .inflate(R.layout.scar_hazard_direction_card, (ViewGroup) mFrame, false);
-    final RelativeLayout.LayoutParams lp =
-        new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-    lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
-    lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
-    lp.bottomMargin = (int) (96 * getResources().getDisplayMetrics().density);
     bindDirection(card, R.id.scar_direction_ours, UserDirection.OURS);
     bindDirection(card, R.id.scar_direction_opposite, UserDirection.OPPOSITE);
     bindDirection(card, R.id.scar_direction_unsure, UserDirection.UNSURE);
@@ -608,6 +644,10 @@ public class MapButtonsController extends Fragment
       break;
     case search: mSearchWheel.show(show);
     case bookmarks:
+    case reportHazard:
+    case parking:
+    case places:
+    case nearby:
     case menu: UiUtils.showIf(show, buttonView); break;
     case trackRecordingStatus:
       UiUtils.showIf(show, buttonView);
@@ -901,6 +941,7 @@ public class MapButtonsController extends Fragment
     HazardAlertService.removeListener(mHazardAlertListener);
     mCapsuleHandler.removeCallbacksAndMessages(null);
     hideHazardAlerter();
+    hideDirectionCard();
     if (mBlinkingAnimator != null)
     {
       mBlinkingAnimator.cancel();
@@ -932,6 +973,11 @@ public class MapButtonsController extends Fragment
     bookmarks,
     menu,
     help,
+    directions,
+    reportHazard,
+    parking,
+    places,
+    nearby,
     trackRecordingStatus
   }
 

@@ -114,6 +114,10 @@ public:
   RoutingManager(Callbacks && callbacks, Delegate & delegate);
   void Init(std::shared_ptr<routing::NumMwmIds> ptr);
 
+  /// Feeds road closures to the car router as blocked segments. When they changed and the current
+  /// route crosses one, the route is rebuilt around them and true is returned.
+  bool SetRoadBlocks(traffic::AllMwmTrafficInfo && blocks);
+
   void SetBookmarkManager(BookmarkManager * bmManager);
   void SetTransitManager(TransitReadManager * transitManager);
 
@@ -410,6 +414,7 @@ private:
   std::map<std::string, m2::PointF> m_transitSymbolSizes;
 
   std::shared_ptr<routing::NumMwmIds> m_numMwmIDs;
+  traffic::AllMwmTrafficInfo m_roadBlocks;
   std::shared_ptr<m4::Tree<routing::NumMwmId>> m_numMwmTree;
 
   TransitReadManager * m_transitReadManager = nullptr;

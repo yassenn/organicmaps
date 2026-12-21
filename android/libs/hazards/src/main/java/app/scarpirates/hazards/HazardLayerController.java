@@ -106,7 +106,7 @@ public final class HazardLayerController {
           HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG, overrides);
       mMainHandler.post(() -> {
         if (mGeneration.get() == generation)
-          pushToNative(shown, route, overrides);
+          pushToNative(hazards, shown, route, overrides);
       });
     }).start();
   }
@@ -121,18 +121,17 @@ public final class HazardLayerController {
     final long generation = mGeneration.incrementAndGet();
     mMainHandler.post(() -> {
       if (mGeneration.get() == generation)
-        pushToNative(java.util.Collections.<Hazard>emptyList(), EMPTY_ROUTE,
-                     java.util.Collections.<String, UserDirection>emptyMap());
+        pushToNative(java.util.Collections.<Hazard>emptyList(), java.util.Collections.<Hazard>emptyList(),
+                     EMPTY_ROUTE, java.util.Collections.<String, UserDirection>emptyMap());
     });
   }
 
-  private void pushToNative(List<Hazard> hazards, double[] route, Map<String, UserDirection> overrides) {
+  /** [inView]: every hazard queried; [hazards]: the ones that passed the route filter. */
+  private void pushToNative(List<Hazard> inView, List<Hazard> hazards, double[] route,
+                            Map<String, UserDirection> overrides) {
     // Per-type filter (SCA-54 wave 5): drop types the user has switched off before
-    // crossing JNI, so hidden types never reach the native mark layer (or get a band).
-    final List<Hazard> shown = new ArrayList<>(hazards.size());
-    for (int i = 0; i < hazards.size(); i++)
-      if (mSettings.isTypeEnabled(hazards.get(i).getType()))
-        shown.add(hazards.get(i));
+    // crossing JNI, so hidden types never reach the native mark layer (or the route).
+    final List<Hazard> shown = enabledOnly(hazards);
 
     final int enabled = shown.size();
     String[] ids = new String[enabled];
@@ -159,22 +158,25 @@ public final class HazardLayerController {
     // them onto the route and only redraws it when the set changes. Route-only.
     final boolean hasRoute = route.length >= 4;
     final HazardRouteHighlights.Result highlights =
-        hasRoute ? HazardRouteHighlights.build(shown) : HazardRouteHighlights.empty();
+        hasRoute ? HazardRouteHighlights.forRoute(enabledOnly(inView), shown) : HazardRouteHighlights.empty();
     Framework.nativeSetRouteHighlights(highlights.latlons, highlights.kinds);
 
     // Small arrow showing the direction each directional camera monitors: PARKED — see
-    // ARROWS_ENABLED. Kept for when the headings are trustworthy. (The old separate red band
-    // overlay is gone: replaced by the route highlights above.)
+    // ARROWS_ENABLED. Kept for when the headings are trustworthy.
     final HazardRouteSegments.Result arrows =
         ARROWS_ENABLED ? HazardRouteSegments.buildArrows(shown) : HazardRouteSegments.empty();
-    final HazardRouteSegments.Result noBands = HazardRouteSegments.empty();
-    android.util.Log.i("ScarHazard", "marks=" + enabled + " routeHighlights=" + highlights.kinds.length
-        + " arrows=" + (arrows.linePointCounts.length / 2) + " routePts=" + (route.length / 2));
-    Framework.nativeSetHazardSegments(noBands.latlons, noBands.linePointCounts, arrows.latlons,
-                                      arrows.linePointCounts);
+    Framework.nativeSetHazardArrows(arrows.latlons, arrows.linePointCounts);
 
     if (mListener != null)
       mListener.onHazardsRendered(enabled);
+  }
+
+  private List<Hazard> enabledOnly(List<Hazard> hazards) {
+    final List<Hazard> out = new ArrayList<>(hazards.size());
+    for (int i = 0; i < hazards.size(); i++)
+      if (mSettings.isTypeEnabled(hazards.get(i).getType()))
+        out.add(hazards.get(i));
+    return out;
   }
 
   /// Mirrors HazardMark::Type in libs/map/hazard_mark.hpp (FixedCamera=0 .. RedLightCamera=6).

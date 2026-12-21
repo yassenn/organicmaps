@@ -15,6 +15,7 @@ set(SRC
   gps_track_filter_test.cpp
   gps_track_storage_test.cpp
   gps_track_test.cpp
+  hazard_mark_tests.cpp
   kmz_unarchive_test.cpp
   mwm_url_tests.cpp
   power_manager_tests.cpp
@@ -25,6 +26,7 @@ set(SRC
   search_viewport_tests.cpp
   transliteration_test.cpp
   relation_track_tests.cpp
+  road_speed_limit_tests.cpp
   route_highlights_tests.cpp
   routing_manager_tests.cpp
   track_tests.cpp

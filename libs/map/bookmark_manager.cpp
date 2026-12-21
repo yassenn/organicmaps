@@ -497,10 +497,8 @@ Track const * BookmarkManager::GetTrack(kml::TrackId trackId) const
   CHECK_THREAD_CHECKER(m_threadChecker, ());
   if (m_tempRelationTrack && m_tempRelationTrack->GetId() == trackId)
     return m_tempRelationTrack.get();
-  if (trackId == kml::kHazardSegmentsTrackId && m_hazardOverlay[0])
-    return m_hazardOverlay[0].get();
-  if (trackId == kml::kHazardArrowsTrackId && m_hazardOverlay[1])
-    return m_hazardOverlay[1].get();
+  if (trackId == kml::kHazardArrowsTrackId && m_hazardArrows)
+    return m_hazardArrows.get();
   auto it = m_tracks.find(trackId);
   return (it != m_tracks.end()) ? it->second.get() : nullptr;
 }
@@ -1235,7 +1233,7 @@ void BookmarkManager::ClearTempRelationTrack()
 namespace
 {
 // Tracks draw at UserLineLayer, which the frontend renders BEFORE the route, so the route line
-// would cover the band. UserMarkLayer is rendered after the route.
+// would cover the arrows. UserMarkLayer is rendered after the route.
 class HazardSegmentsTrack : public Track
 {
 public:
@@ -1244,12 +1242,11 @@ public:
 };
 }  // namespace
 
-void BookmarkManager::SetHazardOverlayTracks(kml::TrackData && bands, kml::TrackData && arrows)
+void BookmarkManager::SetHazardArrowsTrack(kml::TrackData && arrows)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
 
-  kml::TrackId const ids[2] = {kml::kHazardSegmentsTrackId, kml::kHazardArrowsTrackId};
-  kml::TrackData * const data[2] = {&bands, &arrows};
+  kml::TrackId const id = kml::kHazardArrowsTrackId;
   auto const notifyHazardGroup = [this]()
   {
     // The drape only re-indexes a group's lines when that group is updated; without this the
@@ -1257,44 +1254,33 @@ void BookmarkManager::SetHazardOverlayTracks(kml::TrackData && bands, kml::Track
     // UserMarkLayer::SetDirty is protected; DetachTrack of an id the layer never holds is a no-op
     // on its track set that only marks the layer dirty. (The overlay is deliberately NOT attached
     // to the layer: ClearGroup on every marks refresh would delete it.)
-    GetGroup(static_cast<kml::MarkGroupId>(UserMark::Type::HAZARD))->DetachTrack(kml::kHazardSegmentsTrackId);
+    GetGroup(static_cast<kml::MarkGroupId>(UserMark::Type::HAZARD))->DetachTrack(id);
     NotifyChanges(false /* saveChangesOnDisk */);
   };
 
   // Removal and re-creation must go out in SEPARATE notifications: the drape changes tracker
   // merges a delete + add of the same line id in one batch into "nothing changed".
-  bool removed = false;
-  for (size_t slot = 0; slot < 2; ++slot)
+  if (m_hazardArrows)
   {
-    if (!m_hazardOverlay[slot])
-      continue;
-    m_changesTracker.OnDeleteLine(ids[slot]);
-    m_hazardOverlay[slot].reset();
-    m_hazardSegLineIds.erase(ids[slot]);
-    removed = true;
-  }
-  if (removed)
+    m_changesTracker.OnDeleteLine(id);
+    m_hazardArrows.reset();
+    m_hazardSegLineIds.erase(id);
     notifyHazardGroup();
+  }
 
-  bool added = false;
-  for (size_t slot = 0; slot < 2; ++slot)
-  {
-    if (data[slot]->m_geometry.m_lines.empty())
-      continue;
-    data[slot]->m_id = ids[slot];
-    m_hazardOverlay[slot] = std::make_unique<HazardSegmentsTrack>(std::move(*data[slot]));
-    m_hazardOverlay[slot]->Attach(static_cast<kml::MarkGroupId>(UserMark::Type::HAZARD));
-    m_hazardSegLineIds.insert(ids[slot]);
-    m_changesTracker.OnAddLine(ids[slot]);
-    added = true;
-  }
-  if (added)
-    notifyHazardGroup();
+  if (arrows.m_geometry.m_lines.empty())
+    return;
+  arrows.m_id = id;
+  m_hazardArrows = std::make_unique<HazardSegmentsTrack>(std::move(arrows));
+  m_hazardArrows->Attach(static_cast<kml::MarkGroupId>(UserMark::Type::HAZARD));
+  m_hazardSegLineIds.insert(id);
+  m_changesTracker.OnAddLine(id);
+  notifyHazardGroup();
 }
 
 void BookmarkManager::ClearHazardOverlayTracks()
 {
-  SetHazardOverlayTracks({}, {});
+  SetHazardArrowsTrack({});
 }
 
 void BookmarkManager::PrepareBookmarksAddresses(std::vector<SortBookmarkData> & bookmarksForSort,
@@ -3163,7 +3149,7 @@ kml::MarkIdSet const & BookmarkManager::MarksChangesTracker::GetGroupPointIds(km
 
 kml::TrackIdSet const & BookmarkManager::MarksChangesTracker::GetGroupLineIds(kml::MarkGroupId groupId) const
 {
-  // The hazard overlay (bands + arrows) is the HAZARD group's only lines.
+  // The hazard arrow overlay is the HAZARD group's only lines.
   if (groupId == static_cast<kml::MarkGroupId>(UserMark::Type::HAZARD))
     return m_bmManager->m_hazardSegLineIds;
   return m_bmManager->GetTrackIds(groupId);

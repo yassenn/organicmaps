@@ -9,8 +9,12 @@
 #include "map/track_mark.hpp"
 #include "map/user_mark.hpp"
 
+#include "map/road_speed_limit.hpp"
+
+#include "routing/maxspeeds.hpp"
 #include "routing/route.hpp"
 #include "routing/speed_camera_prohibition.hpp"
+#include "routing_common/car_model.hpp"
 
 #include "search/editor_delegate.hpp"
 #include "search/engine.hpp"
@@ -2159,6 +2163,88 @@ url_scheme::InAppFeatureHighlightRequest Framework::GetInAppFeatureHighlightRequ
 FeatureID Framework::GetFeatureAtPoint(m2::PointD const & mercator) const
 {
   return GetSelectionProcessor().GetFeatureAtPoint(mercator);
+}
+
+namespace
+{
+// Car roads around |pt|, with their feature ids in the same order.
+void CollectCarRoads(DataSource const & dataSource, m2::PointD const & pt, double radiusM,
+                     std::vector<road_speed_limit::Road> & roads, std::vector<FeatureID> & ids)
+{
+  auto const & carModel = routing::CarModel::AllLimitsInstance();
+  dataSource.ForEachInRect([&](FeatureType & ft)
+  {
+    if (ft.GetGeomType() != feature::GeomType::Line || !carModel.IsRoad(feature::TypesHolder(ft)))
+      return;
+    ft.ParseGeometry(FeatureType::BEST_GEOMETRY);
+    road_speed_limit::Road road;
+    road.m_points.reserve(ft.GetPointsCount());
+    for (size_t i = 0; i < ft.GetPointsCount(); ++i)
+      road.m_points.push_back(ft.GetPoint(i));
+    roads.push_back(std::move(road));
+    ids.push_back(ft.GetID());
+  }, mercator::RectByCenterXYAndSizeInMeters(pt, radiusM), scales::GetUpperScale());
+}
+}  // namespace
+
+bool Framework::SetRoadClosures(std::vector<ms::LatLon> const & closures)
+{
+  // Reported positions are a few metres off the road; farther than this there is no road to close.
+  double constexpr kSnapRadiusM = 40.0;
+  using traffic::TrafficInfo;
+  std::map<MwmSet::MwmId, TrafficInfo::Coloring> colorings;
+  for (auto const & ll : closures)
+  {
+    m2::PointD const pt = mercator::FromLatLon(ll);
+    std::vector<road_speed_limit::Road> roads;
+    std::vector<FeatureID> ids;
+    CollectCarRoads(m_featuresFetcher.GetDataSource(), pt, kSnapRadiusM, roads, ids);
+    auto const match = road_speed_limit::PickNearestRoad(roads, pt, -1.0 /* bearing */, kSnapRadiusM);
+    if (!match)
+      continue;
+    FeatureID const & fid = ids[match->m_index];
+    auto & coloring = colorings[fid.m_mwmId];
+    auto const segmentIdx = static_cast<uint16_t>(match->m_segmentIdx);
+    coloring[TrafficInfo::RoadSegmentId(fid.m_index, segmentIdx, TrafficInfo::RoadSegmentId::kForwardDirection)] =
+        traffic::SpeedGroup::TempBlock;
+    coloring[TrafficInfo::RoadSegmentId(fid.m_index, segmentIdx, TrafficInfo::RoadSegmentId::kReverseDirection)] =
+        traffic::SpeedGroup::TempBlock;
+  }
+
+  traffic::AllMwmTrafficInfo blocks;
+  for (auto & [mwmId, coloring] : colorings)
+    blocks.emplace(mwmId, std::make_shared<TrafficInfo::Coloring const>(std::move(coloring)));
+  return m_routingManager.SetRoadBlocks(std::move(blocks));
+}
+
+double Framework::GetRoadSpeedLimitMps(ms::LatLon const & ll, double bearingDeg)
+{
+  double constexpr kSearchRadiusM = 30.0;
+  m2::PointD const pt = mercator::FromLatLon(ll);
+  auto const & dataSource = m_featuresFetcher.GetDataSource();
+
+  std::vector<road_speed_limit::Road> roads;
+  std::vector<FeatureID> ids;
+  CollectCarRoads(dataSource, pt, kSearchRadiusM, roads, ids);
+
+  auto const match = road_speed_limit::PickNearestRoad(roads, pt, bearingDeg, kSearchRadiusM);
+  if (!match)
+    return -1.0;
+
+  FeatureID const & fid = ids[match->m_index];
+  if (fid.m_mwmId != m_roadSpeedLimitMwm)
+  {
+    auto const handle = dataSource.GetMwmHandleById(fid.m_mwmId);
+    m_roadSpeedLimitMaxspeeds = handle.IsAlive() ? routing::LoadMaxspeeds(handle) : nullptr;
+    m_roadSpeedLimitMwm = fid.m_mwmId;
+  }
+  if (!m_roadSpeedLimitMaxspeeds)
+    return -1.0;
+
+  auto const speed = m_roadSpeedLimitMaxspeeds->GetMaxspeed(fid.m_index).GetCurrentSpeed(time(nullptr), match->m_forward);
+  if (speed.IsNumeric())
+    return measurement_utils::KmphToMps(speed.GetSpeedKmPH());
+  return speed.GetSpeed() == routing::kNoneMaxSpeed ? 0.0 : -1.0;
 }
 
 osm::MapObject Framework::GetMapObjectByID(FeatureID const & fid) const

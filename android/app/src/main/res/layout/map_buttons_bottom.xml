@@ -30,10 +30,10 @@
       android:gravity="center_horizontal"
       android:orientation="vertical">
       <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/help_button"
+        android:id="@+id/btn_directions"
         style="@style/MwmWidget.MapButton.Dock"
-        android:contentDescription="@string/help"
-        app:srcCompat="@drawable/ic_question_mark" />
+        android:contentDescription="@string/scar_dock_directions"
+        app:srcCompat="@drawable/ic_route_to" />
       <TextView
         style="@style/MwmWidget.ScarDockLabel"
         android:layout_width="wrap_content"

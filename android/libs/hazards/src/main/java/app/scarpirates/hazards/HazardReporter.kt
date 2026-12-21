@@ -30,13 +30,20 @@ class HazardReporter(
       timestamp = HazardTimes.nowUtc(nowMs),
     )
     store.upsert(listOf(localHazard(report, nowMs)))
-    store.queueReport(report)
+    if (queuesForUpload(type)) store.queueReport(report)
     HazardMapLayer.requestRefresh()
     return report
   }
 
   companion object {
     const val LOCAL_ID_PREFIX = "local-"
+
+    /**
+     * True when the approach alert may ask "still there / not there" about [hazard]: never for
+     * the driver's own on-device report.
+     */
+    @JvmStatic
+    fun asksToConfirm(hazard: Hazard): Boolean = !hazard.id.startsWith(LOCAL_ID_PREFIX)
 
     /** Report lifetimes, hours — same as hazard-service EXPIRY_HOURS. */
     private val LIFETIME_HOURS = mapOf(
@@ -45,8 +52,27 @@ class HazardReporter(
       HazardType.ACCIDENT to 6,
       HazardType.HAZARD to 24,
       HazardType.TRAFFIC_JAM to 1,
+      // On-device only (see [queuesForUpload]).
+      HazardType.CLOSURE to 24,
+      HazardType.ROADWORKS to 24 * 7,
     )
     private const val DEFAULT_LIFETIME_HOURS = 2
+
+    /** Types the backend accepts in `POST /reports` (hazard-service REPORTABLE_TYPES). */
+    private val UPLOADABLE_TYPES = setOf(
+      HazardType.POLICE,
+      HazardType.MOBILE_CAMERA,
+      HazardType.ACCIDENT,
+      HazardType.HAZARD,
+      HazardType.TRAFFIC_JAM,
+    )
+
+    /**
+     * True when a report of [type] goes to the LAN sync queue. Other types stay on this device:
+     * the backend rejects them, and a rejected upload would delete the local row too.
+     */
+    @JvmStatic
+    fun queuesForUpload(type: HazardType): Boolean = type in UPLOADABLE_TYPES
 
     /** The on-device hazard row for [report], expiring like a server-side report would. */
     @JvmStatic

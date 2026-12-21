@@ -80,8 +80,49 @@ object DgtCameraFeed {
         )
       }
     }
-    return out
+    return reverseSameDirectionTwins(out)
   }
+
+  /**
+   * Two sections on the same road whose entries and exits are both this close are the two
+   * carriageways of one stretch (DGT lists both TF-5 ones north-east -> south-west).
+   */
+  private const val TWIN_MAX_END_GAP_M = 200.0
+
+  /**
+   * DGT sometimes lists both carriageways of a stretch in the same direction. For such a pair,
+   * reverse the section on the left of travel: with right-hand traffic that one is the opposite
+   * carriageway. Same rule as hazard-service/import_dgt.py `reverse_same_direction_twins`.
+   */
+  private fun reverseSameDirectionTwins(rows: List<Hazard>): List<Hazard> {
+    val reversed = HashMap<String, Hazard>()
+    val sections = rows.filter { it.line != null && it.road != null }
+    for (i in sections.indices) {
+      for (j in i + 1 until sections.size) {
+        val a = sections[i]
+        val b = sections[j]
+        if (a.id in reversed || b.id in reversed || a.road != b.road) continue
+        val (af, at) = a.line!!
+        val (bf, bt) = b.line!!
+        if (localM(af, bf).norm() > TWIN_MAX_END_GAP_M || localM(at, bt).norm() > TWIN_MAX_END_GAP_M) continue
+        val d = localM(af, at)
+        val p = localM(af, listOf((bf[0] + bt[0]) / 2, (bf[1] + bt[1]) / 2))
+        // cross > 0: b is left of a.
+        val left = if (d.first * p.second - d.second * p.first < 0) a else b
+        reversed[left.id] = left.copy(line = left.line!!.reversed())
+        reversed[if (left === a) b.id else a.id] = if (left === a) b else a
+      }
+    }
+    return rows.map { reversed[it.id] ?: it }
+  }
+
+  /** (east, north) metres of [p] from [origin], equirectangular. */
+  private fun localM(origin: List<Double>, p: List<Double>): Pair<Double, Double> {
+    val k = Math.cos(Math.toRadians(origin[0]))
+    return Pair((p[1] - origin[1]) * 111_320.0 * k, (p[0] - origin[0]) * 111_320.0)
+  }
+
+  private fun Pair<Double, Double>.norm() = Math.hypot(first, second)
 
   /**
    * Fresh rows keep what the device already knows about the same camera (creation time, the

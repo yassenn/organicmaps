@@ -19,9 +19,8 @@ jint GetHazardTypeOrdinal(JNIEnv * env, jstring typeName);
 void SetHazardMarks(JNIEnv * env, jobjectArray hazardIds, jdoubleArray latlons,
                     jintArray typeOrdinals, jintArray headings, jintArray otherSide);
 
-/// Replaces the hazard overlay. Bands: `latlons` is the flat (lat, lon) coordinates of every
-/// polyline point concatenated and `linePointCounts[m]` the point count of polyline m. Arrows use
-/// the same layout. Empty arrays clear that part.
-void SetHazardSegments(JNIEnv * env, jdoubleArray latlons, jintArray linePointCounts, jdoubleArray arrowLatlons,
-                       jintArray arrowPointCounts);
+/// Replaces the camera direction arrows: `latlons` is the flat (lat, lon) coordinates of every
+/// polyline point concatenated and `linePointCounts[m]` the point count of polyline m. Empty
+/// arrays clear them.
+void SetHazardArrows(JNIEnv * env, jdoubleArray latlons, jintArray linePointCounts);
 }  // namespace hazard_marks_jni

@@ -77,6 +77,11 @@ namespace storage
 class CountryInfoReader;
 }  // namespace storage
 
+namespace routing
+{
+class Maxspeeds;
+}  // namespace routing
+
 namespace descriptions
 {
 class Loader;
@@ -493,6 +498,10 @@ private:
   std::unique_ptr<descriptions::Loader> m_descriptionsLoader;
   SelectionProcessor m_selectionProcessor;
 
+  // Maxspeeds of the last mwm asked by GetRoadSpeedLimitMps (a driver stays in one for long).
+  MwmSet::MwmId m_roadSpeedLimitMwm;
+  std::shared_ptr<routing::Maxspeeds> m_roadSpeedLimitMaxspeeds;
+
   struct RouteTransitSelection
   {
     FeatureID m_featureId;
@@ -683,6 +692,14 @@ public:
   }
 
   osm::MapObject GetMapObjectByID(FeatureID const & fid) const;
+
+  /// Car speed limit of the road at |ll| for a driver heading |bearingDeg| (negative when unknown),
+  /// without a route: m/s, 0 when the road has no limit, negative when it is unknown.
+  double GetRoadSpeedLimitMps(ms::LatLon const & ll, double bearingDeg);
+
+  /// Closes, for the car router, the road segment nearest to each of |closures| (both directions).
+  /// \returns true when the current route crossed a newly closed segment and is being rebuilt.
+  bool SetRoadClosures(std::vector<ms::LatLon> const & closures);
 
   void MemoryWarning();
   void EnterBackground();

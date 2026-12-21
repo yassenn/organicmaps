@@ -87,6 +87,7 @@ import app.scarpirates.drive.RandomDrive;
 import app.scarpirates.drive.RoundTripPlan;
 import app.scarpirates.hazards.HazardMapLayer;
 import app.scarpirates.hazards.HazardReporter;
+import app.scarpirates.hazards.HazardSettings;
 import app.scarpirates.hazards.HazardStore;
 import app.scarpirates.hazards.HazardType;
 import app.scarpirates.nearby.NearbyMapLayer;
@@ -141,6 +142,8 @@ import app.organicmaps.util.Utils;
 import app.organicmaps.util.WindowInsetUtils.BaselinePaddingInsetsListener;
 import app.organicmaps.util.bottomsheet.MenuBottomSheetFragment;
 import app.organicmaps.util.bottomsheet.MenuBottomSheetItem;
+import app.organicmaps.widget.FreeDriveSpeedPanel;
+import app.organicmaps.widget.RoadClosureFeeder;
 import app.organicmaps.widget.placepage.PlacePageController;
 import app.organicmaps.widget.placepage.PlacePageViewModel;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
@@ -209,6 +212,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private TextView mPointChooserHint;
 
   private NavigationController mNavigationController;
+
+  private final FreeDriveSpeedPanel mFreeDriveSpeedPanel = new FreeDriveSpeedPanel();
+
+  private final RoadClosureFeeder mRoadClosureFeeder = new RoadClosureFeeder();
   @Nullable
   private OnmapDownloader mOnmapDownloader;
 
@@ -916,6 +923,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
       showBottomSheet(MAIN_MENU_ID);
     }
     case help -> showHelp();
+    case directions -> startLocationToPoint(null);
     case trackRecordingStatus -> toggleTrackRecordingPP();
     }
   }
@@ -1156,6 +1164,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     RoutingController.get().applyPendingRoutingOptions();
     LocationState.nativeSetListener(this);
     MwmApplication.from(this).getLocationHelper().addListener(this);
+    mRoadClosureFeeder.refresh(this);
     Utils.keepScreenOn(Config.isKeepScreenOnEnabled() || RoutingController.get().isNavigating(), getWindow());
   }
 
@@ -1184,6 +1193,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   protected void onSafeDestroy()
   {
     super.onSafeDestroy();
+    mFreeDriveSpeedPanel.release();
     mLocationPermissionRequest.unregister();
     mLocationPermissionRequest = null;
     mLocationResolutionRequest.unregister();
@@ -1744,6 +1754,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
     dismissLocationErrorDialog();
 
     final RoutingController routing = RoutingController.get();
+    mFreeDriveSpeedPanel.update(findViewById(R.id.free_drive_speed), location, routing.isNavigating(),
+                                new HazardSettings(this).isVoiceEnabled());
+    mRoadClosureFeeder.onLocationUpdated(this);
     if (!routing.isNavigating())
       return;
 
@@ -2636,7 +2649,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   }
 
   /**
-   * R2 — the report flow groups the six frozen hazard types into categories (never a
+   * R2 — the report flow groups the reportable hazard types into categories (never a
    * new type): the FAB opens the category chooser, then a sub-type chooser, then a confirm.
    */
   private enum HazardReportCategory
@@ -2663,7 +2676,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     {
       case CAMERAS -> new HazardType[] { HazardType.FIXED_CAMERA, HazardType.MOBILE_CAMERA };
       case POLICE -> new HazardType[] { HazardType.POLICE };
-      case ROAD -> new HazardType[] { HazardType.ACCIDENT, HazardType.HAZARD };
+      case ROAD -> new HazardType[] { HazardType.ACCIDENT, HazardType.HAZARD, HazardType.CLOSURE, HazardType.ROADWORKS };
       case TRAFFIC -> new HazardType[] { HazardType.TRAFFIC_JAM };
     };
   }
@@ -2695,7 +2708,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (mPendingCategory == null)
       return items;
     for (final HazardType type : subtypesOf(mPendingCategory))
-      items.add(MenuBottomSheetItem.withChip(hazardTitleRes(type), hazardIconRes(type),
+      items.add(MenuBottomSheetItem.withChip(reportTitleRes(type), hazardIconRes(type),
                                              hazardReportChipRes(type), hazardReportChipFillRes(type),
                                              () -> onHazardSubtypeSelected(type)));
     return items;
@@ -2772,7 +2785,23 @@ public class MwmActivity extends BaseMwmFragmentActivity
     {
       store.close();
     }
-    Toast.makeText(this, R.string.scar_report_queued, Toast.LENGTH_SHORT).show();
+    if (type == HazardType.CLOSURE)
+      mRoadClosureFeeder.refresh(this);
+    Toast.makeText(this, HazardReporter.queuesForUpload(type) ? R.string.scar_report_queued : R.string.scar_report_saved_local,
+                   Toast.LENGTH_SHORT)
+        .show();
+  }
+
+  /** The report sheet names one thing the driver sees ("Road closed"), not a settings category. */
+  @StringRes
+  private static int reportTitleRes(@NonNull HazardType type)
+  {
+    return switch (type)
+    {
+      case CLOSURE -> R.string.scar_report_closure;
+      case ROADWORKS -> R.string.scar_report_roadworks;
+      default -> hazardTitleRes(type);
+    };
   }
 
   @StringRes
@@ -2806,8 +2835,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
       case HAZARD -> R.drawable.ic_scar_type_hazard;
       case TRAFFIC_JAM -> R.drawable.ic_scar_type_traffic_jam;
       case RED_LIGHT_CAMERA -> R.drawable.ic_scar_type_traffic_jam;
-      case ROADWORKS -> R.drawable.ic_scar_type_hazard;
-      case CLOSURE -> R.drawable.ic_scar_type_hazard;
+      case ROADWORKS -> R.drawable.ic_scar_type_roadworks;
+      case CLOSURE -> R.drawable.ic_scar_type_closure;
       case WEATHER -> R.drawable.ic_scar_type_hazard;
       case OBSTACLE -> R.drawable.ic_scar_type_hazard;
     };

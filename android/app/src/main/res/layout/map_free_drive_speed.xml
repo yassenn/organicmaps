@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F2 — free-drive speedometer: current speed and the road's limit sign, shown while driving
+     without a route (navigation has its own). Driven by FreeDriveSpeedPanel. -->
+<LinearLayout
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:id="@+id/free_drive_speed"
+  android:layout_width="wrap_content"
+  android:layout_height="wrap_content"
+  android:orientation="horizontal"
+  android:gravity="center_vertical"
+  android:visibility="gone"
+  tools:visibility="visible">
+  <LinearLayout
+    android:id="@+id/free_drive_speed_box"
+    android:layout_width="wrap_content"
+    android:layout_height="60dp"
+    android:minWidth="60dp"
+    android:background="@drawable/bg_scar_capsule"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/scar_space_2"
+    android:paddingEnd="@dimen/scar_space_2">
+    <TextView
+      android:id="@+id/free_drive_speed_value"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:includeFontPadding="false"
+      android:lines="1"
+      android:textAppearance="@style/MwmTextAppearance.NavMenu.Number"
+      tools:text="48" />
+    <TextView
+      android:id="@+id/free_drive_speed_units"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:includeFontPadding="false"
+      android:lines="1"
+      android:textAppearance="@style/MwmTextAppearance.NavMenu.Number.Dimension"
+      tools:text="km/h" />
+  </LinearLayout>
+  <app.organicmaps.sdk.widgets.speedlimit.SpeedLimitView
+    android:id="@+id/free_drive_speed_limit"
+    style="@style/MwmWidget.SpeedLimit"
+    android:layout_width="56dp"
+    android:layout_height="56dp"
+    android:layout_marginStart="@dimen/scar_space_2"
+    android:contentDescription="@string/scar_speed_limit" />
+</LinearLayout>

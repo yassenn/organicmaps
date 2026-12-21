@@ -27,7 +27,7 @@ class NearbyMapLayer(context: Context) : Framework.ViewportChangedListener {
         if (started) return
         started = true
         sActive = this
-        Framework.nativeSetViewportChangedListener(this)
+        Framework.addViewportChangedListener(this)
         // Pins on first launch before the user pans: the bundled snapshot is
         // Spain-wide, so render the whole region once the engine is ready.
         renderViewport(SPAIN[0], SPAIN[1], SPAIN[2], SPAIN[3])
@@ -39,7 +39,7 @@ class NearbyMapLayer(context: Context) : Framework.ViewportChangedListener {
         started = false
         if (sActive === this) sActive = null
         mainHandler.removeCallbacks(debouncedRefresh)
-        Framework.nativeSetViewportChangedListener(null)
+        Framework.removeViewportChangedListener(this)
         store.close()
     }
 

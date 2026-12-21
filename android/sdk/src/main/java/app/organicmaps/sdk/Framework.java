@@ -94,6 +94,22 @@ public class Framework
 
   public static native int nativeGetDrawScale();
 
+  /**
+   * Car speed limit of the road at the position, without a route (free drive). Pass the GPS
+   * bearing, or a negative value when it is unknown.
+   *
+   * @return m/s; 0 when the road has no limit; negative when the limit is unknown.
+   */
+  public static native double nativeGetRoadSpeedLimitMps(double lat, double lon, double bearing);
+
+  /**
+   * Closes for the car router the road segment nearest to each point of {@code latLons}
+   * ({@code [lat0, lon0, lat1, lon1, …]}), so routes go around them. Call on the UI thread.
+   *
+   * @return true when the current route crossed a newly closed road and is being rebuilt.
+   */
+  public static native boolean nativeSetRoadClosures(@NonNull double[] latLons);
+
   public static native void nativePokeSearchInViewport();
 
   @Size(2)
@@ -317,11 +333,10 @@ public class Framework
                                                  @NonNull int[] typeOrdinals, @NonNull int[] headings,
                                                  @NonNull int[] otherSide);
 
-  /// Red "enforced segment" overlay on the active route (WS4b). `latlons` is the flat
-  /// (lat, lon) coordinates of every polyline point concatenated; `linePointCounts[m]` is
-  /// the number of points in polyline m. Empty arrays clear the overlay. Call from main thread.
-  public static native void nativeSetHazardSegments(@NonNull double[] latlons, @NonNull int[] linePointCounts,
-                                                    @NonNull double[] arrowLatlons, @NonNull int[] arrowPointCounts);
+  /// Camera direction arrows. `latlons` is the flat (lat, lon) coordinates of every polyline
+  /// point concatenated; `linePointCounts[m]` is the number of points in polyline m. Empty
+  /// arrays clear them. Call from main thread.
+  public static native void nativeSetHazardArrows(@NonNull double[] latlons, @NonNull int[] linePointCounts);
 
   /// Stretches painted over the active car route (route line recoloured). `latlons` holds 4
   /// values per stretch: fromLat, fromLon, toLat, toLon in the direction of travel (from == to:
@@ -464,11 +479,29 @@ public class Framework
   /// Called on the GUI thread whenever the map viewport (pan/zoom) changes.
   public interface ViewportChangedListener
   {
+    // Called from JNI; implementations are kept by a rule in app/proguard-rules.pro.
+    @Keep
     void onViewportChanged();
   }
 
-  /// Registers the single viewport-change listener; pass null to clear it.
+  /// Registers the single viewport-change listener; pass null to clear it. Map layers use
+  /// addViewportChangedListener() instead, so they do not replace each other.
   public static native void nativeSetViewportChangedListener(@Nullable ViewportChangedListener listener);
+
+  private static final ViewportListeners sViewportListeners =
+      new ViewportListeners(Framework::nativeSetViewportChangedListener);
+
+  /// Adds a viewport-change listener next to the others. Main thread.
+  public static void addViewportChangedListener(@NonNull ViewportChangedListener listener)
+  {
+    sViewportListeners.add(listener);
+  }
+
+  /// Removes a listener added with addViewportChangedListener(). Main thread.
+  public static void removeViewportChangedListener(@NonNull ViewportChangedListener listener)
+  {
+    sViewportListeners.remove(listener);
+  }
 
   /// Current map viewport as {minLat, minLon, maxLat, maxLon} in degrees. Returns
   /// an invalid/empty box before the engine has reported its first viewport.

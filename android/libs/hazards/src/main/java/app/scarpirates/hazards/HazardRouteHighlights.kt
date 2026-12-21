@@ -18,6 +18,20 @@ internal object HazardRouteHighlights {
   @JvmStatic
   fun empty(): Result = Result(DoubleArray(0), IntArray(0))
 
+  /**
+   * Highlights for an active route: [inView] is every hazard queried around the route, [shown]
+   * the ones that passed the route filter. Stretches with a line come from [inView]: a section
+   * is stored at its midpoint, which on a bend lies far off the route, so the route filter would
+   * drop it; native snaps the line itself onto the route. Point jams come from [shown].
+   */
+  @JvmStatic
+  fun forRoute(inView: List<Hazard>, shown: List<Hazard>): Result {
+    val byId = LinkedHashMap<String, Hazard>()
+    for (h in inView) if (h.line != null) byId[h.id] = h
+    for (h in shown) byId.putIfAbsent(h.id, h)
+    return build(byId.values.toList())
+  }
+
   @JvmStatic
   fun build(hazards: List<Hazard>): Result {
     val coords = ArrayList<Double>()

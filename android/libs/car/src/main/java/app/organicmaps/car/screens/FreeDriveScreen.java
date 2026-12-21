@@ -29,6 +29,10 @@ import app.scarpirates.hazards.HazardTypeKt;
  */
 public class FreeDriveScreen extends BaseMapScreen implements DefaultLifecycleObserver
 {
+  // One instance: a fresh this::onHazardAlert in onStop would not match the one added in
+  // onStart, so the listener was never removed and piled up on every start.
+  private final HazardAlertService.Listener mHazardAlertListener = this::onHazardAlert;
+
   public FreeDriveScreen(@NonNull CarContext carContext, @NonNull OrganicMaps organicMapsContext,
                          @NonNull Renderer surfaceRenderer)
   {
@@ -38,13 +42,13 @@ public class FreeDriveScreen extends BaseMapScreen implements DefaultLifecycleOb
   @Override
   public void onStart(@NonNull LifecycleOwner owner)
   {
-    HazardAlertService.addListener(this::onHazardAlert);
+    HazardAlertService.addListener(mHazardAlertListener);
   }
 
   @Override
   public void onStop(@NonNull LifecycleOwner owner)
   {
-    HazardAlertService.removeListener(this::onHazardAlert);
+    HazardAlertService.removeListener(mHazardAlertListener);
   }
 
   private void onHazardAlert(@NonNull HazardAlert alert)

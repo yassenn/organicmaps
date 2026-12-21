@@ -43,6 +43,29 @@ std::optional<double> Project(std::vector<m2::PointD> const & polyline, std::vec
     return std::nullopt;
   return along;
 }
+
+// Route points count as inside a section when they lie in this ellipse around its two ends:
+// room for the road to bend between them, but not for the route to run far past either end.
+double constexpr kSectionSlack = 1.15;
+
+bool InsideSection(m2::PointD const & p, m2::PointD const & from, m2::PointD const & to, double lengthM)
+{
+  return mercator::DistanceOnEarth(p, from) + mercator::DistanceOnEarth(p, to) <= kSectionSlack * lengthM;
+}
+
+// Point at |m| metres along |polyline|.
+m2::PointD PointAt(std::vector<m2::PointD> const & polyline, std::vector<double> const & cumulativeM, double m)
+{
+  for (size_t i = 0; i + 1 < polyline.size(); ++i)
+  {
+    if (m > cumulativeM[i + 1])
+      continue;
+    double const len = cumulativeM[i + 1] - cumulativeM[i];
+    double const t = len > 0.0 ? (m - cumulativeM[i]) / len : 0.0;
+    return polyline[i] + (polyline[i + 1] - polyline[i]) * t;
+  }
+  return polyline.back();
+}
 }  // namespace
 
 std::string const & GetColor(RouteHighlight::Kind kind)
@@ -78,22 +101,67 @@ std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & po
       continue;
 
     auto const toM = Project(polyline, cumulativeM, to);
-    if (!toM)
-      continue;
-
     double startM = 0.0;
-    double endM = *toM;
+    double endM = 0.0;
     if (h.m_from == h.m_to)
     {
+      if (!toM)
+        continue;
+      endM = *toM;
       startM = std::max(0.0, endM - kPointHighlightLengthM);
     }
     else
     {
       auto const fromM = Project(polyline, cumulativeM, from);
-      // Both ends must be on the route, in the route's direction (else it is the other carriageway).
-      if (!fromM || *fromM >= endM)
+      if (fromM && toM)
+      {
+        // Both ends on the route, in the route's direction (else it is the other carriageway).
+        if (*fromM >= *toM)
+          continue;
+        startM = *fromM;
+        endM = *toM;
+      }
+      else if (fromM || toM)
+      {
+        // The route joins or leaves the section partway: paint only the stretch it covers,
+        // walking from the end on the route while the route stays inside the section.
+        double const lengthM = mercator::DistanceOnEarth(from, to);
+        if (toM)
+        {
+          endM = startM = *toM;
+          for (size_t i = polyline.size(); i-- > 0;)
+          {
+            if (cumulativeM[i] >= endM)
+              continue;
+            if (!InsideSection(polyline[i], from, to, lengthM))
+              break;
+            startM = cumulativeM[i];
+          }
+        }
+        else
+        {
+          startM = endM = *fromM;
+          for (size_t i = 0; i < polyline.size(); ++i)
+          {
+            if (cumulativeM[i] <= startM)
+              continue;
+            if (!InsideSection(polyline[i], from, to, lengthM))
+              break;
+            endM = cumulativeM[i];
+          }
+        }
+        if (endM <= startM)
+          continue;
+        // The covered stretch must run from the entry towards the exit (else: other carriageway).
+        m2::PointD const a = PointAt(polyline, cumulativeM, startM);
+        m2::PointD const b = PointAt(polyline, cumulativeM, endM);
+        if (mercator::DistanceOnEarth(b, to) >= mercator::DistanceOnEarth(a, to))
+          continue;
+      }
+      else
+      {
         continue;
-      startM = *fromM;
+      }
     }
 
     std::string const & color = GetColor(h.m_kind);

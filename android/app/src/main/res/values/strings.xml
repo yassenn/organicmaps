@@ -1057,4 +1057,14 @@
     <string name="track_recording_stop_and_save">Stop and Save</string>
     <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
     <string name="reverse_route">Reverse route</string>
+    <!-- Report sheet: driver reports that the road ahead is closed -->
+    <string name="scar_report_closure">Road closed</string>
+    <!-- Report sheet: driver reports roadworks on the road -->
+    <string name="scar_report_roadworks">Roadworks</string>
+    <!-- Toast after a report that is kept on the device only (never uploaded) -->
+    <string name="scar_report_saved_local">Reported · kept on this phone</string>
+    <!-- Free-drive speedometer: accessibility label of the road's speed limit sign -->
+    <string name="scar_speed_limit">Speed limit</string>
+    <!-- Toast while navigating: a road closure is on the route, so the route is rebuilt around it -->
+    <string name="scar_road_closed_rerouting">Road closed ahead · finding a way around</string>
 </resources>
