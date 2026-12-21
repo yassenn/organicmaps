@@ -63,6 +63,7 @@ import app.organicmaps.downloader.OnmapDownloader;
 import app.organicmaps.editor.EditorActivity;
 import app.organicmaps.editor.FeatureCategoryActivity;
 import app.organicmaps.editor.OsmLoginActivity;
+import app.organicmaps.hazards.HazardIcons;
 import app.organicmaps.help.HelpActivity;
 import app.organicmaps.intent.Factory;
 import app.organicmaps.intent.IntentProcessor;
@@ -2830,20 +2831,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @DrawableRes
   private static int hazardIconRes(@NonNull HazardType type)
   {
-    return switch (type)
-    {
-      case FIXED_CAMERA -> R.drawable.ic_scar_type_fixed_camera;
-      case MOBILE_CAMERA -> R.drawable.ic_scar_type_mobile_camera;
-      case POLICE -> R.drawable.ic_scar_type_police;
-      case ACCIDENT -> R.drawable.ic_scar_type_accident;
-      case HAZARD -> R.drawable.ic_scar_type_hazard;
-      case TRAFFIC_JAM -> R.drawable.ic_scar_type_traffic_jam;
-      case RED_LIGHT_CAMERA -> R.drawable.ic_scar_type_traffic_jam;
-      case ROADWORKS -> R.drawable.ic_scar_type_roadworks;
-      case CLOSURE -> R.drawable.ic_scar_type_closure;
-      case WEATHER -> R.drawable.ic_scar_type_hazard;
-      case OBSTACLE -> R.drawable.ic_scar_type_hazard;
-    };
+    return HazardIcons.report(type);
   }
 
   /**

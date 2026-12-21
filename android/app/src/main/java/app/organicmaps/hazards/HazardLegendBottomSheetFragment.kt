@@ -84,19 +84,7 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
         // Exhaustive `when`: adding a HazardType is a compile error here until a
         // glyph, a name, a meaning line, and a spoken phrase are supplied.
         @DrawableRes
-        private fun iconOf(type: HazardType): Int = when (type) {
-            HazardType.FIXED_CAMERA -> R.drawable.scar_hazard_fixed_camera
-            HazardType.MOBILE_CAMERA -> R.drawable.scar_hazard_mobile_camera
-            HazardType.POLICE -> R.drawable.scar_hazard_police
-            HazardType.ACCIDENT -> R.drawable.scar_hazard_accident
-            HazardType.HAZARD -> R.drawable.scar_hazard_hazard
-            HazardType.TRAFFIC_JAM -> R.drawable.scar_hazard_traffic_jam
-            HazardType.RED_LIGHT_CAMERA -> R.drawable.scar_hazard_traffic_jam
-            HazardType.ROADWORKS -> R.drawable.scar_hazard_roadworks
-            HazardType.CLOSURE -> R.drawable.scar_hazard_closure
-            HazardType.WEATHER -> R.drawable.scar_hazard_weather
-            HazardType.OBSTACLE -> R.drawable.scar_hazard_obstacle
-        }
+        private fun iconOf(type: HazardType): Int = HazardIcons.legend(type)
 
         @StringRes
         private fun nameOf(type: HazardType): Int = when (type) {
