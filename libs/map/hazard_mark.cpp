@@ -25,8 +25,10 @@ char const * const kSymbolRedLight = "traffic_signals-m";
 // names until the dedicated `scar-hazard-<type>.svg` assets land in the raster
 // atlas via `tools/unix/generate_symbols.sh`; distinct plate colours (below) keep
 // them visually separable on the map today.
-char const * const kSymbolRoadworks = "cycle_barrier-s";    // roadworks/hazard glyph
-char const * const kSymbolClosure = "lift_gate-m";          // closure: barrier arm, unlike jams/red-light
+// Closure and roadworks have their own glyphs, the same shapes as the report sheet (no-entry disc,
+// striped cone), added by tools/python/scar_add_atlas_glyphs.py.
+char const * const kSymbolRoadworks = "scar-hazard-roadworks";
+char const * const kSymbolClosure = "scar-hazard-closure";
 char const * const kSymbolWeather = "warning-unpaved_road"; // weather-warning glyph
 char const * const kSymbolObstacle = "cycle_barrier-s";     // obstacle glyph
 

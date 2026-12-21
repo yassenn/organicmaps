@@ -867,5 +867,7 @@
   <symbol minX="998" maxY="954" name="dot-m" minY="944" maxX="1008"/>
   <symbol minX="0" maxY="973" name="arrow-s" minY="963" maxX="21"/>
   <symbol minX="21" maxY="970" name="arrow-xs" minY="963" maxX="36"/>
+  <symbol minX="988" maxY="94" name="scar-hazard-closure" minY="60" maxX="1022"/>
+  <symbol minX="988" maxY="130" name="scar-hazard-roadworks" minY="96" maxX="1022"/>
  </file>
 </root>

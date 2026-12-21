@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Scar Hazard Maps legend glyph-on-plate (SCA-54 Rev 10 §6). Glyph from
-     Material Symbols (traffic-jam, Apache-2.0); plate colour = scar_severity_critical.
+<!-- Scar Hazard Maps legend glyph-on-plate (SCA-54 Rev 10 §6). Glyph: no-entry disc drawn for Scar, the same as the map and the report sheet; plate colour = scar_severity_critical.
      Live DGT/SCT road-closure incident type. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="28dp"
@@ -19,6 +18,7 @@
       android:scaleY="0.6">
     <path
         android:fillColor="@color/scar_hazard_glyph"
-        android:pathData="M2 22q-.425 0-.712-.288T1 21v-8l2.125-5.075q.175-.425.55-.675T4.5 7h9q.45 0 .825.25t.55.675L17 13v8q0 .425-.288.713T16 22h-1q-.425 0-.712-.288T14 21v-1H4v1q0 .425-.288.713T3 22zm1.8-11h10.375l-.825-2h-8.7zm2.763 5.563Q7 16.125 7 15.5t-.437-1.062T5.5 14t-1.062.438T4 15.5t.438 1.063T5.5 17t1.063-.437m7 0Q14 16.125 14 15.5t-.437-1.062T12.5 14t-1.062.438T11 15.5t.438 1.063T12.5 17t1.063-.437M18 19v-8.6L16.175 6h-10.5l.45-1.075q.175-.425.55-.675T7.5 4h9q.45 0 .825.25t.55.675L20 10v8q0 .425-.288.713T19 19zm3-3V7.4L19.175 3h-10.5l.45-1.075q.175-.425.55-.675T10.5 1h9q.45 0 .825.25t.55.675L23 7v8q0 .425-.288.713T22 16z" />
+        android:fillType="evenOdd"
+        android:pathData="M12,2A10,10 0,1 0,12 22A10,10 0,1 0,12 2ZM6,10.5L18,10.5L18,13.5L6,13.5Z" />
   </group>
 </vector>
