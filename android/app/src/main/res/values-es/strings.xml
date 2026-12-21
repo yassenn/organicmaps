@@ -919,4 +919,6 @@
     <string name="scar_report_saved_local">Avisado · guardado en este teléfono</string>
     <!-- Free-drive speedometer: accessibility label of the road's speed limit sign -->
     <string name="scar_speed_limit">Límite de velocidad</string>
+    <!-- Toast while navigating: a road closure is on the route, so the route is rebuilt around it -->
+    <string name="scar_road_closed_rerouting">Carretera cortada más adelante · buscando otra ruta</string>
 </resources>

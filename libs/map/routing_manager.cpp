@@ -508,6 +508,49 @@ RouterType RoutingManager::GetLastUsedRouter() const
   }
 }
 
+bool RoutingManager::SetRoadBlocks(traffic::AllMwmTrafficInfo && blocks)
+{
+  auto const sameColoring = [](auto const & a, auto const & b) { return *a.second == *b.second; };
+  if (blocks.size() == m_roadBlocks.size() &&
+      std::equal(blocks.begin(), blocks.end(), m_roadBlocks.begin(), [&](auto const & a, auto const & b)
+  { return a.first == b.first && sameColoring(a, b); }))
+  {
+    return false;  // Unchanged: no rebuild, even when the route cannot avoid a closure.
+  }
+  m_roadBlocks = std::move(blocks);
+
+  bool crossesBlock = false;
+  if (auto const * route = m_routingSession.GetRoute(); route && m_numMwmIDs)
+  {
+    // Closed segments by country name, as route segments carry the router's NumMwmId.
+    std::map<std::string, traffic::TrafficInfo::Coloring const *> byCountry;
+    for (auto const & [mwmId, coloring] : m_roadBlocks)
+      if (mwmId.IsAlive())
+        byCountry[mwmId.GetInfo()->GetCountryName()] = coloring.get();
+
+    for (auto const & routeSegment : route->GetRouteSegments())
+    {
+      auto const & segment = routeSegment.GetSegment();
+      if (!m_numMwmIDs->ContainsFileForMwm(segment.GetMwmId()))
+        continue;
+      auto const it = byCountry.find(m_numMwmIDs->GetFile(segment.GetMwmId()).GetName());
+      if (it == byCountry.end())
+        continue;
+      traffic::TrafficInfo::RoadSegmentId const id(
+          segment.GetFeatureId(), static_cast<uint16_t>(segment.GetSegmentIdx()),
+          segment.IsForward() ? traffic::TrafficInfo::RoadSegmentId::kForwardDirection
+                              : traffic::TrafficInfo::RoadSegmentId::kReverseDirection);
+      if (it->second->count(id) != 0)
+      {
+        crossesBlock = true;
+        break;
+      }
+    }
+  }
+  m_routingSession.SetRoadBlocks(m_roadBlocks, crossesBlock);
+  return crossesBlock;
+}
+
 void RoutingManager::Init(std::shared_ptr<routing::NumMwmIds> ptr)
 {
   m_numMwmIDs = std::move(ptr);

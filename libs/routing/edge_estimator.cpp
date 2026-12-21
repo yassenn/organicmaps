@@ -454,9 +454,12 @@ double CarEstimator::CalcSegmentWeight(Segment const & segment, RoadGeometry con
   {
     SpeedGroup const speedGroup = m_trafficStash->GetSpeedGroup(segment);
     ASSERT_LESS(speedGroup, SpeedGroup::Count, ());
-    double const trafficFactor = CalcTrafficFactor(speedGroup);
-    result *= trafficFactor;
-    if (speedGroup != SpeedGroup::Unknown && speedGroup != SpeedGroup::G5)
+    // A closed road only steers the route away; when the route cannot avoid it (it starts or ends
+    // there) the ETA stays the plain driving time.
+    bool const etaOverClosure = speedGroup == SpeedGroup::TempBlock && purpose == Purpose::ETA;
+    if (!etaOverClosure)
+      result *= CalcTrafficFactor(speedGroup);
+    if (!etaOverClosure && speedGroup != SpeedGroup::Unknown && speedGroup != SpeedGroup::G5)
     {
       // Current time estimation are too optimistic.
       // Need more accurate tuning: traffic lights, traffic jams, road models and so on.

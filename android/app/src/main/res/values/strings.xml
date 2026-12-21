@@ -1065,4 +1065,6 @@
     <string name="scar_report_saved_local">Reported · kept on this phone</string>
     <!-- Free-drive speedometer: accessibility label of the road's speed limit sign -->
     <string name="scar_speed_limit">Speed limit</string>
+    <!-- Toast while navigating: a road closure is on the route, so the route is rebuilt around it -->
+    <string name="scar_road_closed_rerouting">Road closed ahead · finding a way around</string>
 </resources>

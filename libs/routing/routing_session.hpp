@@ -142,6 +142,10 @@ public:
   /// \note. This method may be called from any thread because it touches class data on gui thread.
   void OnTrafficInfoRemoved(MwmSet::MwmId const & mwmId) override;
 
+  /// Replaces the road blocks (closed segments) the car router avoids, and rebuilds the route
+  /// around them when |rebuild| is true.
+  void SetRoadBlocks(traffic::AllMwmTrafficInfo const & blocks, bool rebuild);
+
   // TrafficCache overrides:
   /// \note. This method may be called from any thread because it touches only data
   /// protected by mutex in TrafficCache class.

@@ -1164,6 +1164,19 @@ JNIEXPORT jdouble Java_app_organicmaps_sdk_Framework_nativeGetRoadSpeedLimitMps(
   return frm()->GetRoadSpeedLimitMps(ms::LatLon(lat, lon), bearing);
 }
 
+JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeSetRoadClosures(JNIEnv * env, jclass,
+                                                                           jdoubleArray jLatLons)
+{
+  jsize const count = env->GetArrayLength(jLatLons);
+  std::vector<jdouble> latLons(count);
+  env->GetDoubleArrayRegion(jLatLons, 0, count, latLons.data());
+  std::vector<ms::LatLon> closures;
+  closures.reserve(count / 2);
+  for (jsize i = 0; i + 1 < count; i += 2)
+    closures.emplace_back(latLons[i], latLons[i + 1]);
+  return static_cast<jboolean>(frm()->SetRoadClosures(closures));
+}
+
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativePokeSearchInViewport(JNIEnv * env, jclass)
 {
   frm()->GetSearchAPI().PokeSearchInViewport();

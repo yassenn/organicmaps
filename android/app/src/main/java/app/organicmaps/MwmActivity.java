@@ -143,6 +143,7 @@ import app.organicmaps.util.WindowInsetUtils.BaselinePaddingInsetsListener;
 import app.organicmaps.util.bottomsheet.MenuBottomSheetFragment;
 import app.organicmaps.util.bottomsheet.MenuBottomSheetItem;
 import app.organicmaps.widget.FreeDriveSpeedPanel;
+import app.organicmaps.widget.RoadClosureFeeder;
 import app.organicmaps.widget.placepage.PlacePageController;
 import app.organicmaps.widget.placepage.PlacePageViewModel;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
@@ -213,6 +214,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private NavigationController mNavigationController;
 
   private final FreeDriveSpeedPanel mFreeDriveSpeedPanel = new FreeDriveSpeedPanel();
+
+  private final RoadClosureFeeder mRoadClosureFeeder = new RoadClosureFeeder();
   @Nullable
   private OnmapDownloader mOnmapDownloader;
 
@@ -1161,6 +1164,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     RoutingController.get().applyPendingRoutingOptions();
     LocationState.nativeSetListener(this);
     MwmApplication.from(this).getLocationHelper().addListener(this);
+    mRoadClosureFeeder.refresh(this);
     Utils.keepScreenOn(Config.isKeepScreenOnEnabled() || RoutingController.get().isNavigating(), getWindow());
   }
 
@@ -1752,6 +1756,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     final RoutingController routing = RoutingController.get();
     mFreeDriveSpeedPanel.update(findViewById(R.id.free_drive_speed), location, routing.isNavigating(),
                                 new HazardSettings(this).isVoiceEnabled());
+    mRoadClosureFeeder.onLocationUpdated(this);
     if (!routing.isNavigating())
       return;
 
@@ -2780,6 +2785,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     {
       store.close();
     }
+    if (type == HazardType.CLOSURE)
+      mRoadClosureFeeder.refresh(this);
     Toast.makeText(this, HazardReporter.queuesForUpload(type) ? R.string.scar_report_queued : R.string.scar_report_saved_local,
                    Toast.LENGTH_SHORT)
         .show();

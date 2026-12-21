@@ -6,8 +6,8 @@
 #include <optional>
 #include <vector>
 
-// Picks the road a driver is on from nearby road polylines, so the free-drive speed limit can be
-// read without an active route.
+// Picks the road a driver (or a reported closure) is on from nearby road polylines, so the free-drive
+// speed limit can be read without an active route and a closure can block that road segment.
 namespace road_speed_limit
 {
 struct Road
@@ -18,6 +18,7 @@ struct Road
 struct Match
 {
   size_t m_index = 0;       // Into the roads given to PickNearestRoad.
+  size_t m_segmentIdx = 0;  // The road's segment from point m_segmentIdx to the next one.
   bool m_forward = true;    // The driver moves in the road's point order.
   double m_distanceM = 0.0;
 };

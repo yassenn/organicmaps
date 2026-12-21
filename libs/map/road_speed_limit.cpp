@@ -55,7 +55,7 @@ std::optional<Match> PickNearestRoad(std::vector<Road> const & roads, m2::PointD
       }
       if (!best || score < bestScore)
       {
-        best = Match{i, forward, distanceM};
+        best = Match{i, j - 1, forward, distanceM};
         bestScore = score;
       }
     }

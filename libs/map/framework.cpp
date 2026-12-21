@@ -2165,15 +2165,13 @@ FeatureID Framework::GetFeatureAtPoint(m2::PointD const & mercator) const
   return GetSelectionProcessor().GetFeatureAtPoint(mercator);
 }
 
-double Framework::GetRoadSpeedLimitMps(ms::LatLon const & ll, double bearingDeg)
+namespace
 {
-  double constexpr kSearchRadiusM = 30.0;
-  m2::PointD const pt = mercator::FromLatLon(ll);
-  auto const & dataSource = m_featuresFetcher.GetDataSource();
+// Car roads around |pt|, with their feature ids in the same order.
+void CollectCarRoads(DataSource const & dataSource, m2::PointD const & pt, double radiusM,
+                     std::vector<road_speed_limit::Road> & roads, std::vector<FeatureID> & ids)
+{
   auto const & carModel = routing::CarModel::AllLimitsInstance();
-
-  std::vector<road_speed_limit::Road> roads;
-  std::vector<FeatureID> ids;
   dataSource.ForEachInRect([&](FeatureType & ft)
   {
     if (ft.GetGeomType() != feature::GeomType::Line || !carModel.IsRoad(feature::TypesHolder(ft)))
@@ -2185,7 +2183,49 @@ double Framework::GetRoadSpeedLimitMps(ms::LatLon const & ll, double bearingDeg)
       road.m_points.push_back(ft.GetPoint(i));
     roads.push_back(std::move(road));
     ids.push_back(ft.GetID());
-  }, mercator::RectByCenterXYAndSizeInMeters(pt, kSearchRadiusM), scales::GetUpperScale());
+  }, mercator::RectByCenterXYAndSizeInMeters(pt, radiusM), scales::GetUpperScale());
+}
+}  // namespace
+
+bool Framework::SetRoadClosures(std::vector<ms::LatLon> const & closures)
+{
+  // Reported positions are a few metres off the road; farther than this there is no road to close.
+  double constexpr kSnapRadiusM = 40.0;
+  using traffic::TrafficInfo;
+  std::map<MwmSet::MwmId, TrafficInfo::Coloring> colorings;
+  for (auto const & ll : closures)
+  {
+    m2::PointD const pt = mercator::FromLatLon(ll);
+    std::vector<road_speed_limit::Road> roads;
+    std::vector<FeatureID> ids;
+    CollectCarRoads(m_featuresFetcher.GetDataSource(), pt, kSnapRadiusM, roads, ids);
+    auto const match = road_speed_limit::PickNearestRoad(roads, pt, -1.0 /* bearing */, kSnapRadiusM);
+    if (!match)
+      continue;
+    FeatureID const & fid = ids[match->m_index];
+    auto & coloring = colorings[fid.m_mwmId];
+    auto const segmentIdx = static_cast<uint16_t>(match->m_segmentIdx);
+    coloring[TrafficInfo::RoadSegmentId(fid.m_index, segmentIdx, TrafficInfo::RoadSegmentId::kForwardDirection)] =
+        traffic::SpeedGroup::TempBlock;
+    coloring[TrafficInfo::RoadSegmentId(fid.m_index, segmentIdx, TrafficInfo::RoadSegmentId::kReverseDirection)] =
+        traffic::SpeedGroup::TempBlock;
+  }
+
+  traffic::AllMwmTrafficInfo blocks;
+  for (auto & [mwmId, coloring] : colorings)
+    blocks.emplace(mwmId, std::make_shared<TrafficInfo::Coloring const>(std::move(coloring)));
+  return m_routingManager.SetRoadBlocks(std::move(blocks));
+}
+
+double Framework::GetRoadSpeedLimitMps(ms::LatLon const & ll, double bearingDeg)
+{
+  double constexpr kSearchRadiusM = 30.0;
+  m2::PointD const pt = mercator::FromLatLon(ll);
+  auto const & dataSource = m_featuresFetcher.GetDataSource();
+
+  std::vector<road_speed_limit::Road> roads;
+  std::vector<FeatureID> ids;
+  CollectCarRoads(dataSource, pt, kSearchRadiusM, roads, ids);
 
   auto const match = road_speed_limit::PickNearestRoad(roads, pt, bearingDeg, kSearchRadiusM);
   if (!match)

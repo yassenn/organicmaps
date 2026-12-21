@@ -52,4 +52,13 @@ UNIT_TEST(RoadSpeedLimit_AtACrossingPrefersTheRoadAlongTheTravel)
   TEST(match, ());
   TEST_EQUAL(match->m_index, 1, ());
 }
+UNIT_TEST(RoadSpeedLimit_ReportsTheNearestSegmentOfTheRoad)
+{
+  // One road with three ~111 m segments going north: a closure reported next to the middle one.
+  Road const road{{mercator::FromLatLon(41.0, 2.0), mercator::FromLatLon(41.001, 2.0),
+                   mercator::FromLatLon(41.002, 2.0), mercator::FromLatLon(41.003, 2.0)}};
+  auto const match = PickNearestRoad({road}, mercator::FromLatLon(41.0015, 2.00005), -1.0, 25.0);
+  TEST(match, ());
+  TEST_EQUAL(match->m_segmentIdx, 1, ());
+}
 }  // namespace road_speed_limit_tests

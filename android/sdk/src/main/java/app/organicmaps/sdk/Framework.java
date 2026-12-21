@@ -102,6 +102,14 @@ public class Framework
    */
   public static native double nativeGetRoadSpeedLimitMps(double lat, double lon, double bearing);
 
+  /**
+   * Closes for the car router the road segment nearest to each point of {@code latLons}
+   * ({@code [lat0, lon0, lat1, lon1, …]}), so routes go around them. Call on the UI thread.
+   *
+   * @return true when the current route crossed a newly closed road and is being rebuilt.
+   */
+  public static native boolean nativeSetRoadClosures(@NonNull double[] latLons);
+
   public static native void nativePokeSearchInViewport();
 
   @Size(2)

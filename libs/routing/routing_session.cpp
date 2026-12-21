@@ -901,6 +901,16 @@ void RoutingSession::OnTrafficInfoRemoved(MwmSet::MwmId const & mwmId)
   });
 }
 
+void RoutingSession::SetRoadBlocks(traffic::AllMwmTrafficInfo const & blocks, bool rebuild)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  Clear();
+  for (auto const & [mwmId, coloring] : blocks)
+    Set(mwmId, coloring);
+  if (rebuild)
+    RebuildRouteOnTrafficUpdate();
+}
+
 void RoutingSession::CopyTraffic(traffic::AllMwmTrafficInfo & trafficColoring) const
 {
   TrafficCache::CopyTraffic(trafficColoring);

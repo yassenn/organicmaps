@@ -697,6 +697,10 @@ public:
   /// without a route: m/s, 0 when the road has no limit, negative when it is unknown.
   double GetRoadSpeedLimitMps(ms::LatLon const & ll, double bearingDeg);
 
+  /// Closes, for the car router, the road segment nearest to each of |closures| (both directions).
+  /// \returns true when the current route crossed a newly closed segment and is being rebuilt.
+  bool SetRoadClosures(std::vector<ms::LatLon> const & closures);
+
   void MemoryWarning();
   void EnterBackground();
   void EnterForeground();
