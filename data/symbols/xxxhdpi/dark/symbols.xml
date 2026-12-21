@@ -867,5 +867,7 @@
   <symbol minX="2907" maxY="1187" name="dot-m" minY="1169" maxX="2925"/>
   <symbol minX="2925" maxY="1187" name="arrow-s" minY="1169" maxX="2968"/>
   <symbol minX="2968" maxY="1180" name="arrow-xs" minY="1169" maxX="2997"/>
+  <symbol minX="2" maxY="2046" name="scar-hazard-danger_zone" minY="1971" maxX="77"/>
+  <symbol minX="82" maxY="2046" name="scar-hazard-surveillance" minY="1971" maxX="157"/>
  </file>
 </root>
