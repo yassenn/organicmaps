@@ -2637,7 +2637,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   }
 
   /**
-   * R2 — the report flow groups the six frozen hazard types into categories (never a
+   * R2 — the report flow groups the reportable hazard types into categories (never a
    * new type): the FAB opens the category chooser, then a sub-type chooser, then a confirm.
    */
   private enum HazardReportCategory
@@ -2664,7 +2664,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     {
       case CAMERAS -> new HazardType[] { HazardType.FIXED_CAMERA, HazardType.MOBILE_CAMERA };
       case POLICE -> new HazardType[] { HazardType.POLICE };
-      case ROAD -> new HazardType[] { HazardType.ACCIDENT, HazardType.HAZARD };
+      case ROAD -> new HazardType[] { HazardType.ACCIDENT, HazardType.HAZARD, HazardType.CLOSURE, HazardType.ROADWORKS };
       case TRAFFIC -> new HazardType[] { HazardType.TRAFFIC_JAM };
     };
   }
@@ -2696,7 +2696,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (mPendingCategory == null)
       return items;
     for (final HazardType type : subtypesOf(mPendingCategory))
-      items.add(MenuBottomSheetItem.withChip(hazardTitleRes(type), hazardIconRes(type),
+      items.add(MenuBottomSheetItem.withChip(reportTitleRes(type), hazardIconRes(type),
                                              hazardReportChipRes(type), hazardReportChipFillRes(type),
                                              () -> onHazardSubtypeSelected(type)));
     return items;
@@ -2773,7 +2773,21 @@ public class MwmActivity extends BaseMwmFragmentActivity
     {
       store.close();
     }
-    Toast.makeText(this, R.string.scar_report_queued, Toast.LENGTH_SHORT).show();
+    Toast.makeText(this, HazardReporter.queuesForUpload(type) ? R.string.scar_report_queued : R.string.scar_report_saved_local,
+                   Toast.LENGTH_SHORT)
+        .show();
+  }
+
+  /** The report sheet names one thing the driver sees ("Road closed"), not a settings category. */
+  @StringRes
+  private static int reportTitleRes(@NonNull HazardType type)
+  {
+    return switch (type)
+    {
+      case CLOSURE -> R.string.scar_report_closure;
+      case ROADWORKS -> R.string.scar_report_roadworks;
+      default -> hazardTitleRes(type);
+    };
   }
 
   @StringRes
@@ -2807,8 +2821,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
       case HAZARD -> R.drawable.ic_scar_type_hazard;
       case TRAFFIC_JAM -> R.drawable.ic_scar_type_traffic_jam;
       case RED_LIGHT_CAMERA -> R.drawable.ic_scar_type_traffic_jam;
-      case ROADWORKS -> R.drawable.ic_scar_type_hazard;
-      case CLOSURE -> R.drawable.ic_scar_type_hazard;
+      case ROADWORKS -> R.drawable.ic_scar_type_roadworks;
+      case CLOSURE -> R.drawable.ic_scar_type_closure;
       case WEATHER -> R.drawable.ic_scar_type_hazard;
       case OBSTACLE -> R.drawable.ic_scar_type_hazard;
     };

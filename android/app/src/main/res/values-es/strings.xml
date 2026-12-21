@@ -911,4 +911,10 @@
     <string name="track_recording_stop_and_save">Parar y guardar</string>
     <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
     <string name="reverse_route">Invertir ruta</string>
+    <!-- Report sheet: driver reports that the road ahead is closed -->
+    <string name="scar_report_closure">Carretera cortada</string>
+    <!-- Report sheet: driver reports roadworks on the road -->
+    <string name="scar_report_roadworks">Obras</string>
+    <!-- Toast after a report that is kept on the device only (never uploaded) -->
+    <string name="scar_report_saved_local">Avisado · guardado en este teléfono</string>
 </resources>
