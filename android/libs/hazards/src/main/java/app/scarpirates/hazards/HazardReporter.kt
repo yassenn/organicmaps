@@ -38,6 +38,13 @@ class HazardReporter(
   companion object {
     const val LOCAL_ID_PREFIX = "local-"
 
+    /**
+     * True when the approach alert may ask "still there / not there" about [hazard]: never for
+     * the driver's own on-device report.
+     */
+    @JvmStatic
+    fun asksToConfirm(hazard: Hazard): Boolean = !hazard.id.startsWith(LOCAL_ID_PREFIX)
+
     /** Report lifetimes, hours — same as hazard-service EXPIRY_HOURS. */
     private val LIFETIME_HOURS = mapOf(
       HazardType.POLICE to 2,

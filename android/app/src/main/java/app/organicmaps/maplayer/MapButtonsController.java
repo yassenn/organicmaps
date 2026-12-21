@@ -58,6 +58,7 @@ import app.scarpirates.hazards.HazardAlertService;
 import app.scarpirates.hazards.HazardDirectionStore;
 import app.scarpirates.hazards.HazardRouteFilter;
 import app.scarpirates.hazards.HazardMapLayer;
+import app.scarpirates.hazards.HazardReporter;
 import app.scarpirates.hazards.HazardSettings;
 import app.scarpirates.hazards.HazardStore;
 import app.scarpirates.hazards.HazardTimes;
@@ -366,7 +367,7 @@ public class MapButtonsController extends Fragment
       mCapsuleHandler.postDelayed(this::resetHazardCapsule, CAPSULE_ACTIVE_MS);
     }
     // A camera with an unknown direction gets the direction question; otherwise the alerter.
-    if (!maybeAskDirection(alert))
+    if (!maybeAskDirection(alert) && HazardReporter.asksToConfirm(alert.getHazard()))
       showHazardAlerter(alert);
   }
 
