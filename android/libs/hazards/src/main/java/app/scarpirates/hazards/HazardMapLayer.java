@@ -45,7 +45,7 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
       return;
     mStarted = true;
     sActive = this;
-    Framework.nativeSetViewportChangedListener(this);
+    Framework.addViewportChangedListener(this);
     // Live DGT/SCT incidents: pull now (throttled) and every LIVE_POLL_MS while showing.
     mMainHandler.removeCallbacks(mLivePoll);
     mMainHandler.post(mLivePoll);
@@ -83,7 +83,7 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
       sActive = null;
     mMainHandler.removeCallbacks(mDebouncedRefresh);
     mMainHandler.removeCallbacks(mLivePoll);
-    Framework.nativeSetViewportChangedListener(null);
+    Framework.removeViewportChangedListener(this);
   }
 
   /** Immediate re-render of the current viewport (resume, sync, settings change). */

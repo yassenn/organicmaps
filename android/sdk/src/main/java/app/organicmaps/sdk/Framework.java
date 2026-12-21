@@ -468,8 +468,24 @@ public class Framework
     void onViewportChanged();
   }
 
-  /// Registers the single viewport-change listener; pass null to clear it.
+  /// Registers the single viewport-change listener; pass null to clear it. Map layers use
+  /// addViewportChangedListener() instead, so they do not replace each other.
   public static native void nativeSetViewportChangedListener(@Nullable ViewportChangedListener listener);
+
+  private static final ViewportListeners sViewportListeners =
+      new ViewportListeners(Framework::nativeSetViewportChangedListener);
+
+  /// Adds a viewport-change listener next to the others. Main thread.
+  public static void addViewportChangedListener(@NonNull ViewportChangedListener listener)
+  {
+    sViewportListeners.add(listener);
+  }
+
+  /// Removes a listener added with addViewportChangedListener(). Main thread.
+  public static void removeViewportChangedListener(@NonNull ViewportChangedListener listener)
+  {
+    sViewportListeners.remove(listener);
+  }
 
   /// Current map viewport as {minLat, minLon, maxLat, maxLon} in degrees. Returns
   /// an invalid/empty box before the engine has reported its first viewport.
