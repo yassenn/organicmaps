@@ -94,6 +94,13 @@ object RegionBundleWatcher {
     if (set.add(regionId)) prefs(context).edit().putStringSet(KEY_REGIONS, set).apply()
   }
 
+  /** The backend address changed: refetch every downloaded region's bundle (conditional GETs). */
+  @JvmStatic
+  fun refetchAll(context: Context) {
+    val app = context.applicationContext
+    for (regionId in tracked(app)) RegionBundleWorker.fetch(app, regionId)
+  }
+
   /** Called once a region's bundle is deleted. */
   fun forget(context: Context, regionId: String) {
     val set = HashSet(tracked(context))

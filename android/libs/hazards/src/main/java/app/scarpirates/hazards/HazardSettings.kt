@@ -17,6 +17,12 @@ fun prefKey(type: HazardType): String = "hazards_" + type.wireName
  */
 const val ROUTE_ONLY_DISPLAY_KEY = "hazards_route_only_display"
 
+/** Opt-in for traffic CCTV / ALPR alerts (prefs_hazards.xml). */
+const val SURVEILLANCE_ALERTS_KEY = "hazards_surveillance_alerts"
+
+/** Public backend URL for region radar bundles (prefs_hazards.xml). */
+const val PUBLIC_URL_KEY = "hazards_public_url"
+
 /**
  * User-facing hazard settings (SharedPreferences-backed, no Dagger in this fork).
  *
@@ -50,6 +56,34 @@ class HazardSettings(context: Context) {
   fun setRouteOnlyDisplay(enabled: Boolean) {
     prefs.edit().putBoolean(ROUTE_ONLY_DISPLAY_KEY, enabled).apply()
   }
+
+  /**
+   * Warn (voice + banner) about traffic CCTV / ALPR cameras. Off by default: they are shown on
+   * the map but do not enforce speed, so warning like a speed camera would be noise.
+   */
+  fun isSurveillanceAlertEnabled(): Boolean = prefs.getBoolean(SURVEILLANCE_ALERTS_KEY, false)
+
+  fun setSurveillanceAlertEnabled(enabled: Boolean) {
+    prefs.edit().putBoolean(SURVEILLANCE_ALERTS_KEY, enabled).apply()
+  }
+
+  /** Whether [type] may raise a proximity alert (its map switch, plus the opt-in for CCTV). */
+  fun isAlertEnabled(type: HazardType): Boolean =
+    isTypeEnabled(type) && (type != HazardType.SURVEILLANCE_CAMERA || isSurveillanceAlertEnabled())
+
+  /**
+   * Public (internet) backend base URL, e.g. "https://radar.example.org". Region radar bundles
+   * are fetched from it first, then from the LAN backend. Empty = not configured; the app works
+   * fully without any backend.
+   */
+  fun publicBaseUrl(): String = prefs.getString(PUBLIC_URL_KEY, "") ?: ""
+
+  fun setPublicBaseUrl(url: String) {
+    prefs.edit().putString(PUBLIC_URL_KEY, url.trim()).apply()
+  }
+
+  /** Backends to fetch region bundles from, in order: public, then LAN (blank ones skipped). */
+  fun bundleBaseUrls(): List<String> = listOf(publicBaseUrl(), lanBaseUrl()).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 
   /** Master voice-alerts switch (independent of the route voice instructions). */
   /** Pull live DGT/SCT incidents straight from DGT whenever there is internet (default on). */

@@ -35,7 +35,7 @@ class RegionBundleWorker(context: Context, params: WorkerParameters) : Coroutine
       val outcome = sync.onMapReady(regionId)
       android.util.Log.i("ScarHazard", "region bundle $regionId: $outcome")
       if (outcome == BundleSyncOutcome.UPDATED) HazardMapLayer.requestRefresh()
-      val hasBackend = HazardSettings(applicationContext).lanBaseUrl().isNotBlank()
+      val hasBackend = HazardSettings(applicationContext).bundleBaseUrls().isNotEmpty()
       return if (outcome == BundleSyncOutcome.OFFLINE && hasBackend && runAttemptCount < MAX_ATTEMPTS) Result.retry()
       else Result.success()
     } catch (e: Exception) {
@@ -53,8 +53,9 @@ class RegionBundleWorker(context: Context, params: WorkerParameters) : Coroutine
     private const val MAX_ATTEMPTS = 6
 
     fun create(context: Context, store: RegionBundleStore): RegionBundleSync {
-      val url = HazardSettings(context).lanBaseUrl()
-      val api = if (url.isBlank()) null else OkHttpRegionBundleApi(url)
+      // Public server first, then LAN; none configured = cached/bundled data only.
+      val urls = HazardSettings(context).bundleBaseUrls()
+      val api = if (urls.isEmpty()) null else FallbackRegionBundleApi(urls.map { OkHttpRegionBundleApi(it) })
       return RegionBundleSync(api, RegionBundleCache(File(context.filesDir, "hazard_bundles")), store)
     }
 

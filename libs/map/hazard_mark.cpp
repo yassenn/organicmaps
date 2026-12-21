@@ -29,6 +29,9 @@ char const * const kSymbolRoadworks = "cycle_barrier-s";    // roadworks/hazard 
 char const * const kSymbolClosure = "lift_gate-m";          // closure: barrier arm, unlike jams/red-light
 char const * const kSymbolWeather = "warning-unpaved_road"; // weather-warning glyph
 char const * const kSymbolObstacle = "cycle_barrier-s";     // obstacle glyph
+// Packed by tools/python/scar_hazard_glyphs.py (SVG sources in data/styles/default/*/symbols).
+char const * const kSymbolDangerZone = "scar-hazard-danger_zone";    // zone ring + "!"
+char const * const kSymbolSurveillance = "scar-hazard-surveillance";  // eye
 
 // Reserved severity colour constants (SCA-47 Rev B §3.6). Defined in the styles'
 // `colors` block and packed into every style variant, both light and dark.
@@ -151,6 +154,8 @@ char const * HazardMark::SymbolName(Type type)
   case Type::Closure: return kSymbolClosure;
   case Type::Weather: return kSymbolWeather;
   case Type::Obstacle: return kSymbolObstacle;
+  case Type::DangerZone: return kSymbolDangerZone;
+  case Type::Surveillance: return kSymbolSurveillance;
   case Type::Count: UNREACHABLE();
   }
   UNREACHABLE();
@@ -176,6 +181,8 @@ df::ColorConstant HazardMark::SeverityColor(Type type)
   case Type::Closure: return kScarCritical;
   case Type::Weather: return kScarInfo;
   case Type::Obstacle: return kScarWarning;
+  case Type::DangerZone: return kScarWarning;
+  case Type::Surveillance: return kScarInfo;
   case Type::Count: UNREACHABLE();
   }
   UNREACHABLE();

@@ -31,19 +31,28 @@ enum class HazardType(val isUserReport: Boolean) {
   WEATHER(false),
 
   /** Obstacle on the road (debris, stopped vehicle, infrastructure damage). */
-  OBSTACLE(false);
+  OBSTACLE(false),
+
+  // Region radar bundles (hazard-service bundles.py).
+  /** France: a decree-2012-3 danger zone (never a device position, cameras are not shown there). */
+  DANGER_ZONE(false),
+
+  /**
+   * Traffic CCTV, surveillance cameras and number-plate readers (ALPR). They watch the road but
+   * do not enforce speed: own icon, and no warning unless the driver turns it on.
+   */
+  SURVEILLANCE_CAMERA(false);
 
   companion object {
     /**
      * Server types the app shows as one of its own (hazard-service API.md): number-plate
-     * readers and traffic CCTV warn like fixed cameras, DGT INVIVE speed-watch sections like
-     * mobile cameras, and France's `danger_zone` as a generic hazard (never a camera).
+     * readers and traffic CCTV are surveillance cameras, DGT INVIVE speed-watch sections
+     * warn like mobile cameras.
      */
     private val ALIASES = mapOf(
-      "alpr_camera" to FIXED_CAMERA,
-      "traffic_surveillance" to FIXED_CAMERA,
+      "alpr_camera" to SURVEILLANCE_CAMERA,
+      "traffic_surveillance" to SURVEILLANCE_CAMERA,
       "speed_watch_section" to MOBILE_CAMERA,
-      "danger_zone" to HAZARD,
     )
 
     /** Parses the wire value; unknown values (future server types) fall back to HAZARD. */

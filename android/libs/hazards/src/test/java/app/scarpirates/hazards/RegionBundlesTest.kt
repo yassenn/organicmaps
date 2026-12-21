@@ -21,7 +21,8 @@ class RegionBundlesTest {
     api.next = downloaded("v1", "\"e1\"", row("osm-n1", "fixed_camera"), row("osm-n2", "alpr_camera"))
     assertEquals(BundleSyncOutcome.UPDATED, sync.onMapReady(MADRID))
     assertEquals(setOf("osm-n1", "osm-n2"), store.hazards.keys)
-    assertEquals(HazardType.FIXED_CAMERA, store.hazards["osm-n2"]!!.type) // ALPR warns as a camera
+    // ALPR is its own surveillance category, never a speed-camera warning.
+    assertEquals(HazardType.SURVEILLANCE_CAMERA, store.hazards["osm-n2"]!!.type)
     assertEquals("\"e1\"", cache.meta(MADRID)!!.etag)
     assertEquals("v1", cache.meta(MADRID)!!.version)
 
@@ -93,7 +94,7 @@ class RegionBundlesTest {
       row("osm-n6", "mobile_camera"), row("osm-n7", "red_light_camera"))
     sync.onMapReady("France_Ile-de-France_Paris")
     assertEquals(setOf("fr-dz-2000-1-2"), store.hazards.keys)
-    assertEquals(HazardType.HAZARD, store.hazards["fr-dz-2000-1-2"]!!.type)
+    assertEquals(HazardType.DANGER_ZONE, store.hazards["fr-dz-2000-1-2"]!!.type)
     assertTrue(RegionBundlePolicy.isFrance("France"))
     assertFalse(RegionBundlePolicy.isFrance("French Polynesia"))
   }
@@ -108,9 +109,40 @@ class RegionBundlesTest {
 
   @Test
   fun serverOnlyTypesMapToAppTypes() {
-    assertEquals(HazardType.FIXED_CAMERA, HazardType.fromWire("traffic_surveillance"))
+    assertEquals(HazardType.SURVEILLANCE_CAMERA, HazardType.fromWire("traffic_surveillance"))
+    assertEquals(HazardType.SURVEILLANCE_CAMERA, HazardType.fromWire("alpr_camera"))
+    assertEquals(HazardType.DANGER_ZONE, HazardType.fromWire("danger_zone"))
     assertEquals(HazardType.MOBILE_CAMERA, HazardType.fromWire("speed_watch_section"))
     assertEquals(HazardType.HAZARD, HazardType.fromWire("something_new"))
+  }
+
+  @Test
+  fun publicServerFirstThenLan() {
+    val public = FakeApi()
+    val lan = FakeApi()
+    val both = FallbackRegionBundleApi(listOf(public, lan))
+    public.next = BundleFetchResult.NotModified
+    lan.next = BundleFetchResult.Failure("unused")
+    assertEquals(BundleFetchResult.NotModified, both.fetch(MADRID, "e"))
+    assertEquals(null, lan.lastEtag) // LAN never asked
+    public.next = BundleFetchResult.Failure("offline")
+    lan.next = BundleFetchResult.NotModified
+    assertEquals(BundleFetchResult.NotModified, both.fetch(MADRID, "e"))
+    assertEquals("e", lan.lastEtag)
+    lan.next = BundleFetchResult.NotFound
+    assertTrue(both.fetch(MADRID, null) is BundleFetchResult.Failure) // retry later
+    public.next = BundleFetchResult.NotFound
+    assertEquals(BundleFetchResult.NotFound, both.fetch(MADRID, null))
+  }
+
+  @Test
+  fun surveillanceAndDangerZoneHaveTheirOwnAlertDistance() {
+    val d = HazardAlertThresholds()
+    assertEquals(d.surveillanceM, d.forType(HazardType.SURVEILLANCE_CAMERA, 30.0), 0.0)
+    assertEquals(d.dangerZoneM, d.forType(HazardType.DANGER_ZONE, 30.0), 0.0)
+    assertFalse(HazardRouteFilter.isCamera(HazardType.SURVEILLANCE_CAMERA))
+    assertEquals("hazards_surveillance_alerts", SURVEILLANCE_ALERTS_KEY)
+    assertEquals("hazards_public_url", PUBLIC_URL_KEY)
   }
 
   private class FakeApi : RegionBundleApi {

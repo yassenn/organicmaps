@@ -29,6 +29,10 @@ public:
     Closure,
     Weather,
     Obstacle,
+    // Radar bundles: France's danger zones (never a device position) and traffic CCTV /
+    // number-plate readers (watched road, not speed enforcement).
+    DangerZone,
+    Surveillance,
     Count
   };
 

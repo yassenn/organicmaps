@@ -62,6 +62,21 @@
         android:key="hazards_obstacle"
         android:title="@string/pref_hazards_obstacle"
         android:defaultValue="true" />
+    <SwitchPreferenceCompat
+        android:key="hazards_danger_zone"
+        android:title="@string/pref_hazards_danger_zone"
+        android:defaultValue="true" />
+    <SwitchPreferenceCompat
+        android:key="hazards_surveillance_camera"
+        android:title="@string/pref_hazards_surveillance_camera"
+        android:defaultValue="true" />
+    <!-- Alerts for CCTV/ALPR are opt-in (HazardSettings.isSurveillanceAlertEnabled). -->
+    <SwitchPreferenceCompat
+        android:key="hazards_surveillance_alerts"
+        android:title="@string/pref_hazards_surveillance_alerts_title"
+        android:summary="@string/pref_hazards_surveillance_alerts_summary"
+        android:dependency="hazards_surveillance_camera"
+        android:defaultValue="false" />
   </PreferenceCategory>
 
   <Preference
@@ -75,6 +90,12 @@
       android:entries="@array/hazards_distance_entries"
       android:entryValues="@array/hazards_distance_values"
       android:defaultValue="1.0" />
+
+  <EditTextPreference
+      android:key="hazards_public_url"
+      android:title="@string/pref_hazards_public_url_title"
+      android:summary="@string/pref_hazards_public_url_summary"
+      android:hint="@string/pref_hazards_public_url_hint" />
 
   <PreferenceCategory android:title="@string/pref_hazards_lan_title">
     <SwitchPreferenceCompat

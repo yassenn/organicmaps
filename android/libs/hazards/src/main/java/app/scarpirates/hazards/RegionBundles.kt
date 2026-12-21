@@ -33,6 +33,29 @@ interface RegionBundleApi {
   fun fetch(regionId: String, etag: String?): BundleFetchResult
 }
 
+/**
+ * Tries backends in order (public server, then LAN): the first answer that is not a failure
+ * or a 404 wins. A 404 from every backend is NotFound; any failure otherwise is a Failure, so
+ * the worker retries later. ETags are content hashes, so they are valid on every backend.
+ */
+class FallbackRegionBundleApi(private val apis: List<RegionBundleApi>) : RegionBundleApi {
+  init {
+    require(apis.isNotEmpty())
+  }
+
+  override fun fetch(regionId: String, etag: String?): BundleFetchResult {
+    var failure: BundleFetchResult.Failure? = null
+    for (api in apis) {
+      when (val r = api.fetch(regionId, etag)) {
+        is BundleFetchResult.Downloaded, BundleFetchResult.NotModified -> return r
+        is BundleFetchResult.Failure -> if (failure == null) failure = r
+        BundleFetchResult.NotFound -> {}
+      }
+    }
+    return failure ?: BundleFetchResult.NotFound
+  }
+}
+
 /** The store side: rows owned per region so a map delete removes only what its bundle added. */
 interface RegionBundleStore {
   fun applyRegionBundle(regionId: String, hazards: List<Hazard>)
