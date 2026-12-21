@@ -258,16 +258,20 @@ public class MapButtonsController extends Fragment
   private void setupParkingFab()
   {
     final View fab = mFrame.findViewById(R.id.parking_fab);
-    if (fab != null)
-      fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showParkingSheet());
+    if (fab == null)
+      return;
+    fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showParkingSheet());
+    mButtonsMap.put(MapButtons.parking, fab);
   }
 
   /** SCA-149 wave 3c-b — the saved-places FAB opens the Home/Work set/navigate sheet. */
   private void setupPlacesFab()
   {
     final View fab = mFrame.findViewById(R.id.places_fab);
-    if (fab != null)
-      fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showSavedPlacesSheet());
+    if (fab == null)
+      return;
+    fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showSavedPlacesSheet());
+    mButtonsMap.put(MapButtons.places, fab);
   }
 
   /** SCA-149 wave 4 — the Nearby FAB opens a chooser for the two open-data layers. */
@@ -276,6 +280,7 @@ public class MapButtonsController extends Fragment
     final View fab = mFrame.findViewById(R.id.nearby_fab);
     if (fab == null)
       return;
+    mButtonsMap.put(MapButtons.nearby, fab);
     fab.setOnClickListener(v -> new AlertDialog.Builder(requireContext())
         .setTitle(R.string.scar_nearby)
         .setItems(new CharSequence[] { getString(R.string.scar_nearby_fuel), getString(R.string.scar_nearby_sos) },
@@ -290,8 +295,12 @@ public class MapButtonsController extends Fragment
   private void setupReportHazardFab()
   {
     final View fab = mFrame.findViewById(R.id.report_hazard_fab);
-    if (fab != null)
-      fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showHazardReportSheet());
+    if (fab == null)
+      return;
+    fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showHazardReportSheet());
+    // The rail FABs are tracked like the upstream rail buttons, so they hide when the search
+    // sheet lifts the rail instead of floating over the sheet at the top of the screen.
+    mButtonsMap.put(MapButtons.reportHazard, fab);
   }
 
   /** SCA-54 Rev 3 §3.3 — idle "All clear"; tap → Hazards settings; ⓘ → the legend sheet. */
@@ -635,6 +644,10 @@ public class MapButtonsController extends Fragment
       break;
     case search: mSearchWheel.show(show);
     case bookmarks:
+    case reportHazard:
+    case parking:
+    case places:
+    case nearby:
     case menu: UiUtils.showIf(show, buttonView); break;
     case trackRecordingStatus:
       UiUtils.showIf(show, buttonView);
@@ -961,6 +974,10 @@ public class MapButtonsController extends Fragment
     menu,
     help,
     directions,
+    reportHazard,
+    parking,
+    places,
+    nearby,
     trackRecordingStatus
   }
 
