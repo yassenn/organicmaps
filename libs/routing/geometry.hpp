@@ -101,6 +101,7 @@ private:
   RoutingOptions m_routingOptions;
   drivestyle::ScenicMask m_scenic = drivestyle::kScenicNone;
   mutable double m_curviness = -1.0;  ///< cache, @see GetCurviness()
+  mutable double m_climbPerKm = -1.0;  ///< cache, @see GetClimbPerKm()
   bool m_isOneWay : 1;
   bool m_valid : 1;
   bool m_isPassThroughAllowed : 1;

@@ -35,10 +35,15 @@ bool IsBoarding(bool prevIsFerry, bool nextIsFerry)
 double IndexGraph::CalcTurnAngleDeg(Segment const & u, Segment const & v) const
 {
   // |u| ends where |v| starts. Mercator keeps local angles undistorted.
-  m2::PointD const in =
-      mercator::FromLatLon(GetPoint(u, true /* front */)) - mercator::FromLatLon(GetPoint(u, false /* front */));
-  m2::PointD const out =
-      mercator::FromLatLon(GetPoint(v, true /* front */)) - mercator::FromLatLon(GetPoint(v, false /* front */));
+  // One geometry lookup per segment; the cache may evict, so never hold two references at once.
+  auto const direction = [this](Segment const & s)
+  {
+    RoadGeometry const & road = GetRoadGeometry(s.GetFeatureId());
+    return mercator::FromLatLon(road.GetPoint(s.GetPointId(true /* front */))) -
+           mercator::FromLatLon(road.GetPoint(s.GetPointId(false /* front */)));
+  };
+  m2::PointD const in = direction(u);
+  m2::PointD const out = direction(v);
   double const lengths = in.Length() * out.Length();
   if (lengths <= 0.0)
     return 0.0;
