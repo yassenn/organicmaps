@@ -87,6 +87,23 @@ class HazardSettings(context: Context) {
 
   /** Master voice-alerts switch (independent of the route voice instructions). */
   /** Pull live DGT/SCT incidents straight from DGT whenever there is internet (default on). */
+  /** Query OpenStreetMap / the Catalan radar file directly when the backend has nothing fresh. */
+  fun isOpenSourcesEnabled(): Boolean = prefs.getBoolean(KEY_OPEN_SOURCES, true)
+
+  fun setOpenSourcesEnabled(enabled: Boolean) {
+    prefs.edit().putBoolean(KEY_OPEN_SOURCES, enabled).apply()
+  }
+
+  /**
+   * API key of a key-based provider (see [KeyedProviders]); blank = off, the default. Keys stay on
+   * the phone and data from those providers is never uploaded.
+   */
+  fun providerKey(providerId: String): String = prefs.getString(KEY_PROVIDER_PREFIX + providerId, "")?.trim() ?: ""
+
+  fun setProviderKey(providerId: String, key: String) {
+    prefs.edit().putString(KEY_PROVIDER_PREFIX + providerId, key.trim()).apply()
+  }
+
   fun isLiveDgtEnabled(): Boolean = prefs.getBoolean(KEY_LIVE_DGT, true)
 
   fun setLiveDgtEnabled(enabled: Boolean) {
@@ -125,6 +142,8 @@ class HazardSettings(context: Context) {
     const val KEY_DISTANCE_FACTOR = "hazards_distance"
     const val KEY_LAN_ENABLED = "hazards_lan_enabled"
     const val KEY_LIVE_DGT = "hazards_live_dgt"
+    const val KEY_OPEN_SOURCES = "hazards_open_sources"
+    const val KEY_PROVIDER_PREFIX = "hazards_provider_key_"
     const val KEY_LAN_URL = "hazards_lan_url"
   }
 }

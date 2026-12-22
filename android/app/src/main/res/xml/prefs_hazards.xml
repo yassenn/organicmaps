@@ -97,6 +97,12 @@
       android:summary="@string/pref_hazards_public_url_summary"
       android:hint="@string/pref_hazards_public_url_hint" />
 
+  <SwitchPreferenceCompat
+      android:key="hazards_open_sources"
+      android:title="@string/pref_hazards_open_sources_title"
+      android:summary="@string/pref_hazards_open_sources_summary"
+      android:defaultValue="true" />
+
   <PreferenceCategory android:title="@string/pref_hazards_lan_title">
     <SwitchPreferenceCompat
         android:key="hazards_lan_enabled"

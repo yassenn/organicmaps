@@ -52,7 +52,7 @@ private const val SQL_QUEUE =
  * column keeps parsing lossless so `GET /hazards/region` deltas upsert by id
  * without reshaping data. See the snapshot contract in hazard-service/API.md v2.
  */
-class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, RegionBundleStore {
+class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, RegionBundleStore, OpenAreaStore {
   private val helper = DbHelper(context, "hazards.db")
 
   // The adapter-aware Gson is required on BOTH sides: plain Gson would write
@@ -267,6 +267,11 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
   /** Makes [regionId]'s rows exactly [hazards], keeping rows other sources or regions brought. */
   override fun applyRegionBundle(regionId: String, hazards: List<Hazard>) {
     replaceRegion(regionId, hazards, keepMarker = true)
+  }
+
+  /** Rows the app fetched itself for one (source, tile): replaced as a group, like a region bundle. */
+  override fun applyOpenArea(areaId: String, hazards: List<Hazard>) {
+    replaceRegion(areaId, hazards, keepMarker = true)
   }
 
   override fun removeRegionBundle(regionId: String) {

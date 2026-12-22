@@ -336,6 +336,24 @@ JNIEXPORT jstring Java_app_organicmaps_sdk_downloader_MapManager_nativeFindCount
       env, g_framework->NativeFramework()->GetCountryInfoGetter().GetRegionCountryId(mercator::FromLatLon(lat, lon)));
 }
 
+// static @Nullable double[] nativeGetLeafRect(String countryId);
+// [minLat, minLon, maxLat, maxLon] of a leaf map region, null when it is not a known leaf.
+JNIEXPORT jdoubleArray Java_app_organicmaps_sdk_downloader_MapManager_nativeGetLeafRect(JNIEnv * env, jclass clazz,
+                                                                                        jstring countryId)
+{
+  auto const & getter = g_framework->NativeFramework()->GetCountryInfoGetter();
+  m2::RectD const rect = getter.GetLimitRectForLeaf(jni::ToNativeString(env, countryId));
+  // Unknown ids get the whole world back.
+  if (rect.IsEmptyInterior() || rect.SizeX() >= mercator::Bounds::FullRect().SizeX())
+    return nullptr;
+  ms::LatLon const sw = mercator::ToLatLon(rect.LeftBottom());
+  ms::LatLon const ne = mercator::ToLatLon(rect.RightTop());
+  jdouble const out[] = {sw.m_lat, sw.m_lon, ne.m_lat, ne.m_lon};
+  jdoubleArray result = env->NewDoubleArray(4);
+  env->SetDoubleArrayRegion(result, 0, 4, out);
+  return result;
+}
+
 // static boolean nativeIsDownloading();
 JNIEXPORT jboolean Java_app_organicmaps_sdk_downloader_MapManager_nativeIsDownloading(JNIEnv * env, jclass clazz)
 {

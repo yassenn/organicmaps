@@ -1581,6 +1581,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
       plan.onRouteBuilt();
     // Route-aware hazard layer: a route now exists, so restrict radars/cameras to the route.
     HazardMapLayer.requestRefresh();
+    // Corridor tiles our backend has no fresh bundle for: get the open radar data directly.
+    app.scarpirates.hazards.OpenAreaWorker.fetchRoute(this);
   }
 
   @Override

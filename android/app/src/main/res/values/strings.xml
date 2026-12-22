@@ -253,6 +253,8 @@
     <string name="pref_hazards_surveillance_alerts_summary">They watch the road but do not check speed. Off: shown on the map only.</string>
     <string name="pref_hazards_public_url_title">Public server address</string>
     <string name="pref_hazards_public_url_summary">Radar data for downloaded maps comes from here over the internet, then from the LAN backend. Leave empty to use no server.</string>
+    <string name="pref_hazards_open_sources_title">Get open radar data directly</string>
+    <string name="pref_hazards_open_sources_summary">When the server has nothing recent for a map or a planned route, or no server is set, the app gets radars and traffic cameras from OpenStreetMap and Catalonia\'s traffic service itself. With a server set, what it gets is shared with the server so others get it too: only the radar points, never your location, route or any ID.</string>
     <string name="pref_hazards_public_url_hint">https://radar.example.org</string>
     <string name="pref_hazards_distance_title">Alert distance</string>
     <!-- Settings «Hazards»: entry point that opens the hazard legend bottom sheet (SCA-54 §6) -->

@@ -173,6 +173,12 @@ public final class MapManager
   public static native @Nullable String nativeFindCountry(double lat, double lon);
 
   /**
+   * Bounding box {@code [minLat, minLon, maxLat, maxLon]} of a leaf map region, or {@code null} when
+   * {@code countryId} is not a leaf region.
+   */
+  public static native @Nullable double[] nativeGetLeafRect(@NonNull String countryId);
+
+  /**
    * Determines whether something is downloading now.
    */
   public static native boolean nativeIsDownloading();

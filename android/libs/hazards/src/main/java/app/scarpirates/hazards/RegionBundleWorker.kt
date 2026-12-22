@@ -36,8 +36,13 @@ class RegionBundleWorker(context: Context, params: WorkerParameters) : Coroutine
       android.util.Log.i("ScarHazard", "region bundle $regionId: $outcome")
       if (outcome == BundleSyncOutcome.UPDATED) HazardMapLayer.requestRefresh()
       val hasBackend = HazardSettings(applicationContext).bundleBaseUrls().isNotEmpty()
-      return if (outcome == BundleSyncOutcome.OFFLINE && hasBackend && runAttemptCount < MAX_ATTEMPTS) Result.retry()
-      else Result.success()
+      val retry = outcome == BundleSyncOutcome.OFFLINE && hasBackend && runAttemptCount < MAX_ATTEMPTS
+      // Nothing from us for this region (none published, no backend, or it stayed unreachable):
+      // get the open data directly. Tiles fetched in the last week are not asked for again.
+      if (outcome == BundleSyncOutcome.NO_BUNDLE || (outcome == BundleSyncOutcome.OFFLINE && !retry)) {
+        OpenAreaWorker.fetchRegion(applicationContext, regionId)
+      }
+      return if (retry) Result.retry() else Result.success()
     } catch (e: Exception) {
       // Never crash the process over the optional backend; local data stays as it was.
       android.util.Log.w("ScarHazard", "region bundle $regionId failed", e)
