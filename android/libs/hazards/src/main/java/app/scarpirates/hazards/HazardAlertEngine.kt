@@ -62,13 +62,17 @@ data class HazardFix(
   val lon: Double,
   val headingDeg: Double?,
   val speedMps: Double?,
+  /** Name or reference of the road being driven (route following info), null when unknown. */
+  val road: String? = null,
 )
 
 /** One spoken/visual warning to raise. */
 data class HazardAlert(
   val hazard: Hazard,
-  /** Straight-line distance to the hazard, metres. */
+  /** Straight-line distance to the hazard (to the entry of a watched zone), metres. */
   val distanceM: Double,
+  /** Watched zone ([WatchedZone]): length of the zone being entered, metres; null otherwise. */
+  val zoneLengthM: Double? = null,
 )
 
 /**
@@ -102,6 +106,11 @@ class HazardAlertEngine(
     var best: HazardAlert? = null
     for (hazard in hazards) {
       if (hazard.isExpired(nowUtc)) continue
+      if (WatchedZone.isZone(hazard)) {
+        val alert = zoneAlert(fix, nowMs, hazard, bearing) ?: continue
+        if (best == null || alert.distanceM < best!!.distanceM) best = alert
+        continue
+      }
       val distance = distanceMeters(fix.lat, fix.lon, hazard.lat, hazard.lon)
       val threshold = thresholds.forType(hazard.type, fix.speedMps)
       if (distance > threshold) {
@@ -125,6 +134,42 @@ class HazardAlertEngine(
       lastAlertedAtMs[best.hazard.id] = nowMs
     }
     return best
+  }
+
+  /**
+   * A watched zone warns once, on approach to whichever end lies ahead (the entry), never at its
+   * midpoint and never again at its exit: it re-arms only once the driver is clear of the whole
+   * zone (outside the circle around its line, plus the alert radius and [exitSlackM]). No timed
+   * re-arm: crossing a 20 km zone takes longer than [rearmS]. Skipped when the driver is known to
+   * be on another road ([WatchedZone.onOtherRoad]).
+   */
+  private fun zoneAlert(fix: HazardFix, nowMs: Long, zone: Hazard, bearing: Double?): HazardAlert? {
+    val (a, b) = WatchedZone.ends(zone) ?: return null
+    val threshold = thresholds.forType(zone.type, fix.speedMps)
+    val length = WatchedZone.lengthM(zone)
+    val midLat = (a[0] + b[0]) / 2
+    val midLon = (a[1] + b[1]) / 2
+    if (distanceMeters(fix.lat, fix.lon, midLat, midLon) > length / 2 + threshold + exitSlackM) {
+      lastAlertedAtMs.remove(zone.id) // clear of the zone: the next pass warns again
+      return null
+    }
+    if (lastAlertedAtMs.containsKey(zone.id)) return null
+    if (WatchedZone.onOtherRoad(zone, fix.road)) return null
+    var nearest = Double.MAX_VALUE
+    for (end in listOf(a, b)) {
+      val d = distanceMeters(fix.lat, fix.lon, end[0], end[1])
+      if (d > threshold || d >= nearest) continue
+      if (isBehindPoint(fix, end[0], end[1], bearing)) continue
+      nearest = d
+    }
+    if (nearest == Double.MAX_VALUE) return null
+    return HazardAlert(zone, nearest, zoneLengthM = length)
+  }
+
+  private fun isBehindPoint(fix: HazardFix, lat: Double, lon: Double, bearing: Double?): Boolean {
+    if (bearing == null) return false
+    val delta = abs(normalize(initialBearingDeg(fix.lat, fix.lon, lat, lon)) - bearing)
+    return minOf(delta, 360.0 - delta) > 90.0
   }
 
   /** Drops all dedup state (settings change, route restart). */
