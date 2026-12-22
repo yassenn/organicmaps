@@ -1,9 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- SCA-149 wave 3c-b — saved-places (Home/Work) FAB. Tap opens the set/navigate sheet. -->
-<com.google.android.material.floatingactionbutton.FloatingActionButton
+<!-- Home, Work and Favourite buttons. A tap routes to a set place (or opens its set-up); a long
+     press changes or removes it. Driven by MapButtonsController.setupPlacesFab(). -->
+<LinearLayout
   xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto"
   android:id="@+id/places_fab"
-  style="@style/MwmWidget.ScarPlacesFab"
-  android:contentDescription="@string/scar_places"
-  app:srcCompat="@drawable/ic_scar_places" />
+  android:layout_width="wrap_content"
+  android:layout_height="wrap_content"
+  android:clipChildren="false"
+  android:clipToPadding="false"
+  android:gravity="end"
+  android:orientation="vertical">
+  <com.google.android.material.floatingactionbutton.FloatingActionButton
+    android:id="@+id/place_favourite_fab"
+    style="@style/MwmWidget.ScarPlacesFab"
+    android:layout_marginBottom="@dimen/margin_half"
+    android:contentDescription="@string/scar_favourite"
+    app:fabCustomSize="@dimen/map_button_size"
+    app:srcCompat="@drawable/ic_scar_place_favourite" />
+  <com.google.android.material.floatingactionbutton.FloatingActionButton
+    android:id="@+id/place_work_fab"
+    style="@style/MwmWidget.ScarPlacesFab"
+    android:layout_marginBottom="@dimen/margin_half"
+    android:contentDescription="@string/scar_work"
+    app:fabCustomSize="@dimen/map_button_size"
+    app:srcCompat="@drawable/ic_scar_place_work" />
+  <com.google.android.material.floatingactionbutton.FloatingActionButton
+    android:id="@+id/place_home_fab"
+    style="@style/MwmWidget.ScarPlacesFab"
+    android:contentDescription="@string/scar_home"
+    app:fabCustomSize="@dimen/map_button_size"
+    app:srcCompat="@drawable/ic_scar_home" />
+</LinearLayout>

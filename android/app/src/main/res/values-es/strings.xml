@@ -922,4 +922,18 @@
     <string name="scar_speed_limit">Límite de velocidad</string>
     <!-- Toast while navigating: a road closure is on the route, so the route is rebuilt around it -->
     <string name="scar_road_closed_rerouting">Carretera cortada más adelante · buscando otra ruta</string>
+    <string name="scar_home">Casa</string>
+    <string name="scar_work">Trabajo</string>
+    <string name="scar_places_no_location">Esperando tu ubicación…</string>
+    <string name="scar_favourite">Favorito</string>
+    <string name="scar_place_search_address">Buscar una dirección</string>
+    <string name="scar_place_use_current">Usar la ubicación actual</string>
+    <string name="scar_place_pick_on_map">Elegir en el mapa</string>
+    <string name="scar_place_remove">Eliminar</string>
+    <string name="scar_place_setup_title">Guardar %s</string>
+    <string name="scar_place_change_title">Cambiar %s</string>
+    <string name="scar_place_pick_prompt">Elige un resultado de búsqueda o toca un lugar del mapa para guardar %s</string>
+    <string name="scar_place_saved">%1$s guardado: %2$s</string>
+    <string name="scar_place_saved_here">%s guardado en tu ubicación actual</string>
+    <string name="scar_place_removed">%s eliminado</string>
 </resources>

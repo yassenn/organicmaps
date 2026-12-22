@@ -1,4 +1,7 @@
 package app.scarpirates.places
 
-/** A well-known personal destination (Waze `AddHomeWorkActivity` parity, SCA-149 §5). */
-enum class PlaceKind { HOME, WORK }
+/**
+ * A personal destination with its own map button: Home, Work, and a Favourite of the driver's
+ * choosing (with its own short label).
+ */
+enum class PlaceKind { HOME, WORK, FAVOURITE }

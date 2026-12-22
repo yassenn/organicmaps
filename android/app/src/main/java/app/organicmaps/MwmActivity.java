@@ -97,6 +97,7 @@ import app.scarpirates.parking.ParkingMapLayer;
 import app.scarpirates.parking.ParkingSpot;
 import app.scarpirates.parking.ParkingSpotManager;
 import app.scarpirates.parking.SharedPrefsParkingSpotStore;
+import app.scarpirates.places.PlaceButtons;
 import app.scarpirates.places.PlaceKind;
 import app.scarpirates.places.SavedPlace;
 import app.scarpirates.places.SavedPlaceManager;
@@ -204,9 +205,6 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Nullable
   private SavedPlaceManager mSavedPlaceManager;
 
-  /** The currently selected map object, used to set Home/Work to a chosen point. */
-  @Nullable
-  private MapObject mSelectedMapObject;
 
   private View mPointChooser;
   private Toolbar mPointChooserToolbar;
@@ -1244,15 +1242,14 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     // This will open the place page
     final MapObject mapObject = (MapObject) data;
-    // SCA-149 wave 3c-b: remember the selection so Home/Work can be set to a chosen map point.
-    mSelectedMapObject = mapObject;
+    // A pending "Search an address" / "Pick on map" for Home, Work or Favourite takes this place.
+    maybeSavePickedPlace(mapObject);
     mPlacePageViewModel.setMapObject(mapObject);
   }
 
   @Override
   public void onPlacePageDeactivated()
   {
-    mSelectedMapObject = null;
     if (mPlacePageViewModel.getMapObject().getValue() == null
         || mPlacePageViewModel.getMapObject().getValue().isTrackRecording())
       return;
@@ -2394,53 +2391,100 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   // ---- SCA-149 wave 3c-b: Home/Work saved places --------------------------------------------
 
-  /** Opens the saved-places (Home/Work) set/navigate sheet (the FAB). */
-  public void showSavedPlacesSheet()
-  {
-    closeFloatingPanels();
-    showBottomSheet(SAVED_PLACES_ID);
-  }
+  /** The place whose set-up sheet is open (or whose address/map pick is pending). */
+  @Nullable
+  private PlaceKind mPlaceSetupKind;
+  /** The place the next chosen search result or map place becomes, and when that was armed. */
+  @Nullable
+  private PlaceKind mPendingPlacePick;
+  private long mPendingPlacePickAt;
 
   /**
-   * SCA-149 wave 3c-b — the Home and Work rows: set each from the current position (or from the
-   * currently selected map point), navigate to a set place, or clear it. Entirely offline.
+   * A tap on the Home, Work or Favourite button: route there at once from the current position,
+   * or open the set-up when the place is not set yet.
    */
+  public void onPlaceButtonTap(@NonNull PlaceKind kind)
+  {
+    final SavedPlace place = savedPlaceManager().get(kind);
+    if (PlaceButtons.onTap(place) == PlaceButtons.TapAction.ROUTE)
+      navigateToPlace(kind);
+    else
+      showPlaceSetup(kind);
+  }
+
+  /** A long press: change the place's address or remove it. */
+  public void showPlaceSetup(@NonNull PlaceKind kind)
+  {
+    closeFloatingPanels();
+    mPlaceSetupKind = kind;
+    final boolean isSet = savedPlaceManager().has(kind);
+    final String title = getString(isSet ? R.string.scar_place_change_title : R.string.scar_place_setup_title,
+                                   placeName(kind));
+    MenuBottomSheetFragment.newInstance(SAVED_PLACES_ID, title).show(getSupportFragmentManager(), SAVED_PLACES_ID);
+  }
+
+  /** The set-up sheet: search an address, use the current location, pick on the map (and remove). */
   @NonNull
   private ArrayList<MenuBottomSheetItem> buildSavedPlacesItems()
   {
     final ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
-    addSavedPlaceItems(items, PlaceKind.HOME);
-    addSavedPlaceItems(items, PlaceKind.WORK);
+    final PlaceKind kind = mPlaceSetupKind;
+    if (kind == null)
+      return items;
+    for (PlaceButtons.Option option : PlaceButtons.options(savedPlaceManager().get(kind)))
+    {
+      switch (option)
+      {
+      case SEARCH_ADDRESS ->
+        items.add(new MenuBottomSheetItem(R.string.scar_place_search_address, R.drawable.ic_search,
+                                          () -> armPlacePick(kind, true)));
+      case CURRENT_LOCATION ->
+        items.add(new MenuBottomSheetItem(R.string.scar_place_use_current, R.drawable.ic_location_crosshair,
+                                          () -> savePlaceHere(kind)));
+      case PICK_ON_MAP ->
+        items.add(new MenuBottomSheetItem(R.string.scar_place_pick_on_map, R.drawable.ic_scar_places,
+                                          () -> armPlacePick(kind, false)));
+      case REMOVE ->
+        items.add(new MenuBottomSheetItem(R.string.scar_place_remove, R.drawable.ic_delete, () -> clearPlace(kind)));
+      }
+    }
     return items;
   }
 
-  private void addSavedPlaceItems(@NonNull ArrayList<MenuBottomSheetItem> items, @NonNull PlaceKind kind)
+  /** The next search result or map place the driver chooses becomes [kind]. */
+  private void armPlacePick(@NonNull PlaceKind kind, boolean openSearch)
   {
-    final boolean isHome = kind == PlaceKind.HOME;
-    final SavedPlace place = savedPlaceManager().get(kind);
-    if (place == null)
-    {
-      items.add(new MenuBottomSheetItem(isHome ? R.string.scar_set_home : R.string.scar_set_work,
-                                        R.drawable.ic_scar_places, () -> savePlaceHere(kind)));
-      if (mSelectedMapObject != null)
-      {
-        final MapObject selected = mSelectedMapObject;
-        items.add(new MenuBottomSheetItem(isHome ? R.string.scar_set_home_point : R.string.scar_set_work_point,
-                                          R.drawable.ic_scar_places, () -> savePlaceFromPoint(kind, selected)));
-      }
-    }
-    else
-    {
-      items.add(new MenuBottomSheetItem(isHome ? R.string.scar_navigate_home : R.string.scar_navigate_work,
-                                        R.drawable.ic_scar_places, () -> navigateToPlace(kind)));
-      items.add(new MenuBottomSheetItem(isHome ? R.string.scar_clear_home : R.string.scar_clear_work,
-                                        R.drawable.ic_delete, () -> clearPlace(kind)));
-    }
+    mPendingPlacePick = kind;
+    mPendingPlacePickAt = System.currentTimeMillis();
+    Toast.makeText(this, getString(R.string.scar_place_pick_prompt, placeName(kind)), Toast.LENGTH_LONG).show();
+    if (openSearch)
+      showSearch("");
+  }
+
+  /** Called when a place is selected on the map; saves it if an address/map pick is pending. */
+  private void maybeSavePickedPlace(@NonNull MapObject mapObject)
+  {
+    final PlaceKind kind = mPendingPlacePick;
+    if (kind == null || mapObject.isMyPosition())
+      return;
+    mPendingPlacePick = null;
+    if (!PlaceButtons.pickStillPending(mPendingPlacePickAt, System.currentTimeMillis()))
+      return;
+    String label = mapObject.getTitle();
+    if (TextUtils.isEmpty(label))
+      label = mapObject.getAddress();
+    if (TextUtils.isEmpty(label))
+      label = mapObject.getSubtitle();
+    label = PlaceButtons.shortLabel(label == null ? "" : label);
+    savedPlaceManager().set(kind, mapObject.getLat(), mapObject.getLon(), label);
+    Toast.makeText(this, getString(R.string.scar_place_saved, placeName(kind),
+                                   label.isEmpty() ? placeName(kind) : label), Toast.LENGTH_LONG).show();
   }
 
   /** Saves the current position as [kind]. Inventing a position is refused (still waiting for a fix). */
   private void savePlaceHere(@NonNull PlaceKind kind)
   {
+    mPendingPlacePick = null;
     final LocationHelper locationHelper = MwmApplication.from(this).getLocationHelper();
     final Location loc = locationHelper.getSavedLocation();
     final SavedPlace saved;
@@ -2456,21 +2500,12 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (saved == null)
       Toast.makeText(this, R.string.scar_places_no_location, Toast.LENGTH_SHORT).show();
     else
-      Toast.makeText(this, isHome(kind) ? R.string.scar_home_saved : R.string.scar_work_saved,
-                     Toast.LENGTH_SHORT).show();
-  }
-
-  /** Saves the chosen map point as [kind]. */
-  private void savePlaceFromPoint(@NonNull PlaceKind kind, @NonNull MapObject point)
-  {
-    savedPlaceManager().set(kind, point.getLat(), point.getLon());
-    Toast.makeText(this, isHome(kind) ? R.string.scar_home_saved : R.string.scar_work_saved,
-                   Toast.LENGTH_SHORT).show();
+      Toast.makeText(this, getString(R.string.scar_place_saved_here, placeName(kind)), Toast.LENGTH_SHORT).show();
   }
 
   /**
-   * SCA-149 wave 3c-b — one-tap navigation to [kind]. Builds the route from the current position
-   * via [startLocationToPoint] (the same current-position origin the `om://route` placeholder path
+   * One-tap navigation to [kind]. Builds the route from the current position via
+   * [startLocationToPoint] (the same current-position origin the `om://route` placeholder path
    * resolves), never from (0,0), which the native router rejects as an open-ocean start.
    */
   private void navigateToPlace(@NonNull PlaceKind kind)
@@ -2478,21 +2513,28 @@ public class MwmActivity extends BaseMwmFragmentActivity
     final SavedPlace place = savedPlaceManager().get(kind);
     if (place == null)
       return;
-    final String title = getString(isHome(kind) ? R.string.scar_home : R.string.scar_work);
+    closeFloatingPanels();
+    final String title = PlaceButtons.routeTitle(place, placeName(kind));
     startLocationToPoint(MapObject.createMapObject(MapObject.API_POINT, title, "",
                                                    place.getLatitude(), place.getLongitude()));
   }
 
   private void clearPlace(@NonNull PlaceKind kind)
   {
+    mPendingPlacePick = null;
     savedPlaceManager().clear(kind);
-    Toast.makeText(this, isHome(kind) ? R.string.scar_home_cleared : R.string.scar_work_cleared,
-                   Toast.LENGTH_SHORT).show();
+    Toast.makeText(this, getString(R.string.scar_place_removed, placeName(kind)), Toast.LENGTH_SHORT).show();
   }
 
-  private static boolean isHome(@NonNull PlaceKind kind)
+  @NonNull
+  private String placeName(@NonNull PlaceKind kind)
   {
-    return kind == PlaceKind.HOME;
+    return getString(switch (kind)
+    {
+      case HOME -> R.string.scar_home;
+      case WORK -> R.string.scar_work;
+      case FAVOURITE -> R.string.scar_favourite;
+    });
   }
 
   // ---- SCA-180 Rev 3 §R5: search-screen quick cells (Home / Work / Add a stop) ---------------
@@ -2511,10 +2553,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   private void onSearchQuickCellPlace(@NonNull PlaceKind kind)
   {
-    if (savedPlaceManager().get(kind) == null)
-      showSavedPlacesSheet(); // unset: reuse the saved-places sheet so the user can set it here
-    else
-      navigateToPlace(kind);
+    onPlaceButtonTap(kind);
   }
 
   /**

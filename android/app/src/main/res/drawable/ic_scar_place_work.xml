@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Work button: a briefcase drawn for Scar (distinct from the Home house). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp"
+  android:height="24dp"
+  android:viewportWidth="24"
+  android:viewportHeight="24"
+  android:tint="?android:attr/colorControlNormal">
+  <path
+    android:fillColor="#FF000000"
+    android:fillType="evenOdd"
+    android:pathData="M5,8L19,8A2,2 0,0 1,21 10L21,18A2,2 0,0 1,19 20L5,20A2,2 0,0 1,3 18L3,10A2,2 0,0 1,5 8ZM3,13L21,13L21,14.5L3,14.5ZM9,8L9,5.5A1.5,1.5 0,0 1,10.5 4L13.5,4A1.5,1.5 0,0 1,15 5.5L15,8L13.5,8L13.5,5.5L10.5,5.5L10.5,8Z" />
+</vector>

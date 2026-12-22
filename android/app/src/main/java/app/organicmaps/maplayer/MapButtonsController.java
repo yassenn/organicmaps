@@ -66,6 +66,7 @@ import app.scarpirates.hazards.HazardType;
 import app.scarpirates.hazards.UserDirection;
 import app.organicmaps.widget.menu.MyPositionButton;
 import app.organicmaps.widget.placepage.PlacePageViewModel;
+import app.scarpirates.places.PlaceKind;
 import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.badge.BadgeUtils;
 import com.google.android.material.badge.ExperimentalBadgeUtils;
@@ -264,14 +265,31 @@ public class MapButtonsController extends Fragment
     mButtonsMap.put(MapButtons.parking, fab);
   }
 
-  /** SCA-149 wave 3c-b — the saved-places FAB opens the Home/Work set/navigate sheet. */
+  /**
+   * The Home, Work and Favourite buttons: a tap routes to the place (or sets it up when unset), a
+   * long press changes or removes it.
+   */
   private void setupPlacesFab()
   {
-    final View fab = mFrame.findViewById(R.id.places_fab);
-    if (fab == null)
+    final View group = mFrame.findViewById(R.id.places_fab);
+    if (group == null)
       return;
-    fab.setOnClickListener(v -> ((MwmActivity) requireActivity()).showSavedPlacesSheet());
-    mButtonsMap.put(MapButtons.places, fab);
+    setupPlaceButton(R.id.place_home_fab, PlaceKind.HOME);
+    setupPlaceButton(R.id.place_work_fab, PlaceKind.WORK);
+    setupPlaceButton(R.id.place_favourite_fab, PlaceKind.FAVOURITE);
+    mButtonsMap.put(MapButtons.places, group);
+  }
+
+  private void setupPlaceButton(int id, @NonNull PlaceKind kind)
+  {
+    final View button = mFrame.findViewById(id);
+    if (button == null)
+      return;
+    button.setOnClickListener(v -> ((MwmActivity) requireActivity()).onPlaceButtonTap(kind));
+    button.setOnLongClickListener(v -> {
+      ((MwmActivity) requireActivity()).showPlaceSetup(kind);
+      return true;
+    });
   }
 
   /** SCA-149 wave 4 — the Nearby FAB opens a chooser for the two open-data layers. */

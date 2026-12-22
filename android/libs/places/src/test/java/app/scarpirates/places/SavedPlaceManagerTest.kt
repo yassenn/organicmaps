@@ -78,4 +78,18 @@ class SavedPlaceManagerTest {
         assertFalse(SavedPlace(PlaceKind.HOME, 120.0, 0.0, "", 1L).isValid)
         assertFalse(SavedPlace(PlaceKind.WORK, 0.0, 200.0, "", 1L).isValid)
     }
+
+    @Test
+    fun `the favourite is a third place, kept apart from home and work`() {
+        val store = InMemoryStore()
+        val m = manager(store)
+        m.set(PlaceKind.HOME, 41.38, 2.17)
+        m.set(PlaceKind.FAVOURITE, 41.40, 2.15, "Gym")
+
+        assertEquals("Gym", m.get(PlaceKind.FAVOURITE)?.label)
+        assertNull(m.get(PlaceKind.WORK))
+        m.clear(PlaceKind.FAVOURITE)
+        assertNull(m.get(PlaceKind.FAVOURITE))
+        assertTrue(m.has(PlaceKind.HOME))
+    }
 }
