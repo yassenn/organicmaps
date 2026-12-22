@@ -44,11 +44,22 @@ class HazardRouteHighlightsTest {
     val r = HazardRouteHighlights.build(
       listOf(
         hazard("cam", HazardType.FIXED_CAMERA),
-        hazard("works", HazardType.ROADWORKS, stretch),
         hazard("police", HazardType.POLICE),
       )
     )
     assertEquals(0, r.kinds.size)
     assertEquals(0, r.latlons.size)
+  }
+
+  @Test
+  fun roadworksPaintTheirStretchOrAroundTheirPoint() {
+    val r = HazardRouteHighlights.build(
+      listOf(hazard("a-works-line", HazardType.ROADWORKS, stretch), hazard("b-works-point", HazardType.ROADWORKS))
+    )
+    assertArrayEquals(
+      intArrayOf(HazardRouteHighlights.KIND_ROADWORKS, HazardRouteHighlights.KIND_ROADWORKS),
+      r.kinds,
+    )
+    assertArrayEquals(doubleArrayOf(41.0, 2.0, 41.1, 2.1, 41.5, 2.5, 41.5, 2.5), r.latlons, 0.0)
   }
 }
