@@ -61,7 +61,7 @@
 
   <!-- Backgrounds -->
   <color name="bg_window">#FFF2F5F8</color>
-  <color name="bg_primary">#006C35</color>
+  <color name="bg_primary">#FF0077CC</color>
   <color name="bg_cards">@android:color/white</color>
   <color name="bg_panel">@color/bg_window</color>
   <color name="notes_fade_start">#00FFFFFF</color>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <color name="logo">#1FAE78</color>
-  <color name="scar_splash_bg">#06120D</color>
+  <color name="logo">#FF0099FF</color>
+  <color name="scar_splash_bg">#FF0099FF</color>
 
   <color name="base_accent">#FF0099FF</color>
 </resources>
