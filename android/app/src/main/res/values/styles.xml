@@ -90,7 +90,8 @@
     <item name="android:tint">@color/white_primary</item>
     <item name="fabCustomSize">@dimen/scar_fab_size</item>
     <item name="maxImageSize">@dimen/scar_control_icon_size</item>
-    <item name="elevation">@dimen/scar_space_1</item>
+    <!-- No shadow: under the see-through surface it shows as a dark polygon. -->
+    <item name="elevation">0dp</item>
   </style>
 
   <!-- SCA-149 wave 3c-b — saved-places (Home/Work) set/navigate FAB (a third utility FAB).
@@ -100,7 +101,8 @@
     <item name="android:tint">@color/white_primary</item>
     <item name="fabCustomSize">@dimen/scar_fab_size</item>
     <item name="maxImageSize">@dimen/scar_control_icon_size</item>
-    <item name="elevation">@dimen/scar_space_1</item>
+    <!-- No shadow: under the see-through surface it shows as a dark polygon. -->
+    <item name="elevation">0dp</item>
   </style>
 
   <!-- SCA-149 wave 4 — nearby fuel/SOS layer FAB (a fourth utility FAB).
@@ -110,7 +112,8 @@
     <item name="android:tint">@color/white_primary</item>
     <item name="fabCustomSize">@dimen/scar_fab_size</item>
     <item name="maxImageSize">@dimen/scar_control_icon_size</item>
-    <item name="elevation">@dimen/scar_space_1</item>
+    <!-- No shadow: under the see-through surface it shows as a dark polygon. -->
+    <item name="elevation">0dp</item>
   </style>
 
   <style name="MwmWidget.ScarPanel">

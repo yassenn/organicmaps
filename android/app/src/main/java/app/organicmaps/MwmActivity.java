@@ -2448,7 +2448,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
         items.add(new MenuBottomSheetItem(R.string.scar_place_use_current, R.drawable.ic_location_crosshair,
                                           () -> savePlaceHere(kind)));
       case PICK_ON_MAP ->
-        items.add(new MenuBottomSheetItem(R.string.scar_place_pick_on_map, R.drawable.ic_scar_places,
+        items.add(new MenuBottomSheetItem(R.string.scar_place_pick_on_map, R.drawable.ic_scar_pick_on_map,
                                           () -> armPlacePick(kind, false)));
       case REMOVE ->
         items.add(new MenuBottomSheetItem(R.string.scar_place_remove, R.drawable.ic_delete, () -> clearPlace(kind)));
