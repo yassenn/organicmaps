@@ -98,4 +98,50 @@ UNIT_TEST(RouteHighlights_RedrawDeliveredCarRouteBeforeItIsBuilt)
   TEST(!route_highlights::RedrawOnChange(false /* isCarRoute */, true /* hasRouteResult */), ());
 }
 
+// Roadworks paint their stretch orange, in either direction (works close both ways or their
+// direction is unknown); a point paints about 300 m centred on it.
+UNIT_TEST(RouteHighlights_RoadworksStretchInEitherDirection)
+{
+  auto const orange = route_highlights::GetColor(RouteHighlight::Kind::Roadworks);
+  TEST_NOT_EQUAL(orange, route_highlights::GetColor(RouteHighlight::Kind::SectionCamera), ());
+  TEST_NOT_EQUAL(orange, route_highlights::GetColor(RouteHighlight::Kind::ModerateJam), ());
+  for (auto const & works : {RouteHighlight{{41.002, 2.0}, {41.005, 2.0}, RouteHighlight::Kind::Roadworks},
+                             RouteHighlight{{41.005, 2.0}, {41.002, 2.0}, RouteHighlight::Kind::Roadworks}})
+  {
+    auto const colors = ComputeSegmentColors(Road(), {works});
+    TEST_EQUAL(colors.size(), 10, ());
+    for (size_t i = 0; i < colors.size(); ++i)
+      TEST_EQUAL(colors[i].empty() ? "" : colors[i], (i >= 2 && i < 5) ? orange : "", (i));
+  }
+}
+
+UNIT_TEST(RouteHighlights_RoadworksPointPaintsAroundIt)
+{
+  // Point at ~555 m: 150 m either side covers ~405..705 m, segments 3..6.
+  RouteHighlight const works{{41.005, 2.0}, {41.005, 2.0}, RouteHighlight::Kind::Roadworks};
+  auto const colors = ComputeSegmentColors(Road(), {works});
+  TEST_EQUAL(colors.size(), 10, ());
+  for (size_t i = 0; i < colors.size(); ++i)
+    TEST_EQUAL(colors[i].empty(), !(i >= 3 && i < 7), (i));
+}
+
+UNIT_TEST(RouteHighlights_RedWinsOverRoadworksAndRoadworksOverYellow)
+{
+  RouteHighlight const moderate{{41.001, 2.0}, {41.008, 2.0}, RouteHighlight::Kind::ModerateJam};
+  RouteHighlight const works{{41.002, 2.0}, {41.006, 2.0}, RouteHighlight::Kind::Roadworks};
+  RouteHighlight const tramo{{41.003, 2.0}, {41.004, 2.0}, RouteHighlight::Kind::SectionCamera};
+  auto const red = route_highlights::GetColor(RouteHighlight::Kind::SectionCamera);
+  auto const orange = route_highlights::GetColor(RouteHighlight::Kind::Roadworks);
+  auto const yellow = route_highlights::GetColor(RouteHighlight::Kind::ModerateJam);
+  for (auto const & order : {std::vector{moderate, works, tramo}, std::vector{tramo, works, moderate}})
+  {
+    auto const colors = ComputeSegmentColors(Road(), order);
+    TEST_EQUAL(colors[1], yellow, ());
+    TEST_EQUAL(colors[2], orange, ());
+    TEST_EQUAL(colors[3], red, ());
+    TEST_EQUAL(colors[5], orange, ());
+    TEST_EQUAL(colors[7], yellow, ());
+  }
+}
+
 }  // namespace route_highlights_tests

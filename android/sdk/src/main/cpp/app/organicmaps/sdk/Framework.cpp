@@ -1639,7 +1639,7 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetRouteHighlights(JNIEn
   highlights.reserve(count);
   for (jsize i = 0; i < count; ++i)
   {
-    if (kindValues[i] < 0 || kindValues[i] > static_cast<jint>(RouteHighlight::Kind::ModerateJam))
+    if (kindValues[i] < 0 || kindValues[i] > static_cast<jint>(RouteHighlight::Kind::Roadworks))
       continue;
     highlights.push_back({ms::LatLon(coords[4 * i], coords[4 * i + 1]),
                           ms::LatLon(coords[4 * i + 2], coords[4 * i + 3]),

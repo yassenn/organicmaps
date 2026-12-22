@@ -3,14 +3,15 @@ package app.scarpirates.hazards
 /**
  * Stretches painted over the active car route by recolouring the route line
  * (Framework.nativeSetRouteHighlights): tramo (average-speed) camera sections in red, traffic
- * jams in red (heavy) or yellow (moderate). Native snaps each stretch onto the route and drops
- * the ones that are off it or run against the route's direction.
+ * jams in red (heavy) or yellow (moderate), roadworks in orange. Native snaps each stretch onto
+ * the route and drops the ones that are off it or (sections, jams) run against its direction.
  */
 internal object HazardRouteHighlights {
   /** Mirrors RouteHighlight::Kind in libs/map/route_highlights.hpp. */
   const val KIND_SECTION_CAMERA = 0
   const val KIND_HEAVY_JAM = 1
   const val KIND_MODERATE_JAM = 2
+  const val KIND_ROADWORKS = 3
 
   /** 4 coordinates per stretch (fromLat, fromLon, toLat, toLon) + its kind. */
   class Result(@JvmField val latlons: DoubleArray, @JvmField val kinds: IntArray)
@@ -43,13 +44,15 @@ internal object HazardRouteHighlights {
         // Only DGT sections carry a line; a point camera has no stretch of its own.
         HazardType.FIXED_CAMERA -> if (line != null) KIND_SECTION_CAMERA else continue
         HazardType.TRAFFIC_JAM -> if (h.severity == "heavy") KIND_HEAVY_JAM else KIND_MODERATE_JAM
+        // A stretch with known ends (DGT/SCT), or a point: native paints ~300 m around it.
+        HazardType.ROADWORKS -> KIND_ROADWORKS
         else -> continue
       }
       if (line != null) {
         coords.add(line.first()[0]); coords.add(line.first()[1])
         coords.add(line.last()[0]); coords.add(line.last()[1])
       } else {
-        // Reported jam: a point; native paints the stretch of route leading up to it.
+        // A point (reported jam, roadworks): native paints the stretch of route around it.
         coords.add(h.lat); coords.add(h.lon); coords.add(h.lat); coords.add(h.lon)
       }
       kinds.add(kind)

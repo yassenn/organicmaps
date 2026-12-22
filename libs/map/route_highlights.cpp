@@ -16,10 +16,17 @@ namespace
 // yellow #E0B93B (their style opacity is ignored, the route renderer draws them opaque).
 std::string const kRed = "RouteTrafficG1";
 std::string const kYellow = "RouteTrafficG3";
+// Roadworks: the transit palette's orange (#FF5722 day, #802C12 night), also no style change.
+std::string const kOrange = "transit_orange";
 
-bool IsRed(RouteHighlight::Kind kind)
+// Higher wins where highlights overlap.
+int Priority(std::string const & color)
 {
-  return kind != RouteHighlight::Kind::ModerateJam;
+  if (color == kRed)
+    return 3;
+  if (color == kOrange)
+    return 2;
+  return color.empty() ? 0 : 1;
 }
 
 // Distance in metres along |polyline| of |p|'s projection, or nullopt when |p| is off the route.
@@ -75,7 +82,14 @@ bool RedrawOnChange(bool isCarRoute, bool hasRouteResult)
 
 std::string const & GetColor(RouteHighlight::Kind kind)
 {
-  return IsRed(kind) ? kRed : kYellow;
+  switch (kind)
+  {
+  case RouteHighlight::Kind::SectionCamera:
+  case RouteHighlight::Kind::HeavyJam: return kRed;
+  case RouteHighlight::Kind::ModerateJam: return kYellow;
+  case RouteHighlight::Kind::Roadworks: return kOrange;
+  }
+  return kYellow;
 }
 
 std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & polyline,
@@ -108,16 +122,30 @@ std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & po
     auto const toM = Project(polyline, cumulativeM, to);
     double startM = 0.0;
     double endM = 0.0;
+    bool const isRoadworks = h.m_kind == RouteHighlight::Kind::Roadworks;
     if (h.m_from == h.m_to)
     {
       if (!toM)
         continue;
-      endM = *toM;
-      startM = std::max(0.0, endM - kPointHighlightLengthM);
+      if (isRoadworks)
+      {
+        startM = std::max(0.0, *toM - kPointRoadworksLengthM / 2);
+        endM = std::min(cumulativeM.back(), *toM + kPointRoadworksLengthM / 2);
+      }
+      else
+      {
+        endM = *toM;
+        startM = std::max(0.0, endM - kPointHighlightLengthM);
+      }
+    }
+    else if (auto const fromM = Project(polyline, cumulativeM, from); isRoadworks && fromM && toM)
+    {
+      // Works close the road whichever way the source lists their ends.
+      startM = std::min(*fromM, *toM);
+      endM = std::max(*fromM, *toM);
     }
     else
     {
-      auto const fromM = Project(polyline, cumulativeM, from);
       if (fromM && toM)
       {
         // Both ends on the route, in the route's direction (else it is the other carriageway).
@@ -174,7 +202,7 @@ std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & po
     {
       if (cumulativeM[i + 1] <= startM || cumulativeM[i] >= endM)
         continue;
-      if (colors[i].empty() || (IsRed(h.m_kind) && colors[i] != kRed))
+      if (Priority(color) > Priority(colors[i]))
         colors[i] = color;
       any = true;
     }
