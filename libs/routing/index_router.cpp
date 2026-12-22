@@ -493,6 +493,12 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
 
     if (doCalculate)
     {
+      // Guides attach their own edges to the graph and transit bakes the alternative's factors
+      // into its graph, so only plain road searches share it.
+      if (m_vehicleType != VehicleType::Transit && !m_guides.IsActive())
+        m_requestCache.emplace();
+      SCOPE_GUARD(dropRequestCache, [this] { m_requestCache.reset(); });
+
       code = DoCalculateRoute(checkpoints, startDirection, delegate, route);
 
       // Compute an alternative alongside the active route. Only on a full (non-adjust) build and only
@@ -784,7 +790,19 @@ RouterResultCode IndexRouter::DoCalculateRoute(Checkpoints const & checkpoints, 
   m_lastRoute.reset();
 
   TrafficStash::Guard guard(m_trafficStash);
-  std::unique_ptr<WorldGraph> graph = MakeWorldGraph();
+  std::unique_ptr<WorldGraph> ownGraph;
+  WorldGraph * graph = nullptr;
+  if (m_requestCache)
+  {
+    if (!m_requestCache->m_graph)
+      m_requestCache->m_graph = MakeWorldGraph();
+    graph = m_requestCache->m_graph.get();
+  }
+  else
+  {
+    ownGraph = MakeWorldGraph();
+    graph = ownGraph.get();
+  }
 
   std::vector<Segment> segments;
 
@@ -828,8 +846,30 @@ RouterResultCode IndexRouter::DoCalculateRoute(Checkpoints const & checkpoints, 
       bool const isLastSubroute = (i == subroutesCount - 1);
 
       bool startIsCodirectional = false;
-      switch (snapping.Snap(startCheckpoint, finishCheckpoint, startDirection, startFakeEnding, finishFakeEnding,
-                            startIsCodirectional))
+      // Later subroutes start where the previous one ended, which differs per search.
+      bool const shareSnap = m_requestCache && subroutesCount - checkpoints.GetPassedIdx() == 1;
+      int snapCode = 0;
+      if (shareSnap && m_requestCache->m_hasSnap)
+      {
+        snapCode = m_requestCache->m_snapCode;
+        startFakeEnding = m_requestCache->m_startEnding;
+        finishFakeEnding = m_requestCache->m_finishEnding;
+        startIsCodirectional = m_requestCache->m_startIsCodirectional;
+      }
+      else
+      {
+        snapCode = snapping.Snap(startCheckpoint, finishCheckpoint, startDirection, startFakeEnding, finishFakeEnding,
+                                 startIsCodirectional);
+        if (shareSnap)
+        {
+          m_requestCache->m_hasSnap = true;
+          m_requestCache->m_snapCode = snapCode;
+          m_requestCache->m_startEnding = startFakeEnding;
+          m_requestCache->m_finishEnding = finishFakeEnding;
+          m_requestCache->m_startIsCodirectional = startIsCodirectional;
+        }
+      }
+      switch (snapCode)
       {
       case 1: return RouterResultCode::StartPointNotFound;
       case 2: return isLastSubroute ? RouterResultCode::EndPointNotFound : RouterResultCode::IntermediatePointNotFound;
@@ -843,7 +883,7 @@ RouterResultCode IndexRouter::DoCalculateRoute(Checkpoints const & checkpoints, 
     GateAccessesT finishGateAccesses;
     if (m_vehicleType == VehicleType::Transit)
     {
-      if (auto * transitGraph = dynamic_cast<TransitWorldGraph *>(graph.get()))
+      if (auto * transitGraph = dynamic_cast<TransitWorldGraph *>(graph))
       {
         double constexpr kGateConnectRadiusM = 150.0;
         auto const collect =

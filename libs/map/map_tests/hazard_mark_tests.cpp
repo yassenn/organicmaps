@@ -29,4 +29,20 @@ UNIT_TEST(HazardMark_RoadworksIsNotAGenericHazard)
   TEST_NOT_EQUAL(roadworks, HazardMark::SymbolName(Type::Obstacle), ());
   TEST_NOT_EQUAL(roadworks, HazardMark::SymbolName(Type::Closure), ());
 }
+
+UNIT_TEST(HazardMark_RadarBundleTypesHaveOwnGlyphs)
+{
+  using T = HazardMark::Type;
+  std::string const zone = HazardMark::SymbolName(T::DangerZone);
+  std::string const eye = HazardMark::SymbolName(T::Surveillance);
+  for (auto const t : {T::FixedCamera, T::MobileCamera, T::Hazard, T::RedLightCamera})
+  {
+    TEST_NOT_EQUAL(zone, HazardMark::SymbolName(t), ());
+    TEST_NOT_EQUAL(eye, HazardMark::SymbolName(t), ());
+  }
+  TEST_NOT_EQUAL(zone, eye, ());
+  // Not a camera: drawn on a plate, never as the red speed-camera tile.
+  TEST(!HazardMark::IsCamera(T::Surveillance), ());
+  TEST(!HazardMark::IsCamera(T::DangerZone), ());
+}
 }  // namespace hazard_mark_tests

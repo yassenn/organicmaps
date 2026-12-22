@@ -99,6 +99,8 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             HazardType.CLOSURE -> R.string.pref_hazards_closure
             HazardType.WEATHER -> R.string.pref_hazards_weather
             HazardType.OBSTACLE -> R.string.pref_hazards_obstacle
+            HazardType.DANGER_ZONE -> R.string.pref_hazards_danger_zone
+            HazardType.SURVEILLANCE_CAMERA -> R.string.pref_hazards_surveillance_camera
         }
 
         @StringRes
@@ -114,6 +116,8 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             HazardType.CLOSURE -> R.string.hazard_legend_meaning_closure
             HazardType.WEATHER -> R.string.hazard_legend_meaning_weather
             HazardType.OBSTACLE -> R.string.hazard_legend_meaning_obstacle
+            HazardType.DANGER_ZONE -> R.string.hazard_legend_meaning_danger_zone
+            HazardType.SURVEILLANCE_CAMERA -> R.string.hazard_legend_meaning_surveillance_camera
         }
 
         @StringRes
@@ -129,6 +133,8 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             HazardType.CLOSURE -> R.string.hazard_legend_says_closure
             HazardType.WEATHER -> R.string.hazard_legend_says_weather
             HazardType.OBSTACLE -> R.string.hazard_legend_says_obstacle
+            HazardType.DANGER_ZONE -> R.string.hazard_legend_says_danger_zone
+            HazardType.SURVEILLANCE_CAMERA -> R.string.hazard_legend_says_surveillance_camera
         }
     }
 }

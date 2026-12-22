@@ -1583,6 +1583,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
       plan.onRouteBuilt();
     // Route-aware hazard layer: a route now exists, so restrict radars/cameras to the route.
     HazardMapLayer.requestRefresh();
+    // Corridor tiles our backend has no fresh bundle for: get the open radar data directly.
+    app.scarpirates.hazards.OpenAreaWorker.fetchRoute(this);
   }
 
   @Override
@@ -2825,6 +2827,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
       case CLOSURE -> R.string.pref_hazards_closure;
       case WEATHER -> R.string.pref_hazards_weather;
       case OBSTACLE -> R.string.pref_hazards_obstacle;
+      case DANGER_ZONE -> R.string.pref_hazards_danger_zone;
+      case SURVEILLANCE_CAMERA -> R.string.pref_hazards_surveillance_camera;
     };
   }
 
@@ -2853,6 +2857,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
       case CLOSURE -> R.color.scar_report_jam;
       case WEATHER -> R.color.scar_report_hazard;
       case OBSTACLE -> R.color.scar_report_hazard;
+      case DANGER_ZONE -> R.color.scar_report_hazard;
+      case SURVEILLANCE_CAMERA -> R.color.scar_report_police;
     };
   }
 
@@ -2871,6 +2877,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
       case CLOSURE -> R.color.scar_report_chip_jam;
       case WEATHER -> R.color.scar_report_chip_hazard;
       case OBSTACLE -> R.color.scar_report_chip_hazard;
+      case DANGER_ZONE -> R.color.scar_report_chip_hazard;
+      case SURVEILLANCE_CAMERA -> R.color.scar_report_chip_police;
     };
   }
 

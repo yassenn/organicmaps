@@ -173,6 +173,7 @@ void RoadGeometry::Load(VehicleModelInterface const & vehicleModel, FeatureType 
   m_highwayType = vehicleModel.GetHighwayType(types);
   m_scenic = drivestyle::ClassifyScenic(types);
   m_curviness = -1.0;
+  m_climbPerKm = -1.0;
 
   m_valid = vehicleModel.IsRoad(types);
   m_isOneWay = vehicleModel.IsOneWay(types);
@@ -305,15 +306,22 @@ double RoadGeometry::GetCurviness() const
 
 double RoadGeometry::GetClimbPerKm() const
 {
+  if (m_climbPerKm >= 0.0)
+    return m_climbPerKm;
+
   double const lengthM = GetRoadLengthM();
   if (lengthM <= 0.0)
-    return 0.0;
+  {
+    m_climbPerKm = 0.0;
+    return m_climbPerKm;
+  }
 
   double gainM = 0.0;
   for (size_t i = 1; i < m_junctions.size(); ++i)
     gainM += std::abs(m_junctions[i].GetAltitude() - m_junctions[i - 1].GetAltitude());
 
-  return gainM / (lengthM / 1000.0);
+  m_climbPerKm = gainM / (lengthM / 1000.0);
+  return m_climbPerKm;
 }
 
 double RoadGeometry::GetDistance(uint32_t idx) const

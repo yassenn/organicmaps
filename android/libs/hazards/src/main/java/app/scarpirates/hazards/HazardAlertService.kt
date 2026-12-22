@@ -96,7 +96,7 @@ object HazardAlertService {
       val nowUtc = HazardTimes.nowUtc()
       val nearby = store.activeHazardsInBox(
         nowUtc, fix.lat - BOX_DEG, fix.lon - BOX_DEG, fix.lat + BOX_DEG, fix.lon + BOX_DEG,
-      ).filter { settings.isTypeEnabled(it.type) }
+      ).filter { settings.isAlertEnabled(it.type) }
       // With an active route, warn ONLY about what the map shows: hazards on the route that
       // enforce our direction of travel (same filter as the map layer, incl. the driver's
       // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
@@ -151,6 +151,8 @@ object HazardAlertService {
       HazardType.CLOSURE -> "Road closure"
       HazardType.WEATHER -> "Weather warning"
       HazardType.OBSTACLE -> "Obstacle"
+      HazardType.DANGER_ZONE -> "Danger zone"
+      HazardType.SURVEILLANCE_CAMERA -> "Surveillance camera"
     }
     return "$kind ${alert.distanceM.toInt()} meters ahead"
   }
@@ -191,6 +193,8 @@ object HazardAlertService {
     HazardType.CLOSURE -> CustomPromptKey.HAZARD
     HazardType.WEATHER -> CustomPromptKey.HAZARD
     HazardType.OBSTACLE -> CustomPromptKey.HAZARD
+    HazardType.DANGER_ZONE -> CustomPromptKey.HAZARD
+    HazardType.SURVEILLANCE_CAMERA -> CustomPromptKey.HAZARD
   }
 
   private const val MIN_BEARING_SPEED_MPS = 2.0f

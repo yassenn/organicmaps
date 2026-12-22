@@ -61,7 +61,9 @@
 
 #include "std/target_os.hpp"
 
+#include <atomic>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -700,6 +702,21 @@ public:
   /// Closes, for the car router, the road segment nearest to each of |closures| (both directions).
   /// \returns true when the current route crossed a newly closed segment and is being rebuilt.
   bool SetRoadClosures(std::vector<ms::LatLon> const & closures);
+
+private:
+  struct ClosureSnap
+  {
+    FeatureID m_featureId;
+    uint16_t m_segmentIdx = 0;
+  };
+  // Road segment each closure position snapped to (nullopt: no car road near). Snapping reads map
+  // features, so it runs once per position for the maps registered at m_closureSnapsGeneration.
+  std::map<std::pair<double, double>, std::optional<ClosureSnap>> m_closureSnaps;
+  uint64_t m_closureSnapsGeneration = 0;
+  // Bumped whenever a map is registered or deregistered (any thread).
+  std::atomic<uint64_t> m_mapsGeneration{1};
+
+public:
 
   void MemoryWarning();
   void EnterBackground();

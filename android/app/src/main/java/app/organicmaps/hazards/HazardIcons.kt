@@ -25,6 +25,8 @@ object HazardIcons {
     HazardType.CLOSURE -> R.drawable.ic_scar_type_closure
     HazardType.WEATHER -> R.drawable.ic_scar_type_hazard
     HazardType.OBSTACLE -> R.drawable.ic_scar_type_hazard
+    HazardType.DANGER_ZONE -> R.drawable.ic_scar_type_hazard
+    HazardType.SURVEILLANCE_CAMERA -> R.drawable.ic_scar_type_fixed_camera
   }
 
   /** Glyph on its coloured plate, used in the "What the map shows" legend. */
@@ -42,5 +44,7 @@ object HazardIcons {
     HazardType.CLOSURE -> R.drawable.scar_hazard_closure
     HazardType.WEATHER -> R.drawable.scar_hazard_weather
     HazardType.OBSTACLE -> R.drawable.scar_hazard_obstacle
+    HazardType.DANGER_ZONE -> R.drawable.scar_hazard_danger_zone
+    HazardType.SURVEILLANCE_CAMERA -> R.drawable.scar_hazard_surveillance
   }
 }

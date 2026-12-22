@@ -8,6 +8,7 @@
 #include "routing/directions_engine.hpp"
 #include "routing/edge_estimator.hpp"
 #include "routing/fake_edges_container.hpp"
+#include "routing/fake_ending.hpp"
 #include "routing/features_road_graph.hpp"
 #include "routing/guides_connections.hpp"
 #include "routing/nearest_edge_finder.hpp"
@@ -26,6 +27,7 @@
 #include "geometry/tree4d.hpp"
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -299,6 +301,21 @@ private:
   /// A major refactoring is needed, but IndexRouer becomes stateless (is a plus).
   std::unique_ptr<SegmentedRoute> m_lastAltRoute;
   std::unique_ptr<FakeEdgesContainer> m_lastAltFakeEdges;
+
+  // One CalculateRoute() runs several full searches over the same roads (the active route, its
+  // alternative, the display-only extras). The world graph and the checkpoint snapping depend on
+  // the roads only, not on the edge weights, so the searches of one request share them instead of
+  // reloading the road graph and re-snapping every time. Set only while such a request runs.
+  struct RequestCache
+  {
+    std::unique_ptr<WorldGraph> m_graph;
+    bool m_hasSnap = false;
+    int m_snapCode = 0;
+    FakeEnding m_startEnding;
+    FakeEnding m_finishEnding;
+    bool m_startIsCodirectional = false;
+  };
+  std::optional<RequestCache> m_requestCache;
   // Strategy of the route variant the user follows, flipped by SwapAltRouteToActive and reset by
   // ClearState. Adjustments and full rebuilds use it, see issue #13205.
   EdgeEstimator::Strategy m_activeStrategy = EdgeEstimator::Strategy::Normal;

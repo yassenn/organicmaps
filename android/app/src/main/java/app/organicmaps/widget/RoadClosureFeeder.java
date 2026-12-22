@@ -48,7 +48,8 @@ public final class RoadClosureFeeder
       try
       {
         latLons = RoadClosures.latLons(
-            store.activeHazardsInBox(HazardTimes.nowUtc(System.currentTimeMillis()), MIN_LAT, MIN_LON, MAX_LAT, MAX_LON),
+            store.activeHazardsOfTypeInBox(HazardTimes.nowUtc(System.currentTimeMillis()), HazardType.CLOSURE,
+                                           MIN_LAT, MIN_LON, MAX_LAT, MAX_LON),
             new HazardSettings(appContext).isTypeEnabled(HazardType.CLOSURE));
       }
       finally

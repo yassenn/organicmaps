@@ -106,6 +106,18 @@ plus thin touch points elsewhere; nothing upstream imports hazard code. Contract
 - Alerts: one `HazardAlertEngine` per process owned by `HazardAlertService`
   (started in `MwmApplication`); speech via the existing `TtsPlayer`.
 
+### Per-map-region radar bundles
+
+When a map region finishes downloading or updating, `RegionBundleWatcher` (MapManager
+storage callback, attached once the core is up) enqueues `RegionBundleWorker`, which
+fetches `GET /bundles/{region_id}` from the hazard backend (the LAN base URL in hazard
+settings) with the cached ETag, keeps the file in `files/hazard_bundles/` and applies the
+rows to the hazard store. `region_rows` (HazardStore schema v2) records which rows a
+region's bundle brought, so deleting the map removes exactly those. No backend, no
+network or a bad answer: the cached bundle or the bundled snapshot stays in use. French
+regions only ever get `danger_zone` rows (shown as generic hazards); camera rows there
+are dropped client-side too. Logic + tests: `RegionBundles.kt`, `RegionBundlesTest.kt`.
+
 ### Hazard-layer build/verify commands
 
 ```bash
@@ -871,3 +883,63 @@ Wires the engine half (SCA-306, `libs/routing/drive_style/`) into the Android ap
   empty) — on-device verification of the loop + the alternative-surfacing rides with SCA-310 (QA).
 
 /usr/bin/bash: line 7: /tmp/paperclip-run-sca-309-439ee3c8-392-4bh1Cp/hermes-cwd-d64765a06350.txt: No such file or directory
+
+## Radar follow-ups and faster route calculation (2026-12-21, versionCode 26122115)
+
+Version: `tools/unix/version.sh` derives it from git, so this commit makes it
+**versionCode 26122115, versionName `2026.12.21-15`** (`-FDroid-debug` / `-FDroid-profileable`
+suffixes per variant). APK: `ScarHazardMaps-26122115-fdroid-debug.apk` (x86_64).
+
+- **Danger zones** (France) and **surveillance cameras** (traffic CCTV, ALPR) are their own
+  `HazardType`s (`DANGER_ZONE`, `SURVEILLANCE_CAMERA`; native `HazardMark::Type` 11 and 12, Java
+  ordinals in `HazardLayerController.ordinalFor`). Glyphs `scar-hazard-danger_zone` /
+  `scar-hazard-surveillance` were packed into the atlases with `tools/python/scar_hazard_glyphs.py`
+  (no Qt here for `skin_generator_tool`); SVG sources sit beside the other scar glyphs.
+  Surveillance alerts are opt-in: `HazardSettings.isAlertEnabled`, key `hazards_surveillance_alerts`.
+- **Public bundle server**: `hazards_public_url` (Settings > Hazards). Region bundles are fetched
+  from it first, then the LAN URL (`FallbackRegionBundleApi`); neither set = local data only.
+- **Route calculation**: one car request runs five searches (active, alternative, fuel, fun,
+  relaxing). They now share one world graph and the checkpoint snapping (`IndexRouter::RequestCache`),
+  which used to be rebuilt per search. Profileable x86_64 build on the shared emulator, warm app,
+  Community of Madrid map, two runs each (seconds, request start to "Route found"):
+
+  | route | before | after |
+  |---|---|---|
+  | short, Sol -> Bernabeu, 5.6 km | 6.4 / 6.5 | 1.9 / 2.5 |
+  | medium, Sol -> Alcala de Henares, 34 km | 16.1 / 9.7 | 10.1 / 7.6 |
+  | long, Somosierra -> Aranjuez, 160 km | 25.9 / 24.7 | 32.1 / 21.3 |
+
+  The emulator renders in software, so single runs swing by several seconds; compare runs, not
+  absolutes. Where the time went before: graph loads 0.3-2.5 s per search, start/finish snapping up
+  to 1.5 s per search, the A* searches themselves 0.05-0.3 s (short) to 3-6.5 s each (long). The
+  added turn penalty is about 1% of routing-thread CPU (simpleperf). Debug native code is about 3x
+  slower than these release numbers.
+- Around a route: closure snapping is cached per position (it ran on the UI thread every minute),
+  the closure feed queries closures only, location fixes read the route's point count instead of
+  copying the polyline, and the on-route radar filter uses a segment grid (350 km route, 4000
+  hazards: 2 s -> 16 ms, same hazards kept; `HazardRouteIndexTest`).
+- R8: the `Framework$ViewportChangedListener` keep rule (`app/proguard-rules.pro`) makes the
+  optimized build usable; the profileable build above ran through all routes without a crash.
+
+## Morocco trip: offline trip pack, Catalan sections, Moroccan radar sections (2026-12-22, versionCode 26122203)
+
+**versionCode 26122203, versionName `2026.12.22-3`** (from git, one commit on top of the merge of
+`feat/places-and-road-colours-20261221`). APK: `ScarHazardMaps-26122203-fdroid-debug.apk` (x86_64).
+
+- **Trip pack** `app/src/main/assets/hazards/trip-es-ma.hazards` (gzip JSON Lines, region-bundle
+  format, ~200 KB, 8,051 rows), built by the backend's `trip_pack.py` from `hazards.db`: mainland
+  Spain (+ Portugal, Andorra OSM rows inside the box) and northern Morocco, no French row.
+  `TripPack.applyAsync` applies it once per pack build (`server_time`) as region bundle
+  `trip-es-ma`, on its own thread; later region bundles / live feeds update the same ids.
+  Rebuild: `python3 trip_pack.py --db hazards.db --osm-sections <overpass json> --out <asset>`.
+- Contents: DGT radars (714, 45 tramo lines), DGT INVIVE watched sections (1,267, shown as
+  mobile-control zones), Catalan SCT radars (226, 27 average-speed sections with entry->exit lines),
+  OpenStreetMap cameras/ALPR/CCTV, and Morocco: 79 OSM cameras + 16 `danger_zone` rows for the 8
+  motorway sections that carry a fixed radar per Bulletin officiel n° 7052 (arrêté 3885.21).
+- OSM relation lines: only `average_speed` / `section_control` relations give a line now (app
+  `OverpassSource` and backend `import_osm`); maxspeed relations used to show as red sections.
+- Overpass: third mirror `maps.mail.ru` (both others were down on 2026-12-22).
+- Merge notes: route filter keeps the native batch, the segment index is the no-native fallback;
+  icons via `HazardIcons`; atlases = theirs + 2 glyphs re-packed with `scar_hazard_glyphs.py`.
+- Tests: `TripPackTest` reads the shipped asset offline (route sections A-7 Lorca / San Roque,
+  27 SCT lines, INVIVE, 16 Moroccan rows); `:libs:hazards:testDebugUnitTest` 126 tests pass.

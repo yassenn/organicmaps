@@ -51,6 +51,9 @@ object HazardBootstrap {
       store.close()
     }
 
+    // Offline radars for the Spain -> Morocco trip, applied in the background once per pack build.
+    TripPack.applyAsync(context)
+
     val liveSettings = HazardSettings(context)
     // Live DGT/SCT incidents straight from DGT (internet, no LAN backend needed).
     if (liveSettings.isLiveDgtEnabled()) DgtLiveWorker.schedule(context) else DgtLiveWorker.cancel(context)

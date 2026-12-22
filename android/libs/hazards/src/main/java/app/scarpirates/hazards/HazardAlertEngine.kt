@@ -20,6 +20,9 @@ data class HazardAlertThresholds(
   val closureM: Double = 600.0,
   val weatherM: Double = 500.0,
   val obstacleM: Double = 400.0,
+  /** France's danger zones span up to 4 km; warn on approach like a fixed camera. */
+  val dangerZoneM: Double = 500.0,
+  val surveillanceM: Double = 300.0,
   /** Seconds-ahead span for speed-based types. */
   val speedLookaheadS: Double = 20.0,
   /** Distance multiplier from settings: Near 0.6, Normal 1.0, Far 1.5. */
@@ -38,6 +41,8 @@ data class HazardAlertThresholds(
       HazardType.CLOSURE -> closureM
       HazardType.WEATHER -> weatherM
       HazardType.OBSTACLE -> obstacleM
+      HazardType.DANGER_ZONE -> dangerZoneM
+      HazardType.SURVEILLANCE_CAMERA -> surveillanceM
     }
     val speedBased = type == HazardType.MOBILE_CAMERA || type == HazardType.POLICE
     val effective = if (speedBased && speedMps != null && speedMps > 0)

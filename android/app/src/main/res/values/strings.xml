@@ -247,6 +247,15 @@
     <string name="pref_hazards_closure">Road closures</string>
     <string name="pref_hazards_weather">Weather warnings</string>
     <string name="pref_hazards_obstacle">Obstacles on the road</string>
+    <string name="pref_hazards_danger_zone">Danger zones (France)</string>
+    <string name="pref_hazards_surveillance_camera">Surveillance cameras (CCTV, plate readers)</string>
+    <string name="pref_hazards_surveillance_alerts_title">Warn about surveillance cameras</string>
+    <string name="pref_hazards_surveillance_alerts_summary">They watch the road but do not check speed. Off: shown on the map only.</string>
+    <string name="pref_hazards_public_url_title">Public server address</string>
+    <string name="pref_hazards_public_url_summary">Radar data for downloaded maps comes from here over the internet, then from the LAN backend. Leave empty to use no server.</string>
+    <string name="pref_hazards_open_sources_title">Get open radar data directly</string>
+    <string name="pref_hazards_open_sources_summary">When the server has nothing recent for a map or a planned route, or no server is set, the app gets radars and traffic cameras from OpenStreetMap and Catalonia\'s traffic service itself. With a server set, what it gets is shared with the server so others get it too: only the radar points, never your location, route or any ID.</string>
+    <string name="pref_hazards_public_url_hint">https://radar.example.org</string>
     <string name="pref_hazards_distance_title">Alert distance</string>
     <!-- Settings «Hazards»: entry point that opens the hazard legend bottom sheet (SCA-54 §6) -->
     <string name="pref_hazards_legend_title">What the icons mean</string>
@@ -266,6 +275,8 @@
     <string name="hazard_legend_meaning_closure">Road or lane closed — live from DGT/SCT</string>
     <string name="hazard_legend_meaning_weather">Adverse weather affecting the road — live</string>
     <string name="hazard_legend_meaning_obstacle">Obstacle on the road — live from DGT/SCT</string>
+    <string name="hazard_legend_meaning_danger_zone">France: a zone where speed checks are common. French law forbids showing camera positions.</string>
+    <string name="hazard_legend_meaning_surveillance_camera">Traffic CCTV or number-plate reader: watches the road, does not check speed</string>
     <string name="hazard_legend_says_fixed_camera">Speed camera 400 meters ahead</string>
     <string name="hazard_legend_says_mobile_camera">Mobile speed camera 300 meters ahead</string>
     <string name="hazard_legend_says_police">Police 300 meters ahead</string>
@@ -277,6 +288,8 @@
     <string name="hazard_legend_says_closure">Road closure 600 meters ahead</string>
     <string name="hazard_legend_says_weather">Weather warning 500 meters ahead</string>
     <string name="hazard_legend_says_obstacle">Obstacle 400 meters ahead</string>
+    <string name="hazard_legend_says_danger_zone">Danger zone 500 meters ahead</string>
+    <string name="hazard_legend_says_surveillance_camera">Surveillance camera 300 meters ahead (only when turned on)</string>
     <string name="pref_hazards_lan_title">LAN sync (same Wi-Fi only)</string>
     <string name="pref_hazards_lan_summary">Refresh hazards from the local backend over plain HTTP. Off by default.</string>
     <string name="pref_hazards_lan_url_title">Backend address</string>

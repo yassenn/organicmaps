@@ -17,6 +17,12 @@ fun prefKey(type: HazardType): String = "hazards_" + type.wireName
  */
 const val ROUTE_ONLY_DISPLAY_KEY = "hazards_route_only_display"
 
+/** Opt-in for traffic CCTV / ALPR alerts (prefs_hazards.xml). */
+const val SURVEILLANCE_ALERTS_KEY = "hazards_surveillance_alerts"
+
+/** Public backend URL for region radar bundles (prefs_hazards.xml). */
+const val PUBLIC_URL_KEY = "hazards_public_url"
+
 /**
  * User-facing hazard settings (SharedPreferences-backed, no Dagger in this fork).
  *
@@ -51,8 +57,53 @@ class HazardSettings(context: Context) {
     prefs.edit().putBoolean(ROUTE_ONLY_DISPLAY_KEY, enabled).apply()
   }
 
+  /**
+   * Warn (voice + banner) about traffic CCTV / ALPR cameras. Off by default: they are shown on
+   * the map but do not enforce speed, so warning like a speed camera would be noise.
+   */
+  fun isSurveillanceAlertEnabled(): Boolean = prefs.getBoolean(SURVEILLANCE_ALERTS_KEY, false)
+
+  fun setSurveillanceAlertEnabled(enabled: Boolean) {
+    prefs.edit().putBoolean(SURVEILLANCE_ALERTS_KEY, enabled).apply()
+  }
+
+  /** Whether [type] may raise a proximity alert (its map switch, plus the opt-in for CCTV). */
+  fun isAlertEnabled(type: HazardType): Boolean =
+    isTypeEnabled(type) && (type != HazardType.SURVEILLANCE_CAMERA || isSurveillanceAlertEnabled())
+
+  /**
+   * Public (internet) backend base URL, e.g. "https://radar.example.org". Region radar bundles
+   * are fetched from it first, then from the LAN backend. Empty = not configured; the app works
+   * fully without any backend.
+   */
+  fun publicBaseUrl(): String = prefs.getString(PUBLIC_URL_KEY, "") ?: ""
+
+  fun setPublicBaseUrl(url: String) {
+    prefs.edit().putString(PUBLIC_URL_KEY, url.trim()).apply()
+  }
+
+  /** Backends to fetch region bundles from, in order: public, then LAN (blank ones skipped). */
+  fun bundleBaseUrls(): List<String> = listOf(publicBaseUrl(), lanBaseUrl()).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
   /** Master voice-alerts switch (independent of the route voice instructions). */
   /** Pull live DGT/SCT incidents straight from DGT whenever there is internet (default on). */
+  /** Query OpenStreetMap / the Catalan radar file directly when the backend has nothing fresh. */
+  fun isOpenSourcesEnabled(): Boolean = prefs.getBoolean(KEY_OPEN_SOURCES, true)
+
+  fun setOpenSourcesEnabled(enabled: Boolean) {
+    prefs.edit().putBoolean(KEY_OPEN_SOURCES, enabled).apply()
+  }
+
+  /**
+   * API key of a key-based provider (see [KeyedProviders]); blank = off, the default. Keys stay on
+   * the phone and data from those providers is never uploaded.
+   */
+  fun providerKey(providerId: String): String = prefs.getString(KEY_PROVIDER_PREFIX + providerId, "")?.trim() ?: ""
+
+  fun setProviderKey(providerId: String, key: String) {
+    prefs.edit().putString(KEY_PROVIDER_PREFIX + providerId, key.trim()).apply()
+  }
+
   fun isLiveDgtEnabled(): Boolean = prefs.getBoolean(KEY_LIVE_DGT, true)
 
   fun setLiveDgtEnabled(enabled: Boolean) {
@@ -91,6 +142,8 @@ class HazardSettings(context: Context) {
     const val KEY_DISTANCE_FACTOR = "hazards_distance"
     const val KEY_LAN_ENABLED = "hazards_lan_enabled"
     const val KEY_LIVE_DGT = "hazards_live_dgt"
+    const val KEY_OPEN_SOURCES = "hazards_open_sources"
+    const val KEY_PROVIDER_PREFIX = "hazards_provider_key_"
     const val KEY_LAN_URL = "hazards_lan_url"
   }
 }

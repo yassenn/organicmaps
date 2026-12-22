@@ -22,6 +22,7 @@ import androidx.preference.PreferenceManager;
 import app.organicmaps.background.OsmUploadWork;
 import app.scarpirates.hazards.HazardAlertService;
 import app.scarpirates.hazards.HazardBootstrap;
+import app.scarpirates.hazards.RegionBundleWatcher;
 import app.scarpirates.nearby.NearbyBootstrap;
 import app.organicmaps.downloader.DownloaderNotifier;
 import app.organicmaps.location.TrackRecordingService;
@@ -170,6 +171,9 @@ public class MwmApplication extends Application implements Application.ActivityL
     ThemeSwitcher.INSTANCE.initialize(this);
     return mOrganicMaps.init(() -> {
       ThemeSwitcher.INSTANCE.synchronizeApplicationTheme();
+      // Radar/surveillance bundle per downloaded map region: fetched when a map is downloaded
+      // or updated, dropped with the map. Optional backend; local data is the fallback.
+      RegionBundleWatcher.attach(this);
       ProcessLifecycleOwner.get().getLifecycle().addObserver(mProcessLifecycleObserver);
       if (onComplete != null)
         onComplete.run();

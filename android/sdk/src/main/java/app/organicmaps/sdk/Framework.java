@@ -515,6 +515,9 @@ public class Framework
   @NonNull
   public static native double[] nativeGetRoutePolyline();
 
+  /// Number of points of the active route polyline (0 = no route), without copying the polyline.
+  public static native int nativeGetRoutePointCount();
+
   // Navigation.
   public static native boolean nativeIsRouteFinished();
 

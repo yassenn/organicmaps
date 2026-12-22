@@ -206,6 +206,10 @@ public final class HazardLayerController {
         return 9;
       case OBSTACLE:
         return 10;
+      case DANGER_ZONE:
+        return 11;
+      case SURVEILLANCE_CAMERA:
+        return 12;
     }
     return 4; // Defensive: unknown type -> generic hazard.
   }

@@ -14,6 +14,7 @@ import app.scarpirates.hazards.HazardSettings;
 import app.scarpirates.hazards.HazardSettingsKt;
 import app.scarpirates.hazards.HazardSyncWorker;
 import app.scarpirates.hazards.HazardType;
+import app.scarpirates.hazards.RegionBundleWatcher;
 
 /**
  * Hazards settings screen (SCA-2 §6): per-type toggles (filter icons and alerts
@@ -110,6 +111,25 @@ public class HazardSettingsFragment extends BaseXmlSettingsFragment
     lanUrlPref.setOnPreferenceChangeListener((p, newValue) ->
     {
       settings.setLanBaseUrl(newValue != null ? (String) newValue : "");
+      RegionBundleWatcher.refetchAll(requireContext());
+      return true;
+    });
+
+    final EditTextPreference publicUrlPref = getPreference("hazards_public_url");
+    publicUrlPref.setText(settings.publicBaseUrl());
+    publicUrlPref.setOnPreferenceChangeListener((p, newValue) ->
+    {
+      settings.setPublicBaseUrl(newValue != null ? (String) newValue : "");
+      RegionBundleWatcher.refetchAll(requireContext());
+      return true;
+    });
+
+    // CCTV / ALPR alerts are opt-in; the map icons follow the type switch above.
+    final TwoStatePreference surveillanceAlertsPref = getPreference("hazards_surveillance_alerts");
+    surveillanceAlertsPref.setChecked(settings.isSurveillanceAlertEnabled());
+    surveillanceAlertsPref.setOnPreferenceChangeListener((p, newValue) ->
+    {
+      settings.setSurveillanceAlertEnabled((Boolean) newValue);
       return true;
     });
   }

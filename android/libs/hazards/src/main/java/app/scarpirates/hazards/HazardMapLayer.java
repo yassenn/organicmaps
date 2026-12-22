@@ -173,8 +173,8 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
     if (!mStarted)
       return;
     final long now = android.os.SystemClock.elapsedRealtime();
-    final double[] route = Framework.nativeGetRoutePolyline();
-    final int routeLen = (route != null) ? route.length : 0;
+    // Runs on every location fix on the main thread: only the point count, never the polyline copy.
+    final int routeLen = 2 * Framework.nativeGetRoutePointCount();
     boolean moved = Double.isNaN(mLastRenderLat);
     if (!moved) {
       final double dy = (lat - mLastRenderLat) * 111_320.0;
