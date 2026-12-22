@@ -160,6 +160,8 @@ public final class HazardLayerController {
     final HazardRouteHighlights.Result highlights =
         hasRoute ? HazardRouteHighlights.forRoute(enabledOnly(inView), shown) : HazardRouteHighlights.empty();
     Framework.nativeSetRouteHighlights(highlights.latlons, highlights.kinds);
+    if (hasRoute)
+      android.util.Log.d("ScarHazard", "routeHighlights=" + highlights.kinds.length + " inView=" + inView.size());
 
     // Small arrow showing the direction each directional camera monitors: PARKED — see
     // ARROWS_ENABLED. Kept for when the headings are trustworthy.

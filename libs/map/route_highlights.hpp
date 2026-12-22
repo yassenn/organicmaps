@@ -40,4 +40,8 @@ std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & po
                                               std::vector<RouteHighlight> const & highlights);
 
 std::string const & GetColor(RouteHighlight::Kind kind);
+
+/// Whether a changed highlight set must redraw the route now: any delivered car route, whether
+/// or not the routing session has switched to its "built" state yet.
+bool RedrawOnChange(bool isCarRoute, bool hasRouteResult);
 }  // namespace route_highlights

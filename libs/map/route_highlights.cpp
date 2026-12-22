@@ -68,6 +68,11 @@ m2::PointD PointAt(std::vector<m2::PointD> const & polyline, std::vector<double>
 }
 }  // namespace
 
+bool RedrawOnChange(bool isCarRoute, bool hasRouteResult)
+{
+  return isCarRoute && hasRouteResult;
+}
+
 std::string const & GetColor(RouteHighlight::Kind kind)
 {
   return IsRed(kind) ? kRed : kYellow;

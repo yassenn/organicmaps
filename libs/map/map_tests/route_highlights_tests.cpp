@@ -88,4 +88,14 @@ UNIT_TEST(RouteHighlights_PartialSectionAgainstRouteIgnored)
   RouteHighlight const startsOnRoute{{41.004, 2.0}, {40.998, 2.0}, RouteHighlight::Kind::SectionCamera};
   TEST(ComputeSegmentColors(Road(), {endsOnRoute, startsOnRoute}).empty(), ());
 }
+
+// The hazard layer can push the highlights before the session reports the route built: they must
+// still redraw a route that has been delivered (on the phone the red bands never appeared).
+UNIT_TEST(RouteHighlights_RedrawDeliveredCarRouteBeforeItIsBuilt)
+{
+  TEST(route_highlights::RedrawOnChange(true /* isCarRoute */, true /* hasRouteResult */), ());
+  TEST(!route_highlights::RedrawOnChange(true /* isCarRoute */, false /* hasRouteResult */), ());
+  TEST(!route_highlights::RedrawOnChange(false /* isCarRoute */, true /* hasRouteResult */), ());
+}
+
 }  // namespace route_highlights_tests

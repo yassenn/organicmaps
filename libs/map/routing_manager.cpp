@@ -41,6 +41,7 @@
 
 #include <glaze/json.hpp>
 
+#include <algorithm>
 #include <map>
 
 using namespace routing;
@@ -915,6 +916,13 @@ void RoutingManager::InsertSingleRoute(RouteBase const & route, bool isActive, d
         std::lock_guard<std::mutex> lock(m_routeHighlightsMutex);
         subroute->m_segmentColors =
             route_highlights::ComputeSegmentColors(subroute->m_polyline.GetPoints(), m_routeHighlights);
+        if (!m_routeHighlights.empty())
+        {
+          auto const painted = std::count_if(subroute->m_segmentColors.begin(), subroute->m_segmentColors.end(),
+                                             [](std::string const & c) { return !c.empty(); });
+          LOG(LINFO, ("Route highlights:", m_routeHighlights.size(), "given,", painted, "of",
+                      subroute->m_polyline.GetSize() - 1, "route segments painted"));
+        }
       }
       break;
     }
@@ -991,7 +999,12 @@ void RoutingManager::SetRouteHighlights(std::vector<RouteHighlight> && highlight
     m_routeHighlights = std::move(highlights);
   }
 
-  if (m_currentRouterType == RouterType::Vehicle && IsRouteBuilt())
+  // The hazard layer pushes highlights as soon as it sees the route polyline, which can be before
+  // the session reports the route built; waiting for that state lost them (and the unchanged set
+  // is never pushed again). RouteCall is a no-op when no route has been delivered yet.
+  bool hasRoute = false;
+  m_routingSession.RouteCall([&hasRoute](RoutesResult const &) { hasRoute = true; });
+  if (route_highlights::RedrawOnChange(m_currentRouterType == RouterType::Vehicle, hasRoute))
     m_routingSession.RouteCall([this](RoutesResult const & result) { InsertRoute(result); });
 }
 
