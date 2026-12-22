@@ -18,6 +18,7 @@ import app.scarpirates.voice.VoicePromptPlayer
 import app.scarpirates.voice.VoicePromptResolver
 import java.io.File
 import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.Executors
 
 /**
  * Owns the proximity-alert pipeline for every UI (phone banner + Android Auto
@@ -34,6 +35,10 @@ import java.util.concurrent.CopyOnWriteArraySet
 object HazardAlertService {
   private val mainHandler = Handler(Looper.getMainLooper())
   private val listeners = CopyOnWriteArraySet<Listener>()
+
+  /** One background thread for the per-fix store query; fixes that pile up behind it are dropped. */
+  private val checks = LatestOnlyRunner(Executors.newSingleThreadExecutor { r -> Thread(r, "ScarHazardAlerts") })
+  private val engineLock = Any()
 
   @VisibleForTesting
   internal var engine: HazardAlertEngine = HazardAlertEngine(HazardAlertThresholds())
@@ -76,24 +81,34 @@ object HazardAlertService {
     }
   }
 
-  /** Feeds one location fix (called by the internal LocationListener). */
+  /**
+   * Feeds one location fix (called by the internal LocationListener). Native state is read here on
+   * the main thread; the store query and the engine run on [checks], off the main thread, and the
+   * warning comes back to the main thread.
+   */
   @JvmStatic
   fun onLocationChanged(location: Location) {
     // Keep the map layer's "around the user" area and route-change detection current.
     HazardMapLayer.onUserLocation(location.latitude, location.longitude)
     val context = appContext ?: return
+    val fix = HazardFix(
+      lat = location.latitude,
+      lon = location.longitude,
+      // GPS bearing is noise when (nearly) stopped; let the engine derive it from fixes.
+      headingDeg = if (location.hasBearing() && (!location.hasSpeed() || location.speed >= MIN_BEARING_SPEED_MPS))
+        location.bearing.toDouble() else null,
+      speedMps = if (location.hasSpeed()) location.speed.toDouble() else null,
+      road = currentRoad(),
+    )
+    val route = try { Framework.nativeGetRoutePolyline() } catch (_: Throwable) { null }
+    val atMillis = System.currentTimeMillis()
+    checks.submit { checkFix(context, fix, route, atMillis) }
+  }
+
+  private fun checkFix(context: Context, fix: HazardFix, route: DoubleArray?, atMillis: Long) {
     val settings = HazardSettings(context)
     val store = HazardStore(context)
     try {
-      val fix = HazardFix(
-        lat = location.latitude,
-        lon = location.longitude,
-        // GPS bearing is noise when (nearly) stopped; let the engine derive it from fixes.
-        headingDeg = if (location.hasBearing() && (!location.hasSpeed() || location.speed >= MIN_BEARING_SPEED_MPS))
-          location.bearing.toDouble() else null,
-        speedMps = if (location.hasSpeed()) location.speed.toDouble() else null,
-        road = currentRoad(),
-      )
       val nowUtc = HazardTimes.nowUtc()
       val nearby = store.activeHazardsInBox(
         nowUtc, fix.lat - BOX_DEG, fix.lon - BOX_DEG, fix.lat + BOX_DEG, fix.lon + BOX_DEG,
@@ -102,24 +117,22 @@ object HazardAlertService {
       // enforce our direction of travel (same filter as the map layer, incl. the driver's
       // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
       val answers = HazardDirectionStore(context).all()
-      val route = try { Framework.nativeGetRoutePolyline() } catch (_: Throwable) { null }
       val candidates = if (route != null && route.size >= 4)
         HazardRouteFilter.filter(nearby, route, overrides = answers)
       else nearby
-      val alert = engine.onLocation(fix, System.currentTimeMillis(), candidates)
-      if (alert != null) {
-        // A camera the driver marked "other side" (green) is not spoken: it only re-opens the
-        // direction card so a wrong answer can be taken back. Everything else is warned,
-        // including cameras whose direction is still unknown.
-        val otherSide = HazardRouteFilter.isOtherSide(alert.hazard, answers)
-        if (!otherSide && settings.isVoiceEnabled() && TtsPlayer.getState().isReady) {
-          speakAlert(context, alert)
-        }
-        listeners.forEach { listener -> mainHandler.post { listener.onHazardAlert(alert) } }
+      val alert = synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates) } ?: return
+      // A camera the driver marked "other side" (green) is not spoken: it only re-opens the
+      // direction card so a wrong answer can be taken back. Everything else is warned,
+      // including cameras whose direction is still unknown.
+      val otherSide = HazardRouteFilter.isOtherSide(alert.hazard, answers)
+      val speak = !otherSide && settings.isVoiceEnabled()
+      mainHandler.post {
+        if (speak && TtsPlayer.getState().isReady) speakAlert(context, alert)
+        listeners.forEach { listener -> listener.onHazardAlert(alert) }
       }
     } catch (_: Exception) {
-      // Runs on the main thread while driving: a locked/corrupt store must
-      // never crash the app. The next fix retries; no alert is emitted.
+      // A locked/corrupt store must never crash the app while driving. The next fix retries;
+      // no alert is emitted.
     } finally {
       store.close()
     }
@@ -128,13 +141,13 @@ object HazardAlertService {
   /** Drops dedup state (settings change, route restart). */
   @JvmStatic
   fun reset() {
-    engine.reset()
+    synchronized(engineLock) { engine.reset() }
   }
 
   /** Re-applies the settings distance factor after a settings change. */
   @JvmStatic
   fun applyDistanceFactor(factor: Float) {
-    engine = HazardAlertEngine(HazardAlertThresholds(distanceFactor = factor.toDouble()))
+    synchronized(engineLock) { engine = HazardAlertEngine(HazardAlertThresholds(distanceFactor = factor.toDouble())) }
   }
 
   /** Road being driven, from the route following info (navigation only), or null. */
