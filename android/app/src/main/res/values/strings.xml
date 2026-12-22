@@ -369,6 +369,18 @@
     <string name="scar_home_cleared">Home cleared</string>
     <string name="scar_work_cleared">Work cleared</string>
     <string name="scar_places_no_location">Waiting for your location…</string>
+    <string name="scar_favourite">Favourite</string>
+    <string name="scar_place_search_address">Search an address</string>
+    <string name="scar_place_use_current">Use current location</string>
+    <string name="scar_place_pick_on_map">Pick on map</string>
+    <string name="scar_place_remove">Remove</string>
+    <string name="scar_place_setup_title">Set %s</string>
+    <string name="scar_place_change_title">Change %s</string>
+    <!-- Shown while the app waits for the driver to choose a search result or a place on the map. -->
+    <string name="scar_place_pick_prompt">Choose a search result or tap a place on the map to set %s</string>
+    <string name="scar_place_saved">%1$s set: %2$s</string>
+    <string name="scar_place_saved_here">%s set to your current location</string>
+    <string name="scar_place_removed">%s removed</string>
     <!-- SCA-180 Rev 3 §R8 — contentDescription strings for icon-only controls. -->
     <string name="scar_nav_next_turn">Next maneuver</string>
     <string name="scar_sheet_drag_handle">Drag to expand</string>
