@@ -7,6 +7,9 @@ apply from: "${rootProject.rootDir}/groovy/common-config.gradle"
 android {
   namespace 'app.scarpirates.hazards'
   enableKotlin = true  // see app/build.gradle
+
+  // libscarhazards.so, built from rust/ by the cargoBuildHazards task below.
+  sourceSets.main.jniLibs.srcDir layout.buildDirectory.dir('rustJniLibs').get().asFile
 }
 
 dependencies {
@@ -22,3 +25,79 @@ dependencies {
 
   testImplementation libs.junit
 }
+
+// Rust route geometry (rust/, see HazardRouteNative.kt): cargo-ndk builds libscarhazards.so for
+// the same ABIs as :sdk (-Parm64, -Px86_64, ...). Needs rustup with the Android targets and
+// cargo-ndk (rust/README.md). -PnoRust skips it: the app then runs the slower Kotlin path.
+def rustAbis = []
+if (project.hasProperty('arm32') || project.hasProperty('armeabi-v7a')) rustAbis << 'armeabi-v7a'
+if (project.hasProperty('arm64') || project.hasProperty('arm64-v8a')) rustAbis << 'arm64-v8a'
+if (project.hasProperty('x86')) rustAbis << 'x86'
+if (project.hasProperty('x86_64') || project.hasProperty('x64')) rustAbis << 'x86_64'
+if (rustAbis.isEmpty()) rustAbis = ['armeabi-v7a', 'arm64-v8a', 'x86_64', 'x86']
+
+def cargoHome = System.getenv('CARGO_HOME') ?: "${System.getProperty('user.home')}/.cargo"
+def cargoCandidates = [new File(cargoHome, 'bin/cargo')]
+System.getenv('PATH')?.split(File.pathSeparator)?.each { cargoCandidates << new File(it, 'cargo') }
+def cargo = cargoCandidates.find { it.canExecute() }
+def cargoPath = cargo == null ? System.getenv('PATH') : "${cargo.parentFile}${File.pathSeparator}${System.getenv('PATH')}"
+
+def noRust = project.hasProperty('noRust')
+def rustDir = file('rust')
+def rustOutDir = layout.buildDirectory.dir('rustJniLibs').get().asFile
+def rustMinSdk = propMinSdkVersion
+def rustNdkDir = androidComponents.sdkComponents.ndkDirectory
+def execOps = project.services.get(org.gradle.process.ExecOperations)
+
+// Runs cargo in rust/ and fails the build with cargo's own error text.
+def runCargo = { List<String> cargoArgs, Map<String, String> env ->
+  if (cargo == null)
+    throw new GradleException('cargo not found. Install Rust (https://rustup.rs) and cargo-ndk, see ' +
+                              'libs/hazards/rust/README.md, or pass -PnoRust to build without the Rust library.')
+  def err = new ByteArrayOutputStream()
+  def result = execOps.exec {
+    workingDir rustDir
+    commandLine([cargo.absolutePath] + cargoArgs)
+    environment env + [PATH: cargoPath]
+    errorOutput = err
+    ignoreExitValue = true
+  }
+  if (result.exitValue != 0)
+    throw new GradleException("cargo ${cargoArgs.join(' ')} failed:\n${err}")
+}
+
+def rustInputs = { task ->
+  task.inputs.dir(new File(rustDir, 'src'))
+  task.inputs.file(new File(rustDir, 'Cargo.toml'))
+  task.inputs.file(new File(rustDir, 'Cargo.lock'))
+}
+
+def cargoBuildHazards = tasks.register('cargoBuildHazards') {
+  rustInputs(it)
+  inputs.property('abis', rustAbis)
+  inputs.property('noRust', noRust)
+  outputs.dir(rustOutDir)
+  doLast {
+    delete(rustOutDir)
+    if (noRust) {
+      logger.warn('-PnoRust: libscarhazards.so is left out, the hazard route filter runs in Kotlin.')
+      return
+    }
+    def args = ['ndk']
+    rustAbis.each { args += ['-t', it] }
+    // Two jobs at most: the build machine also builds the C++ core.
+    args += ['-P', rustMinSdk, '-o', rustOutDir.absolutePath, 'build', '--release', '--locked', '-j', '2']
+    runCargo(args, [ANDROID_NDK_HOME: rustNdkDir.get().asFile.absolutePath])
+  }
+}
+
+// Host tests of the Rust code (pruned search vs plain port vs values from the Kotlin code).
+def cargoTestHazards = tasks.register('cargoTestHazards') {
+  rustInputs(it)
+  outputs.upToDateWhen { true }
+  onlyIf { !noRust }
+  doLast { runCargo(['test', '--release', '--locked', '-j', '2'], [:]) }
+}
+
+tasks.named('preBuild') { dependsOn cargoBuildHazards }
+tasks.withType(Test).configureEach { dependsOn cargoTestHazards }

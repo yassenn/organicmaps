@@ -867,6 +867,8 @@
   <symbol minX="91" maxY="490" name="dot-m" minY="482" maxX="99"/>
   <symbol minX="99" maxY="490" name="arrow-s" minY="482" maxX="114"/>
   <symbol minX="114" maxY="488" name="arrow-xs" minY="482" maxX="125"/>
+  <symbol minX="944" maxY="504" name="scar-hazard-closure" minY="480" maxX="968"/>
+  <symbol minX="972" maxY="504" name="scar-hazard-roadworks" minY="480" maxX="996"/>
   <symbol minX="130" maxY="510" name="scar-hazard-danger_zone" minY="486" maxX="154"/>
   <symbol minX="158" maxY="510" name="scar-hazard-surveillance" minY="486" maxX="182"/>
  </file>

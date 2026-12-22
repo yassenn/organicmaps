@@ -27,4 +27,8 @@
 
   <!-- SCA-180 Rev 3 §R10 — neutral utility-FAB surface. Only the report FAB stays saturated. -->
   <color name="bg_scar_fab_neutral">#9E202124</color>
+
+  <!-- Free-drive speed box: opaque, so the map scale and labels never show through the speed.
+       Same hue as bg_menu without its transparency. -->
+  <color name="scar_speed_box_surface">#FFFFFFFF</color>
 </resources>

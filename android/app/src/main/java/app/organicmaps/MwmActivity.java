@@ -63,6 +63,7 @@ import app.organicmaps.downloader.OnmapDownloader;
 import app.organicmaps.editor.EditorActivity;
 import app.organicmaps.editor.FeatureCategoryActivity;
 import app.organicmaps.editor.OsmLoginActivity;
+import app.organicmaps.hazards.HazardIcons;
 import app.organicmaps.help.HelpActivity;
 import app.organicmaps.intent.Factory;
 import app.organicmaps.intent.IntentProcessor;
@@ -90,6 +91,7 @@ import app.scarpirates.hazards.HazardReporter;
 import app.scarpirates.hazards.HazardSettings;
 import app.scarpirates.hazards.HazardStore;
 import app.scarpirates.hazards.HazardType;
+import app.scarpirates.hazards.ReportPosition;
 import app.scarpirates.nearby.NearbyMapLayer;
 import app.scarpirates.parking.ParkingMapLayer;
 import app.scarpirates.parking.ParkingSpot;
@@ -2738,10 +2740,30 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private void confirmHazardReport()
   {
     final HazardType type = mPendingType;
+    if (type == null)
+      return;
+    final double[] position = currentReportPosition();
+    if (position == null)
+    {
+      // No fix yet: say so and keep the confirm sheet up so the driver can send again in a moment.
+      Toast.makeText(this, R.string.scar_report_no_position, Toast.LENGTH_LONG).show();
+      showBottomSheet(HAZARD_REPORT_CONFIRM_ID);
+      return;
+    }
     mPendingCategory = null;
     mPendingType = null;
-    if (type != null)
-      reportHazard(type);
+    reportHazard(type, position[0], position[1]);
+  }
+
+  @Nullable
+  private double[] currentReportPosition()
+  {
+    final LocationHelper locationHelper = MwmApplication.from(this).getLocationHelper();
+    final Location loc = locationHelper.getSavedLocation();
+    final MapObject myPosition = loc == null ? locationHelper.getMyPosition() : null;
+    return ReportPosition.pick(loc == null ? null : loc.getLatitude(), loc == null ? null : loc.getLongitude(),
+                               myPosition == null ? null : myPosition.getLat(),
+                               myPosition == null ? null : myPosition.getLon());
   }
 
   private void cancelHazardReport()
@@ -2759,25 +2781,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     showBottomSheet(HAZARD_REPORT_ID);
   }
 
-  private void reportHazard(@NonNull HazardType type)
+  private void reportHazard(@NonNull HazardType type, double lat, double lon)
   {
-    final LocationHelper locationHelper = MwmApplication.from(this).getLocationHelper();
-    Location loc = locationHelper.getSavedLocation();
-    double lat;
-    double lon;
-    if (loc != null)
-    {
-      lat = loc.getLatitude();
-      lon = loc.getLongitude();
-    }
-    else
-    {
-      final MapObject myPosition = locationHelper.getMyPosition();
-      if (myPosition == null)
-        return; // No fix yet: nothing to report, and inventing a position would be wrong.
-      lat = myPosition.getLat();
-      lon = myPosition.getLon();
-    }
     final HazardStore store = new HazardStore(this);
     try
     {
@@ -2830,22 +2835,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @DrawableRes
   private static int hazardIconRes(@NonNull HazardType type)
   {
-    return switch (type)
-    {
-      case FIXED_CAMERA -> R.drawable.ic_scar_type_fixed_camera;
-      case MOBILE_CAMERA -> R.drawable.ic_scar_type_mobile_camera;
-      case POLICE -> R.drawable.ic_scar_type_police;
-      case ACCIDENT -> R.drawable.ic_scar_type_accident;
-      case HAZARD -> R.drawable.ic_scar_type_hazard;
-      case TRAFFIC_JAM -> R.drawable.ic_scar_type_traffic_jam;
-      case RED_LIGHT_CAMERA -> R.drawable.ic_scar_type_traffic_jam;
-      case ROADWORKS -> R.drawable.ic_scar_type_roadworks;
-      case CLOSURE -> R.drawable.ic_scar_type_closure;
-      case WEATHER -> R.drawable.ic_scar_type_hazard;
-      case OBSTACLE -> R.drawable.ic_scar_type_hazard;
-      case DANGER_ZONE -> R.drawable.ic_scar_type_hazard;
-      case SURVEILLANCE_CAMERA -> R.drawable.ic_scar_type_fixed_camera;
-    };
+    return HazardIcons.report(type);
   }
 
   /**

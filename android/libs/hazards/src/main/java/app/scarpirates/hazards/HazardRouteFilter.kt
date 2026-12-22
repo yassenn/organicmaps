@@ -71,28 +71,71 @@ object HazardRouteFilter {
     // Fewer than two points is not a usable polyline -> no route -> show everything.
     if (routeLatLon.size < 4) return hazards
     val corridor = if (corridorMeters > 0) corridorMeters else DEFAULT_CORRIDOR_METERS
-    // A long route has thousands of segments and its box thousands of hazards: index the
-    // segments once so each hazard only measures the few near it. Same answer as the full scan
-    // for every hazard inside the corridor; the ones farther out are dropped either way.
-    val index = if (hazards.size * (routeLatLon.size / 2) > INDEX_MIN_WORK) RouteIndex(routeLatLon) else null
-    return hazards.filter { h ->
-      val seg = if (index != null) {
-        index.nearestWithin(h.lat, h.lon, corridor) ?: return@filter false
+    // Long routes x many hazards: measure all of them in one native call (same answers).
+    val native = nearestSegmentsBatch(hazards, routeLatLon)
+    // No native library (JVM tests, or it failed to load): index the route's segments once so a
+    // long route does not measure every hazard against every segment. Same answers inside the
+    // corridor; a hazard farther out is dropped either way.
+    val segIndex =
+      if (native == null && hazards.size * (routeLatLon.size / 2) > INDEX_MIN_WORK) RouteIndex(routeLatLon) else null
+    val kept = ArrayList<Hazard>(hazards.size)
+    for (index in hazards.indices) {
+      val h = hazards[index]
+      val distanceM: Double
+      val bearingDeg: Double
+      if (native != null) {
+        distanceM = native[3 * index]
+        bearingDeg = native[3 * index + 1]
+      } else if (segIndex != null) {
+        val seg = segIndex.nearestWithin(h.lat, h.lon, corridor) ?: continue
+        distanceM = seg.distanceM
+        bearingDeg = seg.bearingDeg
       } else {
-        nearestSegment(h.lat, h.lon, routeLatLon) ?: return@filter true
+        val seg = nearestSegment(h.lat, h.lon, routeLatLon)
+        distanceM = seg?.distanceM ?: Double.NaN
+        bearingDeg = seg?.bearingDeg ?: 0.0
       }
-      val camera = isCamera(h.type)
-      if (seg.distanceM > (if (camera) minOf(corridor, CAMERA_CORRIDOR_METERS) else corridor)) return@filter false
-      when (overrides[h.id]) {
-        // Driver's answers always keep the camera: "other side" is drawn green, not hidden.
-        UserDirection.OPPOSITE, UserDirection.OURS -> true
-        // UNSURE (or no answer): a known heading decides; no heading -> kept (unknown side).
-        else -> {
-          val heading = h.heading
-          heading == null || headingDeltaDeg(heading.toDouble(), seg.bearingDeg) <= maxHeadingOffsetDeg
-        }
+      // NaN: the hazard could not be measured against the route -> never hide it.
+      if (distanceM.isNaN() || keep(h, distanceM, bearingDeg, corridor, maxHeadingOffsetDeg, overrides)) kept.add(h)
+    }
+    return kept
+  }
+
+  private fun keep(
+    h: Hazard,
+    distanceM: Double,
+    bearingDeg: Double,
+    corridor: Double,
+    maxHeadingOffsetDeg: Double,
+    overrides: Map<String, UserDirection>,
+  ): Boolean {
+    val camera = isCamera(h.type)
+    if (distanceM > (if (camera) minOf(corridor, CAMERA_CORRIDOR_METERS) else corridor)) return false
+    return when (overrides[h.id]) {
+      // Driver's answers always keep the camera: "other side" is drawn green, not hidden.
+      UserDirection.OPPOSITE, UserDirection.OURS -> true
+      // UNSURE (or no answer): a known heading decides; no heading -> kept (unknown side).
+      else -> {
+        val heading = h.heading
+        heading == null || headingDeltaDeg(heading.toDouble(), bearingDeg) <= maxHeadingOffsetDeg
       }
     }
+  }
+
+  /**
+   * [nearestSegment] for every hazard in one native call, as `[distanceM, bearingDeg, lateralM]`
+   * per hazard (NaN distance = no segment), or null when the Kotlin loop should be used (no
+   * native library, or too little work for the JNI call to pay off).
+   */
+  private fun nearestSegmentsBatch(hazards: List<Hazard>, routeLatLon: DoubleArray): DoubleArray? {
+    if (!HazardRouteNative.available) return null
+    if (hazards.size.toLong() * (routeLatLon.size / 2) < HazardRouteNative.MIN_WORK) return null
+    val latLon = DoubleArray(2 * hazards.size)
+    hazards.forEachIndexed { k, h ->
+      latLon[2 * k] = h.lat
+      latLon[2 * k + 1] = h.lon
+    }
+    return HazardRouteNative.nearestSegments(latLon, routeLatLon)
   }
 
   /**
