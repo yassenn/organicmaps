@@ -57,7 +57,11 @@ class OpenDataTest {
        "members": [{"type": "node", "ref": 11, "role": "device"}, {"type": "node", "ref": 21, "role": "from"},
                    {"type": "node", "ref": 22, "role": "to"}]},
       {"type": "relation", "id": 102, "tags": {"type": "enforcement", "enforcement": "average_speed"},
-       "members": [{"type": "node", "ref": 31, "role": "from"}, {"type": "node", "ref": 32, "role": "to"}]}
+       "members": [{"type": "node", "ref": 31, "role": "from"}, {"type": "node", "ref": 32, "role": "to"}]},
+      {"type": "relation", "id": 103, "tags": {"type": "enforcement", "enforcement": "average_speed"},
+       "members": [{"type": "node", "ref": 11, "role": "device"},
+                   {"type": "node", "ref": 21, "role": "from"}, {"type": "node", "ref": 31, "role": "from"},
+                   {"type": "node", "ref": 22, "role": "to"}]}
     ]}
   """.trimIndent()
 
@@ -69,7 +73,8 @@ class OpenDataTest {
     assertEquals("osm-n11", cam.hazard.id)
     assertEquals(HazardType.FIXED_CAMERA, cam.hazard.type)
     assertEquals(90, cam.hazard.heading) // from the relation
-    // A maxspeed relation's from/to marks where a point radar applies: not a section line.
+    // A maxspeed relation's from/to marks where a point radar applies, and relation 103 (several
+    // entries: a camera network) has no single stretch: neither gives node 11 a section line.
     assertEquals(null, cam.hazard.line)
     assertEquals(listOf(listOf(35.21, -5.81), listOf(35.22, -5.82)), pts.getValue("relation/102").hazard.line)
     assertEquals("100", cam.maxspeed) // the device's own tag wins
