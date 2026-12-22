@@ -92,6 +92,7 @@ object HazardAlertService {
         headingDeg = if (location.hasBearing() && (!location.hasSpeed() || location.speed >= MIN_BEARING_SPEED_MPS))
           location.bearing.toDouble() else null,
         speedMps = if (location.hasSpeed()) location.speed.toDouble() else null,
+        road = currentRoad(),
       )
       val nowUtc = HazardTimes.nowUtc()
       val nearby = store.activeHazardsInBox(
@@ -136,9 +137,21 @@ object HazardAlertService {
     engine = HazardAlertEngine(HazardAlertThresholds(distanceFactor = factor.toDouble()))
   }
 
+  /** Road being driven, from the route following info (navigation only), or null. */
+  private fun currentRoad(): String? = try {
+    if (Framework.nativeIsRoutingActive()) Framework.nativeGetRouteFollowingInfo()?.currentStreet else null
+  } catch (_: Throwable) {
+    null
+  }
+
   /** Spoken phrase for one hazard, e.g. "Police 300 meters ahead". */
   @VisibleForTesting
   internal fun speech(alert: HazardAlert): String {
+    alert.zoneLengthM?.let { len ->
+      val km = maxOf(1, Math.round(len / 1000.0).toInt())
+      return "Watched zone for mobile radar, helicopter or drone, $km kilometers, " +
+        "starting ${alert.distanceM.toInt()} meters ahead"
+    }
     val kind = when (alert.hazard.type) {
       HazardType.FIXED_CAMERA -> "Speed camera"
       HazardType.MOBILE_CAMERA -> "Mobile speed camera"
