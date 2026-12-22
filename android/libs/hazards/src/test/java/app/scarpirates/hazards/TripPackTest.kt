@@ -38,6 +38,12 @@ class TripPackTest {
     // DGT: tramo sections with a line, and INVIVE watched sections (shown as mobile-control zones).
     assertTrue(all.count { it.id.startsWith("dgt-") && it.type == HazardType.FIXED_CAMERA && it.line != null } >= 45)
     assertTrue(all.count { it.type == HazardType.MOBILE_CAMERA && it.line != null } >= 1200)
+    // Only sections carry a line: DGT tramos, Catalan trams, OSM average-speed relations with one
+    // entry and one exit (a camera network such as Barcelona's relation 18345478 gets none).
+    assertEquals(null, byId["osm-n992001566"]?.line)
+    for (h in all.filter { it.type == HazardType.FIXED_CAMERA && it.line != null }) {
+      assertTrue(h.id, h.id.endsWith("-mid") || h.id.startsWith("sct-") || h.id.startsWith("osm-"))
+    }
     // Every section line is a usable [[lat, lon], [lat, lon]] chord.
     for (h in all) h.line?.let { l -> assertTrue(h.id, l.size >= 2 && l.all { it.size == 2 }) }
   }

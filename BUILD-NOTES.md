@@ -943,3 +943,15 @@ suffixes per variant). APK: `ScarHazardMaps-26122115-fdroid-debug.apk` (x86_64).
   icons via `HazardIcons`; atlases = theirs + 2 glyphs re-packed with `scar_hazard_glyphs.py`.
 - Tests: `TripPackTest` reads the shipped asset offline (route sections A-7 Lorca / San Roque,
   27 SCT lines, INVIVE, 16 Moroccan rows); `:libs:hazards:testDebugUnitTest` 126 tests pass.
+
+## False OSM section lines fixed (2026-12-22, versionCode 26122207)
+
+- A route on Av. Riera Blanca (Barcelona) painted red sections that do not exist. The lines came
+  from the trip pack: OSM average_speed relation 18345478 is a camera network (3 'from', 1 'to',
+  4 devices), and its first 'from' was paired with its first 'to'. Now an OSM relation gives a
+  line only with exactly one 'from' and one 'to' (`OverpassSource`, backend `import_osm`,
+  `trip_pack.py`): 500 OSM section lines remain in the pack (A-7 San Roque included).
+- The store upsert already replaces the whole payload, so an incoming row decides the line.
+- Store schema v3 (`HazardStore.DB_VERSION`): one-time `clearOsmLines` drops the line of every
+  `osm-*` row (rows and reports stay); the rebuilt trip pack (new `server_time`) then puts the
+  real sections back. Tests: `StaleLinesTest` (migration, overwrite, San Roque kept), `TripPackTest`.

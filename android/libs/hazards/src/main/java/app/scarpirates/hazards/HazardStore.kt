@@ -29,7 +29,7 @@ interface HazardStoreReader {
 private const val HAZARD_COLUMNS =
   "id, type, lat, lon, heading, created_at, expires_at, confirms, dismisses, osm_id, road, payload"
 
-private const val SQL_UPSERT =
+internal const val SQL_UPSERT =
   """
   INSERT INTO hazards (id, type, lat, lon, heading, created_at, expires_at, confirms, dismisses, osm_id, road, payload)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -375,6 +375,21 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
       if (oldVersion < 2) createRegionTables(db)
+      if (oldVersion < 3) clearOsmLines(db)
+    }
+
+    /**
+     * v3: OpenStreetMap rows stored before 2026-12-22 could carry a false section line (a maxspeed
+     * relation's from/to, or a camera network's first entry and first exit), painted as a red
+     * section. Drop every OSM line; the trip pack and the next fetch put back the real sections.
+     * Rows and user reports stay.
+     */
+    private fun clearOsmLines(db: SQLiteDatabase) {
+      val fixed = ArrayList<Pair<String, String>>()
+      db.rawQuery("SELECT id, payload FROM hazards WHERE id LIKE 'osm-%' AND payload LIKE '%\"line\"%'", null).use { c ->
+        while (c.moveToNext()) StaleLines.withoutLine(c.getString(1))?.let { fixed.add(c.getString(0) to it) }
+      }
+      for ((id, payload) in fixed) db.execSQL("UPDATE hazards SET payload = ? WHERE id = ?", arrayOf(payload, id))
     }
 
     /** v2: which map region's bundle brought which hazard row (RegionBundles.kt). */
@@ -394,7 +409,7 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
     }
 
     companion object {
-      private const val DB_VERSION = 2
+      private const val DB_VERSION = 3
     }
   }
 }

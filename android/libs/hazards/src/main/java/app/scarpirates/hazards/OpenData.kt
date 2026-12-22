@@ -248,7 +248,10 @@ class OverpassSource(
         // Only an average-speed section is a stretch: a maxspeed relation's from/to marks where
         // a point radar applies, and a line there would paint a red section that does not exist.
         val section = t["enforcement"] == "average_speed" || t["enforcement"] == "section_control"
-        val line = if (section && from != null && to != null) {
+        // One entry and one exit only: a relation listing several (a network of cameras) has no
+        // single stretch, and pairing its first 'from' with its first 'to' draws a false section.
+        val single = roles["from"]?.size == 1 && roles["to"]?.size == 1
+        val line = if (section && single && from != null && to != null) {
           listOf(listOf(from.get("lat").asDouble, from.get("lon").asDouble), listOf(to.get("lat").asDouble, to.get("lon").asDouble))
             .takeIf { it[0] != it[1] }
         } else {
