@@ -52,6 +52,7 @@ import app.organicmaps.util.UiUtils;
 import app.organicmaps.widget.PlaceholderView;
 import app.organicmaps.widget.SearchShimmerView;
 import app.organicmaps.widget.SearchToolbarController;
+import app.scarpirates.places.PlaceKind;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.tabs.TabLayout;
 import java.util.ArrayList;
@@ -249,7 +250,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
     updatePeekHeight();
   }
 
-  /** SCA-228 — the Where-to quick cells (Home / Work / Add a stop) in the empty-state chrome. */
+  /** SCA-228 — the Where-to quick cells (Home / Work / Favourite / Add a stop) in the empty-state chrome. */
   private void setupQuickCells(@NonNull View root)
   {
     final View home = root.findViewById(R.id.quick_cell_home);
@@ -257,6 +258,8 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
       return;
     home.setOnClickListener(v -> mwmActivity.onSearchQuickCellHome());
     root.findViewById(R.id.quick_cell_work).setOnClickListener(v -> mwmActivity.onSearchQuickCellWork());
+    root.findViewById(R.id.quick_cell_favourite)
+        .setOnClickListener(v -> mwmActivity.onPlaceButtonTap(PlaceKind.FAVOURITE));
     root.findViewById(R.id.quick_cell_add_stop).setOnClickListener(v -> mwmActivity.onSearchQuickCellAddStop());
   }
 

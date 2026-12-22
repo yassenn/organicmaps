@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SCA-180 Rev 3 §R5 — the "Where to?" quick cells surfaced on the search screen:
-     Home / Work (saved places) + Add a stop. Material Symbols glyphs, one tap each. -->
+     Home / Work / Favourite (saved places) + Add a stop, one tap each; same glyphs as the map buttons. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto"
   android:id="@+id/scar_search_quick_cells"
@@ -60,13 +60,43 @@
       android:layout_height="24dp"
       android:scaleType="centerInside"
       android:contentDescription="@string/scar_work"
-      app:srcCompat="@drawable/ic_scar_work"
+      app:srcCompat="@drawable/ic_scar_place_work"
       app:tint="?android:textColorPrimary" />
     <TextView
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:layout_marginTop="@dimen/scar_space_1"
       android:text="@string/scar_work"
+      android:textSize="12sp"
+      android:maxLines="1"
+      android:ellipsize="end"
+      android:textColor="?android:textColorPrimary" />
+  </LinearLayout>
+
+  <LinearLayout
+    android:id="@+id/quick_cell_favourite"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:paddingTop="@dimen/scar_space_2"
+    android:paddingBottom="@dimen/scar_space_2"
+    android:clickable="true"
+    android:focusable="true"
+    android:background="?attr/selectableItemBackgroundBorderless">
+    <ImageView
+      android:layout_width="24dp"
+      android:layout_height="24dp"
+      android:scaleType="centerInside"
+      android:contentDescription="@string/scar_favourite"
+      app:srcCompat="@drawable/ic_scar_place_favourite"
+      app:tint="?android:textColorPrimary" />
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/scar_space_1"
+      android:text="@string/scar_favourite"
       android:textSize="12sp"
       android:maxLines="1"
       android:ellipsize="end"
