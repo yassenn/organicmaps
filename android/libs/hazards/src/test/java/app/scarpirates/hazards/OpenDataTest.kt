@@ -69,7 +69,9 @@ class OpenDataTest {
     assertEquals("osm-n11", cam.hazard.id)
     assertEquals(HazardType.FIXED_CAMERA, cam.hazard.type)
     assertEquals(90, cam.hazard.heading) // from the relation
-    assertEquals(listOf(listOf(35.11, -5.91), listOf(35.12, -5.92)), cam.hazard.line)
+    // A maxspeed relation's from/to marks where a point radar applies: not a section line.
+    assertEquals(null, cam.hazard.line)
+    assertEquals(listOf(listOf(35.21, -5.81), listOf(35.22, -5.82)), pts.getValue("relation/102").hazard.line)
     assertEquals("100", cam.maxspeed) // the device's own tag wins
     assertEquals("A1", cam.hazard.road)
     assertEquals("alpr_camera", pts.getValue("node/12").wireType)

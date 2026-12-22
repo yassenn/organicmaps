@@ -171,6 +171,8 @@ class OverpassSource(
     val DEFAULT_ENDPOINTS = listOf(
       "https://overpass-api.de/api/interpreter",
       "https://overpass.private.coffee/api/interpreter",
+      // Third public mirror: on 2026-12-22 the first two were down at the same time.
+      "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     )
 
     private val ENFORCEMENT = setOf("maxspeed", "average_speed", "traffic_signals", "section_control")
@@ -243,7 +245,10 @@ class OverpassSource(
         }
         val from = roles["from"]?.firstOrNull()
         val to = roles["to"]?.firstOrNull()
-        val line = if (from != null && to != null) {
+        // Only an average-speed section is a stretch: a maxspeed relation's from/to marks where
+        // a point radar applies, and a line there would paint a red section that does not exist.
+        val section = t["enforcement"] == "average_speed" || t["enforcement"] == "section_control"
+        val line = if (section && from != null && to != null) {
           listOf(listOf(from.get("lat").asDouble, from.get("lon").asDouble), listOf(to.get("lat").asDouble, to.get("lon").asDouble))
             .takeIf { it[0] != it[1] }
         } else {

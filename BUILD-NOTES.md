@@ -920,3 +920,26 @@ suffixes per variant). APK: `ScarHazardMaps-26122115-fdroid-debug.apk` (x86_64).
   hazards: 2 s -> 16 ms, same hazards kept; `HazardRouteIndexTest`).
 - R8: the `Framework$ViewportChangedListener` keep rule (`app/proguard-rules.pro`) makes the
   optimized build usable; the profileable build above ran through all routes without a crash.
+
+## Morocco trip: offline trip pack, Catalan sections, Moroccan radar sections (2026-12-22, versionCode 26122203)
+
+**versionCode 26122203, versionName `2026.12.22-3`** (from git, one commit on top of the merge of
+`feat/places-and-road-colours-20261221`). APK: `ScarHazardMaps-26122203-fdroid-debug.apk` (x86_64).
+
+- **Trip pack** `app/src/main/assets/hazards/trip-es-ma.hazards` (gzip JSON Lines, region-bundle
+  format, ~200 KB, 8,051 rows), built by the backend's `trip_pack.py` from `hazards.db`: mainland
+  Spain (+ Portugal, Andorra OSM rows inside the box) and northern Morocco, no French row.
+  `TripPack.applyAsync` applies it once per pack build (`server_time`) as region bundle
+  `trip-es-ma`, on its own thread; later region bundles / live feeds update the same ids.
+  Rebuild: `python3 trip_pack.py --db hazards.db --osm-sections <overpass json> --out <asset>`.
+- Contents: DGT radars (714, 45 tramo lines), DGT INVIVE watched sections (1,267, shown as
+  mobile-control zones), Catalan SCT radars (226, 27 average-speed sections with entry->exit lines),
+  OpenStreetMap cameras/ALPR/CCTV, and Morocco: 79 OSM cameras + 16 `danger_zone` rows for the 8
+  motorway sections that carry a fixed radar per Bulletin officiel n° 7052 (arrêté 3885.21).
+- OSM relation lines: only `average_speed` / `section_control` relations give a line now (app
+  `OverpassSource` and backend `import_osm`); maxspeed relations used to show as red sections.
+- Overpass: third mirror `maps.mail.ru` (both others were down on 2026-12-22).
+- Merge notes: route filter keeps the native batch, the segment index is the no-native fallback;
+  icons via `HazardIcons`; atlases = theirs + 2 glyphs re-packed with `scar_hazard_glyphs.py`.
+- Tests: `TripPackTest` reads the shipped asset offline (route sections A-7 Lorca / San Roque,
+  27 SCT lines, INVIVE, 16 Moroccan rows); `:libs:hazards:testDebugUnitTest` 126 tests pass.
