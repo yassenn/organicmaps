@@ -955,3 +955,20 @@ suffixes per variant). APK: `ScarHazardMaps-26122115-fdroid-debug.apk` (x86_64).
 - Store schema v3 (`HazardStore.DB_VERSION`): one-time `clearOsmLines` drops the line of every
   `osm-*` row (rows and reports stay); the rebuilt trip pack (new `server_time`) then puts the
   real sections back. Tests: `StaleLinesTest` (migration, overwrite, San Roque kept), `TripPackTest`.
+
+## DGT INVIVE watched zones as zones (2026-12-22, versionCode 26122214)
+
+- `WatchedZone` (libs/hazards): an INVIVE row is `MOBILE_CAMERA` with a `line` (zone end to end,
+  a straight chord from DGT), `road` (e.g. "N-340"), lat/lon = midpoint. A band-drawing layer has
+  what it needs in `WatchedZone.isZone / ends / lengthM` and `road`; nothing paints it yet.
+- Alerts (`HazardAlertEngine.zoneAlert`): one warning on approach to whichever end lies ahead
+  (mobile-camera lead distance), never at the midpoint or exit; re-arms only once clear of the
+  whole zone. Spoken: "Watched zone for mobile radar, helicopter or drone, N kilometers, starting
+  M meters ahead". `HazardFix.road` (route following info's current street) gates it: a zone on
+  another referenced road (N-340 zone, driving the AP-7) stays quiet; unknown road -> warns.
+- Route filter: both zone ends go into the same native/Kotlin batch as extra points; a zone is
+  on the route when both ends lie within 150 m of it. No native (Rust) change needed. The route
+  polyline carries no road references, so an N-340 zone whose ends touch the AP-7 route still
+  shows on the map; only the alert is gated by road.
+- Tests: `WatchedZoneTest` (entry from both ends, no midpoint/exit repeat, re-arm on next pass,
+  parallel road, bendy road kept, one-end side road dropped, index vs plain scan, real zone 355).
