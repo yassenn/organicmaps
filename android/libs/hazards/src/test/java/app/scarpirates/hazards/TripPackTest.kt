@@ -49,19 +49,38 @@ class TripPackTest {
   }
 
   @Test
-  fun holdsNorthernMorocco() {
-    val ma = rows().filter { inBox(it, 33.5, -7.5, 35.9, -5.0) }
-    assertTrue(ma.count { it.id.startsWith("osm-") } >= 75)
-    // Lufop's Morocco fixed cameras (ODbL): 60 kept of 100 after dedupe, all points, no line.
+  fun holdsAllOfSpainOnly() {
+    val all = rows()
+    assertTrue(all.count { it.lat < 29.6 && it.lon < -13.3 } >= 50) // Canary Islands
+    assertTrue(all.count { it.lat in 38.6..40.2 && it.lon > 1.1 } >= 50) // Balearic Islands
+    // Red-light-only cameras are their own type, not speed cameras.
+    assertTrue(all.count { it.type == HazardType.RED_LIGHT_CAMERA } >= 100)
+    // Nothing from neighbours: Portugal (Lisbon, Porto), Andorra, France, Algeria.
+    assertTrue(all.none { inBox(it, 38.6, -9.3, 38.9, -9.0) || inBox(it, 41.0, -8.75, 41.3, -8.5) })
+    assertTrue(all.none { inBox(it, 42.47, 1.45, 42.65, 1.75) }) // Andorra
+    assertTrue(all.none { inBox(it, 43.0, -1.0, 44.0, 3.5) && it.lat > 43.4 }) // south-west France
+    assertTrue(all.none { inBox(it, 34.0, -1.6, 36.0, 3.0) && it.lon > -1.5 }) // Algeria (Oran)
+  }
+
+  @Test
+  fun holdsAllOfMorocco() {
+    // Whole of Morocco incl. Western Sahara (south to 20.7 N).
+    val ma = rows().filter { inBox(it, 20.7, -17.2, 35.95, -1.0) && !inBox(it, 35.85, -5.4, 35.92, -5.27) &&
+      !inBox(it, 35.26, -2.98, 35.32, -2.92) }
+    assertTrue(ma.count { it.id.startsWith("osm-") && it.type == HazardType.FIXED_CAMERA } >= 180)
+    assertTrue(ma.any { it.lat < 33.0 }) // Marrakech, Agadir: not only the north any more
+    // Lufop's Morocco fixed cameras (ODbL): 37 kept of 100, the rest are OSM cameras already here.
     val lufop = rows().filter { it.id.startsWith("lufop-") }
-    assertEquals(60, lufop.size)
+    assertEquals(37, lufop.size)
     assertTrue(lufop.all { it.type == HazardType.FIXED_CAMERA && it.line == null && it.heading == null && it.road != null })
     assertTrue(lufop.all { it.lat in 27.0..36.0 && it.lon in -13.5..-1.0 })
     // On the Tanger Med -> Rabat motorway (A5 near Asilah, A5 at Khennache Al Bahria).
     assertNotNull(lufop.singleOrNull { it.id == "lufop-232081" })
     assertNotNull(lufop.singleOrNull { it.id == "lufop-232074" })
-    // No fixed camera anywhere carries a line unless it is a known section kind.
     assertTrue(rows().none { it.id.startsWith("lufop-") && it.line != null })
+    // One device, one row: no Lufop point within 60 m of another camera in the pack.
+    val cams = rows().filter { it.type == HazardType.FIXED_CAMERA && it.line == null && !it.id.startsWith("lufop-") }
+    for (l in lufop) assertTrue(l.id, cams.none { metres(it.lat, it.lon, l.lat, l.lon) < 60.0 })
     val decree = ma.filter { it.id.startsWith("ma-bo7052-") }
     assertEquals(16, decree.size)
     assertTrue(decree.all { it.type == HazardType.DANGER_ZONE && it.line != null && it.road != null })
@@ -83,5 +102,11 @@ class TripPackTest {
     val all = rows()
     TripPack.apply(store, all)
     assertEquals(all.size, store.applied[TripPack.REGION_ID]?.size)
+  }
+
+  private fun metres(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double {
+    val dy = (aLat - bLat) * 111_132.0
+    val dx = (aLon - bLon) * 111_320.0 * Math.cos(Math.toRadians((aLat + bLat) / 2))
+    return Math.hypot(dx, dy)
   }
 }

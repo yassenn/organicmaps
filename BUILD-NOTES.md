@@ -986,3 +986,19 @@ suffixes per variant). APK: `ScarHazardMaps-26122115-fdroid-debug.apk` (x86_64).
 - On the Tanger Med -> Rabat route: A5 km 82 (Dghaliyène), A5 km 191 (two, Khennache Al Bahria),
   Salé Av. Hassan II km 280 new; RN6 Salé km 274/277 were already in the pack (OSM).
 - Tests: backend `test_trip_pack.py`; app `TripPackTest` (60 Lufop rows, none with a line).
+
+## Trip pack: all of Spain and Morocco only (2026-12-22, versionCode 26122223)
+
+- The bundled pack now holds exactly Spain (mainland, Balearic and Canary Islands, Ceuta, Melilla)
+  and the whole of Morocco (incl. Western Sahara); every other country stays on the backend.
+  Rows are kept when inside the Spain/Morocco map-region borders, with 500 m tolerance for the
+  simplified coast and borders (`trip_pack.in_es_ma`); Portugal, Andorra, Gibraltar, France and
+  Algeria rows that the old boxes caught are gone.
+- Added from the OpenStreetMap world extract of 2026-12-22 (`hazard-service/import_world_osm.py`):
+  all 181 Moroccan cameras (was 79, northern box only) and 77 Spanish cameras the backend lacked;
+  red-light-only cameras are `red_light_camera` (130 in Spain), which do not warn as speed cameras.
+- Lufop: 37 of the 100 remain; with all of Morocco loaded, 60 are the same spot as an
+  OpenStreetMap camera (within 60 m) and 3 are twins.
+- Pack 7,879 rows, 196 KB (was 8,111 rows, 202 KB). Tests: `TripPackTest` (Spain incl. islands,
+  no neighbour rows, all of Morocco, Lufop dedupe), backend `test_trip_pack_asset.py` (every row
+  in Spain or Morocco within 500 m, no French position).
