@@ -1080,4 +1080,7 @@
     <string name="scar_speed_limit">Speed limit</string>
     <!-- Toast while navigating: a road closure is on the route, so the route is rebuilt around it -->
     <string name="scar_road_closed_rerouting">Road closed ahead · finding a way around</string>
+    <!-- Hazards settings: where the radar data comes from (licence attributions). -->
+    <string name="pref_hazards_sources_title">Radar data sources</string>
+    <string name="pref_hazards_sources_summary">Spain: Dirección General de Tráfico (DGT), nap.dgt.es, CC BY. Catalonia: Generalitat de Catalunya, Servei Català de Trànsit, Llicència oberta d’ús d’informació. Morocco: Bulletin officiel n° 7052 (arrêté 3885.21). Data: Lufop.net and OpenStreetMap contributors, ODbL 1.0. © OpenStreetMap contributors, ODbL 1.0.</string>
 </resources>

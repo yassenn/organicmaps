@@ -116,6 +116,12 @@
   </PreferenceCategory>
 
   <Preference
+      android:key="hazards_data_sources"
+      android:title="@string/pref_hazards_sources_title"
+      android:summary="@string/pref_hazards_sources_summary"
+      android:selectable="false" />
+
+  <Preference
       android:key="hazards_report_info"
       android:title="@string/pref_hazards_report_title"
       android:summary="@string/pref_hazards_report_summary"

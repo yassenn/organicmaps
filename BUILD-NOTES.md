@@ -972,3 +972,17 @@ suffixes per variant). APK: `ScarHazardMaps-26122115-fdroid-debug.apk` (x86_64).
   shows on the map; only the alert is gated by road.
 - Tests: `WatchedZoneTest` (entry from both ends, no midpoint/exit repeat, re-arm on next pass,
   parallel road, bendy road kept, one-end side road dropped, index vs plain scan, real zone 355).
+
+## Lufop Morocco cameras in the trip pack (2026-12-22, versionCode 26122222)
+
+- 100 Morocco fixed cameras read from Lufop's public pages (`hazard-service/data/lufop_ma_fixed_2026-12-22.csv`,
+  ODbL 1.0, attribution "Data: Lufop.net and OpenStreetMap contributors, ODbL 1.0"). The Lufop API
+  key is not used and is not in the repo or the APK (its free plan only serves FR/BE/CH).
+- Checked: all inside Morocco and within 42 m of a road (OSRM nearest). `trip_pack.lufop_rows`
+  drops points within 60 m of a camera already in the pack (37, OSM) and the older of two Lufop
+  points within 60 m (3); 60 added as `fixed_camera`, source `lufop`, no line/heading/speed,
+  `road` = "<road>, <commune>", created_at = Lufop update date. New pack `server_time`, so
+  phones re-apply it. Settings > Hazards lists the radar data sources and licences.
+- On the Tanger Med -> Rabat route: A5 km 82 (Dghaliyène), A5 km 191 (two, Khennache Al Bahria),
+  Salé Av. Hassan II km 280 new; RN6 Salé km 274/277 were already in the pack (OSM).
+- Tests: backend `test_trip_pack.py`; app `TripPackTest` (60 Lufop rows, none with a line).
