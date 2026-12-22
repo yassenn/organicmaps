@@ -179,6 +179,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private static final String HAZARD_REPORT_CONFIRM_ID = "HAZARD_REPORT_CONFIRM_BOTTOM_SHEET";
   private static final String PARKING_ID = "PARKING_BOTTOM_SHEET";
   private static final String SAVED_PLACES_ID = "SAVED_PLACES_BOTTOM_SHEET";
+  private static final String PLACE_SETUP_KIND = "PLACE_SETUP_KIND";
   private static final String MAP_TYPE_ID = "MAP_TYPE_BOTTOM_SHEET";
   private static final String RANDOM_DRIVE_ID = "RANDOM_DRIVE_BOTTOM_SHEET";
   private static final String RANDOM_DRIVE_DURATION_ID = "RANDOM_DRIVE_DURATION_BOTTOM_SHEET";
@@ -598,6 +599,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     super.onSafeCreate(savedInstanceState);
 
+    // A Home/Work/Favourite set-up sheet restored after a rotation needs its place before it builds its rows.
+    if (savedInstanceState != null)
+      mPlaceSetupKind = PlaceButtons.kindFromSaved(savedInstanceState.getString(PLACE_SETUP_KIND));
     mIntentConsumed = isIntentConsumed(savedInstanceState, getIntent());
 
     setContentView(R.layout.activity_map);
@@ -1041,6 +1045,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
     outState.putBoolean(POWER_SAVE_DISCLAIMER_SHOWN, mPowerSaveDisclaimerShown);
     outState.putBoolean(EXTRA_CONSUMED, mIntentConsumed);
+    if (mPlaceSetupKind != null)
+      outState.putString(PLACE_SETUP_KIND, mPlaceSetupKind.name());
     super.onSaveInstanceState(outState);
   }
 

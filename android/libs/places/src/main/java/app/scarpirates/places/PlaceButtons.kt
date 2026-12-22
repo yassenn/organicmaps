@@ -36,4 +36,8 @@ object PlaceButtons {
     @JvmStatic
     fun pickStillPending(armedAtMillis: Long, nowMillis: Long): Boolean =
         nowMillis >= armedAtMillis && nowMillis - armedAtMillis < PICK_WINDOW_MILLIS
+
+    /** The place whose set-up was open, from its saved name (null if none or unknown). */
+    @JvmStatic
+    fun kindFromSaved(name: String?): PlaceKind? = PlaceKind.entries.firstOrNull { it.name == name }
 }

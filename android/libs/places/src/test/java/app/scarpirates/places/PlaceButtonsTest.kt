@@ -54,4 +54,12 @@ class PlaceButtonsTest {
         assertEquals(false, PlaceButtons.pickStillPending(armedAtMillis = 1_000L, nowMillis = 1_000L + 181_000L))
         assertEquals(false, PlaceButtons.pickStillPending(armedAtMillis = 5_000L, nowMillis = 1_000L))
     }
+
+    @Test
+    fun `the open set-up survives the screen being recreated`() {
+        for (kind in PlaceKind.entries)
+            assertEquals(kind, PlaceButtons.kindFromSaved(kind.name))
+        assertEquals(null, PlaceButtons.kindFromSaved(null))
+        assertEquals(null, PlaceButtons.kindFromSaved("GARAGE"))
+    }
 }
