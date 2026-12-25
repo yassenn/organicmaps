@@ -104,9 +104,16 @@ public final class HazardLayerController {
       final List<Hazard> shown = HazardRouteFilter.INSTANCE.filter(
           hazards, route, HazardRouteFilter.DEFAULT_CORRIDOR_METERS,
           HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG, overrides);
+      final List<Hazard> enabled = enabledOnly(shown);
+      // Tramo sections (red), jams (red/yellow), roadworks (orange) and radar zones (purple) recolour
+      // the route line itself; native snaps them onto the route and only redraws it when the set
+      // changes. Route-only. Measured here: a long route must not hold the main thread.
+      final HazardRouteHighlights.Result highlights = route.length >= 4
+          ? HazardRouteHighlights.forRoute(enabledOnly(hazards), enabled, route)
+          : HazardRouteHighlights.empty();
       mMainHandler.post(() -> {
         if (mGeneration.get() == generation)
-          pushToNative(hazards, shown, route, overrides);
+          pushToNative(enabled, highlights, overrides);
       });
     }).start();
   }
@@ -121,18 +128,17 @@ public final class HazardLayerController {
     final long generation = mGeneration.incrementAndGet();
     mMainHandler.post(() -> {
       if (mGeneration.get() == generation)
-        pushToNative(java.util.Collections.<Hazard>emptyList(), java.util.Collections.<Hazard>emptyList(),
-                     EMPTY_ROUTE, java.util.Collections.<String, UserDirection>emptyMap());
+        pushToNative(java.util.Collections.<Hazard>emptyList(), HazardRouteHighlights.empty(),
+                     java.util.Collections.<String, UserDirection>emptyMap());
     });
   }
 
-  /** [inView]: every hazard queried; [hazards]: the ones that passed the route filter. */
-  private void pushToNative(List<Hazard> inView, List<Hazard> hazards, double[] route,
+  /**
+   * [shown]: the hazards that passed the route filter and the per-type switches (SCA-54 wave 5), so
+   * hidden types never reach the native mark layer; [highlights]: what to paint on the route.
+   */
+  private void pushToNative(List<Hazard> shown, HazardRouteHighlights.Result highlights,
                             Map<String, UserDirection> overrides) {
-    // Per-type filter (SCA-54 wave 5): drop types the user has switched off before
-    // crossing JNI, so hidden types never reach the native mark layer (or the route).
-    final List<Hazard> shown = enabledOnly(hazards);
-
     final int enabled = shown.size();
     String[] ids = new String[enabled];
     double[] latlons = new double[2 * enabled];
@@ -154,14 +160,7 @@ public final class HazardLayerController {
 
     Framework.nativeSetHazardMarks(ids, latlons, ordinals, headings, otherSide);
 
-    // Tramo sections (red) and jams (red/yellow) recolour the route line itself; native snaps
-    // them onto the route and only redraws it when the set changes. Route-only.
-    final boolean hasRoute = route.length >= 4;
-    final HazardRouteHighlights.Result highlights =
-        hasRoute ? HazardRouteHighlights.forRoute(enabledOnly(inView), shown) : HazardRouteHighlights.empty();
     Framework.nativeSetRouteHighlights(highlights.latlons, highlights.kinds);
-    if (hasRoute)
-      android.util.Log.d("ScarHazard", "routeHighlights=" + highlights.kinds.length + " inView=" + inView.size());
 
     // Small arrow showing the direction each directional camera monitors: PARKED — see
     // ARROWS_ENABLED. Kept for when the headings are trustworthy.
@@ -181,7 +180,7 @@ public final class HazardLayerController {
     return out;
   }
 
-  /// Mirrors HazardMark::Type in libs/map/hazard_mark.hpp (FixedCamera=0 .. RedLightCamera=6).
+  /// Mirrors HazardMark::Type in libs/map/hazard_mark.hpp (FixedCamera=0 .. PossibleRadar=13).
   private static int ordinalFor(HazardType type) {
     switch (type) {
       case FIXED_CAMERA:
@@ -210,6 +209,8 @@ public final class HazardLayerController {
         return 11;
       case SURVEILLANCE_CAMERA:
         return 12;
+      case POSSIBLE_RADAR:
+        return 13;
     }
     return 4; // Defensive: unknown type -> generic hazard.
   }

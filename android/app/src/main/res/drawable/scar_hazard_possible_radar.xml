@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scar Hazard Maps legend glyph-on-plate (SCA-54 Rev 10 §6). Official radar zone ("Possible radar").
+     Same geometry as data/styles/default/*/symbols/scar-hazard-*.svg (the map glyph). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:fillColor="@color/scar_marker_possible_radar"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeWidth="0.75"
+      android:pathData="M12,12 m-11.4,0 a11.4,11.4 0 1,0 22.8,0 a11.4,11.4 0 1,0 -22.8,0" />
+  <group
+      android:pivotX="12"
+      android:pivotY="12"
+      android:scaleX="0.6"
+      android:scaleY="0.6">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.2"
+        android:pathData="M4.34,5.57 a10,10 0 0,0 0,12.86 M19.66,5.57 a10,10 0 0,1 0,12.86 M8.8,8.5 a3.2,3.2 0 1,1 3.2,3.2 V14" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,17.3 m-1.4,0 a1.4,1.4 0 1,0 2.8,0 a1.4,1.4 0 1,0 -2.8,0" />
+  </group>
+</vector>

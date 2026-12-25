@@ -249,6 +249,10 @@
     <string name="pref_hazards_obstacle">Obstacles on the road</string>
     <string name="pref_hazards_danger_zone">Danger zones (France)</string>
     <string name="pref_hazards_surveillance_camera">Surveillance cameras (CCTV, plate readers)</string>
+    <string name="pref_hazards_possible_radar">Possible radar (official radar zones)</string>
+    <string name="hazard_possible_radar">Possible radar</string>
+    <!-- After a zone's name on the alert card: length of the zone, or what is left of it, e.g. "Possible radar · next 7 km" -->
+    <string name="hazard_zone_next_km">next %1$d km</string>
     <string name="pref_hazards_surveillance_alerts_title">Warn about surveillance cameras</string>
     <string name="pref_hazards_surveillance_alerts_summary">They watch the road but do not check speed. Off: shown on the map only.</string>
     <string name="pref_hazards_public_url_title">Public server address</string>
@@ -277,6 +281,8 @@
     <string name="hazard_legend_meaning_obstacle">Obstacle on the road — live from DGT/SCT</string>
     <string name="hazard_legend_meaning_danger_zone">France: a zone where speed checks are common. French law forbids showing camera positions.</string>
     <string name="hazard_legend_meaning_surveillance_camera">Traffic CCTV or number-plate reader: watches the road, does not check speed</string>
+    <string name="hazard_legend_meaning_possible_radar">Official zone where radar checks are allowed. The radar can be anywhere in it, or not there at all.</string>
+    <string name="hazard_legend_says_possible_radar">Possible radar, next 5 kilometers</string>
     <string name="hazard_legend_says_fixed_camera">Speed camera 400 meters ahead</string>
     <string name="hazard_legend_says_mobile_camera">Mobile speed camera 300 meters ahead</string>
     <string name="hazard_legend_says_police">Police 300 meters ahead</string>

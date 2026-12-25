@@ -3,7 +3,7 @@ package app.scarpirates.hazards
 /**
  * Stretches painted over the active car route by recolouring the route line
  * (Framework.nativeSetRouteHighlights): tramo (average-speed) camera sections in red, traffic
- * jams in red (heavy) or yellow (moderate), roadworks in orange. Native snaps each stretch onto
+ * jams in red (heavy) or yellow (moderate), roadworks in orange, official radar zones in purple. Native snaps each stretch onto
  * the route and drops the ones that are off it or (sections, jams) run against its direction.
  */
 internal object HazardRouteHighlights {
@@ -12,6 +12,7 @@ internal object HazardRouteHighlights {
   const val KIND_HEAVY_JAM = 1
   const val KIND_MODERATE_JAM = 2
   const val KIND_ROADWORKS = 3
+  const val KIND_POSSIBLE_RADAR = 4
 
   /** 4 coordinates per stretch (fromLat, fromLon, toLat, toLon) + its kind. */
   class Result(@JvmField val latlons: DoubleArray, @JvmField val kinds: IntArray)
@@ -23,13 +24,16 @@ internal object HazardRouteHighlights {
    * Highlights for an active route: [inView] is every hazard queried around the route, [shown]
    * the ones that passed the route filter. Stretches with a line come from [inView]: a section
    * is stored at its midpoint, which on a bend lies far off the route, so the route filter would
-   * drop it; native snaps the line itself onto the route. Point jams come from [shown].
+   * drop it; native snaps the line itself onto the route. Point jams come from [shown]. Official
+   * radar zones come from [shown] too, cut to the stretch [route] drives, so a route that starts or
+   * ends inside one is painted exactly as far as it goes.
    */
   @JvmStatic
-  fun forRoute(inView: List<Hazard>, shown: List<Hazard>): Result {
+  fun forRoute(inView: List<Hazard>, shown: List<Hazard>, route: DoubleArray): Result {
     val byId = LinkedHashMap<String, Hazard>()
-    for (h in inView) if (h.line != null) byId[h.id] = h
-    for (h in shown) byId.putIfAbsent(h.id, h)
+    for (h in inView) if (h.line != null && h.type != HazardType.POSSIBLE_RADAR) byId[h.id] = h
+    val path by lazy(LazyThreadSafetyMode.NONE) { RoutePath(route) }
+    for (h in shown) byId.putIfAbsent(h.id, if (h.type == HazardType.POSSIBLE_RADAR && WatchedZone.isZone(h)) path.fitted(h) else h)
     return build(byId.values.toList())
   }
 
@@ -46,6 +50,7 @@ internal object HazardRouteHighlights {
         HazardType.TRAFFIC_JAM -> if (h.severity == "heavy") KIND_HEAVY_JAM else KIND_MODERATE_JAM
         // A stretch with known ends (DGT/SCT), or a point: native paints ~300 m around it.
         HazardType.ROADWORKS -> KIND_ROADWORKS
+        HazardType.POSSIBLE_RADAR -> if (line != null) KIND_POSSIBLE_RADAR else continue
         else -> continue
       }
       if (line != null) {

@@ -5,6 +5,9 @@ import kotlin.math.cos
 import kotlin.math.hypot
 
 /**
+ * Stretches of road with radar checks somewhere on them: DGT INVIVE zones and official radar zones
+ * ([HazardType.POSSIBLE_RADAR], whose `line` follows the road itself).
+ *
  * DGT INVIVE watched zones ("tramos INVIVE": stretches watched for speed by mobile radar,
  * helicopter or drone). Stored as [HazardType.MOBILE_CAMERA] rows whose `line` runs from one end
  * of the zone to the other; the row's lat/lon is the zone's midpoint, which on a bendy road can sit
@@ -19,12 +22,14 @@ object WatchedZone {
   const val END_CORRIDOR_METERS = 150.0
 
   @JvmStatic
-  fun isZone(h: Hazard): Boolean = h.type == HazardType.MOBILE_CAMERA && ends(h) != null
+  fun isZone(h: Hazard): Boolean = ends(h) != null
+
+  private fun canBeZone(type: HazardType) = type == HazardType.MOBILE_CAMERA || type == HazardType.POSSIBLE_RADAR
 
   /** First and last point of the zone line as [lat, lon], or null when the row has no usable line. */
   @JvmStatic
   fun ends(h: Hazard): Pair<List<Double>, List<Double>>? {
-    if (h.type != HazardType.MOBILE_CAMERA) return null
+    if (!canBeZone(h.type)) return null
     val line = h.line ?: return null
     if (line.size < 2) return null
     val a = line.first()
@@ -83,6 +88,17 @@ object WatchedZone {
     if (text.isNullOrBlank()) emptySet()
     else REF.findAll(text).map { "${it.groupValues[1]}-${it.groupValues[2]}${it.groupValues[3]}" }.toSet()
 
+  private val MOROCCAN_REF = Regex("""\b(R?[NRP]|A)[ -]?0*(\d{1,4})\b""")
+
+  /**
+   * Moroccan road references in a text. The same road is written N1 or RN1, R322 or RR322, P3503 or
+   * RP3503 (national, regional and provincial roads): all become the short form.
+   */
+  @JvmStatic
+  fun moroccanRefsIn(text: String?): Set<String> =
+    if (text.isNullOrBlank()) emptySet()
+    else MOROCCAN_REF.findAll(text).map { it.groupValues[1].takeLast(1) + it.groupValues[2] }.toSet()
+
   /**
    * True when the driver is known to be on another road than the zone's: the current road names a
    * reference and none of them is the zone's (route on the AP-7, zone on the N-340 beside it).
@@ -90,8 +106,9 @@ object WatchedZone {
    */
   @JvmStatic
   fun onOtherRoad(zone: Hazard, currentRoad: String?): Boolean {
-    val zoneRefs = refsIn(zone.road)
-    val here = refsIn(currentRoad)
+    val refs = if (zone.type == HazardType.POSSIBLE_RADAR) ::moroccanRefsIn else ::refsIn
+    val zoneRefs = refs(zone.road)
+    val here = refs(currentRoad)
     if (zoneRefs.isEmpty() || here.isEmpty()) return false
     return zoneRefs.none { it in here }
   }

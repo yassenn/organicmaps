@@ -2,9 +2,12 @@ package app.scarpirates.hazards
 
 import app.scarpirates.voice.CustomPromptKey
 
-/** Which of the driver's own recorded prompts announces each hazard kind. */
+/**
+ * Which of the driver's own recorded prompts announces each hazard kind; null = never a recording,
+ * always the spoken phrase.
+ */
 internal object HazardPrompts {
-  fun promptKey(type: HazardType): CustomPromptKey = when (type) {
+  fun promptKey(type: HazardType): CustomPromptKey? = when (type) {
     HazardType.FIXED_CAMERA -> CustomPromptKey.FIXED_CAMERA
     HazardType.MOBILE_CAMERA -> CustomPromptKey.MOBILE_CAMERA
     HazardType.POLICE -> CustomPromptKey.POLICE
@@ -22,5 +25,8 @@ internal object HazardPrompts {
     HazardType.OBSTACLE -> CustomPromptKey.HAZARD
     HazardType.DANGER_ZONE -> CustomPromptKey.HAZARD
     HazardType.SURVEILLANCE_CAMERA -> CustomPromptKey.HAZARD
+    // The phrase carries the length of the zone, which no recording can, and it must not sound
+    // like a camera at a known place.
+    HazardType.POSSIBLE_RADAR -> null
   }
 }

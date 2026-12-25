@@ -40,9 +40,21 @@ def _surveillance(d, s):
     d.ellipse((12 * s - 3.4 * s, 12 * s - 3.4 * s, 12 * s + 3.4 * s, 12 * s + 3.4 * s), fill=255)
 
 
+def _possible_radar(d, s):
+    """Question mark between two radar waves: radar checks are possible on this stretch."""
+    c, r, w = 12 * s, 10 * s, round(2.2 * s)
+    for a in (-40, 140):
+        d.arc((c - r - w / 2, c - r - w / 2, c + r + w / 2, c + r + w / 2), a, a + 80, fill=255, width=w)
+    q = 3.2 * s
+    d.arc((c - q - w / 2, 8.5 * s - q - w / 2, c + q + w / 2, 8.5 * s + q + w / 2), 180, 450, fill=255, width=w)
+    d.rectangle((c - w / 2, 10.6 * s, c + w / 2, 14 * s), fill=255)
+    d.ellipse((c - 1.4 * s, 17.3 * s - 1.4 * s, c + 1.4 * s, 17.3 * s + 1.4 * s), fill=255)
+
+
 GLYPHS = {
     "scar-hazard-danger_zone": _danger_zone,
     "scar-hazard-surveillance": _surveillance,
+    "scar-hazard-possible_radar": _possible_radar,
 }
 
 SVGS = {
@@ -53,6 +65,10 @@ SVGS = {
     "scar-hazard-surveillance": (
         '<path d="M2 12Q12 -1 22 12Q12 25 2 12z" fill="none" stroke="#FFFFFF" stroke-width="2"/>'
         '<circle cx="12" cy="12" r="3.4" fill="#FFFFFF"/>'),
+    "scar-hazard-possible_radar": (
+        '<path d="M4.34 5.57a10 10 0 0 0 0 12.86M19.66 5.57a10 10 0 0 1 0 12.86'
+        'M8.8 8.5a3.2 3.2 0 1 1 3.2 3.2V14" fill="none" stroke="#FFFFFF" stroke-width="2.2"/>'
+        '<circle cx="12" cy="17.3" r="1.4" fill="#FFFFFF"/>'),
 }
 
 

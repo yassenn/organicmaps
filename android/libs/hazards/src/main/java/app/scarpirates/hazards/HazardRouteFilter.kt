@@ -339,16 +339,17 @@ object HazardRouteFilter {
   /** True when the driver marked this camera as watching the other side (draw it green). */
   @JvmStatic
   fun isOtherSide(h: Hazard, overrides: Map<String, UserDirection>): Boolean =
-    isCamera(h.type) && overrides[h.id] == UserDirection.OPPOSITE
+    isCamera(h.type) && !WatchedZone.isZone(h) && overrides[h.id] == UserDirection.OPPOSITE
 
   /**
    * True when the app cannot tell which side this camera enforces and should ask the driver on
    * approach: a camera with no heading whose answer is missing, "not sure", or "other side"
-   * (asked again so a wrong "other side" can be taken back). "My side" is never asked again.
+   * (asked again so a wrong "other side" can be taken back). "My side" is never asked again. A
+   * watched zone has no side: it is checked both ways.
    */
   @JvmStatic
   fun needsDirectionAnswer(h: Hazard, overrides: Map<String, UserDirection>): Boolean =
-    isCamera(h.type) && h.heading == null && overrides[h.id] != UserDirection.OURS
+    isCamera(h.type) && !WatchedZone.isZone(h) && h.heading == null && overrides[h.id] != UserDirection.OURS
 
   /** Smallest angle (0..180) between two compass bearings, in degrees. */
   fun headingDeltaDeg(a: Double, b: Double): Double {

@@ -23,6 +23,8 @@ data class HazardAlertThresholds(
   /** France's danger zones span up to 4 km; warn on approach like a fixed camera. */
   val dangerZoneM: Double = 500.0,
   val surveillanceM: Double = 300.0,
+  /** Before the start of an official radar zone. */
+  val possibleRadarM: Double = 800.0,
   /** Seconds-ahead span for speed-based types. */
   val speedLookaheadS: Double = 20.0,
   /** Distance multiplier from settings: Near 0.6, Normal 1.0, Far 1.5. */
@@ -43,8 +45,10 @@ data class HazardAlertThresholds(
       HazardType.OBSTACLE -> obstacleM
       HazardType.DANGER_ZONE -> dangerZoneM
       HazardType.SURVEILLANCE_CAMERA -> surveillanceM
+      HazardType.POSSIBLE_RADAR -> possibleRadarM
     }
-    val speedBased = type == HazardType.MOBILE_CAMERA || type == HazardType.POLICE
+    val speedBased = type == HazardType.MOBILE_CAMERA || type == HazardType.POLICE ||
+      type == HazardType.POSSIBLE_RADAR
     val effective = if (speedBased && speedMps != null && speedMps > 0)
       minOf(base, speedMps * speedLookaheadS)
     else
@@ -76,7 +80,12 @@ data class HazardAlert(
    * when the driver joined it midway ([distanceM] is then 0); null otherwise.
    */
   val zoneLengthM: Double? = null,
-)
+  /** Zones: the driver goes the way the zone's line runs (first to last point). */
+  val zoneForward: Boolean = true,
+) {
+  /** Kilometres of zone to announce, at least 1; null when this is not a zone. */
+  val zoneKm: Int? get() = zoneLengthM?.let { maxOf(1, Math.round(it / 1000.0).toInt()) }
+}
 
 /**
  * Pure proximity-alert logic (SCA-2 §4b, free-driving path): heading-gated,
@@ -182,13 +191,14 @@ class HazardAlertEngine(
       val off = HazardRouteFilter.headingDeltaDeg(bearing, here.bearingDeg)
       if (off <= ALONG_DEG || off >= 180 - ALONG_DEG) {
         val left = if (off <= ALONG_DEG) length - here.alongM else here.alongM
-        return if (left >= MIN_LEFT_M) HazardAlert(zone, 0.0, zoneLengthM = left) else null
+        return if (left >= MIN_LEFT_M) HazardAlert(zone, 0.0, zoneLengthM = left, zoneForward = off <= ALONG_DEG) else null
       }
     }
 
     val threshold = thresholds.forType(zone.type, fix.speedMps)
     val endToEnd = distanceMeters(a[0], a[1], b[0], b[1])
     var nearest = Double.MAX_VALUE
+    var entry = 0
     for (k in 0..1) {
       val end = if (k == 0) a else b
       val other = if (k == 0) b else a
@@ -199,9 +209,10 @@ class HazardAlertEngine(
       val cameFromInside = nearestSoFar[1 - k] < endToEnd - CAME_FROM_INSIDE_M
       if (cameFromInside && isBehindPoint(fix, other[0], other[1], bearing)) continue
       nearest = toEnds[k]
+      entry = k
     }
     if (nearest == Double.MAX_VALUE) return null
-    return HazardAlert(zone, nearest, zoneLengthM = length)
+    return HazardAlert(zone, nearest, zoneLengthM = length, zoneForward = entry == 0)
   }
 
   /** True once the driver is clear of a zone: the next pass warns again. */

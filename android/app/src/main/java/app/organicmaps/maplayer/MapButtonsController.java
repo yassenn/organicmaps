@@ -385,7 +385,7 @@ public class MapButtonsController extends Fragment
     if (mCapsuleText != null && mCapsuleDot != null)
     {
       final HazardType type = alert.getHazard().getType();
-      mCapsuleText.setText(shortLabel(type) + " · " + distanceText(alert.getDistanceM()));
+      mCapsuleText.setText(alertText(alert));
       // R8 — keep the clickable capsule's accessibility label in sync with what it announces.
       mHazardCapsule.setContentDescription(mCapsuleText.getText());
       mCapsuleDot.setBackgroundTintList(
@@ -407,7 +407,7 @@ public class MapButtonsController extends Fragment
     mAlertCardHazard = alert;
     final TextView text = card.findViewById(R.id.scar_alerter_text);
     if (text != null)
-      text.setText(shortLabel(alert.getHazard().getType()) + " · " + distanceText(alert.getDistanceM()));
+      text.setText(alertText(alert));
     card.setVisibility(View.VISIBLE);
     mAlerterHandler.removeCallbacksAndMessages(null);
     mAlerterHandler.postDelayed(this::hideHazardAlerter, ALERTER_ACTIVE_MS);
@@ -482,7 +482,7 @@ public class MapButtonsController extends Fragment
                                        : R.string.scar_direction_question);
     final TextView text = card.findViewById(R.id.scar_direction_text);
     if (text != null)
-      text.setText(shortLabel(alert.getHazard().getType()) + " · " + distanceText(alert.getDistanceM()));
+      text.setText(alertText(alert));
     card.setVisibility(View.VISIBLE);
     mDirectionHandler.removeCallbacksAndMessages(null);
     mDirectionHandler.postDelayed(this::hideDirectionCard, DIRECTION_ACTIVE_MS);
@@ -613,7 +613,16 @@ public class MapButtonsController extends Fragment
       case OBSTACLE -> R.string.pref_hazards_obstacle;
       case DANGER_ZONE -> R.string.pref_hazards_danger_zone;
       case SURVEILLANCE_CAMERA -> R.string.pref_hazards_surveillance_camera;
+      case POSSIBLE_RADAR -> R.string.hazard_possible_radar;
     });
+  }
+
+  /** "Speed cameras · 400 m", or for a zone its length (what is left of it): "Possible radar · next 7 km". */
+  private String alertText(@NonNull HazardAlert alert)
+  {
+    final Integer zoneKm = alert.getZoneKm();
+    return shortLabel(alert.getHazard().getType()) + " · "
+           + (zoneKm != null ? getString(R.string.hazard_zone_next_km, zoneKm) : distanceText(alert.getDistanceM()));
   }
 
   private String distanceText(double meters)
@@ -638,6 +647,7 @@ public class MapButtonsController extends Fragment
       case OBSTACLE -> R.color.scar_severity_warning;
       case DANGER_ZONE -> R.color.scar_severity_warning;
       case SURVEILLANCE_CAMERA -> R.color.scar_severity_info;
+      case POSSIBLE_RADAR -> R.color.scar_marker_possible_radar;
     };
   }
   // For disabling bottom buttons which are visible in tablets

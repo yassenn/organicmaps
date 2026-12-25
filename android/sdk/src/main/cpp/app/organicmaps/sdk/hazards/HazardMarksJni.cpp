@@ -50,6 +50,7 @@ jint GetHazardTypeOrdinal(JNIEnv * env, jstring typeName)
   if (type == "red_light_camera") return HazardTypeToOrdinal(HazardMark::Type::RedLightCamera);
   if (type == "danger_zone") return HazardTypeToOrdinal(HazardMark::Type::DangerZone);
   if (type == "surveillance_camera") return HazardTypeToOrdinal(HazardMark::Type::Surveillance);
+  if (type == "possible_radar") return HazardTypeToOrdinal(HazardMark::Type::PossibleRadar);
   return HazardTypeToOrdinal(HazardMark::Type::Hazard);
 }
 

@@ -41,7 +41,13 @@ enum class HazardType(val isUserReport: Boolean) {
    * Traffic CCTV, surveillance cameras and number-plate readers (ALPR). They watch the road but
    * do not enforce speed: own icon, and no warning unless the driver turns it on.
    */
-  SURVEILLANCE_CAMERA(false);
+  SURVEILLANCE_CAMERA(false),
+
+  /**
+   * "Possible radar": a stretch of road where an official text allows radar checks (Morocco,
+   * Bulletin officiel 7052). A zone with a line ([WatchedZone]), never the position of a device.
+   */
+  POSSIBLE_RADAR(false);
 
   companion object {
     /**
