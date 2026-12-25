@@ -55,6 +55,12 @@ object HazardAlertService {
   private val speechSink = SpeechSink { text -> TtsPlayer.INSTANCE.speak(text) }
   private val promptPlayer by lazy { VoicePromptPlayer(speechSink) }
 
+  /** When a hazard warning was last spoken (elapsedRealtime), so less urgent speech can wait its turn. */
+  @Volatile
+  @JvmStatic
+  var lastSpeechElapsedMs: Long = 0L
+    private set
+
   /** One hazard warning; delivered on the main thread. */
   fun interface Listener {
     fun onHazardAlert(alert: HazardAlert)
@@ -188,6 +194,7 @@ object HazardAlertService {
    * inside [VoicePromptPlayer] degrades to the same TTS fallback, so the driver is always warned.
    */
   private fun speakAlert(context: Context, alert: HazardAlert) {
+    lastSpeechElapsedMs = android.os.SystemClock.elapsedRealtime()
     val resolver = promptResolver ?: synchronized(this) {
       promptResolver ?: buildResolver(context).also { promptResolver = it }
     }

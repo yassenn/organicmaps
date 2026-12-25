@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+  <ListPreference
+      android:key="fuel_grade"
+      android:title="@string/fuel_pref_grade"
+      android:entries="@array/fuel_grade_names"
+      android:entryValues="@array/fuel_grade_values"
+      android:defaultValue="diesel"
+      app:iconSpaceReserved="false"
+      app:useSimpleSummaryProvider="true" />
+
+  <PreferenceCategory
+      android:title="@string/fuel_pref_cat_warning"
+      app:iconSpaceReserved="false">
+    <SwitchPreferenceCompat
+        android:key="fuel_warn_enabled"
+        android:title="@string/fuel_pref_warn"
+        android:summary="@string/fuel_pref_warn_summary"
+        android:defaultValue="true"
+        app:iconSpaceReserved="false" />
+    <SwitchPreferenceCompat
+        android:key="fuel_warn_voice"
+        android:title="@string/fuel_pref_voice"
+        android:summary="@string/fuel_pref_voice_summary"
+        android:defaultValue="true"
+        android:dependency="fuel_warn_enabled"
+        app:iconSpaceReserved="false" />
+    <SeekBarPreference
+        android:key="fuel_warn_percent"
+        android:title="@string/fuel_pref_warn_percent"
+        android:defaultValue="20"
+        android:max="50"
+        android:dependency="fuel_warn_enabled"
+        app:min="5"
+        app:showSeekBarValue="true"
+        app:iconSpaceReserved="false" />
+    <SeekBarPreference
+        android:key="fuel_warn_range_km"
+        android:title="@string/fuel_pref_warn_range"
+        android:defaultValue="80"
+        android:max="250"
+        android:dependency="fuel_warn_enabled"
+        app:min="20"
+        app:seekBarIncrement="10"
+        app:showSeekBarValue="true"
+        app:iconSpaceReserved="false" />
+  </PreferenceCategory>
+
+  <PreferenceCategory
+      android:title="@string/fuel_pref_cat_stations"
+      app:iconSpaceReserved="false">
+    <SeekBarPreference
+        android:key="fuel_reserve_km"
+        android:title="@string/fuel_pref_reserve"
+        android:summary="@string/fuel_pref_reserve_summary"
+        android:defaultValue="20"
+        android:max="100"
+        app:min="0"
+        app:seekBarIncrement="5"
+        app:showSeekBarValue="true"
+        app:iconSpaceReserved="false" />
+    <SwitchPreferenceCompat
+        android:key="fuel_auto_refresh"
+        android:title="@string/fuel_pref_auto_refresh"
+        android:summary="@string/fuel_pref_auto_refresh_summary"
+        android:defaultValue="true"
+        app:iconSpaceReserved="false" />
+  </PreferenceCategory>
+
+  <PreferenceCategory
+      android:title="@string/fuel_pref_cat_manual"
+      app:iconSpaceReserved="false">
+    <SwitchPreferenceCompat
+        android:key="fuel_manual_enabled"
+        android:title="@string/fuel_pref_manual"
+        android:summary="@string/fuel_pref_manual_summary"
+        android:defaultValue="false"
+        app:iconSpaceReserved="false" />
+    <EditTextPreference
+        android:key="fuel_tank_litres"
+        android:title="@string/fuel_pref_tank"
+        android:dependency="fuel_manual_enabled"
+        app:iconSpaceReserved="false" />
+    <EditTextPreference
+        android:key="fuel_consumption"
+        android:title="@string/fuel_pref_consumption"
+        android:dependency="fuel_manual_enabled"
+        app:iconSpaceReserved="false" />
+  </PreferenceCategory>
+
+  <Preference
+      android:key="fuel_open_car_data"
+      android:title="@string/fuel_title_car"
+      app:iconSpaceReserved="false" />
+</PreferenceScreen>

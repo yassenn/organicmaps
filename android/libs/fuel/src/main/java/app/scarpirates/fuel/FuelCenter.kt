@@ -155,8 +155,11 @@ object FuelCenter {
    * otherwise the manual estimate when the driver switched it on, otherwise null.
    */
   @JvmStatic
-  fun currentReading(): FuelReading? {
-    hub.liveFuelReading()?.let { return it }
+  fun currentReading(): FuelReading? = hub.liveFuelReading() ?: manualEstimate()
+
+  /** The manual estimate, or null when it is off or not set up. */
+  @JvmStatic
+  fun manualEstimate(): FuelReading? {
     val settings = settings() ?: return null
     if (!settings.isManualEnabled) return null
     val tank = settings.manualTank() ?: return null

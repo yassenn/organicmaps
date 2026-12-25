@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Keys of FuelGrade; not translated. -->
+  <string-array name="fuel_grade_values" translatable="false">
+    <item>diesel</item>
+    <item>diesel_premium</item>
+    <item>petrol_95</item>
+    <item>petrol_98</item>
+    <item>lpg</item>
+    <item>cng</item>
+  </string-array>
+  <string-array name="fuel_grade_names">
+    <item>Diesel</item>
+    <item>Premium diesel</item>
+    <item>Petrol 95</item>
+    <item>Petrol 98</item>
+    <item>LPG (autogas)</item>
+    <item>CNG (natural gas)</item>
+  </string-array>
+  <!-- One label per CarItem, in its order. -->
+  <string-array name="fuel_car_item_labels">
+    <item>Make</item>
+    <item>Model</item>
+    <item>Year</item>
+    <item>Fuel types</item>
+    <item>Charging plugs</item>
+    <item>Fuel level</item>
+    <item>Battery level</item>
+    <item>Low fuel or battery</item>
+    <item>Range</item>
+    <item>Speed (measured)</item>
+    <item>Speed (shown on the dashboard)</item>
+    <item>Odometer</item>
+    <item>Toll card</item>
+    <item>Charging flap open</item>
+    <item>Charging cable connected</item>
+    <item>Compass heading</item>
+    <item>Accelerometer</item>
+    <item>Gyroscope</item>
+    <item>Car position</item>
+  </string-array>
+  <!-- androidx.car.app EnergyProfile fuel type codes 0..12. -->
+  <string-array name="fuel_car_fuel_types">
+    <item>Unknown</item>
+    <item>Unleaded petrol</item>
+    <item>Leaded petrol</item>
+    <item>Diesel</item>
+    <item>Diesel</item>
+    <item>Biodiesel</item>
+    <item>E85</item>
+    <item>LPG</item>
+    <item>CNG</item>
+    <item>LNG</item>
+    <item>Electric</item>
+    <item>Hydrogen</item>
+    <item>Other</item>
+  </string-array>
+  <!-- androidx.car.app TollCard states 0..3. -->
+  <string-array name="fuel_car_toll_states">
+    <item>Unknown</item>
+    <item>Inserted, valid</item>
+    <item>Inserted, not valid</item>
+    <item>Not inserted</item>
+  </string-array>
+</resources>

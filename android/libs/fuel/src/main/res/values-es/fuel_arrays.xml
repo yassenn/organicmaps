@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string-array name="fuel_grade_names">
+    <item>Gasóleo A</item>
+    <item>Gasóleo premium</item>
+    <item>Gasolina 95</item>
+    <item>Gasolina 98</item>
+    <item>GLP (autogás)</item>
+    <item>GNC (gas natural)</item>
+  </string-array>
+  <string-array name="fuel_car_item_labels">
+    <item>Marca</item>
+    <item>Modelo</item>
+    <item>Año</item>
+    <item>Tipos de combustible</item>
+    <item>Conectores de carga</item>
+    <item>Nivel de combustible</item>
+    <item>Nivel de batería</item>
+    <item>Combustible o batería bajos</item>
+    <item>Autonomía</item>
+    <item>Velocidad (medida)</item>
+    <item>Velocidad (la del cuadro)</item>
+    <item>Cuentakilómetros</item>
+    <item>Tarjeta de peaje</item>
+    <item>Tapa de carga abierta</item>
+    <item>Cable de carga conectado</item>
+    <item>Rumbo de la brújula</item>
+    <item>Acelerómetro</item>
+    <item>Giroscopio</item>
+    <item>Posición del coche</item>
+  </string-array>
+  <string-array name="fuel_car_fuel_types">
+    <item>Desconocido</item>
+    <item>Gasolina sin plomo</item>
+    <item>Gasolina con plomo</item>
+    <item>Gasóleo</item>
+    <item>Gasóleo</item>
+    <item>Biodiésel</item>
+    <item>E85</item>
+    <item>GLP</item>
+    <item>GNC</item>
+    <item>GNL</item>
+    <item>Eléctrico</item>
+    <item>Hidrógeno</item>
+    <item>Otro</item>
+  </string-array>
+  <string-array name="fuel_car_toll_states">
+    <item>Desconocido</item>
+    <item>Insertada, válida</item>
+    <item>Insertada, no válida</item>
+    <item>No insertada</item>
+  </string-array>
+</resources>
