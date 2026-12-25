@@ -2,7 +2,6 @@ package app.scarpirates.hazards
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -124,12 +123,38 @@ class WatchedZoneTest {
     val pack = File("../../app/src/main/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!
     val real = pack.rows.single { it.id == "dgt-invive-guid_tramo_invive_355-mid" }
     assertTrue(WatchedZone.isZone(real))
-    val (a, _) = WatchedZone.ends(real)!!
-    val approach = HazardFix(a[0] - 0.003, a[1], null, 30.0, "AP-7")
+    val (a, b) = WatchedZone.ends(real)!!
+    // 330 m before the entry, on the zone's own line carried backwards, driving into the zone.
+    val along = Math.toDegrees(Math.atan2((b[1] - a[1]) * Math.cos(Math.toRadians(a[0])), b[0] - a[0]))
+    val back = 330.0 / 111_195.0
+    val lat = a[0] - back * Math.cos(Math.toRadians(along))
+    val lon = a[1] - back * Math.sin(Math.toRadians(along)) / Math.cos(Math.toRadians(a[0]))
+    val approach = HazardFix(lat, lon, (along + 360) % 360, 30.0, "AP-7")
     val engine = HazardAlertEngine()
     assertNull(engine.onLocation(approach, t0, listOf(real)))
-    assertNull(engine.onLocation(approach.copy(lat = a[0] - 0.002), t0 + 4000, listOf(real)))
-    // Beside the zone's line the direction decides what is left of it, so this one has a heading.
-    assertNotNull(HazardAlertEngine().onLocation(approach.copy(road = "N-340", headingDeg = 0.0), t0, listOf(real)))
+    assertNull(engine.onLocation(approach.copy(lat = lat + (a[0] - lat) / 2, lon = lon + (a[1] - lon) / 2), t0 + 4000, listOf(real)))
+    val onN340 = HazardAlertEngine().onLocation(approach.copy(road = "N-340"), t0, listOf(real))!!
+    assertEquals(330.0, onN340.distanceM, 15.0)
+    assertEquals(WatchedZone.lengthM(real), onN340.zoneLengthM!!, 1.0)
+    assertTrue(onN340.zoneForward)
+  }
+
+  @Test
+  fun insideAZoneTheWarningWaitsOneFixForTheDirection() {
+    // First fix of a trip, inside the zone, and the phone gives no bearing: what is left of the zone
+    // depends on the way driven, so nothing is said yet. The next fix gives the way and warns.
+    val engine = HazardAlertEngine()
+    val inside = HazardFix(40.05, 0.0, null, 25.0)
+    assertNull(engine.onLocation(inside, t0, listOf(zone)))
+    val north = engine.onLocation(inside.copy(lat = 40.051), t0 + 4000, listOf(zone))!!
+    assertEquals(0.0, north.distanceM, 0.0)
+    assertEquals(5_450.0, north.zoneLengthM!!, 60.0)
+    assertTrue(north.zoneForward)
+    // Standing still inside the zone never warns, and never uses up the warning.
+    val parked = HazardAlertEngine()
+    repeat(5) { assertNull(parked.onLocation(inside, t0 + it * 4000L, listOf(zone))) }
+    val south = parked.onLocation(inside.copy(lat = 40.049), t0 + 30_000, listOf(zone))!!
+    assertEquals(5_450.0, south.zoneLengthM!!, 60.0)
+    assertFalse(south.zoneForward)
   }
 }

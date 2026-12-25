@@ -45,4 +45,23 @@ UNIT_TEST(HazardMark_RadarBundleTypesHaveOwnGlyphs)
   TEST(!HazardMark::IsCamera(T::Surveillance), ());
   TEST(!HazardMark::IsCamera(T::DangerZone), ());
 }
+
+// The app sends hazard types as numbers (HazardLayerController.ordinalFor): the order is a contract.
+UNIT_TEST(HazardMark_PossibleRadarIsType13)
+{
+  TEST_EQUAL(static_cast<int>(Type::PossibleRadar), 13, ());
+  TEST_EQUAL(static_cast<int>(Type::Surveillance), 12, ());
+  TEST_EQUAL(static_cast<int>(Type::Count), 14, ());
+}
+
+// An official radar zone is not a camera at a known place: own glyph, never the red camera tile.
+UNIT_TEST(HazardMark_PossibleRadarHasItsOwnGlyphAndIsNotACamera)
+{
+  std::string const zone = HazardMark::SymbolName(Type::PossibleRadar);
+  TEST_EQUAL(zone, "scar-hazard-possible_radar", ());
+  for (int t = 0; t < static_cast<int>(Type::Count); ++t)
+    if (static_cast<Type>(t) != Type::PossibleRadar)
+      TEST_NOT_EQUAL(zone, HazardMark::SymbolName(static_cast<Type>(t)), (t));
+  TEST(!HazardMark::IsCamera(Type::PossibleRadar), ());
+}
 }  // namespace hazard_mark_tests

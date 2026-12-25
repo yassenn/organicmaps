@@ -282,7 +282,7 @@
     <string name="hazard_legend_meaning_danger_zone">France: a zone where speed checks are common. French law forbids showing camera positions.</string>
     <string name="hazard_legend_meaning_surveillance_camera">Traffic CCTV or number-plate reader: watches the road, does not check speed</string>
     <string name="hazard_legend_meaning_possible_radar">Official zone where radar checks are allowed. The radar can be anywhere in it, or not there at all.</string>
-    <string name="hazard_legend_says_possible_radar">Possible radar, next 5 kilometers</string>
+    <string name="hazard_legend_says_possible_radar">Possible radar zone, next 5 kilometers</string>
     <string name="hazard_legend_says_fixed_camera">Speed camera 400 meters ahead</string>
     <string name="hazard_legend_says_mobile_camera">Mobile speed camera 300 meters ahead</string>
     <string name="hazard_legend_says_police">Police 300 meters ahead</string>

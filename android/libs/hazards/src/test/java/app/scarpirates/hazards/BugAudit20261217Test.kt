@@ -36,7 +36,7 @@ class BugAudit20261217Test {
     val shown = HazardRouteFilter.filter(inView, bendRoute)
     assertTrue("midpoint is off the route, so the mark is filtered", shown.isEmpty())
 
-    val r = HazardRouteHighlights.forRoute(inView, shown)
+    val r = HazardRouteHighlights.forRoute(inView, shown, bendRoute)
     assertArrayEquals(intArrayOf(HazardRouteHighlights.KIND_SECTION_CAMERA), r.kinds)
     assertArrayEquals(doubleArrayOf(41.005, 2.000, 41.010, 2.0066), r.latlons, 0.0)
   }
@@ -46,7 +46,7 @@ class BugAudit20261217Test {
     val tramo = hazard("t", HazardType.FIXED_CAMERA, 41.005, 2.0, line = listOf(listOf(41.004, 2.0), listOf(41.006, 2.0)))
     val pointJam = hazard("j", HazardType.TRAFFIC_JAM, 41.008, 2.0)
     val farPointJam = hazard("k", HazardType.TRAFFIC_JAM, 41.5, 2.5)
-    val r = HazardRouteHighlights.forRoute(listOf(tramo, pointJam, farPointJam), listOf(tramo, pointJam))
+    val r = HazardRouteHighlights.forRoute(listOf(tramo, pointJam, farPointJam), listOf(tramo, pointJam), bendRoute)
     assertArrayEquals(
       intArrayOf(HazardRouteHighlights.KIND_MODERATE_JAM, HazardRouteHighlights.KIND_SECTION_CAMERA),
       r.kinds,
