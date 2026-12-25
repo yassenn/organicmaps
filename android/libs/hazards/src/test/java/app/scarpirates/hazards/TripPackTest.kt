@@ -3,6 +3,7 @@ package app.scarpirates.hazards
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
@@ -108,5 +109,46 @@ class TripPackTest {
     val dy = (aLat - bLat) * 111_132.0
     val dx = (aLon - bLon) * 111_320.0 * Math.cos(Math.toRadians((aLat + bLat) / 2))
     return Math.hypot(dx, dy)
+  }
+
+  /** The five zones as the pack of 2026-12-25 carries them (hazard-service packs/), kept as test data. */
+  private fun zoneData(): List<Hazard> =
+    File("src/test/resources/possible-radar-zones.hazards").inputStream().use { TripPack.read(it) }!!.rows
+
+  @Test
+  fun theFiveProvenPossibleRadarZonesLoad() {
+    val zones = zoneData().filter { it.type == HazardType.POSSIBLE_RADAR }
+    assertEquals(listOf(243, 282, 297, 319, 404).map { "ma-bo7052-row-$it" }, zones.map { it.id }.sorted())
+    for (z in zones) {
+      assertTrue(z.id, WatchedZone.isZone(z))
+      assertEquals(z.id, 5_000.0, WatchedZone.lengthM(z), 60.0)
+      assertTrue(z.id, z.line!!.size >= 5 && z.lat in 33.0..35.5 && z.lon in -6.0..-2.7)
+      // Its road, as the routing names it in either spelling, is not "another road".
+      val ref = z.road!!.substringBefore(' ')
+      assertTrue(z.id, ref in WatchedZone.moroccanRefsIn(z.road))
+    }
+    // Row 470 (N9, Ouarzazate) is not proven and must not ship.
+    assertTrue(zoneData().none { it.id.endsWith("row-470") } && rows().none { it.id.endsWith("row-470") })
+  }
+
+  @Test
+  fun theShippedPackHoldsTheZones() {
+    val zones = rows().filter { it.type == HazardType.POSSIBLE_RADAR }
+    assumeTrue("waits for the final pack: the shipped one has no possible-radar zones yet", zones.isNotEmpty())
+    assertEquals(zoneData().filter { it.type == HazardType.POSSIBLE_RADAR }.sortedBy { it.id }, zones.sortedBy { it.id })
+  }
+
+  @Test
+  fun redLightCamerasAreNotFewerThanBefore() {
+    val red = rows().filter { it.type == HazardType.RED_LIGHT_CAMERA }
+    assumeTrue("waits for the final pack: the shipped one has no Madrid red-light rows yet",
+      red.any { it.id.startsWith("madrid-redlight-") })
+    // 37 official Madrid ones; with the OpenStreetMap ones never fewer than the 101 before them.
+    assertEquals(37, red.count { it.id.startsWith("madrid-redlight-") })
+    assertTrue("${red.size}", red.size >= 101)
+    // No pair the phone would merge is left in the pack: what ships is what is stored.
+    assertEquals(emptySet<String>(), CameraTwins.coveredOsmIds(rows()))
+    // The A-42 pair on opposite carriageways ships as two cameras.
+    assertTrue(rows().any { it.id == "osm-n992003876" } && rows().any { it.id == "dgt-guid_cabinacinemometro_120661" })
   }
 }

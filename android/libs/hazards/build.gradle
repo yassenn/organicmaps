@@ -24,6 +24,8 @@ dependencies {
   implementation project(':libs:voice')
 
   testImplementation libs.junit
+  // Real SQLite under the JVM tests (HazardStore, its migrations and the alert path).
+  testImplementation libs.robolectric
 }
 
 // Rust route geometry (rust/, see HazardRouteNative.kt): cargo-ndk builds libscarhazards.so for

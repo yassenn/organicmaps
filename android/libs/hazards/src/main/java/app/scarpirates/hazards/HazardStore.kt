@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /** Read side of the on-device hazard store. A JVM fake can implement this for tests. */
 interface HazardStoreReader {
-  /** Active hazards inside the given bbox (degrees), nearest first to the bbox center. */
+  /** Active hazards in or across the given bbox (degrees), nearest first to the bbox center. */
   fun activeHazardsInBox(
     nowUtc: String,
     minLat: Double,
@@ -31,13 +31,28 @@ private const val HAZARD_COLUMNS =
 
 internal const val SQL_UPSERT =
   """
-  INSERT INTO hazards (id, type, lat, lon, heading, created_at, expires_at, confirms, dismisses, osm_id, road, payload)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  INSERT INTO hazards (id, type, lat, lon, heading, created_at, expires_at, confirms, dismisses, osm_id, road, payload,
+    min_lat, max_lat, min_lon, max_lon)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   ON CONFLICT(id) DO UPDATE SET
     type = excluded.type, lat = excluded.lat, lon = excluded.lon, heading = excluded.heading,
     created_at = excluded.created_at, expires_at = excluded.expires_at, confirms = excluded.confirms,
-    dismisses = excluded.dismisses, osm_id = excluded.osm_id, road = excluded.road, payload = excluded.payload
+    dismisses = excluded.dismisses, osm_id = excluded.osm_id, road = excluded.road, payload = excluded.payload,
+    min_lat = excluded.min_lat, max_lat = excluded.max_lat, min_lon = excluded.min_lon, max_lon = excluded.max_lon
   """
+
+/**
+ * Rows whose point lies in the box, or whose line's bounding box overlaps it (8 arguments, see
+ * [boxArgs]). Two indexed searches: (lat, lon) for the points, and a partial index that holds only
+ * the rows with a line.
+ */
+private const val IN_BOX =
+  "(lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?) OR (min_lat <= ? AND max_lat >= ? AND min_lon <= ? AND max_lon >= ?)"
+
+private fun boxArgs(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double): Array<String> = arrayOf(
+  minLat.toString(), maxLat.toString(), minLon.toString(), maxLon.toString(),
+  maxLat.toString(), minLat.toString(), maxLon.toString(), minLon.toString(),
+)
 
 private const val SQL_QUEUE =
   "INSERT INTO reports (client_id, uploaded, payload) VALUES (?, 0, ?) " +
@@ -59,7 +74,10 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
   // enum names ("FIXED_CAMERA") instead of wire names ("fixed_camera").
   private val gson = HazardGson.create()
 
-  /** The bbox center is only used for ordering, so any in-box value works. */
+  /**
+   * Rows with a line (watched zones, sections, long incidents) match wherever the line's bounding
+   * box overlaps the search box. The bbox center is only used for ordering, so any in-box value works.
+   */
   override fun activeHazardsInBox(
     nowUtc: String,
     minLat: Double,
@@ -75,14 +93,11 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
       SELECT $HAZARD_COLUMNS
       FROM hazards
       WHERE (expires_at IS NULL OR expires_at > ?)
-        AND lat BETWEEN ? AND ?
-        AND lon BETWEEN ? AND ?
+        AND ($IN_BOX)
       ORDER BY ((lat - ?) * (lat - ?) + (lon - ?) * (lon - ?)) ASC
       """.trimIndent(),
       arrayOf(
-        nowUtc,
-        minLat.toString(), maxLat.toString(),
-        minLon.toString(), maxLon.toString(),
+        nowUtc, *boxArgs(minLat, minLon, maxLat, maxLon),
         centerLat.toString(), centerLat.toString(),
         centerLon.toString(), centerLon.toString(),
       ),
@@ -111,15 +126,12 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
       FROM hazards
       WHERE type = ?
         AND (expires_at IS NULL OR expires_at > ?)
-        AND lat BETWEEN ? AND ?
-        AND lon BETWEEN ? AND ?
+        AND ($IN_BOX)
       ORDER BY ((lat - ?) * (lat - ?) + (lon - ?) * (lon - ?)) ASC
       """.trimIndent(),
       arrayOf(
         type.wireName,
-        nowUtc,
-        minLat.toString(), maxLat.toString(),
-        minLon.toString(), maxLon.toString(),
+        nowUtc, *boxArgs(minLat, minLon, maxLat, maxLon),
         centerLat.toString(), centerLat.toString(),
         centerLon.toString(), centerLon.toString(),
       ),
@@ -179,6 +191,8 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
         if (h.osmId != null) stmt.bindString(10, h.osmId) else stmt.bindNull(10)
         if (h.road != null) stmt.bindString(11, h.road) else stmt.bindNull(11)
         stmt.bindString(12, gson.toJson(h))
+        val bounds = LineBounds.of(h)
+        for (k in 0 until 4) if (bounds != null) stmt.bindDouble(13 + k, bounds[k]) else stmt.bindNull(13 + k)
         stmt.execute()
       }
       db.setTransactionSuccessful()
@@ -372,11 +386,16 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
           dismisses INTEGER NOT NULL DEFAULT 0,
           osm_id TEXT,
           road TEXT,
-          payload TEXT NOT NULL
+          payload TEXT NOT NULL,
+          min_lat REAL,
+          max_lat REAL,
+          min_lon REAL,
+          max_lon REAL
         )
         """.trimIndent(),
       )
       db.execSQL("CREATE INDEX idx_hazards_geo ON hazards (lat, lon)")
+      createLineIndex(db)
       db.execSQL(
         """
         CREATE TABLE reports (
@@ -394,6 +413,36 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
       if (oldVersion < 2) createRegionTables(db)
       if (oldVersion < 3) clearOsmLines(db)
       if (oldVersion < 4) dropOsmTwins(db)
+      if (oldVersion < 5) addLineBounds(db)
+    }
+
+    /** Only the rows with a line are in it, so a search reads a few hundred short entries at most. */
+    private fun createLineIndex(db: SQLiteDatabase) {
+      db.execSQL(
+        "CREATE INDEX IF NOT EXISTS idx_hazards_line ON hazards (min_lat, max_lat, min_lon, max_lon) WHERE min_lat IS NOT NULL",
+      )
+    }
+
+    /**
+     * v5: the bounding box of each row's line ([LineBounds]). Before it a watched zone was found
+     * only near its midpoint, so most zones never warned at their entry. Adds columns and fills
+     * them: no row and no report is touched otherwise.
+     */
+    private fun addLineBounds(db: SQLiteDatabase) {
+      for (column in listOf("min_lat", "max_lat", "min_lon", "max_lon")) db.execSQL("ALTER TABLE hazards ADD COLUMN $column REAL")
+      val gson = HazardGson.create()
+      val boxes = ArrayList<Pair<String, DoubleArray>>()
+      db.rawQuery("SELECT id, payload FROM hazards WHERE payload LIKE '%\"line\"%'", null).use { c ->
+        while (c.moveToNext()) {
+          // A row that cannot be read keeps its point search, as before.
+          val box = runCatching { LineBounds.of(gson.fromJson(c.getString(1), Hazard::class.java)) }.getOrNull()
+          if (box != null) boxes.add(c.getString(0) to box)
+        }
+      }
+      for ((id, b) in boxes) {
+        db.execSQL("UPDATE hazards SET min_lat = ?, max_lat = ?, min_lon = ?, max_lon = ? WHERE id = ?", arrayOf<Any>(b[0], b[1], b[2], b[3], id))
+      }
+      createLineIndex(db)
     }
 
     /**
@@ -444,7 +493,7 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
     }
 
     companion object {
-      private const val DB_VERSION = 4
+      private const val DB_VERSION = 5
     }
   }
 }

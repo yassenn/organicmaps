@@ -40,10 +40,10 @@ class HazardReporter(
 
     /**
      * True when the approach alert may ask "still there / not there" about [hazard]: never for
-     * the driver's own on-device report.
+     * the driver's own on-device report, nor for a watched zone (nothing stands there to be seen).
      */
     @JvmStatic
-    fun asksToConfirm(hazard: Hazard): Boolean = !hazard.id.startsWith(LOCAL_ID_PREFIX)
+    fun asksToConfirm(hazard: Hazard): Boolean = !hazard.id.startsWith(LOCAL_ID_PREFIX) && !WatchedZone.isZone(hazard)
 
     /** Report lifetimes, hours — same as hazard-service EXPIRY_HOURS. */
     private val LIFETIME_HOURS = mapOf(

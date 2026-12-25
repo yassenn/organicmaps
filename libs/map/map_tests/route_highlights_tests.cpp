@@ -2,8 +2,20 @@
 
 #include "map/route_highlights.hpp"
 
+#include "drape_frontend/color_constants.hpp"
+
+#include "indexer/classificator_loader.hpp"
+#include "indexer/map_style_reader.hpp"
+
 #include "geometry/mercator.hpp"
 
+#include "drape/color.hpp"
+
+#include "base/scope_guard.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+#include <functional>
 #include <vector>
 
 namespace route_highlights_tests
@@ -144,4 +156,118 @@ UNIT_TEST(RouteHighlights_RedWinsOverRoadworksAndRoadworksOverYellow)
   }
 }
 
+// Runs |fn| in a light and a dark style, with the colours the renderer uses.
+void ForLightAndDark(std::function<void(MapStyle)> const & fn)
+{
+  auto const old = GetStyleReader().GetCurrentStyle();
+  SCOPE_GUARD(restore, [old]
+  {
+    GetStyleReader().SetCurrentStyle(old);
+    classificator::Load();
+  });
+  for (auto const style : {MapStyleVehicleLight, MapStyleVehicleDark})
+  {
+    GetStyleReader().SetCurrentStyle(style);
+    classificator::Load();
+    df::LoadTransitColors();
+    fn(style);
+  }
+}
+
+// The exact colours the route line gets, by day and by night: raw "transit_line_#RRGGBB" names go
+// through dp::HSL::AdjustLightness, which must leave both alone.
+UNIT_TEST(RouteHighlights_RoadworksAreOrange)
+{
+  TEST_EQUAL(route_highlights::GetColor(RouteHighlight::Kind::Roadworks), "transit_line_#FF7A00", ());
+  ForLightAndDark([](MapStyle style)
+  {
+    auto const color = df::GetColorConstant(route_highlights::GetColor(RouteHighlight::Kind::Roadworks));
+    TEST_EQUAL(color, dp::Color(0xFF, 0x7A, 0x00), (style));
+  });
+}
+
+UNIT_TEST(RouteHighlights_PossibleRadarIsPurple)
+{
+  TEST_EQUAL(route_highlights::GetColor(RouteHighlight::Kind::PossibleRadar), "transit_line_#AB47FF", ());
+  ForLightAndDark([](MapStyle style)
+  {
+    auto const color = df::GetColorConstant(route_highlights::GetColor(RouteHighlight::Kind::PossibleRadar));
+    TEST_EQUAL(color, dp::Color(0xAB, 0x47, 0xFF), (style));
+    // Not the fallback an unknown "transit_" name turns into.
+    TEST(!(color == dp::Color::Purple()), (style));
+  });
+}
+
+// Red, orange, yellow and purple are four different colours on screen, by day and by night.
+UNIT_TEST(RouteHighlights_ColorsDiffer)
+{
+  using Kind = RouteHighlight::Kind;
+  ForLightAndDark([](MapStyle style)
+  {
+    Kind const kinds[] = {Kind::SectionCamera, Kind::ModerateJam, Kind::Roadworks, Kind::PossibleRadar};
+    for (auto const a : kinds)
+    {
+      for (auto const b : kinds)
+      {
+        if (a == b)
+          continue;
+        auto const ca = df::GetColorConstant(route_highlights::GetColor(a));
+        auto const cb = df::GetColorConstant(route_highlights::GetColor(b));
+        // Far apart, not just unequal: at least 60 of 255 on one channel.
+        int const dr = abs(int(ca.GetRed()) - int(cb.GetRed()));
+        int const dg = abs(int(ca.GetGreen()) - int(cb.GetGreen()));
+        int const db = abs(int(ca.GetBlue()) - int(cb.GetBlue()));
+        TEST_GREATER_OR_EQUAL(std::max({dr, dg, db}), 60, (style, static_cast<int>(a), static_cast<int>(b), ca, cb));
+      }
+    }
+  });
+}
+
+// An official radar zone paints its stretch purple whichever way its line runs.
+UNIT_TEST(RouteHighlights_PossibleRadarStretchInEitherDirection)
+{
+  auto const purple = route_highlights::GetColor(RouteHighlight::Kind::PossibleRadar);
+  for (auto const & zone : {RouteHighlight{{41.002, 2.0}, {41.007, 2.0}, RouteHighlight::Kind::PossibleRadar},
+                            RouteHighlight{{41.007, 2.0}, {41.002, 2.0}, RouteHighlight::Kind::PossibleRadar}})
+  {
+    auto const colors = ComputeSegmentColors(Road(), {zone});
+    TEST_EQUAL(colors.size(), 10, ());
+    for (size_t i = 0; i < colors.size(); ++i)
+      TEST_EQUAL(colors[i].empty() ? "" : colors[i], (i >= 2 && i < 7) ? purple : "", (i));
+  }
+}
+
+// A zone on another road, or one the app did not cut to the route, paints nothing it should not.
+UNIT_TEST(RouteHighlights_PossibleRadarOffTheRouteIgnored)
+{
+  RouteHighlight const farAway{{41.002, 2.01}, {41.007, 2.01}, RouteHighlight::Kind::PossibleRadar};
+  TEST(ComputeSegmentColors(Road(), {farAway}).empty(), ());
+}
+
+// Purple lies below everything else: a camera section, roadworks or a jam inside a zone stay visible.
+UNIT_TEST(RouteHighlights_EveryOtherColourWinsOverPurple)
+{
+  using Kind = RouteHighlight::Kind;
+  RouteHighlight const zone{{41.0, 2.0}, {41.010, 2.0}, Kind::PossibleRadar};
+  RouteHighlight const tramo{{41.001, 2.0}, {41.002, 2.0}, Kind::SectionCamera};
+  RouteHighlight const works{{41.003, 2.0}, {41.004, 2.0}, Kind::Roadworks};
+  RouteHighlight const moderate{{41.005, 2.0}, {41.006, 2.0}, Kind::ModerateJam};
+  RouteHighlight const heavy{{41.007, 2.0}, {41.008, 2.0}, Kind::HeavyJam};
+  auto const purple = route_highlights::GetColor(Kind::PossibleRadar);
+  for (auto const & order : {std::vector{zone, tramo, works, moderate, heavy}, std::vector{heavy, moderate, works, tramo, zone}})
+  {
+    auto const colors = ComputeSegmentColors(Road(), order);
+    TEST_EQUAL(colors.size(), 10, ());
+    TEST_EQUAL(colors[0], purple, ());
+    TEST_EQUAL(colors[1], route_highlights::GetColor(Kind::SectionCamera), ());
+    TEST_EQUAL(colors[2], purple, ());
+    TEST_EQUAL(colors[3], route_highlights::GetColor(Kind::Roadworks), ());
+    TEST_EQUAL(colors[4], purple, ());
+    TEST_EQUAL(colors[5], route_highlights::GetColor(Kind::ModerateJam), ());
+    TEST_EQUAL(colors[6], purple, ());
+    TEST_EQUAL(colors[7], route_highlights::GetColor(Kind::HeavyJam), ());
+    TEST_EQUAL(colors[8], purple, ());
+    TEST_EQUAL(colors[9], purple, ());
+  }
+}
 }  // namespace route_highlights_tests

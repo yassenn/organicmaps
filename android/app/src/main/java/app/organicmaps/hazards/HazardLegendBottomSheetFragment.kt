@@ -101,6 +101,7 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             HazardType.OBSTACLE -> R.string.pref_hazards_obstacle
             HazardType.DANGER_ZONE -> R.string.pref_hazards_danger_zone
             HazardType.SURVEILLANCE_CAMERA -> R.string.pref_hazards_surveillance_camera
+            HazardType.POSSIBLE_RADAR -> R.string.hazard_possible_radar
         }
 
         @StringRes
@@ -118,6 +119,7 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             HazardType.OBSTACLE -> R.string.hazard_legend_meaning_obstacle
             HazardType.DANGER_ZONE -> R.string.hazard_legend_meaning_danger_zone
             HazardType.SURVEILLANCE_CAMERA -> R.string.hazard_legend_meaning_surveillance_camera
+            HazardType.POSSIBLE_RADAR -> R.string.hazard_legend_meaning_possible_radar
         }
 
         @StringRes
@@ -135,6 +137,7 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             HazardType.OBSTACLE -> R.string.hazard_legend_says_obstacle
             HazardType.DANGER_ZONE -> R.string.hazard_legend_says_danger_zone
             HazardType.SURVEILLANCE_CAMERA -> R.string.hazard_legend_says_surveillance_camera
+            HazardType.POSSIBLE_RADAR -> R.string.hazard_legend_says_possible_radar
         }
     }
 }

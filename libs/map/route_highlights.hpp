@@ -17,6 +17,8 @@ struct RouteHighlight
     HeavyJam,       // red
     ModerateJam,    // yellow
     Roadworks,      // orange; either direction, a point paints kPointRoadworksLengthM around it
+    PossibleRadar,  // purple; official radar zone, either direction, below every other highlight
+    Count
   };
 
   // Direction of travel. |m_from| == |m_to| marks a point (e.g. a reported jam): the stretch is
@@ -30,6 +32,10 @@ struct RouteHighlight
 
 namespace route_highlights
 {
+// Purple of the official radar zones, on the route line and on their icon: #AB47FF by day and by night
+// (a raw colour needs no style change, and its lightness, 0.64, is not adjusted per theme).
+char constexpr kPossibleRadarColor[] = "transit_line_#AB47FF";
+
 // Max distance from the route for a highlight end to snap onto it. Tighter than a dual
 // carriageway's width would be unsafe, so direction (from before to) also has to match.
 double constexpr kMatchRadiusM = 50.0;
@@ -38,7 +44,7 @@ double constexpr kPointRoadworksLengthM = 300.0;
 
 /// Colour constant per polyline segment (|polyline|.size() - 1 entries, "" = not highlighted).
 /// Returns an empty vector when nothing lands on the route. On overlaps red wins over orange (roadworks),
-/// and orange over yellow.
+/// orange over yellow, and yellow over purple (radar zones are kilometres long, the others short).
 std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & polyline,
                                               std::vector<RouteHighlight> const & highlights);
 

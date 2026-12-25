@@ -33,6 +33,8 @@ public:
     // number-plate readers (watched road, not speed enforcement).
     DangerZone,
     Surveillance,
+    // Stretch of road where an official text allows radar checks: never a device position.
+    PossibleRadar,
     Count
   };
 

@@ -75,7 +75,8 @@ public class FreeDriveScreen extends BaseMapScreen implements DefaultLifecycleOb
       final MessageInfo.Builder message = new MessageInfo.Builder(
           getCarContext().getString(R.string.hazards_row_title_prefix) + " "
               + HazardTypeKt.wireName(alert.getHazard().getType()).replace('_', ' ')
-              + ", " + (int) alert.getDistanceM() + " m");
+              + ", " + (alert.getZoneKm() != null ? "next " + alert.getZoneKm() + " km"
+                                                  : (int) alert.getDistanceM() + " m"));
       builder.setNavigationInfo(message.build());
     }
 

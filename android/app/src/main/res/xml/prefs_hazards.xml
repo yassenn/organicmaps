@@ -70,6 +70,11 @@
         android:key="hazards_surveillance_camera"
         android:title="@string/pref_hazards_surveillance_camera"
         android:defaultValue="true" />
+    <!-- One switch for the icon, the purple stretch on the route and the warning. -->
+    <SwitchPreferenceCompat
+        android:key="hazards_possible_radar"
+        android:title="@string/pref_hazards_possible_radar"
+        android:defaultValue="true" />
     <!-- Alerts for CCTV/ALPR are opt-in (HazardSettings.isSurveillanceAlertEnabled). -->
     <SwitchPreferenceCompat
         android:key="hazards_surveillance_alerts"

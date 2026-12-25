@@ -2874,6 +2874,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
       case OBSTACLE -> R.string.pref_hazards_obstacle;
       case DANGER_ZONE -> R.string.pref_hazards_danger_zone;
       case SURVEILLANCE_CAMERA -> R.string.pref_hazards_surveillance_camera;
+      case POSSIBLE_RADAR -> R.string.hazard_possible_radar;
     };
   }
 
@@ -2904,6 +2905,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
       case OBSTACLE -> R.color.scar_report_hazard;
       case DANGER_ZONE -> R.color.scar_report_hazard;
       case SURVEILLANCE_CAMERA -> R.color.scar_report_police;
+      case POSSIBLE_RADAR -> R.color.scar_marker_possible_radar;
     };
   }
 
@@ -2924,6 +2926,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
       case OBSTACLE -> R.color.scar_report_chip_hazard;
       case DANGER_ZONE -> R.color.scar_report_chip_hazard;
       case SURVEILLANCE_CAMERA -> R.color.scar_report_chip_police;
+      case POSSIBLE_RADAR -> R.color.scar_report_chip_possible_radar;
     };
   }
 

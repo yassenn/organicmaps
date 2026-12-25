@@ -1,9 +1,13 @@
 package app.scarpirates.hazards
 
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 
 /**
+ * Stretches of road with radar checks somewhere on them: DGT INVIVE zones and official radar zones
+ * ([HazardType.POSSIBLE_RADAR], whose `line` follows the road itself).
+ *
  * DGT INVIVE watched zones ("tramos INVIVE": stretches watched for speed by mobile radar,
  * helicopter or drone). Stored as [HazardType.MOBILE_CAMERA] rows whose `line` runs from one end
  * of the zone to the other; the row's lat/lon is the zone's midpoint, which on a bendy road can sit
@@ -18,12 +22,14 @@ object WatchedZone {
   const val END_CORRIDOR_METERS = 150.0
 
   @JvmStatic
-  fun isZone(h: Hazard): Boolean = h.type == HazardType.MOBILE_CAMERA && ends(h) != null
+  fun isZone(h: Hazard): Boolean = ends(h) != null
+
+  private fun canBeZone(type: HazardType) = type == HazardType.MOBILE_CAMERA || type == HazardType.POSSIBLE_RADAR
 
   /** First and last point of the zone line as [lat, lon], or null when the row has no usable line. */
   @JvmStatic
   fun ends(h: Hazard): Pair<List<Double>, List<Double>>? {
-    if (h.type != HazardType.MOBILE_CAMERA) return null
+    if (!canBeZone(h.type)) return null
     val line = h.line ?: return null
     if (line.size < 2) return null
     val a = line.first()
@@ -41,6 +47,39 @@ object WatchedZone {
     return sum
   }
 
+  /** Where a position lies against a line: how far off it, how far along it and which way it runs there. */
+  class Projection(@JvmField val distanceM: Double, @JvmField val alongM: Double, @JvmField val bearingDeg: Double)
+
+  /** Nearest point of [line] to a position. */
+  internal fun project(line: List<List<Double>>, lat: Double, lon: Double): Projection {
+    var best = Projection(Double.MAX_VALUE, 0.0, 0.0)
+    var before = 0.0
+    for (i in 1 until line.size) {
+      val a = line[i - 1]
+      val b = line[i]
+      val p = project(a[0], a[1], b[0], b[1], lat, lon)
+      if (p.distanceM < best.distanceM) best = Projection(p.distanceM, before + p.alongM, p.bearingDeg)
+      before += meters(a[0], a[1], b[0], b[1])
+    }
+    return best
+  }
+
+  internal fun project(aLat: Double, aLon: Double, bLat: Double, bLon: Double, lat: Double, lon: Double): Projection {
+    val perLon = 111_320.0 * cos(Math.toRadians(lat))
+    val ax = (aLon - lon) * perLon
+    val ay = (aLat - lat) * 111_132.0
+    val dx = (bLon - aLon) * perLon
+    val dy = (bLat - aLat) * 111_132.0
+    val len2 = dx * dx + dy * dy
+    val t = if (len2 <= 1e-9) 0.0 else ((-ax * dx - ay * dy) / len2).coerceIn(0.0, 1.0)
+    return Projection(hypot(ax + t * dx, ay + t * dy), t * hypot(dx, dy), (Math.toDegrees(atan2(dx, dy)) + 360.0) % 360.0)
+  }
+
+  /** Metres from a position to the row: to the nearest point of its line, or to its point. */
+  @JvmStatic
+  fun distanceM(h: Hazard, lat: Double, lon: Double): Double =
+    if (ends(h) != null) project(h.line!!, lat, lon).distanceM else meters(lat, lon, h.lat, h.lon)
+
   private val REF = Regex("""\b([A-Z]{1,3})-?(\d{1,4})([a-z]?)\b""")
 
   /** Road references in a text ("AP-7", "N-340a", "Autopista AP7"), normalised to "AP-7". */
@@ -49,6 +88,17 @@ object WatchedZone {
     if (text.isNullOrBlank()) emptySet()
     else REF.findAll(text).map { "${it.groupValues[1]}-${it.groupValues[2]}${it.groupValues[3]}" }.toSet()
 
+  private val MOROCCAN_REF = Regex("""\b(R?[NRP]|A)[ -]?0*(\d{1,4})\b""")
+
+  /**
+   * Moroccan road references in a text. The same road is written N1 or RN1, R322 or RR322, P3503 or
+   * RP3503 (national, regional and provincial roads): all become the short form.
+   */
+  @JvmStatic
+  fun moroccanRefsIn(text: String?): Set<String> =
+    if (text.isNullOrBlank()) emptySet()
+    else MOROCCAN_REF.findAll(text).map { it.groupValues[1].takeLast(1) + it.groupValues[2] }.toSet()
+
   /**
    * True when the driver is known to be on another road than the zone's: the current road names a
    * reference and none of them is the zone's (route on the AP-7, zone on the N-340 beside it).
@@ -56,8 +106,9 @@ object WatchedZone {
    */
   @JvmStatic
   fun onOtherRoad(zone: Hazard, currentRoad: String?): Boolean {
-    val zoneRefs = refsIn(zone.road)
-    val here = refsIn(currentRoad)
+    val refs = if (zone.type == HazardType.POSSIBLE_RADAR) ::moroccanRefsIn else ::refsIn
+    val zoneRefs = refs(zone.road)
+    val here = refs(currentRoad)
     if (zoneRefs.isEmpty() || here.isEmpty()) return false
     return zoneRefs.none { it in here }
   }

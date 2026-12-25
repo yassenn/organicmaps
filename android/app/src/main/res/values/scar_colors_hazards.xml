@@ -10,6 +10,8 @@
   <color name="scar_severity_neutral">#FF546E7A</color>
   <color name="scar_marker_camera">#FF2E7D32</color>
   <color name="scar_marker_red_light">#FFAD1457</color>
+  <!-- Official radar zones; same purple as route_highlights::kPossibleRadarColor (native). -->
+  <color name="scar_marker_possible_radar">#FFAB47FF</color>
   <color name="scar_hazard_glyph">#FFFFFFFF</color>
   <color name="scar_donation_action">#FF0B5D2E</color>
   <color name="scar_status_text">#FF77671E</color>
@@ -21,5 +23,6 @@
   <color name="scar_report_chip_hazard">#38FFC400</color>
   <color name="scar_report_chip_jam">#38FF5252</color>
   <color name="scar_report_chip_police">#381AB3FF</color>
+  <color name="scar_report_chip_possible_radar">#38AB47FF</color>
   <color name="scar_report_chip_closure">#38FEB87F</color>
 </resources>

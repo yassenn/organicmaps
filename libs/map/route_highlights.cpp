@@ -4,6 +4,8 @@
 #include "geometry/parametrized_segment.hpp"
 #include "geometry/rect2d.hpp"
 
+#include "base/assert.hpp"
+
 #include <algorithm>
 #include <limits>
 #include <optional>
@@ -16,15 +18,21 @@ namespace
 // yellow #E0B93B (their style opacity is ignored, the route renderer draws them opaque).
 std::string const kRed = "RouteTrafficG1";
 std::string const kYellow = "RouteTrafficG3";
-// Roadworks: the transit palette's orange (#FF5722 day, #802C12 night), also no style change.
-std::string const kOrange = "transit_orange";
+// Roadworks: orange #FF7A00 by day and by night. A raw colour behind the transit line prefix needs no
+// style change either; df::GetColorConstant() changes its lightness only outside 0.2-0.8 (this one is
+// 0.5). The palette's own orange (transit_line_orange) is a dark brown at night. Mind the full prefix:
+// an unknown "transit_" name silently turns into purple.
+std::string const kOrange = "transit_line_#FF7A00";
+std::string const kPurple = kPossibleRadarColor;
 
 // Higher wins where highlights overlap.
 int Priority(std::string const & color)
 {
   if (color == kRed)
-    return 3;
+    return 4;
   if (color == kOrange)
+    return 3;
+  if (color == kYellow)
     return 2;
   return color.empty() ? 0 : 1;
 }
@@ -88,8 +96,10 @@ std::string const & GetColor(RouteHighlight::Kind kind)
   case RouteHighlight::Kind::HeavyJam: return kRed;
   case RouteHighlight::Kind::ModerateJam: return kYellow;
   case RouteHighlight::Kind::Roadworks: return kOrange;
+  case RouteHighlight::Kind::PossibleRadar: return kPurple;
+  case RouteHighlight::Kind::Count: UNREACHABLE();
   }
-  return kYellow;
+  UNREACHABLE();
 }
 
 std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & polyline,
@@ -138,9 +148,10 @@ std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & po
         startM = std::max(0.0, endM - kPointHighlightLengthM);
       }
     }
-    else if (auto const fromM = Project(polyline, cumulativeM, from); isRoadworks && fromM && toM)
+    else if (auto const fromM = Project(polyline, cumulativeM, from);
+             (isRoadworks || h.m_kind == RouteHighlight::Kind::PossibleRadar) && fromM && toM)
     {
-      // Works close the road whichever way the source lists their ends.
+      // Works close the road, and radar zones watch it, whichever way the source lists their ends.
       startM = std::min(*fromM, *toM);
       endM = std::max(*fromM, *toM);
     }

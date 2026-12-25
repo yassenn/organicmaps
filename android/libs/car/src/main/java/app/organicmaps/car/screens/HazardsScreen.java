@@ -25,6 +25,7 @@ import app.scarpirates.hazards.Hazard;
 import app.scarpirates.hazards.HazardStore;
 import app.scarpirates.hazards.HazardTimes;
 import app.scarpirates.hazards.HazardType;
+import app.scarpirates.hazards.WatchedZone;
 
 /**
  * Hazards list on the car screen (SCA-2 §7): nearest active hazards from the
@@ -72,9 +73,11 @@ public class HazardsScreen extends BaseMapScreen
     {
       final double lat = location != null ? location.getLatitude() : 40.4168;
       final double lon = location != null ? location.getLongitude() : -3.7038;
-      final java.util.List<Hazard> hazards =
+      final java.util.List<Hazard> hazards = new java.util.ArrayList<>(
           store.activeHazardsInBox(HazardTimes.nowUtc(System.currentTimeMillis()),
-                                   lat - 0.05, lon - 0.05, lat + 0.05, lon + 0.05);
+                                   lat - 0.05, lon - 0.05, lat + 0.05, lon + 0.05));
+      // A watched zone counts from its nearest point, not from its midpoint many kilometres away.
+      hazards.sort(java.util.Comparator.comparingDouble(h -> WatchedZone.distanceM(h, lat, lon)));
 
       final int limit = Math.min(hazards.size(), MAX_ROWS);
       for (int i = 0; i < limit; i++)
@@ -98,7 +101,7 @@ public class HazardsScreen extends BaseMapScreen
   @NonNull
   private Row createRow(@NonNull Hazard hazard, double lat, double lon)
   {
-    final double distanceM = distanceMeters(lat, lon, hazard.getLat(), hazard.getLon());
+    final double distanceM = WatchedZone.distanceM(hazard, lat, lon);
     final Row.Builder builder = new Row.Builder();
     builder.setTitle(typeName(hazard.getType()));
     final SpannableString distanceText = new SpannableString(" ");
@@ -128,17 +131,9 @@ public class HazardsScreen extends BaseMapScreen
       case OBSTACLE: return "Obstacle";
       case DANGER_ZONE: return "Danger zone";
       case SURVEILLANCE_CAMERA: return "Surveillance camera";
+      case POSSIBLE_RADAR: return "Possible radar";
       case HAZARD:
       default: return "Hazard";
     }
-  }
-
-  private static double distanceMeters(double lat1, double lon1, double lat2, double lon2)
-  {
-    final double lat1r = Math.toRadians(lat1), lat2r = Math.toRadians(lat2);
-    final double dLat = Math.toRadians(lat2 - lat1), dLon = Math.toRadians(lon2 - lon1);
-    final double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-                         + Math.cos(lat1r) * Math.cos(lat2r) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    return 2 * 6371000.0 * Math.asin(Math.sqrt(a));
   }
 }

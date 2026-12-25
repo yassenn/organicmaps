@@ -1,0 +1,472 @@
+{
+ "note": "Test data: real OpenStreetMap elements fetched from overpass-api.de on 2026-12-25. © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+ "elements": [
+  {
+   "type": "node",
+   "id": 431622387,
+   "lat": 41.6129811,
+   "lon": 0.6196341
+  },
+  {
+   "type": "node",
+   "id": 1116205336,
+   "lat": 29.0437424,
+   "lon": -13.692739
+  },
+  {
+   "type": "node",
+   "id": 2524498593,
+   "lat": 29.0113787,
+   "lon": -13.7333514
+  },
+  {
+   "type": "node",
+   "id": 3015095098,
+   "lat": 40.5379436,
+   "lon": -3.6430364,
+   "tags": {
+    "button_operated": "yes",
+    "crossing": "traffic_signals",
+    "highway": "crossing",
+    "tactile_paving": "yes",
+    "traffic_signals:sound": "no",
+    "traffic_signals:vibration": "no"
+   }
+  },
+  {
+   "type": "node",
+   "id": 7112945643,
+   "lat": 40.5378598,
+   "lon": -3.6428422
+  },
+  {
+   "type": "node",
+   "id": 8622866095,
+   "lat": 28.9592013,
+   "lon": -13.7572059,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "60"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9446235367,
+   "lat": 41.6130783,
+   "lon": 0.6196842,
+   "tags": {
+    "highway": "traffic_signals",
+    "traffic_signals": "signal",
+    "traffic_signals:direction": "backward"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9476486140,
+   "lat": 28.9910329,
+   "lon": -13.7414656,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "60"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9476497432,
+   "lat": 29.0115766,
+   "lon": -13.7333055,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "60"
+   }
+  },
+  {
+   "type": "node",
+   "id": 10111273239,
+   "lat": 41.6133243,
+   "lon": 0.619689,
+   "tags": {
+    "man_made": "surveillance",
+    "surveillance": "red_light",
+    "surveillance:type": "camera"
+   }
+  },
+  {
+   "type": "node",
+   "id": 10983100928,
+   "lat": 40.3000806,
+   "lon": -3.7534013,
+   "tags": {
+    "highway": "traffic_signals",
+    "traffic_signals": "signal",
+    "traffic_signals:direction": "forward"
+   }
+  },
+  {
+   "type": "node",
+   "id": 11010697125,
+   "lat": 40.2999427,
+   "lon": -3.753711,
+   "tags": {
+    "direction": "230",
+    "highway": "speed_camera"
+   }
+  },
+  {
+   "type": "node",
+   "id": 11653919933,
+   "lat": 28.959027,
+   "lon": -13.7573574
+  },
+  {
+   "type": "node",
+   "id": 11883103411,
+   "lat": 41.4059738,
+   "lon": 2.150065,
+   "tags": {
+    "camera:mount": "pole",
+    "camera:type": "fixed",
+    "highway": "traffic_signals",
+    "man_made": "surveillance",
+    "surveillance": "outdoor",
+    "surveillance:type": "camera"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13180224098,
+   "lat": 40.2997542,
+   "lon": -3.7541342
+  },
+  {
+   "type": "node",
+   "id": 13582715021,
+   "lat": 29.0437298,
+   "lon": -13.6926843,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "60"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13582729176,
+   "lat": 28.9911056,
+   "lon": -13.7414356
+  },
+  {
+   "type": "relation",
+   "id": 10551095,
+   "members": [
+    {
+     "type": "node",
+     "ref": 7112945643,
+     "role": "from"
+    },
+    {
+     "type": "node",
+     "ref": 3015095098,
+     "role": "device"
+    },
+    {
+     "type": "node",
+     "ref": 3015095098,
+     "role": "to"
+    }
+   ],
+   "tags": {
+    "enforcement": "traffic_signals",
+    "type": "enforcement"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 14708002,
+   "members": [
+    {
+     "type": "node",
+     "ref": 10111273239,
+     "role": "device"
+    },
+    {
+     "type": "node",
+     "ref": 9446235367,
+     "role": "from"
+    },
+    {
+     "type": "node",
+     "ref": 431622387,
+     "role": "to"
+    }
+   ],
+   "tags": {
+    "enforcement": "traffic_signals",
+    "type": "enforcement"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 16456939,
+   "members": [
+    {
+     "type": "node",
+     "ref": 13180224098,
+     "role": "from"
+    },
+    {
+     "type": "node",
+     "ref": 10983100928,
+     "role": "to"
+    },
+    {
+     "type": "node",
+     "ref": 11010697125,
+     "role": "device"
+    }
+   ],
+   "tags": {
+    "enforcement": "traffic_signals",
+    "type": "enforcement"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 20241541,
+   "members": [
+    {
+     "type": "way",
+     "ref": 279975377,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 1247993501,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 233962960,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 233963038,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 233963037,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 222348098,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 1480883295,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 233964179,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 1480881439,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 233964745,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 232352393,
+     "role": "section"
+    },
+    {
+     "type": "node",
+     "ref": 8622866095,
+     "role": "device"
+    },
+    {
+     "type": "node",
+     "ref": 11653919933,
+     "role": "from"
+    },
+    {
+     "type": "node",
+     "ref": 13582715021,
+     "role": "device"
+    },
+    {
+     "type": "node",
+     "ref": 1116205336,
+     "role": "to"
+    }
+   ],
+   "tags": {
+    "enforcement": "average_speed",
+    "maxspeed": "60",
+    "type": "enforcement"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 20241608,
+   "members": [
+    {
+     "type": "way",
+     "ref": 222348098,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 233963037,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 233963038,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 233962960,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 1247993501,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 279975377,
+     "role": "section"
+    },
+    {
+     "type": "node",
+     "ref": 9476497432,
+     "role": "device"
+    },
+    {
+     "type": "node",
+     "ref": 2524498593,
+     "role": "from"
+    },
+    {
+     "type": "node",
+     "ref": 13582715021,
+     "role": "device"
+    },
+    {
+     "type": "node",
+     "ref": 1116205336,
+     "role": "to"
+    }
+   ],
+   "tags": {
+    "enforcement": "average_speed",
+    "maxspeed": "60",
+    "type": "enforcement"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 20241617,
+   "members": [
+    {
+     "type": "node",
+     "ref": 9476497432,
+     "role": "device"
+    },
+    {
+     "type": "node",
+     "ref": 2524498593,
+     "role": "from"
+    },
+    {
+     "type": "node",
+     "ref": 9476486140,
+     "role": "device"
+    },
+    {
+     "type": "way",
+     "ref": 1480883295,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 233964179,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 1480881439,
+     "role": "section"
+    },
+    {
+     "type": "node",
+     "ref": 13582729176,
+     "role": "to"
+    }
+   ],
+   "tags": {
+    "enforcement": "average_speed",
+    "maxspeed": "60",
+    "type": "enforcement"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 20241618,
+   "members": [
+    {
+     "type": "way",
+     "ref": 1480881439,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 233964179,
+     "role": "section"
+    },
+    {
+     "type": "way",
+     "ref": 1480883295,
+     "role": "section"
+    },
+    {
+     "type": "node",
+     "ref": 9476486140,
+     "role": "device"
+    },
+    {
+     "type": "node",
+     "ref": 13582729176,
+     "role": "from"
+    },
+    {
+     "type": "node",
+     "ref": 9476497432,
+     "role": "device"
+    },
+    {
+     "type": "node",
+     "ref": 2524498593,
+     "role": "to"
+    }
+   ],
+   "tags": {
+    "enforcement": "average_speed",
+    "maxspeed": "60",
+    "type": "enforcement"
+   }
+  }
+ ]
+}

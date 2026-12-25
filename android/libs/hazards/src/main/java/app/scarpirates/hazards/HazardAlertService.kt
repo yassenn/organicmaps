@@ -15,6 +15,7 @@ import app.scarpirates.voice.SpeechSink
 import app.scarpirates.voice.VoiceProfileManager
 import app.scarpirates.voice.VoicePromptPlayer
 import app.scarpirates.voice.VoicePromptResolver
+import app.scarpirates.voice.VoicePromptSource
 import java.io.File
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
@@ -105,26 +106,14 @@ object HazardAlertService {
   }
 
   private fun checkFix(context: Context, fix: HazardFix, route: DoubleArray?, atMillis: Long) {
-    val settings = HazardSettings(context)
-    val store = HazardStore(context)
     try {
-      val nowUtc = HazardTimes.nowUtc()
-      val nearby = store.activeHazardsInBox(
-        nowUtc, fix.lat - BOX_DEG, fix.lon - BOX_DEG, fix.lat + BOX_DEG, fix.lon + BOX_DEG,
-      ).filter { settings.isAlertEnabled(it.type) }
-      // With an active route, warn ONLY about what the map shows: hazards on the route that
-      // enforce our direction of travel (same filter as the map layer, incl. the driver's
-      // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
       val answers = HazardDirectionStore(context).all()
-      val candidates = if (route != null && route.size >= 4)
-        HazardRouteFilter.filter(nearby, route, overrides = answers)
-      else nearby
-      val alert = synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates) } ?: return
+      val alert = nextAlert(context, fix, route, atMillis, answers) ?: return
       // A camera the driver marked "other side" (green) is not spoken: it only re-opens the
       // direction card so a wrong answer can be taken back. Everything else is warned,
       // including cameras whose direction is still unknown.
       val otherSide = HazardRouteFilter.isOtherSide(alert.hazard, answers)
-      val speak = !otherSide && settings.isVoiceEnabled()
+      val speak = !otherSide && HazardSettings(context).isVoiceEnabled()
       mainHandler.post {
         if (speak && TtsPlayer.getState().isReady) speakAlert(context, alert)
         listeners.forEach { listener -> listener.onHazardAlert(alert) }
@@ -132,9 +121,75 @@ object HazardAlertService {
     } catch (_: Exception) {
       // A locked/corrupt store must never crash the app while driving. The next fix retries;
       // no alert is emitted.
+    }
+  }
+
+  /** From the database to the warning for one fix (null = nothing to say). Runs off the main thread. */
+  @VisibleForTesting
+  internal fun nextAlert(
+    context: Context,
+    fix: HazardFix,
+    route: DoubleArray?,
+    atMillis: Long,
+    answers: Map<String, UserDirection> = emptyMap(),
+  ): HazardAlert? {
+    val settings = HazardSettings(context)
+    val store = HazardStore(context)
+    try {
+      val nearby = store.activeHazardsInBox(
+        HazardTimes.nowUtc(atMillis), fix.lat - BOX_DEG, fix.lon - BOX_DEG, fix.lat + BOX_DEG, fix.lon + BOX_DEG,
+      ).filter { settings.isAlertEnabled(it.type) }
+      // With an active route, warn ONLY about what the map shows: hazards on the route that
+      // enforce our direction of travel (same filter as the map layer, incl. the driver's
+      // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
+      val candidates = if (route != null && route.size >= 4)
+        onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers), route)
+      else nearby
+      val alert = synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates) } ?: return null
+      // The zone counts as announced either way: once past the camera it does not start talking.
+      return if (exactCameraAhead(store, settings, alert, fix, atMillis, answers)) null else alert
     } finally {
       store.close()
     }
+  }
+
+  /**
+   * True when [alert] is an official radar zone and a known speed camera that will warn the driver
+   * stands ahead inside it, on the same road: the camera speaks and the zone stays silent. Asked
+   * only when a zone is about to speak, because the camera can be kilometres beyond the search box.
+   */
+  private fun exactCameraAhead(
+    store: HazardStore,
+    settings: HazardSettings,
+    alert: HazardAlert,
+    fix: HazardFix,
+    atMillis: Long,
+    answers: Map<String, UserDirection>,
+  ): Boolean {
+    val zone = alert.hazard
+    if (zone.type != HazardType.POSSIBLE_RADAR || !settings.isAlertEnabled(HazardType.FIXED_CAMERA)) return false
+    val line = zone.line ?: return false
+    val box = LineBounds.of(zone) ?: return false
+    val here = if (alert.distanceM > 0) null else WatchedZone.project(line, fix.lat, fix.lon).alongM
+    return store.activeHazardsInBox(HazardTimes.nowUtc(atMillis), box[0] - NEAR_LINE_DEG, box[2] - NEAR_LINE_DEG,
+      box[1] + NEAR_LINE_DEG, box[3] + NEAR_LINE_DEG).any { camera ->
+      if (camera.type != HazardType.FIXED_CAMERA || camera.line != null) return@any false
+      if (answers[camera.id] == UserDirection.OPPOSITE || WatchedZone.onOtherRoad(zone, camera.road)) return@any false
+      val at = WatchedZone.project(line, camera.lat, camera.lon)
+      if (at.distanceM > HazardRouteFilter.CAMERA_CORRIDOR_METERS) return@any false
+      val ahead = here == null || (if (alert.zoneForward) at.alongM > here else at.alongM < here)
+      val travel = if (alert.zoneForward) at.bearingDeg else at.bearingDeg + 180.0
+      val heading = camera.heading
+      ahead && (heading == null || answers[camera.id] == UserDirection.OURS ||
+        HazardRouteFilter.headingDeltaDeg(heading.toDouble(), travel) <= HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG)
+    }
+  }
+
+  /** Watched zones take the stretch of road the route drives: its real entry, exit and length. */
+  private fun onRoute(hazards: List<Hazard>, route: DoubleArray): List<Hazard> {
+    if (hazards.none(WatchedZone::isZone)) return hazards
+    val path = RoutePath(route)
+    return hazards.map { if (WatchedZone.isZone(it)) path.fitted(it) else it }
   }
 
   /** Drops dedup state (settings change, route restart). */
@@ -159,8 +214,9 @@ object HazardAlertService {
   /** Spoken phrase for one hazard, e.g. "Police 300 meters ahead". */
   @VisibleForTesting
   internal fun speech(alert: HazardAlert): String {
-    alert.zoneLengthM?.let { len ->
-      val km = maxOf(1, Math.round(len / 1000.0).toInt())
+    alert.zoneKm?.let { km ->
+      if (alert.hazard.type == HazardType.POSSIBLE_RADAR) return "Possible radar zone, next $km ${if (km == 1) "kilometer" else "kilometers"}"
+      if (alert.distanceM <= 0.0) return "Watched zone for mobile radar, helicopter or drone, next $km kilometers"
       return "Watched zone for mobile radar, helicopter or drone, $km kilometers, " +
         "starting ${alert.distanceM.toInt()} meters ahead"
     }
@@ -178,6 +234,7 @@ object HazardAlertService {
       HazardType.OBSTACLE -> "Obstacle"
       HazardType.DANGER_ZONE -> "Danger zone"
       HazardType.SURVEILLANCE_CAMERA -> "Surveillance camera"
+      HazardType.POSSIBLE_RADAR -> "Possible radar zone"
     }
     return "$kind ${alert.distanceM.toInt()} meters ahead"
   }
@@ -191,7 +248,8 @@ object HazardAlertService {
     val resolver = promptResolver ?: synchronized(this) {
       promptResolver ?: buildResolver(context).also { promptResolver = it }
     }
-    promptPlayer.play(resolver.resolve(HazardPrompts.promptKey(alert.hazard.type)), speech(alert))
+    val key = HazardPrompts.promptKey(alert.hazard.type)
+    promptPlayer.play(if (key == null) VoicePromptSource.TtsFallback else resolver.resolve(key), speech(alert))
   }
 
   private fun buildResolver(context: Context): VoicePromptResolver {
@@ -205,5 +263,6 @@ object HazardAlertService {
 
   private const val MIN_BEARING_SPEED_MPS = 2.0f
   private const val BOX_DEG = 0.02 // ~2.2 km square around the fix: enough for the 1 km jam threshold.
+  private const val NEAR_LINE_DEG = 0.001 // ~100 m, covers the camera corridor around a zone's line.
   private const val VOICE_PROMPTS_DIR = "voice-prompts"
 }

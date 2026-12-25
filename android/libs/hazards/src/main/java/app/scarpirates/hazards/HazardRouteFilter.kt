@@ -115,17 +115,20 @@ object HazardRouteFilter {
         bearing[i] = seg?.bearingDeg ?: 0.0
       }
     }
+    val path by lazy(LazyThreadSafetyMode.NONE) { RoutePath(routeLatLon) }
     val kept = ArrayList<Hazard>(hazards.size)
     for (k in hazards.indices) {
       val h = hazards[k]
       val i = first[k]
       if (WatchedZone.isZone(h)) {
         // On the route when BOTH ends lie on it: the route runs along the zone, whatever the
-        // road does in between. A zone that only touches the route at one end is a side road.
+        // road does in between. Otherwise only when a part of the route follows the zone (it
+        // starts, ends, joins or leaves inside it); one that merely touches an end is a side road.
         val a = dist[i]
         val b = dist[i + 1]
         if (a.isNaN() || b.isNaN() ||
-          (a <= WatchedZone.END_CORRIDOR_METERS && b <= WatchedZone.END_CORRIDOR_METERS)) kept.add(h)
+          (a <= WatchedZone.END_CORRIDOR_METERS && b <= WatchedZone.END_CORRIDOR_METERS) ||
+          path.stretchOn(h) != null) kept.add(h)
         continue
       }
       // NaN: the hazard could not be measured against the route -> never hide it.
@@ -286,13 +289,25 @@ object HazardRouteFilter {
     }
 
     fun nearestWithin(lat: Double, lon: Double, radiusM: Double): Segment? {
+      val n = collect(lat, lon, lat, lon, radiusM)
+      if (n == 0) return null
+      val best = nearestOf(lat, lon, route, buf, n) ?: return null
+      return if (best.distanceM <= radiusM) best else null
+    }
+
+    /** Start offsets of the segments within [marginM] of a box (possibly a few more), in route order. */
+    fun segmentsNear(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double, marginM: Double): IntArray =
+      collect(minLat, minLon, maxLat, maxLon, marginM).let { buf.copyOf(it) }
+
+    /** Fills [buf] with the segments of every cell the box touches, in route order; returns their number. */
+    private fun collect(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double, marginM: Double): Int {
       // 1% slack over the radius in the hazard's own local metric (see nearestOf).
-      val dLat = radiusM * 1.01 / 111_132.0
-      val dLon = radiusM * 1.01 / (111_320.0 * cos(Math.toRadians(lat)))
-      val r0 = row(lat - dLat)
-      val r1 = row(lat + dLat)
-      val c0 = col(lon - dLon)
-      val c1 = col(lon + dLon)
+      val dLat = marginM * 1.01 / 111_132.0
+      val dLon = marginM * 1.01 / (111_320.0 * cos(Math.toRadians(maxOf(abs(minLat), abs(maxLat)))))
+      val r0 = row(minLat - dLat)
+      val r1 = row(maxLat + dLat)
+      val c0 = col(minLon - dLon)
+      val c1 = col(maxLon + dLon)
       if (++stamp == Int.MAX_VALUE) {
         seen.fill(0)
         stamp = 1
@@ -311,10 +326,8 @@ object HazardRouteFilter {
           }
         }
       }
-      if (n == 0) return null
       java.util.Arrays.sort(buf, 0, n)
-      val best = nearestOf(lat, lon, route, buf, n) ?: return null
-      return if (best.distanceM <= radiusM) best else null
+      return n
     }
 
     private companion object {
@@ -326,16 +339,17 @@ object HazardRouteFilter {
   /** True when the driver marked this camera as watching the other side (draw it green). */
   @JvmStatic
   fun isOtherSide(h: Hazard, overrides: Map<String, UserDirection>): Boolean =
-    isCamera(h.type) && overrides[h.id] == UserDirection.OPPOSITE
+    isCamera(h.type) && !WatchedZone.isZone(h) && overrides[h.id] == UserDirection.OPPOSITE
 
   /**
    * True when the app cannot tell which side this camera enforces and should ask the driver on
    * approach: a camera with no heading whose answer is missing, "not sure", or "other side"
-   * (asked again so a wrong "other side" can be taken back). "My side" is never asked again.
+   * (asked again so a wrong "other side" can be taken back). "My side" is never asked again. A
+   * watched zone has no side: it is checked both ways.
    */
   @JvmStatic
   fun needsDirectionAnswer(h: Hazard, overrides: Map<String, UserDirection>): Boolean =
-    isCamera(h.type) && h.heading == null && overrides[h.id] != UserDirection.OURS
+    isCamera(h.type) && !WatchedZone.isZone(h) && h.heading == null && overrides[h.id] != UserDirection.OURS
 
   /** Smallest angle (0..180) between two compass bearings, in degrees. */
   fun headingDeltaDeg(a: Double, b: Double): Double {
