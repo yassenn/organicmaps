@@ -34,8 +34,6 @@ import androidx.lifecycle.ViewModelProvider;
 import app.organicmaps.MwmActivity;
 import app.organicmaps.R;
 import app.organicmaps.hazards.HazardLegendBottomSheetFragment;
-import app.organicmaps.nearby.NearbyFuelActivity;
-import app.organicmaps.nearby.SosProvidersActivity;
 import app.organicmaps.routing.RoutingPlanViewModel;
 import app.organicmaps.settings.SettingsActivity;
 import app.organicmaps.sdk.Framework;
@@ -52,6 +50,7 @@ import app.organicmaps.util.ThemeUtils;
 import app.organicmaps.util.UiUtils;
 import app.organicmaps.util.Utils;
 import app.organicmaps.util.WindowInsetUtils;
+import app.scarpirates.fuel.FuelActivity;
 import app.scarpirates.hazards.Hazard;
 import app.scarpirates.hazards.HazardAlert;
 import app.scarpirates.hazards.HazardAlertService;
@@ -292,7 +291,10 @@ public class MapButtonsController extends Fragment
     });
   }
 
-  /** SCA-149 wave 4 — the Nearby FAB opens a chooser for the two open-data layers. */
+  private static final int[] FUEL_PAGES = {FuelActivity.PAGE_STATIONS, FuelActivity.PAGE_SOS, FuelActivity.PAGE_CAR,
+                                           FuelActivity.PAGE_SETTINGS};
+
+  /** The Nearby FAB opens a chooser: fuel stations, emergency numbers, car data, fuel settings. */
   private void setupNearbyFab()
   {
     final View fab = mFrame.findViewById(R.id.nearby_fab);
@@ -301,11 +303,11 @@ public class MapButtonsController extends Fragment
     mButtonsMap.put(MapButtons.nearby, fab);
     fab.setOnClickListener(v -> new AlertDialog.Builder(requireContext())
         .setTitle(R.string.scar_nearby)
-        .setItems(new CharSequence[] { getString(R.string.scar_nearby_fuel), getString(R.string.scar_nearby_sos) },
-            (dialog, which) -> {
-              final Class<?> target = which == 0 ? NearbyFuelActivity.class : SosProvidersActivity.class;
-              startActivity(new android.content.Intent(requireContext(), target));
-            })
+        .setItems(new CharSequence[] { getString(R.string.scar_nearby_fuel), getString(R.string.scar_nearby_sos),
+                                       getString(app.scarpirates.fuel.R.string.fuel_title_car),
+                                       getString(app.scarpirates.fuel.R.string.fuel_title_settings) },
+            // Item order matches FuelActivity.PAGE_STATIONS, PAGE_SOS, PAGE_CAR, PAGE_SETTINGS.
+            (dialog, which) -> FuelActivity.open(requireContext(), FUEL_PAGES[which]))
         .show());
   }
 

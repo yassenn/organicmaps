@@ -78,6 +78,7 @@ public class MapScreen extends BaseMapScreen
     itemsBuilder.addItem(createCategoriesItem());
     itemsBuilder.addItem(createBookmarksItem());
     itemsBuilder.addItem(createHazardsItem());
+    itemsBuilder.addItem(createFuelItem());
     itemsBuilder.addItem(createSettingsItem());
 
     builder.setHeader(createHeader());
@@ -134,6 +135,21 @@ public class MapScreen extends BaseMapScreen
     builder.setImage(iconHazards);
     builder.setTitle(getCarContext().getString(R.string.hazards_screen_title));
     builder.setOnClickListener(this::openHazards);
+    return builder.build();
+  }
+
+  /** Car data and cheapest fuel stations (:libs:fuel). A station with no route opens as a place. */
+  @NonNull
+  private Item createFuelItem()
+  {
+    final GridItem.Builder builder = new GridItem.Builder();
+    builder.setImage(new CarIcon.Builder(IconCompat.createWithResource(getCarContext(),
+        app.scarpirates.fuel.R.drawable.ic_fuel_pump)).build());
+    builder.setTitle(getCarContext().getString(app.scarpirates.fuel.R.string.fuel_car_and_fuel));
+    builder.setOnClickListener(() -> getScreenManager().push(new app.scarpirates.fuel.car.CarFuelScreen(
+        getCarContext(), place -> getScreenManager().push(
+            new PlaceScreen.Builder(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer())
+                .setMapObject(place).build()))));
     return builder.build();
   }
 

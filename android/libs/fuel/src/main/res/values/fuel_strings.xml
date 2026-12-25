@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Titles and entry points -->
+  <string name="fuel_title_car">Car data</string>
+  <string name="fuel_title_stations">Fuel stations</string>
+  <string name="fuel_title_sos">Emergency &amp; SOS</string>
+  <string name="fuel_title_settings">Fuel settings</string>
+  <string name="fuel_car_and_fuel">Car &amp; fuel</string>
+  <string name="fuel_action_stations">Stations</string>
+  <string name="fuel_action_refresh">Refresh</string>
+  <string name="fuel_action_settings">Settings</string>
+  <string name="fuel_cancel">Cancel</string>
+  <string name="fuel_save">Save</string>
+  <string name="fuel_yes">Yes</string>
+  <string name="fuel_no">No</string>
+  <string name="fuel_other">Other</string>
+  <string name="fuel_loading">Loading…</string>
+  <string name="fuel_waiting_location">Waiting for your location…</string>
+  <string name="fuel_try_again">Try again</string>
+
+  <!-- Low-fuel warning -->
+  <string name="fuel_warn_low">Fuel low</string>
+  <string name="fuel_warn_critical">Fuel very low</string>
+  <string name="fuel_say_low">Fuel low.</string>
+  <string name="fuel_say_critical">Fuel very low.</string>
+  <string name="fuel_say_low_estimated">Estimated fuel low.</string>
+  <string name="fuel_say_critical_estimated">Estimated fuel very low.</string>
+  <string name="fuel_say_percent">%1$d percent.</string>
+  <string name="fuel_say_range">About %1$d kilometres left.</string>
+  <string name="fuel_estimated_value">Estimated: %1$s</string>
+  <string name="fuel_estimated">Estimated</string>
+
+  <!-- Units -->
+  <string name="fuel_km">%1$s km</string>
+  <string name="fuel_kmh">%1$s km/h</string>
+  <string name="fuel_degrees">%1$s°</string>
+  <string name="fuel_accel">%1$s m/s²</string>
+  <string name="fuel_gyro">%1$s rad/s</string>
+  <string name="fuel_price_eur">%1$s €/L</string>
+  <string name="fuel_price_other">%1$s %2$s/L</string>
+  <string name="fuel_price_plain">%1$s /L</string>
+  <string name="fuel_age_now">just now</string>
+  <string name="fuel_age_minutes">%1$d min ago</string>
+  <string name="fuel_age_hours">%1$d h ago</string>
+  <string name="fuel_age_days">%1$d days ago</string>
+
+  <!-- Station list -->
+  <string name="fuel_best_on_route">Cheapest for %1$s on your route</string>
+  <string name="fuel_best_nearby">Cheapest for %1$s nearby</string>
+  <string name="fuel_nearest">Nearest stations</string>
+  <string name="fuel_more_stations">More stations</string>
+  <string name="fuel_closed_or_far">Closed or out of range</string>
+  <string name="fuel_station_unnamed">Fuel station</string>
+  <string name="fuel_no_price">No price data</string>
+  <string name="fuel_ahead">%1$s ahead</string>
+  <string name="fuel_away">%1$s away</string>
+  <string name="fuel_detour">detour %1$s</string>
+  <string name="fuel_saves">saves %1$s</string>
+  <string name="fuel_costs_more">%1$s more</string>
+  <string name="fuel_open">Open</string>
+  <string name="fuel_closed">Closed</string>
+  <string name="fuel_hours_unknown">Hours unknown</string>
+  <string name="fuel_other_side">Other side of the road</string>
+  <string name="fuel_out_of_range">Out of range</string>
+  <string name="fuel_price_age">price from %1$s</string>
+  <string name="fuel_price_yours">price typed in by you</string>
+  <string name="fuel_price_yours_age">price typed in by you %1$s</string>
+  <string name="fuel_price_old">old price</string>
+  <string name="fuel_prices_unavailable">Prices unavailable, showing stations by distance</string>
+  <string name="fuel_no_price_source">No official price source for this country. Stations come from the offline map; you can type in a price you see.</string>
+  <string name="fuel_refresh_failed">Could not update prices. Showing saved prices.</string>
+  <string name="fuel_prices_as_of">Prices published %1$s (%2$s)</string>
+  <string name="fuel_prices_as_of_old">Old prices: published %1$s (%2$s)</string>
+  <string name="fuel_range_unknown">Range unknown: stations are not checked for reach.</string>
+  <string name="fuel_range_unknown_short">Range unknown</string>
+  <string name="fuel_range_known">Range %1$s. Stations beyond it, less the reserve, are left out.</string>
+  <string name="fuel_range_estimated">Estimated range %1$s. Stations beyond it, less the reserve, are left out.</string>
+  <string name="fuel_no_route">No route: stations around you.</string>
+  <string name="fuel_none_found">No fuel stations found here in the offline map.</string>
+  <string name="fuel_large_file_note">The price service did not answer. All prices for Spain can be downloaded in one file of about %1$d MB.</string>
+  <string name="fuel_large_file_button">Download prices (%1$d MB)</string>
+  <string name="fuel_large_file_confirm">You are not on Wi-Fi. Download about %1$d MB of prices over mobile data?</string>
+  <string name="fuel_download">Download</string>
+  <string name="fuel_credit">Prices in Spain: %1$s</string>
+  <string name="fuel_add_stop">Add as stop</string>
+  <string name="fuel_route_there">Route there</string>
+  <string name="fuel_enter_price">Enter price</string>
+  <string name="fuel_enter_price_hint">Price per litre</string>
+  <string name="fuel_enter_price_title">Price of %1$s per litre</string>
+  <string name="fuel_price_invalid">That is not a price.</string>
+  <string name="fuel_stop_added">Stop added. Guidance continues when the route is ready.</string>
+  <string name="fuel_stop_added_planning">Stop added to the route.</string>
+  <string name="fuel_route_started">Planning a route to the station.</string>
+  <string name="fuel_stop_failed">Could not add the stop.</string>
+  <string name="fuel_hours_label">Hours: %1$s</string>
+
+  <!-- Car data -->
+  <string name="fuel_car_not_connected">Connect to Android Auto</string>
+  <string name="fuel_car_permission_needed">Permission needed</string>
+  <string name="fuel_car_not_sent">Not sent by this car</string>
+  <string name="fuel_car_waiting">Waiting for the car…</string>
+  <string name="fuel_car_value_age">%1$s (%2$s)</string>
+  <string name="fuel_car_last_known">%1$s (last known, %2$s)</string>
+  <string name="fuel_car_connect_note">Connect the phone to Android Auto to read car data. Values marked “last known” are from an earlier drive.</string>
+  <string name="fuel_car_old_host">This Android Auto version does not share car data with apps.</string>
+  <string name="fuel_car_allow">Allow car data</string>
+  <string name="fuel_car_allow_note">The app needs your permission to read fuel, speed and mileage from the car.</string>
+  <string name="fuel_car_allow_on_phone">Allow car data on the phone when parked.</string>
+  <string name="fuel_car_section_car">Car</string>
+  <string name="fuel_car_section_energy">Fuel and energy</string>
+  <string name="fuel_car_section_driving">Driving</string>
+  <string name="fuel_car_section_sensors">Sensors</string>
+  <string name="fuel_car_section_manual">Estimated fuel</string>
+  <string name="fuel_car_section_missing">Not available through Android Auto</string>
+  <string name="fuel_car_missing_note">Android Auto does not give navigation apps tyre pressure, engine temperature, engine speed, oil level, door or light state, fuel consumption, gear or warning lights. Climate and vehicle size exist only in cars with Android built in.</string>
+  <string name="fuel_car_private_note">Car data stays on this phone.</string>
+  <string name="fuel_manual_off_note">If the car sends no fuel level, the app can estimate it from tank size, consumption and distance driven.</string>
+  <string name="fuel_manual_needs_setup">Enter tank size and consumption in Fuel settings, then set the level.</string>
+  <string name="fuel_manual_filled">Filled up</string>
+  <string name="fuel_manual_set_level">Set level</string>
+  <string name="fuel_manual_level_title">Fuel level now, in percent</string>
+  <string name="fuel_manual_level_none">Level not set</string>
+  <string name="fuel_manual_car_wins">The car sends its own fuel level, so the estimate is not used.</string>
+
+  <!-- Emergency -->
+  <string name="fuel_sos_numbers">Emergency numbers</string>
+  <string name="fuel_sos_unknown_country">Country not recognised here. Numbers for Spain and Morocco are shown.</string>
+  <string name="fuel_sos_dial_note">Tapping a number opens the dialler. The app never calls by itself.</string>
+  <string name="fuel_sos_all">All emergencies</string>
+  <string name="fuel_sos_police">Police</string>
+  <string name="fuel_sos_ambulance_fire">Ambulance and fire</string>
+  <string name="fuel_sos_gendarmerie">Gendarmerie Royale</string>
+  <string name="fuel_sos_from_mobile">%1$s (from a mobile)</string>
+  <string name="fuel_sos_from_landline">%1$s (from a landline)</string>
+  <string name="fuel_sos_nearby">Nearby, from the offline map</string>
+  <string name="fuel_sos_none">No hospital, clinic, pharmacy or police station found in the offline map within %1$s.</string>
+  <string name="fuel_sos_no_phone">No phone number in the map</string>
+  <string name="fuel_sos_call">Call %1$s</string>
+  <string name="fuel_sos_place_line">%1$s · %2$s</string>
+  <string name="fuel_kind_fuel">Fuel station</string>
+  <string name="fuel_kind_hospital">Hospital</string>
+  <string name="fuel_kind_clinic">Clinic</string>
+  <string name="fuel_kind_pharmacy">Pharmacy</string>
+  <string name="fuel_kind_police">Police</string>
+  <string name="fuel_country_spain">Spain</string>
+  <string name="fuel_country_morocco">Morocco</string>
+  <string name="fuel_country_portugal">Portugal</string>
+  <string name="fuel_country_france">France</string>
+
+  <!-- Settings -->
+  <string name="fuel_pref_grade">Fuel type</string>
+  <string name="fuel_pref_cat_warning">Low-fuel warning</string>
+  <string name="fuel_pref_warn">Warn when fuel is low</string>
+  <string name="fuel_pref_warn_summary">Once when it gets low and once more when it is very low</string>
+  <string name="fuel_pref_voice">Spoken warning</string>
+  <string name="fuel_pref_voice_summary">Speed-camera warnings are always spoken first</string>
+  <string name="fuel_pref_warn_percent">Warn at this level (percent)</string>
+  <string name="fuel_pref_warn_range">Warn at this range (km)</string>
+  <string name="fuel_pref_cat_stations">Stations and prices</string>
+  <string name="fuel_pref_reserve">Reserve to keep (km)</string>
+  <string name="fuel_pref_reserve_summary">Stations are suggested only within range less this reserve</string>
+  <string name="fuel_pref_auto_refresh">Update prices automatically</string>
+  <string name="fuel_pref_auto_refresh_summary">Every few hours, for the provinces on your route. The large file only on Wi-Fi.</string>
+  <string name="fuel_pref_cat_manual">Manual fuel estimate</string>
+  <string name="fuel_pref_manual">Estimate fuel without car data</string>
+  <string name="fuel_pref_manual_summary">For cars that send no fuel level. Always shown as “Estimated”.</string>
+  <string name="fuel_pref_tank">Tank size (litres)</string>
+  <string name="fuel_pref_consumption">Consumption (litres per 100 km)</string>
+  <string name="fuel_pref_not_set">Not set</string>
+</resources>
