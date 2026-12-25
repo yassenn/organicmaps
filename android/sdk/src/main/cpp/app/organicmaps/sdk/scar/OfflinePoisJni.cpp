@@ -25,7 +25,6 @@ namespace
 // Order matches OfflinePois.KIND_* bits on the Java side.
 constexpr std::array<std::string_view, 5> kKinds = {"fuel", "hospital", "clinic", "pharmacy", "police"};
 constexpr size_t kFieldsPerPoi = 8;
-constexpr size_t kHardLimit = 2000;
 
 struct Poi
 {
@@ -58,7 +57,8 @@ JNIEXPORT jobjectArray Java_app_organicmaps_sdk_scar_OfflinePois_nativeFind(JNIE
                                                                              jdouble maxLon, jint kindsMask, jint limit)
 {
   std::vector<Poi> found;
-  if (limit <= 0 || minLat >= maxLat || minLon >= maxLon)
+  // A screen restored before the map engine is up must get an empty answer, not a crash.
+  if (!g_framework || limit <= 0 || minLat >= maxLat || minLon >= maxLon)
     return jni::ToJavaStringArray(env, std::vector<std::string>());
 
   auto const & c = classif();
@@ -71,8 +71,6 @@ JNIEXPORT jobjectArray Java_app_organicmaps_sdk_scar_OfflinePois_nativeFind(JNIE
 
   frm()->GetDataSource().ForEachInRect([&](FeatureType & ft)
   {
-    if (found.size() >= kHardLimit)
-      return;
     int kind = -1;
     ft.ForEachType([&](uint32_t type)
     {

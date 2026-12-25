@@ -50,6 +50,7 @@ object StationSearch {
   /** Main thread. Null when the phone has no position yet. */
   @JvmStatic
   fun input(): SearchInput? {
+    if (!FuelCenter.isCoreReady()) return null
     val location = FuelCenter.lastLocation() ?: return null
     val region = try {
       MapManager.nativeFindCountry(location.latitude, location.longitude)
@@ -147,7 +148,6 @@ object StationSearch {
       val flat = try {
         OfflinePois.nativeFind(box[0], box[1], box[2], box[3], OfflinePois.KIND_FUEL, MAP_LIMIT_PER_BOX)
       } catch (_: Throwable) {
-        // Map engine not ready: the list simply has no map stations.
         null
       }
       for (place in OfflinePlaces.parse(flat)) {

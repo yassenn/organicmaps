@@ -19,13 +19,14 @@ import app.scarpirates.fuel.R
  * the low-fuel warning on the car screen. Added to the session's lifecycle with one line.
  */
 class FuelCarSession(private val carContext: CarContext) : DefaultLifecycleObserver {
-  private val reader = CarDataReader(carContext)
+  // Built in onCreate: inside the session constructor the car context is not attached yet.
+  private var reader: CarDataReader? = null
   private val warningListener = FuelCenter.WarningListener { warning -> show(warning) }
 
   override fun onCreate(owner: LifecycleOwner) {
     try {
       current = this
-      reader.start()
+      reader = CarDataReader(carContext).also { it.start() }
       FuelCenter.addWarningListener(warningListener)
     } catch (_: RuntimeException) {
       // Car data is an extra: the session must start without it.
@@ -35,14 +36,17 @@ class FuelCarSession(private val carContext: CarContext) : DefaultLifecycleObser
   override fun onDestroy(owner: LifecycleOwner) {
     try {
       FuelCenter.removeWarningListener(warningListener)
-      reader.stop()
+      reader?.stop()
+      reader = null
     } catch (_: RuntimeException) {
     } finally {
       if (current === this) current = null
     }
   }
 
-  fun askPermissions() = reader.ask()
+  fun askPermissions() {
+    reader?.ask()
+  }
 
   private fun show(warning: LowFuelWarning) {
     try {

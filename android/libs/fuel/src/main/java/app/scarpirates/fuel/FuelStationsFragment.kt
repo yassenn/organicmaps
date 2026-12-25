@@ -50,7 +50,7 @@ class FuelStationsFragment : FuelPage() {
       clear()
       note(getString(R.string.fuel_loading))
     }
-    FuelCenter.worker.execute {
+    FuelCenter.executorFor(refresh).execute {
       val result = try {
         StationSearch.run(context, input, refresh, allowLargeFile)
       } catch (_: RuntimeException) {
@@ -129,18 +129,9 @@ class FuelStationsFragment : FuelPage() {
 
   private fun addStop(station: FuelStation) {
     val context = context ?: return
-    val outcome = FuelStops.go(FuelText.stationName(context, station), station.lat, station.lon)
-    Toast.makeText(
-      context,
-      when (outcome) {
-        FuelStops.Outcome.STOP_ADDED -> R.string.fuel_stop_added
-        FuelStops.Outcome.STOP_ADDED_PLANNING -> R.string.fuel_stop_added_planning
-        FuelStops.Outcome.ROUTE_STARTED -> R.string.fuel_route_started
-        FuelStops.Outcome.FAILED -> R.string.fuel_stop_failed
-      },
-      Toast.LENGTH_LONG,
-    ).show()
-    if (outcome != FuelStops.Outcome.FAILED) activity?.finish()
+    // The map screen does the routing: it is detached from the router while this page is on top.
+    FuelStops.request(FuelText.stationName(context, station), station.lat, station.lon)
+    activity?.finish()
   }
 
   private fun askPrice(station: FuelStation) {

@@ -7,6 +7,7 @@ import android.os.Looper
 import android.text.InputType
 import android.view.View
 import android.widget.EditText
+import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
@@ -59,11 +60,41 @@ class CarDataFragment : FuelPage() {
     }, 500)
   }
 
+  /** Value text of each row, and what the page was built for. */
+  private val valueViews = HashMap<CarItem, TextView>()
+  private var estimateView: TextView? = null
+  private var builtFor: String? = null
+
+  override fun onDestroyView() {
+    valueViews.clear()
+    estimateView = null
+    builtFor = null
+    super.onDestroyView()
+  }
+
+  /**
+   * Car values change every second; rebuilding the page that often would swallow taps on its
+   * buttons. So the rows are rebuilt only when the page's shape changes, and otherwise only
+   * their texts are set.
+   */
   private fun render() {
     val context = context ?: return
     if (!hasView) return
     val hub = FuelCenter.hub
     val views = hub.snapshot().associateBy { it.item }
+    val settings = FuelSettings(context)
+    val shape = listOf(
+      hub.isConnected, hub.isHostSupported, CarPermissions.missing(context).size, settings.isManualEnabled,
+      settings.tankLitres != null, settings.consumption != null, hub.liveFuelReading() != null,
+    ).joinToString()
+    if (shape == builtFor) {
+      for ((item, view) in valueViews) views[item]?.let { view.text = FuelText.carValue(context, it) }
+      estimateView?.text = estimateText(context)
+      return
+    }
+    builtFor = shape
+    valueViews.clear()
+    estimateView = null
     clear()
 
     if (!hub.isConnected) note(getString(R.string.fuel_car_connect_note))
@@ -99,7 +130,7 @@ class CarDataFragment : FuelPage() {
     header(getString(title))
     for (item in items) {
       val view = views[item] ?: continue
-      row(FuelText.carLabel(context, item), FuelText.carValue(context, view), null, null, null)
+      row(FuelText.carLabel(context, item), FuelText.carValue(context, view), null, null, null)?.let { valueViews[item] = it }
     }
   }
 
@@ -118,17 +149,17 @@ class CarDataFragment : FuelPage() {
       return
     }
     if (FuelCenter.hub.liveFuelReading() != null) note(getString(R.string.fuel_manual_car_wins))
-    val estimate = FuelCenter.manualEstimate()
-    row(
-      getString(R.string.fuel_estimated),
-      if (estimate == null) getString(R.string.fuel_manual_level_none) else FuelText.level(context, estimate.copy(estimated = false)),
-      null, null, null,
-    )
+    estimateView = row(getString(R.string.fuel_estimated), estimateText(context), null, null, null)
     button(getString(R.string.fuel_manual_filled)) {
       FuelCenter.setManualLevel(100.0)
       render()
     }
     button(getString(R.string.fuel_manual_set_level)) { askLevel() }
+  }
+
+  private fun estimateText(context: android.content.Context): String {
+    val estimate = FuelCenter.manualEstimate() ?: return getString(R.string.fuel_manual_level_none)
+    return FuelText.level(context, estimate.copy(estimated = false))
   }
 
   private fun askLevel() {

@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import app.organicmaps.sdk.downloader.MapManager
 import app.organicmaps.sdk.scar.OfflinePois
@@ -114,9 +113,8 @@ class FuelSosFragment : FuelPage() {
       .setMessage(lines.joinToString("\n"))
       .setNegativeButton(R.string.fuel_cancel, null)
       .setPositiveButton(if (navigating) R.string.fuel_add_stop else R.string.fuel_route_there) { _, _ ->
-        val outcome = FuelStops.go(name, place.lat, place.lon)
-        if (outcome == FuelStops.Outcome.FAILED) Toast.makeText(context, R.string.fuel_stop_failed, Toast.LENGTH_LONG).show()
-        else activity?.finish()
+        FuelStops.request(name, place.lat, place.lon)
+        activity?.finish()
       }
     val phone = firstPhone(place.phone)
     if (phone != null) dialog.setNeutralButton(getString(R.string.fuel_sos_call, phone)) { _, _ -> dial(phone) }

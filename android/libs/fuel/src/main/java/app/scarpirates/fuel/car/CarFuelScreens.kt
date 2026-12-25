@@ -210,7 +210,7 @@ class CarStationsScreen(carContext: CarContext, private val placeOpener: PlaceOp
     noPosition = false
     loading = true
     val appContext = carContext.applicationContext
-    FuelCenter.worker.execute {
+    FuelCenter.executorFor(refresh).execute {
       val result = try {
         // The large file is never fetched from the car screen unless the phone is on Wi-Fi.
         StationSearch.run(appContext, input, refresh, false)
@@ -289,9 +289,11 @@ class CarStationsScreen(carContext: CarContext, private val placeOpener: PlaceOp
 
   private fun stationRow(row: RankedStation, usedRoute: Boolean, now: Long): Row {
     val name = FuelText.stationName(carContext, row.station)
+    // The name alone is the title: a title that changes with every price update would count
+    // as a new screen against the host's limit instead of a refresh.
     val builder = Row.Builder()
-      .setTitle(FuelText.stationPrice(carContext, row) + " · " + name)
-      .addText(FuelText.stationWhere(carContext, row, usedRoute))
+      .setTitle(name)
+      .addText(FuelText.stationPrice(carContext, row) + " · " + FuelText.stationWhere(carContext, row, usedRoute))
     val notes = FuelText.stationNotes(carContext, row, now)
     if (notes.isNotEmpty()) builder.addText(notes)
     builder.setOnClickListener { pick(row, name) }
@@ -308,13 +310,12 @@ class CarStationsScreen(carContext: CarContext, private val placeOpener: PlaceOp
       }
     }
     val outcome = FuelStops.go(name, station.lat, station.lon)
-    val message = when (outcome) {
-      FuelStops.Outcome.STOP_ADDED -> R.string.fuel_stop_added
-      FuelStops.Outcome.STOP_ADDED_PLANNING -> R.string.fuel_stop_added_planning
-      FuelStops.Outcome.ROUTE_STARTED -> R.string.fuel_route_started
-      FuelStops.Outcome.FAILED -> R.string.fuel_stop_failed
+    CarToast.makeText(carContext, carContext.getString(FuelStops.message(outcome)), CarToast.LENGTH_LONG).show()
+    when (outcome) {
+      // Opened over the guidance screen: step back to it. Popping further would end guidance.
+      FuelStops.Outcome.STOP_ADDED -> screenManager.pop()
+      FuelStops.Outcome.STOP_ADDED_PLANNING, FuelStops.Outcome.ROUTE_STARTED -> screenManager.popToRoot()
+      FuelStops.Outcome.FAILED -> Unit
     }
-    CarToast.makeText(carContext, carContext.getString(message), CarToast.LENGTH_LONG).show()
-    if (outcome != FuelStops.Outcome.FAILED) screenManager.popToRoot()
   }
 }

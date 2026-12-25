@@ -45,11 +45,21 @@ object FuelCenter {
 
   private val main = Handler(Looper.getMainLooper())
 
-  /** Network, files and map lookups. One at a time, never the main thread. */
+  /** Files and map lookups. One at a time, never the main thread. */
   @JvmField
   val worker: ExecutorService = Executors.newSingleThreadExecutor { task ->
     Thread(task, "fuel-worker").apply { isDaemon = true }
   }
+
+  /** Price downloads, which can take minutes on a weak signal, so lists never queue behind them. */
+  @JvmField
+  val network: ExecutorService = Executors.newSingleThreadExecutor { task ->
+    Thread(task, "fuel-network").apply { isDaemon = true }
+  }
+
+  /** Where a station search runs: downloads on [network], saved data on [worker]. */
+  @JvmStatic
+  fun executorFor(refresh: Refresh): ExecutorService = if (refresh == Refresh.NONE) worker else network
 
   @Volatile
   private var app: Context? = null
@@ -308,7 +318,7 @@ object FuelCenter {
     val provinces = LinkedHashSet(SpainProvinces.codesAt(location.latitude, location.longitude))
     if (route != null) provinces.addAll(SpainProvinces.codesAlong(route))
     if (provinces.isEmpty()) return
-    worker.execute {
+    network.execute {
       try {
         if (FuelNet.isOnline(context)) repository()?.refresh(provinces, manual = false, allowLargeFile = FuelNet.isUnmetered(context))
       } catch (_: RuntimeException) {
@@ -319,6 +329,8 @@ object FuelCenter {
   private val activityWatcher = object : Application.ActivityLifecycleCallbacks {
     override fun onActivityResumed(activity: Activity) {
       resumed = WeakReference(activity)
+      // After the activity has finished resuming, so the map screen is attached to the router again.
+      if (activity !is FuelActivity) main.post { if (resumed?.get() === activity) FuelStops.runPending(activity) }
       val pending = bannerPending ?: return
       // A warning raised while the screen was off is still worth showing for a while.
       if (SystemClock.elapsedRealtime() - pending.atElapsedMs < PENDING_BANNER_MS) showBanner(activity, pending)

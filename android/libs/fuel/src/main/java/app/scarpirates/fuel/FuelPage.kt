@@ -59,8 +59,9 @@ abstract class FuelPage : Fragment(R.layout.fuel_page) {
     parent.addView(view)
   }
 
-  protected fun row(title: CharSequence, subtitle: CharSequence?, note: CharSequence?, value: CharSequence?, onClick: (() -> Unit)?) {
-    val parent = list ?: return
+  /** Adds a row and returns its subtitle view, so a page can change that text without a rebuild. */
+  protected fun row(title: CharSequence, subtitle: CharSequence?, note: CharSequence?, value: CharSequence?, onClick: (() -> Unit)?): TextView? {
+    val parent = list ?: return null
     val view = LayoutInflater.from(parent.context).inflate(R.layout.fuel_row, parent, false)
     view.findViewById<TextView>(R.id.fuel_row_title).text = title
     setOrHide(view.findViewById(R.id.fuel_row_subtitle), subtitle)
@@ -68,6 +69,7 @@ abstract class FuelPage : Fragment(R.layout.fuel_page) {
     setOrHide(view.findViewById(R.id.fuel_row_value), value)
     if (onClick != null) view.setOnClickListener { onClick() } else view.isClickable = false
     parent.addView(view)
+    return view.findViewById(R.id.fuel_row_subtitle)
   }
 
   /** A text action in the toolbar of the hosting activity. */
