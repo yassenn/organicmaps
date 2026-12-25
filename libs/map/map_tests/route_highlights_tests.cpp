@@ -2,8 +2,18 @@
 
 #include "map/route_highlights.hpp"
 
+#include "drape_frontend/color_constants.hpp"
+
+#include "indexer/classificator_loader.hpp"
+#include "indexer/map_style_reader.hpp"
+
 #include "geometry/mercator.hpp"
 
+#include "drape/color.hpp"
+
+#include "base/scope_guard.hpp"
+
+#include <functional>
 #include <vector>
 
 namespace route_highlights_tests
@@ -144,4 +154,44 @@ UNIT_TEST(RouteHighlights_RedWinsOverRoadworksAndRoadworksOverYellow)
   }
 }
 
+// Runs |fn| in a light and a dark style, with the colours the renderer uses.
+void ForLightAndDark(std::function<void(MapStyle)> const & fn)
+{
+  auto const old = GetStyleReader().GetCurrentStyle();
+  SCOPE_GUARD(restore, [old]
+  {
+    GetStyleReader().SetCurrentStyle(old);
+    classificator::Load();
+  });
+  for (auto const style : {MapStyleVehicleLight, MapStyleVehicleDark})
+  {
+    GetStyleReader().SetCurrentStyle(style);
+    classificator::Load();
+    df::LoadTransitColors();
+    fn(style);
+  }
+}
+
+UNIT_TEST(RouteHighlights_RoadworksAreOrange)
+{
+  ForLightAndDark([](MapStyle style)
+  {
+    auto const color = df::GetColorConstant(route_highlights::GetColor(RouteHighlight::Kind::Roadworks));
+    TEST_EQUAL(color, dp::Color(0xFF, 0x7A, 0x00), (style));
+  });
+}
+
+UNIT_TEST(RouteHighlights_ColorsDiffer)
+{
+  using Kind = RouteHighlight::Kind;
+  ForLightAndDark([](MapStyle style)
+  {
+    Kind const kinds[] = {Kind::SectionCamera, Kind::ModerateJam, Kind::Roadworks};
+    for (auto const a : kinds)
+      for (auto const b : kinds)
+        if (a != b)
+          TEST(!(df::GetColorConstant(route_highlights::GetColor(a)) ==
+                 df::GetColorConstant(route_highlights::GetColor(b))), (style, static_cast<int>(a), static_cast<int>(b)));
+  });
+}
 }  // namespace route_highlights_tests

@@ -16,8 +16,11 @@ namespace
 // yellow #E0B93B (their style opacity is ignored, the route renderer draws them opaque).
 std::string const kRed = "RouteTrafficG1";
 std::string const kYellow = "RouteTrafficG3";
-// Roadworks: the transit palette's orange (#FF5722 day, #802C12 night), also no style change.
-std::string const kOrange = "transit_orange";
+// Roadworks: orange #FF7A00 by day and by night. A raw colour behind the transit line prefix needs no
+// style change either; df::GetColorConstant() changes its lightness only outside 0.2-0.8 (this one is
+// 0.5). The palette's own orange (transit_line_orange) is a dark brown at night. Mind the full prefix:
+// an unknown "transit_" name silently turns into purple.
+std::string const kOrange = "transit_line_#FF7A00";
 
 // Higher wins where highlights overlap.
 int Priority(std::string const & color)
