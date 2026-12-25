@@ -53,9 +53,12 @@ StringSet GetSymbolsSetFromResourcesFile(std::string_view density)
 {
   StringSet symbols;
   SymbolsXmlParsingDispatcher dispatcher(symbols);
-  ReaderPtr<Reader> reader = GetStyleReader().GetResourceReader("symbols.xml", density);
-  ReaderSource<ReaderPtr<Reader>> source(reader);
-  ParseXML(source, dispatcher);
+  for (auto const file : {"symbols.xml", "night3d-symbols.xml"})
+  {
+    ReaderPtr<Reader> reader = GetStyleReader().GetResourceReader(file, density);
+    ReaderSource<ReaderPtr<Reader>> source(reader);
+    ParseXML(source, dispatcher);
+  }
   return symbols;
 }
 
