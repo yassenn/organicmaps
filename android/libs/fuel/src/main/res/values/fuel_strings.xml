@@ -71,6 +71,7 @@
   <string name="fuel_prices_as_of">Prices published %1$s (%2$s)</string>
   <string name="fuel_prices_as_of_old">Old prices: published %1$s (%2$s)</string>
   <string name="fuel_range_unknown">Range unknown: stations are not checked for reach.</string>
+  <string name="fuel_range_unknown_short">Range unknown</string>
   <string name="fuel_range_known">Range %1$s. Stations beyond it, less the reserve, are left out.</string>
   <string name="fuel_range_estimated">Estimated range %1$s. Stations beyond it, less the reserve, are left out.</string>
   <string name="fuel_no_route">No route: stations around you.</string>

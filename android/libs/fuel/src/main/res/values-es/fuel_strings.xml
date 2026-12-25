@@ -67,6 +67,7 @@
   <string name="fuel_prices_as_of">Precios publicados el %1$s (%2$s)</string>
   <string name="fuel_prices_as_of_old">Precios antiguos: publicados el %1$s (%2$s)</string>
   <string name="fuel_range_unknown">Autonomía desconocida: no se comprueba si llegas a las gasolineras.</string>
+  <string name="fuel_range_unknown_short">Autonomía desconocida</string>
   <string name="fuel_range_known">Autonomía %1$s. Se omiten las gasolineras más allá, descontando la reserva.</string>
   <string name="fuel_range_estimated">Autonomía estimada %1$s. Se omiten las gasolineras más allá, descontando la reserva.</string>
   <string name="fuel_no_route">Sin ruta: gasolineras a tu alrededor.</string>

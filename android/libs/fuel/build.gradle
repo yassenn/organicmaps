@@ -16,6 +16,8 @@ dependencies {
   implementation libs.androidx.fragment
   implementation libs.androidx.preference
   implementation libs.google.material
+  // Android Auto car data and the car screens of this feature.
+  implementation libs.androidx.car.app
 
   // Map queries, routing, location and the shared TTS player live in :sdk.
   api project(':sdk')
