@@ -185,6 +185,13 @@
         <extra android:name="from" android:value="settings" />
       </intent>
     </PreferenceScreen>
+    <Preference
+      android:key="@string/pref_android_auto_screen"
+      android:title="@string/auto_self_install_title"
+      app:singleLineTitle="false"
+      app:isPreferenceVisible="false"
+      android:persistent="false"
+      android:order="7" />
   </androidx.preference.PreferenceCategory>
   <androidx.preference.PreferenceCategory
     android:key="@string/pref_privacy"
