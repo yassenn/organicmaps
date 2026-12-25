@@ -43,7 +43,7 @@ internal object HazardRouteHighlights {
     val kinds = ArrayList<Int>()
     // Stable order: native redraws the route only when the list changes.
     for (h in hazards.sortedBy { it.id }) {
-      val line = h.line?.takeIf { it.size >= 2 && it.first().size >= 2 && it.last().size >= 2 }
+      val line = h.line?.takeIf { it.size >= 2 && LineBounds.isUsable(it) }
       val kind = when (h.type) {
         // Only DGT sections carry a line; a point camera has no stretch of its own.
         HazardType.FIXED_CAMERA -> if (line != null) KIND_SECTION_CAMERA else continue

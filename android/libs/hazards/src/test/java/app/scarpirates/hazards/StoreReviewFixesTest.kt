@@ -196,12 +196,12 @@ class StoreReviewFixesTest {
     // As parsed, before any store: not a zone, and nothing that reads it throws.
     assertEquals(false, WatchedZone.isZone(raw))
     assertEquals(null, WatchedZone.ends(raw))
-    assertEquals(0, HazardRouteHighlights.build(listOf(raw)).kinds.size + 0 * raw.line!!.size - 0)
+    assertEquals(0, HazardRouteHighlights.build(listOf(raw)).kinds.size)
     val route = DoubleArray(2 * 101) { i -> if (i % 2 == 0) 33.97 + 0.1 * (i / 2) / 100 else -6.0 }
     HazardRouteFilter.filter(listOf(raw), route)
     HazardRouteHighlights.forRoute(listOf(raw), listOf(raw), route)
 
-    val camera = cam("osm-n1", 34.03)
+    val camera = cam("osm-n1", 34.03).copy(lon = -6.0)
     val good = Hazard(id = "ma-bo7052-row-good", type = HazardType.POSSIBLE_RADAR, lat = 34.12, lon = -6.0,
       createdAt = "2026-12-25T00:00:00Z", road = "N8", line = listOf(listOf(34.10, -6.0), listOf(34.12, -6.0), listOf(34.14, -6.0)))
     val store = HazardStore(context)
@@ -237,7 +237,7 @@ class StoreReviewFixesTest {
     // Straight into the engine, as if a broken row had got past everything else.
     val broken = brokenZone().copy(line = listOf(listOf(34.0, -6.0), listOf(34.02, -6.0), listOf(34.04, -6.0)))
     val engine = HazardAlertEngine(HazardAlertThresholds())
-    val camera = cam("osm-n1", 34.003)
+    val camera = cam("osm-n1", 34.003).copy(lon = -6.0)
     // The raw row is no zone, so it is weighed as a point like any other hazard; the camera warns.
     val first = engine.onLocation(HazardFix(34.0, -6.0, 0.0, 14.0), 1_798_200_000_000L, listOf(brokenZone(), camera))
     assertEquals(true, first != null)
