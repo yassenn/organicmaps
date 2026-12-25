@@ -9,7 +9,6 @@ import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.LocationListener
 import app.organicmaps.sdk.sound.TtsPlayer
-import app.scarpirates.voice.CustomPromptKey
 import app.scarpirates.voice.SharedPrefsCustomPromptStore
 import app.scarpirates.voice.SharedPrefsVoiceProfileStore
 import app.scarpirates.voice.SpeechSink
@@ -192,7 +191,7 @@ object HazardAlertService {
     val resolver = promptResolver ?: synchronized(this) {
       promptResolver ?: buildResolver(context).also { promptResolver = it }
     }
-    promptPlayer.play(resolver.resolve(promptKey(alert.hazard.type)), speech(alert))
+    promptPlayer.play(resolver.resolve(HazardPrompts.promptKey(alert.hazard.type)), speech(alert))
   }
 
   private fun buildResolver(context: Context): VoicePromptResolver {
@@ -202,25 +201,6 @@ object HazardAlertService {
       SharedPrefsCustomPromptStore(context),
       File(context.filesDir, VOICE_PROMPTS_DIR),
     )
-  }
-
-  /** The recorded-prompt slot a hazard kind maps onto. */
-  private fun promptKey(type: HazardType): CustomPromptKey = when (type) {
-    HazardType.FIXED_CAMERA -> CustomPromptKey.FIXED_CAMERA
-    HazardType.MOBILE_CAMERA -> CustomPromptKey.MOBILE_CAMERA
-    HazardType.POLICE -> CustomPromptKey.POLICE
-    HazardType.ACCIDENT -> CustomPromptKey.ACCIDENT
-    HazardType.HAZARD -> CustomPromptKey.HAZARD
-    HazardType.TRAFFIC_JAM -> CustomPromptKey.TRAFFIC_JAM
-    HazardType.RED_LIGHT_CAMERA -> CustomPromptKey.FIXED_CAMERA
-    // Live DATEX II incidents reuse the generic "hazard" recording slot (the voice
-    // lib's prompt keys are the six reportable kinds; adding keys there is out of scope).
-    HazardType.ROADWORKS -> CustomPromptKey.HAZARD
-    HazardType.CLOSURE -> CustomPromptKey.HAZARD
-    HazardType.WEATHER -> CustomPromptKey.HAZARD
-    HazardType.OBSTACLE -> CustomPromptKey.HAZARD
-    HazardType.DANGER_ZONE -> CustomPromptKey.HAZARD
-    HazardType.SURVEILLANCE_CAMERA -> CustomPromptKey.HAZARD
   }
 
   private const val MIN_BEARING_SPEED_MPS = 2.0f
