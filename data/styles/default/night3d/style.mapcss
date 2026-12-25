@@ -155,6 +155,4 @@ colors
   GuideCityMarkText-color: #6639BF;
   GuideOutdoorMarkText-color: #3C8C3C;
   HotelPriceText-color: #000000;
-  /* Read instead of the dim night "transit_orange" while this look shows, see color_constants.cpp. */
-  RouteRoadworksNight3d-color: #FF9A1F;
 }

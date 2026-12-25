@@ -135,13 +135,20 @@ UNIT_TEST(Night3dLook_RoadworksOrange)
   SCOPE_GUARD(reset, &ResetSettings);
 
   Framework framework({}, false /* loadMaps */);
+  // Roadworks and possible radar zones along the route are raw colours (see map/route_highlights.cpp),
+  // so the look must leave them exactly as they are.
   framework.SetMapStyle(MapStyleVehicleDark);
-  auto const usual = df::GetColorConstant("transit_line_orange");
+  auto const usualOrange = df::GetColorConstant("transit_line_#FF7A00");
+  auto const usualPurple = df::GetColorConstant("transit_line_#AB47FF");
   framework.SetNight3dLook(true);
-  auto const orange = df::GetColorConstant("transit_line_orange");
-  TEST(!(orange == usual), ());
-  TEST(orange == df::GetColorConstant("transit_orange"), ());
+  TEST(night3d_look::IsShowing(), ());
+  auto const orange = df::GetColorConstant("transit_line_#FF7A00");
+  auto const purple = df::GetColorConstant("transit_line_#AB47FF");
+  TEST(orange == usualOrange, ());
+  TEST(purple == usualPurple, ());
+  TEST(orange == dp::Color(255, 122, 0, 255), ());
   TEST(!(orange == df::GetColorConstant("RouteTrafficG1")), ());
+  TEST(!(purple == df::GetColorConstant("Route")), ());
 }
 
 using MeshPtr = std::unique_ptr<fastObjMesh, decltype(&fast_obj_destroy)>;

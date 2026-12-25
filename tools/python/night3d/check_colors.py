@@ -49,7 +49,9 @@ def main():
     v = dict(VAR.findall(read("data/styles/night3d/palette.mapcss")))
     n = dict(NAMED.findall(read("data/styles/vehicle/night3d/style.mapcss")))
     ground, building = v["background"], v["building0"]
-    route, red, orange, yellow = n["Route"], n["RouteTrafficG1"], n["RouteRoadworksNight3d"], n["RouteTrafficG3"]
+    route, red, yellow = n["Route"], n["RouteTrafficG1"], n["RouteTrafficG3"]
+    # Raw colours of map/route_highlights.cpp, the same in every style: roadworks and "Possible radar" zones.
+    orange, purple = "#FF7A00", "#AB47FF"
 
     checks = []  # (kind, name, a, b, minimum)
     checks.append(("contrast", "building / ground", building, ground, 2.0))
@@ -58,7 +60,8 @@ def main():
         checks.append(("contrast", f"{road} / building", v[road], building, 1.5))
         checks.append(("contrast", f"route / {road}", route, v[road], 1.5))
     checks.append(("contrast", "route / its outline", route, n["RouteOutline"], 3.0))
-    for name, color in (("red band", red), ("orange roadworks", orange), ("yellow jam", yellow)):
+    for name, color in (("red band", red), ("orange roadworks", orange), ("yellow jam", yellow),
+                        ("purple possible radar", purple)):
         checks.append(("contrast", f"{name} / ground", color, ground, 3.0))
     for label in ("label_dark", "label_medium", "label_light", "city_label", "poi_label", "housenumber",
                   "water_label", "park_label"):
@@ -72,7 +75,8 @@ def main():
         checks.append(("contrast", f"{name} / ground", color, ground, 3.0))
         checks.append(("contrast", f"{name} / building", color, building, 2.0))
 
-    lines = {"route": route, "red band": red, "orange roadworks": orange, "yellow jam": yellow}
+    lines = {"route": route, "red band": red, "orange roadworks": orange, "yellow jam": yellow,
+             "purple possible radar": purple}
     names = list(lines)
     for i, a in enumerate(names):
         for b in names[i + 1:]:
