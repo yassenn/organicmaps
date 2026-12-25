@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Preference keys -->
+    <string name="pref_android_auto_screen" translatable="false">AndroidAutoScreen</string>
+    <string name="pref_android_auto_status" translatable="false">AndroidAutoStatus</string>
+    <string name="pref_android_auto_installer" translatable="false">AndroidAutoInstaller</string>
+    <string name="pref_android_auto_initiator" translatable="false">AndroidAutoInitiator</string>
+    <string name="pref_android_auto_reinstall" translatable="false">AndroidAutoReinstall</string>
+
+    <!-- Settings row and screen: makes this app appear in the car -->
+    <string name="auto_self_install_title">Show in Android Auto</string>
+    <string name="auto_self_install_ready">Ready for Android Auto</string>
+    <string name="auto_self_install_ready_summary">Android Auto can show this app in the car.</string>
+    <string name="auto_self_install_not_ready">Not ready for Android Auto</string>
+    <string name="auto_self_install_not_ready_summary">Android Auto hides this app because of how it was installed. Reinstall it below to fix that.</string>
+    <!-- The two values that Android has on record about the installation -->
+    <string name="auto_self_install_installer_title">Recorded as installed by</string>
+    <string name="auto_self_install_initiator_title">Installation started by</string>
+    <string name="auto_self_install_source_play">Google Play</string>
+    <string name="auto_self_install_source_computer">A computer (adb)</string>
+    <string name="auto_self_install_source_system">The phone\'s own installer</string>
+    <string name="auto_self_install_source_none">Nothing on record</string>
+    <string name="auto_self_install_source_old_android">Not recorded by this Android version</string>
+    <!-- Button and its states -->
+    <string name="auto_self_install_action">Reinstall for Android Auto</string>
+    <string name="auto_self_install_action_summary">Installs this same version again. Your maps, places and settings stay. The app closes when it is done.</string>
+    <string name="auto_self_install_preparing">Preparing…</string>
+    <!-- Shown when Android does not let this app install apps yet -->
+    <string name="auto_self_install_allow_title">Allow the reinstall</string>
+    <string name="auto_self_install_allow_message">Android asks for your permission first. Turn it on for this app on the next screen, come back here and tap Reinstall again.</string>
+    <string name="auto_self_install_allow_action">Open settings</string>
+    <string name="auto_self_install_allow_missing">This phone has no screen for this permission. Look for “Install unknown apps” in the phone\'s settings.</string>
+    <!-- Reasons for not starting -->
+    <string name="auto_self_install_refused_title">Nothing was changed</string>
+    <string name="auto_self_install_refused_split">This app was installed in several parts, so it can\'t reinstall itself. Install it from a single APK file first.</string>
+    <string name="auto_self_install_refused_test_only">This is a test-only build, which the phone\'s installer does not accept. Install a normal build first.</string>
+    <string name="auto_self_install_refused_no_installer">The phone\'s own installer could not be opened.</string>
+    <string name="auto_self_install_refused_space">There is not enough free space. Free some space on the phone and try again.</string>
+    <string name="auto_self_install_refused_copy">The app could not be copied for the reinstall. Try again.</string>
+    <string name="auto_self_install_close">Close</string>
+    <!-- What to do in the Android Auto app itself -->
+    <string name="auto_self_install_hint_title">Still not in the car?</string>
+    <string name="auto_self_install_hint">1. Open the Android Auto settings on the phone and tap Version 10 times.\n2. In the ⋮ menu, open Developer settings and turn on Unknown sources.\n3. Force stop Android Auto and connect to the car again.</string>
+    <!-- Shown on the map once after an update -->
+    <string name="auto_self_install_reminder">After this update, Android Auto no longer shows the app.</string>
+    <string name="auto_self_install_reminder_action">Fix</string>
+</resources>
