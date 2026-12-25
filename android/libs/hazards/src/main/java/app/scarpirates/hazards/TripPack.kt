@@ -23,15 +23,31 @@ object TripPack {
   private const val TAG = "ScarHazard"
   private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "hazard-trip-pack") }
 
+  /**
+   * Applies the pack on the pack thread. [before] runs first on that same thread (the first-run
+   * seed: it must be in before the pack, and neither may hold the main thread), [after] when both
+   * are done, whether or not the pack had anything to do.
+   */
   @JvmStatic
-  fun applyAsync(context: Context) {
+  @JvmOverloads
+  fun applyAsync(context: Context, before: Runnable? = null, after: Runnable? = null) {
     val app = context.applicationContext
     executor.execute {
+      try {
+        before?.run()
+      } catch (e: Exception) {
+        Log.w(TAG, "before the trip pack: ${e.message}")
+      }
       try {
         applyNow(app)
       } catch (e: Exception) {
         // A missing or unreadable asset must never break the app.
         Log.w(TAG, "trip pack not applied: ${e.message}")
+      }
+      try {
+        after?.run()
+      } catch (e: Exception) {
+        Log.w(TAG, "after the trip pack: ${e.message}")
       }
     }
   }

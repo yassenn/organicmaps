@@ -32,7 +32,7 @@ internal object HazardRouteHighlights {
   fun forRoute(inView: List<Hazard>, shown: List<Hazard>, route: DoubleArray): Result {
     val byId = LinkedHashMap<String, Hazard>()
     for (h in inView) if (h.line != null && h.type != HazardType.POSSIBLE_RADAR) byId[h.id] = h
-    val path by lazy(LazyThreadSafetyMode.NONE) { RoutePath(route) }
+    val path by lazy(LazyThreadSafetyMode.NONE) { RoutePath.of(route) }
     for (h in shown) byId.putIfAbsent(h.id, if (h.type == HazardType.POSSIBLE_RADAR && WatchedZone.isZone(h)) path.fitted(h) else h)
     return build(byId.values.toList())
   }
@@ -43,7 +43,7 @@ internal object HazardRouteHighlights {
     val kinds = ArrayList<Int>()
     // Stable order: native redraws the route only when the list changes.
     for (h in hazards.sortedBy { it.id }) {
-      val line = h.line?.takeIf { it.size >= 2 && it.first().size >= 2 && it.last().size >= 2 }
+      val line = h.line?.takeIf { it.size >= 2 && LineBounds.isUsable(it) }
       val kind = when (h.type) {
         // Only DGT sections carry a line; a point camera has no stretch of its own.
         HazardType.FIXED_CAMERA -> if (line != null) KIND_SECTION_CAMERA else continue

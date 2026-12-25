@@ -120,7 +120,13 @@ class HazardAlertEngine(
    * Feed one location fix; returns the hazard to warn about now, or null.
    * At most one alert per fix: the nearest qualifying hazard wins.
    */
-  fun onLocation(fix: HazardFix, nowMs: Long, hazards: List<Hazard>): HazardAlert? {
+  fun onLocation(
+    fix: HazardFix,
+    nowMs: Long,
+    hazards: List<Hazard>,
+    /** What the driver said about cameras' sides, by hazard id (approach card). */
+    answers: Map<String, UserDirection> = emptyMap(),
+  ): HazardAlert? {
     val bearing = deriveBearing(fix, nowMs)
     lastFix = fix
     if (nowMs - lastFixAtMs > NEW_TRIP_MS) warnedZones.clear()
@@ -137,7 +143,12 @@ class HazardAlertEngine(
     for (hazard in hazards) {
       if (hazard.isExpired(nowUtc)) continue
       if (WatchedZone.isZone(hazard)) {
-        val alert = zoneAlert(fix, hazard, bearing) ?: continue
+        // One row that cannot be measured must never cost the driver the other warnings.
+        val alert = (try {
+          zoneAlert(fix, hazard, bearing)
+        } catch (_: RuntimeException) {
+          null
+        }) ?: continue
         if (bestZone == null || alert.distanceM < bestZone!!.distanceM) bestZone = alert
         continue
       }
@@ -162,11 +173,33 @@ class HazardAlertEngine(
     }
     if (best != null) {
       lastAlertedAtMs[best.hazard.id] = nowMs
+      // The same camera stored twice (two DGT cabins at one point, a junction mapped twice in
+      // OpenStreetMap) is one warning: its other rows count as warned with it.
+      for (other in hazards) {
+        // Not when the driver said one of the two watches the other side and not the other: then
+        // they are two cameras, and the one for this side must still warn.
+        val sameSide = (answers[best.hazard.id] == UserDirection.OPPOSITE) == (answers[other.id] == UserDirection.OPPOSITE)
+        if (other.id != best.hazard.id && sameSide && isSameCamera(best.hazard, other) && !isBehind(fix, other, bearing)) {
+          lastAlertedAtMs[other.id] = nowMs
+        }
+      }
       return best // an exact place first; the zone follows on the next fix
     }
     bestZone?.let { warnedZones[it.hazard.id] = it.hazard }
     return bestZone
   }
+
+  /**
+   * Two rows of one camera for this driver: published camera rows (never a user's report) of the
+   * same type, both points (a section with a line is its own thing), at most 50 m apart, with
+   * headings that do not tell them apart (one unknown, or at most 30 degrees between them). Two
+   * cabins for the two directions, or a speed camera beside a red-light camera, stay two warnings.
+   * Same rule as [CameraTwins], which merges such rows at storage when one of them is official.
+   */
+  private fun isSameCamera(a: Hazard, b: Hazard): Boolean =
+    isPublishedRow(a) && isPublishedRow(b) && CameraTwins.areTwins(a, b)
+
+  private fun isPublishedRow(h: Hazard): Boolean = PUBLISHED_PREFIXES.any { h.id.startsWith(it) }
 
   /**
    * A watched zone warns once: on approach to whichever end lies ahead (the entry), or on the first
@@ -191,7 +224,11 @@ class HazardAlertEngine(
       val off = HazardRouteFilter.headingDeltaDeg(bearing, here.bearingDeg)
       if (off <= ALONG_DEG || off >= 180 - ALONG_DEG) {
         val left = if (off <= ALONG_DEG) length - here.alongM else here.alongM
-        return if (left >= MIN_LEFT_M) HazardAlert(zone, 0.0, zoneLengthM = left, zoneForward = off <= ALONG_DEG) else null
+        if (left >= MIN_LEFT_M) return HazardAlert(zone, 0.0, zoneLengthM = left, zoneForward = off <= ALONG_DEG)
+        // Joined with almost nothing left: say nothing, and say nothing at the way out either
+        // (it would otherwise be taken for a way in a few fixes later).
+        warnedZones[zone.id] = zone
+        return null
       }
     }
 
@@ -219,7 +256,9 @@ class HazardAlertEngine(
   private fun isClearOf(fix: HazardFix, zone: Hazard): Boolean {
     val (a, b) = WatchedZone.ends(zone) ?: return true
     val line = zone.line ?: return true
-    val margin = thresholds.forType(zone.type, fix.speedMps) + exitSlackM
+    // The widest distance the zone can warn at, whatever the speed is now: a zone warned about at
+    // speed must not come free again because a queue slows the car before the way in.
+    val margin = thresholds.forType(zone.type, null) + exitSlackM
     // Only two ends known: the road bends somewhere inside the circle around them.
     if (line.size == 2) {
       val mid = distanceMeters(fix.lat, fix.lon, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
@@ -309,5 +348,7 @@ class HazardAlertEngine(
     const val CAME_FROM_INSIDE_M = 1_000.0
     /** No position for this long: a new trip, zones warn again. */
     const val NEW_TRIP_MS = 2 * 3_600_000L
+    /** Rows that come from a publisher's data (pack, bundles, the app's own fetch), by id. */
+    val PUBLISHED_PREFIXES = listOf("osm-", "dgt-", "sct-", "madrid-", "lufop-")
   }
 }

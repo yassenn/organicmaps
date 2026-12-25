@@ -20,7 +20,7 @@ import kotlin.math.hypot
  * phone too, or the same camera warns twice. Rows the pack never brought stay.
  *
  * Old pack: the 7,879-row pack of 2026-12-22 (test resource until the next pack ships, then the two
- * are simply two consecutive packs). New pack: the 7,204-row build of 2026-12-25.
+ * are simply two consecutive packs). New pack: the 7,197-row pack of 2026-12-25 the app ships, with the backend job's lists of the ids that left and changed type.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [34])
@@ -31,7 +31,11 @@ class TripPackUpgradeTest {
   private fun pack(name: String): List<Hazard> = File(name).inputStream().use { TripPack.read(it) }!!.rows
 
   private val old by lazy { pack("src/test/resources/trip-es-ma-2026-12-22.hazards") }
-  private val new by lazy { pack("src/test/resources/trip-es-ma-2026-12-25-wip.hazards") }
+  private val new by lazy { pack("src/test/resources/trip-es-ma-2026-12-25.hazards") }
+
+  private val lists by lazy {
+    com.google.gson.JsonParser.parseString(File("src/test/resources/trip-es-ma-2026-12-25.ids.json").readText()).asJsonObject
+  }
 
   @Before
   fun open() {
@@ -70,6 +74,8 @@ class TripPackUpgradeTest {
     TripPack.apply(store, old)
     val left = old.map { it.id }.toSet() - new.map { it.id }.toSet()
     assertTrue("the two packs differ: ${left.size} ids left", left.size > 700)
+    // The test's copy of the new pack is the one the app ships.
+    assertEquals(pack("../../app/src/main/assets/hazards/trip-es-ma.hazards"), new)
 
     TripPack.apply(store, new)
     val fresh = stored()
@@ -82,8 +88,23 @@ class TripPackUpgradeTest {
     assertEquals(emptySet<String>(), fresh.map { it.id }.toSet() intersect left)
     // No camera twice: every close pair of one type is one the new pack itself ships (two carriageways).
     assertEquals(closePairs(new.filter { it.id in store.ids() }), closePairs(fresh))
-    // The device that changed id is there once.
-    assertEquals(listOf("osm-r14708002"), fresh.filter { it.id == "osm-n10111273239" || it.id == "osm-r14708002" }.map { it.id })
+    // The device that had two rows (its node and its relation) is there once, under the node's id.
+    assertEquals(listOf("osm-n10111273239"), fresh.filter { it.id == "osm-n10111273239" || it.id == "osm-r14708002" }.map { it.id })
+    // Every id the backend lists as gone is gone, every one it lists as new is there.
+    val ids = fresh.map { it.id }.toSet()
+    val gone = lists.getAsJsonArray("left").map { it.asString }
+    assertEquals(733, gone.size)
+    assertEquals(emptyList<String>(), gone.filter { it in ids })
+    assertEquals(emptyList<String>(), lists.getAsJsonArray("new").map { it.asString }.filter { it !in ids })
+    // A row whose type was corrected holds the new type (those merged into a Madrid row are gone).
+    val byId = fresh.associateBy { it.id }
+    val changed = lists.getAsJsonObject("type_changed").entrySet().filter { it.key in ids }
+    assertEquals(59, changed.size)
+    for ((id, types) in changed) assertEquals(id, types.asJsonArray[1].asString, byId.getValue(id).type.wireName)
+    // The one section that became a point is a point on the phone too; the two restored ones have their line.
+    assertEquals(listOf("sct-C-58@14.970-13.490"), lists.getAsJsonArray("line_lost").map { it.asString })
+    assertEquals(null, byId.getValue("sct-C-58@14.970-13.490").line)
+    assertTrue(byId.getValue("sct-AP-7@343.000-325.000").line != null && byId.getValue("sct-C-65@17.220-12.430").line != null)
   }
 
   @Test
@@ -91,7 +112,7 @@ class TripPackUpgradeTest {
     val report = Hazard(id = "user-1", type = HazardType.POLICE, lat = 40.0, lon = -3.0, createdAt = "2026-12-25T00:00:00Z",
       expiresAt = "2099-01-01T00:00:00Z")
     // A camera of the old pack that the phone also got from a region bundle and from its own OSM fetch.
-    val gone = old.first { it.id == "osm-n10111273239" }
+    val gone = old.first { it.id == "osm-r14708002" }
     val other = old.first { it.id.startsWith("osm-n") && it.type == HazardType.FIXED_CAMERA && new.none { n -> n.id == it.id } &&
       it.id != gone.id }
     store.upsert(listOf(report))

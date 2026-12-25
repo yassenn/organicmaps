@@ -3,7 +3,6 @@ package app.scarpirates.hazards
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
@@ -32,10 +31,15 @@ class TripPackTest {
     // The two average-speed sections on the route: A-7 Lorca (DGT) and A-7 San Roque (OSM).
     assertNotNull(byId["dgt-guid_cvm_163340-mid"]?.line)
     assertNotNull(byId["osm-n992007183"]?.line)
-    // Catalonia: every SCT average-speed section has its entry->exit line.
+    // Catalonia: every SCT average-speed section whose exit is known has its entry->exit line.
     val sct = all.filter { it.id.startsWith("sct-") }
     assertTrue(sct.size >= 220)
-    assertEquals(27, sct.count { it.line != null })
+    assertEquals(26, sct.count { it.line != null })
+    // C-58 km 14.97-13.49 stays a point: the end it had was a point radar's approach in OpenStreetMap
+    // (node 7931107123 of relation 11655733), not a section exit, and no exit is known.
+    assertEquals(null, byId.getValue("sct-C-58@14.970-13.490").line)
+    assertNotNull(byId["sct-AP-7@343.000-325.000"]?.line)
+    assertNotNull(byId["sct-C-65@17.220-12.430"]?.line)
     // DGT: tramo sections with a line, and INVIVE watched sections (shown as mobile-control zones).
     assertTrue(all.count { it.id.startsWith("dgt-") && it.type == HazardType.FIXED_CAMERA && it.line != null } >= 45)
     assertTrue(all.count { it.type == HazardType.MOBILE_CAMERA && it.line != null } >= 1200)
@@ -43,7 +47,7 @@ class TripPackTest {
     // entry and one exit (a camera network such as Barcelona's relation 18345478 gets none).
     assertEquals(null, byId["osm-n992001566"]?.line)
     for (h in all.filter { it.type == HazardType.FIXED_CAMERA && it.line != null }) {
-      assertTrue(h.id, h.id.endsWith("-mid") || h.id.startsWith("sct-") || h.id.startsWith("osm-"))
+      assertTrue(h.id, h.id.endsWith("-mid") || h.id.startsWith("sct-") || h.id.startsWith("osm-") || h.id.startsWith("madrid-tramo-"))
     }
     // Every section line is a usable [[lat, lon], [lat, lon]] chord.
     for (h in all) h.line?.let { l -> assertTrue(h.id, l.size >= 2 && l.all { it.size == 2 }) }
@@ -82,9 +86,12 @@ class TripPackTest {
     // One device, one row: no Lufop point within 60 m of another camera in the pack.
     val cams = rows().filter { it.type == HazardType.FIXED_CAMERA && it.line == null && !it.id.startsWith("lufop-") }
     for (l in lufop) assertTrue(l.id, cams.none { metres(it.lat, it.lon, l.lat, l.lon) < 60.0 })
+    // The decree's 16 motorway stretches, and the 5 stretches on numbered roads that could be placed.
     val decree = ma.filter { it.id.startsWith("ma-bo7052-") }
-    assertEquals(16, decree.size)
-    assertTrue(decree.all { it.type == HazardType.DANGER_ZONE && it.line != null && it.road != null })
+    assertEquals(21, decree.size)
+    assertTrue(decree.all { it.line != null && it.road != null })
+    assertEquals(16, decree.count { it.type == HazardType.DANGER_ZONE })
+    assertEquals(5, decree.count { it.type == HazardType.POSSIBLE_RADAR && it.id.startsWith("ma-bo7052-row-") })
   }
 
   @Test
@@ -134,18 +141,16 @@ class TripPackTest {
   @Test
   fun theShippedPackHoldsTheZones() {
     val zones = rows().filter { it.type == HazardType.POSSIBLE_RADAR }
-    assumeTrue("waits for the final pack: the shipped one has no possible-radar zones yet", zones.isNotEmpty())
+    assertEquals(5, zones.size)
     assertEquals(zoneData().filter { it.type == HazardType.POSSIBLE_RADAR }.sortedBy { it.id }, zones.sortedBy { it.id })
   }
 
   @Test
   fun redLightCamerasAreNotFewerThanBefore() {
     val red = rows().filter { it.type == HazardType.RED_LIGHT_CAMERA }
-    assumeTrue("waits for the final pack: the shipped one has no Madrid red-light rows yet",
-      red.any { it.id.startsWith("madrid-redlight-") })
-    // 37 official Madrid ones; with the OpenStreetMap ones never fewer than the 101 before them.
+    // 37 official Madrid ones; with the OpenStreetMap ones never fewer than the 130 of the pack before.
     assertEquals(37, red.count { it.id.startsWith("madrid-redlight-") })
-    assertTrue("${red.size}", red.size >= 101)
+    assertTrue("${red.size}", red.size >= 130)
     // No pair the phone would merge is left in the pack: what ships is what is stored.
     assertEquals(emptySet<String>(), CameraTwins.coveredOsmIds(rows()))
     // The A-42 pair on opposite carriageways ships as two cameras.

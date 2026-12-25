@@ -70,6 +70,9 @@ private const val SQL_QUEUE =
 class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, RegionBundleStore, OpenAreaStore {
   private val helper = DbHelper(context, "hazards.db")
 
+  /** The driver's own answers about cameras; they follow a camera whose row is replaced ([carryAnswers]). */
+  private val directions = HazardDirectionStore(context)
+
   // The adapter-aware Gson is required on BOTH sides: plain Gson would write
   // enum names ("FIXED_CAMERA") instead of wire names ("fixed_camera").
   private val gson = HazardGson.create()
@@ -176,6 +179,7 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
     db.beginTransaction()
     try {
       val plan = CameraTwins.plan(hazards) { storedNear(db, it) }
+      val leaving = answeredRows(db, plan.deleteIds)
       plan.deleteIds.forEach { db.delete("hazards", "id = ?", arrayOf(it)) }
       val stmt = db.compileStatement(SQL_UPSERT)
       plan.write.forEach { h ->
@@ -195,9 +199,44 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
         for (k in 0 until 4) if (bounds != null) stmt.bindDouble(13 + k, bounds[k]) else stmt.bindNull(13 + k)
         stmt.execute()
       }
+      carryAnswers(db, leaving)
       db.setTransactionSuccessful()
     } finally {
       db.endTransaction()
+    }
+  }
+
+  /** A row about to leave that the driver has answered about, and the ids that stand around it now. */
+  private class Leaving(val row: Hazard, val neighboursBefore: Set<String>)
+
+  /** The rows among [ids] that the driver has answered a direction question about, as stored now. */
+  private fun answeredRows(db: SQLiteDatabase, ids: Collection<String>): List<Leaving> {
+    if (ids.isEmpty()) return emptyList()
+    val answered = directions.all().keys
+    if (answered.isEmpty()) return emptyList()
+    return ids.filter { it in answered }.mapNotNull { id ->
+      db.rawQuery("SELECT $HAZARD_COLUMNS FROM hazards WHERE id = ?", arrayOf(id)).use { c -> if (c.moveToFirst()) rowToHazard(c) else null }
+    }.map { row -> Leaving(row, storedNear(db, row).mapTo(HashSet()) { it.id }) }
+  }
+
+  /**
+   * The driver's answer about a camera whose row has just left the store goes to the row that took
+   * its place: a row that was not there before, same type, within 50 m, heading compatible
+   * ([CameraTwins.areTwins]), and exactly one such row (a neighbour that stood there all along is
+   * another camera). An id change (osm-r to osm-n) or a merge into the official row must not cost the
+   * driver what they told the app. With no such row, or several, nothing moves. The answer under
+   * the old id is never deleted, and a row that already has an answer keeps its own.
+   */
+  private fun carryAnswers(db: SQLiteDatabase, left: List<Leaving>) {
+    if (left.isEmpty()) return
+    val answers = directions.all()
+    for (leaving in left) {
+      val old = leaving.row
+      val answer = answers[old.id] ?: continue
+      if (db.rawQuery("SELECT 1 FROM hazards WHERE id = ?", arrayOf(old.id)).use { it.moveToFirst() }) continue // it is back
+      val heirs = storedNear(db, old).filter { it.id !in leaving.neighboursBefore && CameraTwins.areTwins(old, it) }
+      val heir = heirs.singleOrNull() ?: continue
+      if (directions.get(heir.id) == null) directions.set(heir.id, answer)
     }
   }
 
@@ -318,8 +357,12 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
           ).use { it.moveToFirst() }
         },
       )
-      upsert(hazards)
+      // Rows that leave go first: an official camera this very bundle drops must not count as
+      // cover for the OpenStreetMap row that takes its place ([CameraTwins]), or neither is left.
+      val leaving = answeredRows(db, plan.delete)
       plan.delete.forEach { db.delete("hazards", "id = ?", arrayOf(it)) }
+      upsert(hazards)
+      carryAnswers(db, leaving)
       plan.handOver.forEach {
         db.execSQL(
           "UPDATE region_rows SET owned = 1 WHERE hazard_id = ? AND region_id = " +
@@ -368,7 +411,8 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
     return hazards
   }
 
-  private fun rowToHazard(c: Cursor): Hazard = gson.fromJson(c.getString(11), Hazard::class.java)
+  /** Every row any part of the app reads comes through here, so a broken line stops here ([LineBounds.sane]). */
+  private fun rowToHazard(c: Cursor): Hazard = LineBounds.sane(gson.fromJson(c.getString(11), Hazard::class.java))
 
   /**
    * Every [HazardStore] has its own helper, and several open at app start. Android reads the database
@@ -484,14 +528,15 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
 
     /**
      * v4: phones stored the OpenStreetMap row and the DGT/SCT row of the same camera side by side
-     * (they warned twice). Delete the OSM twin where an official row covers it ([CameraTwins]).
+     * (they warned twice). Delete the OSM twin where an official row covers it ([CameraTwins.isOfficial]).
      * User reports (their own table) and rows of other types stay.
      */
     private fun dropOsmTwins(db: SQLiteDatabase) {
       val gson = HazardGson.create()
       val rows = ArrayList<Hazard>()
       db.rawQuery(
-        "SELECT payload FROM hazards WHERE type IN (?, ?) AND (id LIKE 'osm-%' OR id LIKE 'dgt-%' OR id LIKE 'sct-%')",
+        // Every camera row: which of them are official and which are OpenStreetMap's is [CameraTwins]'s to say.
+        "SELECT payload FROM hazards WHERE type IN (?, ?)",
         arrayOf(HazardType.FIXED_CAMERA.wireName, HazardType.RED_LIGHT_CAMERA.wireName),
       ).use { c ->
         while (c.moveToNext()) runCatching { gson.fromJson(c.getString(0), Hazard::class.java) }.getOrNull()?.let(rows::add)
