@@ -237,15 +237,19 @@ class OverpassRuleTest {
   }
 
   @Test
-  fun aLimitOnTheRelationReachesItsDeviceNode() {
-    // Nodes 14028418366 and 14028418368 {highway=speed_camera, direction}; the 50 is on their
-    // relations 21121607 and 21121608 {enforcement=red_light_camera, maxspeed=50}. With a limit it
-    // is a speed camera, and the limit comes along.
+  fun aRelationOfKindRedLightCameraIsNotReadLikeTheBackend() {
+    // Nodes 14028418366 and 14028418368 {highway=speed_camera, direction}; their relations 21121607
+    // and 21121608 are {enforcement=red_light_camera, maxspeed=50}. That kind is not one of the four
+    // the backend reads from relations (maxspeed, average_speed, traffic_signals, section_control),
+    // so neither side takes the relation's 50 or its kind: a speed camera with no limit. The phone
+    // follows the backend here on purpose: a different answer would flip the row's type between the
+    // pack and the phone's own fetch. If the backend starts reading this kind, change both.
     for ((id, heading) in listOf("node/14028418366" to 210, "node/14028418368" to 70)) {
       val p = malaga.getValue(id)
       assertEquals(id, HazardType.FIXED_CAMERA, p.hazard.type)
-      assertEquals(id, "50", p.maxspeed)
+      assertNull(id, p.maxspeed)
       assertEquals(id, heading, p.hazard.heading)
     }
+    assertFalse("relation/21121607" in malaga || "relation/21121608" in malaga)
   }
 }
