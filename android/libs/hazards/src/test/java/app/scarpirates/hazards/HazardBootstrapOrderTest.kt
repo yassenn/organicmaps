@@ -46,9 +46,12 @@ class HazardBootstrapOrderTest {
       if (step == "refresh") done.countDown()
     }
     val caller = Thread.currentThread().name
-    HazardBootstrap.prepareAsync(context) { steps.add("workers" to Thread.currentThread().name) }
+    // The app's own entry point, called as the application does. (Scheduling the sync workers
+    // fails here for want of a WorkManager; that must not stop the pack either.)
+    HazardBootstrap.onAppCreate(context)
+    // Nothing was done on the calling thread: when onAppCreate returns no step has run there.
     assertTrue(done.await(60, TimeUnit.SECONDS))
-    assertEquals(listOf("seed", "workers", "pack done", "refresh"), steps.map { it.first })
+    assertEquals(listOf("start", "seed done", "pack", "pack done", "refresh"), steps.map { it.first })
     assertEquals(setOf("hazard-trip-pack"), steps.map { it.second }.toSet())
     assertTrue(caller != "hazard-trip-pack")
   }
@@ -59,7 +62,7 @@ class HazardBootstrapOrderTest {
     val release = CountDownLatch(1)
     val done = CountDownLatch(1)
     HazardBootstrap.onStep = { step ->
-      if (step == "seed") {
+      if (step == "start") {
         atSeed.countDown()
         release.await(60, TimeUnit.SECONDS)
       }

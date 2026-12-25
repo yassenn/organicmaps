@@ -131,12 +131,32 @@ class HazardStoreConcurrentUpgradeTest {
 
   @Test
   fun everyOlderVersionCanBeUpgradedTwice() {
+    // An official camera and its OpenStreetMap twin 11 m away: versions before 4 kept both.
+    val twins = listOf(row("dgt-twin", HazardType.FIXED_CAMERA, 50.0), row("osm-n999", HazardType.FIXED_CAMERA, 50.0001))
+    fun snapshot(): List<String> = raw { db ->
+      val out = ArrayList<String>()
+      db.rawQuery("SELECT id, payload, min_lat, max_lat FROM hazards ORDER BY id", null).use { c ->
+        while (c.moveToNext()) out.add(c.getString(0) + "|" + c.getString(1) + "|" + c.getString(2) + "|" + c.getString(3))
+      }
+      out.add("reports=" + count(db, "SELECT COUNT(*) FROM reports") + " regionRows=" + count(db, "SELECT COUNT(*) FROM region_rows"))
+      out
+    }
     for (version in 2..4) {
-      oldPhone(version)
+      context.deleteDatabase("hazards.db")
+      OldDatabase.create(context, version, rows + twins, reports)
+      raw { db -> for (h in rows.take(30)) db.execSQL("INSERT INTO region_rows VALUES ('trip-es-ma', ?, 1)", arrayOf(h.id)) }
       HazardStore(context).run { ids(); close() }
+      val first = snapshot()
+      val ids = first.dropLast(1).map { it.substringBefore("|") }.toSet()
+      // The repair of version 4 drops the twin once; a database already at 4 is left as it is.
+      val expected = rows.map { it.id }.toSet() + "dgt-twin" + (if (version < 4) emptySet() else setOf("osm-n999"))
+      assertEquals("from $version", expected, ids)
+      assertEquals("from $version", "reports=${reports.size} regionRows=30", first.last())
+      assertEquals("from $version: boxes", lined.size, first.count { it.substringBefore("|") in lined.map { l -> l.id } && !it.endsWith("|null|null") })
       raw { it.version = version }
       HazardStore(context).run { ids(); close() }
       raw { db -> assertEquals("from $version", 5, db.version) }
+      assertEquals("from $version: the second upgrade changes nothing", first, snapshot())
     }
   }
 

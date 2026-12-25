@@ -19,7 +19,7 @@ object HazardBootstrap {
    */
   private const val SEED_VERSION = 2
 
-  /** Test hook: told "seed", "pack done" and "refresh" on the thread that does each. */
+  /** Test hook: told "start", "seed done", "pack", "pack done" and "refresh" on the thread that does each. */
   @Volatile
   internal var onStep: ((String) -> Unit)? = null
 
@@ -41,12 +41,14 @@ object HazardBootstrap {
     TripPack.applyAsync(
       context,
       before = {
-        onStep?.invoke("seed")
+        onStep?.invoke("start")
         try {
           seed(context)
+          onStep?.invoke("seed done")
         } finally {
           afterSeed.run()
         }
+        onStep?.invoke("pack")
       },
       after = {
         onStep?.invoke("pack done")

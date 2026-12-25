@@ -26,6 +26,8 @@ interface HazardStoreReader {
 }
 
 /** Columns of the SELECTs below, in mapper order. */
+private val OSM_ID = Regex("osm-[nrw](\\d+)")
+
 private const val HAZARD_COLUMNS =
   "id, type, lat, lon, heading, created_at, expires_at, confirms, dismisses, osm_id, road, payload"
 
@@ -175,11 +177,35 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
    */
   override fun upsert(hazards: Collection<Hazard>) {
     if (hazards.isEmpty()) return
+    val carried = ArrayList<Carry>()
     val db = helper.writableDatabase
     db.beginTransaction()
     try {
+      write(db, hazards, carried)
+      db.setTransactionSuccessful()
+    } finally {
+      db.endTransaction()
+    }
+    keep(db, carried)
+  }
+
+  /** An answer to give to the row that took a leaving row's place, once the write is committed. */
+  private class Carry(val toId: String, val answer: UserDirection)
+
+  /** After the transaction: the preferences are only touched for rows that really are in the store now. */
+  private fun keep(db: SQLiteDatabase, carried: List<Carry>) {
+    if (db.inTransaction()) return
+    for (c in carried) {
+      if (db.rawQuery("SELECT 1 FROM hazards WHERE id = ?", arrayOf(c.toId)).use { it.moveToFirst() }) directions.setIfAbsent(c.toId, c.answer)
+    }
+  }
+
+  /** The upsert itself, inside the caller's transaction on the caller's open database. */
+  private fun write(db: SQLiteDatabase, hazards: Collection<Hazard>, carried: MutableList<Carry>) {
+    if (hazards.isEmpty()) return
+    run {
       val plan = CameraTwins.plan(hazards) { storedNear(db, it) }
-      val leaving = answeredRows(db, plan.deleteIds)
+      val leaving = answeredRows(db, plan.deleteIds, merged = true)
       plan.deleteIds.forEach { db.delete("hazards", "id = ?", arrayOf(it)) }
       val stmt = db.compileStatement(SQL_UPSERT)
       plan.write.forEach { h ->
@@ -199,24 +225,24 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
         for (k in 0 until 4) if (bounds != null) stmt.bindDouble(13 + k, bounds[k]) else stmt.bindNull(13 + k)
         stmt.execute()
       }
-      carryAnswers(db, leaving)
-      db.setTransactionSuccessful()
-    } finally {
-      db.endTransaction()
+      carried.addAll(carryAnswers(db, leaving))
     }
   }
 
-  /** A row about to leave that the driver has answered about, and the ids that stand around it now. */
-  private class Leaving(val row: Hazard, val neighboursBefore: Set<String>)
+  /**
+   * A row about to leave that the driver has answered about, and the ids that stand around it now.
+   * [merged]: it leaves because the official row of the same camera arrives in this very write.
+   */
+  private class Leaving(val row: Hazard, val neighboursBefore: Set<String>, val merged: Boolean)
 
   /** The rows among [ids] that the driver has answered a direction question about, as stored now. */
-  private fun answeredRows(db: SQLiteDatabase, ids: Collection<String>): List<Leaving> {
+  private fun answeredRows(db: SQLiteDatabase, ids: Collection<String>, merged: Boolean): List<Leaving> {
     if (ids.isEmpty()) return emptyList()
     val answered = directions.all().keys
     if (answered.isEmpty()) return emptyList()
     return ids.filter { it in answered }.mapNotNull { id ->
       db.rawQuery("SELECT $HAZARD_COLUMNS FROM hazards WHERE id = ?", arrayOf(id)).use { c -> if (c.moveToFirst()) rowToHazard(c) else null }
-    }.map { row -> Leaving(row, storedNear(db, row).mapTo(HashSet()) { it.id }) }
+    }.map { row -> Leaving(row, storedNear(db, row).mapTo(HashSet()) { it.id }, merged) }
   }
 
   /**
@@ -226,9 +252,16 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
    * another camera). An id change (osm-r to osm-n) or a merge into the official row must not cost the
    * driver what they told the app. With no such row, or several, nothing moves. The answer under
    * the old id is never deleted, and a row that already has an answer keeps its own.
+   *
+   * Standing close is not enough to be the same camera: a row without a heading is compatible with
+   * anything, the other carriageway's camera included. So the two must also be known to be one:
+   * the same OpenStreetMap object under another id ([kin]), the official row this row was merged
+   * into, or two headings that agree. And "other side" never goes to a row without a heading.
+   * Returns what to write once the transaction is committed ([keep]).
    */
-  private fun carryAnswers(db: SQLiteDatabase, left: List<Leaving>) {
-    if (left.isEmpty()) return
+  private fun carryAnswers(db: SQLiteDatabase, left: List<Leaving>): List<Carry> {
+    if (left.isEmpty()) return emptyList()
+    val out = ArrayList<Carry>()
     val answers = directions.all()
     for (leaving in left) {
       val old = leaving.row
@@ -236,8 +269,18 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
       if (db.rawQuery("SELECT 1 FROM hazards WHERE id = ?", arrayOf(old.id)).use { it.moveToFirst() }) continue // it is back
       val heirs = storedNear(db, old).filter { it.id !in leaving.neighboursBefore && CameraTwins.areTwins(old, it) }
       val heir = heirs.singleOrNull() ?: continue
-      if (directions.get(heir.id) == null) directions.set(heir.id, answer)
+      val one = leaving.merged || kin(old.id, heir.id) || (old.heading != null && heir.heading != null)
+      if (!one) continue
+      if (answer == UserDirection.OPPOSITE && heir.heading == null) continue
+      out.add(Carry(heir.id, answer))
     }
+    return out
+  }
+
+  /** The same OpenStreetMap object number under osm-n, osm-r or osm-w. */
+  private fun kin(a: String, b: String): Boolean {
+    val x = OSM_ID.matchEntire(a)?.groupValues?.get(1) ?: return false
+    return x == OSM_ID.matchEntire(b)?.groupValues?.get(1)
   }
 
   /**
@@ -278,10 +321,11 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
    * One transaction, so the map never sees a half-applied feed.
    */
   fun replaceLiveSource(idPrefix: String, hazards: Collection<Hazard>) {
+    val carried = ArrayList<Carry>()
     val db = helper.writableDatabase
     db.beginTransaction()
     try {
-      upsert(hazards)
+      write(db, hazards, carried)
       val keep = hazards.mapTo(HashSet()) { it.id }
       val stale = ArrayList<String>()
       db.rawQuery("SELECT id FROM hazards WHERE id LIKE ?", arrayOf("$idPrefix%")).use { c ->
@@ -292,6 +336,7 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
     } finally {
       db.endTransaction()
     }
+    keep(db, carried)
   }
 
   /** Deletes every hazard row whose `expires_at` has passed (prune after apply). */
@@ -337,6 +382,7 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
   }
 
   private fun replaceRegion(regionId: String, hazards: List<Hazard>, keepMarker: Boolean) {
+    val carried = ArrayList<Carry>()
     val db = helper.writableDatabase
     db.beginTransaction()
     try {
@@ -359,10 +405,10 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
       )
       // Rows that leave go first: an official camera this very bundle drops must not count as
       // cover for the OpenStreetMap row that takes its place ([CameraTwins]), or neither is left.
-      val leaving = answeredRows(db, plan.delete)
+      val leaving = answeredRows(db, plan.delete, merged = false)
       plan.delete.forEach { db.delete("hazards", "id = ?", arrayOf(it)) }
-      upsert(hazards)
-      carryAnswers(db, leaving)
+      write(db, hazards, carried)
+      carried.addAll(carryAnswers(db, leaving))
       plan.handOver.forEach {
         db.execSQL(
           "UPDATE region_rows SET owned = 1 WHERE hazard_id = ? AND region_id = " +
@@ -387,6 +433,7 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
     } finally {
       db.endTransaction()
     }
+    keep(db, carried)
   }
 
   fun close() {

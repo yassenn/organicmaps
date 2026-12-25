@@ -137,6 +137,34 @@ class ZoneReviewFixesTest {
     assertEquals(listOf(chord), HazardRouteFilter.filter(listOf(chord), bends))
   }
 
+  @Test
+  fun aRoadThatBendsOnItsWayToTheOtherEndIsStillTheZone() {
+    // A 12 km stretch known by its two ends only. The road leaves the south end 20, 30 or 40 degrees
+    // off the straight line and curves back to the north end (an arc of a circle).
+    val long = chord.copy(id = "dgt-invive-2-mid", lat = 40.054, line = listOf(listOf(40.0, -3.0), listOf(40.0 + 12.0 / 111.195, -3.0)))
+    for (deg in listOf(20.0, 30.0, 40.0, -20.0, -30.0, -40.0)) {
+      val th = Math.toRadians(Math.abs(deg))
+      fun arc(f: Double) = from(12.0 * Math.sin(f * th) / Math.sin(th), deg * (1 - f))
+      // In at the south end and off the road three quarters of the way along; and the whole way.
+      for (upTo in listOf(0.75, 1.0)) {
+        val corners = ArrayList<List<Double>>()
+        corners.add(from(2.0, 180.0))
+        var f = 0.0
+        while (f <= upTo + 1e-9) {
+          corners.add(arc(f))
+          f += 0.05
+        }
+        val bend = routeThrough(*corners.toTypedArray())
+        val s = RoutePath(bend).stretchOn(long)
+        assertEquals("bend of $deg degrees up to $upTo", true, s != null && s.endM - s.startM >= 8_000.0)
+        assertEquals("bend of $deg degrees up to $upTo", listOf(long), HazardRouteFilter.filter(listOf(long), bend))
+      }
+      // A straight road that leaves the same end at that angle and never comes back is still a fork.
+      val fork = routeThrough(from(2.0, 180.0), from(0.0, 0.0), from(5.0, deg))
+      assertEquals("fork at $deg degrees", emptyList<Hazard>(), HazardRouteFilter.filter(listOf(long), fork))
+    }
+  }
+
   // ---- The route's path is built once per route, not once per fix ----
 
   @Test

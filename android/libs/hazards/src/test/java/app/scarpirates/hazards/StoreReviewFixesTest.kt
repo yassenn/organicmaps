@@ -98,8 +98,8 @@ class StoreReviewFixesTest {
     forget()
     val store = HazardStore(context)
     try {
-      val relation = cam("osm-r500", 40.0, HazardType.RED_LIGHT_CAMERA)
-      val node = cam("osm-n700", 40.0, HazardType.RED_LIGHT_CAMERA)
+      val relation = cam("osm-r500", 40.0, HazardType.RED_LIGHT_CAMERA, heading = 10)
+      val node = cam("osm-n700", 40.0, HazardType.RED_LIGHT_CAMERA, heading = 20)
       TripPack.apply(store, listOf(relation, cam("dgt-far", 41.0)))
       answers.set("osm-r500", UserDirection.OPPOSITE)
       answers.set("dgt-far", UserDirection.OURS)
@@ -165,6 +165,51 @@ class StoreReviewFixesTest {
   }
 
   @Test
+  fun anAnswerNeverGoesToACameraThatOnlyStandsClose() {
+    forget()
+    val store = HazardStore(context)
+    try {
+      // A camera without a heading leaves; an unrelated one arrives 40 m away (the other carriageway).
+      TripPack.apply(store, listOf(cam("osm-r500", 40.0), cam("osm-r600", 40.2), cam("osm-r700", 40.4), cam("osm-r800", 40.6)))
+      answers.set("osm-r500", UserDirection.OPPOSITE)
+      answers.set("osm-r600", UserDirection.OURS)
+      answers.set("osm-r700", UserDirection.OPPOSITE)
+      answers.set("osm-r800", UserDirection.OURS)
+      TripPack.apply(store, listOf(
+        cam("osm-n9", 40.00036),            // no heading, another object: nothing says it is the same camera
+        cam("osm-n10", 40.20036, heading = 90), // the old row had no heading
+        cam("osm-n700", 40.4),              // the same object under its node id, but "other side" and no heading
+        cam("osm-n800", 40.6),              // the same object, "this side": carried
+      ))
+      assertEquals(null, answers.get("osm-n9"))
+      assertEquals(null, answers.get("osm-n10"))
+      assertEquals(null, answers.get("osm-n700"))
+      assertEquals(UserDirection.OURS, answers.get("osm-n800"))
+      assertEquals(5, answers.all().size)
+    } finally {
+      store.close()
+      forget()
+    }
+  }
+
+  @Test
+  fun answersGivenFromTwoThreadsAtOnceAreAllKept() {
+    forget()
+    val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+    try {
+      // Each thread has its own store object, as the worker and the map screen do.
+      val jobs = (0 until 4).map { k ->
+        pool.submit { val mine = HazardDirectionStore(context); for (i in 0 until 100) mine.set("osm-n$k-$i", UserDirection.OURS) }
+      }
+      jobs.forEach { it.get(60, java.util.concurrent.TimeUnit.SECONDS) }
+      assertEquals(400, answers.all().size)
+    } finally {
+      pool.shutdownNow()
+      forget()
+    }
+  }
+
+  @Test
   fun aRowThatAlreadyHasAnAnswerKeepsItsOwn() {
     forget()
     val store = HazardStore(context)
@@ -199,7 +244,8 @@ class StoreReviewFixesTest {
     assertEquals(0, HazardRouteHighlights.build(listOf(raw)).kinds.size)
     val route = DoubleArray(2 * 101) { i -> if (i % 2 == 0) 33.97 + 0.1 * (i / 2) / 100 else -6.0 }
     HazardRouteFilter.filter(listOf(raw), route)
-    HazardRouteHighlights.forRoute(listOf(raw), listOf(raw), route)
+    assertEquals(0, HazardRouteHighlights.forRoute(listOf(raw), listOf(raw), route).kinds.size)
+    assertEquals(null, RoutePath(route).stretchOn(raw))
 
     val camera = cam("osm-n1", 34.03).copy(lon = -6.0)
     val good = Hazard(id = "ma-bo7052-row-good", type = HazardType.POSSIBLE_RADAR, lat = 34.12, lon = -6.0,
@@ -221,26 +267,26 @@ class StoreReviewFixesTest {
     for (r in listOf<DoubleArray?>(null, DoubleArray(2 * 301) { i -> if (i % 2 == 0) 33.95 + 0.25 * (i / 2) / 300 else -6.0 })) {
       HazardAlertService.reset()
       val warned = ArrayList<String>()
+      val own = ArrayList<HazardAlert>()
       var lat = 33.96
       var t = 1_798_200_000_000L
       while (lat <= 34.16) {
-        HazardAlertService.nextAlert(context, HazardFix(lat, -6.0, 0.0, 25.0, "N8"), r, t)?.let { warned.add(it.hazard.id) }
+        HazardAlertService.nextAlert(context, HazardFix(lat, -6.0, 0.0, 25.0, "N8"), r, t)?.let { warned.add(it.hazard.id); if (it.hazard.id == raw.id) own.add(it) }
         lat += 0.0005
         t += 2_000L
       }
-      assertEquals(if (r == null) "no route" else "route", listOf(camera.id, good.id), warned.filter { it != raw.id })
+      val label = if (r == null) "no route" else "route"
+      assertEquals(label, listOf(camera.id, good.id), warned.filter { it != raw.id })
+      // The broken row itself: never as a zone (no length, no line). What is left of it is a plain
+      // point at its own position, which warns at most once like any point.
+      assertEquals(label, true, own.size <= 1)
+      for (a in own) {
+        assertEquals(label, null, a.zoneLengthM)
+        assertEquals(label, null, a.hazard.line)
+      }
+      // The good zone beside it does warn as a zone.
+      assertEquals(label, 1, warned.count { it == good.id })
     }
   }
 
-  @Test
-  fun theEngineSkipsARowItCannotMeasureAndWarnsAboutTheRest() {
-    // Straight into the engine, as if a broken row had got past everything else.
-    val broken = brokenZone().copy(line = listOf(listOf(34.0, -6.0), listOf(34.02, -6.0), listOf(34.04, -6.0)))
-    val engine = HazardAlertEngine(HazardAlertThresholds())
-    val camera = cam("osm-n1", 34.003).copy(lon = -6.0)
-    // The raw row is no zone, so it is weighed as a point like any other hazard; the camera warns.
-    val first = engine.onLocation(HazardFix(34.0, -6.0, 0.0, 14.0), 1_798_200_000_000L, listOf(brokenZone(), camera))
-    assertEquals(true, first != null)
-    assertEquals(true, WatchedZone.isZone(broken))
-  }
 }

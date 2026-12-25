@@ -68,14 +68,17 @@ internal class RoutePath(private val route: DoubleArray) {
     }
     // Only two ends known and one of them on the route: nothing says which road the zone takes
     // from there, except that it leads to the other end. A road that forks away at that end is
-    // another road, however long it stays near.
+    // another road, however long it stays near. A road that only bends on its way to the other end
+    // is the zone's road: it starts off the straight line and comes back to it.
     if (chord && !leavesTowards(kept, end, if (atA != null) a else b, other)) return null
     return kept
   }
 
   /**
    * True when the route, over its first [FORK_CHECK_M] on [s] from the zone end it passes (at
-   * [endM] along the route, [from] on the map), heads for the zone's other end within [FORK_MAX_DEG].
+   * [endM] along the route, [from] on the map), heads for the zone's other end within [FORK_MAX_DEG],
+   * or when the whole of [s] taken together does: a bend starts off the line and returns to it, a
+   * fork keeps its angle for as long as it stays near.
    */
   private fun leavesTowards(s: Stretch, endM: Double, from: List<Double>, other: List<Double>): Boolean {
     val start = endM.coerceIn(s.startM, s.endM)
@@ -84,7 +87,11 @@ internal class RoutePath(private val route: DoubleArray) {
     if (abs(to - start) < 1.0) return true
     val p = pointAt(start)
     val q = pointAt(to)
-    return HazardRouteFilter.headingDeltaDeg(bearing(p, q), bearing(from, other)) <= FORK_MAX_DEG
+    val zoneBearing = bearing(from, other)
+    if (HazardRouteFilter.headingDeltaDeg(bearing(p, q), zoneBearing) <= FORK_MAX_DEG) return true
+    val far = if (s.endM - start >= start - s.startM) s.endM else s.startM
+    if (abs(far - to) < 1.0) return false
+    return HazardRouteFilter.headingDeltaDeg(bearing(p, pointAt(far)), zoneBearing) <= FORK_MAX_DEG
   }
 
   private fun bearing(p: List<Double>, q: List<Double>): Double {
