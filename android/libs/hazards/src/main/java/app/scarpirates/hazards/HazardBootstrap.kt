@@ -46,7 +46,12 @@ object HazardBootstrap {
           seed(context)
           onStep?.invoke("seed done")
         } finally {
-          afterSeed.run()
+          // Scheduling the workers must never keep the pack from being applied.
+          try {
+            afterSeed.run()
+          } catch (e: Exception) {
+            android.util.Log.w("ScarHazard", "bootstrap: workers not scheduled", e)
+          }
         }
         onStep?.invoke("pack")
       },
