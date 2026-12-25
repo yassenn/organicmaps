@@ -318,8 +318,10 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
           ).use { it.moveToFirst() }
         },
       )
-      upsert(hazards)
+      // Rows that leave go first: an official camera this very bundle drops must not count as
+      // cover for the OpenStreetMap row that takes its place ([CameraTwins]), or neither is left.
       plan.delete.forEach { db.delete("hazards", "id = ?", arrayOf(it)) }
+      upsert(hazards)
       plan.handOver.forEach {
         db.execSQL(
           "UPDATE region_rows SET owned = 1 WHERE hazard_id = ? AND region_id = " +
@@ -484,14 +486,15 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
 
     /**
      * v4: phones stored the OpenStreetMap row and the DGT/SCT row of the same camera side by side
-     * (they warned twice). Delete the OSM twin where an official row covers it ([CameraTwins]).
+     * (they warned twice). Delete the OSM twin where an official row covers it ([CameraTwins.isOfficial]).
      * User reports (their own table) and rows of other types stay.
      */
     private fun dropOsmTwins(db: SQLiteDatabase) {
       val gson = HazardGson.create()
       val rows = ArrayList<Hazard>()
       db.rawQuery(
-        "SELECT payload FROM hazards WHERE type IN (?, ?) AND (id LIKE 'osm-%' OR id LIKE 'dgt-%' OR id LIKE 'sct-%')",
+        // Every camera row: which of them are official and which are OpenStreetMap's is [CameraTwins]'s to say.
+        "SELECT payload FROM hazards WHERE type IN (?, ?)",
         arrayOf(HazardType.FIXED_CAMERA.wireName, HazardType.RED_LIGHT_CAMERA.wireName),
       ).use { c ->
         while (c.moveToNext()) runCatching { gson.fromJson(c.getString(0), Hazard::class.java) }.getOrNull()?.let(rows::add)
