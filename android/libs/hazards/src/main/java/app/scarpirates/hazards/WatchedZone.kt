@@ -1,5 +1,6 @@
 package app.scarpirates.hazards
 
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 
@@ -40,6 +41,39 @@ object WatchedZone {
     for (i in 1 until line.size) sum += meters(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1])
     return sum
   }
+
+  /** Where a position lies against a line: how far off it, how far along it and which way it runs there. */
+  class Projection(@JvmField val distanceM: Double, @JvmField val alongM: Double, @JvmField val bearingDeg: Double)
+
+  /** Nearest point of [line] to a position. */
+  internal fun project(line: List<List<Double>>, lat: Double, lon: Double): Projection {
+    var best = Projection(Double.MAX_VALUE, 0.0, 0.0)
+    var before = 0.0
+    for (i in 1 until line.size) {
+      val a = line[i - 1]
+      val b = line[i]
+      val p = project(a[0], a[1], b[0], b[1], lat, lon)
+      if (p.distanceM < best.distanceM) best = Projection(p.distanceM, before + p.alongM, p.bearingDeg)
+      before += meters(a[0], a[1], b[0], b[1])
+    }
+    return best
+  }
+
+  internal fun project(aLat: Double, aLon: Double, bLat: Double, bLon: Double, lat: Double, lon: Double): Projection {
+    val perLon = 111_320.0 * cos(Math.toRadians(lat))
+    val ax = (aLon - lon) * perLon
+    val ay = (aLat - lat) * 111_132.0
+    val dx = (bLon - aLon) * perLon
+    val dy = (bLat - aLat) * 111_132.0
+    val len2 = dx * dx + dy * dy
+    val t = if (len2 <= 1e-9) 0.0 else ((-ax * dx - ay * dy) / len2).coerceIn(0.0, 1.0)
+    return Projection(hypot(ax + t * dx, ay + t * dy), t * hypot(dx, dy), (Math.toDegrees(atan2(dx, dy)) + 360.0) % 360.0)
+  }
+
+  /** Metres from a position to the row: to the nearest point of its line, or to its point. */
+  @JvmStatic
+  fun distanceM(h: Hazard, lat: Double, lon: Double): Double =
+    if (ends(h) != null) project(h.line!!, lat, lon).distanceM else meters(lat, lon, h.lat, h.lon)
 
   private val REF = Regex("""\b([A-Z]{1,3})-?(\d{1,4})([a-z]?)\b""")
 

@@ -129,6 +129,7 @@ class WatchedZoneTest {
     val engine = HazardAlertEngine()
     assertNull(engine.onLocation(approach, t0, listOf(real)))
     assertNull(engine.onLocation(approach.copy(lat = a[0] - 0.002), t0 + 4000, listOf(real)))
-    assertNotNull(HazardAlertEngine().onLocation(approach.copy(road = "N-340"), t0, listOf(real)))
+    // Beside the zone's line the direction decides what is left of it, so this one has a heading.
+    assertNotNull(HazardAlertEngine().onLocation(approach.copy(road = "N-340", headingDeg = 0.0), t0, listOf(real)))
   }
 }

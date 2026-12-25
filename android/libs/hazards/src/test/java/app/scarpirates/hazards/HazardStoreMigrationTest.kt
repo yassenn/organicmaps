@@ -52,4 +52,32 @@ class HazardStoreMigrationTest {
       again.close()
     }
   }
+
+  @Test
+  fun version4KeepsEverythingAndFindsZonesFromTheirEnds() {
+    val zone = row("dgt-invive-1-mid", HazardType.MOBILE_CAMERA, 40.09, line = listOf(listOf(40.0, -3.0), listOf(40.18, -3.0)))
+    val rows = listOf(zone, row("dgt-1", HazardType.FIXED_CAMERA, 40.0, 0), row("local-abc", HazardType.POLICE, 40.001))
+    val reports = listOf(QueuedReport("abc", HazardType.POLICE, 40.0, -3.0, null, "2026-12-22T00:00:00Z"))
+    OldDatabase.create(context, 4, rows, reports)
+    val store = HazardStore(context)
+    try {
+      for (h in rows) assertEquals(h, store.activeHazardById(h.id, NOW))
+      assertEquals(rows.size, store.ids().size)
+      assertEquals(reports, store.pendingReports())
+      for (lat in listOf(39.99, 40.09, 40.19)) {
+        val found = store.activeHazardsInBox(NOW, lat - 0.02, -3.02, lat + 0.02, -2.98).map { it.id }
+        assertEquals("from $lat", true, zone.id in found)
+      }
+      assertEquals(emptyList<Hazard>(), store.activeHazardsInBox(NOW, 40.05, -2.95, 40.1, -2.9))
+      // A row whose line goes away loses its box too.
+      store.upsert(listOf(zone.copy(line = null)))
+      assertEquals(setOf("dgt-1", "local-abc"), store.activeHazardsInBox(NOW, 39.98, -3.02, 40.02, -2.98).map { it.id }.toSet())
+    } finally {
+      store.close()
+    }
+  }
+
+  private companion object {
+    const val NOW = "2026-12-25T00:00:00Z"
+  }
 }

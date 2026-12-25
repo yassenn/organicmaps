@@ -105,26 +105,14 @@ object HazardAlertService {
   }
 
   private fun checkFix(context: Context, fix: HazardFix, route: DoubleArray?, atMillis: Long) {
-    val settings = HazardSettings(context)
-    val store = HazardStore(context)
     try {
-      val nowUtc = HazardTimes.nowUtc()
-      val nearby = store.activeHazardsInBox(
-        nowUtc, fix.lat - BOX_DEG, fix.lon - BOX_DEG, fix.lat + BOX_DEG, fix.lon + BOX_DEG,
-      ).filter { settings.isAlertEnabled(it.type) }
-      // With an active route, warn ONLY about what the map shows: hazards on the route that
-      // enforce our direction of travel (same filter as the map layer, incl. the driver's
-      // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
       val answers = HazardDirectionStore(context).all()
-      val candidates = if (route != null && route.size >= 4)
-        HazardRouteFilter.filter(nearby, route, overrides = answers)
-      else nearby
-      val alert = synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates) } ?: return
+      val alert = nextAlert(context, fix, route, atMillis, answers) ?: return
       // A camera the driver marked "other side" (green) is not spoken: it only re-opens the
       // direction card so a wrong answer can be taken back. Everything else is warned,
       // including cameras whose direction is still unknown.
       val otherSide = HazardRouteFilter.isOtherSide(alert.hazard, answers)
-      val speak = !otherSide && settings.isVoiceEnabled()
+      val speak = !otherSide && HazardSettings(context).isVoiceEnabled()
       mainHandler.post {
         if (speak && TtsPlayer.getState().isReady) speakAlert(context, alert)
         listeners.forEach { listener -> listener.onHazardAlert(alert) }
@@ -132,9 +120,41 @@ object HazardAlertService {
     } catch (_: Exception) {
       // A locked/corrupt store must never crash the app while driving. The next fix retries;
       // no alert is emitted.
+    }
+  }
+
+  /** From the database to the warning for one fix (null = nothing to say). Runs off the main thread. */
+  @VisibleForTesting
+  internal fun nextAlert(
+    context: Context,
+    fix: HazardFix,
+    route: DoubleArray?,
+    atMillis: Long,
+    answers: Map<String, UserDirection> = emptyMap(),
+  ): HazardAlert? {
+    val settings = HazardSettings(context)
+    val store = HazardStore(context)
+    try {
+      val nearby = store.activeHazardsInBox(
+        HazardTimes.nowUtc(atMillis), fix.lat - BOX_DEG, fix.lon - BOX_DEG, fix.lat + BOX_DEG, fix.lon + BOX_DEG,
+      ).filter { settings.isAlertEnabled(it.type) }
+      // With an active route, warn ONLY about what the map shows: hazards on the route that
+      // enforce our direction of travel (same filter as the map layer, incl. the driver's
+      // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
+      val candidates = if (route != null && route.size >= 4)
+        onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers), route)
+      else nearby
+      return synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates) }
     } finally {
       store.close()
     }
+  }
+
+  /** Watched zones take the stretch of road the route drives: its real entry, exit and length. */
+  private fun onRoute(hazards: List<Hazard>, route: DoubleArray): List<Hazard> {
+    if (hazards.none(WatchedZone::isZone)) return hazards
+    val path = RoutePath(route)
+    return hazards.map { if (WatchedZone.isZone(it)) path.fitted(it) else it }
   }
 
   /** Drops dedup state (settings change, route restart). */
@@ -161,6 +181,7 @@ object HazardAlertService {
   internal fun speech(alert: HazardAlert): String {
     alert.zoneLengthM?.let { len ->
       val km = maxOf(1, Math.round(len / 1000.0).toInt())
+      if (alert.distanceM <= 0.0) return "Watched zone for mobile radar, helicopter or drone, next $km kilometers"
       return "Watched zone for mobile radar, helicopter or drone, $km kilometers, " +
         "starting ${alert.distanceM.toInt()} meters ahead"
     }
