@@ -80,7 +80,14 @@ class FuelStationsFragment : FuelPage() {
 
     val top = rank.top(TOP)
     if (top.isNotEmpty()) {
-      header(getString(if (rank.usedRoute) R.string.fuel_best_on_route else R.string.fuel_best_nearby, grade))
+      header(
+        when {
+          // With no price to compare, "cheapest" would be a lie.
+          top.none { it.price != null } -> getString(R.string.fuel_nearest)
+          rank.usedRoute -> getString(R.string.fuel_best_on_route, grade)
+          else -> getString(R.string.fuel_best_nearby, grade)
+        },
+      )
       for (row in top) stationRow(row, rank.usedRoute, now)
     }
     val rest = (rank.priced + rank.unpriced).filter { it !in top }.take(MORE)

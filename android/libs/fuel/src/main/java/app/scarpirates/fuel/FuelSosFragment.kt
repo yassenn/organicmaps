@@ -84,11 +84,15 @@ class FuelSosFragment : FuelPage() {
     busy(true)
     FuelCenter.worker.execute {
       val box = FuelGeo.box(lat, lon, RADIUS_KM * 1000.0)
-      val kinds = OfflinePois.KIND_HOSPITAL or OfflinePois.KIND_CLINIC or OfflinePois.KIND_PHARMACY or OfflinePois.KIND_POLICE
-      val found = try {
-        OfflinePlaces.parse(OfflinePois.nativeFind(box[0], box[1], box[2], box[3], kinds, LIMIT))
-      } catch (_: Throwable) {
-        emptyList()
+      // Each kind is asked for by itself: in a town the nearest places are nearly all pharmacies,
+      // and one shared limit would push the hospital and the police station off the list.
+      val kinds = intArrayOf(OfflinePois.KIND_HOSPITAL, OfflinePois.KIND_POLICE, OfflinePois.KIND_CLINIC, OfflinePois.KIND_PHARMACY)
+      val found = kinds.flatMap { kind ->
+        try {
+          OfflinePlaces.parse(OfflinePois.nativeFind(box[0], box[1], box[2], box[3], kind, LIMIT))
+        } catch (_: Throwable) {
+          emptyList()
+        }
       }.filter { FuelGeo.distanceM(lat, lon, it.lat, it.lon) <= RADIUS_KM * 1000.0 }
         .sortedBy { FuelGeo.distanceM(lat, lon, it.lat, it.lon) }
       main.post {
@@ -132,7 +136,7 @@ class FuelSosFragment : FuelPage() {
 
   private companion object {
     const val RADIUS_KM = 25.0
-    const val LIMIT = 60
+    const val LIMIT = 12
 
     /** The map may list several numbers; the first is dialled. */
     fun firstPhone(raw: String): String? =

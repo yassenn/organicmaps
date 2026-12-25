@@ -129,6 +129,20 @@ object SpainProvinces {
 
   /** Codes touched by any point of a flat `[lat, lon, ...]` list, in first-touched order. */
   @JvmStatic
+  /**
+   * Provinces whose prices are wanted: those at the position and along the route ahead.
+   * The province boxes are padded, so the ones of Ceuta and Melilla reach into Morocco: a position
+   * the offline map places in another country asks for none, and a route from there only for
+   * provinces it really enters.
+   */
+  fun codesFor(lat: Double, lon: Double, region: String?, routeAhead: DoubleArray?): Set<String> {
+    val codes = LinkedHashSet<String>()
+    val abroad = region != null && !region.startsWith("Spain")
+    if (!abroad) codes.addAll(codesAt(lat, lon))
+    if (routeAhead != null) codes.addAll(if (abroad) codesAlong(routeAhead, 0.0) else codesAlong(routeAhead))
+    return codes
+  }
+
   fun codesAlong(latLons: DoubleArray, padDeg: Double = TOUCH_PAD_DEG): List<String> {
     val found = LinkedHashSet<String>()
     var i = 0

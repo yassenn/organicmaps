@@ -56,6 +56,15 @@ class FuelSettings(context: Context) {
     }
     set(value) = prefs.edit().putString(KEY_WARNED, value.name).apply()
 
+  /** The same for the manual estimate, kept apart so the two sources never re-arm each other. */
+  var warnedLevelManual: FuelLevel
+    get() = try {
+      FuelLevel.valueOf(prefs.getString(KEY_WARNED_MANUAL, FuelLevel.OK.name) ?: FuelLevel.OK.name)
+    } catch (_: IllegalArgumentException) {
+      FuelLevel.OK
+    }
+    set(value) = prefs.edit().putString(KEY_WARNED_MANUAL, value.name).apply()
+
   /** The car-data permission question is put once by itself; later only from the "Allow" button. */
   var permissionAsked: Boolean
     get() = prefs.getBoolean(KEY_ASKED, false)
@@ -88,6 +97,7 @@ class FuelSettings(context: Context) {
     private const val KEY_LEVEL_LITRES = "state_level_litres"
     private const val KEY_LEVEL_KM = "state_level_km"
     private const val KEY_WARNED = "state_warned_level"
+    private const val KEY_WARNED_MANUAL = "state_warned_level_manual"
     private const val KEY_ASKED = "state_permission_asked"
     private const val KEY_CAR_MEMORY = "state_car_memory"
   }

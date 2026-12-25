@@ -5,7 +5,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.widget.Toast
+import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.bookmarks.data.MapObject
+import app.organicmaps.sdk.routing.RouteMarkType
 import app.organicmaps.sdk.routing.RoutingController
 
 /** Puts a station into the route. Main thread only. */
@@ -71,8 +73,13 @@ object FuelStops {
       controller.isNavigating -> {
         // Adding a stop drops guidance back to planning; pick it up again when the route is built.
         controller.addStop(place)
-        if (controller.isPlanning) resumeGuidance(0)
-        Outcome.STOP_ADDED
+        if (controller.isPlanning) {
+          resumeGuidance(0, lat, lon, undoOnFailure = true)
+          Outcome.STOP_ADDED
+        } else {
+          // Refused (the route has no room for another stop): guidance was never interrupted.
+          Outcome.FAILED
+        }
       }
       controller.isPlanning -> {
         controller.addStop(place)
@@ -91,19 +98,39 @@ object FuelStops {
     Outcome.FAILED
   }
 
-  private fun resumeGuidance(attempt: Int) {
+  /**
+   * Waits for the rebuilt route and starts guidance again. If the route with the new stop cannot
+   * be built (no map there, no road to it) or takes too long, the stop is taken out again and the
+   * old route rebuilt, so a failed detour never leaves the driver without guidance.
+   */
+  private fun resumeGuidance(attempt: Int, lat: Double, lon: Double, undoOnFailure: Boolean) {
     main.postDelayed({
       try {
         val controller = RoutingController.get()
+        val failed = controller.buildState == RoutingController.BuildState.ERROR || attempt >= MAX_POLLS
         when {
           // Already guiding again, or the driver left planning: nothing to do.
           controller.isNavigating || !controller.isPlanning -> Unit
           controller.buildState == RoutingController.BuildState.BUILT -> controller.start()
-          controller.buildState == RoutingController.BuildState.ERROR -> Unit
-          attempt < MAX_POLLS -> resumeGuidance(attempt + 1)
+          failed && undoOnFailure -> undoStop(controller, lat, lon)
+          failed -> Unit
+          else -> resumeGuidance(attempt + 1, lat, lon, undoOnFailure)
         }
       } catch (_: RuntimeException) {
       }
     }, POLL_MS)
   }
+
+  private fun undoStop(controller: RoutingController, lat: Double, lon: Double) {
+    val points = Framework.nativeGetRoutePoints() ?: return
+    val stop = points.firstOrNull {
+      it.mPointType == RouteMarkType.Intermediate && FuelGeo.distanceM(it.mLat, it.mLon, lat, lon) < SAME_POINT_M
+    } ?: return
+    Framework.nativeRemoveRoutePoint(RouteMarkType.Intermediate, stop.mIntermediateIndex)
+    controller.launchPlanning()
+    resumeGuidance(0, lat, lon, undoOnFailure = false)
+    FuelCenter.context()?.let { Toast.makeText(it, R.string.fuel_stop_failed, Toast.LENGTH_LONG).show() }
+  }
+
+  private const val SAME_POINT_M = 30.0
 }

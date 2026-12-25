@@ -68,8 +68,7 @@ object StationSearch {
     val request = RankRequest(input.lat, input.lon, input.route, emptyList(), grade, 0L, null)
     val ahead = input.route?.let { OfflinePlaces.routeAhead(input.lat, input.lon, it, request.maxAheadKm) }
 
-    val provinces = LinkedHashSet(SpainProvinces.codesAt(input.lat, input.lon))
-    if (ahead != null) provinces.addAll(SpainProvinces.codesAlong(ahead))
+    val provinces = provinces(input.lat, input.lon, input.region, ahead)
 
     var report: RefreshReport? = null
     val repository = FuelCenter.repository()
@@ -117,12 +116,18 @@ object StationSearch {
       pricesUnavailable = provinces.isNotEmpty() && official.isEmpty(),
       noPriceSource = provinces.isEmpty(),
       largeFileNeeded = report?.largeFileNeeded == true,
-      refreshFailed = report != null && report.updated.isEmpty() && report.failed.isNotEmpty(),
+      // Also when a refresh the driver asked for could not even start (no network).
+      refreshFailed = if (report != null) report.updated.isEmpty() && report.failed.isNotEmpty()
+      else refresh == Refresh.MANUAL && provinces.isNotEmpty(),
       pricesAsOfMs = cached.minOfOrNull { it.pricesAsOfMs },
       rangeKm = range,
       rangeEstimated = input.reading?.estimated == true,
     )
   }
+
+  @JvmStatic
+  fun provinces(lat: Double, lon: Double, region: String?, routeAhead: DoubleArray?): Set<String> =
+    SpainProvinces.codesFor(lat, lon, region, routeAhead)
 
   /** Range from the car or the estimate; worked out from percent when the tank is known. */
   @JvmStatic

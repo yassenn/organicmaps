@@ -206,13 +206,24 @@ object FuelText {
     CarItemState.PERMISSION_NEEDED -> context.getString(R.string.fuel_car_permission_needed)
     CarItemState.NOT_SENT -> context.getString(R.string.fuel_car_not_sent)
     CarItemState.WAITING -> context.getString(R.string.fuel_car_waiting)
-    CarItemState.LIVE -> view.reading?.let { carReading(context, view.item, it) } ?: context.getString(R.string.fuel_car_not_sent)
+    CarItemState.LIVE -> {
+      val value = view.reading?.let { carReading(context, view.item, it) }
+      val ageMs = view.ageMs ?: 0L
+      when {
+        value == null -> context.getString(R.string.fuel_car_not_sent)
+        // The car has been quiet about this value for a while: say how old it is.
+        ageMs > CAR_VALUE_FRESH_MS -> context.getString(R.string.fuel_car_value_age, value, age(context, ageMs))
+        else -> value
+      }
+    }
     CarItemState.LAST_KNOWN -> {
       val value = view.reading?.let { carReading(context, view.item, it) }
       if (value == null) context.getString(R.string.fuel_car_not_connected)
       else context.getString(R.string.fuel_car_last_known, value, age(context, view.ageMs ?: 0L))
     }
   }
+
+  private const val CAR_VALUE_FRESH_MS = 2 * 60 * 1000L
 
   private fun carReading(context: Context, item: CarItem, reading: CarReading): String? {
     val number = reading.number

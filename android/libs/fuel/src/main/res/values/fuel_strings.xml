@@ -47,6 +47,7 @@
   <!-- Station list -->
   <string name="fuel_best_on_route">Cheapest for %1$s on your route</string>
   <string name="fuel_best_nearby">Cheapest for %1$s nearby</string>
+  <string name="fuel_nearest">Nearest stations</string>
   <string name="fuel_more_stations">More stations</string>
   <string name="fuel_closed_or_far">Closed or out of range</string>
   <string name="fuel_station_unnamed">Fuel station</string>
@@ -98,6 +99,7 @@
   <string name="fuel_car_permission_needed">Permission needed</string>
   <string name="fuel_car_not_sent">Not sent by this car</string>
   <string name="fuel_car_waiting">Waiting for the car…</string>
+  <string name="fuel_car_value_age">%1$s (%2$s)</string>
   <string name="fuel_car_last_known">%1$s (last known, %2$s)</string>
   <string name="fuel_car_connect_note">Connect the phone to Android Auto to read car data. Values marked “last known” are from an earlier drive.</string>
   <string name="fuel_car_old_host">This Android Auto version does not share car data with apps.</string>

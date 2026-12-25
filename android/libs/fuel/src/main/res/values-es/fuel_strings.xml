@@ -43,6 +43,7 @@
 
   <string name="fuel_best_on_route">Más baratas de %1$s en tu ruta</string>
   <string name="fuel_best_nearby">Más baratas de %1$s cerca</string>
+  <string name="fuel_nearest">Gasolineras más cercanas</string>
   <string name="fuel_more_stations">Más gasolineras</string>
   <string name="fuel_closed_or_far">Cerradas o fuera de alcance</string>
   <string name="fuel_station_unnamed">Gasolinera</string>
@@ -93,6 +94,7 @@
   <string name="fuel_car_permission_needed">Falta el permiso</string>
   <string name="fuel_car_not_sent">Este coche no lo envía</string>
   <string name="fuel_car_waiting">Esperando al coche…</string>
+  <string name="fuel_car_value_age">%1$s (%2$s)</string>
   <string name="fuel_car_last_known">%1$s (último dato, %2$s)</string>
   <string name="fuel_car_connect_note">Conecta el teléfono a Android Auto para leer los datos del coche. Los valores marcados como «último dato» son de un viaje anterior.</string>
   <string name="fuel_car_old_host">Esta versión de Android Auto no comparte datos del coche con las aplicaciones.</string>

@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.SystemClock
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.OrganicMaps
+import app.organicmaps.sdk.downloader.MapManager
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.LocationListener
 import app.organicmaps.sdk.sound.TtsPlayer
@@ -69,7 +70,11 @@ object FuelCenter {
 
   private val warningListeners = CopyOnWriteArraySet<WarningListener>()
   private val trip = TripMeter()
-  private var monitor: LowFuelMonitor? = null
+  // One watch per source: the car's values and the manual estimate must not clear or re-arm each other.
+  private var carMonitor: LowFuelMonitor? = null
+  private var manualMonitor: LowFuelMonitor? = null
+  private val lastAnnouncedElapsedMs = HashMap<FuelLevel, Long>()
+  private var lastSeenCarReading: FuelReading? = null
   private var manualKm = Double.NaN
   private var manualKmSaved = 0.0
   private var lastCheckElapsedMs = 0L
@@ -100,9 +105,11 @@ object FuelCenter {
       val helper = organicMaps.locationHelper
       locationHelper = helper
       try {
-        monitor = LowFuelMonitor(FuelSettings(appContext).warnedLevel)
+        val saved = FuelSettings(appContext)
+        carMonitor = LowFuelMonitor(saved.warnedLevel)
+        manualMonitor = LowFuelMonitor(saved.warnedLevelManual)
         helper.addListener(locationListener)
-        hub.addListener { main.post { check(force = true) } }
+        hub.addListener { onCarDataChanged() }
         (appContext as? Application)?.registerActivityLifecycleCallbacks(activityWatcher)
       } catch (_: RuntimeException) {
         // The fuel feature is off for this run; the app itself is unaffected.
@@ -139,7 +146,7 @@ object FuelCenter {
 
   /** The newest warning while the fuel is still low, else null. */
   @JvmStatic
-  fun activeWarning(): LowFuelWarning? = lastWarning?.takeIf { monitor?.level != FuelLevel.OK }
+  fun activeWarning(): LowFuelWarning? = lastWarning
 
   @JvmStatic
   @Synchronized
@@ -237,22 +244,42 @@ object FuelCenter {
     }
   }
 
+  /** Car values arrive many times a second (sensors); only a change in the fuel values matters here. */
+  private fun onCarDataChanged() {
+    val reading = hub.liveFuelReading()
+    if (reading == lastSeenCarReading) return
+    lastSeenCarReading = reading
+    main.post {
+      try {
+        check(force = true)
+      } catch (_: RuntimeException) {
+      }
+    }
+  }
+
   private fun check(force: Boolean) {
     val settings = settings() ?: return
-    val watch = monitor ?: return
     val now = SystemClock.elapsedRealtime()
     if (!force && now - lastCheckElapsedMs < CHECK_EVERY_MS) return
     lastCheckElapsedMs = now
     if (!settings.isWarnEnabled) return
     val reading = currentReading() ?: return
+    val watch = (if (reading.estimated) manualMonitor else carMonitor) ?: return
     val before = watch.level
     val announce = watch.update(reading, settings.limits)
-    if (watch.level != before) settings.warnedLevel = watch.level
+    if (watch.level != before) {
+      if (reading.estimated) settings.warnedLevelManual = watch.level else settings.warnedLevel = watch.level
+    }
     if (watch.level == FuelLevel.OK) {
       lastWarning = null
       bannerPending = null
     }
-    if (announce != null) warn(LowFuelWarning(announce, reading, now), settings)
+    if (announce == null) return
+    // A gauge or low-fuel light that flickers must not nag: the same warning at most every 15 minutes.
+    val last = lastAnnouncedElapsedMs[announce]
+    if (last != null && now - last < MIN_REPEAT_MS) return
+    lastAnnouncedElapsedMs[announce] = now
+    warn(LowFuelWarning(announce, reading, now), settings)
   }
 
   private fun warn(warning: LowFuelWarning, settings: FuelSettings) {
@@ -315,8 +342,12 @@ object FuelCenter {
     lastPrefetchElapsedMs = now
     val context = app ?: return
     val route = routePolyline()?.let { OfflinePlaces.routeAhead(location.latitude, location.longitude, it, PREFETCH_AHEAD_KM) }
-    val provinces = LinkedHashSet(SpainProvinces.codesAt(location.latitude, location.longitude))
-    if (route != null) provinces.addAll(SpainProvinces.codesAlong(route))
+    val region = try {
+      MapManager.nativeFindCountry(location.latitude, location.longitude)
+    } catch (_: Throwable) {
+      null
+    }
+    val provinces = StationSearch.provinces(location.latitude, location.longitude, region, route)
     if (provinces.isEmpty()) return
     network.execute {
       try {
@@ -330,7 +361,8 @@ object FuelCenter {
     override fun onActivityResumed(activity: Activity) {
       resumed = WeakReference(activity)
       // After the activity has finished resuming, so the map screen is attached to the router again.
-      if (activity !is FuelActivity) main.post { if (resumed?.get() === activity) FuelStops.runPending(activity) }
+      // Only the map screen is attached to the router, so only it may act on a requested stop.
+      if (activity.javaClass.simpleName == MAP_ACTIVITY) main.post { if (resumed?.get() === activity) FuelStops.runPending(activity) }
       val pending = bannerPending ?: return
       // A warning raised while the screen was off is still worth showing for a while.
       if (SystemClock.elapsedRealtime() - pending.atElapsedMs < PENDING_BANNER_MS) showBanner(activity, pending)
@@ -349,6 +381,8 @@ object FuelCenter {
   }
 
   private const val CHECK_EVERY_MS = 5_000L
+  private const val MIN_REPEAT_MS = 15 * 60 * 1000L
+  private const val MAP_ACTIVITY = "MwmActivity"
   private const val SAVE_EVERY_KM = 0.3
   private const val PREFETCH_EVERY_MS = 10 * 60 * 1000L
   private const val PREFETCH_AHEAD_KM = 300.0

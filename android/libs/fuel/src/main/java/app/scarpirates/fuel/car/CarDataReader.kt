@@ -118,6 +118,12 @@ class CarDataReader(private val carContext: CarContext) {
     if (settings.permissionAsked) return
     val missing = CarPermissions.missing(carContext)
     if (missing.isEmpty()) return
+    // The question shows on the phone: never while the car is moving. Try again when it may have stopped.
+    val speed = FuelCenter.lastLocation()?.takeIf { it.hasSpeed() }?.speed
+    if (speed == null || speed > STANDSTILL_MPS) {
+      handler.postDelayed({ askOnce() }, ASK_RETRY_MS)
+      return
+    }
     settings.permissionAsked = true
     ask()
   }
@@ -251,5 +257,7 @@ class CarDataReader(private val carContext: CarContext) {
 
   private companion object {
     const val ASK_DELAY_MS = 3_000L
+    const val ASK_RETRY_MS = 30_000L
+    const val STANDSTILL_MPS = 0.5f
   }
 }
