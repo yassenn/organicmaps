@@ -24,7 +24,8 @@ object CameraTwins {
   /** Half-size of the box [plan]'s neighbour lookup must cover, in degrees of latitude. */
   const val SEARCH_DEG = RADIUS_M / 111_000.0
 
-  fun isOfficial(h: Hazard) = h.id.startsWith("dgt-") || h.id.startsWith("sct-")
+  /** DGT, Catalan (SCT) and Madrid city rows: the publishers whose cameras the trip pack carries. */
+  fun isOfficial(h: Hazard) = h.id.startsWith("dgt-") || h.id.startsWith("sct-") || h.id.startsWith("madrid-")
 
   fun isOsm(h: Hazard) = h.id.startsWith("osm-")
 

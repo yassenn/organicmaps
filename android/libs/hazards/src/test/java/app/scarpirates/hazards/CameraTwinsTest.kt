@@ -74,6 +74,31 @@ class CameraTwinsTest {
   }
 
   @Test
+  fun oppositeCarriagewaysOfTheA42StayTwoCameras() {
+    // Real pair of the trip pack: 36 m apart, headings 190 and 10. The backend keeps both; so must the phone.
+    val official = camera("dgt-guid_cabinacinemometro_120661", 39.986393, -3.964661, heading = 190)
+    val other = camera("osm-n992003876", 39.9864891, -3.9642553, heading = 10)
+    assertEquals(false, CameraTwins.areTwins(official, other))
+    TripPack.apply(store, listOf(official, other))
+    assertEquals(setOf(official.id, other.id), store.ids())
+    store.applyOpenArea("osm-tile-1", listOf(other))
+    assertEquals(setOf(official.id, other.id), store.ids())
+  }
+
+  @Test
+  fun madridRedLightCameraCoversItsOsmTwin() {
+    // Real pair: Madrid's open-data row (no heading) and the OpenStreetMap camera 4 m from it.
+    val madrid = camera("madrid-redlight-539", 40.4400855, -3.7101321, type = HazardType.RED_LIGHT_CAMERA)
+    val twin = camera("osm-r12863024", 40.44012, -3.71015, heading = 200, type = HazardType.RED_LIGHT_CAMERA)
+    TripPack.apply(store, listOf(madrid))
+    store.applyOpenArea("osm-tile-1", listOf(twin))
+    assertEquals(setOf(madrid.id), store.ids())
+    // A speed camera at the same junction is another device.
+    store.applyOpenArea("osm-tile-2", listOf(camera("osm-n7", 40.44012, -3.71015)))
+    assertEquals(setOf(madrid.id, "osm-n7"), store.ids())
+  }
+
+  @Test
   fun distinctCamerasStay() {
     val line = listOf(listOf(40.0, -3.0), listOf(40.02, -3.0))
     val others = listOf(

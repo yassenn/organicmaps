@@ -384,4 +384,42 @@ class PossibleRadarTest {
   private companion object {
     const val KM_PER_DEG = 111.195
   }
+
+  @Test
+  fun theRealZonesOfThePackWarnOnceInEitherDirection() {
+    val pack = File("../../app/src/main/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!
+    val zones = pack.rows.filter { it.type == HazardType.POSSIBLE_RADAR }
+    assertEquals(5, zones.size)
+    val store = HazardStore(context)
+    try {
+      TripPack.apply(store, pack.rows)
+    } finally {
+      store.close()
+    }
+    for (z in zones) for (line in listOf(z.line!!, z.line!!.reversed())) {
+      freshEngine()
+      // Approach from 1.5 km before the entry, along the zone's first leg carried backwards, then drive it all.
+      val (a, b) = line[0] to line[1]
+      val leg = metres(a, b)
+      val start = listOf(a[0] + (a[0] - b[0]) * 1_500 / leg, a[1] + (a[1] - b[1]) * 1_500 / leg)
+      val path = listOf(start) + line
+      val alerts = ArrayList<HazardAlert>()
+      for (k in 1 until path.size) {
+        val (p, q) = path[k - 1] to path[k]
+        val n = Math.max(1, (metres(p, q) / 100).toInt())
+        val heading = (Math.toDegrees(Math.atan2((q[1] - p[1]) * Math.cos(Math.toRadians(p[0])), q[0] - p[0])) + 360) % 360
+        for (i in 0 until n) {
+          clock += 4_000
+          val fix = HazardFix(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n, heading, 25.0, null)
+          HazardAlertService.nextAlert(context, fix, null, clock, emptyMap())?.let { alerts.add(it) }
+        }
+      }
+      assertEquals("${z.id}: ${alerts.map { it.hazard.id }}", listOf(z.id), alerts.map { it.hazard.id })
+      assertTrue("${z.id} warned ${alerts[0].distanceM} m before", alerts[0].distanceM in 1.0..1_000.0)
+      assertEquals(z.id, 5_000.0, alerts[0].zoneLengthM!!, 100.0)
+    }
+  }
+
+  private fun metres(a: List<Double>, b: List<Double>) =
+    Math.hypot((a[0] - b[0]) * 111_132.0, (a[1] - b[1]) * 111_320.0 * Math.cos(Math.toRadians(a[0])))
 }
