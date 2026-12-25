@@ -100,6 +100,9 @@ public final class HazardLayerController {
       }
       // No route (empty polyline) -> show everything; route -> corridor + direction filter.
       // The driver's approach-card answers win over the rows' headings.
+      // This is a bare thread: anything thrown here would end the app. A route or a row the
+      // filter cannot handle costs this one repaint, never the app.
+      try {
       final Map<String, UserDirection> overrides = mDirections.all();
       final List<Hazard> shown = HazardRouteFilter.INSTANCE.filter(
           hazards, route, HazardRouteFilter.DEFAULT_CORRIDOR_METERS,
@@ -115,6 +118,9 @@ public final class HazardLayerController {
         if (mGeneration.get() == generation)
           pushToNative(enabled, highlights, overrides);
       });
+      } catch (final RuntimeException e) {
+        android.util.Log.e("ScarHazard", "hazard layer: repaint skipped", e);
+      }
     }).start();
   }
 
