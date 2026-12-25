@@ -156,6 +156,7 @@ class HazardStoreConcurrentUpgradeTest {
   @Test
   fun version3UpgradesStraightToVersion5() {
     oldPhone(3)
+    HazardStore(context).run { ids(); close() }
     assertUpgradedAndComplete("3 to 5")
   }
 
