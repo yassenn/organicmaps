@@ -6,6 +6,15 @@ package app.scarpirates.hazards
  * kilometres from both of its ends).
  */
 internal object LineBounds {
+  /** True when every point of [line] is a [lat, lon] pair: only such a line may be measured. */
+  fun isUsable(line: List<List<Double>?>?): Boolean = line != null && line.all { it != null && it.size >= 2 }
+
+  /**
+   * [h] as the app may use it: a line with a broken point (a bundle or a server answer gone wrong)
+   * is dropped, so the row is a plain point and no code that walks lines can trip over it.
+   */
+  fun sane(h: Hazard): Hazard = if (h.line == null || isUsable(h.line)) h else h.copy(line = null)
+
   /** `[minLat, maxLat, minLon, maxLon]` of the line and the stored point; null for a point row. */
   fun of(h: Hazard): DoubleArray? {
     val line: List<List<Double>?> = h.line ?: return null

@@ -143,7 +143,12 @@ class HazardAlertEngine(
     for (hazard in hazards) {
       if (hazard.isExpired(nowUtc)) continue
       if (WatchedZone.isZone(hazard)) {
-        val alert = zoneAlert(fix, hazard, bearing) ?: continue
+        // One row that cannot be measured must never cost the driver the other warnings.
+        val alert = (try {
+          zoneAlert(fix, hazard, bearing)
+        } catch (_: RuntimeException) {
+          null
+        }) ?: continue
         if (bestZone == null || alert.distanceM < bestZone!!.distanceM) bestZone = alert
         continue
       }

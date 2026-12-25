@@ -411,7 +411,8 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
     return hazards
   }
 
-  private fun rowToHazard(c: Cursor): Hazard = gson.fromJson(c.getString(11), Hazard::class.java)
+  /** Every row any part of the app reads comes through here, so a broken line stops here ([LineBounds.sane]). */
+  private fun rowToHazard(c: Cursor): Hazard = LineBounds.sane(gson.fromJson(c.getString(11), Hazard::class.java))
 
   /**
    * Every [HazardStore] has its own helper, and several open at app start. Android reads the database

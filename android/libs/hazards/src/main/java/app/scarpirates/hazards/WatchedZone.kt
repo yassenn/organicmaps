@@ -31,10 +31,11 @@ object WatchedZone {
   fun ends(h: Hazard): Pair<List<Double>, List<Double>>? {
     if (!canBeZone(h.type)) return null
     val line = h.line ?: return null
-    if (line.size < 2) return null
+    // Every point must be a pair: a row whose line has a broken point is never a zone.
+    if (line.size < 2 || !LineBounds.isUsable(line)) return null
     val a = line.first()
     val b = line.last()
-    if (a.size < 2 || b.size < 2 || (a[0] == b[0] && a[1] == b[1])) return null
+    if (a[0] == b[0] && a[1] == b[1]) return null
     return a to b
   }
 

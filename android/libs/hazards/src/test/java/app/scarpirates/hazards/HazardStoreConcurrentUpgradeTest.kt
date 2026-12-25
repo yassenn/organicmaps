@@ -160,6 +160,88 @@ class HazardStoreConcurrentUpgradeTest {
     assertUpgradedAndComplete("3 to 5")
   }
 
+  // ---- A real database, when one is given ----
+
+  private class Census(val rows: Int, val reports: Int, val regionRows: Int, val regionBundles: Int, val lined: Int, val boxed: Int,
+    val version: Int, val digest: String) {
+    override fun toString() = "rows=$rows reports=$reports regionRows=$regionRows regionBundles=$regionBundles withLine=$lined boxed=$boxed version=$version"
+  }
+
+  private fun census(): Census = raw { db ->
+    val hasBox = db.rawQuery("PRAGMA table_info(hazards)", null).use { c ->
+      var found = false
+      while (c.moveToNext()) if (c.getString(1) == "min_lat") found = true
+      found
+    }
+    // Every row's id and payload, and every user table, in one digest: nothing may change but the new columns.
+    val md = java.security.MessageDigest.getInstance("SHA-256")
+    for (sql in listOf("SELECT id, type, lat, lon, payload FROM hazards ORDER BY id", "SELECT client_id, uploaded, payload FROM reports ORDER BY client_id",
+      "SELECT region_id, hazard_id, owned FROM region_rows ORDER BY region_id, hazard_id", "SELECT region_id FROM region_bundles ORDER BY region_id")) {
+      db.rawQuery(sql, null).use { c ->
+        while (c.moveToNext()) for (k in 0 until c.columnCount) md.update((c.getString(k) ?: "\u0000").toByteArray())
+      }
+    }
+    Census(
+      count(db, "SELECT COUNT(*) FROM hazards"), count(db, "SELECT COUNT(*) FROM reports"), count(db, "SELECT COUNT(*) FROM region_rows"),
+      count(db, "SELECT COUNT(*) FROM region_bundles"), count(db, "SELECT COUNT(*) FROM hazards WHERE payload LIKE '%\"line\"%'"),
+      if (hasBox) count(db, "SELECT COUNT(*) FROM hazards WHERE min_lat IS NOT NULL AND max_lat IS NOT NULL AND min_lon IS NOT NULL AND max_lon IS NOT NULL") else 0,
+      db.version, md.digest().joinToString("") { "%02x".format(it) },
+    )
+  }
+
+  /**
+   * Upgrades a copy of a real phone's database. Runs only when the environment variable
+   * SCAR_REAL_HAZARDS_DB names such a file (it is never part of the repository); the file itself is
+   * only read. Two stores open the copy at once, then it is opened again and upgraded a second time.
+   */
+  @Test
+  fun aRealPhoneDatabaseUpgradesWithTwoOpenersAndLosesNothing() {
+    val source = System.getenv("SCAR_REAL_HAZARDS_DB")?.let { java.io.File(it) }
+    org.junit.Assume.assumeTrue("no real database given (SCAR_REAL_HAZARDS_DB)", source != null && source.isFile)
+    val target = context.getDatabasePath("hazards.db")
+    val pool = Executors.newFixedThreadPool(2)
+    try {
+      repeat(5) { round ->
+        context.deleteDatabase("hazards.db")
+        target.parentFile!!.mkdirs()
+        source!!.copyTo(target, overwrite = true)
+        val before = census()
+        assertTrue("round $round: an old database, $before", before.version in 2..4)
+        val barrier = CyclicBarrier(2)
+        val failures = (0..1).map {
+          pool.submit<Throwable?> {
+            val store = HazardStore(context)
+            try {
+              barrier.await(10, TimeUnit.SECONDS)
+              store.ids()
+              null
+            } catch (t: Throwable) {
+              t
+            } finally {
+              store.close()
+            }
+          }
+        }.mapNotNull { it.get(120, TimeUnit.SECONDS) }
+        assertEquals("round $round", emptyList<String>(), failures.map { it.toString() })
+        val after = census()
+        println("real database, round $round: before $before; after $after")
+        assertEquals(5, after.version)
+        assertEquals("round $round: rows, reports and region tables unchanged", before.digest, after.digest)
+        assertEquals(before.lined, after.lined)
+        assertEquals("round $round: every row with a line has its box", after.lined, after.boxed)
+        // A second upgrade of the same file (the version put back) changes nothing.
+        raw { it.version = before.version }
+        HazardStore(context).run { ids(); close() }
+        val again = census()
+        assertEquals(after.toString(), again.toString())
+        assertEquals(after.digest, again.digest)
+      }
+    } finally {
+      pool.shutdownNow()
+      context.deleteDatabase("hazards.db")
+    }
+  }
+
   private companion object {
     const val NOW = "2026-12-25T00:00:00Z"
   }

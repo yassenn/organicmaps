@@ -179,4 +179,68 @@ class StoreReviewFixesTest {
       forget()
     }
   }
+
+  // ---- A row whose line has a broken point ----
+
+  /** A possible-radar zone as a bundle could deliver it: the middle point of its line lost a number. */
+  private fun brokenZone(): Hazard = HazardGson.create().fromJson(
+    """{"id":"ma-bo7052-row-bad","type":"possible_radar","lat":34.02,"lon":-6.0,"created_at":"2026-12-25T00:00:00Z",
+      |"road":"N8","line":[[34.0,-6.0],[34.02],[34.04,-6.0]]}""".trimMargin(), Hazard::class.java,
+  )
+
+  @Test
+  fun aZoneWithABrokenPointFromABundleIsNeverAZoneAndSilencesNothing() {
+    val raw = brokenZone()
+    assertEquals(3, raw.line!!.size)
+    assertEquals(1, raw.line!![1].size)
+    // As parsed, before any store: not a zone, and nothing that reads it throws.
+    assertEquals(false, WatchedZone.isZone(raw))
+    assertEquals(null, WatchedZone.ends(raw))
+    assertEquals(0, HazardRouteHighlights.build(listOf(raw)).kinds.size + 0 * raw.line!!.size - 0)
+    val route = DoubleArray(2 * 101) { i -> if (i % 2 == 0) 33.97 + 0.1 * (i / 2) / 100 else -6.0 }
+    HazardRouteFilter.filter(listOf(raw), route)
+    HazardRouteHighlights.forRoute(listOf(raw), listOf(raw), route)
+
+    val camera = cam("osm-n1", 34.03)
+    val good = Hazard(id = "ma-bo7052-row-good", type = HazardType.POSSIBLE_RADAR, lat = 34.12, lon = -6.0,
+      createdAt = "2026-12-25T00:00:00Z", road = "N8", line = listOf(listOf(34.10, -6.0), listOf(34.12, -6.0), listOf(34.14, -6.0)))
+    val store = HazardStore(context)
+    try {
+      store.applyRegionBundle("Morocco_Test", listOf(raw, camera, good))
+      // Stored and found, as a plain point without a line.
+      val read = store.activeHazardById(raw.id, "2026-12-25T00:00:00Z")!!
+      assertEquals(null, read.line)
+      assertEquals(false, WatchedZone.isZone(read))
+      assertEquals(setOf(raw.id, camera.id, good.id), store.ids())
+    } finally {
+      store.close()
+    }
+    // A drive past it, without and with a route: the camera beside it and the next zone both still warn.
+    HazardAlertService.reset()
+    HazardAlertService.applyDistanceFactor(1f)
+    for (r in listOf<DoubleArray?>(null, DoubleArray(2 * 301) { i -> if (i % 2 == 0) 33.95 + 0.25 * (i / 2) / 300 else -6.0 })) {
+      HazardAlertService.reset()
+      val warned = ArrayList<String>()
+      var lat = 33.96
+      var t = 1_798_200_000_000L
+      while (lat <= 34.16) {
+        HazardAlertService.nextAlert(context, HazardFix(lat, -6.0, 0.0, 25.0, "N8"), r, t)?.let { warned.add(it.hazard.id) }
+        lat += 0.0005
+        t += 2_000L
+      }
+      assertEquals(if (r == null) "no route" else "route", listOf(camera.id, good.id), warned.filter { it != raw.id })
+    }
+  }
+
+  @Test
+  fun theEngineSkipsARowItCannotMeasureAndWarnsAboutTheRest() {
+    // Straight into the engine, as if a broken row had got past everything else.
+    val broken = brokenZone().copy(line = listOf(listOf(34.0, -6.0), listOf(34.02, -6.0), listOf(34.04, -6.0)))
+    val engine = HazardAlertEngine(HazardAlertThresholds())
+    val camera = cam("osm-n1", 34.003)
+    // The raw row is no zone, so it is weighed as a point like any other hazard; the camera warns.
+    val first = engine.onLocation(HazardFix(34.0, -6.0, 0.0, 14.0), 1_798_200_000_000L, listOf(brokenZone(), camera))
+    assertEquals(true, first != null)
+    assertEquals(true, WatchedZone.isZone(broken))
+  }
 }
