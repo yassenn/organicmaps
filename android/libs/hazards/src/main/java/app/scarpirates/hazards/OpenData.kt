@@ -129,8 +129,9 @@ object OpenDataHttp {
 
 /**
  * OpenStreetMap through Overpass: speed cameras, enforcement devices and relations (with their
- * from -> to stretch and maxspeed), plate readers and traffic CCTV. Same query and mapping as the
- * backend's tile ingest (`hazard-service/import_osm.py`), so ids line up with our bundles.
+ * from -> to stretch and maxspeed), plate readers and traffic CCTV. Same query, ids and types as the
+ * backend's tile ingest (`hazard-service/import_osm.py`, rule in its DATA-SOURCES.md: "One OSM
+ * device, one id, one type"), so a camera fetched here is the same row as in the pack and bundles.
  */
 class OverpassSource(
   private val http: OpenHttp,
@@ -197,10 +198,29 @@ class OverpassSource(
       """.trimIndent()
     }
 
-    /** Backend type of an OSM element, or null when it is not one of ours (import_osm.classify). */
+    /** Enforcement kinds that only watch a red light; the others of [ENFORCEMENT] measure speed. */
+    private val RED_KINDS = setOf("traffic_signals", "red_light_camera")
+    private val CAMERA_WIRES = setOf("fixed_camera", "red_light_camera")
+    private val NOT_A_CAMERA_MAN_MADE = setOf("gantry", "mast", "street_cabinet", "column", "tower", "pole")
+
+    /**
+     * The one type rule of the backend (hazard-service DATA-SOURCES.md, "One OSM device, one id, one
+     * type"): a camera is red-light only when it has at least one enforcement kind, every kind is a
+     * red-light one, and no speed limit is on it or on its relations. [kinds]: the element's own
+     * enforcement tag plus the kind of every enforcement relation it is a device of.
+     */
+    fun cameraKind(kinds: Set<String>, maxspeed: String?): String =
+      if (kinds.isNotEmpty() && RED_KINDS.containsAll(kinds) && maxspeed.isNullOrBlank()) "red_light_camera" else "fixed_camera"
+
+    private fun ownKinds(tags: Map<String, String>): Set<String> =
+      tags["enforcement"].orEmpty().split(';').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+
+    /**
+     * Backend type of an OSM element by its own tags, or null when it is not one of ours
+     * (import_osm.classify). A camera's relations can still make it the other camera kind ([parse]).
+     */
     fun classify(tags: Map<String, String>): String? {
-      // Traffic-light cameras stay "fixed_camera", as in the backend, so its re-check agrees.
-      if (tags["highway"] == "speed_camera" || tags["enforcement"] in ENFORCEMENT) return "fixed_camera"
+      if (tags["highway"] == "speed_camera" || tags["enforcement"] in ENFORCEMENT) return cameraKind(ownKinds(tags), tags["maxspeed"])
       if (tags["man_made"] == "surveillance") {
         if (tags["surveillance:type"]?.uppercase() == "ALPR") return "alpr_camera"
         if (tags["surveillance:zone"] == "traffic") return "traffic_surveillance"
@@ -208,21 +228,45 @@ class OverpassSource(
       return null
     }
 
+    /**
+     * Whether a relation's "device" member is the camera itself: an untagged node, a camera or a
+     * surveillance node. A traffic light, a crossing, a sign, a gantry or a mast is where the camera
+     * looks or hangs, not the device (import_world_osm.is_camera_device).
+     */
+    fun isCameraDevice(tags: Map<String, String>): Boolean {
+      if (tags.isEmpty()) return true
+      if (tags["man_made"] == "surveillance" || tags["highway"] == "speed_camera" || tags["highway"] == "red_light_camera") return true
+      if ("crossing" in tags || !tags["railway"].isNullOrEmpty() || !tags["barrier"].isNullOrEmpty()) return false
+      if (!tags["highway"].isNullOrEmpty()) return false
+      if (tags["man_made"] in NOT_A_CAMERA_MAN_MADE) return false
+      return true
+    }
+
     private fun heading(v: String?): Int? = v?.toDoubleOrNull()?.let { (it.toInt() % 360 + 360) % 360 }
 
     private fun tags(o: JsonObject): Map<String, String> =
       o.getAsJsonObject("tags")?.entrySet()?.associate { it.key to it.value.asString }.orEmpty()
 
-    /** Overpass JSON -> points, enforcement relations folded onto their devices. */
+    /**
+     * Overpass JSON -> points. One row per device, under the id the backend gives it:
+     * - the device node's (osm-n) when that node is a camera, a surveillance node or untagged;
+     * - the relation's (osm-r, at the first device, else at "from") only when no device is a camera;
+     *   several relations of one type on the same node share the row of the lowest relation id.
+     * A row holds one line: that of the lowest relation id with exactly one "from" and one "to".
+     */
     fun parse(json: String, nowUtc: String): List<OpenPoint> {
       val els = JsonParser.parseString(json).asJsonObject.getAsJsonArray("elements")
         ?: error("no elements")
       val nodes = HashMap<Long, JsonObject>()
       val out = LinkedHashMap<String, OpenPoint>()
+      // Enforcement kinds of every row that is an element of its own (not a relation's row).
+      val kinds = HashMap<String, MutableSet<String>>()
+      val relations = ArrayList<JsonObject>()
       for (e in els) {
         val o = e.asJsonObject
         val type = o.get("type").asString
         if (type == "node") nodes[o.get("id").asLong] = o
+        if (type == "relation") relations.add(o)
         if (type != "node" && type != "way") continue
         val t = tags(o)
         val wire = classify(t) ?: continue
@@ -230,12 +274,15 @@ class OverpassSource(
         val lon = o.get("lon")?.asDouble ?: o.getAsJsonObject("center")?.get("lon")?.asDouble ?: continue
         val ext = "$type/${o.get("id").asLong}"
         out[ext] = point(ext, wire, lat, lon, heading(t["direction"]), t["ref"], t["maxspeed"], null, nowUtc)
+        kinds[ext] = ownKinds(t).toMutableSet()
       }
-      for (e in els) {
-        val o = e.asJsonObject
-        if (o.get("type").asString != "relation") continue
+      // (anchor node, type) -> the relation row there: two relations on one crossing are one camera.
+      val anchored = HashMap<Pair<Long, String>, String>()
+      relations.sortBy { it.get("id").asLong }
+      for (o in relations) {
         val t = tags(o)
-        if (t["enforcement"] !in ENFORCEMENT) continue
+        val kind = t["enforcement"] ?: continue
+        if (kind !in ENFORCEMENT) continue
         val roles = HashMap<String, MutableList<JsonObject>>()
         for (m in o.getAsJsonArray("members") ?: continue) {
           val mo = m.asJsonObject
@@ -247,7 +294,7 @@ class OverpassSource(
         val to = roles["to"]?.firstOrNull()
         // Only an average-speed section is a stretch: a maxspeed relation's from/to marks where
         // a point radar applies, and a line there would paint a red section that does not exist.
-        val section = t["enforcement"] == "average_speed" || t["enforcement"] == "section_control"
+        val section = kind == "average_speed" || kind == "section_control"
         // One entry and one exit only: a relation listing several (a network of cameras) has no
         // single stretch, and pairing its first 'from' with its first 'to' draws a false section.
         val single = roles["from"]?.size == 1 && roles["to"]?.size == 1
@@ -258,23 +305,50 @@ class OverpassSource(
           null
         }
         val relHeading = heading(t["direction"])
+        val relSpeed = t["maxspeed"]
         var attached = false
         for (d in roles["device"].orEmpty()) {
           val ext = "node/${d.get("id").asLong}"
-          val p = out[ext] ?: continue
+          var p = out[ext]
+          if (p == null) {
+            val dt = tags(d)
+            // A crossing, a traffic light, a road node: the relation stands for it below.
+            if (!isCameraDevice(dt)) continue
+            p = point(ext, "fixed_camera", d.get("lat").asDouble, d.get("lon").asDouble, heading(dt["direction"]), dt["ref"], dt["maxspeed"], null, nowUtc)
+            kinds[ext] = HashSet()
+          }
           val h = p.hazard
           out[ext] = p.copy(
             hazard = h.copy(heading = h.heading ?: relHeading, line = h.line ?: line),
-            maxspeed = p.maxspeed ?: t["maxspeed"],
+            maxspeed = p.maxspeed?.takeIf { it.isNotBlank() } ?: relSpeed,
           )
+          kinds.getValue(ext).add(kind)
           attached = true
         }
         if (attached) continue
         val anchor = roles["device"]?.firstOrNull() ?: from ?: continue
+        val relType = cameraKind(setOf(kind), relSpeed)
+        val key = anchor.get("id").asLong to relType
+        val first = anchored[key]
+        if (first != null) { // relations come in id order: the lowest id keeps the row
+          val p = out.getValue(first)
+          val h = p.hazard
+          out[first] = p.copy(
+            hazard = h.copy(heading = h.heading ?: relHeading, line = h.line ?: line),
+            maxspeed = p.maxspeed?.takeIf { it.isNotBlank() } ?: relSpeed,
+          )
+          continue
+        }
         val ext = "relation/${o.get("id").asLong}"
-        out[ext] = point(
-          ext, "fixed_camera", anchor.get("lat").asDouble, anchor.get("lon").asDouble, relHeading, t["ref"], t["maxspeed"], line, nowUtc,
-        )
+        anchored[key] = ext
+        out[ext] = point(ext, relType, anchor.get("lat").asDouble, anchor.get("lon").asDouble, relHeading, t["ref"], relSpeed, line, nowUtc)
+      }
+      // The kinds are complete only now: a speed_camera node whose relations are all red-light ones is a red-light camera.
+      for ((ext, k) in kinds) {
+        val p = out.getValue(ext)
+        if (p.wireType !in CAMERA_WIRES) continue
+        val wire = cameraKind(k, p.maxspeed)
+        if (wire != p.wireType) out[ext] = p.copy(hazard = p.hazard.copy(type = HazardType.fromWire(wire)), wireType = wire)
       }
       return out.values.toList()
     }

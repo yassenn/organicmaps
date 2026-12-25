@@ -86,6 +86,21 @@ class CameraTwinsTest {
   }
 
   @Test
+  fun aNewerPackThatGivesTheOfficialRowItsHeadingBringsTheOtherCarriagewayBack() {
+    // The 2026-12-22 pack had the DGT camera without a heading, so the camera 36 m away counted as its
+    // twin and was not stored. The next pack says 190 against 10: two cameras, and both must be there.
+    val before = camera("dgt-guid_cabinacinemometro_120661", 39.986393, -3.964661)
+    val other = camera("osm-n992003876", 39.9864891, -3.9642553, heading = 10)
+    TripPack.apply(store, listOf(before, other))
+    assertEquals(setOf(before.id), store.ids())
+    TripPack.apply(store, listOf(before.copy(heading = 190), other))
+    assertEquals(setOf(before.id, other.id), store.ids())
+    // The other way round: the official row loses nothing when the twin is still a twin.
+    TripPack.apply(store, listOf(before.copy(heading = 20), other))
+    assertEquals(setOf(before.id), store.ids())
+  }
+
+  @Test
   fun madridRedLightCameraCoversItsOsmTwin() {
     // Real pair: Madrid's open-data row (no heading) and the OpenStreetMap camera 4 m from it.
     val madrid = camera("madrid-redlight-539", 40.4400855, -3.7101321, type = HazardType.RED_LIGHT_CAMERA)

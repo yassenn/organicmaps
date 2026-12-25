@@ -48,6 +48,7 @@ object CameraTwins {
    */
   fun plan(incoming: Collection<Hazard>, storedNear: (Hazard) -> List<Hazard>): Plan {
     val officials = Grid(incoming.filter { isOfficial(it) && mergeable(it) })
+    val incomingIds = incoming.mapTo(HashSet()) { it.id }
     val deleteIds = HashSet<String>()
     for (o in officials.all) {
       for (s in storedNear(o)) if (isOsm(s) && areTwins(o, s)) deleteIds.add(s.id)
@@ -55,7 +56,9 @@ object CameraTwins {
     val write = incoming.filter { h ->
       if (!isOsm(h) || !mergeable(h)) return@filter true
       val coveredHere = officials.near(h).any { areTwins(it, h) }
-      !coveredHere && storedNear(h).none { isOfficial(it) && areTwins(it, h) }
+      // A stored official row that this write replaces is judged as it will be (above), not as it
+      // was: a pack that gives a camera its heading can show it is the other carriageway's.
+      !coveredHere && storedNear(h).none { it.id !in incomingIds && isOfficial(it) && areTwins(it, h) }
     }
     val written = write.mapTo(HashSet()) { it.id }
     return Plan(write, deleteIds - written)
