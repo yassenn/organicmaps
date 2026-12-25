@@ -134,4 +134,37 @@ class CloseCamerasTest {
     }
     assertEquals(2, count)
   }
+
+  @Test
+  fun aCameraTheDriverSaidWatchesTheOtherSideDoesNotSilenceItsNeighbour() {
+    // Two rows 10 m apart, no headings. The driver answered "other side" for one of them: they are
+    // two cameras then, and the one for this side still warns, whichever comes first.
+    val a = cam("dgt-a", HazardType.FIXED_CAMERA, 40.0, -3.7)
+    val b = cam("dgt-b", HazardType.FIXED_CAMERA, north(10.0), -3.7)
+    for (rows in listOf(listOf(a, b), listOf(b, a))) {
+      for (opposite in listOf("dgt-a", "dgt-b")) {
+        val engine = HazardAlertEngine(HazardAlertThresholds())
+        val warned = ArrayList<String>()
+        var m = -700.0
+        var t = t0
+        while (m <= 300.0) {
+          engine.onLocation(HazardFix(north(m), -3.7, 0.0, 14.0), t, rows, mapOf(opposite to UserDirection.OPPOSITE))?.let { warned.add(it.hazard.id) }
+          m += 14.0
+          t += 1000L
+        }
+        assertEquals("$opposite other side", setOf("dgt-a", "dgt-b"), warned.toSet())
+      }
+    }
+    // The same answer for both, or "this side" for one: one camera, one warning.
+    val engine = HazardAlertEngine(HazardAlertThresholds())
+    var count = 0
+    var m = -700.0
+    var t = t0
+    while (m <= 300.0) {
+      engine.onLocation(HazardFix(north(m), -3.7, 0.0, 14.0), t, listOf(a, b), mapOf("dgt-a" to UserDirection.OURS))?.let { count++ }
+      m += 14.0
+      t += 1000L
+    }
+    assertEquals(1, count)
+  }
 }

@@ -120,7 +120,13 @@ class HazardAlertEngine(
    * Feed one location fix; returns the hazard to warn about now, or null.
    * At most one alert per fix: the nearest qualifying hazard wins.
    */
-  fun onLocation(fix: HazardFix, nowMs: Long, hazards: List<Hazard>): HazardAlert? {
+  fun onLocation(
+    fix: HazardFix,
+    nowMs: Long,
+    hazards: List<Hazard>,
+    /** What the driver said about cameras' sides, by hazard id (approach card). */
+    answers: Map<String, UserDirection> = emptyMap(),
+  ): HazardAlert? {
     val bearing = deriveBearing(fix, nowMs)
     lastFix = fix
     if (nowMs - lastFixAtMs > NEW_TRIP_MS) warnedZones.clear()
@@ -165,7 +171,10 @@ class HazardAlertEngine(
       // The same camera stored twice (two DGT cabins at one point, a junction mapped twice in
       // OpenStreetMap) is one warning: its other rows count as warned with it.
       for (other in hazards) {
-        if (other.id != best.hazard.id && isSameCamera(best.hazard, other) && !isBehind(fix, other, bearing)) {
+        // Not when the driver said one of the two watches the other side and not the other: then
+        // they are two cameras, and the one for this side must still warn.
+        val sameSide = (answers[best.hazard.id] == UserDirection.OPPOSITE) == (answers[other.id] == UserDirection.OPPOSITE)
+        if (other.id != best.hazard.id && sameSide && isSameCamera(best.hazard, other) && !isBehind(fix, other, bearing)) {
           lastAlertedAtMs[other.id] = nowMs
         }
       }

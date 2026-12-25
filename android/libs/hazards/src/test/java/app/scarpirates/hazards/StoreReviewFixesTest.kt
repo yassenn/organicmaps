@@ -83,4 +83,100 @@ class StoreReviewFixesTest {
       store.close()
     }
   }
+
+  // ---- The driver's direction answers follow a camera whose row is replaced ----
+  // All coordinates here are made up.
+
+  private val answers get() = HazardDirectionStore(context)
+
+  private fun forget() {
+    for (id in answers.all().keys) answers.clear(id)
+  }
+
+  @Test
+  fun anAnswerFollowsACameraThatChangesItsId() {
+    forget()
+    val store = HazardStore(context)
+    try {
+      val relation = cam("osm-r500", 40.0, HazardType.RED_LIGHT_CAMERA)
+      val node = cam("osm-n700", 40.0, HazardType.RED_LIGHT_CAMERA)
+      TripPack.apply(store, listOf(relation, cam("dgt-far", 41.0)))
+      answers.set("osm-r500", UserDirection.OPPOSITE)
+      answers.set("dgt-far", UserDirection.OURS)
+      // The next pack stores the same device under its node id, at the same place.
+      TripPack.apply(store, listOf(node, cam("dgt-far", 41.0)))
+      assertEquals(setOf("osm-n700", "dgt-far"), store.ids())
+      assertEquals(UserDirection.OPPOSITE, answers.get("osm-n700"))
+      // Nothing is deleted: the old id keeps its answer, the others are untouched.
+      assertEquals(mapOf("osm-r500" to UserDirection.OPPOSITE, "osm-n700" to UserDirection.OPPOSITE, "dgt-far" to UserDirection.OURS), answers.all())
+      // Applying again changes nothing.
+      TripPack.apply(store, listOf(node, cam("dgt-far", 41.0)))
+      assertEquals(3, answers.all().size)
+      assertEquals(UserDirection.OPPOSITE, answers.get("osm-n700"))
+    } finally {
+      store.close()
+      forget()
+    }
+  }
+
+  @Test
+  fun anAnswerFollowsAnOsmCameraMergedIntoTheOfficialRow() {
+    forget()
+    val store = HazardStore(context)
+    try {
+      store.upsert(listOf(cam("osm-n1", 40.0002)))
+      answers.set("osm-n1", UserDirection.OURS)
+      // The official row of the same camera arrives 22 m away (a sync, a bundle, the pack): the OSM twin goes.
+      store.upsert(listOf(cam("dgt-x", 40.0)))
+      assertEquals(setOf("dgt-x"), store.ids())
+      assertEquals(UserDirection.OURS, answers.get("dgt-x"))
+      assertEquals(UserDirection.OURS, answers.get("osm-n1"))
+    } finally {
+      store.close()
+      forget()
+    }
+  }
+
+  @Test
+  fun anAnswerIsNotMovedWhenItIsNotClearWhichRowTookThePlace() {
+    forget()
+    val store = HazardStore(context)
+    try {
+      TripPack.apply(store, listOf(cam("osm-r500", 40.0)))
+      answers.set("osm-r500", UserDirection.OURS)
+      // Two cameras within 50 m take its place: which one the driver meant cannot be told.
+      TripPack.apply(store, listOf(cam("osm-n1", 40.0001), cam("osm-n2", 39.9999)))
+      assertEquals(mapOf("osm-r500" to UserDirection.OURS), answers.all())
+
+      // Nothing within 50 m, another type, or the other direction: not moved either.
+      answers.set("osm-n1", UserDirection.OPPOSITE)
+      TripPack.apply(store, listOf(cam("osm-n2", 39.9999), cam("osm-n3", 40.0011)))
+      assertEquals(null, answers.get("osm-n3"))
+      TripPack.apply(store, listOf(cam("osm-n1", 40.0001, heading = 10)))
+      answers.set("osm-n1", UserDirection.OPPOSITE)
+      TripPack.apply(store, listOf(cam("osm-n4", 40.0001, HazardType.RED_LIGHT_CAMERA), cam("osm-n5", 40.5)))
+      TripPack.apply(store, listOf(cam("osm-n1", 40.0001, heading = 10), cam("osm-n5", 40.5)))
+      TripPack.apply(store, listOf(cam("osm-n6", 40.0001, heading = 190), cam("osm-n5", 40.5)))
+      assertEquals(mapOf("osm-r500" to UserDirection.OURS, "osm-n1" to UserDirection.OPPOSITE), answers.all())
+    } finally {
+      store.close()
+      forget()
+    }
+  }
+
+  @Test
+  fun aRowThatAlreadyHasAnAnswerKeepsItsOwn() {
+    forget()
+    val store = HazardStore(context)
+    try {
+      store.upsert(listOf(cam("osm-n1", 40.0002)))
+      answers.set("osm-n1", UserDirection.OURS)
+      answers.set("dgt-x", UserDirection.OPPOSITE)
+      store.upsert(listOf(cam("dgt-x", 40.0)))
+      assertEquals(UserDirection.OPPOSITE, answers.get("dgt-x"))
+    } finally {
+      store.close()
+      forget()
+    }
+  }
 }

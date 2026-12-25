@@ -145,7 +145,7 @@ object HazardAlertService {
       val candidates = if (route != null && route.size >= 4)
         onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers), route)
       else nearby
-      val alert = synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates) } ?: return null
+      val alert = synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates, answers) } ?: return null
       // The zone counts as announced either way: once past the camera it does not start talking.
       return if (exactCameraAhead(store, settings, alert, fix, atMillis, answers)) null else alert
     } finally {
