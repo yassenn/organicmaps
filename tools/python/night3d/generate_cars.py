@@ -40,9 +40,10 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../data/sy
 SCALE = 0.727  # Marker units per metre.
 ORIGIN = 1.30 / 3.20  # The GPS point sits this far from the tail, as on the generic car.
 GRID, CELL = 4, 16
-STEP = 0.11  # Longest body panel along the car, metres.
-DECAL_EDGE = 0.10  # Longest decal edge, metres.
-LIFT = 0.016  # How far a decal layer stands off the body, metres.
+STEP = 0.22  # Longest body panel along the car, metres.
+DECAL_EDGE = 0.18  # Longest decal edge, metres.
+LIFT = 0.03  # How far a decal layer stands off the body, metres.
+GLASS_LIFT = 1.7  # The raked front and rear glass needs more, or the coarse body pokes through it.
 
 WHITE = {"body": (0xF6, 0xF7, 0xF8), "clad": (0x1C, 0x1F, 0x24)}
 BLACK = {"body": (0x34, 0x38, 0x40), "clad": (0x12, 0x14, 0x18)}
@@ -336,7 +337,7 @@ class Projector:
                 if d is None:
                     break
                 point = [0.0, 0.0, 0.0]
-                point[a], point[b], point[axis] = u, v, d + side * LIFT * layer
+                point[a], point[b], point[axis] = u, v, d + side * LIFT * layer * (GLASS_LIFT if colour == "glass" and axis == 0 else 1)
                 pts.append(tuple(point))
             else:
                 outward = [0.0, 0.0, 0.0]
