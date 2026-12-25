@@ -307,6 +307,74 @@ class PossibleRadarTest {
       setOf(whole.latlons[0], whole.latlons[2]).map { Math.round(it * 1e4) }.toSet())
   }
 
+  // ---- Every zone-only stretch is painted, not only the Moroccan ones ----
+
+  private fun watch(id: String, fromKm: Double, toKm: Double, eastKm: Double = 0.0) = Hazard(
+    id = id, type = HazardType.MOBILE_CAMERA, lat = at((fromKm + toKm) / 2, eastKm)[0], lon = at((fromKm + toKm) / 2, eastKm)[1],
+    createdAt = "2026-12-25T00:00:00Z", line = listOf(at(fromKm, eastKm), at(toKm, eastKm)),
+  )
+
+  @Test
+  fun aSpeedWatchStretchOnTheRouteIsPaintedLikeAPossibleRadarZone() {
+    val w = watch("dgt-invive-7-mid", 1.0, 4.0)
+    val through = route(-3.0, 8.0)
+    val painted = HazardRouteHighlights.forRoute(listOf(w), HazardRouteFilter.filter(listOf(w), through), through)
+    assertArrayEquals(intArrayOf(HazardRouteHighlights.KIND_POSSIBLE_RADAR), painted.kinds)
+    assertEquals(setOf(at(1.0)[0], at(4.0)[0]).map { Math.round(it * 1e4) }.toSet(),
+      setOf(painted.latlons[0], painted.latlons[2]).map { Math.round(it * 1e4) }.toSet())
+    // Driven the other way: the same stretch.
+    val back = route(8.0, -3.0)
+    assertArrayEquals(intArrayOf(HazardRouteHighlights.KIND_POSSIBLE_RADAR),
+      HazardRouteHighlights.forRoute(listOf(w), HazardRouteFilter.filter(listOf(w), back), back).kinds)
+    // A route that ends inside it is painted as far as it goes.
+    val into = route(-3.0, 3.0)
+    val cut = HazardRouteHighlights.forRoute(listOf(w), HazardRouteFilter.filter(listOf(w), into), into)
+    assertArrayEquals(intArrayOf(HazardRouteHighlights.KIND_POSSIBLE_RADAR), cut.kinds)
+    assertEquals(at(3.0)[0], maxOf(cut.latlons[0], cut.latlons[2]), 1e-4)
+    // The same stretch on a parallel road 2 km east is not painted, though it is in view.
+    val beside = watch("dgt-invive-8-mid", 1.0, 4.0, eastKm = 2.0)
+    assertEquals(0, HazardRouteHighlights.forRoute(listOf(beside), HazardRouteFilter.filter(listOf(beside), through), through).kinds.size)
+    // A mobile camera without a line (a reported patrol) paints nothing.
+    val patrol = w.copy(id = "r-1", line = null)
+    assertEquals(0, HazardRouteHighlights.forRoute(listOf(patrol), listOf(patrol), through).kinds.size)
+  }
+
+  @Test
+  fun aRouteThroughFiftyZonesPaintsThemAllAndMeasuresTheRouteOnce() {
+    // 50 stretches of 1 km, 3 km apart, alternately speed-watch and possible radar, on a 160 km route.
+    val zones = (0 until 50).map { k ->
+      val w = watch("z-%02d".format(k), 3.0 * k + 1.0, 3.0 * k + 2.0)
+      if (k % 2 == 0) w else w.copy(type = HazardType.POSSIBLE_RADAR)
+    }
+    val long = DoubleArray(2 * 1601) { i -> at(-5.0 + 160.0 * (i / 2) / 1600)[i % 2] }
+    val shown = HazardRouteFilter.filter(zones, long)
+    assertEquals(50, shown.size)
+    val before = RoutePath.builds.get()
+    val painted = HazardRouteHighlights.forRoute(zones, shown, long)
+    val again = HazardRouteHighlights.forRoute(zones, HazardRouteFilter.filter(zones, long), long)
+    assertEquals("the route is not measured again for the paint", before, RoutePath.builds.get())
+    assertEquals(50, painted.kinds.size)
+    assertTrue(painted.kinds.all { it == HazardRouteHighlights.KIND_POSSIBLE_RADAR })
+    assertArrayEquals(painted.latlons, again.latlons, 0.0)
+    for (k in 0 until 50) {
+      assertEquals("zone $k", 1_000.0, metres(listOf(painted.latlons[4 * k], painted.latlons[4 * k + 1]), listOf(painted.latlons[4 * k + 2], painted.latlons[4 * k + 3])), 120.0)
+    }
+  }
+
+  @Test
+  fun aSectionWithKnownEndsStaysRedBesideAZone() {
+    // An average-speed section (fixed camera with a line) keeps its own kind beside a zone on the same road.
+    val section = Hazard(id = "dgt-tramo-1", type = HazardType.FIXED_CAMERA, lat = at(6.5)[0], lon = at(6.5)[1],
+      createdAt = "2026-12-25T00:00:00Z", line = listOf(at(6.0), at(7.0)))
+    val w = watch("dgt-invive-7-mid", 1.0, 4.0)
+    val jam = Hazard(id = "jam-1", type = HazardType.TRAFFIC_JAM, lat = at(2.0)[0], lon = at(2.0)[1], createdAt = "2026-12-25T00:00:00Z", severity = "heavy")
+    val through = route(-3.0, 8.0)
+    val all = listOf(section, w, jam)
+    val painted = HazardRouteHighlights.forRoute(all, HazardRouteFilter.filter(all, through), through)
+    // Sorted by id: zone, section, jam. The colours' order on the road is native's (red, orange, yellow above purple).
+    assertArrayEquals(intArrayOf(HazardRouteHighlights.KIND_POSSIBLE_RADAR, HazardRouteHighlights.KIND_SECTION_CAMERA, HazardRouteHighlights.KIND_HEAVY_JAM), painted.kinds)
+  }
+
   @Test
   fun aRouteThatOnlyCrossesTheZoneOrRunsBesideItIsNotPainted() {
     val across = DoubleArray(2 * 51) { i -> at(2.5, -2.5 + 5.0 * (i / 2) / 50)[i % 2] }

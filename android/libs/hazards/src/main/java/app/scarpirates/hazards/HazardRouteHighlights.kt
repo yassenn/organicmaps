@@ -25,15 +25,15 @@ internal object HazardRouteHighlights {
    * the ones that passed the route filter. Stretches with a line come from [inView]: a section
    * is stored at its midpoint, which on a bend lies far off the route, so the route filter would
    * drop it; native snaps the line itself onto the route. Point jams come from [shown]. Official
-   * radar zones come from [shown] too, cut to the stretch [route] drives, so a route that starts or
+   * radar zones and speed-watch stretches ([WatchedZone]) come from [shown] too, cut to the stretch [route] drives, so a route that starts or
    * ends inside one is painted exactly as far as it goes.
    */
   @JvmStatic
   fun forRoute(inView: List<Hazard>, shown: List<Hazard>, route: DoubleArray): Result {
     val byId = LinkedHashMap<String, Hazard>()
-    for (h in inView) if (h.line != null && h.type != HazardType.POSSIBLE_RADAR) byId[h.id] = h
+    for (h in inView) if (h.line != null && !WatchedZone.isZone(h)) byId[h.id] = h
     val path by lazy(LazyThreadSafetyMode.NONE) { RoutePath.of(route) }
-    for (h in shown) byId.putIfAbsent(h.id, if (h.type == HazardType.POSSIBLE_RADAR && WatchedZone.isZone(h)) path.fitted(h) else h)
+    for (h in shown) byId.putIfAbsent(h.id, if (WatchedZone.isZone(h)) path.fitted(h) else h)
     return build(byId.values.toList())
   }
 
@@ -50,7 +50,9 @@ internal object HazardRouteHighlights {
         HazardType.TRAFFIC_JAM -> if (h.severity == "heavy") KIND_HEAVY_JAM else KIND_MODERATE_JAM
         // A stretch with known ends (DGT/SCT), or a point: native paints ~300 m around it.
         HazardType.ROADWORKS -> KIND_ROADWORKS
-        HazardType.POSSIBLE_RADAR -> if (line != null) KIND_POSSIBLE_RADAR else continue
+        // Every stretch where a radar is known to be but not where: the official possible-radar
+        // zones and the speed-watch stretches (DGT) alike, one colour.
+        HazardType.POSSIBLE_RADAR, HazardType.MOBILE_CAMERA -> if (line != null && WatchedZone.isZone(h)) KIND_POSSIBLE_RADAR else continue
         else -> continue
       }
       if (line != null) {
