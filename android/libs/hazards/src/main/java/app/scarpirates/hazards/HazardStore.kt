@@ -154,14 +154,19 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
         reports
       }
 
-  /** Upserts hazards by id — the apply rule of both the snapshot loader and deltas. */
+  /**
+   * Upserts hazards by id — the apply rule of both the snapshot loader and deltas. The OSM twin of
+   * a DGT/SCT camera is never kept, whichever of the two arrives first ([CameraTwins]).
+   */
   override fun upsert(hazards: Collection<Hazard>) {
     if (hazards.isEmpty()) return
     val db = helper.writableDatabase
     db.beginTransaction()
     try {
+      val plan = CameraTwins.plan(hazards) { storedNear(db, it) }
+      plan.deleteIds.forEach { db.delete("hazards", "id = ?", arrayOf(it)) }
       val stmt = db.compileStatement(SQL_UPSERT)
-      hazards.forEach { h ->
+      plan.write.forEach { h ->
         stmt.bindString(1, h.id)
         stmt.bindString(2, h.type.wireName)
         stmt.bindDouble(3, h.lat)
@@ -331,6 +336,18 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
     helper.close()
   }
 
+  /** Stored rows of [h]'s type around it, for [CameraTwins] (only cameras without a line ask). */
+  private fun storedNear(db: SQLiteDatabase, h: Hazard): List<Hazard> {
+    if (!CameraTwins.mergeable(h)) return emptyList()
+    val dLat = CameraTwins.SEARCH_DEG
+    val dLon = dLat / maxOf(0.2, Math.cos(Math.toRadians(h.lat)))
+    return db.rawQuery(
+      "SELECT $HAZARD_COLUMNS FROM hazards WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? AND type = ?",
+      arrayOf((h.lat - dLat).toString(), (h.lat + dLat).toString(), (h.lon - dLon).toString(),
+        (h.lon + dLon).toString(), h.type.wireName),
+    ).use { collectHazards(it) }
+  }
+
   private fun collectHazards(c: Cursor): List<Hazard> {
     val hazards = ArrayList<Hazard>(c.count)
     while (c.moveToNext()) hazards.add(rowToHazard(c))
@@ -376,6 +393,24 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
       if (oldVersion < 2) createRegionTables(db)
       if (oldVersion < 3) clearOsmLines(db)
+      if (oldVersion < 4) dropOsmTwins(db)
+    }
+
+    /**
+     * v4: phones stored the OpenStreetMap row and the DGT/SCT row of the same camera side by side
+     * (they warned twice). Delete the OSM twin where an official row covers it ([CameraTwins]).
+     * User reports (their own table) and rows of other types stay.
+     */
+    private fun dropOsmTwins(db: SQLiteDatabase) {
+      val gson = HazardGson.create()
+      val rows = ArrayList<Hazard>()
+      db.rawQuery(
+        "SELECT payload FROM hazards WHERE type IN (?, ?) AND (id LIKE 'osm-%' OR id LIKE 'dgt-%' OR id LIKE 'sct-%')",
+        arrayOf(HazardType.FIXED_CAMERA.wireName, HazardType.RED_LIGHT_CAMERA.wireName),
+      ).use { c ->
+        while (c.moveToNext()) runCatching { gson.fromJson(c.getString(0), Hazard::class.java) }.getOrNull()?.let(rows::add)
+      }
+      for (id in CameraTwins.coveredOsmIds(rows)) db.delete("hazards", "id = ?", arrayOf(id))
     }
 
     /**
@@ -409,7 +444,7 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
     }
 
     companion object {
-      private const val DB_VERSION = 3
+      private const val DB_VERSION = 4
     }
   }
 }
