@@ -32,8 +32,8 @@ interface NearbyPlaceStoreWriter {
 
 /**
  * On-device store — the only runtime source of truth for fuel stations and SOS
- * providers (offline-first). Seeded from the bundled snapshot, later refreshed by
- * the LAN `places` sync, read by the map layer and the two list screens.
+ * providers kept by this module. Nothing is bundled any more: the sample rows that
+ * earlier versions seeded are deleted on upgrade (see [NearbyDemoRows]). Read by the map layer.
  *
  * One table for both kinds with a `kind` column and the parsed JSON payload kept
  * verbatim, so a future delta that adds fields round-trips without a schema
@@ -140,16 +140,41 @@ class SqliteNearbyPlaceStore(context: Context) : NearbyPlaceStoreReader, NearbyP
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-            // v1 is the first schema; future migrations go here.
+            // v2: same schema; the invented sample rows seeded by v1 installs are deleted.
+            if (oldVersion < 2) deleteDemoRows(db)
+        }
+
+        private fun deleteDemoRows(db: SQLiteDatabase) {
+            val ids = db.rawQuery("SELECT DISTINCT id FROM places", null).use { c ->
+                val all = ArrayList<String>(c.count)
+                while (c.moveToNext()) all.add(c.getString(0))
+                all
+            }
+            for (id in NearbyDemoRows.demoIds(ids)) db.delete("places", "id = ?", arrayOf(id))
         }
 
         companion object {
-            private const val DB_VERSION = 1
+            private const val DB_VERSION = 2
         }
     }
 
     companion object {
         private const val DB_NAME = "nearby.db"
+
+        /** Opens the store once so a pending upgrade (sample rows removed) runs. Never throws. */
+        @JvmStatic
+        fun migrate(context: Context) {
+            try {
+                val store = SqliteNearbyPlaceStore(context)
+                try {
+                    store.helper.writableDatabase
+                } finally {
+                    store.close()
+                }
+            } catch (_: Exception) {
+                // A locked or broken store must never break app startup.
+            }
+        }
 
         private const val SQL_UPSERT =
             "INSERT INTO places (kind, id, lat, lon, payload) VALUES (?, ?, ?, ?, ?) " +
