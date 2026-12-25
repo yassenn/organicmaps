@@ -1,0 +1,163 @@
+/*
+ * "3D night driving look": colours shared by the default, vehicle and outdoors night3d styles.
+ * Imported after a family's dark/colors.mapcss, so anything not listed here keeps its dark value.
+ * Contrast is checked by tools/python/night3d/check_colors.py.
+ */
+
+/* 1.BASEMAP: navy ground */
+
+@background: #0B1428;
+
+/* 2.BOUNDARY */
+
+@border_country: #6C7FA3;
+@border_region: #566A8F;
+
+/* 3.NATURAL */
+
+@glacier: #1C2C48;
+@water: #06304F;
+@water_bad: #0A3444;
+@water_intermittent: #082843;
+@river: #2E7FA8;
+@wetland: #0E2E40;
+@beach: #2A2F40;
+@barerock: #1E2638;
+@scree: #1A2234;
+@desert: #221F2E;
+
+/* Muted teal vegetation */
+
+@forest: #10343A;
+@green0: #0E2A33;
+@green1: #0F2E36;
+@green1b: #0F2F37;
+@green2: #103138;
+@green3: #103239;
+@green4: #11343A;
+@green5: #11353B;
+@green6: #1B5A58;
+@flowers: #17413F;
+
+/* 4.LANDUSE */
+
+@pedestrian_area: #18243D;
+@pedestrian_area_light: #18243D;
+@platform: #1C2A46;
+@leisure: #142A3A;
+@university: #16213A;
+@hospital: #241C38;
+@industrial: #111A30;
+@sport: #123039;
+@sport0: #123039;
+@sport1: #14343D;
+@sport2: #163841;
+@parking: #15203A;
+@parking_l: #15203A;
+@farmland: #13242F;
+@farmyard: #152631;
+
+@aerodrome0: #1A2142;
+@aerodrome1: #1A2142;
+@aerodrome2: #1A2142;
+@aerodrome3: #1A2142;
+@aerodrome4: #1A2142;
+@aerodrome5: #1A2142;
+
+@fence: #3B4A66;
+@hedge: #1B4A46;
+@cliff: #6F7D96;
+
+/* Slate-blue buildings, clearly lighter than the ground */
+
+@building0: #3A5277;
+@building1: #3F5880;
+@building_border0: #546F98;
+@building_border1: #5A76A1;
+
+/* 5.ROADS: lighter than buildings, darker than the route */
+
+@trunk0: #8499B8;
+@trunk1: #7E93B2;
+@primary0: #798EAE;
+@primary1: #758AAA;
+@primary2: #7186A6;
+@secondary0: #6A7F9F;
+@secondary1: #677C9C;
+@tertiary: #647999;
+@residential: #5E7394;
+@unclassified: #5E7394;
+@pedestrian: #566A8A;
+@footway: #526583;
+@cycleway: #6D6596;
+@construction: #4A5670;
+@track: #5B6478;
+@path: #557A7E;
+@path_expert: #466468;
+@bridleway: #4A5670;
+
+@bridge_background: #0B1428;
+@bridge_casing: #1B2A49;
+@casing_road: #0B1428;
+
+@trunk_tunnel: #4C5E7C;
+@trunk_tunnel_casing: #060C1A;
+@primary_tunnel: #465875;
+@primary_tunnel_casing: #060C1A;
+@secondary_tunnel: #40516D;
+@secondary_tunnel_casing: #060C1A;
+@tertiary_tunnel: #3B4B66;
+@tertiary_tunnel_casing: #060C1A;
+@residential_tunnel: #37465F;
+@residential_tunnel_casing: #060C1A;
+@unclassified_tunnel: #37465F;
+@unclassified_tunnel_casing: #060C1A;
+
+@railway_light: #35425E;
+@railway: #46557A;
+@railway_tourism: #6F7D96;
+@railway_tunnel: #2B3650;
+@railway_dash: #0B1428;
+@railway_dark: #46557A;
+@aerialway: #5B6A88;
+@powerline: #35425E;
+@tram: #5F7398;
+@ferry: #3E7C96;
+
+/* 6.LABELS */
+
+@label_dark: #DCE6F5;
+@label_medium: #C6D3E8;
+@label_light: #A9B9D3;
+@label_halo_medium: #0B1428;
+@label_halo_light: #0B1428;
+
+@water_label: #7CC4E4;
+@park_label: #7CC2B4;
+@halo_park_label: #0B1428;
+
+@city_label: #E6EEFA;
+@country_label: #B4C2DA;
+@state_label: #A3B3CE;
+@district_label: #A3B3CE;
+@housenumber: #B4C2DA;
+@building_label: #BCCAE1;
+@poi_label: #BCCAE1;
+@subway_label: #BCCAE1;
+@indigenous_label: #A3B3CE;
+
+@shield_text: #DCE6F5;
+@shield_text_halo: #0B1428;
+@shield: #1B2A49;
+@shield_outline: #A9B9D3;
+
+@isoline1000: #41607A;
+@isoline500: #41607A;
+@isoline100: #38546C;
+@isoline50: #38546C;
+@isoline10: #38546C;
+@label_isoline1000: #7E9DB8;
+@label_isoline500: #7E9DB8;
+@label_isoline100: #7E9DB8;
+@label_isoline50: #7E9DB8;
+@label_isoline10: #7E9DB8;
