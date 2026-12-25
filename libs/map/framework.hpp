@@ -474,7 +474,10 @@ public:
 
   void SetMapStyle(MapStyle mapStyle);
   void MarkMapStyle(MapStyle mapStyle);
+  /// The style the app asked for: never a night3d variant, even while that look is drawn.
   MapStyle GetMapStyle() const;
+  /// Turns the opt-in "3D night driving look" on or off, live (see map/night3d_look.hpp).
+  void SetNight3dLook(bool enabled);
 
   void SetupMeasurementSystem();
 

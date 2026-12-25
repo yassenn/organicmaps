@@ -54,6 +54,10 @@ VariantsT FamilyVariants(MapStyle style)
   case MapStyleOutdoorsLight:
   case MapStyleOutdoorsDark: return {MapStyleOutdoorsLight, MapStyleOutdoorsDark};
   case MapStyleMerged: return {MapStyleMerged};
+  // Loaded only when the look is on, each from its own single-variant file.
+  case MapStyleDefaultNight3d:
+  case MapStyleVehicleNight3d:
+  case MapStyleOutdoorsNight3d: return {style};
   case MapStyleCount: break;
   }
   return {MapStyleDefaultLight, MapStyleDefaultDark};

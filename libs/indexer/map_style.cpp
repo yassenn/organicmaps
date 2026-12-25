@@ -34,6 +34,9 @@ std::string MapStyleToString(MapStyle mapStyle)
   case MapStyleVehicleLight: return "MapStyleVehicleLight";
   case MapStyleOutdoorsDark: return "MapStyleOutdoorsDark";
   case MapStyleOutdoorsLight: return "MapStyleOutdoorsLight";
+  case MapStyleDefaultNight3d: return "MapStyleDefaultNight3d";
+  case MapStyleVehicleNight3d: return "MapStyleVehicleNight3d";
+  case MapStyleOutdoorsNight3d: return "MapStyleOutdoorsNight3d";
 
   case MapStyleCount: break;
   }
@@ -51,7 +54,7 @@ bool MapStyleIsDark(MapStyle mapStyle)
   for (auto const darkStyle : {MapStyleDefaultDark, MapStyleVehicleDark, MapStyleOutdoorsDark})
     if (mapStyle == darkStyle)
       return true;
-  return false;
+  return MapStyleIsNight3d(mapStyle);
 }
 
 MapStyle GetDarkMapStyleVariant(MapStyle mapStyle)
@@ -73,11 +76,38 @@ MapStyle GetLightMapStyleVariant(MapStyle mapStyle)
   if (!MapStyleIsDark(mapStyle))
     return mapStyle;
 
-  switch (mapStyle)
+  switch (GetBaseMapStyle(mapStyle))
   {
   case MapStyleDefaultDark: return MapStyleDefaultLight;
   case MapStyleVehicleDark: return MapStyleVehicleLight;
   case MapStyleOutdoorsDark: return MapStyleOutdoorsLight;
   default: CHECK(false, ()); return MapStyleDefaultLight;
+  }
+}
+
+bool MapStyleIsNight3d(MapStyle mapStyle)
+{
+  return GetBaseMapStyle(mapStyle) != mapStyle;
+}
+
+MapStyle GetNight3dMapStyleVariant(MapStyle mapStyle)
+{
+  switch (mapStyle)
+  {
+  case MapStyleDefaultDark: return MapStyleDefaultNight3d;
+  case MapStyleVehicleDark: return MapStyleVehicleNight3d;
+  case MapStyleOutdoorsDark: return MapStyleOutdoorsNight3d;
+  default: return mapStyle;
+  }
+}
+
+MapStyle GetBaseMapStyle(MapStyle mapStyle)
+{
+  switch (mapStyle)
+  {
+  case MapStyleDefaultNight3d: return MapStyleDefaultDark;
+  case MapStyleVehicleNight3d: return MapStyleVehicleDark;
+  case MapStyleOutdoorsNight3d: return MapStyleOutdoorsDark;
+  default: return mapStyle;
   }
 }

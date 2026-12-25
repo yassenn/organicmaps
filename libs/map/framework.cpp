@@ -3,6 +3,7 @@
 #include "map/benchmark_tools.hpp"
 #include "map/gps_tracker.hpp"
 #include "map/hazard_mark.hpp"
+#include "map/night3d_look.hpp"
 #include "map/place_page_info.hpp"
 #include "map/raster_tile_provider.hpp"
 #include "map/relation_track.hpp"
@@ -353,7 +354,7 @@ Framework::Framework(FrameworkParams const & params, bool loadMaps)
   std::string mapStyleStr;
   if (settings::Get(kMapStyleKey, mapStyleStr))
     mapStyle = MapStyleFromSettings(mapStyleStr);
-  GetStyleReader().SetCurrentStyle(mapStyle);
+  GetStyleReader().SetCurrentStyle(night3d_look::ResolveStyle(mapStyle));
   df::LoadTransitColors();
 
   // Init strings bundle.
@@ -1835,6 +1836,7 @@ void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFac
   bool allow3d;
   bool allow3dBuildings;
   Load3dMode(allow3d, allow3dBuildings);
+  night3d_look::Override3dMode(allow3d, allow3dBuildings);
 
   auto const isAutozoomEnabled = LoadAutoZoom();
 
@@ -1857,7 +1859,7 @@ void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFac
       std::move(myPositionModeChangedFn), allow3dBuildings, trafficEnabled, isolinesEnabled,
       params.m_isChoosePositionMode, params.m_isChoosePositionMode, GetSelectedFeatureTriangles(),
       m_routingManager.IsRoutingActive() && m_routingManager.IsRoutingFollowing(), isAutozoomEnabled,
-      simplifiedTrafficColors, tileBackgroundMode, satelliteAreaOpacity, std::nullopt /* arrow3dCustomDecl */,
+      simplifiedTrafficColors, tileBackgroundMode, satelliteAreaOpacity, night3d_look::GetArrow3dDecl(),
       std::move(overlaysShowStatsFn), std::move(onGraphicsContextInitialized),
       std::move(params.m_renderInjectionHandler));
 
@@ -2093,10 +2095,21 @@ void Framework::MarkMapStyle(MapStyle mapStyle)
     mapStyleStr = MapStyleToString(mapStyle);
   }
   settings::Set(kMapStyleKey, mapStyleStr);
+
+  bool const wasNight3d = night3d_look::IsShowing();
+  mapStyle = night3d_look::ResolveStyle(mapStyle);
   // Make sure the new style's family is resident before switching (a no-op once it is loaded, so
   // light<->dark stays zero-IO); drape worker threads observe the switch only via UpdateMapStyle.
   classificator::EnsureStyleLoaded(mapStyle);
   GetStyleReader().SetCurrentStyle(mapStyle);
+
+  if (m_drapeEngine != nullptr && wasNight3d != night3d_look::IsShowing())
+  {
+    bool allow3d, allow3dBuildings;
+    Load3dMode(allow3d, allow3dBuildings);
+    Allow3dMode(allow3d, allow3dBuildings);
+    m_drapeEngine->SetCustomArrow3d(night3d_look::GetArrow3dDecl());
+  }
 }
 
 void Framework::SetMapStyle(MapStyle mapStyle)
@@ -2111,7 +2124,14 @@ void Framework::SetMapStyle(MapStyle mapStyle)
 
 MapStyle Framework::GetMapStyle() const
 {
-  return GetStyleReader().GetCurrentStyle();
+  return GetBaseMapStyle(GetStyleReader().GetCurrentStyle());
+}
+
+void Framework::SetNight3dLook(bool enabled)
+{
+  night3d_look::SetEnabled(enabled);
+  if (night3d_look::ResolveStyle(GetMapStyle()) != GetStyleReader().GetCurrentStyle())
+    SetMapStyle(GetMapStyle());
 }
 
 void Framework::SetupMeasurementSystem()
@@ -3054,6 +3074,8 @@ void Framework::Allow3dMode(bool allow3d, bool allow3dBuildings)
 {
   if (m_drapeEngine == nullptr)
     return;
+
+  night3d_look::Override3dMode(allow3d, allow3dBuildings);
 
   if (!m_powerManager.IsFacilityEnabled(power_management::Facility::PerspectiveView))
     allow3d = false;

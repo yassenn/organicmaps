@@ -148,6 +148,10 @@ bool IsTransitColor(ColorConstant const & constant)
 
 dp::Color GetColorConstant(ColorConstant const & constant)
 {
+  // Roadworks on the route use the transit orange, whose night value is too close to the red camera bands.
+  if ((constant == "transit_orange" || constant == "transit_line_orange") &&
+      MapStyleIsNight3d(GetStyleReader().GetCurrentStyle()))
+    return ToDrapeColor(drule::GetCurrentRules().GetColor("RouteRoadworksNight3d"));
   if (IsTransitColor(constant))
     return TransitColors().GetColor(constant);
   uint32_t const color = drule::GetCurrentRules().GetColor(constant);

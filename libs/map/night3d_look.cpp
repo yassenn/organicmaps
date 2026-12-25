@@ -1,0 +1,60 @@
+#include "map/night3d_look.hpp"
+
+#include "indexer/map_style_reader.hpp"
+
+#include "platform/settings.hpp"
+
+#include <string_view>
+
+namespace night3d_look
+{
+namespace
+{
+std::string_view constexpr kEnabledKey = "Night3dLook";
+}  // namespace
+
+bool IsEnabled()
+{
+  return settings::IsEnabled(kEnabledKey);
+}
+
+void SetEnabled(bool enabled)
+{
+  settings::Set(kEnabledKey, enabled);
+}
+
+MapStyle ResolveStyle(MapStyle style)
+{
+  auto const base = GetBaseMapStyle(style);
+  return IsEnabled() ? GetNight3dMapStyleVariant(base) : base;
+}
+
+bool IsShowing()
+{
+  return MapStyleIsNight3d(GetStyleReader().GetCurrentStyle());
+}
+
+void Override3dMode(bool & allow3d, bool & allow3dBuildings)
+{
+  if (!IsShowing())
+    return;
+  allow3d = true;
+  allow3dBuildings = true;
+}
+
+std::optional<df::Arrow3dCustomDecl> GetArrow3dDecl()
+{
+  if (!IsShowing())
+    return std::nullopt;
+
+  // Made by tools/python/night3d/generate_car.py.
+  df::Arrow3dCustomDecl decl;
+  decl.m_arrowMeshPath = "night3d-car.obj";
+  decl.m_arrowMeshTexturePath = "night3d-car.png";
+  decl.m_shadowMeshPath = "night3d-car-shadow.obj";
+  decl.m_loadFromDefaultResourceFolder = true;
+  decl.m_enableShadow = true;
+  decl.m_enableOutline = true;
+  return decl;
+}
+}  // namespace night3d_look
