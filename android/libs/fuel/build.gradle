@@ -1,0 +1,27 @@
+plugins {
+    id 'com.android.library'
+}
+
+apply from: "${rootProject.rootDir}/groovy/common-config.gradle"
+
+android {
+  namespace 'app.scarpirates.fuel'
+  enableKotlin = true  // see app/build.gradle
+}
+
+dependencies {
+  implementation libs.gson
+  implementation libs.androidx.appcompat
+  implementation libs.androidx.core
+  implementation libs.androidx.fragment
+  implementation libs.androidx.preference
+  implementation libs.google.material
+
+  // Map queries, routing, location and the shared TTS player live in :sdk.
+  api project(':sdk')
+
+  // Only to learn when a radar warning was last spoken, so fuel speech waits its turn.
+  implementation project(':libs:hazards')
+
+  testImplementation libs.junit
+}
