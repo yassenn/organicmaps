@@ -144,7 +144,7 @@ public class MwmApplication extends Application implements Application.ActivityL
     // The bundled sample fuel/SOS file is gone: this only deletes its rows from existing installs.
     SqliteNearbyPlaceStore.migrate(this);
     // Car data, low-fuel warning and fuel prices (:libs:fuel). Idempotent; never breaks startup.
-    FuelCenter.start(this, getLocationHelper());
+    FuelCenter.start(this, getOrganicMaps());
     // SCA-54 Rev 3 §3.4 — the debug scale/FPS overlay ships OFF by default; a developer
     // can re-enable it with the "show_debug_overlay" preference.
     app.organicmaps.sdk.Map.setShowDebugInfo(

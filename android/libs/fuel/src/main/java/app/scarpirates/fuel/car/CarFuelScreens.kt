@@ -228,7 +228,19 @@ class CarStationsScreen(carContext: CarContext, private val placeOpener: PlaceOp
     if (list == null) invalidate()
   }
 
-  override fun onGetTemplate(): Template {
+  override fun onGetTemplate(): Template = try {
+    stationsTemplate()
+  } catch (_: RuntimeException) {
+    // A host that rejects the list must not take the car screen down with it.
+    message(R.string.fuel_none_found)
+  }
+
+  private fun message(text: Int): Template = ListTemplate.Builder()
+    .setHeader(header(carContext, R.string.fuel_title_stations))
+    .setSingleList(ItemList.Builder().setNoItemsMessage(carContext.getString(text)).build())
+    .build()
+
+  private fun stationsTemplate(): Template {
     val template = ListTemplate.Builder().setHeader(header(carContext, R.string.fuel_title_stations))
     val shown = list
     if (shown == null) {
@@ -244,9 +256,10 @@ class CarStationsScreen(carContext: CarContext, private val placeOpener: PlaceOp
     val limit = listLimit(carContext)
     var rows = (rank.priced + rank.unpriced).take(limit)
     if (rows.isEmpty()) rows = rank.excluded.take(limit)
+    // A sectioned list may not be empty.
+    if (rows.isEmpty()) return message(R.string.fuel_none_found)
     val items = ItemList.Builder()
     for (row in rows) items.addItem(stationRow(row, rank.usedRoute, now))
-    if (rows.isEmpty()) items.setNoItemsMessage(carContext.getString(R.string.fuel_none_found))
     template.addSectionedList(SectionedItemList.create(items.build(), sectionTitle(shown, now)))
     template.setActionStrip(
       ActionStrip.Builder().addAction(

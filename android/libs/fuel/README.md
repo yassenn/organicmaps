@@ -1,6 +1,50 @@
-# Car data and fuel: design notes
+# Car data and fuel (`:libs:fuel`)
 
-Status: research and design only. No feature code, no Gradle module, no tests yet.
+Car data from Android Auto, a low-fuel warning, cheapest reachable fuel stations on the route, and
+real emergency numbers and places. Own module, own storage (`files/fuel/`, preferences `scar_fuel`),
+own strings (English, Spanish) and settings screen. Nothing is sent to a server of ours.
+
+## What is where
+- Pure Kotlin, unit-tested: `SpainFeeds`, `GeoportalWorkbook`, `SpanishHours`, `SpainProvinces`, `PriceCache`,
+  `PriceRepository`, `UserPrices`, `StationRanker`, `LowFuel`, `CarData` (hub), `Emergency`, `OfflinePlaces`.
+- Android: `FuelCenter` (the running service object), `FuelSettings`, `StationSearch`, `FuelStops`, `FuelText`,
+  `FuelActivity` with four pages (car data, stations, SOS, settings), `car/` (reader, session, car screens).
+- Map lookup: `sdk/.../scar/OfflinePois.java` + `OfflinePoisJni.cpp` read fuel stations, hospitals, clinics,
+  pharmacies and police from the downloaded maps, with phone, hours and brand where the map has them.
+
+## Shared files touched (keep these few lines when merging)
+- `android/settings.gradle`, `app/build.gradle` (dependency, three `allowedPermissions`), `libs/car/build.gradle`.
+- `MwmApplication.java`: `FuelCenter.start`, `SqliteNearbyPlaceStore.migrate` in place of the removed bootstrap.
+- `MapButtonsController.setupNearbyFab`: the chooser opens `FuelActivity` pages.
+- `app/src/main/AndroidManifest.xml`: the two old nearby activities removed.
+- `HazardAlertService.kt`: `lastSpeechElapsedMs`, set when a hazard is spoken.
+- `CarAppSessionBase.java`: one lifecycle observer. `MapScreen.java`: one grid item.
+- `sdk/src/main/cpp/CMakeLists.txt`: one source file.
+- `libs/nearby`: store version 2 deletes the sample rows (`NearbyDemoRows`); bootstrap, loader, sample file removed.
+
+## Behaviour worth knowing
+- Low fuel: car low flag, or percent at or below the limit (20), or range at or below the limit (80 km). One
+  warning per crossing, one more at half the limit, re-armed 5 % / 20 km above. Only values from the running
+  car session count; a remembered level never warns.
+- Speech shares the navigation voice, which cuts off whatever is being said. A fuel warning waits until 8 s after
+  the last radar warning; a radar warning never waits. A turn instruction can still collide with a fuel warning.
+- Manual estimate (off by default): tank, consumption, level or "Filled up"; distance from location fixes.
+  Always labelled "Estimated". Real car values win.
+- Prices: Ministry service per province, only provinces the position or the route ahead touches; the all-Spain
+  file only when that fails and only on an unmetered connection or after the driver confirms. Refreshed at most
+  every 3 h, cached for offline, shown with their publication time, marked old after 24 h.
+- Outside Spain no price is ever invented: stations come from the offline map as "No price data"; the driver
+  may type in a price (kept on the phone with its date, old after 7 days, used in the ranking).
+- Adding a stop while guided drops the app to planning; `FuelStops` starts guidance again once the route is built.
+- Distances are shown in kilometres only.
+- Privacy: car values, typed prices and settings stay on the phone. A price request tells the Ministry server
+  only a province code, never a position.
+
+## Before a public release
+- Reuse terms of the price data were not found. Credit shown in the app:
+  "Ministerio para la Transición Ecológica, Geoportal Gasolineras". Settle the terms first.
+- The Ministry service has never answered from the development laptop (see below); its reader is tested only
+  against archived responses.
 
 ## Price sources (Spain)
 1. **Ministry REST**: `https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes`
@@ -98,20 +142,7 @@ Pad them (about 0.1 degrees) and match on the device, so only province codes lea
 - `CarValue`: 0 unknown, 1 success, 2 unimplemented, 3 unavailable; timestamps are elapsedRealtime.
 - Alerts (`AppManager.showAlert`) need API 5, show only on navigation templates, and take at most 2 actions.
 
-## Planned hooks
-- Reader: `CarAppSessionBase` onStart/onStop (also called on phone/car display switch).
-- Phone entry: chooser in `MapButtonsController.setupNearbyFab`. Car entry: `MapScreen` grid (5 items now).
-- Voice: `TtsPlayer.speak` flushes the queue, so a fuel warning would cut off a radar warning. Record the time of the last
-  hazard speech in `HazardAlertService.speakAlert` and hold fuel warnings back.
-- `RoutingController.addStop` during navigation rebuilds the route and drops to planning; the driver must start again,
-  or the code must restart navigation once the route is built.
-- Offline POIs: new JNI file, `DataSource::ForEachInRect` for amenity-fuel, -hospital, -clinic, -pharmacy, -police with
-  phone, opening hours and brand metadata. Do not use SearchEngine (shared with the search UI).
-  Country: `MapManager.nativeFindCountry`.
-- Side of road: signed side of the station relative to route direction (right-hand traffic in Spain and Morocco).
-
-## Demo data still to remove
-`app/src/main/assets/nearby/spain.places`, `NearbyBootstrap`, `NearbySnapshotLoader`, `libs/nearby/qa/make_snapshot.py`,
-and the rows already seeded into `nearby.db` on existing installs. `NearbyMapLayer`, `NearbyFuelFragment` and
-`SosProvidersFragment` read that database.
-Emergency numbers: Spain 112. Morocco mobile: police 190, ambulance and fire 150, Gendarmerie 177; landline 19 and 15.
+## Real-file check (2026-12-25)
+Geoportal file (feed time 25/12/2026 18:00 Madrid): HTTP 200, 7,887,872 bytes, 2.5 s. Read by `GeoportalWorkbook` in about
+0.25 s on the laptop: 11,543 rows, 11,538 stations kept, 1 rejected (0,0 in Barcelona), all 52 provinces matched
+by name, 11,320 with a diesel price. The file itself is not in the repository.

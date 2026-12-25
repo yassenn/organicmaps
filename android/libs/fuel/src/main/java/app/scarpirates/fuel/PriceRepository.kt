@@ -97,6 +97,8 @@ class PriceRepository(
       else ProvincePrices(province, StationSource.MINISTRY_REST, now, feed.feedTimeMs, feed.stations)
     } catch (_: Exception) {
       null
+    } catch (_: OutOfMemoryError) {
+      null
     }
   }
 
@@ -106,6 +108,9 @@ class PriceRepository(
     val feed = try {
       SpainFeeds.parseGeoportalRows(GeoportalWorkbook.readRows(body))
     } catch (_: Exception) {
+      return emptySet()
+    } catch (_: OutOfMemoryError) {
+      // The all-Spain file is large; a phone short of memory keeps its saved prices instead.
       return emptySet()
     }
     val written = LinkedHashSet<String>()

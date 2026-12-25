@@ -10,6 +10,13 @@ import com.google.android.material.appbar.MaterialToolbar
 /** Hosts the fuel pages on the phone. The page is picked by [EXTRA_PAGE]. */
 class FuelActivity : AppCompatActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
+    if (!FuelCenter.isCoreReady()) {
+      // Restored after the app was killed: the map engine is not up. Go through the normal start.
+      super.onCreate(null)
+      packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(it) }
+      finish()
+      return
+    }
     super.onCreate(savedInstanceState)
     setContentView(R.layout.fuel_activity)
     val page = intent?.getIntExtra(EXTRA_PAGE, PAGE_CAR) ?: PAGE_CAR

@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import app.organicmaps.sdk.Framework
+import app.organicmaps.sdk.OrganicMaps
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.LocationListener
 import app.organicmaps.sdk.sound.TtsPlayer
@@ -64,6 +65,9 @@ object FuelCenter {
   private var lastCheckElapsedMs = 0L
   private var lastPrefetchElapsedMs = 0L
   private var locationHelper: LocationHelper? = null
+
+  @Volatile
+  private var core: OrganicMaps? = null
   private var resumed: WeakReference<Activity>? = null
   private var bannerPending: LowFuelWarning? = null
 
@@ -77,11 +81,13 @@ object FuelCenter {
 
   /** Called once per process by the application. */
   @JvmStatic
-  fun start(context: Context, helper: LocationHelper) {
+  fun start(context: Context, organicMaps: OrganicMaps) {
     main.post {
       if (app != null) return@post
       val appContext = context.applicationContext
       app = appContext
+      core = organicMaps
+      val helper = organicMaps.locationHelper
       locationHelper = helper
       try {
         monitor = LowFuelMonitor(FuelSettings(appContext).warnedLevel)
@@ -96,6 +102,17 @@ object FuelCenter {
 
   @JvmStatic
   fun context(): Context? = app
+
+  /**
+   * False until the map engine is up. A screen restored by the system after the app was killed
+   * can run before that, and must not touch the map then.
+   */
+  @JvmStatic
+  fun isCoreReady(): Boolean = try {
+    core?.arePlatformAndCoreInitialized() == true
+  } catch (_: RuntimeException) {
+    false
+  }
 
   @JvmStatic
   fun settings(): FuelSettings? = app?.let { FuelSettings(it) }
