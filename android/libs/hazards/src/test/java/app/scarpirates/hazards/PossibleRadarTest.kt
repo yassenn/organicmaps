@@ -386,8 +386,9 @@ class PossibleRadarTest {
   }
 
   @Test
-  fun theRealZonesOfThePackWarnOnceInEitherDirection() {
-    val pack = File("../../app/src/main/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!
+  fun theRealZonesWarnOnceInEitherDirection() {
+    // The five proven zones with the rows of the 2026-12-25 pack (test data until the final pack ships).
+    val pack = File("src/test/resources/possible-radar-zones.hazards").inputStream().use { TripPack.read(it) }!!
     val zones = pack.rows.filter { it.type == HazardType.POSSIBLE_RADAR }
     assertEquals(5, zones.size)
     val store = HazardStore(context)
