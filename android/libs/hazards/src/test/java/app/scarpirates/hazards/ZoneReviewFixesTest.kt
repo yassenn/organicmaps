@@ -79,4 +79,106 @@ class ZoneReviewFixesTest {
     assertEquals(2_000.0, car.alerts[0].second.zoneLengthM!!, 60.0)
     assertEquals(0.0, car.alerts[0].second.distanceM, 0.0)
   }
+
+  // ---- A two-point zone with one end on the route (RoutePath) ----
+
+  /** A DGT-style zone that only knows its two ends: 5 km due north from (40.0, -3.0). */
+  private val chord = Hazard(
+    id = "dgt-invive-1-mid", type = HazardType.MOBILE_CAMERA, lat = 40.0225, lon = -3.0, createdAt = "2026-12-25T00:00:00Z",
+    line = listOf(listOf(40.0, -3.0), listOf(40.045, -3.0)),
+  )
+
+  /** [km] from the zone's south end on a bearing of [deg]. */
+  private fun from(km: Double, deg: Double): List<Double> {
+    val r = Math.toRadians(deg)
+    return listOf(40.0 + km * Math.cos(r) / 111.195, -3.0 + km * Math.sin(r) / (111.195 * Math.cos(Math.toRadians(40.0))))
+  }
+
+  /** A route of points 100 m apart through the given corners. */
+  private fun routeThrough(vararg corners: List<Double>): DoubleArray {
+    val out = ArrayList<Double>()
+    for (k in 0 until corners.size - 1) {
+      val a = corners[k]
+      val b = corners[k + 1]
+      val steps = maxOf(1, Math.round(WatchedZone.meters(a[0], a[1], b[0], b[1]) / 100.0).toInt())
+      for (i in 0 until steps) {
+        out.add(a[0] + (b[0] - a[0]) * i / steps)
+        out.add(a[1] + (b[1] - a[1]) * i / steps)
+      }
+    }
+    out.add(corners.last()[0])
+    out.add(corners.last()[1])
+    return out.toDoubleArray()
+  }
+
+  @Test
+  fun aRoadThatForksAwayAtTheZonesEndIsNotTheZone() {
+    for (deg in listOf(20.0, 30.0, 40.0, -20.0, -30.0, -40.0)) {
+      // Up to the zone's south end from 2 km south of it, then away on another road.
+      val fork = routeThrough(from(2.0, 180.0), from(0.0, 0.0), from(3.0, deg))
+      assertEquals("fork at $deg degrees", null, RoutePath(fork).stretchOn(chord)?.let { it.endM - it.startM })
+      assertEquals("fork at $deg degrees", emptyList<Hazard>(), HazardRouteFilter.filter(listOf(chord), fork))
+      // The same road driven the other way, ending at the zone's end.
+      val back = routeThrough(from(3.0, deg), from(0.0, 0.0), from(2.0, 180.0))
+      assertEquals("fork at $deg degrees, back", emptyList<Hazard>(), HazardRouteFilter.filter(listOf(chord), back))
+    }
+  }
+
+  @Test
+  fun aRouteThatTakesTheZoneFromItsEndAndLeavesItMidwayIsStillOnIt() {
+    // In at the south end, 3.5 km along the zone, then off to the east.
+    val leaves = routeThrough(from(2.0, 180.0), from(0.0, 0.0), from(3.5, 0.0), listOf(from(3.5, 0.0)[0], -2.9))
+    val s = RoutePath(leaves).stretchOn(chord)!!
+    assertEquals(2_000.0, s.startM, 60.0)
+    assertEquals(true, s.endM - s.startM >= 3_500.0)
+    assertEquals(listOf(chord), HazardRouteFilter.filter(listOf(chord), leaves))
+    // A road that bends a little on its way (8 degrees off at the end it starts from) is the zone's road.
+    val bends = routeThrough(from(2.0, 180.0), from(0.0, 0.0), from(3.0, 8.0), listOf(from(3.0, 8.0)[0], -2.9))
+    assertEquals(listOf(chord), HazardRouteFilter.filter(listOf(chord), bends))
+  }
+
+  // ---- The route's path is built once per route, not once per fix ----
+
+  @Test
+  fun theSameRouteIsMeasuredOnce() {
+    val route = routeThrough(from(2.0, 180.0), from(0.0, 0.0), from(3.0, 0.0), listOf(from(3.0, 0.0)[0], -2.9))
+    val first = RoutePath.of(route)
+    val before = RoutePath.builds.get()
+    // The app gets a fresh copy of the route from the map engine on every fix.
+    repeat(50) {
+      val copy = route.copyOf()
+      assertEquals(true, RoutePath.of(copy) === first)
+      assertEquals(listOf(chord), HazardRouteFilter.filter(listOf(chord), copy))
+      HazardRouteHighlights.forRoute(listOf(chord), listOf(chord), copy)
+    }
+    assertEquals(before, RoutePath.builds.get())
+    // Another route is another path, and going back to the first one builds it again (one is kept).
+    val other = route.copyOf().also { it[it.size - 1] += 0.01 }
+    val second = RoutePath.of(other)
+    assertEquals(false, second === first)
+    assertEquals(before + 1, RoutePath.builds.get())
+    assertEquals(first.stretchOn(chord)!!.endM, RoutePath(route).stretchOn(chord)!!.endM, 0.0)
+  }
+
+  @Test
+  fun aRouteWiderThanTheIndexGridIsStillMeasuredRight() {
+    // 9 degrees of longitude and 7 of latitude: beyond the grid's 5.12 degrees, the far cells are shared.
+    val n = 4_000
+    val route = DoubleArray(2 * (n + 1)) { i -> if (i % 2 == 0) 36.0 + 7.0 * (i / 2) / n else -8.0 + 9.0 * (i / 2) / n }
+    val index = HazardRouteFilter.RouteIndex(route)
+    for (k in listOf(0, 1, 500, 1999, 2000, 2300, 3000, 3999, 4000)) {
+      for (off in listOf(0.0, 0.0005, 0.001)) {
+        val lat = route[2 * k] + off
+        val lon = route[2 * k + 1] - off
+        val plain = HazardRouteFilter.nearestSegment(lat, lon, route)!!
+        val indexed = index.nearestWithin(lat, lon, 300.0)
+        if (plain.distanceM <= 300.0) {
+          assertEquals("point $k off $off", plain.distanceM, indexed!!.distanceM, 1e-9)
+          assertEquals("point $k off $off", plain.bearingDeg, indexed.bearingDeg, 1e-9)
+        } else {
+          assertEquals("point $k off $off", null, indexed)
+        }
+      }
+    }
+  }
 }

@@ -319,9 +319,32 @@ class PossibleRadarTest {
   }
 
   @Test
-  fun aSwitchedOffZoneIsNotPaintedOrDrawn() {
-    // HazardLayerController passes only enabled rows on; without the row there is nothing purple.
-    assertEquals(0, HazardRouteHighlights.forRoute(emptyList(), emptyList(), route(-3.0, 8.0)).kinds.size)
+  fun aSwitchedOffZoneIsNotPaintedOrDrawnOrSpoken() {
+    val settings = HazardSettings(context)
+    val cam = camera(7.0)
+    val along = route(-3.0, 8.0)
+    fun painted(): IntArray {
+      // What HazardLayerController does with the rows in view before anything reaches the map.
+      val enabled = HazardLayerController.enabledOnly(listOf(zone, cam), settings)
+      return HazardRouteHighlights.forRoute(enabled, HazardRouteFilter.filter(enabled, along), along).kinds
+    }
+    try {
+      assertEquals(listOf(zone, cam), HazardLayerController.enabledOnly(listOf(zone, cam), settings))
+      assertArrayEquals(intArrayOf(HazardRouteHighlights.KIND_POSSIBLE_RADAR), painted())
+
+      settings.setTypeEnabled(HazardType.POSSIBLE_RADAR, false)
+      // The zone is gone from what is drawn, the camera is not.
+      assertEquals(listOf(cam), HazardLayerController.enabledOnly(listOf(zone, cam), settings))
+      assertEquals(0, painted().size)
+      // And it does not speak, while the camera beyond it still does.
+      store(zone, cam)
+      assertEquals(listOf(cam.id), drive(-3.0, 8.0).map { it.second.hazard.id })
+
+      settings.setTypeEnabled(HazardType.POSSIBLE_RADAR, true)
+      assertArrayEquals(intArrayOf(HazardRouteHighlights.KIND_POSSIBLE_RADAR), painted())
+    } finally {
+      settings.setTypeEnabled(HazardType.POSSIBLE_RADAR, true)
+    }
     // A zone row that lost its line is no stretch: nothing to paint, and no camera-style warning.
     assertEquals(0, HazardRouteHighlights.build(listOf(zone.copy(line = null))).kinds.size)
   }

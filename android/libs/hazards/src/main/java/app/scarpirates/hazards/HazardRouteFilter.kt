@@ -97,7 +97,7 @@ object HazardRouteFilter {
     // long route does not measure every point against every segment. Same answers inside the
     // corridor; a point farther out is dropped either way.
     val segIndex =
-      if (native == null && n * (routeLatLon.size / 2) > INDEX_MIN_WORK) RouteIndex(routeLatLon) else null
+      if (native == null && n * (routeLatLon.size / 2) > INDEX_MIN_WORK) RoutePath.of(routeLatLon).index else null
     val radius = maxOf(corridor, WatchedZone.END_CORRIDOR_METERS)
     val dist = DoubleArray(n)
     val bearing = DoubleArray(n)
@@ -115,7 +115,7 @@ object HazardRouteFilter {
         bearing[i] = seg?.bearingDeg ?: 0.0
       }
     }
-    val path by lazy(LazyThreadSafetyMode.NONE) { RoutePath(routeLatLon) }
+    val path by lazy(LazyThreadSafetyMode.NONE) { RoutePath.of(routeLatLon) }
     val kept = ArrayList<Hazard>(hazards.size)
     for (k in hazards.indices) {
       val h = hazards[k]

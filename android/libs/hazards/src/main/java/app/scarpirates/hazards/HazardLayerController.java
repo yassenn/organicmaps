@@ -173,9 +173,14 @@ public final class HazardLayerController {
   }
 
   private List<Hazard> enabledOnly(List<Hazard> hazards) {
+    return enabledOnly(hazards, mSettings);
+  }
+
+  /** The rows whose type the driver has switched on: only these are drawn, painted or counted. */
+  static List<Hazard> enabledOnly(List<Hazard> hazards, HazardSettings settings) {
     final List<Hazard> out = new ArrayList<>(hazards.size());
     for (int i = 0; i < hazards.size(); i++)
-      if (mSettings.isTypeEnabled(hazards.get(i).getType()))
+      if (settings.isTypeEnabled(hazards.get(i).getType()))
         out.add(hazards.get(i));
     return out;
   }

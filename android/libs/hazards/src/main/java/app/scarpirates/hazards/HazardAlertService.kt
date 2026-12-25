@@ -188,7 +188,7 @@ object HazardAlertService {
   /** Watched zones take the stretch of road the route drives: its real entry, exit and length. */
   private fun onRoute(hazards: List<Hazard>, route: DoubleArray): List<Hazard> {
     if (hazards.none(WatchedZone::isZone)) return hazards
-    val path = RoutePath(route)
+    val path = RoutePath.of(route)
     return hazards.map { if (WatchedZone.isZone(it)) path.fitted(it) else it }
   }
 

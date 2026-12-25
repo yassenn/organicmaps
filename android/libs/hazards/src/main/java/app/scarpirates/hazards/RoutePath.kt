@@ -9,7 +9,12 @@ import kotlin.math.ceil
  * true way out and the true length.
  */
 internal class RoutePath(private val route: DoubleArray) {
-  private val index = HazardRouteFilter.RouteIndex(route)
+  /** The route's segments on a grid; also what [HazardRouteFilter] measures points against. */
+  val index = HazardRouteFilter.RouteIndex(route)
+
+  init {
+    builds.incrementAndGet()
+  }
 
   /** Metres from the start of the route to each of its points. */
   private val cumulative = DoubleArray(route.size / 2).also { c ->
@@ -49,15 +54,42 @@ internal class RoutePath(private val route: DoubleArray) {
     }
     val run = longestRun(zone, line, near) ?: return null
     val end = atA ?: atB ?: return run
-    if (end <= run.startM || end >= run.endM) return run
-    // The route passes this end of the zone: keep the side that leads towards the other end.
     val other = if (atA != null) b else a
-    val atStart = pointAt(run.startM)
-    val atEnd = pointAt(run.endM)
-    val startIsInside = WatchedZone.meters(atStart[0], atStart[1], other[0], other[1]) <
-      WatchedZone.meters(atEnd[0], atEnd[1], other[0], other[1])
-    val cut = if (startIsInside) Stretch(run.startM, end) else Stretch(end, run.endM)
-    return cut.takeIf { it.endM - it.startM >= MIN_STRETCH_M }
+    val kept = if (end <= run.startM || end >= run.endM) {
+      run
+    } else {
+      // The route passes this end of the zone: keep the side that leads towards the other end.
+      val atStart = pointAt(run.startM)
+      val atEnd = pointAt(run.endM)
+      val startIsInside = WatchedZone.meters(atStart[0], atStart[1], other[0], other[1]) <
+        WatchedZone.meters(atEnd[0], atEnd[1], other[0], other[1])
+      val cut = if (startIsInside) Stretch(run.startM, end) else Stretch(end, run.endM)
+      cut.takeIf { it.endM - it.startM >= MIN_STRETCH_M } ?: return null
+    }
+    // Only two ends known and one of them on the route: nothing says which road the zone takes
+    // from there, except that it leads to the other end. A road that forks away at that end is
+    // another road, however long it stays near.
+    if (chord && !leavesTowards(kept, end, if (atA != null) a else b, other)) return null
+    return kept
+  }
+
+  /**
+   * True when the route, over its first [FORK_CHECK_M] on [s] from the zone end it passes (at
+   * [endM] along the route, [from] on the map), heads for the zone's other end within [FORK_MAX_DEG].
+   */
+  private fun leavesTowards(s: Stretch, endM: Double, from: List<Double>, other: List<Double>): Boolean {
+    val start = endM.coerceIn(s.startM, s.endM)
+    // The stretch lies on one side of the end; go along it away from the end.
+    val to = if (s.endM - start >= start - s.startM) minOf(s.endM, start + FORK_CHECK_M) else maxOf(s.startM, start - FORK_CHECK_M)
+    if (abs(to - start) < 1.0) return true
+    val p = pointAt(start)
+    val q = pointAt(to)
+    return HazardRouteFilter.headingDeltaDeg(bearing(p, q), bearing(from, other)) <= FORK_MAX_DEG
+  }
+
+  private fun bearing(p: List<Double>, q: List<Double>): Double {
+    val dx = (q[1] - p[1]) * Math.cos(Math.toRadians((p[0] + q[0]) / 2))
+    return (Math.toDegrees(Math.atan2(dx, q[0] - p[0])) + 360.0) % 360.0
   }
 
   /** [zone] with the stretch of road the route drives as its line (unchanged when it is not on the route). */
@@ -138,15 +170,36 @@ internal class RoutePath(private val route: DoubleArray) {
   private fun inEllipse(lat: Double, lon: Double, a: List<Double>, b: List<Double>, zoneM: Double) =
     WatchedZone.meters(lat, lon, a[0], a[1]) + WatchedZone.meters(lat, lon, b[0], b[1]) <= ELLIPSE_SLACK * zoneM
 
-  private companion object {
+  companion object {
+    /** How many paths were built since the app started (tests: one per route, not one per fix). */
+    val builds = java.util.concurrent.atomic.AtomicInteger()
+
+    /**
+     * The last route each thread asked about. A path costs megabytes on a long route (its index
+     * and its distances), and the same route is asked about on every GPS fix and every map move.
+     * Per thread because a path's index keeps scratch state between calls: the alert thread and
+     * the map thread each hold their own.
+     */
+    private val last = ThreadLocal<RoutePath?>()
+
+    /** The path of [route]: the one built last on this thread when the route is the same, else a new one. */
+    fun of(route: DoubleArray): RoutePath {
+      val held = last.get()
+      if (held != null && (held.route === route || java.util.Arrays.equals(held.route, route))) return held
+      return RoutePath(route).also { last.set(it) }
+    }
+
     /** Same room for bends as kSectionSlack in libs/map/route_highlights.cpp. */
-    const val ELLIPSE_SLACK = 1.15
-    const val LINE_CORRIDOR_M = 60.0
-    const val CHORD_CORRIDOR_M = 500.0
-    const val MAX_DETOUR = 3.0
-    const val MIN_STRETCH_M = 300.0
+    private const val ELLIPSE_SLACK = 1.15
+    private const val LINE_CORRIDOR_M = 60.0
+    private const val CHORD_CORRIDOR_M = 500.0
+    private const val MAX_DETOUR = 3.0
+    private const val MIN_STRETCH_M = 300.0
     /** Share of a stretch that must be progress along the zone. */
-    const val MIN_ADVANCE = 0.6
-    const val SAMPLE_M = 100.0
+    private const val MIN_ADVANCE = 0.6
+    private const val SAMPLE_M = 100.0
+    /** How far from a zone end the route's direction is read, and how far off the zone's it may be. */
+    private const val FORK_CHECK_M = 1_000.0
+    private const val FORK_MAX_DEG = 15.0
   }
 }

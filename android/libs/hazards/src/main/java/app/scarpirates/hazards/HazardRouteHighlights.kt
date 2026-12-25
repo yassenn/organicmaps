@@ -32,7 +32,7 @@ internal object HazardRouteHighlights {
   fun forRoute(inView: List<Hazard>, shown: List<Hazard>, route: DoubleArray): Result {
     val byId = LinkedHashMap<String, Hazard>()
     for (h in inView) if (h.line != null && h.type != HazardType.POSSIBLE_RADAR) byId[h.id] = h
-    val path by lazy(LazyThreadSafetyMode.NONE) { RoutePath(route) }
+    val path by lazy(LazyThreadSafetyMode.NONE) { RoutePath.of(route) }
     for (h in shown) byId.putIfAbsent(h.id, if (h.type == HazardType.POSSIBLE_RADAR && WatchedZone.isZone(h)) path.fitted(h) else h)
     return build(byId.values.toList())
   }
