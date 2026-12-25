@@ -1,0 +1,294 @@
+{
+"note": "Real OpenStreetMap elements fetched from Overpass on 2026-12-25: three red-light junctions in Malaga mapped twice (camera nodes 14130760508 and 14130760510 with relations 23056965 and 23056970, beside the older relations 19670347, 19670352 and 19670361 on the traffic lights), and two speed cameras whose limit is on their relation (nodes 14028418366 and 14028418368, relations 21121607 and 21121608). (c) OpenStreetMap contributors, ODbL 1.0.",
+"elements": [
+{
+"type": "relation",
+"id": 19670347,
+"tags": {
+"enforcement": "traffic_signals",
+"type": "enforcement"
+},
+"members": [
+{
+"type": "node",
+"ref": 2154635342,
+"role": "device"
+},
+{
+"type": "node",
+"ref": 331524886,
+"role": "from"
+}
+]
+},
+{
+"type": "relation",
+"id": 19670352,
+"tags": {
+"enforcement": "traffic_signals",
+"type": "enforcement"
+},
+"members": [
+{
+"type": "node",
+"ref": 13089109589,
+"role": "device"
+},
+{
+"type": "node",
+"ref": 248738371,
+"role": "from"
+}
+]
+},
+{
+"type": "relation",
+"id": 19670361,
+"tags": {
+"enforcement": "traffic_signals",
+"type": "enforcement"
+},
+"members": [
+{
+"type": "node",
+"ref": 2154635325,
+"role": "device"
+},
+{
+"type": "node",
+"ref": 4827922365,
+"role": "from"
+}
+]
+},
+{
+"type": "relation",
+"id": 23056965,
+"tags": {
+"enforcement": "traffic_signals",
+"type": "enforcement"
+},
+"members": [
+{
+"type": "node",
+"ref": 418956965,
+"role": "from"
+},
+{
+"type": "node",
+"ref": 4827922364,
+"role": "to"
+},
+{
+"type": "node",
+"ref": 14130760508,
+"role": "device"
+}
+]
+},
+{
+"type": "relation",
+"id": 23056970,
+"tags": {
+"enforcement": "traffic_signals",
+"type": "enforcement"
+},
+"members": [
+{
+"type": "node",
+"ref": 14130760510,
+"role": "device"
+},
+{
+"type": "node",
+"ref": 14130760512,
+"role": "to"
+},
+{
+"type": "node",
+"ref": 303194766,
+"role": "from"
+}
+]
+},
+{
+"type": "node",
+"id": 248738371,
+"lat": 36.7374192,
+"lon": -4.4280335
+},
+{
+"type": "node",
+"id": 303194766,
+"lat": 36.7374804,
+"lon": -4.4274084
+},
+{
+"type": "node",
+"id": 331524886,
+"lat": 36.7364897,
+"lon": -4.4327705
+},
+{
+"type": "node",
+"id": 418956965,
+"lat": 36.7361286,
+"lon": -4.4335921
+},
+{
+"type": "node",
+"id": 2154635325,
+"lat": 36.7360941,
+"lon": -4.4336901,
+"tags": {
+"crossing": "traffic_signals",
+"highway": "traffic_signals"
+}
+},
+{
+"type": "node",
+"id": 2154635342,
+"lat": 36.7364738,
+"lon": -4.432822,
+"tags": {
+"crossing": "traffic_signals",
+"highway": "crossing"
+}
+},
+{
+"type": "node",
+"id": 4827922364,
+"lat": 36.7362873,
+"lon": -4.4331102,
+"tags": {
+"direction": "forward",
+"highway": "traffic_signals",
+"traffic_signals": "signal",
+"traffic_signals:direction": "forward"
+}
+},
+{
+"type": "node",
+"id": 4827922365,
+"lat": 36.7360745,
+"lon": -4.4337446
+},
+{
+"type": "node",
+"id": 13089109589,
+"lat": 36.737469,
+"lon": -4.4275346,
+"tags": {
+"crossing": "traffic_signals",
+"highway": "traffic_signals"
+}
+},
+{
+"type": "node",
+"id": 14130760508,
+"lat": 36.7362016,
+"lon": -4.4331765,
+"tags": {
+"camera:mount": "pole",
+"camera:type": "fixed",
+"direction": "40",
+"highway": "speed_camera"
+}
+},
+{
+"type": "node",
+"id": 14130760510,
+"lat": 36.737461,
+"lon": -4.4271987,
+"tags": {
+"camera:mount": "pole",
+"camera:type": "fixed",
+"direction": "70",
+"highway": "speed_camera"
+}
+},
+{
+"type": "node",
+"id": 14130760512,
+"lat": 36.7374978,
+"lon": -4.4269791,
+"tags": {
+"highway": "traffic_signals",
+"traffic_signals": "signal",
+"traffic_signals:direction": "forward"
+}
+},
+{
+"type": "node",
+"id": 14028418366,
+"lat": 38.0365966,
+"lon": -3.293775,
+"tags": {
+"direction": "210",
+"highway": "speed_camera"
+}
+},
+{
+"type": "node",
+"id": 14028418368,
+"lat": 38.0361921,
+"lon": -3.2944138,
+"tags": {
+"direction": "70",
+"highway": "speed_camera"
+}
+},
+{
+"type": "relation",
+"id": 21121607,
+"tags": {
+"enforcement": "red_light_camera",
+"maxspeed": "50",
+"type": "enforcement"
+},
+"members": [
+{
+"type": "node",
+"ref": 4004791992,
+"role": "to"
+},
+{
+"type": "node",
+"ref": 14028418366,
+"role": "device"
+},
+{
+"type": "node",
+"ref": 4004791997,
+"role": "from"
+}
+]
+},
+{
+"type": "relation",
+"id": 21121608,
+"tags": {
+"enforcement": "red_light_camera",
+"maxspeed": "50",
+"type": "enforcement"
+},
+"members": [
+{
+"type": "node",
+"ref": 14028418372,
+"role": "from"
+},
+{
+"type": "node",
+"ref": 11413586553,
+"role": "to"
+},
+{
+"type": "node",
+"ref": 14028418368,
+"role": "device"
+}
+]
+}
+]
+}

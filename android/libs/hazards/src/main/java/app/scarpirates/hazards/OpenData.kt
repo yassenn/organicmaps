@@ -253,6 +253,7 @@ class OverpassSource(
      * - the relation's (osm-r, at the first device, else at "from") only when no device is a camera;
      *   several relations of one type on the same node share the row of the lowest relation id.
      * A row holds one line: that of the lowest relation id with exactly one "from" and one "to".
+     * A red-light relation's row beside a red-light camera node is the same junction and is dropped.
      */
     fun parse(json: String, nowUtc: String): List<OpenPoint> {
       val els = JsonParser.parseString(json).asJsonObject.getAsJsonArray("elements")
@@ -350,6 +351,15 @@ class OverpassSource(
         val wire = cameraKind(k, p.maxspeed)
         if (wire != p.wireType) out[ext] = p.copy(hazard = p.hazard.copy(type = HazardType.fromWire(wire)), wireType = wire)
       }
+      // A junction mapped twice: an older red-light relation hung on the traffic light or crossing,
+      // and a camera node of its own. The node is the camera; the relation's row within 50 m of it
+      // goes, unless both give a direction and the directions differ (another approach of the
+      // junction). Speed cameras are left alone. Same rule as the backend's import_osm.py.
+      val redNodes = out.filter { (ext, p) -> p.wireType == "red_light_camera" && !ext.startsWith("relation/") }.values
+      val twice = out.filter { (ext, p) ->
+        ext.startsWith("relation/") && p.wireType == "red_light_camera" && redNodes.any { CameraTwins.areTwins(it.hazard, p.hazard) }
+      }.keys
+      for (ext in twice) out.remove(ext)
       return out.values.toList()
     }
 

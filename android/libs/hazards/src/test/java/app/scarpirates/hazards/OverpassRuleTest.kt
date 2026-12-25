@@ -178,4 +178,74 @@ class OverpassRuleTest {
     store.applyOpenArea("open:osm:tile-1", listOf(node))
     assertEquals(setOf("osm-n10111273239"), store.ids())
   }
+
+  // ---- A red-light junction mapped twice; a limit that sits on the relation ----
+
+  private val malaga by lazy {
+    OverpassSource.parse(File("src/test/resources/overpass-samples-malaga-2026-12-25.json").readText(), now).associateBy { it.externalId }
+  }
+
+  @Test
+  fun aRedLightRelationBesideItsCameraNodeIsDropped() {
+    // Camera nodes 14130760510 (direction 70) and 14130760508 (direction 40), each the device of a
+    // newer red-light relation; 30 to 47 m away the older relations 19670352, 19670347 and 19670361
+    // hang on the traffic lights and crossings and give no direction. One junction, one row.
+    for ((id, heading) in listOf("node/14130760510" to 70, "node/14130760508" to 40)) {
+      val p = malaga.getValue(id)
+      assertEquals(id, HazardType.RED_LIGHT_CAMERA, p.hazard.type)
+      assertEquals(id, heading, p.hazard.heading)
+      assertNull(id, p.maxspeed)
+    }
+    assertEquals(emptyList<String>(), malaga.keys.filter { it.startsWith("relation/") })
+    assertEquals(setOf("node/14130760510", "node/14130760508"), malaga.keys.filter { malaga.getValue(it).wireType == "red_light_camera" }.toSet())
+  }
+
+  @Test
+  fun aRedLightRelationThatGivesAnotherDirectionOrStandsFartherStays() {
+    fun relation(id: Long, node: Long, direction: String?) =
+      """{"type":"relation","id":$id,"tags":{"type":"enforcement","enforcement":"traffic_signals"${direction?.let { ""","direction":"$it"""" } ?: ""}},
+        |"members":[{"type":"node","ref":$node,"role":"device"}]}""".trimMargin()
+    fun parse(vararg extra: String) = OverpassSource.parse(
+      """{"elements":[
+        |{"type":"node","id":1,"lat":40.0,"lon":-3.0,"tags":{"highway":"speed_camera","direction":"70"}},
+        |{"type":"relation","id":10,"tags":{"type":"enforcement","enforcement":"traffic_signals"},"members":[{"type":"node","ref":1,"role":"device"}]},
+        |{"type":"node","id":2,"lat":40.0003,"lon":-3.0,"tags":{"highway":"traffic_signals"}},
+        |{"type":"node","id":3,"lat":40.0006,"lon":-3.0,"tags":{"highway":"traffic_signals"}},
+        |${extra.joinToString(",")}]}""".trimMargin(), now,
+    ).map { it.externalId }.toSet()
+    // 33 m away, no direction: the same junction.
+    assertEquals(setOf("node/1"), parse(relation(11, 2, null)))
+    // 33 m away, a direction within 30 degrees: the same.
+    assertEquals(setOf("node/1"), parse(relation(11, 2, "85")))
+    // 33 m away, the opposite approach: another camera.
+    assertEquals(setOf("node/1", "relation/11"), parse(relation(11, 2, "250")))
+    // 67 m away: another camera.
+    assertEquals(setOf("node/1", "relation/12"), parse(relation(12, 3, null)))
+  }
+
+  @Test
+  fun aSpeedCameraRelationBesideASpeedCameraNodeIsNeverDropped() {
+    val rows = OverpassSource.parse(
+      """{"elements":[
+        |{"type":"node","id":1,"lat":40.0,"lon":-3.0,"tags":{"highway":"speed_camera","maxspeed":"50"}},
+        |{"type":"node","id":2,"lat":40.0003,"lon":-3.0,"tags":{"highway":"crossing"}},
+        |{"type":"relation","id":11,"tags":{"type":"enforcement","enforcement":"maxspeed","maxspeed":"50"},
+        |"members":[{"type":"node","ref":2,"role":"device"}]}]}""".trimMargin(), now,
+    )
+    assertEquals(setOf("node/1", "relation/11"), rows.map { it.externalId }.toSet())
+    assertTrue(rows.all { it.hazard.type == HazardType.FIXED_CAMERA })
+  }
+
+  @Test
+  fun aLimitOnTheRelationReachesItsDeviceNode() {
+    // Nodes 14028418366 and 14028418368 {highway=speed_camera, direction}; the 50 is on their
+    // relations 21121607 and 21121608 {enforcement=red_light_camera, maxspeed=50}. With a limit it
+    // is a speed camera, and the limit comes along.
+    for ((id, heading) in listOf("node/14028418366" to 210, "node/14028418368" to 70)) {
+      val p = malaga.getValue(id)
+      assertEquals(id, HazardType.FIXED_CAMERA, p.hazard.type)
+      assertEquals(id, "50", p.maxspeed)
+      assertEquals(id, heading, p.hazard.heading)
+    }
+  }
 }
