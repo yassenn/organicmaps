@@ -1,0 +1,165 @@
+package app.scarpirates.hazards
+
+import android.database.sqlite.SQLiteDatabase
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/**
+ * Every [HazardStore] has its own open helper, and the app opens several at start (alerts, the map
+ * layer, the trip pack, sync). Android reads the database version before it takes the write lock, so
+ * two of them can both see the old version and both run the upgrade. The upgrade must survive that:
+ * nothing thrown, nothing lost, the new columns filled, version 5 at the end.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE, sdk = [34])
+class HazardStoreConcurrentUpgradeTest {
+  private val context get() = RuntimeEnvironment.getApplication()
+
+  private fun row(id: String, type: HazardType, lat: Double, heading: Int? = null, line: List<List<Double>>? = null) =
+    Hazard(id = id, type = type, lat = lat, lon = -3.0, heading = heading, createdAt = "2026-12-22T00:00:00Z", line = line)
+
+  /** What a phone that ran the previous app version holds: cameras, zones with a line, a report, region rows. */
+  private val rows: List<Hazard> = buildList {
+    for (i in 0 until 60) {
+      val lat = 36.0 + i * 0.05
+      add(row("dgt-invive-$i-mid", HazardType.MOBILE_CAMERA, lat + 0.01, line = listOf(listOf(lat, -3.0), listOf(lat + 0.02, -3.0))))
+      add(row("dgt-$i", HazardType.FIXED_CAMERA, lat, 0))
+      add(row("osm-n$i", HazardType.RED_LIGHT_CAMERA, lat + 0.03))
+    }
+    add(row("local-abc", HazardType.POLICE, 40.001))
+  }
+  private val lined get() = rows.filter { it.line != null }
+  private val reports = listOf("abc", "def").map { QueuedReport(it, HazardType.POLICE, 40.0, -3.0, null, "2026-12-22T00:00:00Z") }
+
+  private fun oldPhone(version: Int) {
+    context.deleteDatabase("hazards.db")
+    OldDatabase.create(context, version, rows, reports)
+    raw { db ->
+      for (h in rows.take(30)) db.execSQL("INSERT INTO region_rows VALUES ('trip-es-ma', ?, 1)", arrayOf(h.id))
+      db.execSQL("INSERT INTO region_bundles VALUES ('Spain_Madrid')")
+    }
+  }
+
+  private fun <T> raw(block: (SQLiteDatabase) -> T): T {
+    val db = SQLiteDatabase.openDatabase(context.getDatabasePath("hazards.db").path, null, SQLiteDatabase.OPEN_READWRITE)
+    try {
+      return block(db)
+    } finally {
+      db.close()
+    }
+  }
+
+  private fun count(db: SQLiteDatabase, sql: String): Int = db.rawQuery(sql, null).use { it.moveToFirst(); it.getInt(0) }
+
+  /** Everything the old phone held is there, the upgrade is complete and it ran to the end. */
+  private fun assertUpgradedAndComplete(label: String) {
+    raw { db ->
+      assertEquals("$label: version", 5, db.version)
+      assertEquals("$label: rows", rows.size, count(db, "SELECT COUNT(*) FROM hazards"))
+      assertEquals("$label: reports", reports.size, count(db, "SELECT COUNT(*) FROM reports"))
+      assertEquals("$label: region rows", 30, count(db, "SELECT COUNT(*) FROM region_rows WHERE region_id = 'trip-es-ma' AND owned = 1"))
+      assertEquals("$label: region bundles", 1, count(db, "SELECT COUNT(*) FROM region_bundles"))
+      assertEquals("$label: every row with a line has its box", lined.size,
+        count(db, "SELECT COUNT(*) FROM hazards WHERE min_lat IS NOT NULL AND max_lat IS NOT NULL AND min_lon IS NOT NULL AND max_lon IS NOT NULL"))
+      assertEquals("$label: only they have one", lined.size, count(db, "SELECT COUNT(*) FROM hazards WHERE payload LIKE '%\"line\"%'"))
+      assertEquals("$label: the line index", 1, count(db, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'idx_hazards_line'"))
+    }
+    val store = HazardStore(context)
+    try {
+      assertEquals(label, rows.map { it.id }.toSet(), store.ids())
+      for (h in rows) assertEquals(label, h, store.activeHazardById(h.id, NOW))
+      assertEquals(label, reports, store.pendingReports())
+      // A zone is found from its far end, which only the new columns allow.
+      val zone = lined.first()
+      val end = zone.line!!.last()
+      assertTrue(label, store.activeHazardsInBox(NOW, end[0] - 0.001, -3.001, end[0] + 0.001, -2.999).any { it.id == zone.id })
+    } finally {
+      store.close()
+    }
+  }
+
+  @Test
+  fun twoStoresOpeningAnOldDatabaseAtOnceBothWorkAndLoseNothing() {
+    val pool = Executors.newFixedThreadPool(2)
+    try {
+      repeat(40) { round ->
+        oldPhone(4)
+        val barrier = CyclicBarrier(2)
+        val tasks = (0..1).map {
+          pool.submit<Throwable?> {
+            val store = HazardStore(context)
+            try {
+              barrier.await(10, TimeUnit.SECONDS)
+              // The first use opens the database, and with it runs the upgrade.
+              if (it == 0) store.ids() else store.upsert(listOf(rows.last()))
+              null
+            } catch (t: Throwable) {
+              t
+            } finally {
+              store.close()
+            }
+          }
+        }
+        val failures = tasks.mapNotNull { it.get(60, TimeUnit.SECONDS) }
+        assertEquals("round $round", emptyList<String>(), failures.map { it.toString() })
+        assertUpgradedAndComplete("round $round")
+      }
+    } finally {
+      pool.shutdownNow()
+    }
+  }
+
+  @Test
+  fun theUpgradeToVersion5CanRunTwice() {
+    // What the second of two openers does: it read version 4 before the first one finished, so it
+    // upgrades a database that already has the new columns. Made to happen here by putting the
+    // version back.
+    oldPhone(4)
+    HazardStore(context).run { ids(); close() }
+    raw { it.version = 4 }
+    HazardStore(context).run { ids(); close() }
+    assertUpgradedAndComplete("second run")
+  }
+
+  @Test
+  fun everyOlderVersionCanBeUpgradedTwice() {
+    for (version in 2..4) {
+      oldPhone(version)
+      HazardStore(context).run { ids(); close() }
+      raw { it.version = version }
+      HazardStore(context).run { ids(); close() }
+      raw { db -> assertEquals("from $version", 5, db.version) }
+    }
+  }
+
+  @Test
+  fun aNewDatabaseCanBeCreatedTwice() {
+    // Same race on a first install: the second opener read version 0 and creates the tables again.
+    context.deleteDatabase("hazards.db")
+    HazardStore(context).run { upsert(rows); close() }
+    raw { it.version = 0 }
+    HazardStore(context).run { ids(); close() }
+    raw { db ->
+      assertEquals(5, db.version)
+      assertEquals(rows.size, count(db, "SELECT COUNT(*) FROM hazards"))
+    }
+  }
+
+  @Test
+  fun version3UpgradesStraightToVersion5() {
+    oldPhone(3)
+    assertUpgradedAndComplete("3 to 5")
+  }
+
+  private companion object {
+    const val NOW = "2026-12-25T00:00:00Z"
+  }
+}
