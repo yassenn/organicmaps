@@ -19,10 +19,49 @@ object HazardBootstrap {
    */
   private const val SEED_VERSION = 2
 
+  /** Test hook: told "seed", "pack done" and "refresh" on the thread that does each. */
+  @Volatile
+  internal var onStep: ((String) -> Unit)? = null
+
+  /**
+   * Called on the main thread at app start. Nothing here opens the database: the first open may
+   * have to upgrade it, and the seed writes thousands of rows. All of that runs on the pack
+   * thread, seed first, then the pack, then the map is told to draw again. A GPS fix or a map
+   * render that comes earlier opens the store on its own background thread and simply finds
+   * fewer rows.
+   */
   @JvmStatic
   fun onAppCreate(context: Context) {
+    val app = context.applicationContext
+    prepareAsync(app) { scheduleWorkers(app) }
+  }
+
+  /** Seed, then [afterSeed] (the sync workers: a sync must not run before the seed), then the pack, then a map refresh. */
+  internal fun prepareAsync(context: Context, afterSeed: Runnable) {
+    TripPack.applyAsync(
+      context,
+      before = {
+        onStep?.invoke("seed")
+        try {
+          seed(context)
+        } finally {
+          afterSeed.run()
+        }
+      },
+      after = {
+        onStep?.invoke("pack done")
+        HazardMapLayer.requestRefresh()
+        onStep?.invoke("refresh")
+      },
+    )
+  }
+
+  /** The bundled snapshot, once per install; an old database is upgraded here, by the first query. */
+  internal fun seed(context: Context) {
     val store = HazardStore(context)
     try {
+      // Opens (and, on an old install, upgrades) the database here before anything else can.
+      store.hasActiveHazard("", HazardTimes.nowUtc())
       val syncState = HazardSyncState(context)
       val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
       if (syncState.lastServerTime == null) {
@@ -50,10 +89,9 @@ object HazardBootstrap {
     } finally {
       store.close()
     }
+  }
 
-    // Offline radars for the Spain -> Morocco trip, applied in the background once per pack build.
-    TripPack.applyAsync(context)
-
+  private fun scheduleWorkers(context: Context) {
     val liveSettings = HazardSettings(context)
     // Live DGT/SCT incidents straight from DGT (internet, no LAN backend needed).
     if (liveSettings.isLiveDgtEnabled()) DgtLiveWorker.schedule(context) else DgtLiveWorker.cancel(context)
