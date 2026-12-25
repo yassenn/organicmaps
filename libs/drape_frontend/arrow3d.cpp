@@ -417,10 +417,10 @@ void Arrow3d::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramM
   // Render arrow.
   if (m_arrowMeshTexturingEnabled)
   {
-    // Use only alpha channel from arrow color for textured meshes.
-    auto const color = dp::Color(255, 255, 255,
-                                 m_obsoletePosition ? df::GetColorConstant(df::kArrow3DObsoleteColor).GetAlpha()
-                                                    : df::GetColorConstant(df::kArrow3DColor).GetAlpha());
+    // Use only alpha channel from arrow color for textured meshes, but grey them out when the position is obsolete.
+    auto const color = m_obsoletePosition
+                         ? df::GetColorConstant(df::kArrow3DObsoleteColor)
+                         : dp::Color(255, 255, 255, df::GetColorConstant(df::kArrow3DColor).GetAlpha());
 
     RenderArrow(context, mng, m_arrowMesh, screen, gpu::Program::Arrow3dTextured, color, 0.0f /* dz */,
                 1.0f /* scaleFactor */);
