@@ -179,6 +179,40 @@ class PossibleRadarTest {
   }
 
   @Test
+  fun aZoneWithACameraInsideIsStillPaintedPurpleAndWarnsWhenEnteredPastTheCamera() {
+    val cam = camera(3.0)
+    store(zone, cam)
+    // Whole zone on the route, camera ahead: the camera speaks, the zone is silent, but all 5 km are purple.
+    val through = route(-3.0, 8.0)
+    assertEquals(listOf(HazardType.FIXED_CAMERA), drive(-3.0, 8.0, route = through).map { it.second.hazard.type })
+    val both = listOf(zone, cam)
+    val painted = HazardRouteHighlights.forRoute(both, HazardRouteFilter.filter(both, through), through)
+    val i = painted.kinds.indexOf(HazardRouteHighlights.KIND_POSSIBLE_RADAR)
+    assertTrue("purple stretch missing: ${painted.kinds.toList()}", i >= 0)
+    assertEquals(1, painted.kinds.count { it == HazardRouteHighlights.KIND_POSSIBLE_RADAR })
+    assertEquals(at(0.0)[0], painted.latlons[4 * i], 1e-4)
+    assertEquals(at(5.0)[0], painted.latlons[4 * i + 2], 1e-4)
+
+    // Entered at km 3.5, past the camera (a side road joins there): the zone warns with what is left.
+    freshEngine()
+    val late = route(3.5, 8.0)
+    val alerts = drive(3.5, 8.0, route = late)
+    assertEquals(listOf(HazardType.POSSIBLE_RADAR), alerts.map { it.second.hazard.type })
+    assertEquals(1_500.0, alerts[0].second.zoneLengthM!!, 150.0)
+    val rest = HazardRouteHighlights.forRoute(both, HazardRouteFilter.filter(both, late), late)
+    val j = rest.kinds.indexOf(HazardRouteHighlights.KIND_POSSIBLE_RADAR)
+    assertTrue(j >= 0)
+    assertEquals(at(3.5)[0], rest.latlons[4 * j], 1e-4)
+    assertEquals(at(5.0)[0], rest.latlons[4 * j + 2], 1e-4)
+
+    // The same the other way: entered southbound at km 2.5, the camera at km 3 is behind.
+    freshEngine()
+    val south = drive(2.5, -3.0, route = route(2.5, -3.0))
+    assertEquals(listOf(HazardType.POSSIBLE_RADAR), south.map { it.second.hazard.type })
+    assertEquals(2_500.0, south[0].second.zoneLengthM!!, 150.0)
+  }
+
+  @Test
   fun aCameraOnAnotherRoadOrOutsideTheZoneDoesNotSilenceIt() {
     store(zone, camera(3.0, eastKm = 0.1))
     assertEquals(HazardType.POSSIBLE_RADAR, drive(-3.0, 8.0).first().second.hazard.type)
@@ -315,7 +349,7 @@ class PossibleRadarTest {
     store(parsed, future, old)
     val store = HazardStore(context)
     try {
-      assertEquals(setOf(parsed.id, "x", "osm-n5"), store.ids())
+      assertEquals(setOf(parsed.id, future.id, "osm-n5"), store.ids())
       assertEquals(parsed, store.activeHazardById(parsed.id, "2026-12-25T00:00:00Z"))
       // Found from either end of its line, not only at its stored point.
       for (end in listOf(parsed.line!!.first(), parsed.line!!.last())) {
