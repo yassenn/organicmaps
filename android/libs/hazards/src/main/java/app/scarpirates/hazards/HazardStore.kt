@@ -370,8 +370,27 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
 
   private fun rowToHazard(c: Cursor): Hazard = gson.fromJson(c.getString(11), Hazard::class.java)
 
+  /**
+   * Every [HazardStore] has its own helper, and several open at app start. Android reads the database
+   * version before it takes the write lock, so two helpers opening at once could both see the old
+   * version and both run [onCreate] or [onUpgrade]: the second one then failed ("duplicate column
+   * name", "table already exists") and its caller lost its pack apply or its warning. Two guards:
+   * opening is serialised across all helpers of the process ([OPEN_LOCK]), so the second one reads
+   * the version the first one left; and every step is safe to run on a database that already has it.
+   */
   private class DbHelper(context: Context, name: String) : SQLiteOpenHelper(context, name, null, DB_VERSION) {
+    override fun getWritableDatabase(): SQLiteDatabase = synchronized(OPEN_LOCK) { super.getWritableDatabase() }
+
+    override fun getReadableDatabase(): SQLiteDatabase = synchronized(OPEN_LOCK) { super.getReadableDatabase() }
+
     override fun onCreate(db: SQLiteDatabase) {
+      if (hasTable(db, "hazards")) {
+        // Not a new database after all: another opener created it since the version was read.
+        // Only make sure of its tables and columns; no step that rewrites rows runs here.
+        createRegionTables(db)
+        addLineBounds(db)
+        return
+      }
       db.execSQL(
         """
         CREATE TABLE hazards (
@@ -394,11 +413,11 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
         )
         """.trimIndent(),
       )
-      db.execSQL("CREATE INDEX idx_hazards_geo ON hazards (lat, lon)")
+      db.execSQL("CREATE INDEX IF NOT EXISTS idx_hazards_geo ON hazards (lat, lon)")
       createLineIndex(db)
       db.execSQL(
         """
-        CREATE TABLE reports (
+        CREATE TABLE IF NOT EXISTS reports (
           _id INTEGER PRIMARY KEY AUTOINCREMENT,
           client_id TEXT NOT NULL UNIQUE,
           uploaded INTEGER NOT NULL DEFAULT 0,
@@ -410,11 +429,25 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-      if (oldVersion < 2) createRegionTables(db)
-      if (oldVersion < 3) clearOsmLines(db)
-      if (oldVersion < 4) dropOsmTwins(db)
-      if (oldVersion < 5) addLineBounds(db)
+      // The version as it is now, inside the upgrade's transaction: [oldVersion] was read before
+      // the lock and another opener may have upgraded since. Steps already done are not repeated.
+      val from = maxOf(oldVersion, db.version)
+      if (from < 2) createRegionTables(db)
+      if (from < 3) clearOsmLines(db)
+      if (from < 4) dropOsmTwins(db)
+      if (from < 5) addLineBounds(db)
     }
+
+    private fun hasTable(db: SQLiteDatabase, table: String): Boolean =
+      db.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf(table)).use { it.moveToFirst() }
+
+    private fun columns(db: SQLiteDatabase, table: String): Set<String> =
+      db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+        val name = c.getColumnIndexOrThrow("name")
+        val out = HashSet<String>()
+        while (c.moveToNext()) out.add(c.getString(name))
+        out
+      }
 
     /** Only the rows with a line are in it, so a search reads a few hundred short entries at most. */
     private fun createLineIndex(db: SQLiteDatabase) {
@@ -426,10 +459,14 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
     /**
      * v5: the bounding box of each row's line ([LineBounds]). Before it a watched zone was found
      * only near its midpoint, so most zones never warned at their entry. Adds columns and fills
-     * them: no row and no report is touched otherwise.
+     * them: no row and no report is touched otherwise. Safe on a database that already has them
+     * (see the class comment): only missing columns are added, and filling them again gives the same.
      */
     private fun addLineBounds(db: SQLiteDatabase) {
-      for (column in listOf("min_lat", "max_lat", "min_lon", "max_lon")) db.execSQL("ALTER TABLE hazards ADD COLUMN $column REAL")
+      val present = columns(db, "hazards")
+      for (column in listOf("min_lat", "max_lat", "min_lon", "max_lon")) {
+        if (column !in present) db.execSQL("ALTER TABLE hazards ADD COLUMN $column REAL")
+      }
       val gson = HazardGson.create()
       val boxes = ArrayList<Pair<String, DoubleArray>>()
       db.rawQuery("SELECT id, payload FROM hazards WHERE payload LIKE '%\"line\"%'", null).use { c ->
@@ -494,6 +531,9 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
 
     companion object {
       private const val DB_VERSION = 5
+
+      /** One opener at a time in this process, whichever helper it uses. */
+      private val OPEN_LOCK = Any()
     }
   }
 }
