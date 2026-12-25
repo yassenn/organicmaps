@@ -40,6 +40,14 @@
       app:singleLineTitle="false"
       android:order="3" />
     <SwitchPreferenceCompat
+      android:key="@string/pref_night3d_look"
+      android:title="@string/pref_night3d_look_title"
+      android:summary="@string/pref_night3d_look_summary"
+      app:singleLineTitle="false"
+      android:persistent="false"
+      android:defaultValue="false"
+      android:order="3" />
+    <SwitchPreferenceCompat
       android:key="@string/pref_autodownload"
       android:title="@string/autodownload"
       app:singleLineTitle="false"

@@ -18,6 +18,7 @@ import app.organicmaps.editor.LanguagesFragment;
 import app.organicmaps.editor.ProfileActivity;
 import app.organicmaps.help.HelpActivity;
 import app.organicmaps.sdk.Framework;
+import app.organicmaps.sdk.Night3dLook;
 import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.editor.OsmOAuth;
 import app.organicmaps.sdk.editor.data.Language;
@@ -59,6 +60,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     initLargeFontSizePrefsCallbacks();
     initTransliterationPrefsCallbacks();
     init3dModePrefsCallbacks();
+    initNight3dLookPrefsCallbacks();
     initPerspectivePrefsCallbacks();
     initAutoZoomPrefsCallbacks();
     initLoggingEnabledPrefsCallbacks();
@@ -335,6 +337,16 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
       Framework.Params3dMode current = new Framework.Params3dMode();
       Framework.nativeGet3dMode(current);
       Framework.nativeSet3dMode(current.enabled, (Boolean) newValue);
+      return true;
+    });
+  }
+
+  private void initNight3dLookPrefsCallbacks()
+  {
+    final TwoStatePreference pref = getPreference(getString(R.string.pref_night3d_look));
+    pref.setChecked(Night3dLook.isEnabled());
+    pref.setOnPreferenceChangeListener((preference, newValue) -> {
+      Night3dLook.setEnabled((Boolean) newValue);
       return true;
     });
   }
