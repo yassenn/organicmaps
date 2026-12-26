@@ -140,9 +140,10 @@ class HazardAlertEngine(
 
   /**
    * A zone as it was warned about, whether the driver goes the way its line runs, and on which of
-   * the route's passes over it (null: no route, or an earlier one). [inJoined]: in one warning with others.
+   * the route's passes over it (null: no route, or an earlier one).
+   * [isAhead]: told together with a stretch before it, and he has not come near it yet.
    */
-  private class Warned(val zone: Hazard, val forward: Boolean, val pass: Int?, val inJoined: Boolean = false)
+  private class Warned(val zone: Hazard, val forward: Boolean, val pass: Int?, var isAhead: Boolean = false)
 
   /**
    * The last pass over each zone that is done with, on the active route: warned about, or joined
@@ -248,7 +249,7 @@ class HazardAlertEngine(
       return best // an exact place first; the zone follows on the next fix
     }
     val zone = bestZone?.let { joinedWith(it, fix, hazards, bearing, answers, passes, nowUtc) } ?: return null
-    for (part in listOf(zone) + zone.joined) warned(part.hazard, part.zoneForward, passes[part.hazard.id], inJoined = zone.joined.isNotEmpty())
+    for (part in listOf(zone) + zone.joined) warned(part.hazard, part.zoneForward, passes[part.hazard.id], isAhead = zone.joined.isNotEmpty())
     return zone
   }
 
@@ -465,15 +466,15 @@ class HazardAlertEngine(
     return if (before.forward) gain >= 0 else gain <= 0
   }
 
-  private fun warned(zone: Hazard, forward: Boolean, pass: Int?, inJoined: Boolean = false) {
-    warnedZones[zone.id] = Warned(zone, forward, pass, inJoined)
+  private fun warned(zone: Hazard, forward: Boolean, pass: Int?, isAhead: Boolean = false) {
+    warnedZones[zone.id] = Warned(zone, forward, pass, isAhead)
     if (pass != null) passesDone[zone.id] = pass
   }
 
   /** Another route, or none any more: its passes are other passes. The one being driven stays warned about. */
   fun onNewRoute() {
     passesDone.clear()
-    for ((id, w) in warnedZones.toList()) warnedZones[id] = Warned(w.zone, w.forward, null, w.inJoined)
+    for ((id, w) in warnedZones.toList()) warnedZones[id] = Warned(w.zone, w.forward, null, w.isAhead)
   }
 
   /** True once the driver is clear of a zone: the next pass warns again. */
@@ -482,15 +483,17 @@ class HazardAlertEngine(
     val (a, b) = WatchedZone.ends(zone) ?: return true
     val line = zone.line ?: return true
     // The widest distance the zone can warn at, whatever the speed is now: a zone warned about at
-    // speed must not come free again because a queue slows the car before the way in. A stretch told
-    // with the one before it was told from up to [JOIN_M] farther away.
-    val margin = thresholds.forType(zone.type, null) + exitSlackM + if (warned.inJoined) JOIN_M else 0.0
+    // speed must not come free again because a queue slows the car before the way in.
+    val margin = thresholds.forType(zone.type, null) + exitSlackM
     // Only two ends known: the road bends somewhere inside the circle around them.
-    if (line.size == 2) {
-      val mid = distanceMeters(fix.lat, fix.lon, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-      return mid > WatchedZone.lengthM(zone) / 2 + margin
+    val awayM = if (line.size == 2) {
+      distanceMeters(fix.lat, fix.lon, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2) - WatchedZone.lengthM(zone) / 2
+    } else {
+      WatchedZone.project(line, fix.lat, fix.lon).distanceM
     }
-    return WatchedZone.project(line, fix.lat, fix.lon).distanceM > margin
+    if (awayM <= margin) warned.isAhead = false
+    // A stretch told with the one before it was told from up to [JOIN_M] farther away, until he comes near.
+    return awayM > margin + if (warned.isAhead) JOIN_M else 0.0
   }
 
   private fun isBehindPoint(fix: HazardFix, lat: Double, lon: Double, bearing: Double?): Boolean {
