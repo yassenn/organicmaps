@@ -699,7 +699,7 @@ UNIT_TEST(RoutingManager_MyPositionPickedAsStopKeepsAllPoints)
   for (auto const & c : {
            MyPositionPickCase{MyPositionPick::AddStop, 0, {1, 2, 10, 20, 100}, 0},
            MyPositionPickCase{MyPositionPick::AddStop, 1, {0, 2, 2, 20, 100}, 1},
-           MyPositionPickCase{MyPositionPick::AddStop, 3, {0, 2, 10, 20, 2}, 1},
+           MyPositionPickCase{MyPositionPick::AddStop, 3, {0, 10, 20, 2, 2}, 3},
            MyPositionPickCase{MyPositionPick::ReplaceSecondStop, 0, {1, 10, 2, 100}, 0},
            MyPositionPickCase{MyPositionPick::ReplaceSecondStop, 1, {0, 2, 2, 100}, 2},
            MyPositionPickCase{MyPositionPick::ReplaceSecondStop, 2, {0, 10, 2, 100}, 2},
@@ -982,16 +982,16 @@ UNIT_TEST(RoutingManager_UpdatingMyPositionKeepsAppendOrder)
   auto moved = MakeRoutePointOnXAxis(RouteMarkType::Intermediate, 0, 6.0);
   moved.m_isMyPosition = true;
   manager.AddRoutePoint(std::move(moved), false /* optimize */);
-  TEST_EQUAL(manager.GetRoutePoints().front().m_position.x, 4.0, ());
-  TEST_EQUAL(GetStopCoordinates(manager), (std::vector<double>{3, 2, 6}), ());
+  TEST_EQUAL(manager.GetRoutePoints().front().m_position.x, -1.0, ());
+  TEST_EQUAL(GetStopCoordinates(manager), (std::vector<double>{4, 3, 2, 6}), ());
   auto next = MakeRoutePointOnXAxis(RouteMarkType::Intermediate, 0, 7.0);
   manager.AddRoutePoint(std::move(next), false /* optimize */);
-  TEST_EQUAL(GetStopCoordinates(manager), (std::vector<double>{3, 2, 6, 7}), ());
+  TEST_EQUAL(GetStopCoordinates(manager), (std::vector<double>{4, 3, 2, 6, 7}), ());
 }
 
 UNIT_TEST(RoutingManager_ReplaceStopWithMyPositionKeepsSlot)
 {
-  // Only one My Position mark may exist, and dropping the stale one can re-type or renumber the replaced slot.
+  // Only one My Position mark may exist, and the other one stays in its slot as an ordinary point.
   struct Case
   {
     RouteMarkType m_myPositionType;
@@ -1000,8 +1000,9 @@ UNIT_TEST(RoutingManager_ReplaceStopWithMyPositionKeepsSlot)
     double m_start;
     double m_finish;
   };
-  for (auto const & c : {Case{RouteMarkType::Start, 1, {5, 3}, 1, 10}, Case{RouteMarkType::Start, 0, {2, 3}, 5, 10},
-                         Case{RouteMarkType::Finish, 2, {1, 2}, -1, 5}})
+  for (auto const & c : {Case{RouteMarkType::Start, 1, {1, 5, 3}, -1, 10},
+                         Case{RouteMarkType::Start, 0, {5, 2, 3}, -1, 10},
+                         Case{RouteMarkType::Finish, 2, {1, 2, 5}, -1, 5}})
   {
     Framework framework(FrameworkParams(false /* m_enableDiffs */));
     auto & manager = framework.GetRoutingManager();
