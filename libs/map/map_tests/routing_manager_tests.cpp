@@ -19,6 +19,7 @@
 #include <chrono>
 #include <future>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -286,6 +287,71 @@ private:
   std::promise<void> & m_variantQueued;
   std::promise<void> & m_cancelled;
 };
+
+// Builds a ruler route, which needs no maps, through |positions| and returns the result reported to the UI.
+// Then adds each of |laterStops| before the finish and builds again, and finally removes as many first stops as
+// |stopsToRemove|, building after each one. Returns one result per build.
+std::vector<routing::RouterResultCode> BuildRoutes(std::vector<m2::PointD> const & positions,
+                                                   std::vector<m2::PointD> const & laterStops,
+                                                   size_t stopsToRemove = 0)
+{
+  auto & platform = GetPlatform();
+  auto testGuiThread = std::make_unique<TestGuiThread>();
+  auto * guiThread = testGuiThread.get();
+  platform.SetGuiThread(std::move(testGuiThread));
+  SCOPE_GUARD(restoreGuiThread, [&platform] { platform.SetGuiThread(std::make_unique<platform::GuiThread>()); });
+
+  std::optional<routing::RouterResultCode> result;
+  Framework framework(FrameworkParams(false /* m_enableDiffs */));
+  auto & manager = framework.GetRoutingManager();
+  manager.Init(routing::CreateNumMwmIds(framework.GetStorage()));
+  auto const originalRouter = manager.GetLastUsedRouter();
+  SCOPE_GUARD(restoreRouter, [&] { manager.SetLastUsedRouter(originalRouter); });
+  manager.SetRouter(routing::RouterType::Ruler);
+  manager.SetRouteBuildingListener([&result](routing::RouterResultCode code, storage::CountriesSet const &)
+  { result = code; });
+
+  auto const add = [&manager](RouteMarkType type, m2::PointD const & position)
+  {
+    // The manager appends stops in the order they are added.
+    auto point = MakeRoutePoint(type, 0 /* intermediateIndex */, 0.0);
+    point.m_position = position;
+    TEST(manager.AddRoutePoint(std::move(point), false /* optimize */), (position));
+  };
+
+  std::vector<routing::RouterResultCode> results;
+  auto const build = [&]
+  {
+    result.reset();
+    manager.BuildRoute();
+    while (!result)
+      guiThread->RunNext();
+    results.push_back(*result);
+  };
+
+  add(RouteMarkType::Start, positions.front());
+  add(RouteMarkType::Finish, positions.back());
+  for (size_t i = 1; i + 1 < positions.size(); ++i)
+    add(RouteMarkType::Intermediate, positions[i]);
+  build();
+
+  for (auto const & stop : laterStops)
+  {
+    add(RouteMarkType::Intermediate, stop);
+    build();
+  }
+  for (size_t i = 0; i < stopsToRemove; ++i)
+  {
+    manager.RemoveRoutePoint(RouteMarkType::Intermediate, 0 /* intermediateIndex */);
+    build();
+  }
+  return results;
+}
+
+routing::RouterResultCode BuildRouteThrough(std::vector<m2::PointD> const & positions)
+{
+  return BuildRoutes(positions, {} /* laterStops */).front();
+}
 }  // namespace
 
 // The points are changed while the router looks for other variants, but the new route can't be built.
@@ -996,5 +1062,48 @@ UNIT_TEST(RoutingManager_OptimizeRoutePointsPreservesPassedStops)
   TEST_EQUAL(passedPoint->GetId(), passedId, ());
   TEST(passedPoint->IsPassed(), ());
   TEST(!passedPoint->IsVisible(), ());
+}
+
+// A round trip, like Random drive, starts and finishes at the same place.
+UNIT_TEST(RoutingManager_BuildsRoundTripWithStops)
+{
+  m2::PointD const home(1.0, 1.0);
+  TEST_EQUAL(BuildRouteThrough({home, {2.0, 1.0}, home}), routing::RouterResultCode::NoError, ());
+  TEST_EQUAL(BuildRouteThrough({home, {2.0, 1.0}, {2.0, 2.0}, home}), routing::RouterResultCode::NoError, ());
+}
+
+// Random drive sets both ends first and then adds its stops one by one, building every time.
+UNIT_TEST(RoutingManager_BuildsRoundTripOnceStopsAreAdded)
+{
+  m2::PointD const home(1.0, 1.0);
+  std::vector<routing::RouterResultCode> const expected = {
+      routing::RouterResultCode::Cancelled, routing::RouterResultCode::NoError, routing::RouterResultCode::NoError};
+  TEST_EQUAL(BuildRoutes({home, home}, {{2.0, 1.0}, {2.0, 2.0}}), expected, ());
+}
+
+UNIT_TEST(RoutingManager_RefusesRoundTripOnceItsOnlyStopIsRemoved)
+{
+  m2::PointD const home(1.0, 1.0);
+  std::vector<routing::RouterResultCode> const expected = {routing::RouterResultCode::NoError,
+                                                           routing::RouterResultCode::Cancelled};
+  TEST_EQUAL(BuildRoutes({home, {2.0, 1.0}, home}, {} /* laterStops */, 1 /* stopsToRemove */), expected, ());
+}
+
+UNIT_TEST(RoutingManager_RefusesSameNeighbouringPoints)
+{
+  m2::PointD const a(1.0, 1.0);
+  m2::PointD const b(2.0, 1.0);
+  m2::PointD const c(2.0, 2.0);
+  TEST_EQUAL(BuildRouteThrough({a, a, b}), routing::RouterResultCode::Cancelled, ());
+  TEST_EQUAL(BuildRouteThrough({a, b, b, c}), routing::RouterResultCode::Cancelled, ());
+  TEST_EQUAL(BuildRouteThrough({a, b, b}), routing::RouterResultCode::Cancelled, ());
+  // A round trip whose only stop is the start itself.
+  TEST_EQUAL(BuildRouteThrough({a, a, a}), routing::RouterResultCode::Cancelled, ());
+}
+
+UNIT_TEST(RoutingManager_RefusesSameStartAndFinishWithoutStops)
+{
+  m2::PointD const a(1.0, 1.0);
+  TEST_EQUAL(BuildRouteThrough({a, a}), routing::RouterResultCode::Cancelled, ());
 }
 }  // namespace routing_manager_tests

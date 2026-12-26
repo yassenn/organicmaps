@@ -3,36 +3,30 @@ package app.organicmaps.sdk.routing;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import app.organicmaps.sdk.bookmarks.data.MapObject;
 import org.junit.Test;
 
+// The core decides which plans are refused, see RoutingManager_*SameNeighbouringPoints and *RoundTrip* in map_tests.
+// Here is only which message a refused plan gets.
 public class RoutingControllerSamePlaceTest
 {
-  private static MapObject at(@MapObject.MapObjectType int type, String title, double lat, double lon)
+  private static boolean hasStops(RouteMarkType... types)
   {
-    return MapObject.createMapObject(type, title, "", lat, lon);
+    final RouteMarkData[] points = new RouteMarkData[types.length];
+    for (int i = 0; i < types.length; i++)
+      points[i] = new RouteMarkData("", "", types[i], 0, true, false, false, 41.39, 2.17);
+    return RoutingController.hasStops(points);
   }
 
   @Test
-  public void samePlaceIsRecognisedHoweverItWasPicked()
+  public void startAndDestinationAloneHaveNoStops()
   {
-    final MapObject saved = at(MapObject.API_POINT, "Home", 41.39, 2.17);
-    assertTrue(RoutingController.isSamePlace(saved, at(MapObject.POI, "Home", 41.39, 2.17)));
-    assertTrue(RoutingController.isSamePlace(saved, at(MapObject.SEARCH, "Some street 1", 41.39, 2.17)));
-    assertTrue(RoutingController.isSamePlace(saved, at(MapObject.MY_POSITION, "", 41.39, 2.17)));
-    // Stored route points go through mercator and back.
-    assertTrue(RoutingController.isSamePlace(saved, at(MapObject.POI, "Home", 41.39 + 1e-12, 2.17 - 1e-12)));
+    assertFalse(hasStops(RouteMarkType.Start, RouteMarkType.Finish));
   }
 
   @Test
-  public void neighboursAndMissingEndsAreNotTheSamePlace()
+  public void anyStopCountsEvenWithoutAStart()
   {
-    final MapObject home = at(MapObject.POI, "Home", 41.39, 2.17);
-    // About one metre away in each direction, with the same name.
-    assertFalse(RoutingController.isSamePlace(home, at(MapObject.POI, "Home", 41.39001, 2.17)));
-    assertFalse(RoutingController.isSamePlace(home, at(MapObject.POI, "Home", 41.39, 2.17001)));
-    assertFalse(RoutingController.isSamePlace(home, null));
-    assertFalse(RoutingController.isSamePlace(null, home));
-    assertFalse(RoutingController.isSamePlace(null, null));
+    assertTrue(hasStops(RouteMarkType.Start, RouteMarkType.Intermediate, RouteMarkType.Finish));
+    assertTrue(hasStops(RouteMarkType.Intermediate, RouteMarkType.Finish));
   }
 }

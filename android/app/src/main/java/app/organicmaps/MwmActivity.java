@@ -1016,7 +1016,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
     MapObject startPoint = MwmApplication.from(this).getLocationHelper().getMyPosition();
     RoutingController.get().prepare(startPoint, endPoint);
-    RoutingController.get().notifyIfSameStartAndEnd();
+    RoutingController.get().notifyIfSamePlaceTwiceInARow();
   }
 
   private void initOnmapDownloader()
@@ -1578,9 +1578,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
   }
 
   @Override
-  public void onSameStartAndEndPicked()
+  public void onSamePlaceTwiceInARow(boolean hasStops)
   {
-    Toast.makeText(this, R.string.scar_plan_route_same_place, Toast.LENGTH_LONG).show();
+    final int message = hasStops ? R.string.scar_plan_route_same_neighbours : R.string.scar_plan_route_same_place;
+    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
   }
 
   @Override
