@@ -921,6 +921,7 @@
     <!-- Free-drive speedometer: accessibility label of the road's speed limit sign -->
     <string name="scar_radar_here">Radar aquí</string>
     <string name="scar_radar_here_cd">Radar aquí. Guarda este lugar como radar.</string>
+    <string name="scar_radar_here_saving">Guardando radar…</string>
     <string name="scar_radar_here_saved">Radar guardado</string>
     <string name="scar_radar_here_undo">Deshacer</string>
     <string name="scar_radar_here_undo_cd">Deshacer. Elimina el radar que acabas de guardar.</string>

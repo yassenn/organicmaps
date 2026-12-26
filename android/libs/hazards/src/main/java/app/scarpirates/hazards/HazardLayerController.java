@@ -121,6 +121,7 @@ public final class HazardLayerController {
           hazards, route, HazardRouteFilter.DEFAULT_CORRIDOR_METERS,
           HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG, overrides, roads);
       final List<Hazard> enabled = enabledOnly(shown);
+      final List<Hazard> drawn = withOwnMarks(enabled, hazards);
       // Tramo sections (red), jams (red/yellow), roadworks (orange) and radar zones (purple) recolour
       // the route line itself; native snaps them onto the route and only redraws it when the set
       // changes. Route-only. Measured here: a long route must not hold the main thread.
@@ -129,12 +130,27 @@ public final class HazardLayerController {
           : HazardRouteHighlights.empty();
       mMainHandler.post(() -> {
         if (mGeneration.get() == generation)
-          pushToNative(enabled, highlights, overrides);
+          pushToNative(drawn, highlights, overrides);
       });
       } catch (final RuntimeException e) {
         android.util.Log.e("ScarHazard", "hazard layer: repaint skipped", e);
       }
     }).start();
+  }
+
+  /**
+   * [shown] and all the driver's own marks among [all], also those off the route or of a type he has
+   * switched off: a mark's card on the map is the only place where a wrong one can be removed.
+   */
+  static List<Hazard> withOwnMarks(List<Hazard> shown, List<Hazard> all) {
+    final List<Hazard> out = new ArrayList<>(shown);
+    final java.util.HashSet<String> ids = new java.util.HashSet<>();
+    for (final Hazard h : shown)
+      ids.add(h.getId());
+    for (final Hazard h : all)
+      if (RadarHere.isMark(h.getId()) && ids.add(h.getId()))
+        out.add(h);
+    return out;
   }
 
   /**
@@ -148,7 +164,7 @@ public final class HazardLayerController {
 
   /**
    * [shown]: the hazards that passed the route filter and the per-type switches (SCA-54 wave 5), so
-   * hidden types never reach the native mark layer; [highlights]: what to paint on the route.
+   * hidden types never reach the native mark layer, and the driver's own marks; [highlights]: what to paint on the route.
    */
   private void pushToNative(List<Hazard> shown, HazardRouteHighlights.Result highlights,
                             Map<String, UserDirection> overrides) {

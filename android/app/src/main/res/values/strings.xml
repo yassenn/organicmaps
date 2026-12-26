@@ -1085,6 +1085,7 @@
     <!-- One-tap button while driving in a zone where a radar is known to be, but not where. Keep it very short. -->
     <string name="scar_radar_here">Radar here</string>
     <string name="scar_radar_here_cd">Radar here. Saves this place as a radar.</string>
+    <string name="scar_radar_here_saving">Saving radar…</string>
     <string name="scar_radar_here_saved">Radar saved</string>
     <string name="scar_radar_here_undo">Undo</string>
     <string name="scar_radar_here_undo_cd">Undo. Removes the radar you just saved.</string>

@@ -583,12 +583,15 @@ public class PlacePageView extends Fragment implements View.OnClickListener, Vie
                                                              ? R.string.scar_radar_mark_fixed
                                                              : R.string.scar_radar_mark_mobile));
     remove.setOnClickListener(v -> {
-      final boolean removed = RadarHere.remove(requireContext(), id);
-      Toast.makeText(requireContext(), removed ? R.string.scar_radar_here_removed : R.string.scar_radar_mark_remove_failed,
-                     Toast.LENGTH_SHORT)
-          .show();
-      if (removed)
-        mPlacePageViewListener.onPlacePageRequestClose();
+      final Context app = requireContext().getApplicationContext();
+      RadarHere.remove(app, id, removed -> {
+        Toast.makeText(app, removed ? R.string.scar_radar_here_removed : R.string.scar_radar_mark_remove_failed,
+                       Toast.LENGTH_SHORT)
+            .show();
+        // Another place may have been opened meanwhile.
+        if (removed && isAdded() && mMapObject != null && id.equals(mMapObject.getSubtitle()))
+          mPlacePageViewListener.onPlacePageRequestClose();
+      });
     });
   }
 

@@ -40,6 +40,7 @@ final class RadarHereButton
   /** A warning card is on screen: the button stands above it. */
   @Nullable
   private View mCard;
+  private boolean mStarted;
 
   /** Adds the button to the map's button frame; null when the frame is of a kind it does not know. */
   @Nullable
@@ -109,12 +110,14 @@ final class RadarHereButton
 
   void start()
   {
+    mStarted = true;
     RadarHere.addListener(mListener);
     refresh();
   }
 
   void stop()
   {
+    mStarted = false;
     RadarHere.removeListener(mListener);
     mHandler.removeCallbacksAndMessages(null);
   }
@@ -134,13 +137,18 @@ final class RadarHereButton
   private void refresh()
   {
     mHandler.removeCallbacksAndMessages(null);
+    // An answer may come after the map is gone from the screen.
+    if (!mStarted)
+      return;
     final long now = System.currentTimeMillis();
     final RadarHere.Saved saved = RadarHere.undoable(now);
     final boolean offered = RadarHere.isOffered(now);
     UiUtils.showIf(saved != null || offered, mView);
     UiUtils.showIf(saved != null, mUndo);
     // Only on a change: setting the text again would make a screen reader say it again.
-    final String text = mContext.getString(saved != null ? R.string.scar_radar_here_saved : R.string.scar_radar_here);
+    final String text = mContext.getString(saved == null       ? R.string.scar_radar_here
+                                           : saved.isStored() ? R.string.scar_radar_here_saved
+                                                              : R.string.scar_radar_here_saving);
     if (!text.contentEquals(mMain.getText()))
     {
       mMain.setText(text);
@@ -155,11 +163,17 @@ final class RadarHereButton
 
   private void onTap()
   {
-    final RadarHere.Result result = RadarHere.tap(mContext, System.currentTimeMillis());
+    RadarHere.tap(mContext, System.currentTimeMillis(), this::onTapDone);
+    // "Saving" and Undo at once: the answer comes when the mark is really stored.
+    refresh();
+  }
+
+  private void onTapDone(@NonNull RadarHere.Result result)
+  {
     switch (result)
     {
     case SAVED -> {}
-    // The second tap of a double tap: "Radar saved" is already there to read.
+    // A tap on "Radar saved" itself: it is already there to read.
     case ALREADY_MARKED ->
     {
       if (RadarHere.undoable(System.currentTimeMillis()) == null)
@@ -177,14 +191,16 @@ final class RadarHereButton
   {
     final RadarHere.Saved saved = RadarHere.undoable(System.currentTimeMillis());
     if (saved != null)
-      say(RadarHere.remove(mContext, saved.mark.getId()) ? R.string.scar_radar_here_removed
-                                                         : R.string.scar_radar_mark_remove_failed);
+      RadarHere.remove(mContext, saved.mark.getId(), removed -> {
+        say(removed ? R.string.scar_radar_here_removed : R.string.scar_radar_mark_remove_failed);
+        refresh();
+      });
     refresh();
   }
 
   private void say(@StringRes int text)
   {
-    Toast.makeText(mContext, text, Toast.LENGTH_SHORT).show();
+    Toast.makeText(mContext.getApplicationContext(), text, Toast.LENGTH_SHORT).show();
   }
 
   private void keepClearOfCard()

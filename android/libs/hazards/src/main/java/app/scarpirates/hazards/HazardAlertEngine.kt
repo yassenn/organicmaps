@@ -105,6 +105,7 @@ class HazardAlertEngine(
 
   private var lastFix: HazardFix? = null
   private var lastBearing: Double? = null
+  private var lastBearingAtMs = 0L
   private var lastFixAtMs = 0L
   private val lastAlertedAtMs = HashMap<String, Long>()
 
@@ -142,13 +143,17 @@ class HazardAlertEngine(
     /** With a route: which of its passes over each zone (out and back are two) the driver has before him, by id. */
     passes: Map<String, Int> = emptyMap(),
   ): HazardAlert? {
-    val bearing = deriveBearing(fix)
-    lastFix = fix
-    if (nowMs - lastFixAtMs > NEW_TRIP_MS) {
+    // No position for hours, or parked for hours with the app open.
+    if (nowMs - lastFixAtMs > NEW_TRIP_MS || (lastBearing != null && nowMs - lastBearingAtMs > NEW_TRIP_MS)) {
       warnedZones.clear()
       passesDone.clear()
+      lastFix = null
+      lastBearing = null
     }
     lastFixAtMs = nowMs
+    val bearing = deriveBearing(fix)
+    if (bearing != null && !stands(fix)) lastBearingAtMs = nowMs
+    lastFix = fix
     warnedZones.values.removeAll { isClearOf(fix, it.zone) }
     if (nearestToEnds.isNotEmpty()) {
       val around = hazards.mapTo(HashSet(hazards.size)) { it.id }
@@ -356,12 +361,14 @@ class HazardAlertEngine(
   /**
    * Travel bearing in degrees 0..359 (true), or null when it cannot be derived
    * yet: prefers the device heading, else consecutive fixes. A car that stands still faces the way
-   * it last drove: there the step between two fixes is GPS error and points anywhere.
+   * it last drove: there the step between two fixes is GPS error and points anywhere. Not for ever:
+   * on a new trip ([NEW_TRIP_MS]) he may set off either way.
    */
-  private fun deriveBearing(fix: HazardFix): Double? {
-    if (fix.headingDeg == null && fix.speedMps != null && fix.speedMps < RouteProgress.MIN_BEARING_MPS) return lastBearing
-    return bearingOf(fix).also { if (it != null) lastBearing = it }
-  }
+  private fun deriveBearing(fix: HazardFix): Double? =
+    if (stands(fix)) lastBearing else bearingOf(fix).also { if (it != null) lastBearing = it }
+
+  private fun stands(fix: HazardFix) =
+    fix.headingDeg == null && fix.speedMps != null && fix.speedMps < RouteProgress.MIN_BEARING_MPS
 
   private fun bearingOf(fix: HazardFix): Double? {
     fix.headingDeg?.let { return normalize(it) }
@@ -426,7 +433,7 @@ class HazardAlertEngine(
     /** This close to the start of a pass, a driver heading the other way is on another pass. */
     const val WAY_TELLS_M = 300.0
     const val CAME_FROM_INSIDE_M = 1_000.0
-    /** No position for this long: a new trip, zones warn again. */
+    /** No position, or no move, for this long: a new trip, zones warn again. */
     const val NEW_TRIP_MS = 2 * 3_600_000L
     /** Rows that come from a publisher's data (pack, bundles, the app's own fetch), and the driver's marks, by id. */
     val PUBLISHED_PREFIXES = listOf("osm-", "dgt-", "sct-", "madrid-", "lufop-", RadarHere.MARK_PREFIX)

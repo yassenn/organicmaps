@@ -1,5 +1,7 @@
 package app.scarpirates.hazards
 
+import android.database.sqlite.SQLiteDatabase
+import android.os.Looper
 import app.scarpirates.hazards.RadarHere.Result
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** The "Radar here" button over the real database and alert path: when it is offered and what a tap leaves behind. */
@@ -52,7 +55,28 @@ class RadarHereTest {
   private fun put(vararg rows: Hazard) = store { it.upsert(rows.toList()) }
   private fun marks() = store { it.marks(HazardTimes.nowUtc(clock)) }
   private val offered get() = RadarHere.isOffered(clock)
-  private fun tap() = RadarHere.tap(context, clock)
+
+  /** Taps and waits for the answer. */
+  private fun tap(): Result {
+    var result: Result? = null
+    RadarHere.tap(context, clock) { result = it }
+    settle()
+    return result!!
+  }
+
+  private fun remove(id: String): Boolean {
+    var removed: Boolean? = null
+    RadarHere.remove(context, id) { removed = it }
+    settle()
+    return removed!!
+  }
+
+  private fun database() = SQLiteDatabase.openDatabase(context.getDatabasePath("hazards.db").path, null, 0)
+
+  private fun settle() {
+    RadarHere.awaitWrites()
+    shadowOf(Looper.getMainLooper()).idle()
+  }
 
   private fun fix(p: List<Double>, heading: Double?, route: DoubleArray? = null, accuracy: Float? = 5f, speed: Double = 25.0): HazardAlert? {
     clock += 1_000
@@ -71,6 +95,14 @@ class RadarHereTest {
     }
     return out
   }
+
+  private fun bearing(a: List<Double>, b: List<Double>) =
+    (Math.toDegrees(Math.atan2((b[1] - a[1]) * 92.29, (b[0] - a[0]) * 111.132)) + 360) % 360
+
+  /** A mark of an earlier trip, for the way north. */
+  private fun mark(northKm: Double, eastKm: Double) = Hazard(
+    MARK, HazardType.FIXED_CAMERA, at(northKm, eastKm)[0], at(northKm, eastKm)[1], heading = 0, createdAt = "2026-12-22T00:00:00Z", road = "N1",
+  )
 
   private fun later() {
     clock += 3 * 3_600_000L
@@ -186,7 +218,7 @@ class RadarHereTest {
     fix(at(3.01), null, speed = 0.0)
     assertEquals(Result.SAVED, tap())
     assertEquals(0, marks().single().heading)
-    RadarHere.remove(context, marks().single().id)
+    remove(marks().single().id)
     drive(3.0, 4.0)
     fix(at(4.0), null, speed = 0.0)
     assertTrue(offered)
@@ -225,6 +257,117 @@ class RadarHereTest {
       assertFalse(offered)
       store { s -> (rows.map { it.id } + mark.id).forEach { s.replaceLiveSource(it, emptyList()) } }
       later()
+    }
+  }
+
+  @Test
+  fun aMarkOffTheRouteOrOnAParallelRoadSilencesNothing() {
+    val route = routeNorth(-2.0, 13.0)
+    for (rows in listOf(listOf(moroccan), listOf(motorwayNorth, motorwaySouth))) {
+      for (eastKm in listOf(0.03, 0.09, 0.14, 0.3, 1.0, 1.5)) {
+        for (way in listOf(route, null)) {
+          fresh()
+          put(*rows.toTypedArray(), mark(5.0, eastKm))
+          val label = "${rows[0].id}, mark $eastKm km beside it, route ${way != null}"
+          val heard = drive(-2.0, 13.0, route = way).map { it.second.id }
+          if (eastKm < 0.06) {
+            assertEquals(label, listOf(MARK), heard)
+          } else {
+            assertTrue("$label: $heard", rows[0].id in heard)
+          }
+          drive(13.0, 13.1, route = way)
+          store { s -> (rows.map { it.id } + MARK).forEach { s.replaceLiveSource(it, emptyList()) } }
+          later()
+        }
+      }
+    }
+  }
+
+  @Test
+  fun aMarkOnThePartOfTheRouteOffTheZoneSilencesNothing() {
+    // The route joins the zone at km 6: the mark at km 4 is on the zone, not on this drive.
+    val route = doubleArrayOf(*at(6.0, 3.0).toDoubleArray(), *at(6.0).toDoubleArray(), *routeNorth(6.1, 13.0))
+    put(moroccan, mark(4.0, 0.0))
+    val joining = (30 downTo 1).mapNotNull { fix(at(6.0, it / 10.0), 270.0, route)?.hazard }
+    assertEquals(listOf(moroccan.id), (joining + drive(6.05, 12.0, route = route).map { it.second }).map { it.id })
+    assertFalse("out", offered)
+  }
+
+  @Test
+  fun theButtonStaysOnAZoneWhoseRoadSwingsKilometresOffTheLineBetweenItsEnds() {
+    // 68 km from end to end, 7 km off the straight line halfway: the A5 from Kénitra to Moulay Bousselham.
+    fun road(km: Double) = at(km, 7.1 * Math.sin(Math.PI * km / 68))
+    for (forward in listOf(true, false)) {
+      fresh()
+      val ends = listOf(at(0.0), at(68.0))
+      val z = zone("ma-bo7052-long", HazardType.DANGER_ZONE, if (forward) ends else ends.reversed(), "A5")
+      put(z)
+      for (i in 1..1360) {
+        val here = if (forward) i * 0.05 else 68 - i * 0.05
+        val a = road(if (forward) here - 0.05 else here + 0.05)
+        val b = road(here)
+        fix(b, bearing(a, b))
+        if (i in 2..1358) assertTrue("forward $forward, km $here", offered)
+      }
+      val past = if (forward) 68.2 to 180.0 else -0.2 to 0.0
+      fix(at(past.first), (past.second + 180) % 360)
+      assertFalse("past the other end", offered)
+      store { s -> s.replaceLiveSource(z.id, emptyList()) }
+      later()
+    }
+  }
+
+  @Test
+  fun theButtonGoesOnceHeHasClearlyLeftOrTurnedBackOut() {
+    put(zone("ma-bo7052-long", HazardType.DANGER_ZONE, listOf(at(0.0), at(68.0)), "A5"))
+    drive(-0.5, 20.0)
+    assertTrue(offered)
+    for (km in 1..300) fix(at(20.0, km / 10.0), 90.0)
+    assertFalse("30 km away", offered)
+    later()
+    fresh()
+    drive(-0.5, 5.0)
+    assertTrue(offered)
+    drive(5.0, -0.5)
+    assertFalse("out where he came in", offered)
+  }
+
+  @Test
+  fun aTapWhileTheSavedRadarIsStillShownIsNoSecondOne() {
+    for (z in listOf(moroccan, spanish)) {
+      fresh()
+      put(z)
+      drive(-1.0, 3.0)
+      assertEquals(Result.SAVED, tap())
+      drive(3.0, 3.24) // 9 fixes, 25 m each
+      clock -= 4_500
+      assertNotNull(RadarHere.undoable(clock))
+      assertEquals(z.id, Result.ALREADY_MARKED, tap())
+      assertEquals(1, marks().size)
+      store { s -> (marks().map { it.id } + z.id).forEach { s.replaceLiveSource(it, emptyList()) } }
+      later()
+    }
+  }
+
+  @Test
+  fun afterALongStopNearTheEndTheWayBackWarns() {
+    for (rows in listOf(listOf(moroccan), listOf(motorwayNorth, motorwaySouth))) {
+      for (gap in listOf(true, false)) {
+        fresh()
+        put(*rows.toTypedArray())
+        assertEquals(1, drive(-1.5, 9.8).size)
+        if (gap) later() else repeat(1080) {
+          clock += 9_000 // parked with the app on: a fix now and then
+          fix(at(9.8, 0.002 * (it % 3)), null, speed = 0.0)
+        }
+        // Setting off slowly, the GPS gives no heading yet.
+        var heard = 0
+        for (m in 0..20) fix(at(9.8 - m * 0.001), null, speed = 1.0)?.let { heard++ }
+        for (km in 1..90) fix(at(9.78 - km * 0.1), null, speed = 25.0)?.let { heard++ }
+        assertEquals("${rows[0].id}, app off $gap", 1, heard)
+        store { s -> rows.forEach { s.replaceLiveSource(it.id, emptyList()) } }
+        later()
+      }
     }
   }
 
@@ -272,6 +415,59 @@ class RadarHereTest {
   }
 
   @Test
+  fun aTapNeverWaitsForTheDatabaseAndSaysWhatBecameOfIt() {
+    put(moroccan)
+    drive(-1.0, 3.0)
+    val answers = ArrayList<Result>()
+    val busy = database()
+    busy.beginTransaction() // the database is busy: a pack is being written
+    try {
+      RadarHere.tap(context, clock) { answers.add(it) }
+      assertFalse("said at once to be on its way, not to be saved", RadarHere.undoable(clock)!!.isStored)
+      assertEquals(emptyList<Result>(), answers)
+      RadarHere.tap(context, clock) { answers.add(it) }
+      assertEquals("a second tap meanwhile", listOf(Result.ALREADY_MARKED), answers)
+      // Undo before it is stored.
+      RadarHere.remove(context, RadarHere.undoable(clock)!!.mark.id) { assertTrue(it) }
+      assertNull(RadarHere.undoable(clock))
+    } finally {
+      busy.endTransaction()
+      busy.close()
+    }
+    settle()
+    assertEquals("taken back, whatever came first", 0, marks().size)
+    fix(at(3.0), 0.0)
+    assertTrue(offered)
+  }
+
+  @Test
+  fun aSaveThatFailsSaysSoAndTheButtonStays() {
+    put(moroccan)
+    drive(-1.0, 3.0)
+    database().use { it.execSQL("CREATE TRIGGER full BEFORE INSERT ON hazards BEGIN SELECT RAISE(ABORT, 'disk full'); END") }
+    assertEquals(Result.FAILED, tap())
+    assertNull("nothing to undo", RadarHere.undoable(clock))
+    assertEquals(0, marks().size)
+    database().use { it.execSQL("DROP TRIGGER full") }
+    fix(at(3.0), 0.0)
+    assertTrue(offered)
+    assertEquals(Result.SAVED, tap())
+  }
+
+  @Test
+  fun hisOwnMarksAreDrawnWhateverIsSwitchedOffOrOnTheRoute() {
+    val mine = mark(5.0, 3.0)
+    val camera = Hazard("osm-1", HazardType.FIXED_CAMERA, at(5.0, 3.0)[0], at(5.0, 3.0)[1], createdAt = "2026-12-22T00:00:00Z")
+    val police = Hazard("dgt-live-1", HazardType.POLICE, at(1.0)[0], at(1.0)[1], createdAt = "2026-12-22T00:00:00Z")
+    val all = listOf(mine, camera, police)
+    val settings = HazardSettings(context)
+    settings.setTypeEnabled(HazardType.FIXED_CAMERA, false)
+    val shown = HazardLayerController.enabledOnly(HazardRouteFilter.filter(all, routeNorth(-2.0, 13.0)), settings)
+    assertEquals(listOf(police, mine), HazardLayerController.withOwnMarks(shown, all))
+    assertEquals("once", listOf(mine, police), HazardLayerController.withOwnMarks(listOf(mine, police), all))
+  }
+
+  @Test
   fun undoTakesItBackForEightSeconds() {
     put(moroccan)
     drive(-1.0, 3.0)
@@ -279,7 +475,7 @@ class RadarHereTest {
     val saved = RadarHere.undoable(clock + 7_900)
     assertNotNull(saved)
     assertNull(RadarHere.undoable(clock + 8_000))
-    assertTrue(RadarHere.remove(context, saved!!.mark.id))
+    assertTrue(remove(saved!!.mark.id))
     assertNull(RadarHere.undoable(clock))
     assertEquals(0, marks().size)
     fix(at(3.1), 0.0)
@@ -296,7 +492,7 @@ class RadarHereTest {
     later()
     assertEquals("silent", 0, drive(-1.5, 2.0).size)
     assertFalse(offered)
-    assertTrue(RadarHere.remove(context, id))
+    assertTrue(remove(id))
     assertEquals("the zone speaks on this very pass", listOf(moroccan.id), drive(2.025, 5.0).map { it.second.id })
     assertTrue(offered)
     later()
@@ -307,8 +503,8 @@ class RadarHereTest {
   fun onlyMarksCanBeRemoved() {
     val report = HazardReporter(context, HazardStore(context)).report(HazardType.POLICE, 34.0, -5.0)
     put(moroccan)
-    assertFalse(RadarHere.remove(context, moroccan.id))
-    assertFalse(RadarHere.remove(context, HazardReporter.LOCAL_ID_PREFIX + report.clientId))
+    assertFalse(remove(moroccan.id))
+    assertFalse(remove(HazardReporter.LOCAL_ID_PREFIX + report.clientId))
     assertFalse(store { it.deleteMark(moroccan.id) })
     assertEquals(2, store { it.activeHazardsInBox(HazardTimes.nowUtc(), 33.0, -6.0, 35.0, -4.0) }.size)
   }
@@ -369,5 +565,9 @@ class RadarHereTest {
     store { HazardSync(api, it, state).flushReports() }
     assertEquals(listOf(HazardType.POLICE), sent.map { it.type })
     assertEquals("and an upload never takes a mark with it", before, marks())
+  }
+
+  private companion object {
+    const val MARK = RadarHere.MARK_PREFIX + "earlier"
   }
 }

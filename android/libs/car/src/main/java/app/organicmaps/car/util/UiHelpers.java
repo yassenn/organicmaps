@@ -122,8 +122,8 @@ public final class UiHelpers
   {
     return new Action.Builder()
         .setTitle(context.getString(R.string.hazards_radar_here))
-        .setOnClickListener(() -> {
-          final int text = switch (RadarHere.tap(context, System.currentTimeMillis()))
+        .setOnClickListener(() -> RadarHere.tap(context, System.currentTimeMillis(), result -> {
+          final int text = switch (result)
           {
             case SAVED -> R.string.hazards_radar_here_saved;
             case ALREADY_MARKED -> R.string.hazards_radar_here_already;
@@ -132,7 +132,7 @@ public final class UiHelpers
             case FAILED -> R.string.hazards_radar_here_failed;
           };
           CarToast.makeText(context, text, CarToast.LENGTH_SHORT).show();
-        })
+        }))
         .build();
   }
 

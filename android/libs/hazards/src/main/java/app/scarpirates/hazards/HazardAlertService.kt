@@ -50,6 +50,9 @@ object HazardAlertService {
   /** The zones of the last check, cut to the route when there is one; used on [checks] only. */
   private var zonesNow: List<Hazard> = emptyList()
 
+  /** Which of the route's passes over each of [zonesNow] the driver has before him; empty without a route. */
+  private var passesNow: Map<String, Int> = emptyMap()
+
   /** Zones that stayed silent because their radar's place is known; guarded by [engineLock]. */
   private val silenced = HashSet<String>()
 
@@ -169,17 +172,18 @@ object HazardAlertService {
       )
       val nearby = around.filter { settings.isAlertEnabled(WatchedZone.shownType(it)) }
       val alert = warningFor(nearby, fix, route, atMillis, answers, roads)
-      RadarHere.update(zonesNow, around, fix, atMillis) { zone, travel ->
+      val path = if (route != null && route.size >= 4) RoutePath.of(route, roads) else null
+      RadarHere.update(zonesNow, around, fix, atMillis, hasRoute = path != null) { zone, travel ->
         val at = zone.line?.let { WatchedZone.project(it, fix.lat, fix.lon) }
         val forward = at == null || HazardRouteFilter.headingDeltaDeg(travel, at.bearingDeg) <= 90.0
-        isPlaceKnown(store, zone, around.firstOrNull { it.id == zone.id } ?: zone, forward, null, atMillis, answers)
+        isPlaceKnown(store, zone, around.firstOrNull { it.id == zone.id } ?: zone, forward, null, path, atMillis, answers)
       }
       if (alert == null) return null
       val zone = alert.hazard
       if (!WatchedZone.isRadarStretch(zone) || !settings.isAlertEnabled(HazardType.FIXED_CAMERA)) return alert
       val hereM = if (alert.distanceM > 0) -1.0 else WatchedZone.project(zone.line!!, fix.lat, fix.lon).alongM
       val stored = nearby.firstOrNull { it.id == zone.id } ?: zone
-      if (!isPlaceKnown(store, zone, stored, alert.zoneForward, hereM, atMillis, answers)) return alert
+      if (!isPlaceKnown(store, zone, stored, alert.zoneForward, hereM, path, atMillis, answers)) return alert
       // The zone counts as announced all the same: once past the camera it does not start talking.
       synchronized(engineLock) { silenced.add(zone.id) }
       return null
@@ -213,6 +217,7 @@ object HazardAlertService {
       onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers, roads = roads), route, roads, fix, passes)
     else nearby
     zonesNow = candidates.filter(WatchedZone::isZone)
+    passesNow = passes
     return synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates, answers, passes) }
   }
 
@@ -222,8 +227,12 @@ object HazardAlertService {
    * store has it, not cut to the route.
    *
    * A published camera counts when it stands on the zone's line, and only ahead of [hereM] metres
-   * along it when that is given (it is this pass's warning). The driver's own mark is the zone's
-   * radar itself: it counts anywhere on the zone, for its own direction.
+   * along it when that is given (it is this pass's warning).
+   *
+   * The driver's own mark is the zone's radar itself, wherever it stands along this pass, but only
+   * on the road of this drive: where the mark would not warn him, the zone must. With a route that
+   * is the route's own stretch over the zone ([path]). Without one it is the zone's line, and a zone
+   * known by its two ends only has none where its road bends: there the zone goes on speaking.
    */
   private fun isPlaceKnown(
     store: HazardStore,
@@ -231,6 +240,7 @@ object HazardAlertService {
     stored: Hazard,
     forward: Boolean,
     hereM: Double?,
+    path: RoutePath?,
     atMillis: Long,
     answers: Map<String, UserDirection>,
   ): Boolean {
@@ -241,9 +251,12 @@ object HazardAlertService {
       HazardRouteFilter.headingDeltaDeg(heading.toDouble(), if (forward) at.bearingDeg else at.bearingDeg + 180.0) <= maxOff
     val marked = store.marks(nowUtc).any { mark ->
       val heading = mark.heading
-      mark.type == HazardType.FIXED_CAMERA && heading != null && !WatchedZone.onOtherRoad(zone, mark.road) &&
-        (WatchedZone.holds(zone, mark.lat, mark.lon) || WatchedZone.holds(stored, mark.lat, mark.lon, bend = 1.0)) &&
-        faces(heading, WatchedZone.project(line, mark.lat, mark.lon), 90.0)
+      if (mark.type != HazardType.FIXED_CAMERA || heading == null || answers[mark.id] == UserDirection.OPPOSITE) return@any false
+      if (path != null) {
+        return@any path.isOnPass(stored, passesNow[zone.id] ?: 0, mark) && path.warnsOf(mark, answers)
+      }
+      val at = WatchedZone.project(line, mark.lat, mark.lon)
+      at.distanceM <= HazardRouteFilter.CAMERA_CORRIDOR_METERS && WatchedZone.holds(zone, mark.lat, mark.lon) && faces(heading, at, 90.0)
     }
     if (marked) return true
     val box = LineBounds.of(zone) ?: return false
