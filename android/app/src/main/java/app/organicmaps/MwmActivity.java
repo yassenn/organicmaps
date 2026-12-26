@@ -2572,6 +2572,12 @@ public class MwmActivity extends BaseMwmFragmentActivity
     onSearchQuickCellPlace(PlaceKind.WORK);
   }
 
+  /** The Favourite quick cell on the search screen: same as Home and Work, it can fill a pending route slot. */
+  public void onSearchQuickCellFavourite()
+  {
+    onSearchQuickCellPlace(PlaceKind.FAVOURITE);
+  }
+
   private void onSearchQuickCellPlace(@NonNull PlaceKind kind)
   {
     // While the route plan waits for a start, destination or stop, a saved place fills that slot
