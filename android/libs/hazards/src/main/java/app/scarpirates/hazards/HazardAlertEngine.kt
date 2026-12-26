@@ -105,7 +105,10 @@ class HazardAlertEngine(
 
   private var lastFix: HazardFix? = null
   private var lastBearing: Double? = null
-  private var lastBearingAtMs = 0L
+
+  /** Where the car was when it last clearly moved, and when: it is parked while it stays around there. */
+  private var movedFrom: HazardFix? = null
+  private var movedAtMs = 0L
   private var lastFixAtMs = 0L
   private val lastAlertedAtMs = HashMap<String, Long>()
 
@@ -143,16 +146,20 @@ class HazardAlertEngine(
     /** With a route: which of its passes over each zone (out and back are two) the driver has before him, by id. */
     passes: Map<String, Int> = emptyMap(),
   ): HazardAlert? {
-    // No position for hours, or parked for hours with the app open.
-    if (nowMs - lastFixAtMs > NEW_TRIP_MS || (lastBearing != null && nowMs - lastBearingAtMs > NEW_TRIP_MS)) {
+    val absent = nowMs - lastFixAtMs > NEW_TRIP_MS
+    // No position for hours, or parked for hours with the app open. A queue that creeps on is no parking.
+    if (absent || (movedFrom != null && nowMs - movedAtMs > NEW_TRIP_MS && !hasMoved(fix))) {
       warnedZones.clear()
       passesDone.clear()
-      lastFix = null
       lastBearing = null
+      if (absent) lastFix = null
     }
     lastFixAtMs = nowMs
     val bearing = deriveBearing(fix)
-    if (bearing != null && !stands(fix)) lastBearingAtMs = nowMs
+    if (absent || hasMoved(fix) || (bearing != null && !stands(fix))) {
+      movedFrom = fix
+      movedAtMs = nowMs
+    }
     lastFix = fix
     warnedZones.values.removeAll { isClearOf(fix, it.zone) }
     if (nearestToEnds.isNotEmpty()) {
@@ -235,6 +242,8 @@ class HazardAlertEngine(
   private fun zoneAlert(fix: HazardFix, zone: Hazard, bearing: Double?, pass: Int?): HazardAlert? {
     val (a, b) = WatchedZone.ends(zone) ?: return null
     val line = zone.line ?: return null
+    // Parked, and which way he will set off is not known: nothing to say until the car moves.
+    if (bearing == null && stands(fix)) return null
     val toEnds = doubleArrayOf(distanceMeters(fix.lat, fix.lon, a[0], a[1]), distanceMeters(fix.lat, fix.lon, b[0], b[1]))
     val nearestSoFar = nearestToEnds.getOrPut(zone.id) { toEnds.copyOf() }
     for (k in 0..1) nearestSoFar[k] = minOf(nearestSoFar[k], toEnds[k])
@@ -356,6 +365,7 @@ class HazardAlertEngine(
     nearestToEnds.clear()
     lastFix = null
     lastBearing = null
+    movedFrom = null
   }
 
   /**
@@ -366,6 +376,9 @@ class HazardAlertEngine(
    */
   private fun deriveBearing(fix: HazardFix): Double? =
     if (stands(fix)) lastBearing else bearingOf(fix).also { if (it != null) lastBearing = it }
+
+  private fun hasMoved(fix: HazardFix) =
+    movedFrom?.let { distanceMeters(it.lat, it.lon, fix.lat, fix.lon) > PARKED_M } ?: true
 
   private fun stands(fix: HazardFix) =
     fix.headingDeg == null && fix.speedMps != null && fix.speedMps < RouteProgress.MIN_BEARING_MPS
@@ -433,6 +446,8 @@ class HazardAlertEngine(
     /** This close to the start of a pass, a driver heading the other way is on another pass. */
     const val WAY_TELLS_M = 300.0
     const val CAME_FROM_INSIDE_M = 1_000.0
+    /** A car that stays this close to one place is parked: more than a GPS error. */
+    const val PARKED_M = 100.0
     /** No position, or no move, for this long: a new trip, zones warn again. */
     const val NEW_TRIP_MS = 2 * 3_600_000L
     /** Rows that come from a publisher's data (pack, bundles, the app's own fetch), and the driver's marks, by id. */

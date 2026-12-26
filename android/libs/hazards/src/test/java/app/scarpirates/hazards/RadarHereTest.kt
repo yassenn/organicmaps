@@ -372,6 +372,39 @@ class RadarHereTest {
   }
 
   @Test
+  fun parkedPastTheEndOfAZoneItSaysNothingUntilTheCarMoves() {
+    for (pastKm in listOf(0.1, 0.2, 0.3)) for (back in listOf(false, true)) for (appOn in listOf(true, false)) {
+      fresh()
+      put(moroccan)
+      val label = "$pastKm km past, back $back, app on $appOn"
+      val stop = 10 + pastKm
+      assertEquals(label, 1, drive(-1.5, stop).size)
+      if (!appOn) later()
+      val parked = (0..1_200).mapNotNull {
+        clock += 9_000
+        fix(at(stop, 0.003 * (it % 3)), null, speed = 0.0)
+      }
+      assertEquals("$label: parked", 0, parked.size)
+      val on = if (back) drive(stop, 5.0) else drive(stop, 14.0)
+      assertEquals("$label: driving on", if (back) 1 else 0, on.size)
+      store { s -> s.replaceLiveSource(moroccan.id, emptyList()) }
+      later()
+    }
+  }
+
+  @Test
+  fun hoursOfCreepingThroughAZoneAreOnePass() {
+    put(moroccan)
+    assertEquals(1, drive(-1.5, 0.8).size)
+    val creeping = (1..4_600).mapNotNull {
+      clock += 1_000 // 2 m every 2 s
+      fix(at(0.8 + it * 0.002), null, speed = 1.0)
+    }
+    assertEquals("in the queue, over 2.5 hours", 0, creeping.size)
+    assertEquals("and out", 0, drive(10.0, 13.0).size)
+  }
+
+  @Test
   fun aSpanishMarkIsASightingThatExpiresAndTheZoneStays() {
     put(spanish)
     drive(-1.5, 6.0)
