@@ -118,6 +118,30 @@ class DrivenRoadTest {
     assertEquals(5_000.0 - said[0].east, said[0].alert.zoneLengthM!! + said[0].alert.distanceM, 60.0)
   }
 
+  /**
+   * As from the CL-527 onto the ZA-330 (Zamora, stretch 1281): he comes along beside the stretch, against its
+   * way, and turns back sharply onto it. In the bend nothing of it seems left; all of it lies ahead.
+   */
+  @Test
+  fun aSharpTurnBackOntoItsRoadDoesNotUseItUp() {
+    val packed1281 = packed.single { it.id == "dgt-invive-guid_tramo_invive_1281-mid" }
+    store(listOf(packed1281))
+    val (lat0, lon0) = at(0.0, 0.0)
+    val perLon = 111_320.0 * Math.cos(Math.toRadians(40.0))
+    fun metres(lat: Double, lon: Double) = Pair((lat - lat0) * 111_132.0, (lon - lon0) * perLon)
+    val start = packed1281.line!![0].let { metres(it[0], it[1]) }
+    val end = packed1281.line!![1].let { metres(it[0], it[1]) }
+    fun from(north: Double, east: Double) = Pair(start.first + north, start.second + east)
+    // North-east on the CL-527 to the stretch's first end, round the bend there, then down the ZA-330.
+    val path = listOf(from(-1_100.0, -900.0), from(-55.0, -30.0), from(-52.0, -5.0), from(-70.0, 11.0), from(-95.0, 0.0), from(-400.0, -80.0), end)
+    val said = drive(path) { n, e ->
+      val fromStart = Math.hypot(n - start.first, e - start.second)
+      if (fromStart < 100 && e - start.second > -40) "" else if (n - start.first < -90 && e - start.second > (n - start.first) * 0.5) "ZA-330" else "CL-527"
+    }
+    assertEquals(listOf(packed1281.id), said.ids())
+    assertTrue("${said[0].alert.zoneLengthM} m", said[0].alert.zoneLengthM!! > 7_500)
+  }
+
   @Test
   fun aBridgeOverTheOtherRoadKeepsItSilent() {
     // The zone passes under him, begun 2 km before.
