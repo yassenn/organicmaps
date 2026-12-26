@@ -81,12 +81,23 @@ class DangerZoneStretchTest {
       val (a, b) = WatchedZone.ends(row)!!
       val twin = rows.first { it.id != row.id && it.id.substringBeforeLast("-") == row.id.substringBeforeLast("-") }
       val along = route(line(a, b, 3_000.0, 3_000.0))
-      val shown = HazardRouteFilter.filter(listOf(row, twin), along)
+      val number = WatchedZone.moroccanRefsIn(row.road).firstOrNull()
+      val roads = RouteRoads.parse("${along.size / 2 - 1}\t${number ?: "A5"}\n", along.size / 2 - 1)
+      val shown = HazardRouteFilter.filter(listOf(row, twin), along, roads = roads)
       assertEquals(row.id, listOf(row.id), shown.map { it.id })
-      val painted = HazardRouteHighlights.forRoute(listOf(row, twin), shown, along)
-      assertEquals(row.id, listOf(HazardRouteHighlights.KIND_POSSIBLE_RADAR), painted.kinds.toList())
-      val paintedM = WatchedZone.meters(painted.latlons[0], painted.latlons[1], painted.latlons[2], painted.latlons[3])
-      assertEquals(row.id, WatchedZone.lengthM(row), paintedM, 400.0)
+      val painted = HazardRouteHighlights.forRoute(listOf(row, twin), shown, along, roads)
+      if (number == null) {
+        // Six rows do not know their motorway's number: kept for the voice, not painted.
+        assertEquals(row.id, 0, painted.kinds.size)
+      } else {
+        assertEquals(row.id, listOf(HazardRouteHighlights.KIND_POSSIBLE_RADAR), painted.kinds.toList())
+        val paintedM = WatchedZone.meters(painted.latlons[0], painted.latlons[1], painted.latlons[2], painted.latlons[3])
+        assertEquals(row.id, WatchedZone.lengthM(row), paintedM, 400.0)
+      }
+      // The same without the route's road numbers: the right direction's row, and no paint.
+      val unknown = HazardRouteFilter.filter(listOf(row, twin), along)
+      assertEquals(row.id, listOf(row.id), unknown.map { it.id })
+      assertEquals(row.id, 0, HazardRouteHighlights.forRoute(listOf(row, twin), unknown, along).kinds.size)
 
       // The road 3 km beside it, from well before to well past the section: nothing kept, nothing painted.
       val len = WatchedZone.lengthM(row)

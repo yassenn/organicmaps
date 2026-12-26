@@ -108,13 +108,29 @@ object WatchedZone {
   fun distanceM(h: Hazard, lat: Double, lon: Double): Double =
     if (ends(h) != null) project(h.line!!, lat, lon).distanceM else meters(lat, lon, h.lat, h.lon)
 
-  private val REF = Regex("""\b([A-Z]{1,3})-?(\d{1,4})([a-z]?)\b""")
+  // Letters (a province's or an island's, some with a second part: SG-P-, RM-A), digits, an optional
+  // letter (N-340a, N-121C, N-121-C, A-403R3).
+  private val REF = Regex("""\b([A-Z]{1,3}|Ma|Me)(-[A-Z])?-?(\d{1,4}(?:\.\d{1,2})?)(?:-?([A-Za-z]\d?)(?![\w-])|(?!\w))""")
 
-  /** Road references in a text ("AP-7", "N-340a", "Autopista AP7"), normalised to "AP-7". */
+  // The old national roads out of Madrid: N-I to N-VI, also written N-1 to N-6.
+  private val ROMAN_REF = Regex("""\bN-(VI|IV|V|III|II|I)(?:-?([A-Za-z])(?![\w-])|(?!\w))""")
+  private val ROMAN = listOf("I", "II", "III", "IV", "V", "VI")
+
+  /**
+   * Spanish road references in a text, in one spelling whatever the source's: "AP-7" for AP7,
+   * "MA-13" for Ma-13, "N-121c" for N-121-C, "N-6" for N-VI, "RMA-7" for RM-A7.
+   */
   @JvmStatic
-  fun refsIn(text: String?): Set<String> =
-    if (text.isNullOrBlank()) emptySet()
-    else REF.findAll(text).map { "${it.groupValues[1]}-${it.groupValues[2]}${it.groupValues[3]}" }.toSet()
+  fun refsIn(text: String?): Set<String> {
+    if (text.isNullOrBlank()) return emptySet()
+    val out = LinkedHashSet<String>()
+    for (m in REF.findAll(text)) {
+      val (letters, second, number, suffix) = m.destructured
+      out.add(letters.uppercase() + second.removePrefix("-") + "-" + number + suffix.lowercase())
+    }
+    for (m in ROMAN_REF.findAll(text)) out.add("N-${ROMAN.indexOf(m.groupValues[1]) + 1}${m.groupValues[2].lowercase()}")
+    return out
+  }
 
   private val MOROCCAN_REF = Regex("""\b(R?[NRP]|A)[ -]?0*(\d{1,4})\b""")
 
@@ -130,24 +146,27 @@ object WatchedZone {
   /** What a road's number says about a zone. */
   enum class RoadMatch { SAME, OTHER, UNKNOWN }
 
+  /** The road numbers in [text], read the way [zone]'s country writes them. */
+  internal fun refsFor(zone: Hazard, text: String?): Set<String> = if (isRadarStretch(zone)) moroccanRefsIn(text) else refsIn(text)
+
   /**
    * Whether [road] (a name or reference, of the road driven or of a piece of the route) is the
-   * zone's road. A Moroccan motorway section is known to lie on a motorway even when its number is
-   * not known: a road that has numbers and none of them a motorway's (A...) is another road.
-   * Motorways there have been renumbered, so another motorway number than the row's is no proof.
+   * zone's road: its number is the same, or another, or nothing can tell.
    */
   @JvmStatic
-  fun roadMatch(zone: Hazard, road: String?): RoadMatch {
-    val moroccan = isRadarStretch(zone)
-    val here = if (moroccan) moroccanRefsIn(road) else refsIn(road)
-    if (here.isEmpty()) return RoadMatch.UNKNOWN
-    val zoneRefs = if (moroccan) moroccanRefsIn(zone.road) else refsIn(zone.road)
-    if (zoneRefs.any { it in here }) return RoadMatch.SAME
-    if (isMotorwaySection(zone)) {
-      if (here.none { it.startsWith("A") }) return RoadMatch.OTHER
-      return if (zoneRefs.isEmpty()) RoadMatch.SAME else RoadMatch.UNKNOWN
-    }
-    return if (zoneRefs.isEmpty()) RoadMatch.UNKNOWN else RoadMatch.OTHER
+  fun roadMatch(zone: Hazard, road: String?): RoadMatch = roadMatch(zone, refsFor(zone, zone.road), refsFor(zone, road))
+
+  /**
+   * [roadMatch] on numbers already read. A Moroccan motorway section lies on a motorway whether or
+   * not its number is known, so a road that has numbers and none of them a motorway's (A...) is
+   * another road. A motorway with another number is no proof: they have been renumbered, and the
+   * phone's map can be older than the row.
+   */
+  internal fun roadMatch(zone: Hazard, zoneRefs: Set<String>, here: Set<String>): RoadMatch = when {
+    here.isEmpty() -> RoadMatch.UNKNOWN
+    zoneRefs.any { it in here } -> RoadMatch.SAME
+    isMotorwaySection(zone) -> if (here.none { it.startsWith("A") }) RoadMatch.OTHER else RoadMatch.UNKNOWN
+    else -> if (zoneRefs.isEmpty()) RoadMatch.UNKNOWN else RoadMatch.OTHER
   }
 
   /**

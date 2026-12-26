@@ -123,14 +123,10 @@ object HazardRouteFilter {
       val h = hazards[k]
       val i = first[k]
       if (WatchedZone.isZone(h)) {
-        // On the route when BOTH ends lie on it: the route runs along the zone, whatever the
-        // road does in between, unless its road numbers say it is the road beside. Otherwise only when a part of the route follows the zone (it
-        // starts, ends, joins or leaves inside it); one that merely touches an end is a side road.
+        // RoutePath.stretchOn alone decides whether the route is on a zone.
         val a = dist[i]
         val b = dist[i + 1]
-        val on = a.isNaN() || b.isNaN() ||
-          (a <= WatchedZone.END_CORRIDOR_METERS && b <= WatchedZone.END_CORRIDOR_METERS && !path.isOnAnotherRoad(h)) ||
-          path.stretchOn(h) != null
+        val on = a.isNaN() || b.isNaN() || path.stretchOn(h) != null
         // A one-way zone is on the route only when the route drives it the way its line runs.
         if (on && !(WatchedZone.isOneWay(h) && path.runsAgainst(h))) kept.add(h)
         continue
