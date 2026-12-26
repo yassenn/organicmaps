@@ -2,6 +2,7 @@
 
 #include "routing/routing_integration_tests/routing_test_tools.hpp"
 
+#include "platform/location.hpp"
 #include "platform/platform_tests_support/async_gui_thread.hpp"
 
 #include "routing/index_router.hpp"
@@ -236,7 +237,13 @@ UNIT_CLASS_TEST(RebuildStyleTest, RouteStyle_KeptAfterClosure)
     OnGui([&]
     {
       Pick(style);
-      m_session->SetUserCurrentPosition(kTrips[0].GetStart());
+      // The car is at the start of the route.
+      location::GpsInfo info;
+      auto const start = mercator::ToLatLon(m_session->GetRoute()->GetPoly().Front());
+      info.m_latitude = start.m_lat;
+      info.m_longitude = start.m_lon;
+      info.m_horizontalAccuracy = 5.0;
+      m_session->OnLocationPositionChanged(info);
       m_session->SetRoadBlocks({}, true /* rebuild */);
     });
     WaitFor([&] { return m_ready == 2; });
