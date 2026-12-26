@@ -99,6 +99,22 @@ class ApproximateZonesTest {
   }
 
   @Test
+  fun aKnownCameraSilencesAProvenZoneAndNotAnApproximateOne() {
+    // The N1 at Bouknadel: cameras stand where row 208 is estimated to be.
+    val z = zones.single { it.id == "ma-bo7052-row-208" }
+    val near = drive(z.line!!, "RN1")
+    assertTrue(near.warned.map { it.id }.containsAll(listOf(z.id, "osm-n11948911676")))
+    assertTrue(near.offered > 0)
+    val store = HazardStore(context)
+    try {
+      store.upsert(listOf(z.copy(approxM = null)))
+    } finally {
+      store.close()
+    }
+    assertEquals(0, drive(z.line!!, "RN1").warned.count { it.id == z.id })
+  }
+
+  @Test
   fun onAnotherRoadBesideThemTheyStaySilent() {
     for (z in zones) assertEquals(z.id, 0, drive(z.line!!, "A99").warned.count { it.id == z.id })
   }
@@ -116,6 +132,6 @@ class ApproximateZonesTest {
     }
     // What an app without the field does with it: this one with a field it does not know.
     val json = """{"id":"x","type":"possible_radar","lat":34.0,"lon":-5.0,"created_at":"2021-12-30T00:00:00Z","approx_zzz":2000,"line":[[34.0,-5.0],[34.1,-5.0]]}"""
-    assertEquals(HazardType.POSSIBLE_RADAR, com.google.gson.Gson().fromJson(json, Hazard::class.java).type)
+    assertEquals(HazardType.POSSIBLE_RADAR, HazardGson.create().fromJson(json, Hazard::class.java).type)
   }
 }

@@ -22,6 +22,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.annotation.OptIn;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.content.ContextCompat;
@@ -394,7 +395,7 @@ public class MapButtonsController extends Fragment
     if (mCapsuleText != null && mCapsuleDot != null)
     {
       final HazardType type = WatchedZone.shownType(alert.getHazard());
-      mCapsuleText.setText(alertText(alert));
+      mCapsuleText.setText(alertText(requireContext(), alert));
       // R8 — keep the clickable capsule's accessibility label in sync with what it announces.
       mHazardCapsule.setContentDescription(mCapsuleText.getText());
       mCapsuleDot.setBackgroundTintList(
@@ -416,7 +417,7 @@ public class MapButtonsController extends Fragment
     mAlertCardHazard = alert;
     final TextView text = card.findViewById(R.id.scar_alerter_text);
     if (text != null)
-      text.setText(alertText(alert));
+      text.setText(alertText(requireContext(), alert));
     card.setVisibility(View.VISIBLE);
     keepRadarHereClear();
     mAlerterHandler.removeCallbacksAndMessages(null);
@@ -504,7 +505,7 @@ public class MapButtonsController extends Fragment
                                        : R.string.scar_direction_question);
     final TextView text = card.findViewById(R.id.scar_direction_text);
     if (text != null)
-      text.setText(alertText(alert));
+      text.setText(alertText(requireContext(), alert));
     card.setVisibility(View.VISIBLE);
     keepRadarHereClear();
     mDirectionHandler.removeCallbacksAndMessages(null);
@@ -620,9 +621,9 @@ public class MapButtonsController extends Fragment
         ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.scar_severity_neutral)));
   }
 
-  private String shortLabel(@NonNull HazardType type)
+  private static String shortLabel(@NonNull Context context, @NonNull HazardType type)
   {
-    return requireContext().getString(switch (type)
+    return context.getString(switch (type)
     {
       case FIXED_CAMERA -> R.string.pref_hazards_fixed_camera;
       case MOBILE_CAMERA -> R.string.pref_hazards_mobile_camera;
@@ -642,15 +643,16 @@ public class MapButtonsController extends Fragment
   }
 
   /** "Speed cameras · 400 m", or for a zone its length (what is left of it): "Possible radar · next 7 km". */
-  private String alertText(@NonNull HazardAlert alert)
+  @VisibleForTesting
+  static String alertText(@NonNull Context context, @NonNull HazardAlert alert)
   {
     final Integer zoneKm = alert.getZoneKm();
-    return shortLabel(WatchedZone.shownType(alert.getHazard())) + " · "
-           + (alert.getHazard().isApproximate() ? getString(R.string.hazard_zone_approximate) + " · " : "")
-           + (zoneKm != null ? getString(R.string.hazard_zone_next_km, zoneKm) : distanceText(alert.getDistanceM()));
+    return shortLabel(context, WatchedZone.shownType(alert.getHazard())) + " · "
+           + (alert.getHazard().isApproximate() ? context.getString(R.string.hazard_zone_approximate) + " · " : "")
+           + (zoneKm != null ? context.getString(R.string.hazard_zone_next_km, zoneKm) : distanceText(alert.getDistanceM()));
   }
 
-  private String distanceText(double meters)
+  private static String distanceText(double meters)
   {
     return meters < 1000 ? Math.round(meters) + " m" : String.format(Locale.getDefault(), "%.1f km", meters / 1000.0);
   }
