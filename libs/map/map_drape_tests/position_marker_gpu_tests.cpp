@@ -449,4 +449,116 @@ UNIT_TEST(PositionMarkerGpu_CarHasNoSizeStepWhenTiltingByHand)
   }
   TEST_GREATER(previous, flat * 1.3, ("It does grow", flat, previous));
 }
+
+// Where the map or a mesh of the marker has this point, on the screen: from -1 to 1, up is positive.
+glm::vec3 GetOnScreen(df::Arrow3d const & marker, ScreenBase const & screen, df::Arrow3d::Pass const & pass,
+                      glm::vec3 const & point)
+{
+  auto const matrix = marker.CalculateTransform(screen, pass, dp::ApiVersion::OpenGLES3).first;
+  auto const res = matrix * glm::vec4(point, 1.0f);
+  return glm::vec3(res) / res.w;
+}
+
+UNIT_TEST(PositionMarkerGpu_OnlyCarsAreTurnedByTheSlope)
+{
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+  SetStyle(MapStyleVehicleDay3d);
+
+  double constexpr kClimb = math::DegToRad(12.0);
+  m2::PointD const pos(1.0, 1.0);
+  auto const flat = MakeScreen(pos, 0.0);
+  auto const tilted = MakeScreen(pos, 45.0);
+  df::test_support::ShapeTestFixture fixture;
+  fixture.Render("marker-slope", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+  {
+    for (auto const & marker : GetMarkers())
+    {
+      bool const isCar = marker.m_name != "arrow";
+      auto const shape = TakeOverOnRender(f, LoadOnBackend(f, marker.m_decl));
+      shape->SetPosition(pos);
+      shape->SetAzimuth(0.0);
+
+      for (auto const & screen : {flat, tilted})
+      {
+        for (auto const & pass : shape->GetPasses(screen.isPerspective(), true /* routingMode */))
+        {
+          // The front bumper, a rear wheel and the roof.
+          for (glm::vec3 const & point : {glm::vec3{0.0f, 1.9f, 0.0f}, {0.5f, -1.0f, 0.0f}, {0.0f, 0.0f, -1.0f}})
+          {
+            shape->SetPitch(0.0);
+            auto const level = GetOnScreen(*shape, screen, pass, point);
+            shape->SetPitch(kClimb);
+            auto const climb = GetOnScreen(*shape, screen, pass, point);
+            bool const isTurned =
+                isCar && screen.isPerspective() && pass.m_program != gpu::Program::Arrow3dShadow;
+            TEST_EQUAL(level != climb, isTurned, (marker.m_name, screen.isPerspective(), ProgramName(pass)));
+          }
+        }
+      }
+      if (!isCar)
+        continue;
+
+      auto const body = shape->GetPasses(true /* isPerspective */, true /* routingMode */).back();
+      auto const getHeightOnScreen = [&](double pitch, glm::vec3 const & point)
+      {
+        shape->SetPitch(pitch);
+        return GetOnScreen(*shape, tilted, body, point).y;
+      };
+      glm::vec3 const front{0.0f, 1.9f, 0.0f};
+      glm::vec3 const rear{0.0f, -1.2f, 0.0f};
+      float const levelFront = getHeightOnScreen(0.0, front);
+      float const levelRear = getHeightOnScreen(0.0, rear);
+      // Climbing the front goes up, descending the rear does. The other end stays on the map and does not sink.
+      TEST_GREATER(getHeightOnScreen(kClimb, front), levelFront + 0.01, (marker.m_name));
+      TEST_GREATER_OR_EQUAL(getHeightOnScreen(kClimb, rear), levelRear, (marker.m_name));
+      TEST_LESS(getHeightOnScreen(kClimb, rear), levelRear + 0.02, (marker.m_name));
+      TEST_GREATER(getHeightOnScreen(-kClimb, rear), levelRear + 0.01, (marker.m_name));
+      TEST_LESS(std::fabs(getHeightOnScreen(-kClimb, front) - levelFront), 0.02, (marker.m_name));
+    }
+  });
+}
+
+UNIT_TEST(PositionMarkerGpu_CarOnASlope)
+{
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+
+  SetStyle(MapStyleVehicleDay3d);
+  dp::Color const ground(drule::GetCurrentRules().GetBgColor(17), 255);
+  m2::PointD const pos(1.0, 1.0);
+  // The tilt of the map while driving.
+  auto const screen = MakeScreen(pos, 40.0, 18.0);
+  auto const car = GetMarkers().back();
+  for (double const azimuth : {0.0, 60.0})
+  {
+    std::map<std::string, QImage> images;
+    for (auto const & [what, grade] : {std::make_pair("level", 0.0), {"climb", 0.08}, {"descent", -0.08}})
+    {
+      auto const name = "car-slope-" + std::string(what) + (azimuth > 0.0 ? "-from-the-side" : "");
+      df::test_support::ShapeTestFixture fixture;
+      fixture.Render(name.c_str(), kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+      {
+        f.SetBackground(ground);
+        auto const shape = TakeOverOnRender(f, LoadOnBackend(f, car.m_decl));
+        shape->SetPosition(pos);
+        shape->SetAzimuth(math::DegToRad(azimuth));
+        shape->SetPitch(df::Arrow3d::GetPitchForGrade(grade));
+        f.AddDrawing([shape, screen](auto context, auto programs)
+        { shape->Render(context, programs, screen, true /* routingMode */); });
+      });
+      QImage const & img = fixture.GetLastImage();
+      if (img.isNull())
+        return;  // No usable GL here.
+      if (char const * dir = std::getenv("ARROW_TEST_IMAGES"))
+        img.convertToFormat(QImage::Format_RGB32).save(QString::fromStdString(std::string(dir) + "/" + name + ".png"));
+      images[what] = img;
+    }
+    TEST(images["level"] != images["climb"], ());
+    TEST(images["level"] != images["descent"], ());
+    TEST(images["climb"] != images["descent"], ());
+  }
+}
 }  // namespace position_marker_gpu_tests

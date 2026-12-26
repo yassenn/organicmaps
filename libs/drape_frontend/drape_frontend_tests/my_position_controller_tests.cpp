@@ -205,4 +205,41 @@ UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_ByMode)
     TEST(controller.GetAutoTilt() == AutoTilt::Flat, ());
   }
 }
+UNIT_CLASS_TEST(VisualParamsFixture, RoadGrade_TurnsTheMarkerSmoothly)
+{
+  // 6% is 3.4 degrees, shown 2.5 times larger, and up is up.
+  TEST_ALMOST_EQUAL_ABS(df::Arrow3d::GetPitchForGrade(0.06), math::DegToRad(8.6), 0.002, ());
+  TEST_ALMOST_EQUAL_ABS(df::Arrow3d::GetPitchForGrade(-0.06), -math::DegToRad(8.6), 0.002, ());
+  TEST_EQUAL(df::Arrow3d::GetPitchForGrade(0.0), 0.0, ());
+  TEST_ALMOST_EQUAL_ABS(df::Arrow3d::GetPitchForGrade(0.3), math::DegToRad(15.0), 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(df::Arrow3d::GetPitchForGrade(-10.0), -math::DegToRad(15.0), 1e-9, ());
+
+  df::MyPositionController controller({location::FollowAndRotate,
+                                       0.0 /* timeInBackground */,
+                                       {},
+                                       true /* isRoutingActive */,
+                                       false /* isAutozoomEnabled */,
+                                       {}},
+                                      nullptr);
+  TEST(!controller.IsPitchChanging(), ());
+  double constexpr kFrame = 1.0 / 30.0;
+  auto const advanceTo = [&](std::optional<double> grade, double expected)
+  {
+    controller.SetRoadGrade(grade);
+    double last = controller.GetPitch();
+    for (int i = 0; i < 150 && controller.IsPitchChanging(); ++i)
+    {
+      controller.AdvancePitch(kFrame);
+      TEST_LESS(std::fabs(controller.GetPitch() - last), math::DegToRad(2.5), (i));
+      last = controller.GetPitch();
+    }
+    // It ends, so the map may stop drawing.
+    TEST(!controller.IsPitchChanging(), ());
+    TEST_ALMOST_EQUAL_ABS(controller.GetPitch(), expected, 1e-9, ());
+  };
+  advanceTo(0.2, math::DegToRad(15.0));
+  advanceTo(-0.2, -math::DegToRad(15.0));
+  // Off the route or no heights.
+  advanceTo({}, 0.0);
+}
 }  // namespace my_position_controller_tests
