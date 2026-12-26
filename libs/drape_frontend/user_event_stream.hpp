@@ -395,6 +395,8 @@ public:
 class UserEventStream
 {
 public:
+  /// The next follow animation lasts at least this long (0: the usual timing). Used once.
+  void SetFollowGlideDuration(double seconds) { m_followGlideDurationSec = seconds; }
   class Listener
   {
   public:
@@ -480,6 +482,7 @@ private:
                TAnimationCreator const & parallelAnimCreator = nullptr);
 
   bool SetScreen(ScreenBase const & screen, bool isAnim, TAnimationCreator const & parallelAnimCreator = nullptr);
+  double m_followGlideDurationSec = 0.0;
   bool SetFollowAndRotate(m2::PointD const & userPos, m2::PointD const & pixelPos, double azimuth,
                           int preferredZoomLevel, double autoScale, bool isAnim, bool isAutoScale,
                           Animation::TAction const & onFinishAction = nullptr,

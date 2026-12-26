@@ -15,6 +15,7 @@
 
 #include "platform/platform.hpp"
 
+#include "base/scope_guard.hpp"
 #include "base/macros.hpp"
 
 #include <cmath>
@@ -629,6 +630,8 @@ bool UserEventStream::SetFollowAndRotate(m2::PointD const & userPos, m2::PointD 
                                          Animation::TAction const & onFinishAction,
                                          TAnimationCreator const & parallelAnimCreator)
 {
+  SCOPE_GUARD(glideUsed, [this] { m_followGlideDurationSec = 0.0; });
+
   // Reset current follow-and-rotate animation if possible.
   if (isAnim && !InterruptFollowAnimations(false /* force */))
     return false;
@@ -664,6 +667,8 @@ bool UserEventStream::SetFollowAndRotate(m2::PointD const & userPos, m2::PointD 
     {
       // Run follow-and-rotate animation.
       anim = GetFollowAnimation(currentScreen, adjustedUserPos, screen.GetScale(), -azimuth, pixelPos, isAutoScale);
+      if (m_followGlideDurationSec > 0.0)
+        anim->SetMinDuration(m_followGlideDurationSec);
     }
 
     if (preferredZoomLevel != kDoNotChangeZoom)

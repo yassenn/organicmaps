@@ -1,5 +1,6 @@
 #include "drape_frontend/my_position_controller.hpp"
 
+#include "drape_frontend/animation_constants.hpp"
 #include "drape_frontend/animation/arrow_animation.hpp"
 #include "drape_frontend/animation_system.hpp"
 #include "drape_frontend/animation_utils.hpp"
@@ -16,6 +17,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <utility>
 
 namespace df
 {
@@ -59,6 +61,22 @@ inline double GetVisualScale()
 }
 
 // Calculate zoom value in meters per pixel
+}  // namespace
+
+double GlideDuration(double sinceLastFixSec)
+{
+  // Fixes closer than this are bursts, farther apart the position was lost: both keep the usual timing.
+  double constexpr kMinFixInterval = 0.3;
+  double constexpr kMaxFixInterval = 2.0;
+  // Ends a little before the next fix is due, so the next move starts from rest and not from an interrupted one.
+  double constexpr kShareOfInterval = 0.95;
+  if (sinceLastFixSec < kMinFixInterval || sinceLastFixSec > kMaxFixInterval)
+    return 0.0;
+  return std::min(sinceLastFixSec * kShareOfInterval, kMaxAnimationTimeSec);
+}
+
+namespace
+{
 double CalculateZoomBySpeed(double speedMpS, bool isPerspectiveAllowed)
 {
   using TSpeedScale = std::pair<double, double>;
@@ -428,6 +446,13 @@ void MyPositionController::OnLocationUpdate(location::GpsInfo const & info, bool
   bool const isMovingFast = info.HasSpeed() && info.m_speed > kMinSpeedThresholdMps;
   bool const glueArrowInRouting = isNavigable && m_isArrowGluedInRouting;
 
+  // A fix arrives about once a second, but a short move is animated in 0.2 s: the marker then stands still for
+  // the rest of the second and driving looks like a row of jumps. While moving, a move lasts until the next fix
+  // is due instead.
+  double const sinceLastFix = m_fixTimer.ElapsedSeconds();
+  m_fixTimer.Reset();
+  m_glideDurationSec = isMovingFast ? GlideDuration(sinceLastFix) : 0.0;
+
   if ((!m_isCompassAvailable || glueArrowInRouting || isMovingFast) && info.HasBearing())
   {
     SetDirection(math::DegToRad(info.m_bearing));
@@ -794,12 +819,18 @@ double MyPositionController::GetDrawableAzimut()
   return m_drawDirection;
 }
 
+double MyPositionController::TakeGlideDuration()
+{
+  return std::exchange(m_glideDurationSec, 0.0);
+}
+
 void MyPositionController::CreateAnim(m2::PointD const & oldPos, double oldAzimut, ScreenBase const & screen)
 {
-  double const moveDuration = PositionInterpolator::GetMoveDuration(oldPos, m_position, screen);
+  double moveDuration = PositionInterpolator::GetMoveDuration(oldPos, m_position, screen);
   double const rotateDuration = AngleInterpolator::GetRotateDuration(oldAzimut, m_drawDirection);
   if (df::IsAnimationAllowed(std::max(moveDuration, rotateDuration), screen))
   {
+    moveDuration = std::max(moveDuration, m_glideDurationSec);
     if (IsModeChangeViewport())
     {
       m_animCreator = [this, moveDuration](ref_ptr<Animation> syncAnim) -> drape_ptr<Animation>

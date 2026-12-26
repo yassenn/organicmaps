@@ -20,6 +20,9 @@
 
 namespace df
 {
+/// How long a move to a new position fix should last, given the time since the previous fix; 0 for the usual timing.
+double GlideDuration(double sinceLastFixSec);
+
 using TAnimationCreator = std::function<drape_ptr<Animation>(ref_ptr<Animation>)>;
 
 class DrapeNotifier;
@@ -117,6 +120,8 @@ public:
   void OnEnterBackground();
 
   void OnCompassTapped();
+  /// How long the map should take to follow the newest fix, 0 for the usual timing. Read once per fix.
+  double TakeGlideDuration();
   void OnLocationUpdate(location::GpsInfo const & info, bool isNavigable, ScreenBase const & screen);
   void OnCompassUpdate(location::CompassInfo const & info, ScreenBase const & screen);
 
@@ -191,6 +196,9 @@ private:
   bool m_blockRoutingNotFollowTimer = false;
   base::Timer m_blockAutoZoomTimer;
   base::Timer m_updateLocationTimer;
+  // Time between the last two position fixes while moving, 0 when unknown: how long a glide to a new fix lasts.
+  base::Timer m_fixTimer;
+  double m_glideDurationSec = 0.0;
   double m_lastLocationTimestamp;
 
   m2::RectD m_pixelRect;
