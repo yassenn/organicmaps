@@ -8,7 +8,8 @@ package app.scarpirates.hazards
  * Pure logic, safe to call from any thread.
  */
 internal class HazardWarningTracker {
-  private class Tracked(var alert: HazardAlert) {
+  /** [warning]: what the driver was told; stretches announced in one warning share it. */
+  private class Tracked(var alert: HazardAlert, val warning: HazardAlert) {
     /** Metres from the hazard's point, or from the area of a zone (0 inside). */
     var startOffM = Double.NaN
     var closestOffM = Double.MAX_VALUE
@@ -33,10 +34,19 @@ internal class HazardWarningTracker {
   private var countedFix: HazardFix? = null
   private var countedAtMs = 0L
 
-  /** The warning to show, with its distance at the last fix: the nearest exact place, else the nearest zone. */
+  /**
+   * The warning to show, with its distance at the last fix: the nearest exact place, else the nearest zone.
+   * Stretches announced together are shown as one, to the farthest end of those still ahead.
+   */
   @get:Synchronized
   val current: HazardAlert?
-    get() = tracked.values.filterNot { it.isHidden }.map { it.alert }.minWithOrNull(compareBy({ it.zoneLengthM != null }, { it.distanceM }))
+    get() {
+      val shown = tracked.values.filterNot { it.isHidden }
+      val next = shown.minWithOrNull(compareBy({ it.alert.zoneLengthM != null }, { it.alert.distanceM })) ?: return null
+      if (next.warning.joined.isEmpty()) return next.alert
+      val farthestM = shown.filter { it.warning === next.warning }.maxOf { it.alert.distanceM + (it.alert.zoneLengthM ?: 0.0) }
+      return next.alert.copy(zoneLengthM = farthestM - next.alert.distanceM)
+    }
 
   @get:Synchronized
   val isEmpty: Boolean
@@ -50,7 +60,7 @@ internal class HazardWarningTracker {
   fun onFix(fix: HazardFix, alert: HazardAlert?, atMillis: Long, applies: (Hazard) -> Boolean) {
     // Asks the database: not under the lock, which the main thread takes too.
     val gone = hazards().filterNot(applies)
-    val raised = alert?.takeIf { applies(it.hazard) }
+    val raised = if (alert == null) emptyList() else (listOf(alert.copy(joined = emptyList())) + alert.joined).filter { applies(it.hazard) }
     synchronized(this) {
       if (atMillis - lastFixAtMs > NEW_TRIP_MS) tracked.clear()
       lastFixAtMs = atMillis
@@ -58,7 +68,7 @@ internal class HazardWarningTracker {
       updateBearing(fix)
       addDriven(fix, atMillis)
       gone.forEach { tracked.remove(it.id) }
-      if (raised != null) tracked[raised.hazard.id] = Tracked(raised)
+      for (part in raised) tracked[part.hazard.id] = Tracked(part, alert!!)
       tracked.values.removeAll { isOver(it, fix) }
       lastFix = fix
     }
