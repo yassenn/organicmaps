@@ -808,6 +808,10 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
   @Override
   public void onSearchCategorySelected(@Nullable String category)
   {
+    // A tap on the sheet that is sliding away must not bring it back without enabling the search.
+    if (mSearchViewModel.isSearchClosed())
+      return;
+
     if (Config.isSearchHistoryEnabled() && category != null)
     {
       SearchRecents.add(category.trim(), requireContext());
@@ -1063,6 +1067,10 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
     @Override
     public void setQuery(CharSequence query)
     {
+      // History rows: see onSearchCategorySelected(). Clearing the field must keep working.
+      if (!TextUtils.isEmpty(query) && mSearchViewModel.isSearchClosed())
+        return;
+
       super.setQuery(query);
       if (!TextUtils.isEmpty(query))
       {

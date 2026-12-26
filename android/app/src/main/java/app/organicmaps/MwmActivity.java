@@ -1016,6 +1016,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
     MapObject startPoint = MwmApplication.from(this).getLocationHelper().getMyPosition();
     RoutingController.get().prepare(startPoint, endPoint);
+    RoutingController.get().notifyIfSameStartAndEnd();
   }
 
   private void initOnmapDownloader()
@@ -1574,6 +1575,12 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     forceCloseSearchFragment();
     closePlacePage();
+  }
+
+  @Override
+  public void onSameStartAndEndPicked()
+  {
+    Toast.makeText(this, R.string.scar_plan_route_same_place, Toast.LENGTH_LONG).show();
   }
 
   @Override
@@ -2586,7 +2593,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     // The cells stay clickable while the search sheet slides away. The first tap has already filled the route slot,
     // so a second one would replace the plan with a route from the current position.
-    if (!Boolean.TRUE.equals(mSearchPageViewModel.getSearchEnabled().getValue()))
+    if (mSearchPageViewModel.isSearchClosed())
       return;
 
     // While the route plan waits for a start, destination or stop, a saved place fills that slot
@@ -2615,6 +2622,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
    */
   public void onSearchQuickCellAddStop()
   {
+    // Closing the search cancels its pending pick. One armed while the sheet still slides away would outlive it.
+    if (mSearchPageViewModel.isSearchClosed())
+      return;
+
     final RoutingController controller = RoutingController.get();
     if (controller.getStartPoint() == null || controller.getEndPoint() == null)
     {
