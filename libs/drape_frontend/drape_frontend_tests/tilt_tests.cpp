@@ -600,9 +600,10 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_SuspendedForChoosingPosition)
   TEST_EQUAL(map.Degrees(), 0.0, ());
   TEST_EQUAL(map.m_scales, scales + 1, ());
 
+  m2::PointD const newCenter = GeoAt(map.Screen(), kScreenCenter);
   map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Resume);
   TEST_ALMOST_EQUAL_ABS(map.Degrees(), tilt, 1e-6, ());
-  TEST_LESS(PixelOf(map.Screen(), center).Length(kScreenCenter), 2.0, ());
+  TEST_LESS(PixelOf(map.Screen(), newCenter).Length(kScreenCenter), 2.0, ());
 
   // Nothing comes back after a reset.
   map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Suspend);

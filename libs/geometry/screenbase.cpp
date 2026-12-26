@@ -157,7 +157,8 @@ double ScreenBase::CalculateManualTiltLimit(double scale)
   else if (scale < kEndTiltLimitScale)
     limit = kWideTiltLimit * std::log(kEndTiltLimitScale / scale) / std::log(kEndTiltLimitScale / kStartTiltLimitScale);
 
-  return std::max(limit, CalculateAutoPerspectiveAngle(scale));
+  // The automatic angle is a bit larger than its own maximum right before the last scale.
+  return std::min(std::max(limit, CalculateAutoPerspectiveAngle(scale)), GetMaxManualTilt());
 }
 
 void ScreenBase::SetManualTilt(double angle)

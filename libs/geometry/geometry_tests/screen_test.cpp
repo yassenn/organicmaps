@@ -134,7 +134,7 @@ UNIT_TEST(ScreenBase_ManualTiltLimit)
   for (double scale = 1.0e-6; scale < 1.0e-2; scale *= 1.01)
   {
     double const limit = ScreenBase::CalculateManualTiltLimit(scale);
-    TEST_GREATER_OR_EQUAL(limit, ScreenBase::CalculateAutoPerspectiveAngle(scale), (scale));
+    TEST_GREATER_OR_EQUAL(limit, std::min(max, ScreenBase::CalculateAutoPerspectiveAngle(scale)), (scale));
     TEST_LESS_OR_EQUAL(limit, prev + 1e-12, (scale));
     TEST_LESS(prev - limit, math::DegToRad(1.0), (scale));
     prev = limit;
