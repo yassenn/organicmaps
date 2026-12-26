@@ -6,12 +6,14 @@
 #include "drape_frontend/screen_operations.hpp"
 #include "drape_frontend/user_event_stream.hpp"
 
+#include "geometry/any_rect2d.hpp"
 #include "geometry/screenbase.hpp"
 
 #include "base/math.hpp"
 
 #include <initializer_list>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace tilt_tests
@@ -252,6 +254,16 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_SecondFingerIsLate)
   TEST_EQUAL(map.m_tilts + map.m_scales, 0, ());
   map.Move({0, -40}, {0, -44});
   TEST_EQUAL(map.m_tilts, 1, ());
+  TEST_EQUAL(map.m_scales, 0, ());
+  map.Up();
+
+  // The second one does not move at all in the beginning.
+  map.Down({{400, 1200}, {700, 1200}});
+  for (int i = 0; i < 3; ++i)
+    map.Move({0, -3}, {0, 0}, 1);
+  TEST_EQUAL(map.m_tilts, 1, ());
+  map.Move({0, -200}, {0, -200});
+  TEST_EQUAL(map.m_tilts, 2, ());
   TEST_EQUAL(map.m_scales, 0, ());
 }
 
@@ -597,6 +609,110 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_SuspendedForChoosingPosition)
   map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Reset);
   map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Resume);
   TEST_EQUAL(map.Degrees(), 0.0, ());
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, Tilt_ChangesDuringOtherGestures)
+{
+  enum class Change
+  {
+    Reset,
+    Suspend,
+    AutoPerspectiveOff,
+    AutoPerspectiveOn
+  };
+  for (Change const change :
+       {Change::Reset, Change::Suspend, Change::AutoPerspectiveOff, Change::AutoPerspectiveOn})
+  {
+    for (bool const isScale : {false, true})
+    {
+      auto const info = std::make_pair(static_cast<int>(change), isScale);
+      Map map(kStreetScale);
+      if (change == Change::AutoPerspectiveOff)
+        map.Send<df::SetAutoPerspectiveEvent>(true);
+      else if (change != Change::AutoPerspectiveOn)
+        map.Swipe(-400);
+      TEST_EQUAL(map.Degrees() > 0.0, change != Change::AutoPerspectiveOn, (info));
+
+      double y = 1200.0;
+      auto const move = [&]
+      {
+        for (int i = 0; i < 5; ++i)
+        {
+          y -= 20.0;
+          if (isScale)
+            map.Move({-10, 0}, {10, 0}, 1);
+          else
+            map.Touch(TouchEvent::TOUCH_MOVE, {{400.0, y}});
+        }
+      };
+      if (isScale)
+        map.Down({{400, 1200}, {700, 1200}});
+      else
+        map.Down({{400, y}});
+      move();
+      TEST_EQUAL(isScale ? map.m_scales : map.m_drags, 1, (info));
+
+      switch (change)
+      {
+      case Change::Reset: map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Reset); break;
+      case Change::Suspend: map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Suspend); break;
+      case Change::AutoPerspectiveOff: map.Send<df::SetAutoPerspectiveEvent>(false); break;
+      case Change::AutoPerspectiveOn: map.Send<df::SetAutoPerspectiveEvent>(true); break;
+      }
+      TEST(map.InAction(), (info));
+      bool const isTilted = change == Change::AutoPerspectiveOn;
+      TEST_EQUAL(map.Degrees() > 0.0, isTilted, (info));
+
+      // The gesture goes on and does not bring the old tilt back.
+      m2::PointD const finger(400, y);
+      m2::PointD const geo = GeoAt(map.Screen(), finger);
+      move();
+      TEST_EQUAL(map.Degrees() > 0.0, isTilted, (info));
+      if (!isScale)
+        TEST_LESS(PixelOf(map.Screen(), geo).Length({400, y}), 1.0, (info));
+      if (isScale)
+        map.Up();
+      else
+        map.Touch(TouchEvent::TOUCH_UP, {{400, y}});
+      map.FinishAnimations();
+      TEST_EQUAL(map.Degrees() > 0.0, isTilted, (info));
+    }
+  }
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, Tilt_RectFitsInViewport)
+{
+  m2::RectD const visible(0, 200, kWidth, 1300);
+  for (bool const useVisible : {false, true})
+  {
+    m2::RectD const viewport = useVisible ? visible : m2::RectD(0, 0, kWidth, kHeight);
+    for (double const azimuth : {0.0, 0.7, 2.5})
+    {
+      for (auto const & size : {m2::PointD(0.02, 0.02), m2::PointD(0.05, 0.005), m2::PointD(0.005, 0.05)})
+      {
+        Map map;
+        map.Send<df::SetVisibleViewportEvent>(visible);
+        map.Swipe(-1000);
+        map.Send<df::RotateEvent>(azimuth, false /* isAnim */, nullptr);
+        TEST_ALMOST_EQUAL_ABS(map.Degrees(), 40.0, 1e-6, ());
+
+        m2::RectD const rect(kCenter - size * 0.5, kCenter + size * 0.5);
+        map.Send<df::SetRectEvent>(rect, true /* rotate */, df::kDoNotChangeZoom, false /* isAnim */, useVisible,
+                                   nullptr);
+        TEST_GREATER(map.Degrees(), 39.0, ());
+        // The rect is turned together with the map.
+        auto const turned = m2::AnyRectD(rect.Center(), ang::Angle<double>(map.Screen().GetAngle()),
+                                         m2::RectD(size * -0.5, size * 0.5));
+        m2::AnyRectD::Corners corners;
+        turned.GetGlobalPoints(corners);
+        for (auto const & corner : corners)
+        {
+          m2::PointD const px = PixelOf(map.Screen(), corner);
+          TEST(m2::Inflate(viewport, 1.0, 1.0).IsPointInside(px), (useVisible, azimuth, size, px));
+        }
+      }
+    }
+  }
 }
 
 UNIT_CLASS_TEST(VisualParamsFixture, Tilt_NavigatorRedrawsOnlyChanges)

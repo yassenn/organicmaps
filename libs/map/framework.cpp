@@ -1196,6 +1196,12 @@ m2::PointD Framework::GetViewportCenter() const
   return P3dtoG(GetVisiblePixelCenter());
 }
 
+m2::AnyRectD Framework::GetVisibleGlobalRect() const
+{
+  return m_currentModelView.GetTouchRect(m_visibleViewport.Center(), m_visibleViewport.SizeX() / 2,
+                                         m_visibleViewport.SizeY() / 2);
+}
+
 void Framework::SetViewportCenter(m2::PointD const & pt, int zoomLevel /* = -1 */, bool isAnim /* = true */,
                                   bool trackVisibleViewport /* = false */)
 {
@@ -1673,8 +1679,7 @@ void Framework::HideRouteTransitIfNeeded()
 void Framework::UpdateViewport(search::Results const & results)
 {
   // Fit into the part of the screen that is not covered by UI (e.g. the search bottom sheet).
-  auto viewport = m_currentModelView.GetTouchRect(m_visibleViewport.Center(), m_visibleViewport.SizeX() / 2,
-                                                  m_visibleViewport.SizeY() / 2);
+  auto viewport = GetVisibleGlobalRect();
   if (search::AdjustViewportToSearchResults(results, viewport))
   {
     StopLocationFollow();
