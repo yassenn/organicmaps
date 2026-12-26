@@ -4179,20 +4179,29 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
   TestCity puertoReal(FromLatLon(36.53, -6.19), "Puerto Real", "en", 50 /* rank */);
   TestPOI portReal(FromLatLon(41.36, 2.16), "Port Real", "en");
   portReal.SetTypes({{"leisure", "marina"}});
+  // The same names, but the monument is near.
+  TestCity puertoCruz(FromLatLon(10.21, -64.63), "Puerto Cruz", "en", 50 /* rank */);
+  TestPOI monument(FromLatLon(41.38, 2.18), "Puerto Cruz", "en");
+  monument.SetTypes({{"historic", "monument"}});
+  TestPOI shop(FromLatLon(41.40, 2.18), "Cruz", "en");
+  shop.SetTypes({{"shop", "butcher"}});
 
   auto const worldId = BuildWorld([&](TestMwmBuilder & builder)
   {
     builder.Add(city);
     builder.Add(puertoReal);
+    builder.Add(puertoCruz);
     builder.Add(london);
     builder.Add(cityOfLondon);
     builder.Add(spain);
   });
   RegisterCountry("Spain", RectByCenterXYAndSizeInMeters(FromLatLon(40, -4), 1.0E6));
-  BuildCountry("Spain", [&](TestMwmBuilder & builder)
+  auto const spainId = BuildCountry("Spain", [&](TestMwmBuilder & builder)
   {
     builder.Add(port);
     builder.Add(portReal);
+    builder.Add(monument);
+    builder.Add(shop);
   });
 
   SetViewport(ms::LatLon(41.39, 2.17), 10000 /* radiusM */);
@@ -4212,6 +4221,14 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
   testFirst("city of lo", cityOfLondon);
   testFirst("city of lond", cityOfLondon);
   testFirst("city of london ", cityOfLondon);
+
+  for (auto const * query : {"puerto cruz", "puerto cruz "})
+  {
+    auto const request = MakeRequest(query, "en");
+    auto const & results = request->Results();
+    TEST(!results.empty(), (query));
+    TEST(ResultsMatch({results[0]}, {ExactMatch(spainId, monument)}), (query, results));
+  }
 }
 
 }  // namespace processor_test

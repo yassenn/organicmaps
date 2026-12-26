@@ -192,6 +192,7 @@ private:
   bool m_isFarCityInName = false;
   bool m_isNearFullMatch = false;
   bool m_isRequestedLocality = false;
+  bool m_hasTypedName = false;
   double m_exactNameBonus = 0.0;  // Already included into m_finalRank.
 
 #ifdef SEARCH_USE_PROVENANCE

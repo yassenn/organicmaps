@@ -517,18 +517,21 @@ public:
     if (m_isViewportMode || info.m_categorialRequest)
       return;
 
-    if (Model::IsLocalityType(info.m_type))
+    bool const isLocality = Model::IsLocalityType(info.m_type);
+    if (!m_typedTokens.empty())
     {
-      if (!m_typedTokens.empty())
+      ft.ForEachName([&](int8_t lang, std::string_view name)
       {
-        ft.ForEachName([&](int8_t lang, std::string_view name)
-        {
-          if (!StringUtf8Multilang::IsAltOrOldName(lang) && IsRequestedName(TokensVector(name).GetTokens()))
-            res.m_isRequestedLocality = true;
-        });
-      }
-      return;
+        if (StringUtf8Multilang::IsAltOrOldName(lang))
+          return;
+        TokensVector const nameTokens(name);
+        auto const & tokens = nameTokens.GetTokens();
+        res.m_hasTypedName |= tokens == m_typedTokens;
+        res.m_isRequestedLocality |= isLocality && IsRequestedName(tokens);
+      });
     }
+    if (isLocality)
+      return;
 
     if (!Model::IsPoiOrBuilding(info.m_type) && info.m_type != Model::TYPE_UNCLASSIFIED)
       return;
@@ -1326,7 +1329,9 @@ void Ranker::PreferExactNames()
   prefer([](RankerResult const & r) { return r.m_isNearFullMatch; },
          [](RankerResult const & r) { return r.m_isFarCityInName; });
   // "port of spain": the city is better than any port in Spain. "puerto real": better than "Real ..." in "el Port".
-  prefer([](RankerResult const & r) { return r.m_isRequestedLocality; }, [](RankerResult const &) { return true; });
+  // But a place next to the user with exactly the same name is not worse than the city on the other side of the ocean.
+  prefer([](RankerResult const & r) { return r.m_isRequestedLocality; },
+         [](RankerResult const & r) { return !r.m_hasTypedName; });
 }
 
 void Ranker::GetBestMatchName(FeatureType & f, std::string & name) const
