@@ -30,6 +30,7 @@ import app.organicmaps.sdk.location.LocationUtils;
 import app.organicmaps.sdk.routing.RoutingController;
 import app.organicmaps.sdk.util.log.Logger;
 import app.organicmaps.sdk.widget.placepage.PlacePageData;
+import app.scarpirates.hazards.CameraCard;
 
 public abstract class CarAppSessionBase
     extends Session implements DefaultLifecycleObserver, LocationState.ModeChangeListener, PlacePageActivationListener
@@ -167,6 +168,7 @@ public abstract class CarAppSessionBase
       return;
 
     final MapObject mapObject = (MapObject) data;
+    CameraCard.separateId(mapObject);
     // Don't display the PlaceScreen for 'MY_POSITION' or during navigation
     // TODO (AndrewShkrob): Implement the 'Add stop' functionality
     if (mapObject.isMyPosition() || RoutingController.get().isNavigating())

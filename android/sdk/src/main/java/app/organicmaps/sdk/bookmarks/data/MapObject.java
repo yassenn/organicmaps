@@ -54,7 +54,10 @@ public class MapObject implements PlacePageData
   private String mTitle;
   @Nullable
   private final String mSecondaryTitle;
-  private final String mSubtitle;
+  private String mSubtitle;
+  /** Id of the app's own mark (a hazard) this place was opened from. */
+  @Nullable
+  private String mMarkId;
   private final String mAddress;
   private double mLat;
   private double mLon;
@@ -124,6 +127,7 @@ public class MapObject implements PlacePageData
     mWikiArticle = Objects.requireNonNull(source.readString());
     mOsmDescription = source.readString();
     mRoadWarningMarkType = RoadWarningMarkType.values()[source.readInt()];
+    mMarkId = source.readString();
     mRawTypes = source.createStringArrayList();
   }
 
@@ -197,6 +201,23 @@ public class MapObject implements PlacePageData
   public String getSubtitle()
   {
     return mSubtitle;
+  }
+
+  /** The id of the app's own mark (a hazard) this place was opened from, or null. */
+  @Nullable
+  public String getMarkId()
+  {
+    return mMarkId;
+  }
+
+  /**
+   * The core hands over a mark's id as the subtitle. Once it is known to be one it is kept apart, so
+   * that nothing that shows or stores the subtitle (a route point, the compass) shows an id.
+   */
+  public void moveSubtitleToMarkId()
+  {
+    mMarkId = mSubtitle;
+    mSubtitle = "";
   }
 
   public double getLat()
@@ -380,6 +401,7 @@ public class MapObject implements PlacePageData
     dest.writeString(mWikiArticle);
     dest.writeString(mOsmDescription);
     dest.writeInt(getRoadWarningMarkType().ordinal());
+    dest.writeString(mMarkId);
     // All collections are deserialized AFTER non-collection and primitive type objects,
     // so collections must be always serialized at the end.
     dest.writeStringList(mRawTypes);

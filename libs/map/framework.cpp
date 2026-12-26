@@ -782,7 +782,8 @@ share::Result Framework::GetShareData(place_page::Info const & info) const
     if (name == m_stringsBundle.GetString("core_placepage_unknown_place"))
       name.clear();
     place.m_name = std::move(name);
-    place.m_typeLabel = info.GetSubtitle();
+    if (!info.IsHazard())
+      place.m_typeLabel = info.GetSubtitle();
   }
 
   place.m_address = info.GetAddress();
@@ -960,6 +961,7 @@ void Framework::FillHazardMarkInfo(HazardMark const & hazardMark, place_page::In
     default: break;
     }
   }
+  info.SetIsHazard();
   info.SetCustomNames(platform::GetLocalizedString(title), hazardMark.GetHazardId());
 }
 

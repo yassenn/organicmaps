@@ -12,6 +12,7 @@ import app.organicmaps.sdk.bookmarks.data.MapObject;
 import app.organicmaps.util.UiUtils;
 import app.scarpirates.hazards.CameraCard;
 import app.scarpirates.hazards.HazardType;
+import app.scarpirates.hazards.RadarHere;
 import app.scarpirates.hazards.UserDirection;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 
@@ -66,10 +67,8 @@ final class CameraCardView
   /** Shows the card when [object] is a camera, and takes it away when it is not. */
   void refresh(@NonNull MapObject object)
   {
-    // A favourite, a track or a route point made at a camera stays what it is.
-    final boolean isMark = object.getClass() == MapObject.class && object.getRoutePointInfo() == null;
-    final String id = object.getSubtitle();
-    if (!isMark || !CameraCard.isCameraId(id, object.hasRawTypes()))
+    final String id = object.getMarkId();
+    if (id == null || RadarHere.isMark(id))
     {
       mId = null;
       mRequest++;
@@ -79,8 +78,6 @@ final class CameraCardView
     if (!id.equals(mId))
       UiUtils.hide(mRoot);
     mId = id;
-    // The core's subtitle is the id, which means nothing to the driver.
-    UiUtils.hide(mSubtitle);
     final int request = ++mRequest;
     CameraCard.load(mContext, id, info -> show(request, info));
   }
@@ -178,13 +175,10 @@ final class CameraCardView
   {
     return switch (source)
     {
-      case OSM -> publisher("OpenStreetMap");
-      case DGT -> publisher("DGT");
-      case SCT -> publisher("Servei Català de Trànsit");
       case MADRID -> publisher(mContext.getString(R.string.scar_camera_source_madrid));
-      case LUFOP -> publisher("Lufop.net");
       case DRIVER -> mContext.getString(R.string.scar_camera_source_driver);
       case REPORT -> mContext.getString(R.string.scar_camera_source_report);
+      default -> source.publisher == null ? "" : publisher(source.publisher);
     };
   }
 

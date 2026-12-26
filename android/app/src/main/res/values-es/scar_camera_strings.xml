@@ -20,8 +20,8 @@
     <item>noroeste</item>
   </string-array>
   <string name="scar_camera_answer_none">No has dicho qué lado controla.</string>
-  <string name="scar_camera_answer_ours">Has dicho que controla tu lado.</string>
-  <string name="scar_camera_answer_opposite">Has dicho que controla el otro lado. Sin aviso de voz.</string>
+  <string name="scar_camera_answer_ours">Has dicho que controla tu lado. Te avisa vayas en el sentido que vayas.</string>
+  <string name="scar_camera_answer_opposite">Has dicho que controla el otro lado. Sin aviso de voz, vayas en el sentido que vayas.</string>
   <string name="scar_camera_answer_unsure">Has dicho que no sabes qué lado controla.</string>
   <string name="scar_camera_both_ways">Se controla en los dos sentidos.</string>
   <string name="scar_camera_clear">Borrar respuesta</string>

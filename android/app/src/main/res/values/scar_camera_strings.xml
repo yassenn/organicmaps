@@ -25,8 +25,9 @@
     <item>north-west</item>
   </string-array>
   <string name="scar_camera_answer_none">You haven\'t said which side it checks.</string>
-  <string name="scar_camera_answer_ours">You said it checks your side.</string>
-  <string name="scar_camera_answer_opposite">You said it checks the other side. No voice warning.</string>
+  <!-- An answer has no direction of travel: it counts on every drive past the camera. -->
+  <string name="scar_camera_answer_ours">You said it checks your side. You get a warning whichever way you drive.</string>
+  <string name="scar_camera_answer_opposite">You said it checks the other side. No voice warning, whichever way you drive.</string>
   <string name="scar_camera_answer_unsure">You said you\'re not sure which side it checks.</string>
   <string name="scar_camera_both_ways">It is checked in both directions.</string>
   <string name="scar_camera_clear">Clear answer</string>

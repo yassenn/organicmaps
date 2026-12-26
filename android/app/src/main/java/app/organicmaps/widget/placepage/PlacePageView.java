@@ -579,8 +579,8 @@ public class PlacePageView extends Fragment implements View.OnClickListener, Vie
   /** The card of a radar the driver marked with "Radar here": what it is, and the way to remove it. */
   private void refreshRadarMark()
   {
-    // The core gives a hazard's id as its subtitle. Other cameras have their own card (CameraCardView).
-    final String id = mMapObject.getSubtitle();
+    // Other cameras have their own card (CameraCardView).
+    final String id = mMapObject.getMarkId();
     final boolean isMark = RadarHere.isMark(id);
     final View remove = mFrame.findViewById(R.id.scar_radar_mark_remove);
     UiUtils.showIf(isMark, remove);
@@ -600,7 +600,7 @@ public class PlacePageView extends Fragment implements View.OnClickListener, Vie
                        Toast.LENGTH_SHORT)
             .show();
         // Another place may have been opened meanwhile.
-        if (removed && isAdded() && mMapObject != null && id.equals(mMapObject.getSubtitle()))
+        if (removed && isAdded() && mMapObject != null && id.equals(mMapObject.getMarkId()))
           mPlacePageViewListener.onPlacePageRequestClose();
       });
     });

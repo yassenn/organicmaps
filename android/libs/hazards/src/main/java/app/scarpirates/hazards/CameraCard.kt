@@ -3,6 +3,7 @@ package app.scarpirates.hazards
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import app.organicmaps.sdk.bookmarks.data.MapObject
 import java.util.concurrent.Executors
 
 /**
@@ -11,19 +12,39 @@ import java.util.concurrent.Executors
  * ([HazardDirectionStore]). Everything here reads and writes off the main thread.
  */
 object CameraCard {
-  /** Who published a camera, by the prefix of its id. */
-  enum class Source(internal val prefix: String) {
-    OSM("osm-"),
-    DGT("dgt-"),
-    SCT("sct-"),
+  /**
+   * Who published a camera, by the prefix of its id: the app's packs and feeds, and every source of
+   * the backend's bundles (SOURCES in hazard-service/import_open.py). A camera whose prefix is
+   * missing here has no card, so a new source must be added. [publisher] is a name that needs no
+   * translation; null where the card has a text for it, or nothing to say.
+   */
+  enum class Source(internal val prefix: String, @JvmField val publisher: String? = null) {
+    OSM("osm-", "OpenStreetMap"),
+    DGT("dgt-", "DGT"),
+    SCT("sct-", "Servei Català de Trànsit"),
     MADRID("madrid-"),
-    LUFOP("lufop-"),
+    LUFOP("lufop-", "Lufop.net"),
+    NORWAY("nvdb-", "Statens vegvesen (NVDB)"),
+    NEW_SOUTH_WALES("nsw-", "Transport for NSW"),
+    CANBERRA("act-", "ACT Government"),
+    WASHINGTON("dc-", "District of Columbia"),
+    TORONTO("toronto-", "City of Toronto"),
+    CALGARY("calgary-", "City of Calgary"),
+    QUEBEC("quebec-", "Gouvernement du Québec"),
+    BOTTROP("bottrop-", "Stadt Bottrop"),
+    LISBON("lisbon-", "Câmara Municipal de Lisboa"),
+    TAIWAN("taiwan-", "National Police Agency (Taiwan)"),
+    HONG_KONG("hk-", "Transport Department (Hong Kong)"),
+    FRANCE("fr-", "Ministère de l'Intérieur (France)"),
 
     /** Reported by the driver on this phone. */
     DRIVER(HazardReporter.LOCAL_ID_PREFIX),
 
     /** Reported by drivers, from the backend. */
     REPORT("r-"),
+
+    /** Made-up rows in the pack of debug builds. */
+    TEST("qa-"),
   }
 
   class Info(
@@ -45,16 +66,26 @@ object CameraCard {
   private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "ScarCameraCard") }
   private val mainHandler = Handler(Looper.getMainLooper())
 
-  /** The shape of a hazard's id: a lower-case source, a dash and no blanks. */
-  private val ID = Regex("[a-z]+-\\S+")
-
   /**
    * Whether the subtitle of a place page without map types ([hasTypes]) is the id of a camera, which
    * is how the core hands one over. The driver's own marks have a card of their own.
    */
   @JvmStatic
   fun isCameraId(subtitle: String?, hasTypes: Boolean): Boolean =
-    !hasTypes && subtitle != null && ID.matches(subtitle) && !RadarHere.isMark(subtitle)
+    !hasTypes && subtitle != null && subtitle.none { it.isWhitespace() } && !RadarHere.isMark(subtitle) &&
+      sourceOf(subtitle) != null
+
+  /**
+   * For every place the core opens, before anything is done with it: a camera's or an own mark's id
+   * goes from the subtitle to [MapObject.getMarkId], so the driver never sees it. A favourite, a
+   * track or a route point made at a camera stays what it is.
+   */
+  @JvmStatic
+  fun separateId(place: MapObject) {
+    if (place.javaClass != MapObject::class.java || place.routePointInfo != null) return
+    val subtitle = place.subtitle
+    if (RadarHere.isMark(subtitle) || isCameraId(subtitle, place.hasRawTypes())) place.moveSubtitleToMarkId()
+  }
 
   @JvmStatic
   fun load(context: Context, id: String, done: Done) = run(context, id, done) {}

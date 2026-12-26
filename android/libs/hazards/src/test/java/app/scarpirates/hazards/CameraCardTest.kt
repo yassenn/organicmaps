@@ -2,6 +2,11 @@ package app.scarpirates.hazards
 
 import android.content.Context
 import android.os.Looper
+import android.os.Parcel
+import app.organicmaps.sdk.bookmarks.data.MapObject
+import app.organicmaps.sdk.routing.RoutePointInfo
+import java.io.File
+import java.util.zip.GZIPInputStream
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -269,12 +274,80 @@ class CameraCardTest {
 
   @Test
   fun onlyAHazardIdIsTakenForACamera() {
-    for (id in listOf("osm-n123", "dgt-0a1b-mid", "sct-AP-7@343.000", "madrid-1", "lufop-9", "r-55", "local-0c")) {
+    for (id in listOf("osm-n123", "dgt-0a1b-mid", "sct-AP-7@343.000", "madrid-1", "lufop-9", "r-55", "local-0c",
+      "madrid-redlight-3", "nvdb-section-1", "nsw-redlight-a", "act-1", "dc-1", "toronto-1", "calgary-1", "quebec-1",
+      "bottrop-1", "lisbon-1", "taiwan-1", "hk-redlight-1", "fr-1", "qa-1")) {
       assertTrue(id, CameraCard.isCameraId(id, false))
       assertFalse("a place on the map: $id", CameraCard.isCameraId(id, true))
     }
-    for (text in listOf(null, "", "Restaurant", "Café · Wi-Fi", "Drive-through", "speed camera", RadarHere.MARK_PREFIX + "1")) {
+    for (text in listOf(null, "", "Restaurant", "Café · Wi-Fi", "Drive-through", "speed camera", "drive-through", "wi-fi",
+      "40.41, -3.70", "osm- place", RadarHere.MARK_PREFIX + "1")) {
       assertFalse("$text", CameraCard.isCameraId(text, false))
+    }
+  }
+
+  @Test
+  fun everyCameraOfThePacksHasAKnownSource() {
+    val packs = listOf("main/assets/hazards/trip-es-ma", "main/assets/hazards/spain", "debug/assets/hazards/spain")
+    for (pack in packs) {
+      val lines = GZIPInputStream(File("../../app/src/$pack.hazards").inputStream()).bufferedReader().readLines()
+      val ids = lines.drop(1).filter { it.startsWith("{") }.map(::JSONObject)
+        .filter { it.optString("type").endsWith("_camera") }.map { it.getString("id") }
+      assertTrue("$pack: ${ids.size}", ids.size > 2_000)
+      assertEquals(pack, emptyList<String>(), ids.filterNot { CameraCard.isCameraId(it, false) })
+    }
+  }
+
+  private fun place(subtitle: String, types: Array<String>? = null, route: RoutePointInfo? = null) =
+    MapObject(MapObject.POI, "Camera", "", subtitle, "", 34.0, -5.0, "", route, MapObject.OPENING_MODE_PREVIEW, "", "", 0, types)
+
+  @Test
+  fun anIdIsNeverLeftWhereTheDriverReadsIt() {
+    for (id in listOf("osm-test-1", "nsw-redlight-test", RadarHere.MARK_PREFIX + "test")) {
+      val opened = place(id)
+      CameraCard.separateId(opened)
+      assertEquals(id, opened.markId)
+      assertEquals("", opened.subtitle)
+      assertEquals("Camera", opened.title)
+      CameraCard.separateId(opened)
+      assertEquals("a second look keeps it", id, opened.markId)
+      val parcel = Parcel.obtain()
+      opened.writeToParcel(parcel, 0)
+      parcel.setDataPosition(0)
+      assertEquals(id, MapObject.CREATOR.createFromParcel(parcel).markId)
+      parcel.recycle()
+    }
+  }
+
+  @Test
+  fun aPlaceKeepsItsSubtitle() {
+    for (o in listOf(place("Drive-through"), place("wi-fi"), place(""), place("osm-test", arrayOf("shop")))) {
+      val before = o.subtitle
+      CameraCard.separateId(o)
+      assertEquals(before, o.subtitle)
+      assertNull(o.markId)
+    }
+  }
+
+  /** What the card says about both answers: they hold on every drive past the camera. */
+  @Test
+  fun anAnswerCountsWhicheverWayHeDrives() {
+    val southRoute = at(10.0).toDoubleArray() + at(0.0).toDoubleArray()
+    for (heading in listOf(null, 0, 180)) {
+      val h = camera("osm-test-way-$heading", heading = heading)
+      store { it.applyRegionBundle("test", listOf(h)) }
+      answer(h.id, UserDirection.OURS)
+      for (south in listOf(false, true)) for (route in listOf(null, if (south) southRoute else northRoute)) {
+        val alert = drive(south, route)
+        assertEquals("heading $heading south $south", h.id, alert?.hazard?.id)
+        assertFalse(HazardRouteFilter.isOtherSide(alert!!.hazard, directions.all()))
+      }
+      answer(h.id, UserDirection.OPPOSITE)
+      for (south in listOf(false, true)) for (route in listOf(null, if (south) southRoute else northRoute)) {
+        // An alert on the screen at most; HazardAlertService speaks none that is on the other side.
+        drive(south, route)?.let { assertTrue(HazardRouteFilter.isOtherSide(it.hazard, directions.all())) }
+      }
+      store { it.removeRegionBundle("test") }
     }
   }
 

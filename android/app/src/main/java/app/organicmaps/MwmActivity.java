@@ -86,6 +86,7 @@ import app.scarpirates.drive.DriveStyle;
 import app.scarpirates.drive.LatLon;
 import app.scarpirates.drive.RandomDrive;
 import app.scarpirates.drive.RoundTripPlan;
+import app.scarpirates.hazards.CameraCard;
 import app.scarpirates.hazards.HazardMapLayer;
 import app.scarpirates.hazards.HazardReporter;
 import app.scarpirates.hazards.HazardSettings;
@@ -1250,6 +1251,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     // This will open the place page
     final MapObject mapObject = (MapObject) data;
+    CameraCard.separateId(mapObject);
     // A pending "Search an address" / "Pick on map" for Home, Work or Favourite takes this place.
     maybeSavePickedPlace(mapObject);
     mPlacePageViewModel.setMapObject(mapObject);
