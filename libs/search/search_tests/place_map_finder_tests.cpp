@@ -5,6 +5,7 @@
 #include "search/place_map_finder.hpp"
 #include "search/result.hpp"
 
+#include "indexer/classificator.hpp"
 #include "indexer/feature_impl.hpp"
 
 #include "coding/string_utf8_multilang.hpp"
@@ -88,24 +89,41 @@ UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_FullResult)
   TEST_EQUAL(GetNames("puerto de Algeciras", "es", MakeResults({"Calle de Algeciras"})), algeciras, ());
   TEST_EQUAL(GetNames("puerto de Algeciras", "es", MakeResults({"Puerto de Algeciras"})), Names(), ());
 
-  // Neither is a street a hotel.
-  TEST_EQUAL(GetNames("hotel en Algeciras", "es", MakeResults({"Calle de Algeciras"})), algeciras, ());
-  TEST_EQUAL(GetNames("restaurante en Tarifa", "es", MakeResults({"Calle Tarifa"})), Names({"tarifa "}), ());
+  // Words of categories are not checked: it's better to miss the offer than to make a false one.
+  TEST_EQUAL(GetNames("hotel en Algeciras", "es", MakeResults({"Calle de Algeciras"})), Names(), ());
 
   // The last word may be unfinished: "Hotel Victoria".
   auto const victoria = MakeResults({"Hotel Victoria"});
   TEST_EQUAL(GetNames("hotel Vic", "es", victoria), Names(), ());
   TEST_EQUAL(GetNames("hotel Vic ", "es", victoria), Names({"vic "}), ());
 
-  // Suggests and addresses don't count.
+  // The address counts, suggests don't.
   Results results;
   results.AddResultNoChecks(Result("San Roque", "san roque "));
+  TEST(!GetNames("hotel San Roque", "es", results).empty(), ());
   Result withAddress(m2::PointD(0, 0), "Hotel");
   withAddress.SetType(Result::Type::LatLon);
-  withAddress.SetAddress("Calle San Roque, Madrid");
+  withAddress.SetAddress("San Roque, Cádiz");
   results.AddResultNoChecks(std::move(withAddress));
-  TEST(!GetNames("hotel San Roque", "es", results).empty(), ());
-  TEST_EQUAL(GetNames("hotel San Roque", "es", MakeResults({"Hotel San Roque"})), Names(), ());
+  TEST_EQUAL(GetNames("hotel San Roque", "es", results), Names(), ());
+}
+
+UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_FullResultWithAddress)
+{
+  auto const getNames = [](std::string_view query, std::string const & name, std::string address)
+  {
+    Result result(m2::PointD(0, 0), name);
+    result.FromFeature({}, classif().GetTypeByPath({"amenity", "restaurant"}), 0 /* matchedType */, {});
+    result.SetAddress(std::move(address));
+    Results results;
+    results.AddResultNoChecks(std::move(result));
+    return GetNames(query, "es", results);
+  };
+  // The town is only in the address.
+  TEST_EQUAL(getNames("calle de Londres Madrid", "Calle de Londres", "Madrid"), Names(), ());
+  TEST_EQUAL(getNames("restaurante en San Fernando", "Casa Pepe", "Calle Real, San Fernando"), Names(), ());
+  // The type of the result is named in another way than in the query.
+  TEST_EQUAL(getNames("pizzeria Roma", "Roma", ""), Names(), ());
 }
 
 UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_SmallGuess)
