@@ -1366,6 +1366,25 @@ bool RoutingManager::ReverseRoutePoints()
   return true;
 }
 
+bool RoutingManager::SwapStartAndFinish()
+{
+  ASSERT(m_bmManager != nullptr, ());
+  RoutePointsLayout routePoints(*m_bmManager);
+  auto * start = routePoints.GetRoutePointForEdit(RouteMarkType::Start);
+  auto * finish = routePoints.GetRoutePointForEdit(RouteMarkType::Finish);
+  if (start == nullptr || finish == nullptr)
+    return false;
+
+  start->SetRoutePointFullType(RouteMarkType::Finish, 0);
+  finish->SetRoutePointFullType(RouteMarkType::Start, 0);
+  for (auto * point : {start, finish})
+  {
+    point->SetPassed(false);
+    point->SetIsVisible(!point->IsMyPosition());
+  }
+  return true;
+}
+
 void RoutingManager::SetPointsFollowingMode(bool enabled)
 {
   ASSERT(m_bmManager != nullptr, ());

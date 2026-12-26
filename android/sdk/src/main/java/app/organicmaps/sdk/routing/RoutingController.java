@@ -1172,13 +1172,12 @@ public class RoutingController
   {
     Logger.d(TAG, "swapPoints");
 
-    MapObject startPoint = getStartPoint();
-    MapObject endPoint = getEndPoint();
-    MapObject point = startPoint;
-    startPoint = endPoint;
-    endPoint = point;
+    applyRemovingIntermediatePointsTransaction();
+    // Setting the ends one after another would lose a stop when the destination is the current position: the core keeps
+    // one such point, so moving it to the start turns the last stop into a destination, which is then replaced.
+    if (!Framework.nativeSwapStartAndFinish())
+      return;
 
-    setPointsInternal(startPoint, endPoint);
     checkAndBuildRoute();
     if (mContainer != null)
       mContainer.updateMenu();

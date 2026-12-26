@@ -1739,6 +1739,11 @@ JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeReverseRoutePoints(J
   return frm()->GetRoutingManager().ReverseRoutePoints();
 }
 
+JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeSwapStartAndFinish(JNIEnv * env, jclass)
+{
+  return frm()->GetRoutingManager().SwapStartAndFinish();
+}
+
 JNIEXPORT jobject Java_app_organicmaps_sdk_Framework_nativeGetTransitRouteInfo(JNIEnv * env, jclass)
 {
   return routing_jni::CreateTransitRouteInfo(env, frm()->GetRoutingManager().GetTransitRouteInfo());

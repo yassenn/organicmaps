@@ -395,6 +395,13 @@ public class Framework
    */
   public static native boolean nativeReverseRoutePoints();
 
+  /**
+   * Exchanges the start and the finish and keeps the intermediate points in their order.
+   *
+   * @return {@code false} without changing points if either endpoint is missing.
+   */
+  public static native boolean nativeSwapStartAndFinish();
+
   @NonNull
   public static native TransitRouteInfo nativeGetTransitRouteInfo();
   /**

@@ -391,18 +391,6 @@ UNIT_TEST(RoutingManager_ReverseRoutePointsWithNoStops)
   TEST_EQUAL(points[1].m_position, m2::PointD(1.0, 1.0), ());
 }
 
-// The calls that RoutingController.swapPoints() makes on Android.
-void SwapStartAndFinish(RoutingManager & manager)
-{
-  auto const points = manager.GetRoutePoints();
-  auto start = points.back();
-  start.m_pointType = RouteMarkType::Start;
-  auto finish = points.front();
-  finish.m_pointType = RouteMarkType::Finish;
-  manager.AddRoutePoint(std::move(start), true /* optimize */);
-  manager.AddRoutePoint(std::move(finish), true /* optimize */);
-}
-
 UNIT_TEST(RoutingManager_SwapStartAndFinishKeepsStops)
 {
   double constexpr kStart = 1.0;
@@ -431,7 +419,7 @@ UNIT_TEST(RoutingManager_SwapStartAndFinishKeepsStops)
       manager.AddRoutePoint(std::move(finish), false /* optimize */);
       expected.push_back(kStart);
 
-      SwapStartAndFinish(manager);
+      TEST(manager.SwapStartAndFinish(), ());
 
       auto const points = manager.GetRoutePoints();
       std::vector<double> actual;
@@ -442,12 +430,35 @@ UNIT_TEST(RoutingManager_SwapStartAndFinishKeepsStops)
       TEST(points.back().m_pointType == RouteMarkType::Finish, ());
       TEST_EQUAL(points.front().m_isMyPosition, myPosition == MyPosition::Finish, ());
       TEST_EQUAL(points.back().m_isMyPosition, myPosition == MyPosition::Start, ());
+      for (auto const & point : points)
+        TEST_EQUAL(point.m_isVisible, !point.m_isMyPosition, ());
       for (size_t i = 0; i < stopsCount; ++i)
       {
         TEST(points[i + 1].m_pointType == RouteMarkType::Intermediate, (i));
         TEST_EQUAL(points[i + 1].m_intermediateIndex, i, ());
       }
     }
+  }
+}
+
+UNIT_TEST(RoutingManager_SwapStartAndFinishRequiresBothEndpoints)
+{
+  Framework framework(FrameworkParams(false /* m_enableDiffs */));
+  auto & manager = framework.GetRoutingManager();
+  TEST(!manager.SwapStartAndFinish(), ());
+
+  for (auto const type : {RouteMarkType::Start, RouteMarkType::Finish})
+  {
+    manager.RemoveRoutePoints();
+    manager.AddRoutePoint(MakeRoutePoint(type, 0, 1.0), false /* optimize */);
+    manager.AddRoutePoint(MakeRoutePoint(RouteMarkType::Intermediate, 0, 2.0), false /* optimize */);
+    TEST(!manager.SwapStartAndFinish(), ());
+
+    auto const points = manager.GetRoutePoints();
+    TEST_EQUAL(points.size(), 2, ());
+    auto const & end = type == RouteMarkType::Start ? points.front() : points.back();
+    TEST(end.m_pointType == type, ());
+    TEST_EQUAL(end.m_position.x, 1.0, ());
   }
 }
 
