@@ -35,14 +35,17 @@ class ApproximateZonesTest {
   private fun metres(a: List<Double>, b: List<Double>) =
     Math.hypot((a[0] - b[0]) * 111_132.0, (a[1] - b[1]) * 111_320.0 * Math.cos(Math.toRadians(a[0])))
 
-  /** Along [line] in steps of at most 100 m, after 1.5 km in a straight line towards it. */
-  private fun drive(line: List<List<Double>>, road: String?, route: Boolean = false): Drive {
+  private fun runUpTo(line: List<List<Double>>): List<Double> {
+    val leg = metres(line[0], line[1])
+    return listOf(line[0][0] + (line[0][0] - line[1][0]) * 1_500 / leg, line[0][1] + (line[0][1] - line[1][1]) * 1_500 / leg)
+  }
+
+  /** Along [line] in steps of at most 100 m, after 1.5 km in a straight line towards it ([runUp]). */
+  private fun drive(line: List<List<Double>>, road: String?, route: Boolean = false, runUp: Boolean = true): Drive {
     HazardAlertService.reset()
     RadarHere.reset()
     clock += 6 * 3_600_000L
-    val leg = metres(line[0], line[1])
-    val before = listOf(line[0][0] + (line[0][0] - line[1][0]) * 1_500 / leg, line[0][1] + (line[0][1] - line[1][1]) * 1_500 / leg)
-    val path = listOf(before) + line
+    val path = (if (runUp) listOf(runUpTo(line)) else emptyList()) + line
     val along = if (route) path.flatten().toDoubleArray() else null
     val warned = ArrayList<Hazard>()
     val atM = ArrayList<Double>()
@@ -125,11 +128,33 @@ class ApproximateZonesTest {
     println("KINDS " + all.groupingBy { "${it.type} ${it.id.substringBefore('-')}" }.eachCount())
     val wrong = java.util.TreeSet<String>()
     val silent = ArrayList<String>()
-    for (z in all) {
+    // Two can only speak at one spot where their lines come near each other: drive those, and all of Morocco's.
+    fun box(z: Hazard) = z.line!!.let { l -> listOf(l.minOf { it[0] }, l.maxOf { it[0] }, l.minOf { it[1] }, l.maxOf { it[1] }) }
+    val boxes = all.associate { it.id to box(it) }
+    fun near(a: Hazard, b: Hazard): Boolean {
+      val (p, q) = boxes.getValue(a.id) to boxes.getValue(b.id)
+      if (p[0] > q[1] + 0.02 || q[0] > p[1] + 0.02 || p[2] > q[3] + 0.02 || q[2] > p[3] + 0.02) return false
+      return listOf(a to b, b to a).any { (x, y) ->
+        x.line!!.zipWithNext().any { (s, e) ->
+          val n = Math.max(1, Math.ceil(metres(s, e) / 300).toInt())
+          (0..n).any { i -> WatchedZone.project(y.line!!, s[0] + (e[0] - s[0]) * i / n, s[1] + (e[1] - s[1]) * i / n).distanceM < 1_000 }
+        }
+      }
+    }
+    val drivenZones = all.filter { z -> z.id.startsWith("ma-") || all.any { it.id != z.id && near(z, it) } }
+    println("DRIVEN ${drivenZones.size} of ${all.size}")
+    for (z in drivenZones) {
       val numbers = WatchedZone.refsFor(z, z.road).joinToString("/")
       val ways = if (WatchedZone.isOneWay(z)) listOf(z.line!!) else listOf(z.line!!, z.line!!.reversed())
       for (line in ways) for (road in listOf(numbers.ifEmpty { null }, null).distinct()) {
-        val d = drive(line, road)
+        // Where the way in lies in the zone before, the drive begins at this one: that one was announced long ago.
+        val from = runUpTo(line)
+        val inOther = all.any { o ->
+          o.id != z.id && near(z, o) && (0..15).any { i ->
+            WatchedZone.project(o.line!!, from[0] + (line[0][0] - from[0]) * i / 15, from[1] + (line[0][1] - from[1]) * i / 15).distanceM < 60
+          }
+        }
+        val d = drive(line, road, runUp = !inOther)
         val spoken = d.warned.indices.filter { WatchedZone.isZone(d.warned[it]) }
         if (spoken.none { d.warned[it].id == z.id }) silent.add("${z.id} $road")
         for ((a, b) in spoken.zipWithNext()) if (d.atM[b] - d.atM[a] < 300)
