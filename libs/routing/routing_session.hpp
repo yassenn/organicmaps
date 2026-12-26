@@ -50,7 +50,10 @@ public:
 
   /// @param[in] checkpoints in mercator
   /// @param[in] timeoutSec timeout in seconds, if zero then there is no timeout
-  void BuildRoute(Checkpoints const & checkpoints, uint32_t timeoutSec);
+  /// @param[in] style style of the main route. The rebuilds keep it until another variant is picked
+  void BuildRoute(Checkpoints const & checkpoints, uint32_t timeoutSec, RouteStyle style = RouteStyle::Main);
+  /// \returns the style of the current route if it leads to |finish| and the default one otherwise.
+  RouteStyle GetStyleFor(m2::PointD const & finish) const;
   void RebuildRoute(m2::PointD const & startPoint, ReadyCallback const & readyCallback,
                     NeedMoreMapsCallback const & needMoreMapsCallback, RemoveRouteCallback const & removeRouteCallback,
                     uint32_t timeoutSec, SessionState routeRebuildingState, bool adjustToPrevRoute);
@@ -191,6 +194,8 @@ private:
   /// RemoveRoute() removes m_route and resets route attributes (m_lastDistance, m_moveAwayCounter).
   void RemoveRoute();
   void RebuildRouteOnTrafficUpdate();
+  /// Goes back to the former route if there is one.
+  void OnBuildingFailed();
 
   void PassCheckpoints();
 
@@ -202,6 +207,8 @@ private:
   std::shared_ptr<RoutesResult> m_lastResult;
   SessionState m_state;
   bool m_isFollowing;
+  // Style of the route the user has picked or, while a route is being built, of the requested one.
+  RouteStyle m_routeStyle = RouteStyle::Main;
   Checkpoints m_checkpoints;
 
   EdgeProj m_proj;

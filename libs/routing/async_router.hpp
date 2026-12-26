@@ -3,6 +3,7 @@
 #include "routing/absent_regions_finder.hpp"
 #include "routing/checkpoints.hpp"
 #include "routing/route.hpp"
+#include "routing/route_style.hpp"
 #include "routing/router.hpp"
 #include "routing/router_delegate.hpp"
 #include "routing/routing_callbacks.hpp"
@@ -40,6 +41,7 @@ public:
   /// @param direction start direction for routers with high cost of the turnarounds
   /// @param adjustToPrevRoute adjust route to the previous one if possible
   /// @param needAlternatives compute alternative routes; false while navigating, they aren't drawn
+  /// @param style style of the main route
   /// @param readyCallback function to return routing result
   /// @param progressCallback function to update the router progress
   /// @param extraRouteCallback function to return route variants found after the main route was returned
@@ -47,7 +49,7 @@ public:
   // @TODO(bykoianko) Gather |readyCallback|, |needMoreMapsCallback| and |removeRouteCallback|
   // to one delegate. No need to add |progressCallback| to the delegate.
   void CalculateRoute(Checkpoints const & checkpoints, m2::PointD const & direction, bool adjustToPrevRoute,
-                      bool needAlternatives, ReadyCallbackOwnership const & readyCallback,
+                      bool needAlternatives, RouteStyle style, ReadyCallbackOwnership const & readyCallback,
                       NeedMoreMapsCallback const & needMoreMapsCallback,
                       RemoveRouteCallback const & removeRouteCallback, ProgressCallback const & progressCallback,
                       ExtraRouteCallback const & extraRouteCallback, uint32_t timeoutSec = RouterDelegate::kNoTimeout);
@@ -60,8 +62,6 @@ public:
   void SetGuidesTracks(GuidesTracks && guides);
   /// Interrupt routing and clear buffers
   void ClearState();
-  /// Forward to the underlying IRouter. See IRouter::SwapAltRouteToActive.
-  void SwapAltRouteToActive();
 
   bool FindClosestProjectionToRoad(m2::PointD const & point, m2::PointD const & direction, double radius,
                                    EdgeProj & proj);
@@ -72,8 +72,6 @@ private:
 
   /// This function is called in worker thread
   void CalculateRoute();
-  /// Forwards |count| calls to |m_router|. |m_guard| must be locked and the router must not be calculating.
-  void SwapRouterRoutes(size_t count);
   void ResetDelegate();
   static void LogCode(RouterResultCode code, double const elapsedSec);
 
@@ -143,6 +141,7 @@ private:
   m2::PointD m_startDirection = m2::PointD::Zero();
   bool m_adjustToPrevRoute = false;
   bool m_needAlternatives = true;
+  RouteStyle m_style = RouteStyle::Main;
   std::shared_ptr<RouterDelegateProxy> m_delegateProxy;
   std::shared_ptr<AbsentRegionsFinder> m_absentRegionsFinder;
   std::shared_ptr<IRouter> m_router;
@@ -151,14 +150,6 @@ private:
   bool m_isCalculating = false;
   // The last started calculation returns other variants after the main route.
   bool m_hasExtraRoutes = false;
-  // The last finished calculation has found a route.
-  bool m_isRouteFound = false;
-  // SwapAltRouteToActive() calls to forward when the running calculation ends.
-  size_t m_pendingSwaps = 0;
-  // The same, but made for the result which the next finished calculation replaces if it finds a route.
-  size_t m_replacedResultSwaps = 0;
-  // The router has got an odd number of SwapAltRouteToActive() calls since its last ClearState().
-  bool m_isRouterSwapped = false;
 
   PointCheckCallback const m_pointCheckCallback;
   uint64_t m_routeCounter = 0;

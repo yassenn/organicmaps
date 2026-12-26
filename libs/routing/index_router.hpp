@@ -26,6 +26,9 @@
 #include "geometry/point2d.hpp"
 #include "geometry/tree4d.hpp"
 
+#include "base/stl_helpers.hpp"
+
+#include <array>
 #include <memory>
 #include <optional>
 #include <set>
@@ -89,7 +92,7 @@ public:
   bool FindClosestProjectionToRoad(m2::PointD const & point, m2::PointD const & direction, double radius,
                                    EdgeProj & proj) override;
 
-  void SwapAltRouteToActive() override;
+  void SetRouteStyle(RouteStyle style) override { m_style = style; }
 
   bool GetBestOutgoingEdges(m2::PointD const & checkpoint, WorldGraph & graph, std::vector<Edge> & edges);
 
@@ -102,11 +105,23 @@ public:
     m_currentTimeGetter = std::forward<T>(getter);
   }
 
+protected:
+  /// One full search of a route of GetSearchStyle(). Virtual for tests.
+  virtual RouterResultCode DoCalculateRoute(Checkpoints const & checkpoints, m2::PointD const & startDirection,
+                                            RouterDelegate const & delegate, Route & route);
+  RouteStyle GetSearchStyle() const { return m_searchStyle; }
+
 private:
   // Lightweight cleanup run at the end of every CalculateRoute invocation. Frees the road-graph,
-  // directions engine and data-source handles; does NOT touch m_lastRoute/m_lastAltRoute so the
+  // directions engine and data-source handles; does NOT touch m_lastRoutes so the
   // adjust-cache survives between a successful build and a later off-route rebuild.
   void ClearRouteCalculationState();
+
+  /// Makes the following searches look for a route of |style| and keep it in the according |m_lastRoutes| item.
+  void SetSearchStyle(RouteStyle style);
+  /// Sets the edge weights only.
+  void SetSearchWeights(RouteStyle style);
+  void ClearLastRoutesExcept(RouteStyle style);
 
   RouterResultCode CalculateSubrouteJointsMode(IndexGraphStarter & starter, RouterDelegate const & delegate,
                                                std::shared_ptr<AStarProgress> const & progress,
@@ -119,12 +134,11 @@ private:
                                                   std::shared_ptr<AStarProgress> const & progress,
                                                   std::vector<Segment> & subroute);
 
-  /// Adds the alternative and, for cars, the display-only variants to |result|, which holds the main route.
+  /// Adds the routes of the other styles to |result|, which holds the main route.
   /// Every one is reported to |delegate| as soon as it is found.
+  /// |requestedStyle| is not looked for again, even if the main route has replaced it.
   void CalculateExtraRoutes(Checkpoints const & checkpoints, m2::PointD const & startDirection,
-                            RouterDelegate const & delegate, RoutesResult & result);
-  RouterResultCode DoCalculateRoute(Checkpoints const & checkpoints, m2::PointD const & startDirection,
-                                    RouterDelegate const & delegate, Route & route);
+                            RouteStyle requestedStyle, RouterDelegate const & delegate, RoutesResult & result);
   RouterResultCode CalculateSubroute(Checkpoints const & checkpoints, size_t subrouteIdx,
                                      RouterDelegate const & delegate, std::shared_ptr<AStarProgress> const & progress,
                                      IndexGraphStarter & graph, std::vector<Segment> & subroute,
@@ -296,15 +310,15 @@ private:
 
   std::shared_ptr<EdgeEstimator> m_estimator;
   std::unique_ptr<DirectionsEngine> m_directionsEngine;
-  std::unique_ptr<SegmentedRoute> m_lastRoute;
-  std::unique_ptr<FakeEdgesContainer> m_lastFakeEdges;
-  // Mirror of the active slots for the alternative route computed in CalculateRoute. Swapped
-  // into the active slots by SwapAltRouteToActive when the user selects the alternative, so
-  // AdjustRoute on a subsequent off-route rebuild adjusts to the route the user is following.
-  /// @todo Make a vector of alts here or in RoutesResult (preferred).
-  /// A major refactoring is needed, but IndexRouer becomes stateless (is a plus).
-  std::unique_ptr<SegmentedRoute> m_lastAltRoute;
-  std::unique_ptr<FakeEdgesContainer> m_lastAltFakeEdges;
+  // The last found route of every style, so AdjustRoute on an off-route rebuild adjusts to the route the user is
+  // following, whichever variant it is.
+  struct LastRoute
+  {
+    std::unique_ptr<SegmentedRoute> m_route;
+    std::unique_ptr<FakeEdgesContainer> m_fakeEdges;
+  };
+  LastRoute & GetLastRoute() { return m_lastRoutes[base::Underlying(m_searchStyle)]; }
+  std::array<LastRoute, base::Underlying(RouteStyle::Count)> m_lastRoutes;
 
   // One CalculateRoute() runs several full searches over the same roads (the active route, its
   // alternative, the display-only extras). The world graph and the checkpoint snapping depend on
@@ -320,9 +334,10 @@ private:
     bool m_startIsCodirectional = false;
   };
   std::optional<RequestCache> m_requestCache;
-  // Strategy of the route variant the user follows, flipped by SwapAltRouteToActive and reset by
-  // ClearState. Adjustments and full rebuilds use it, see issue #13205.
-  EdgeEstimator::Strategy m_activeStrategy = EdgeEstimator::Strategy::Normal;
+  // Style of the main route: the one the user follows. Adjustments and full rebuilds use it, see issue #13205.
+  RouteStyle m_style = RouteStyle::Main;
+  // Style of the search which is running now.
+  RouteStyle m_searchStyle = RouteStyle::Main;
 
   // If a ckeckpoint is near to the guide track we need to build route through this track.
   GuidesConnections m_guides;

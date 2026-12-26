@@ -1565,6 +1565,9 @@ void RoutingManager::BuildRoute(uint32_t timeoutSec)
     }
   }
 
+  // The way to the same destination, e.g. with one more stop, keeps the picked style. CloseRouting() forgets it.
+  auto const style = m_routingSession.GetStyleFor(routePoints.back().m_position);
+
   if (IsRoutingActive())
     CloseRouting(false /* remove route points */);
 
@@ -1587,7 +1590,7 @@ void RoutingManager::BuildRoute(uint32_t timeoutSec)
   for (auto const & point : routePoints)
     points.push_back(point.m_position);
 
-  m_routingSession.BuildRoute(Checkpoints(std::move(points)), timeoutSec);
+  m_routingSession.BuildRoute(Checkpoints(std::move(points)), timeoutSec, style);
 }
 
 void RoutingManager::SetUserCurrentPosition(m2::PointD const & position)
