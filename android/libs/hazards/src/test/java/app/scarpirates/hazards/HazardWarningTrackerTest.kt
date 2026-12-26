@@ -3,6 +3,7 @@ package app.scarpirates.hazards
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HazardWarningTrackerTest {
@@ -271,8 +272,38 @@ class HazardWarningTrackerTest {
       val places = road.map { (it.first - 40.0) * 111_132.0 to (it.second + 3.0) * metresEast }.toTypedArray()
       fix(at(places[0].first, places[0].second, null), HazardAlert(zone, 10.0, zoneLengthM = WatchedZone.lengthM(zone)))
       val shown = driveThrough(*places)
-      assertEquals("$road", share, shown.count { it } / shown.size.toDouble(), 1 - share)
+      val actual = shown.count { it } / shown.size.toDouble()
+      assertTrue("$road: $actual", actual >= share)
     }
+  }
+
+  @Test
+  fun hairpinsBeforeACameraKeepItsWarning() {
+    for (leg in listOf(150.0, 200.0, 300.0, 400.0)) {
+      tracker.clear()
+      // Legs 50 m apart going up to the camera at the end of the last one.
+      val road = ArrayList<Pair<Double, Double>>()
+      for (k in 0..6) {
+        val there = k * 50.0 to 0.0
+        val back = k * 50.0 to leg
+        road += if (k % 2 == 0) listOf(there, back) else listOf(back, there)
+      }
+      val end = road.last()
+      val camera = camera("a", 0.0).copy(lat = lat(end.first), lon = lon(end.second))
+      fix(at(0.0, 0.0, 90.0), HazardAlert(camera, Math.hypot(end.first, end.second)))
+      val shown = driveThrough(*road.toTypedArray())
+      assertTrue("$leg: on the last leg", shown.takeLast(3).all { it })
+      driveThrough(end, end.first to end.second + 100.0)
+      assertNull(tracker.current)
+    }
+  }
+
+  @Test
+  fun aJumpOfOnePositionDoesNotHideATwoPointZone() {
+    fix(at(-500.0), HazardAlert(zone(0.0 to 0.0, 10_000.0 to 0.0), 500.0, zoneLengthM = 10_000.0))
+    driveThrough(-500.0 to 0.0, 5_000.0 to 0.0)
+    fix(at(5_000.0, 700.0))
+    assertTrue(driveThrough(5_025.0 to 0.0, 7_000.0 to 0.0).all { it })
   }
 
   @Test
@@ -304,6 +335,12 @@ class HazardWarningTrackerTest {
     val near = alert.copy(distanceM = 470.0)
     assertEquals(500, HazardWarning.of(near, 25.0, shown).distanceM)
     assertEquals(450, HazardWarning.of(near.copy(distanceM = 460.0), 25.0, shown).distanceM)
+
+    // The same at half a kilometre of a zone.
+    val sevenKm = HazardWarning.of(alert.copy(zoneLengthM = 6_510.0), null)
+    assertEquals(7, sevenKm.zoneKm)
+    assertEquals(sevenKm, HazardWarning.of(alert.copy(zoneLengthM = 6_490.0), null, sevenKm))
+    assertEquals(6, HazardWarning.of(alert.copy(zoneLengthM = 6_390.0), null, sevenKm).zoneKm)
 
     val zone = HazardWarning.of(alert.copy(distanceM = 300.0, zoneLengthM = 6_900.0), null)
     assertNotNull(zone.zoneKm)

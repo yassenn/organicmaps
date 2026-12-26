@@ -15,8 +15,9 @@ internal class HazardWarningTracker {
     var entered = false
     var fixesOffZone = 0
     var isAstray = false
-    /** A zone the driver seems to have left, for now. */
+    /** The driver seems to have left it, but the engine will not warn again if they come back. */
     var isHidden = false
+    var farthestHiddenM = 0.0
     /** Metres driven since the alert, and how they went along the line of a zone. */
     var drivenM = 0.0
     val way = ArrayList<Along>()
@@ -29,6 +30,8 @@ internal class HazardWarningTracker {
   private var bearingFrom: HazardFix? = null
   private var lastFix: HazardFix? = null
   private var lastFixAtMs = 0L
+  private var countedFix: HazardFix? = null
+  private var countedAtMs = 0L
 
   /** The warning to show, with its distance at the last fix: the nearest exact place, else the nearest zone. */
   @get:Synchronized
@@ -53,11 +56,7 @@ internal class HazardWarningTracker {
       lastFixAtMs = atMillis
       if (tracked.isEmpty()) forgetWay() // fixes are not fed while there is nothing to follow
       updateBearing(fix)
-      val from = lastFix
-      if (from != null && !isStanding(fix)) {
-        val driven = WatchedZone.meters(from.lat, from.lon, fix.lat, fix.lon)
-        tracked.values.forEach { it.drivenM += driven }
-      }
+      addDriven(fix, atMillis)
       gone.forEach { tracked.remove(it.id) }
       if (raised != null) tracked[raised.hazard.id] = Tracked(raised)
       tracked.values.removeAll { isOver(it, fix) }
@@ -72,6 +71,7 @@ internal class HazardWarningTracker {
     bearing = null
     bearingFrom = null
     lastFix = null
+    countedFix = null
   }
 
   @Synchronized
@@ -100,6 +100,20 @@ internal class HazardWarningTracker {
     bearingFrom = fix
   }
 
+  /** Adds the way since the last counted place, without the jitter of positions and the jumps of bad ones. */
+  private fun addDriven(fix: HazardFix, atMillis: Long) {
+    val from = countedFix
+    if (from != null) {
+      if (isStanding(fix)) return
+      var driven = WatchedZone.meters(from.lat, from.lon, fix.lat, fix.lon)
+      if (driven < COUNTED_STEP_M) return
+      if (fix.speedMps != null) driven = minOf(driven, fix.speedMps * (atMillis - countedAtMs) / 1000 * 1.5 + COUNTED_STEP_M)
+      tracked.values.forEach { it.drivenM += driven }
+    }
+    countedFix = fix
+    countedAtMs = atMillis
+  }
+
   /** Standing still, the position drifts: that is not a way driven. */
   private fun isStanding(fix: HazardFix) = fix.speedMps != null && fix.speedMps < MIN_BEARING_SPEED_MPS
 
@@ -116,7 +130,17 @@ internal class HazardWarningTracker {
       val way = WatchedZone.project(from.lat, from.lon, fix.lat, fix.lon, hazard.lat, hazard.lon)
       t.closestOffM = minOf(t.closestOffM, way.distanceM)
     }
-    return isLeftBehind(t, fix, distance, hazard.lat, hazard.lon)
+    val isLeft = isLeftBehind(t, fix, distance, hazard.lat, hazard.lon)
+    if (isLeft && t.closestOffM <= PASSED_M || distance > t.startOffM + CLEAR_OF_POINT_M) return true
+    if (isLeft) {
+      t.farthestHiddenM = if (t.isHidden) maxOf(t.farthestHiddenM, distance) else distance
+      t.isHidden = true
+    } else if (t.isHidden) {
+      // The road may only be bending away from it: shown again once it also gets nearer.
+      t.farthestHiddenM = maxOf(t.farthestHiddenM, distance)
+      t.isHidden = isBehind(fix, hazard.lat, hazard.lon) || distance > t.farthestHiddenM - AT_POINT_M
+    }
+    return false
   }
 
   private fun isZoneOver(
@@ -213,8 +237,12 @@ internal class HazardWarningTracker {
   private companion object {
     const val MIN_BEARING_DISTANCE_M = 5.0
     const val MIN_BEARING_SPEED_MPS = 2.0
+    const val COUNTED_STEP_M = 15.0
     const val AT_POINT_M = 50.0
     const val NEAR_POINT_M = 150.0
+    /** Came this close: on its road, not on the next bend of a mountain road. */
+    const val PASSED_M = 30.0
+    const val CLEAR_OF_POINT_M = 500.0
     const val LEFT_M = 200.0
     const val ZONE_CORRIDOR_M = 150.0
     const val CLEAR_OF_ZONE_M = 1_500.0
