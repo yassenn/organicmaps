@@ -17,6 +17,7 @@
 #include <list>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 
 namespace df
@@ -40,6 +41,7 @@ public:
     Rotate,
     FollowAndRotate,
     AutoPerspective,
+    ManualTilt,
     VisibleViewport,
     Move,
     Scroll,
@@ -319,6 +321,27 @@ private:
   bool m_isAutoPerspective;
 };
 
+/// The tilt is made by the user with two fingers, this event controls what remains of it.
+class ManualTiltEvent : public UserEvent
+{
+public:
+  enum class Action
+  {
+    Reset,    // Forget the tilt.
+    Suspend,  // Show the map without the tilt and don't let the user tilt it.
+    Resume    // Undo Suspend.
+  };
+
+  explicit ManualTiltEvent(Action action) : m_action(action) {}
+
+  EventType GetType() const override { return UserEvent::EventType::ManualTilt; }
+
+  Action GetAction() const { return m_action; }
+
+private:
+  Action m_action;
+};
+
 class RotateEvent : public UserEvent
 {
 public:
@@ -417,6 +440,9 @@ public:
     virtual void OnScaleEnded() = 0;
     virtual void OnAnimatedScaleEnded() = 0;
 
+    virtual void OnTiltStarted() = 0;
+    virtual void OnTiltEnded() = 0;
+
     virtual void OnTouchMapAction(TouchEvent::ETouchType touchType, bool isMapTouch) = 0;
 
     virtual bool OnNewVisibleViewport(m2::RectD const & oldViewport, m2::RectD const & newViewport, bool needOffset,
@@ -458,6 +484,9 @@ public:
   static char const * BEGIN_DOUBLE_TAP_AND_HOLD;
   static char const * DOUBLE_TAP_AND_HOLD;
   static char const * END_DOUBLE_TAP_AND_HOLD;
+  static char const * BEGIN_TILT;
+  static char const * TILT;
+  static char const * END_TILT;
 
   using TTestBridge = std::function<void(char const * action)>;
   void SetTestBridge(TTestBridge const & fn) { m_testFn = fn; }
@@ -485,6 +514,7 @@ private:
                           Animation::TAction const & onFinishAction = nullptr,
                           TAnimationCreator const & parallelAnimCreator = nullptr);
   void SetAutoPerspective(bool isAutoPerspective);
+  bool OnManualTilt(ref_ptr<ManualTiltEvent> tiltEvent);
 
   m2::AnyRectD GetCurrentRect() const;
 
@@ -505,6 +535,12 @@ private:
   void Scale(Touch const & t1, Touch const & t2);
   void EndScale(Touch const & t1, Touch const & t2);
 
+  void BeginTilt(Touch const & t1, Touch const & t2);
+  void Tilt(Touch const & t1, Touch const & t2);
+  void EndTilt();
+  /// Viewport point that keeps its place on the map when tilting.
+  m2::PointD GetTiltAnchor() const;
+
   void BeginTapDetector();
   void DetectShortTap(Touch const & touch);
   void DetectLongTap(Touch const & touch);
@@ -518,8 +554,18 @@ private:
   void UpdateDoubleTapAndHold(Touch const & touch);
   void EndDoubleTapAndHold(Touch const & touch);
 
-  void BeginTwoFingersTap(Touch const & t1, Touch const & t2);
+  /// Two fingers are down, wait to see what they do.
+  void BeginTwoFingers(Touch const & t1, Touch const & t2, bool isTapPossible);
   void EndTwoFingersTap();
+
+  enum class TwoFingersGesture
+  {
+    Unknown,
+    Scale,
+    Tilt
+  };
+  TwoFingersGesture RecognizeTwoFingers(Touch const & t1, Touch const & t2) const;
+  void BeginTwoFingersGesture(TwoFingersGesture gesture, Touch const & t1, Touch const & t2);
 
   bool TryBeginFilter(Touch const & t);
   void EndFilter(Touch const & t);
@@ -554,7 +600,8 @@ private:
     STATE_WAIT_DOUBLE_TAP_HOLD,
     STATE_DOUBLE_TAP_HOLD,
     STATE_DRAG,
-    STATE_SCALE
+    STATE_SCALE,
+    STATE_TILT
   } m_state;
 
   std::array<Touch, 2> m_touches;
@@ -570,6 +617,17 @@ private:
 #endif
   m2::PointD m_startDragOrg;
   std::array<m2::PointF, 2> m_twoFingersTouches;
+  bool m_isTwoFingersTapPossible = false;
+  // The gesture of the fingers that are down. It stays when something else interrupts the gesture.
+  TwoFingersGesture m_twoFingersGesture = TwoFingersGesture::Unknown;
+  // After a tilt the finger that is lifted last must not drag the map.
+  bool m_ignoreMoveUntilTouchDown = false;
+
+  bool m_isTiltAllowed = true;
+  std::optional<double> m_suspendedTilt;
+  double m_tiltAngle = 0.0;
+  double m_lastTiltY = 0.0;
+
   m2::PointD m_startDoubleTapAndHold;
 
   double const m_dragThreshold;

@@ -7,6 +7,8 @@ import app.scarpirates.voice.CustomPromptKey
  * always the spoken phrase.
  */
 internal object HazardPrompts {
+  fun promptKey(hazard: Hazard): CustomPromptKey? = promptKey(WatchedZone.shownType(hazard))
+
   fun promptKey(type: HazardType): CustomPromptKey? = when (type) {
     HazardType.FIXED_CAMERA -> CustomPromptKey.FIXED_CAMERA
     HazardType.MOBILE_CAMERA -> CustomPromptKey.MOBILE_CAMERA

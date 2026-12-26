@@ -19,7 +19,7 @@ object HazardBootstrap {
    */
   private const val SEED_VERSION = 2
 
-  /** Test hook: told "seed", "pack done" and "refresh" on the thread that does each. */
+  /** Test hook: told "start", "seed done", "workers", "pack", "pack done" and "refresh" on the thread that does each. */
   @Volatile
   internal var onStep: ((String) -> Unit)? = null
 
@@ -33,7 +33,10 @@ object HazardBootstrap {
   @JvmStatic
   fun onAppCreate(context: Context) {
     val app = context.applicationContext
-    prepareAsync(app) { scheduleWorkers(app) }
+    prepareAsync(app) {
+      onStep?.invoke("workers")
+      scheduleWorkers(app)
+    }
   }
 
   /** Seed, then [afterSeed] (the sync workers: a sync must not run before the seed), then the pack, then a map refresh. */
@@ -41,12 +44,19 @@ object HazardBootstrap {
     TripPack.applyAsync(
       context,
       before = {
-        onStep?.invoke("seed")
+        onStep?.invoke("start")
         try {
           seed(context)
+          onStep?.invoke("seed done")
         } finally {
-          afterSeed.run()
+          // Scheduling the workers must never keep the pack from being applied.
+          try {
+            afterSeed.run()
+          } catch (e: Exception) {
+            android.util.Log.w("ScarHazard", "bootstrap: workers not scheduled", e)
+          }
         }
+        onStep?.invoke("pack")
       },
       after = {
         onStep?.invoke("pack done")
@@ -71,7 +81,8 @@ object HazardBootstrap {
               syncState.lastServerTime = result.header.serverTime
               prefs.edit().putInt(KEY_SEED_VERSION, SEED_VERSION).apply()
             }
-            is SnapshotLoadResult.Failure -> {} // Store stays empty; next sync fills it.
+            // Store stays empty; next sync fills it.
+            is SnapshotLoadResult.Failure -> android.util.Log.w("ScarHazard", "bootstrap: seed not loaded: $result")
           }
         }
       } else if (prefs.getInt(KEY_SEED_VERSION, 1) < SEED_VERSION) {
@@ -84,8 +95,9 @@ object HazardBootstrap {
           android.util.Log.i("ScarHazard", "bootstrap: backfilled $n tramo lines")
         }
       }
-    } catch (_: Exception) {
+    } catch (e: Exception) {
       // Missing asset or read failure must never break app startup.
+      android.util.Log.w("ScarHazard", "bootstrap: seed failed", e)
     } finally {
       store.close()
     }

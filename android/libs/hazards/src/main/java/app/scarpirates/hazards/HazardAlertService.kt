@@ -1,9 +1,12 @@
 package app.scarpirates.hazards
 
+import android.app.PendingIntent
 import android.content.Context
 import android.location.Location
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import androidx.annotation.UiThread
 import androidx.annotation.VisibleForTesting
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.location.LocationHelper
@@ -43,9 +46,40 @@ object HazardAlertService {
   @VisibleForTesting
   internal var engine: HazardAlertEngine = HazardAlertEngine(HazardAlertThresholds())
 
+  /** Where on the active route the driver is; guarded by [engineLock] too. */
+  private val progress = RouteProgress()
+
   @Volatile
   private var appContext: Context? = null
-  private val locationListener = LocationListener { location -> onLocationChanged(location) }
+  private val locationListener = object : LocationListener {
+    override fun onLocationUpdated(location: Location) = onLocationChanged(location)
+    override fun onLocationUpdateTimeout() = onLocationLost()
+    override fun onLocationDisabled() = onLocationLost()
+    override fun onLocationResolutionRequired(pendingIntent: PendingIntent) = onLocationLost()
+  }
+
+  private val tracker = HazardWarningTracker()
+  private val warningListeners = CopyOnWriteArraySet<WarningListener>()
+  private val locationLostRunnable = Runnable { onLocationLost() }
+  private var lastStoreCheckMs = 0L // used on the checks thread only
+  // The rest of the shown warning's state belongs to the main thread.
+  private var isLocationLost = false
+  private var speedLimitMps: Double? = null
+  private var speedLimitAtMs = 0L
+
+  @VisibleForTesting
+  internal var speedLimitLookup: (HazardFix) -> Double = { fix ->
+    Framework.nativeGetRoadSpeedLimitMps(fix.lat, fix.lon, fix.headingDeg!!)
+  }
+
+  /**
+   * The warning that applies now, for screens that show it for as long as it does; null when there
+   * is none or the location is lost. Main thread.
+   */
+  @JvmStatic
+  @Volatile
+  var currentWarning: HazardWarning? = null
+    private set
 
   // SCA-166 voice parity: when the user has recorded their own navigation prompts and switched
   // them on, play the recording; otherwise speak the standard phrase through the existing TTS
@@ -65,6 +99,29 @@ object HazardAlertService {
   /** One hazard warning; delivered on the main thread. */
   fun interface Listener {
     fun onHazardAlert(alert: HazardAlert)
+  }
+
+  /** [currentWarning] looks different now or is gone; delivered on the main thread. */
+  fun interface WarningListener {
+    fun onHazardWarningChanged()
+  }
+
+  @JvmStatic
+  fun addWarningListener(listener: WarningListener) {
+    warningListeners.add(listener)
+  }
+
+  @JvmStatic
+  fun removeWarningListener(listener: WarningListener) {
+    warningListeners.remove(listener)
+  }
+
+  /** The driver said the hazard is not there: stop showing it. It may warn again on another approach. */
+  @JvmStatic
+  @UiThread
+  fun dismissWarning(hazardId: String) {
+    tracker.remove(hazardId)
+    publishWarning(null)
   }
 
   @JvmStatic
@@ -107,14 +164,19 @@ object HazardAlertService {
       road = currentRoad(),
     )
     val route = try { Framework.nativeGetRoutePolyline() } catch (_: Throwable) { null }
+    val roads = if (route == null || route.size < 4) null
+      else try { RouteRoads.parse(Framework.nativeGetRouteRoadRefs(), route.size / 2 - 1) } catch (_: Throwable) { null }
     val atMillis = System.currentTimeMillis()
-    checks.submit { checkFix(context, fix, route, atMillis) }
+    onLocationFound()
+    checks.submit { checkFix(context, fix, route, roads, atMillis) }
   }
 
-  private fun checkFix(context: Context, fix: HazardFix, route: DoubleArray?, atMillis: Long) {
+  private fun checkFix(context: Context, fix: HazardFix, route: DoubleArray?, roads: RouteRoads?, atMillis: Long) {
+    var raised: HazardAlert? = null
     try {
       val answers = HazardDirectionStore(context).all()
-      val alert = nextAlert(context, fix, route, atMillis, answers) ?: return
+      val alert = nextAlert(context, fix, route, atMillis, answers, roads) ?: return
+      raised = alert
       // A camera the driver marked "other side" (green) is not spoken: it only re-opens the
       // direction card so a wrong answer can be taken back. Everything else is warned,
       // including cameras whose direction is still unknown.
@@ -127,6 +189,92 @@ object HazardAlertService {
     } catch (_: Exception) {
       // A locked/corrupt store must never crash the app while driving. The next fix retries;
       // no alert is emitted.
+    } finally {
+      trackWarning(context, fix, raised, atMillis)
+    }
+  }
+
+  /** Keeps [currentWarning] up to date with one fix and the warning raised for it, if any. Off the main thread. */
+  @VisibleForTesting
+  internal fun trackWarning(context: Context, fix: HazardFix, alert: HazardAlert?, atMillis: Long) {
+    if (alert == null && tracker.isEmpty && currentWarning == null) return
+    try {
+      val settings = HazardSettings(context)
+      val answers = HazardDirectionStore(context).all()
+      val nowUtc = HazardTimes.nowUtc(atMillis)
+      val isStoreCheckDue = atMillis - lastStoreCheckMs !in 0 until STORE_CHECK_MS
+      if (isStoreCheckDue) lastStoreCheckMs = atMillis
+      val store = if (isStoreCheckDue) HazardStore(context) else null
+      try {
+        tracker.onFix(fix, alert, atMillis) { hazard ->
+          settings.isAlertEnabled(WatchedZone.shownType(hazard)) && !HazardRouteFilter.isOtherSide(hazard, answers) &&
+            (store == null || isStored(store, hazard, nowUtc))
+        }
+      } finally {
+        store?.close()
+      }
+    } catch (_: Exception) {
+      // As in checkFix: the next fix tries again.
+    }
+    mainHandler.post { publishWarning(fix) }
+  }
+
+  /** False once the row has expired or was removed. A database that cannot be read removes nothing. */
+  private fun isStored(store: HazardStore, hazard: Hazard, nowUtc: String): Boolean = try {
+    store.hasActiveHazard(hazard.id, nowUtc)
+  } catch (_: Exception) {
+    true
+  }
+
+  /** The provider can also stop without a word, so silence counts as a lost location too. */
+  @VisibleForTesting
+  @UiThread
+  internal fun onLocationFound() {
+    isLocationLost = false
+    mainHandler.removeCallbacks(locationLostRunnable)
+    mainHandler.postDelayed(locationLostRunnable, LOCATION_LOST_MS)
+  }
+
+  /** Hides the warning. A hazard still ahead when the location returns is shown again. */
+  @VisibleForTesting
+  @UiThread
+  internal fun onLocationLost() {
+    isLocationLost = true
+    publishWarning(null)
+  }
+
+  @UiThread
+  private fun publishWarning(fix: HazardFix?) {
+    val alert = if (isLocationLost) null else tracker.current
+    if (alert == null) {
+      speedLimitMps = null
+      speedLimitAtMs = 0L
+    } else if (fix != null) {
+      updateSpeedLimit(fix)
+    }
+    val warning = alert?.let { HazardWarning.of(it, speedLimitMps, currentWarning) }
+    if (warning == currentWarning) return
+    currentWarning = warning
+    warningListeners.forEach { it.onHazardWarningChanged() }
+  }
+
+  /** A map lookup that must run on the main thread: only while a screen shows the warning, and not on every fix. */
+  @UiThread
+  private fun updateSpeedLimit(fix: HazardFix) {
+    if (warningListeners.isEmpty()) {
+      speedLimitMps = null
+      speedLimitAtMs = 0L
+      return
+    }
+    // Without a direction (standing at a junction) the nearest road may be the one that crosses.
+    if (fix.headingDeg == null) return
+    val now = SystemClock.elapsedRealtime()
+    if (speedLimitAtMs != 0L && now - speedLimitAtMs < SPEED_LIMIT_MS) return
+    speedLimitAtMs = now
+    speedLimitMps = try {
+      speedLimitLookup(fix).takeIf { it > 0 }
+    } catch (_: Throwable) {
+      null
     }
   }
 
@@ -138,25 +286,47 @@ object HazardAlertService {
     route: DoubleArray?,
     atMillis: Long,
     answers: Map<String, UserDirection> = emptyMap(),
+    roads: RouteRoads? = null,
   ): HazardAlert? {
     val settings = HazardSettings(context)
     val store = HazardStore(context)
     try {
       val nearby = store.activeHazardsInBox(
         HazardTimes.nowUtc(atMillis), fix.lat - BOX_DEG, fix.lon - BOX_DEG, fix.lat + BOX_DEG, fix.lon + BOX_DEG,
-      ).filter { settings.isAlertEnabled(it.type) }
-      // With an active route, warn ONLY about what the map shows: hazards on the route that
-      // enforce our direction of travel (same filter as the map layer, incl. the driver's
-      // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
-      val candidates = if (route != null && route.size >= 4)
-        onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers), route)
-      else nearby
-      val alert = synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates, answers) } ?: return null
+      ).filter { settings.isAlertEnabled(WatchedZone.shownType(it)) }
+      val alert = warningFor(nearby, fix, route, atMillis, answers, roads) ?: return null
       // The zone counts as announced either way: once past the camera it does not start talking.
       return if (exactCameraAhead(store, settings, alert, fix, atMillis, answers)) null else alert
     } finally {
       store.close()
     }
+  }
+
+  /** The warning due now among [nearby] hazards, if any. */
+  @VisibleForTesting
+  internal fun warningFor(
+    nearby: List<Hazard>,
+    fix: HazardFix,
+    route: DoubleArray?,
+    atMillis: Long,
+    answers: Map<String, UserDirection> = emptyMap(),
+    roads: RouteRoads? = null,
+  ): HazardAlert? {
+    // With an active route, warn ONLY about what the map shows: hazards on the route that
+    // enforce our direction of travel (same filter as the map layer, incl. the driver's
+    // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
+    val passes = HashMap<String, Int>()
+    if (route == null || route.size < 4) synchronized(engineLock) {
+      // Navigation has ended: the same route started again is another drive.
+      if (progress.hasRoute) {
+        engine.onNewRoute()
+        progress.reset()
+      }
+    }
+    val candidates = if (route != null && route.size >= 4)
+      onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers, roads = roads), route, roads, fix, passes)
+    else nearby
+    return synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates, answers, passes) }
   }
 
   /**
@@ -173,7 +343,7 @@ object HazardAlertService {
     answers: Map<String, UserDirection>,
   ): Boolean {
     val zone = alert.hazard
-    if (zone.type != HazardType.POSSIBLE_RADAR || !settings.isAlertEnabled(HazardType.FIXED_CAMERA)) return false
+    if (!WatchedZone.isRadarStretch(zone) || !settings.isAlertEnabled(HazardType.FIXED_CAMERA)) return false
     val line = zone.line ?: return false
     val box = LineBounds.of(zone) ?: return false
     val here = if (alert.distanceM > 0) null else WatchedZone.project(line, fix.lat, fix.lon).alongM
@@ -191,17 +361,31 @@ object HazardAlertService {
     }
   }
 
-  /** Watched zones take the stretch of road the route drives: its real entry, exit and length. */
-  private fun onRoute(hazards: List<Hazard>, route: DoubleArray): List<Hazard> {
-    if (hazards.none(WatchedZone::isZone)) return hazards
-    val path = RoutePath.of(route)
-    return hazards.map { if (WatchedZone.isZone(it)) path.fitted(it) else it }
+  /**
+   * Watched zones take the stretch of road the route drives: its real entry, exit and length on this
+   * pass. Which of the route's passes over each zone that is goes to [passes], by id.
+   */
+  private fun onRoute(hazards: List<Hazard>, route: DoubleArray, roads: RouteRoads?, fix: HazardFix, passes: MutableMap<String, Int>): List<Hazard> {
+    val path = RoutePath.of(route, roads)
+    val here = synchronized(engineLock) {
+      if (progress.isNew(path)) engine.onNewRoute()
+      progress.update(path, fix)
+    }
+    return hazards.map { h ->
+      val ahead = (if (WatchedZone.isZone(h)) path.ahead(h, here) else null) ?: return@map h
+      passes[h.id] = ahead.pass
+      ahead.zone
+    }
   }
 
   /** Drops dedup state (settings change, route restart). */
   @JvmStatic
   fun reset() {
-    synchronized(engineLock) { engine.reset() }
+    synchronized(engineLock) {
+      engine.reset()
+      progress.reset()
+    }
+    tracker.clear()
   }
 
   /** Re-applies the settings distance factor after a settings change. */
@@ -221,7 +405,10 @@ object HazardAlertService {
   @VisibleForTesting
   internal fun speech(alert: HazardAlert): String {
     alert.zoneKm?.let { km ->
-      if (alert.hazard.type == HazardType.POSSIBLE_RADAR) return "Possible radar zone, next $km ${if (km == 1) "kilometer" else "kilometers"}"
+      if (WatchedZone.isRadarStretch(alert.hazard)) return "Possible radar zone, next $km ${if (km == 1) "kilometer" else "kilometers"}"
+      if (alert.hazard.type == HazardType.DANGER_ZONE) {
+        return if (alert.distanceM <= 0.0) "Danger zone, next $km kilometers" else "Danger zone ${alert.distanceM.toInt()} meters ahead, $km kilometers"
+      }
       if (alert.distanceM <= 0.0) return "Watched zone for mobile radar, helicopter or drone, next $km kilometers"
       return "Watched zone for mobile radar, helicopter or drone, $km kilometers, " +
         "starting ${alert.distanceM.toInt()} meters ahead"
@@ -255,7 +442,7 @@ object HazardAlertService {
     val resolver = promptResolver ?: synchronized(this) {
       promptResolver ?: buildResolver(context).also { promptResolver = it }
     }
-    val key = HazardPrompts.promptKey(alert.hazard.type)
+    val key = HazardPrompts.promptKey(alert.hazard)
     promptPlayer.play(if (key == null) VoicePromptSource.TtsFallback else resolver.resolve(key), speech(alert))
   }
 
@@ -271,5 +458,9 @@ object HazardAlertService {
   private const val MIN_BEARING_SPEED_MPS = 2.0f
   private const val BOX_DEG = 0.02 // ~2.2 km square around the fix: enough for the 1 km jam threshold.
   private const val NEAR_LINE_DEG = 0.001 // ~100 m, covers the camera corridor around a zone's line.
+  private const val STORE_CHECK_MS = 2_000L
+  private const val SPEED_LIMIT_MS = 2_000L
+  /** Fixes come every 3 s at the slowest. */
+  private const val LOCATION_LOST_MS = 10_000L
   private const val VOICE_PROMPTS_DIR = "voice-prompts"
 }

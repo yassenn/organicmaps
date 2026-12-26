@@ -398,6 +398,13 @@ public class Framework
    */
   public static native boolean nativeReverseRoutePoints();
 
+  /**
+   * Exchanges the start and the finish and keeps the intermediate points in their order.
+   *
+   * @return {@code false} without changing points if either endpoint is missing.
+   */
+  public static native boolean nativeSwapStartAndFinish();
+
   @NonNull
   public static native TransitRouteInfo nativeGetTransitRouteInfo();
   /**
@@ -517,6 +524,11 @@ public class Framework
   /// lie on the calculated route.
   @NonNull
   public static native double[] nativeGetRoutePolyline();
+
+  /// Road numbers along the active route, one per segment of nativeGetRoutePolyline(), runs of equal
+  /// neighbours as "count TAB refs LF". Empty when no valid route is built.
+  @NonNull
+  public static native String nativeGetRouteRoadRefs();
 
   /// Number of points of the active route polyline (0 = no route), without copying the polyline.
   public static native int nativeGetRoutePointCount();

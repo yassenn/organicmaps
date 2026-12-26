@@ -11,9 +11,13 @@
 
 #include "drape/color.hpp"
 
+#include "base/logging.hpp"
+#include "base/math.hpp"
 #include "base/scope_guard.hpp"
+#include "base/timer.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <functional>
 #include <vector>
@@ -40,6 +44,49 @@ UNIT_TEST(RouteHighlights_SectionAlongRoute)
   for (size_t i = 0; i < colors.size(); ++i)
     TEST_EQUAL(colors[i].empty(), !(i >= 2 && i < 5), (i));
   TEST_EQUAL(colors[2], route_highlights::GetColor(RouteHighlight::Kind::SectionCamera), ());
+}
+
+UNIT_TEST(RouteHighlights_LongRouteWithFiftyZones)
+{
+  // 50,000 points, 15 m apart, on a road that winds; 50 radar zones of 5 km, 10 km apart.
+  std::vector<ms::LatLon> road;
+  for (int i = 0; i < 50000; ++i)
+    road.emplace_back(35.0 + i * 0.000135, -5.0 + 0.02 * std::sin(i * 0.002));
+  std::vector<m2::PointD> pts;
+  for (auto const & p : road)
+    pts.push_back(mercator::FromLatLon(p));
+  std::vector<RouteHighlight> zones;
+  for (int k = 0; k < 50; ++k)
+    zones.push_back({road[200 + k * 990], road[200 + k * 990 + 330], RouteHighlight::Kind::PossibleRadar});
+
+  base::Timer timer;
+  auto const colors = ComputeSegmentColors(pts, zones);
+  LOG(LINFO, ("50 zones on a route of", pts.size(), "points:", timer.ElapsedMilliseconds(), "ms"));
+
+  TEST_EQUAL(colors.size(), pts.size() - 1, ());
+  for (int i = 0; i < static_cast<int>(colors.size()); ++i)
+  {
+    int const k = (i - 200) / 990;
+    bool const inside = i >= 200 && k < 50 && (i - 200) % 990 < 330;
+    TEST_EQUAL(!colors[i].empty(), inside, (i));
+  }
+}
+
+UNIT_TEST(RouteHighlights_SnapsWithinItsRadiusAtAnyLatitude)
+{
+  // 45 m beside the road is on it, 55 m is not, near the equator as in the far north.
+  for (double const lat : {1.0, 35.0, 41.0, 60.0, 70.0})
+  {
+    std::vector<m2::PointD> pts;
+    for (int i = 0; i <= 10; ++i)
+      pts.push_back(mercator::FromLatLon(lat + i * 0.001, 2.0));
+    double const perLon = 111320.0 * std::cos(lat * math::pi / 180.0);
+    for (double const m : {45.0, 55.0})
+    {
+      RouteHighlight const zone{{lat + 0.002, 2.0 + m / perLon}, {lat + 0.005, 2.0 + m / perLon}, RouteHighlight::Kind::PossibleRadar};
+      TEST_EQUAL(ComputeSegmentColors(pts, {zone}).empty(), m > 50.0, (lat, m));
+    }
+  }
 }
 
 UNIT_TEST(RouteHighlights_OppositeDirectionAndFarAwayIgnored)
@@ -238,6 +285,56 @@ UNIT_TEST(RouteHighlights_PossibleRadarStretchInEitherDirection)
 }
 
 // A zone on another road, or one the app did not cut to the route, paints nothing it should not.
+UNIT_TEST(RouteHighlights_PossibleRadarOutAndBackOverTheSameRoad)
+{
+  // 40 km out and back over the very same points, which do not lie on whole numbers.
+  std::vector<ms::LatLon> way;
+  for (int i = 0; i <= 400; ++i)
+    way.emplace_back(41.0 + i * 0.000917, 2.0 + 0.003 * std::sin(i * 0.37));
+  std::vector<m2::PointD> pts;
+  for (auto const & p : way)
+    pts.push_back(mercator::FromLatLon(p));
+  for (size_t i = way.size() - 1; i-- > 0;)
+    pts.push_back(mercator::FromLatLon(way[i]));
+
+  // Ends between two points of the road, as the app cuts them.
+  auto const between = [&way](int i, double t)
+  { return ms::LatLon(way[i].m_lat + t * (way[i + 1].m_lat - way[i].m_lat), way[i].m_lon + t * (way[i + 1].m_lon - way[i].m_lon)); };
+  for (double const t : {0.0, 0.1, 0.33, 0.5, 0.77, 0.9})
+  {
+    for (int const first : {20, 63, 140})
+    {
+      int const last = first + 80;
+      RouteHighlight const there{between(first, t), between(last, t), RouteHighlight::Kind::PossibleRadar};
+      RouteHighlight const back{there.m_to, there.m_from, RouteHighlight::Kind::PossibleRadar};
+      auto const colors = ComputeSegmentColors(pts, {there, back});
+      TEST_EQUAL(colors.size(), 800, ());
+      for (int i = 0; i < 800; ++i)
+      {
+        int const segment = i < 400 ? i : 799 - i;
+        if (segment == first || segment == last)
+          continue;  // Cut at one of the ends.
+        TEST_EQUAL(!colors[i].empty(), segment > first && segment < last, (i, first, t));
+      }
+    }
+  }
+}
+
+UNIT_TEST(RouteHighlights_PossibleRadarShortcutBackToTheStartIsNotPainted)
+{
+  // 1 km north over the zone's bend to the east, then straight back to where the zone starts.
+  std::vector<ms::LatLon> const way = {{40.999, 2.0}, {41.0, 2.0},   {41.003, 2.012}, {41.007, 2.012},
+                                       {41.01, 2.0},  {41.005, 2.0}, {41.0, 2.0},     {40.999, 2.0}};
+  std::vector<m2::PointD> pts;
+  for (auto const & p : way)
+    pts.push_back(mercator::FromLatLon(p));
+  RouteHighlight const zone{{41.0, 2.0}, {41.01, 2.0}, RouteHighlight::Kind::PossibleRadar};
+  auto const colors = ComputeSegmentColors(pts, {zone});
+  TEST_EQUAL(colors.size(), 7, ());
+  for (size_t i = 0; i < colors.size(); ++i)
+    TEST_EQUAL(!colors[i].empty(), i >= 1 && i < 4, (i));
+}
+
 UNIT_TEST(RouteHighlights_PossibleRadarOffTheRouteIgnored)
 {
   RouteHighlight const farAway{{41.002, 2.01}, {41.007, 2.01}, RouteHighlight::Kind::PossibleRadar};

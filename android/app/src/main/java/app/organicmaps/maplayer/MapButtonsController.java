@@ -66,6 +66,7 @@ import app.scarpirates.hazards.HazardStore;
 import app.scarpirates.hazards.HazardTimes;
 import app.scarpirates.hazards.HazardType;
 import app.scarpirates.hazards.UserDirection;
+import app.scarpirates.hazards.WatchedZone;
 import app.organicmaps.widget.menu.MyPositionButton;
 import app.organicmaps.widget.placepage.PlacePageViewModel;
 import app.scarpirates.places.PlaceKind;
@@ -416,7 +417,7 @@ public class MapButtonsController extends Fragment
     // The capsule is free-driving chrome only; the direction question is asked in both layouts.
     if (mCapsuleText != null && mCapsuleDot != null)
     {
-      final HazardType type = alert.getHazard().getType();
+      final HazardType type = WatchedZone.shownType(alert.getHazard());
       mCapsuleText.setText(alertText(alert));
       // R8 — keep the clickable capsule's accessibility label in sync with what it announces.
       mHazardCapsule.setContentDescription(mCapsuleText.getText());
@@ -609,6 +610,8 @@ public class MapButtonsController extends Fragment
     hideHazardAlerter();
     if (alert == null)
       return;
+    if (!confirm)
+      HazardAlertService.dismissWarning(alert.getHazard().getId());
     HazardStore store = null;
     try
     {
@@ -664,7 +667,7 @@ public class MapButtonsController extends Fragment
   private String alertText(@NonNull HazardAlert alert)
   {
     final Integer zoneKm = alert.getZoneKm();
-    return shortLabel(alert.getHazard().getType()) + " · "
+    return shortLabel(WatchedZone.shownType(alert.getHazard())) + " · "
            + (zoneKm != null ? getString(R.string.hazard_zone_next_km, zoneKm) : distanceText(alert.getDistanceM()));
   }
 

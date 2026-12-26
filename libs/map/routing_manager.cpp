@@ -1404,6 +1404,25 @@ bool RoutingManager::ReverseRoutePoints()
   return true;
 }
 
+bool RoutingManager::SwapStartAndFinish()
+{
+  ASSERT(m_bmManager != nullptr, ());
+  RoutePointsLayout routePoints(*m_bmManager);
+  auto * start = routePoints.GetRoutePointForEdit(RouteMarkType::Start);
+  auto * finish = routePoints.GetRoutePointForEdit(RouteMarkType::Finish);
+  if (start == nullptr || finish == nullptr)
+    return false;
+
+  start->SetRoutePointFullType(RouteMarkType::Finish, 0);
+  finish->SetRoutePointFullType(RouteMarkType::Start, 0);
+  for (auto * point : {start, finish})
+  {
+    point->SetPassed(false);
+    point->SetIsVisible(!point->IsMyPosition());
+  }
+  return true;
+}
+
 void RoutingManager::SetPointsFollowingMode(bool enabled)
 {
   ASSERT(m_bmManager != nullptr, ());
@@ -1520,17 +1539,14 @@ void RoutingManager::BuildRoute(uint32_t timeoutSec)
     p.m_position = myPosition.GetPivot();
   }
 
-  // Check for equal points.
-  for (size_t i = 0; i < routePoints.size(); i++)
+  // Check for equal neighbouring points. A place may repeat further along, as in a round trip.
+  for (size_t i = 1; i < routePoints.size(); i++)
   {
-    for (size_t j = i + 1; j < routePoints.size(); j++)
+    if (routePoints[i - 1].m_position.EqualDxDy(routePoints[i].m_position, mercator::kPointEqualityEps))
     {
-      if (routePoints[i].m_position.EqualDxDy(routePoints[j].m_position, mercator::kPointEqualityEps))
-      {
-        CallRouteBuilded(RouterResultCode::Cancelled, storage::CountriesSet());
-        CloseRouting(false /* remove route points */);
-        return;
-      }
+      CallRouteBuilded(RouterResultCode::Cancelled, storage::CountriesSet());
+      CloseRouting(false /* remove route points */);
+      return;
     }
   }
 

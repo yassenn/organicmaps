@@ -111,16 +111,33 @@ class ZoneReviewFixesTest {
     return out.toDoubleArray()
   }
 
+  /** The zone's number up to its end, [after] on the road that forks away there. */
+  private fun forkRoads(route: DoubleArray, approach: Int, after: String, back: Boolean = false): RouteRoads {
+    val n = route.size / 2 - 1
+    return RouteRoads.parse(if (back) "${n - approach}\t$after\n$approach\tN-340\n" else "$approach\tN-340\n${n - approach}\t$after\n", n)!!
+  }
+
+  /** Two ends cannot tell a fork from a bend that is left early. Its number can: another road is not the zone. */
+  private fun assertForkIsNotTheZone(label: String, zone: Hazard, fork: DoubleArray, back: Boolean = false) {
+    val z = zone.copy(road = "N-340")
+    val other = forkRoads(fork, 20, "CV-50", back)
+    assertEquals(label, null, RoutePath(fork, other).stretchOn(z)?.lengthM)
+    assertEquals(label, emptyList<Hazard>(), HazardRouteFilter.filter(listOf(z), fork, roads = other))
+    // Nothing to read: spoken to be safe, never painted.
+    val shown = HazardRouteFilter.filter(listOf(z), fork)
+    assertEquals(label, listOf(z), shown)
+    assertEquals(label, 0, HazardRouteHighlights.forRoute(listOf(z), shown, fork).kinds.size)
+  }
+
   @Test
   fun aRoadThatForksAwayAtTheZonesEndIsNotTheZone() {
     for (deg in listOf(20.0, 30.0, 40.0, -20.0, -30.0, -40.0)) {
       // Up to the zone's south end from 2 km south of it, then away on another road.
       val fork = routeThrough(from(2.0, 180.0), from(0.0, 0.0), from(3.0, deg))
-      assertEquals("fork at $deg degrees", null, RoutePath(fork).stretchOn(chord)?.let { it.endM - it.startM })
-      assertEquals("fork at $deg degrees", emptyList<Hazard>(), HazardRouteFilter.filter(listOf(chord), fork))
+      assertForkIsNotTheZone("fork at $deg degrees", chord, fork)
       // The same road driven the other way, ending at the zone's end.
       val back = routeThrough(from(3.0, deg), from(0.0, 0.0), from(2.0, 180.0))
-      assertEquals("fork at $deg degrees, back", emptyList<Hazard>(), HazardRouteFilter.filter(listOf(chord), back))
+      assertForkIsNotTheZone("fork at $deg degrees, back", chord, back, back = true)
     }
   }
 
@@ -135,6 +152,34 @@ class ZoneReviewFixesTest {
     // A road that bends a little on its way (8 degrees off at the end it starts from) is the zone's road.
     val bends = routeThrough(from(2.0, 180.0), from(0.0, 0.0), from(3.0, 8.0), listOf(from(3.0, 8.0)[0], -2.9))
     assertEquals(listOf(chord), HazardRouteFilter.filter(listOf(chord), bends))
+  }
+
+  @Test
+  fun aRoadThatBendsOnItsWayToTheOtherEndIsStillTheZone() {
+    // A 12 km stretch known by its two ends only. The road leaves the south end 20, 30 or 40 degrees
+    // off the straight line and curves back to the north end (an arc of a circle).
+    val long = chord.copy(id = "dgt-invive-2-mid", lat = 40.054, line = listOf(listOf(40.0, -3.0), listOf(40.0 + 12.0 / 111.195, -3.0)))
+    for (deg in listOf(20.0, 30.0, 40.0, -20.0, -30.0, -40.0)) {
+      val th = Math.toRadians(Math.abs(deg))
+      fun arc(f: Double) = from(12.0 * Math.sin(f * th) / Math.sin(th), deg * (1 - f))
+      // In at the south end and off the road three quarters of the way along; and the whole way.
+      for (upTo in listOf(0.75, 1.0)) {
+        val corners = ArrayList<List<Double>>()
+        corners.add(from(2.0, 180.0))
+        var f = 0.0
+        while (f <= upTo + 1e-9) {
+          corners.add(arc(f))
+          f += 0.05
+        }
+        val bend = routeThrough(*corners.toTypedArray())
+        val s = RoutePath(bend).stretchOn(long)
+        assertEquals("bend of $deg degrees up to $upTo", true, s != null && s.endM - s.startM >= 8_000.0)
+        assertEquals("bend of $deg degrees up to $upTo", listOf(long), HazardRouteFilter.filter(listOf(long), bend))
+      }
+      // A straight road that leaves the same end at that angle and never comes back is still a fork.
+      val fork = routeThrough(from(2.0, 180.0), from(0.0, 0.0), from(5.0, deg))
+      assertForkIsNotTheZone("fork at $deg degrees", long, fork)
+    }
   }
 
   // ---- The route's path is built once per route, not once per fix ----

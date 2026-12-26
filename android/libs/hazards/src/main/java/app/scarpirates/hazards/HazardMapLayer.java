@@ -116,7 +116,8 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
     if (route != null && route.length >= 4)
     {
       final double[] query = routeBounds(route, bbox);
-      mController.renderViewport(query[0], query[1], query[2], query[3], route);
+      mController.renderViewport(query[0], query[1], query[2], query[3], route,
+                                 RouteRoads.parse(Framework.nativeGetRouteRoadRefs(), route.length / 2 - 1));
       return;
     }
     // Minimized (route-only) display mode with NO active route: hide every hazard icon.

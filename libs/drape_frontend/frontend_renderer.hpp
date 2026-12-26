@@ -235,6 +235,8 @@ private:
   void CheckIsometryMinScale(ScreenBase const & screen);
 
   void DisablePerspective();
+  /// The tilt made by the user during a navigation ends with it.
+  void ResetManualTiltInRouting();
 
   void OnTap(m2::PointD const & pt, bool isLong) override;
   void OnForceTap(m2::PointD const & pt) override;
@@ -252,6 +254,8 @@ private:
   void CorrectGlobalScalePoint(m2::PointD & pt) const override;
   void OnScaleEnded() override;
   void OnAnimatedScaleEnded() override;
+  void OnTiltStarted() override;
+  void OnTiltEnded() override;
   void OnTouchMapAction(TouchEvent::ETouchType touchType, bool isMapTouch) override;
   bool OnNewVisibleViewport(m2::RectD const & oldViewport, m2::RectD const & newViewport, bool needOffset,
                             m2::PointD & gOffset) override;
@@ -325,10 +329,14 @@ private:
   {
     SelectionTrackInfo() = default;
 
-    SelectionTrackInfo(m2::AnyRectD const & startRect, m2::PointD const & startPos)
-      : m_startRect(startRect)
+    SelectionTrackInfo(ScreenBase const & screen, m2::PointD const & startPos)
+      : m_isFlatRect(screen.HasManualTilt())
+      , m_startRect(m_isFlatRect ? screen.GetFlatGlobalRect() : screen.GlobalRect())
       , m_startPos(startPos)
     {}
+
+    // The size of the plane depends on the manual tilt, which may be another when the rect is restored.
+    bool m_isFlatRect = false;
 
     m2::AnyRectD m_startRect;
     m2::PointD m_startPos;

@@ -36,25 +36,29 @@ object TripPack {
       try {
         before?.run()
       } catch (e: Exception) {
-        Log.w(TAG, "before the trip pack: ${e.message}")
+        Log.w(TAG, "before the trip pack", e)
       }
       try {
         applyNow(app)
       } catch (e: Exception) {
         // A missing or unreadable asset must never break the app.
-        Log.w(TAG, "trip pack not applied: ${e.message}")
+        Log.w(TAG, "trip pack not applied", e)
       }
       try {
         after?.run()
       } catch (e: Exception) {
-        Log.w(TAG, "after the trip pack: ${e.message}")
+        Log.w(TAG, "after the trip pack", e)
       }
     }
   }
 
   private fun applyNow(context: Context) {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    val parsed = context.assets.open(ASSET_PATH).use { read(it) } ?: return
+    val parsed = context.assets.open(ASSET_PATH).use { read(it) }
+    if (parsed == null) {
+      Log.w(TAG, "trip pack not applied: unreadable")
+      return
+    }
     if (prefs.getString(KEY_APPLIED, null) == parsed.serverTime) return
     val store = HazardStore(context)
     try {

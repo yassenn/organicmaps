@@ -19,7 +19,6 @@ import org.chromium.base.ObserverList;
 public class RoutingController
 {
   private static final String TAG = RoutingController.class.getSimpleName();
-  private static final double SAME_PLACE_EPS_DEG = 1e-7;
 
   private enum State
   {
@@ -67,8 +66,12 @@ public class RoutingController
     default void onRemovedStop() {}
     default void onStopPointLimitReached() {}
     default void onPoiPickCompleted() {}
-    /** The start and the destination were picked at the same place: the core cancels such a build without a word. */
-    default void onSameStartAndEndPicked() {}
+    /**
+     * Two neighbouring points of the plan are the same place: the core cancels such a build without a word.
+     *
+     * @param hasStops false when the plan is only a start and a destination.
+     */
+    default void onSamePlaceTwiceInARow(boolean hasStops) {}
     default void onResetToPlanningState() {}
     default void onBuiltRoute() {}
     /** One more variant can be chosen. The selected route is the same, so its data must not be calculated again. */
@@ -128,6 +131,9 @@ public class RoutingController
   private RouteAlt[] mCachedRouteAlternatives;
 
   private boolean mRouteSaved;
+  // The core reports a refused plan while nativeBuildRoute() still runs, and all other results later.
+  private boolean mIsBuildCancelled;
+  private boolean mIsPlanRefused;
   private int mInvalidRoutePointsTransactionId;
   private int mRemovingIntermediatePointsTransactionId;
 
@@ -141,6 +147,7 @@ public class RoutingController
       mLastResultCode = resultCode;
       mLastMissingMaps = missingMaps;
       mContainsCachedResult = true;
+      mIsBuildCancelled = resultCode == ResultCodes.CANCELLED;
 
       if (mLastResultCode == ResultCodes.NO_ERROR)
       {
@@ -370,7 +377,9 @@ public class RoutingController
 
     // This build uses the current settings and route marks, so it consumes any deferred options change.
     mPendingOptionsRebuild = false;
+    mIsBuildCancelled = false;
     Framework.nativeBuildRoute();
+    mIsPlanRefused = mIsBuildCancelled;
   }
 
   public void restoreRoute()
@@ -443,7 +452,11 @@ public class RoutingController
     // A rebuild would exit navigation, so nothing is applied while navigating: the optimization switch then
     // affects only the stops added afterwards, and changed road types only the next route.
     if (isPlanning())
+    {
       rebuildLastRoute();
+      // Switching the optimization on may have reordered the stops.
+      notifyIfSamePlaceTwiceInARow();
+    }
   }
 
   public void rebuildLastRoute()
@@ -504,7 +517,6 @@ public class RoutingController
       throw new IllegalStateException("A route point replacement was not requested");
     replaceRoutePoint(pick.pointType(), mapObject, pick.replaceStopIndex());
     finalizeStopChange();
-    notifyIfSameStartAndEnd();
   }
 
   public void addStop(@NonNull MapObject mapObject)
@@ -532,7 +544,6 @@ public class RoutingController
     }
 
     finalizeStopChange();
-    notifyIfSameStartAndEnd();
   }
 
   // With no pick armed the mode is SET, which is the plain place page path: insert an intermediate point.
@@ -546,19 +557,29 @@ public class RoutingController
     }
   }
 
-  // prepare() leaves this to its callers: a round trip starts there with equal ends on purpose.
-  public void notifyIfSameStartAndEnd()
+  /**
+   * Tells the user when the current plan was refused because two neighbouring points are the same place.
+   * prepare() leaves this to its callers: Random drive starts there with equal ends and adds its stops right after.
+   */
+  public void notifyIfSamePlaceTwiceInARow()
   {
-    if (mContainer != null && isSamePlace(getStartPoint(), getEndPoint()))
-      mContainer.onSameStartAndEndPicked();
+    if (mContainer == null || !mIsPlanRefused)
+      return;
+
+    // The core refuses a plan of two or more points only when two neighbours are equal, see
+    // RoutingManager::BuildRoute(). A round trip with another place in between is fine.
+    final RouteMarkData[] points = Framework.nativeGetRoutePoints();
+    if (points.length >= 2)
+      mContainer.onSamePlaceTwiceInARow(hasStops(points));
   }
 
-  // Compares coordinates only: the same place has another title or type when it is picked in another way.
-  // The tolerance is the one the core uses to refuse equal route points (mercator::kPointEqualityEps).
-  static boolean isSamePlace(@Nullable MapObject one, @Nullable MapObject another)
+  // A plan without a start or a destination may still have stops, so counting the points is not enough.
+  static boolean hasStops(@NonNull RouteMarkData[] points)
   {
-    return one != null && another != null && Math.abs(one.getLat() - another.getLat()) < SAME_PLACE_EPS_DEG
- && Math.abs(one.getLon() - another.getLon()) < SAME_PLACE_EPS_DEG;
+    for (RouteMarkData point : points)
+      if (point.mPointType == RouteMarkType.Intermediate)
+        return true;
+    return false;
   }
 
   private void finalizeStopChange()
@@ -569,6 +590,7 @@ public class RoutingController
     if (isNavigating())
       transitionToPlanning();
     resetPoiPickState();
+    notifyIfSamePlaceTwiceInARow();
   }
 
   public void removeStop(@NonNull MapObject mapObject)
@@ -585,6 +607,7 @@ public class RoutingController
     if (isNavigating())
       transitionToPlanning();
     resetPoiPickState();
+    notifyIfSamePlaceTwiceInARow();
   }
 
   public void launchPlanning()
@@ -596,6 +619,7 @@ public class RoutingController
       mContainer.updateMenu();
     if (mContainer != null)
       mContainer.onResetToPlanningState();
+    notifyIfSamePlaceTwiceInARow();
   }
 
   /**
@@ -1019,7 +1043,7 @@ public class RoutingController
   {
     final boolean result = setStartPointInternal(point);
     finalizePendingPoiPick();
-    notifyIfSameStartAndEnd();
+    notifyIfSamePlaceTwiceInARow();
     return result;
   }
 
@@ -1075,7 +1099,7 @@ public class RoutingController
   {
     final boolean result = setEndPointInternal(point);
     finalizePendingPoiPick();
-    notifyIfSameStartAndEnd();
+    notifyIfSamePlaceTwiceInARow();
     return result;
   }
 
@@ -1164,16 +1188,16 @@ public class RoutingController
   {
     Logger.d(TAG, "swapPoints");
 
-    MapObject startPoint = getStartPoint();
-    MapObject endPoint = getEndPoint();
-    MapObject point = startPoint;
-    startPoint = endPoint;
-    endPoint = point;
+    applyRemovingIntermediatePointsTransaction();
+    // Setting the ends one after another would lose a stop when the destination is the current position: the core keeps
+    // one such point, so moving it to the start turns the last stop into a destination, which is then replaced.
+    if (!Framework.nativeSwapStartAndFinish())
+      return;
 
-    setPointsInternal(startPoint, endPoint);
     checkAndBuildRoute();
     if (mContainer != null)
       mContainer.updateMenu();
+    notifyIfSamePlaceTwiceInARow();
   }
 
   public void reverseRoute()

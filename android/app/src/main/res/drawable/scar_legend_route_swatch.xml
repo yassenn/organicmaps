@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A short piece of route line for the legend; the row tints it with the route colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="28"
+    android:viewportHeight="28">
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="M4,9 h20 a5,5 0 0 1 0,10 h-20 a5,5 0 0 1 0,-10 z" />
+</vector>

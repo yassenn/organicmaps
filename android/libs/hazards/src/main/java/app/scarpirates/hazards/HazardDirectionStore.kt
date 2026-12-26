@@ -33,8 +33,9 @@ class HazardDirectionStore(context: Context) {
     context.getSharedPreferences("hazards_directions", Context.MODE_PRIVATE)
 
   /** Every override. Parsed from a single string, cheap enough per map re-render. */
-  @Synchronized
-  fun all(): Map<String, UserDirection> {
+  fun all(): Map<String, UserDirection> = synchronized(LOCK) { read() }
+
+  private fun read(): Map<String, UserDirection> {
     val raw = prefs.getString(KEY, null) ?: return emptyMap()
     return try {
       val json = JSONObject(raw)
@@ -49,21 +50,29 @@ class HazardDirectionStore(context: Context) {
 
   fun get(id: String): UserDirection? = all()[id]
 
-  @Synchronized
-  fun set(id: String, direction: UserDirection) = put(id, direction)
+  fun set(id: String, direction: UserDirection) = change { it[id] = direction }
 
-  @Synchronized
-  fun clear(id: String) = put(id, null)
+  fun clear(id: String) = change { it.remove(id) }
 
-  private fun put(id: String, direction: UserDirection?) {
-    val map = all().toMutableMap()
-    if (direction == null) map.remove(id) else map[id] = direction
+  /** Gives [id] this answer unless it has one already (an answer carried over never replaces the driver's own). */
+  fun setIfAbsent(id: String, direction: UserDirection) = change { if (id !in it) it[id] = direction }
+
+  /**
+   * Read, change and write back as one step. Every store of the app shares the one map and the
+   * whole map is rewritten each time, so the lock is the process's, not this object's: a carry-over
+   * on a worker thread and the driver's tap on the main thread must not overwrite each other.
+   */
+  private fun change(block: (MutableMap<String, UserDirection>) -> Unit) = synchronized(LOCK) {
+    val map = read().toMutableMap()
+    block(map)
     val json = JSONObject()
     for ((k, v) in map) json.put(k, v.name)
+    // apply() changes what every reader in the process sees at once; the disk write follows.
     prefs.edit().putString(KEY, json.toString()).apply()
   }
 
   private companion object {
     const val KEY = "overrides"
+    val LOCK = Any()
   }
 }

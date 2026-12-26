@@ -18,6 +18,8 @@
 
 #include "geometry/screenbase.hpp"
 
+#include "base/math.hpp"
+
 #include <cstring>
 #include <string_view>
 
@@ -33,8 +35,10 @@ double constexpr kArrow3dScaleMin = 1.0;
 double constexpr kArrow3dScaleMax = 2.2;
 int constexpr kArrow3dMinZoom = 16;
 // A flat marker keeps one size at every zoom level. On the tilted map it is drawn a little larger, because lying
-// on the map plane it is seen at an angle there.
+// on the map plane it is seen at an angle there. It grows with the tilt up to this angle: the map can be tilted by hand
+// from 0 degrees, and the marker must not jump to another size at the first one.
 double constexpr kFlatArrowPerspectiveScale = 1.5;
+double constexpr kFlatArrowFullScaleAngle = math::DegToRad(15.0);
 }  // namespace arrow3d
 
 namespace
@@ -432,6 +436,13 @@ void Arrow3d::SetOutlineEnabled(bool enabled)
   m_enableOutline = enabled;
 }
 
+// static
+double Arrow3d::GetFlatScale(double tilt)
+{
+  double const t = math::Clamp(tilt / arrow3d::kFlatArrowFullScaleAngle, 0.0, 1.0);
+  return 1.0 + (arrow3d::kFlatArrowPerspectiveScale - 1.0) * t * t * (3.0 - 2.0 * t);
+}
+
 Arrow3d::Passes Arrow3d::GetPasses(bool isPerspective, bool routingMode) const
 {
   Passes passes;
@@ -514,7 +525,7 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   {
     if (m_isFlat)
     {
-      arrowScale *= arrow3d::kFlatArrowPerspectiveScale;
+      arrowScale *= GetFlatScale(screen.GetRotationAngle());
     }
     else
     {

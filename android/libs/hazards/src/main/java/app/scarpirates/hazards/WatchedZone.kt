@@ -24,7 +24,34 @@ object WatchedZone {
   @JvmStatic
   fun isZone(h: Hazard): Boolean = ends(h) != null
 
-  private fun canBeZone(type: HazardType) = type == HazardType.MOBILE_CAMERA || type == HazardType.POSSIBLE_RADAR
+  // A danger zone with a line is a stretch too (the official Moroccan motorway radar sections);
+  // without a line it stays a point.
+  private fun canBeZone(type: HazardType) =
+    type == HazardType.MOBILE_CAMERA || type == HazardType.POSSIBLE_RADAR || type == HazardType.DANGER_ZONE
+
+  /**
+   * A zone that holds for one direction of travel only, the way its line runs. Danger-zone
+   * stretches come as one row per direction (the same two ends, the line reversed), so each
+   * carriageway gets its own row and a pass brings one warning, not two.
+   */
+  @JvmStatic
+  fun isOneWay(h: Hazard): Boolean = h.type == HazardType.DANGER_ZONE
+
+  /** A stretch the official Moroccan list names as holding a radar somewhere: spoken as a possible radar zone. */
+  @JvmStatic
+  fun isRadarStretch(h: Hazard): Boolean =
+    h.type == HazardType.POSSIBLE_RADAR || isMotorwaySection(h)
+
+  /** One of the official Moroccan list's sections "on the motorway axes" (its annex 2, part 2). */
+  private fun isMotorwaySection(h: Hazard): Boolean =
+    h.type == HazardType.DANGER_ZONE && h.id.startsWith("ma-bo") && isZone(h)
+
+  /**
+   * The type [h] is shown, switched and spoken as. The Moroccan motorway sections are stored as
+   * danger zones, but that name is for France's zones: to the driver they are possible radar zones.
+   */
+  @JvmStatic
+  fun shownType(h: Hazard): HazardType = if (isRadarStretch(h)) HazardType.POSSIBLE_RADAR else h.type
 
   /** First and last point of the zone line as [lat, lon], or null when the row has no usable line. */
   @JvmStatic
@@ -81,13 +108,33 @@ object WatchedZone {
   fun distanceM(h: Hazard, lat: Double, lon: Double): Double =
     if (ends(h) != null) project(h.line!!, lat, lon).distanceM else meters(lat, lon, h.lat, h.lon)
 
-  private val REF = Regex("""\b([A-Z]{1,3})-?(\d{1,4})([a-z]?)\b""")
+  // Letters (a province's or an island's, some with a second part: SG-P-, RM-A), digits, an optional
+  // letter (N-340a, N-121C, N-121-C, A-403R3).
+  private val REF = Regex("""\b([A-Z]{1,3}|Ma|Me)(-[A-Z])?-?(\d{1,4}(?:\.\d{1,2})?)(?:-?([A-Za-z]\d?)(?![\w-])|(?!\w))""")
 
-  /** Road references in a text ("AP-7", "N-340a", "Autopista AP7"), normalised to "AP-7". */
+  // Kilometre posts, and the European numbers signed beside a road's own: they tell no road from another.
+  private val NOT_A_ROAD = setOf("KM", "PK", "E")
+
+  // The old national roads out of Madrid: N-I to N-VI, also written N-1 to N-6.
+  private val ROMAN_REF = Regex("""\bN-(VI|IV|V|III|II|I)(?:-?([A-Za-z])(?![\w-])|(?!\w))""")
+  private val ROMAN = listOf("I", "II", "III", "IV", "V", "VI")
+
+  /**
+   * Spanish road references in a text, in one spelling whatever the source's: "AP-7" for AP7,
+   * "MA-13" for Ma-13, "N-121c" for N-121-C, "N-6" for N-VI, "RMA-7" for RM-A7.
+   */
   @JvmStatic
-  fun refsIn(text: String?): Set<String> =
-    if (text.isNullOrBlank()) emptySet()
-    else REF.findAll(text).map { "${it.groupValues[1]}-${it.groupValues[2]}${it.groupValues[3]}" }.toSet()
+  fun refsIn(text: String?): Set<String> {
+    if (text.isNullOrBlank()) return emptySet()
+    val out = LinkedHashSet<String>()
+    for (m in REF.findAll(text)) {
+      val (letters, second, number, suffix) = m.destructured
+      if (letters in NOT_A_ROAD && second.isEmpty()) continue
+      out.add(letters.uppercase() + second.removePrefix("-") + "-" + number + suffix.lowercase())
+    }
+    for (m in ROMAN_REF.findAll(text)) out.add("N-${ROMAN.indexOf(m.groupValues[1]) + 1}${m.groupValues[2].lowercase()}")
+    return out
+  }
 
   private val MOROCCAN_REF = Regex("""\b(R?[NRP]|A)[ -]?0*(\d{1,4})\b""")
 
@@ -100,19 +147,39 @@ object WatchedZone {
     if (text.isNullOrBlank()) emptySet()
     else MOROCCAN_REF.findAll(text).map { it.groupValues[1].takeLast(1) + it.groupValues[2] }.toSet()
 
+  /** What a road's number says about a zone. */
+  enum class RoadMatch { SAME, OTHER, UNKNOWN }
+
+  /** The road numbers in [text], read the way [zone]'s country writes them. */
+  internal fun refsFor(zone: Hazard, text: String?): Set<String> = if (isRadarStretch(zone)) moroccanRefsIn(text) else refsIn(text)
+
+  /**
+   * Whether [road] (a name or reference, of the road driven or of a piece of the route) is the
+   * zone's road: its number is the same, or another, or nothing can tell.
+   */
+  @JvmStatic
+  fun roadMatch(zone: Hazard, road: String?): RoadMatch = roadMatch(zone, refsFor(zone, zone.road), refsFor(zone, road))
+
+  /**
+   * [roadMatch] on numbers already read. A Moroccan motorway section lies on a motorway whether or
+   * not its number is known, so a road that has numbers and none of them a motorway's (A...) is
+   * another road. A motorway with another number is no proof: they have been renumbered, and the
+   * phone's map can be older than the row.
+   */
+  internal fun roadMatch(zone: Hazard, zoneRefs: Set<String>, here: Set<String>): RoadMatch = when {
+    here.isEmpty() -> RoadMatch.UNKNOWN
+    zoneRefs.any { it in here } -> RoadMatch.SAME
+    isMotorwaySection(zone) -> if (here.none { it.startsWith("A") }) RoadMatch.OTHER else RoadMatch.UNKNOWN
+    else -> if (zoneRefs.isEmpty()) RoadMatch.UNKNOWN else RoadMatch.OTHER
+  }
+
   /**
    * True when the driver is known to be on another road than the zone's: the current road names a
    * reference and none of them is the zone's (route on the AP-7, zone on the N-340 beside it).
    * Unknown on either side -> false: a missed warning costs more than an extra one.
    */
   @JvmStatic
-  fun onOtherRoad(zone: Hazard, currentRoad: String?): Boolean {
-    val refs = if (zone.type == HazardType.POSSIBLE_RADAR) ::moroccanRefsIn else ::refsIn
-    val zoneRefs = refs(zone.road)
-    val here = refs(currentRoad)
-    if (zoneRefs.isEmpty() || here.isEmpty()) return false
-    return zoneRefs.none { it in here }
-  }
+  fun onOtherRoad(zone: Hazard, currentRoad: String?): Boolean = roadMatch(zone, currentRoad) == RoadMatch.OTHER
 
   internal fun meters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val dy = (lat2 - lat1) * 111_132.0

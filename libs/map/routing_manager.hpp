@@ -258,6 +258,9 @@ public:
   /// Reverses the complete route, including intermediate points. Returns false without changing points if either
   /// endpoint is missing.
   bool ReverseRoutePoints();
+  /// Exchanges the start and the finish and keeps the stops in their order. Returns false without changing points if
+  /// either endpoint is missing.
+  bool SwapStartAndFinish();
   void HideRoutePoint(RouteMarkType type, size_t intermediateIndex = 0);
   bool CouldAddIntermediatePoint() const;
   bool IsMyPosition(RouteMarkType type, size_t intermediateIndex = 0);

@@ -72,11 +72,19 @@ void Navigator::OnSize(int w, int h)
 {
   m2::RectD const & worldR = df::GetWorldRect();
 
-  m_Screen.OnSize(0, 0, w, h);
-  ShrinkAndScaleInto(m_Screen, worldR);
+  auto const resize = [&](ScreenBase & screen)
+  {
+    // The center of a tilted plane is not in the center of the viewport, keep there what the user sees.
+    bool const keepCenter = screen.HasManualTilt() && screen.isPerspective();
+    m2::PointD const center = screen.GetViewportCenter();
+    screen.OnSize(0, 0, w, h);
+    if (keepCenter)
+      screen.MatchGandP3d(center, screen.PixelRectIn3d().Center());
+    ShrinkAndScaleInto(screen, worldR);
+  };
 
-  m_StartScreen.OnSize(0, 0, w, h);
-  ShrinkAndScaleInto(m_StartScreen, worldR);
+  resize(m_Screen);
+  resize(m_StartScreen);
 }
 
 m2::PointD Navigator::GtoP(m2::PointD const & pt) const
@@ -280,6 +288,14 @@ bool Navigator::IsRotatingDuringScale() const
 void Navigator::SetAutoPerspective(bool enable)
 {
   m_Screen.SetAutoPerspective(enable);
+  SyncStartScreen();
+}
+
+void Navigator::SyncStartScreen()
+{
+  // DoDrag continues from the start screen, without this it brings the old perspective back.
+  // DoScale does not need the old one, it continues from the current screen.
+  m_StartScreen = m_Screen;
 }
 
 void Navigator::Enable3dMode()
@@ -289,6 +305,7 @@ void Navigator::Enable3dMode()
   double const angle = m_Screen.CalculateAutoPerspectiveAngle(m_Screen.GetScale());
   if (angle > 0)
     m_Screen.ApplyPerspective(angle, angle, m_Screen.GetAngleFOV());
+  SyncStartScreen();
 }
 
 void Navigator::SetRotationIn3dMode(double rotationAngle)
@@ -300,6 +317,43 @@ void Navigator::Disable3dMode()
 {
   if (m_Screen.isPerspective())
     m_Screen.ResetPerspective();
+  SyncStartScreen();
+}
+
+bool Navigator::SetManualTilt(double angle, m2::PointD const & pxAnchor)
+{
+  ScreenBase tilted = m_Screen;
+  tilted.SetManualTilt(angle);
+  return ApplyTilt(tilted, pxAnchor);
+}
+
+bool Navigator::ResetManualTilt(m2::PointD const & pxAnchor)
+{
+  ScreenBase tilted = m_Screen;
+  tilted.ResetManualTilt();
+  return ApplyTilt(tilted, pxAnchor);
+}
+
+bool Navigator::ApplyTilt(ScreenBase tilted, m2::PointD const & pxAnchor)
+{
+  bool const isChanged = tilted.GetRotationAngle() != m_Screen.GetRotationAngle();
+  if (isChanged)
+  {
+    tilted.MatchGandP3d(m_Screen.PtoG(m_Screen.P3dtoP(pxAnchor)), pxAnchor);
+
+    // The plane grows with the tilt and may cross a pole.
+    m2::RectD const & worldR = df::GetWorldRect();
+    if (!CheckBorders(tilted))
+    {
+      if (!CanShrinkInto(tilted, worldR))
+        return false;
+      ShrinkInto(tilted, worldR);
+    }
+  }
+
+  m_Screen = tilted;
+  SyncStartScreen();
+  return isChanged;
 }
 
 m2::AnyRectD ToRotated(Navigator const & navigator, m2::RectD const & rect)
