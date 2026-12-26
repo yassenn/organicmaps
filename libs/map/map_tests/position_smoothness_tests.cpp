@@ -126,6 +126,7 @@ public:
     bool m_navigation = false;  // Following a route, tilted map, 30 frames a second; otherwise browsing, 60.
     location::EMyPositionMode m_mode = location::Follow;
     double m_measureFrom = 3.0;
+    std::function<void(GpsInfo &)> m_disturb;  // What the receiver makes of the true position; nothing if empty.
   };
 
   struct Result
@@ -139,6 +140,9 @@ public:
     double m_maxAhead = 0.0;       // Farthest the marker ever was ahead of the car, metres.
     double m_maxPxStep = 0.0;      // Largest move of the marker on the screen in one frame, pixels.
     double m_frozen = 0.0;         // Share of frames in which the car drives and the marker stands still.
+    double m_path = 0.0;           // Way of the marker over the ground, metres.
+    double m_mapPath = 0.0;        // Way of the map's centre over the ground, metres.
+    double m_maxMapStep = 0.0;     // Longest move of the map's centre in one frame, metres.
   };
 
   Simulator(Drive const & drive, Params const & params) : m_drive(drive), m_params(params)
@@ -176,7 +180,7 @@ public:
     Result res;
     size_t frames = 0, frozen = 0, moving = 0;
     bool hasPrev = false;
-    m2::PointD prevPos, prevPx;
+    m2::PointD prevPos{0.0, 0.0}, prevPx{0.0, 0.0}, prevGround{0.0, 0.0};
     double prevBearing = 0.0;
     CarState prevCar;
 
@@ -192,6 +196,7 @@ public:
         auto const drawn = controller.GetDrawablePosition();
         auto const pos = ToMeters(drawn);
         auto const px = screen.PtoP3d(screen.GtoP(df::AdjustPointForViewport(drawn, screen)));
+        auto const ground = ToMeters(screen.GetOrg());
         double const bearing = math::RadToDeg(controller.GetDrawableAzimut());
         auto const car = m_drive.At(t);
         if (hasPrev && t >= m_params.m_measureFrom)
@@ -210,6 +215,9 @@ public:
           res.m_meanLag += lag;
           res.m_maxAhead = std::max(res.m_maxAhead, m2::DotProduct(pos - car.m_pos, ahead));
           res.m_maxPxStep = std::max(res.m_maxPxStep, (px - prevPx).Length());
+          res.m_path += step.Length();
+          res.m_mapPath += (ground - prevGround).Length();
+          res.m_maxMapStep = std::max(res.m_maxMapStep, (ground - prevGround).Length());
           ++frames;
           if (car.m_speed > 2.0)
           {
@@ -220,6 +228,7 @@ public:
         hasPrev = true;
         prevPos = pos;
         prevPx = px;
+        prevGround = ground;
         prevBearing = bearing;
         prevCar = car;
       }
@@ -233,6 +242,8 @@ public:
         fixArrival = fixTimes[nextFix++];
         beforeLast = last;
         last = MakeFix(fixArrival, m_drive.At(fixArrival));
+        if (m_params.m_disturb)
+          m_params.m_disturb(last);
         runs = 0;
         nextUpdate = fixArrival + taskDelay(rng);
       }
@@ -244,8 +255,8 @@ public:
         {
           if (m_params.m_navigation)
           {
-            auto const onRoad = m_drive.Match(
-                ToMeters(mercator::FromLatLon(info.m_latitude, info.m_longitude)), matched);
+            auto const pt = ToMeters(mercator::FromLatLon(info.m_latitude, info.m_longitude));
+            auto const onRoad = m_params.m_disturb ? MatchStanding(pt) : m_drive.Match(pt, matched);
             auto const speed = info.m_speed;
             auto const timestamp = info.m_timestamp;
             info = MakeFix(0.0, onRoad);
@@ -267,10 +278,11 @@ public:
 
     res.m_meanLag /= std::max<size_t>(frames, 1);
     res.m_frozen = moving == 0 ? 0.0 : static_cast<double>(frozen) / static_cast<double>(moving);
-    LOG(LINFO, (name, m_params.m_navigation ? "navigation:" : "browsing:", "max step", res.m_maxStep, "m, more than the car",
-                res.m_maxExcess, "m, back", res.m_maxBack, "m, turn", res.m_maxTurn, "deg, lag mean", res.m_meanLag, "max",
-                res.m_maxLag, "m, ahead", res.m_maxAhead, "m, on screen", res.m_maxPxStep, "px, frozen",
-                res.m_frozen * 100.0, "%"));
+    LOG(LINFO, (name, m_params.m_navigation ? "navigation:" : "browsing:", "max step", res.m_maxStep,
+                "m, more than the car", res.m_maxExcess, "m, back", res.m_maxBack, "m, turn", res.m_maxTurn,
+                "deg, lag mean", res.m_meanLag, "max", res.m_maxLag, "m, ahead", res.m_maxAhead, "m, on screen",
+                res.m_maxPxStep, "px, frozen", res.m_frozen * 100.0, "%, way of the marker", res.m_path,
+                "m, of the map", res.m_mapPath, "m, map step", res.m_maxMapStep, "m"));
     return res;
   }
 
@@ -320,6 +332,16 @@ public:
   bool OnNewVisibleViewport(m2::RectD const &, m2::RectD const &, bool, m2::PointD &) override { return false; }
 
 private:
+  /// Route matching of a car that stands on a straight road: the foot point, which may also move back.
+  CarState MatchStanding(m2::PointD const & pt) const
+  {
+    auto car = m_drive.At(0.0);
+    double const a = math::DegToRad(car.m_bearing);
+    m2::PointD const dir(std::sin(a), std::cos(a));
+    car.m_pos = dir * m2::DotProduct(pt, dir);
+    return car;
+  }
+
   GpsInfo Predict(GpsInfo const & beforeLast, GpsInfo const & last, uint64_t runs, double sinceFix) const
   {
     using extrapolation::Extrapolator;
@@ -404,10 +426,8 @@ std::vector<Scenario> MakeScenarios()
                        EverySecond(25)});
 
   // Brakes from 50 km/h with 3.5 m/s^2, stands, no speed noise.
-  scenarios.push_back({"stop, 50 km/h",
-                       {20, 40, [](double t) { return std::max(0.0, 50.0 / 3.6 - std::max(0.0, t - 8.35) * 3.5); }, Straight},
-                       20,
-                       EverySecond(20)});
+  auto const braking = [](double t) { return std::max(0.0, 50.0 / 3.6 - std::max(0.0, t - 8.35) * 3.5); };
+  scenarios.push_back({"stop, 50 km/h", {20, 40, braking, Straight}, 20, EverySecond(20)});
   return scenarios;
 }
 
@@ -473,5 +493,48 @@ UNIT_TEST(PositionSmoothness_SignalLostAndBack)
     TEST_LESS(res.m_maxAhead, 0.3, (navigation));
     TEST_LESS(res.m_maxPxStep, 1.0, (navigation));
   }
+}
+
+// A car at a traffic light or parked, and a receiver whose position wanders 1 to 2 m around it.
+void MeasureStanding(bool navigation, bool jumpy, bool noisySpeed)
+{
+  Drive const drive{63, 40, [](double) { return 0.0; }, Straight};
+  std::mt19937 rng(7);
+  std::normal_distribution<double> noise(0.0, 1.0);
+  // Drifting: each error is much like the one before. Jumpy: each is a new one, worse than real receivers.
+  double const keep = jumpy ? 0.0 : 0.9;
+  m2::PointD error(noise(rng), noise(rng));
+  auto const disturb = [&](GpsInfo & info)
+  {
+    double const fresh = std::sqrt(1.0 - keep * keep);
+    double const east = noise(rng), north = noise(rng);
+    error = error * keep + m2::PointD(east, north) * fresh;
+    info.m_latitude += error.y / kMetersPerDegree;
+    info.m_longitude += error.x / (kMetersPerDegree * std::cos(math::DegToRad(kStartLat)));
+    double const speed = std::fabs(noise(rng)) * 0.2;
+    double const bearing = 180.0 + 60.0 * noise(rng);
+    if (noisySpeed)
+    {
+      info.m_speed = speed;
+      info.m_bearing = std::fmod(bearing + 720.0, 360.0);
+    }
+  };
+  std::string const name = std::string("standing 1 min, ") + (jumpy ? "jumpy" : "drifting") +
+                           (noisySpeed ? ", speed 0-0.5 m/s" : ", speed 0");
+  Simulator::Params const params{navigation, navigation ? location::FollowAndRotate : location::Follow, 3.0, disturb};
+  auto const res = Simulator(drive, params).Run(name, 63, EverySecond(63));
+  if (std::getenv("POSITION_SMOOTHNESS_MEASURE_ONLY"))
+    return;
+  // It may wander with the receiver, but not in jumps, and marker and map move together.
+  TEST_LESS(res.m_maxStep, 0.7, (name, navigation));
+  TEST_LESS(res.m_maxPxStep, 1.0, (name, navigation));
+}
+
+UNIT_TEST(PositionSmoothness_Standing)
+{
+  for (bool const navigation : {false, true})
+    for (bool const jumpy : {false, true})
+      for (bool const noisySpeed : {false, true})
+        MeasureStanding(navigation, jumpy, noisySpeed);
 }
 }  // namespace position_smoothness_tests
