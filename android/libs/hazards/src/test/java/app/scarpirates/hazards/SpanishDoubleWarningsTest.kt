@@ -39,7 +39,7 @@ class SpanishDoubleWarningsTest {
 
   private class Said(val atM: Double, val alert: HazardAlert)
 
-  private class Drive(val said: List<Said>, val fixes: List<Pair<Double, List<Double>>>)
+  private class Drive(val said: List<Said>, val fixes: List<Pair<Double, List<Double>>>, val turnedAtM: Double)
 
   @Before
   fun load() {
@@ -56,23 +56,34 @@ class SpanishDoubleWarningsTest {
 
   private fun stretch(n: Int) = rows.single { it.id == id(n) }
 
-  /** One position a second at 90 km/h, from 1.5 km before the first point; what the stretches of [place] say. */
-  private fun drive(place: Place, back: Boolean, withRoute: Boolean): Drive {
+  /**
+   * One position a second at 90 km/h, from 1.5 km before the first point; what the stretches of [place] say.
+   * With [turnM], he goes straight on for that long past the last point, turns round and drives it all back.
+   */
+  private fun drive(place: Place, back: Boolean, withRoute: Boolean, turnM: Double? = null): Drive {
     HazardAlertService.reset()
     clock += 6 * 3_600_000L
     val way = place.way.map { (n, end) -> stretch(n).line!![end] }.let { if (back) it.reversed() else it }
     val first = WatchedZone.meters(way[0][0], way[0][1], way[1][0], way[1][1])
     // The first leg can be a few metres long: run up along the line to the last point instead.
     val aim = if (first < 100) way.last() else way[1]
-    val leg = WatchedZone.meters(way[0][0], way[0][1], aim[0], aim[1])
-    val path = listOf(List(2) { way[0][it] + (way[0][it] - aim[it]) * 1_500 / leg }) + way
+    val aimM = WatchedZone.meters(way[0][0], way[0][1], aim[0], aim[1])
+    val there = listOf(List(2) { way[0][it] + (way[0][it] - aim[it]) * 1_500 / aimM }) + way
+    val path = if (turnM == null) there else {
+      val (p, q) = there.takeLast(2)
+      val last = WatchedZone.meters(p[0], p[1], q[0], q[1])
+      there + listOf(List(2) { q[it] + (q[it] - p[it]) * turnM / last }) + there.reversed()
+    }
     val route = if (withRoute) path.flatten().toDoubleArray() else null
     val roads = if (withRoute) RouteRoads.parse("${path.size - 1}\t${place.road}\n", path.size - 1) else null
     val ids = place.stretches.map(::id).toSet()
     val said = ArrayList<Said>()
     val fixes = ArrayList<Pair<Double, List<Double>>>()
     var driven = 0.0
-    for ((p, q) in path.zipWithNext()) {
+    var turnedAtM = 0.0
+    for ((leg, ends) in path.zipWithNext().withIndex()) {
+      val (p, q) = ends
+      if (leg == there.size) turnedAtM = driven
       val m = WatchedZone.meters(p[0], p[1], q[0], q[1])
       val steps = Math.max(1, Math.ceil(m / 25).toInt())
       val heading = (Math.toDegrees(Math.atan2((q[1] - p[1]) * Math.cos(Math.toRadians(p[0])), q[0] - p[0])) + 360) % 360
@@ -85,7 +96,7 @@ class SpanishDoubleWarningsTest {
         driven += m / steps
       }
     }
-    return Drive(said, fixes)
+    return Drive(said, fixes, turnedAtM)
   }
 
   private fun everyDrive(places: List<Place>, check: (Place, String, Drive) -> Unit) {
@@ -181,6 +192,20 @@ class SpanishDoubleWarningsTest {
       assertEquals("at $speed m/s", listOf("a"), straight(engine, rows, -3_000.0, 9_000.0, speed = speed).ids())
       assertEquals("back at $speed m/s", listOf("b", "a"), straight(engine, rows, 9_000.0, -3_000.0, speed = speed).ids())
     }
+  }
+
+  /** He passes the stretches of the N-521, turns round a little past the last one, and is told of all of them again. */
+  @Test
+  fun afterAUTurnTheWayBackIsTold() {
+    val n521 = doubles.single { it.road == "N-521" }
+    val silent = ArrayList<String>()
+    for (turnM in listOf(1_050.0, 1_150.0, 1_250.0)) for (back in listOf(false, true)) {
+      val d = drive(n521, back, withRoute = false, turnM = turnM)
+      val told = d.said.filter { it.atM >= d.turnedAtM }.flatMap { listOf(it.alert) + it.alert.joined }.map { it.hazard.id }.toSet()
+      val missing = n521.stretches.filter { id(it) !in told }
+      if (missing.isNotEmpty()) silent.add("${if (back) "back, " else ""}$turnM m past the end: $missing")
+    }
+    assertEquals("", silent.joinToString("\n"))
   }
 
   /** Two arms of one road that begin together and lead 60 degrees apart are not one length. */
