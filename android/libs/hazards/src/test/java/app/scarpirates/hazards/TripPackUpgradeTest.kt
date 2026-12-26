@@ -86,8 +86,9 @@ class TripPackUpgradeTest {
     TripPack.apply(store, new)
     assertEquals(store.ids(), fresh.map { it.id }.toSet())
     assertEquals(emptySet<String>(), fresh.map { it.id }.toSet() intersect left)
+    val kept = store.ids()
     // No camera twice: every close pair of one type is one the new pack itself ships (two carriageways).
-    assertEquals(closePairs(new.filter { it.id in store.ids() }), closePairs(fresh))
+    assertEquals(closePairs(new.filter { it.id in kept }), closePairs(fresh))
     // The device that had two rows (its node and its relation) is there once, under the node's id.
     assertEquals(listOf("osm-n10111273239"), fresh.filter { it.id == "osm-n10111273239" || it.id == "osm-r14708002" }.map { it.id })
     // Every id the backend lists as gone is gone, every one it lists as new is there.
