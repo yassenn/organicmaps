@@ -44,6 +44,7 @@
 #include "geometry/segment2d.hpp"
 
 #include "base/assert.hpp"
+#include "base/timer.hpp"
 #include "base/exception.hpp"
 #include "base/logging.hpp"
 #include "base/scope_guard.hpp"
@@ -448,6 +449,7 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
                                              bool adjustToPrevRoute, bool needAlternatives,
                                              RouterDelegate const & delegate, RoutesResult & result)
 {
+  base::ScopedTimerWithLog rsT_829847("RS CalculateRoute total");
   auto const & startPoint = checkpoints.GetStart();
   auto const & finalPoint = checkpoints.GetFinish();
 
@@ -788,6 +790,7 @@ RouterResultCode IndexRouter::DoCalculateRoute(Checkpoints const & checkpoints, 
                                                RouterDelegate const & delegate, Route & route)
 {
   m_lastRoute.reset();
+  base::ScopedTimerWithLog rsT_551634("RS DoCalculateRoute");
 
   TrafficStash::Guard guard(m_trafficStash);
   std::unique_ptr<WorldGraph> ownGraph;
@@ -1120,6 +1123,7 @@ RouterResultCode IndexRouter::CalculateSubrouteLeapsOnlyMode(Checkpoints const &
   std::vector<RouteWeight> candidateMidWeights;
 
   {
+    base::ScopedTimerWithLog rsT_l("RS leaps cross-mwm search");
     LeapsGraph leapsGraph(starter, MwmHierarchyHandler(m_numMwmIds, m_countryParentNameGetterFn));
 
     AStarSubProgress leapsProgress(mercator::ToLatLon(checkpoints.GetPoint(subrouteIdx)),
@@ -1264,6 +1268,7 @@ RouterResultCode IndexRouter::CalculateSubrouteLeapsOnlyMode(Checkpoints const &
 
     // Select best candidate by calculating start/end sub-routes and using candidateMidWeights.
     RouteWeight bestW = GetAStarWeightMax<RouteWeight>();
+    base::ScopedTimerWithLog rsT_655751("RS leaps candidates (end sub-routes)");
     for (size_t i = 0; i < candidates.size(); ++i)
     {
       auto const & c = candidates[i];
@@ -1292,6 +1297,7 @@ RouterResultCode IndexRouter::CalculateSubrouteLeapsOnlyMode(Checkpoints const &
     return RouterResultCode::RouteNotFound;
 
   // Calculate route for the best candidate.
+  base::ScopedTimerWithLog rsT_p("RS ProcessLeapsJoints (per-map searches)");
   RoutingResultT result;
   ProcessLeapsJoints(bestC->m_path, starter, progress, calculator, result);
 
@@ -1407,6 +1413,7 @@ RouterResultCode IndexRouter::AdjustRoute(Checkpoints const & checkpoints, m2::P
 
 std::unique_ptr<WorldGraph> IndexRouter::MakeWorldGraph()
 {
+  base::ScopedTimerWithLog rsT_277295("RS MakeWorldGraph");
   // Use saved routing options for all types (car, bicycle, pedestrian).
   RoutingOptions const routingOptions = RoutingOptions::LoadCarOptionsFromSettings();
   /// @DebugNote
@@ -1440,6 +1447,7 @@ int IndexRouter::PointsOnEdgesSnapping::Snap(m2::PointD const & start, m2::Point
                                              m2::PointD const & direction, FakeEnding & startEnding,
                                              FakeEnding & finishEnding, bool & startIsCodirectional)
 {
+  base::ScopedTimerWithLog rsT_599856("RS Snap start/finish");
   if (m_startSegments.empty())  // A first call for the first starting point
   {
     FillDeadEndsCache(finish);
@@ -1963,6 +1971,7 @@ RouterResultCode IndexRouter::RedressRoute(std::vector<Segment> const & segments
                                            IndexGraphStarter & starter, Route & route)
 {
   CHECK(!segments.empty(), ());
+  base::ScopedTimerWithLog rsT_665190("RS RedressRoute total");
   IndexGraphStarter::CheckValidRoute(segments);
 
   size_t const segsCount = segments.size();
@@ -1989,7 +1998,10 @@ RouterResultCode IndexRouter::RedressRoute(std::vector<Segment> const & segments
   }
 
   m_directionsEngine->SetVehicleType(m_vehicleType);
-  ReconstructRoute(*m_directionsEngine, roadGraph, cancellable, junctions, times, route);
+  {
+    base::ScopedTimerWithLog rsT_r("RS ReconstructRoute (turns/directions)");
+    ReconstructRoute(*m_directionsEngine, roadGraph, cancellable, junctions, times, route);
+  }
 
   if (cancellable.IsCancelled())
     return RouterResultCode::Cancelled;
