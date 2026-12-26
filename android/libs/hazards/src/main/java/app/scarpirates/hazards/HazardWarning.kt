@@ -12,11 +12,18 @@ data class HazardWarning(
 ) {
   companion object {
     private const val STEP_M = 50
+    /** More than half a step, so a car standing between two steps does not flip the text. */
+    private const val KEEP_M = 35.0
 
-    fun of(alert: HazardAlert, speedLimitMps: Double?): HazardWarning {
+    /** [shown] is what the screen shows now. */
+    fun of(alert: HazardAlert, speedLimitMps: Double?, shown: HazardWarning? = null): HazardWarning {
       val zoneKm = alert.zoneKm
-      val steps = maxOf(1, Math.round(alert.distanceM / STEP_M).toInt())
-      return HazardWarning(alert.hazard.type, if (zoneKm != null) 0 else steps * STEP_M, zoneKm, speedLimitMps)
+      val distanceM = when {
+        zoneKm != null -> 0
+        shown != null && shown.zoneKm == null && Math.abs(alert.distanceM - shown.distanceM) < KEEP_M -> shown.distanceM
+        else -> maxOf(1, Math.round(alert.distanceM / STEP_M).toInt()) * STEP_M
+      }
+      return HazardWarning(alert.hazard.type, distanceM, zoneKm, speedLimitMps)
     }
   }
 }

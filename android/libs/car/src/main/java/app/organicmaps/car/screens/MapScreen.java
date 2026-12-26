@@ -46,8 +46,6 @@ public class MapScreen extends BaseMapScreen
   @Override
   protected Template onGetTemplateImpl()
   {
-    SuggestionsHelpers.updateSuggestions(getCarContext());
-
     final NavigationTemplate.Builder builder = new NavigationTemplate.Builder();
     builder.setMapActionStrip(
         UiHelpers.createMapActionStrip(getCarContext(), getSurfaceRenderer(), getLocationHelper()));
@@ -57,6 +55,14 @@ public class MapScreen extends BaseMapScreen
     if (getScreenManager().getTop() == this)
       mAfterMapShown.onMapTemplate(UiThread::runLater);
     return builder.build();
+  }
+
+  @Override
+  public void onStart(@NonNull LifecycleOwner owner)
+  {
+    super.onStart(owner);
+    // Not with every template: a hazard warning refreshes the template often.
+    SuggestionsHelpers.updateSuggestions(getCarContext());
   }
 
   @Override

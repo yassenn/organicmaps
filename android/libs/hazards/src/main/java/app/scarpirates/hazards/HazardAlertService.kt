@@ -66,7 +66,7 @@ object HazardAlertService {
 
   @VisibleForTesting
   internal var speedLimitLookup: (HazardFix) -> Double = { fix ->
-    Framework.nativeGetRoadSpeedLimitMps(fix.lat, fix.lon, fix.headingDeg ?: -1.0)
+    Framework.nativeGetRoadSpeedLimitMps(fix.lat, fix.lon, fix.headingDeg!!)
   }
 
   /**
@@ -247,7 +247,7 @@ object HazardAlertService {
     } else if (fix != null) {
       updateSpeedLimit(fix)
     }
-    val warning = alert?.let { HazardWarning.of(it, speedLimitMps) }
+    val warning = alert?.let { HazardWarning.of(it, speedLimitMps, currentWarning) }
     if (warning == currentWarning) return
     currentWarning = warning
     warningListeners.forEach { it.onHazardWarningChanged() }
@@ -261,6 +261,8 @@ object HazardAlertService {
       speedLimitAtMs = 0L
       return
     }
+    // Without a direction (standing at a junction) the nearest road may be the one that crosses.
+    if (fix.headingDeg == null) return
     val now = SystemClock.elapsedRealtime()
     if (speedLimitAtMs != 0L && now - speedLimitAtMs < SPEED_LIMIT_MS) return
     speedLimitAtMs = now

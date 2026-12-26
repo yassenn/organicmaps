@@ -35,7 +35,7 @@ class HazardWarningTrackerTest {
     assertEquals("a", fix(at(200.0)))
     assertEquals(300.0, tracker.current!!.distanceM, 2.0)
     assertEquals("a", fix(at(495.0)))
-    assertNull(fix(at(510.0)))
+    assertNull(fix(at(520.0)))
     // Nothing brings it back but a new alert.
     assertNull(fix(at(400.0)))
   }
@@ -44,8 +44,41 @@ class HazardWarningTrackerTest {
   fun aFastCarThatSkipsTheCameraBetweenFixesClearsItSoon() {
     fix(at(0.0), HazardAlert(camera("a", 500.0), 500.0))
     fix(at(440.0))
-    assertEquals("a", fix(at(560.0)))
-    assertNull(fix(at(680.0)))
+    assertNull(fix(at(560.0)))
+  }
+
+  @Test
+  fun driftWhileStandingNearTheCameraKeepsTheWarning() {
+    fix(at(400.0), HazardAlert(camera("a", 500.0), 100.0))
+    assertEquals("a", fix(at(470.0)))
+    for (north in listOf(468.0, 464.0, 460.0, 455.0, 450.0))
+      assertEquals("a", fix(at(north, heading = null).copy(speedMps = 0.3)))
+    assertNull(fix(at(520.0)))
+  }
+
+  @Test
+  fun aRoundaboutBeforeTheCameraKeepsTheWarning() {
+    fix(at(300.0), HazardAlert(camera("a", 500.0), 200.0))
+    assertEquals("a", fix(at(455.0, 5.0, heading = 90.0)))
+    assertEquals("a", fix(at(450.0, 15.0, heading = 180.0)))
+    assertEquals("a", fix(at(445.0, 5.0, heading = 270.0)))
+    assertEquals("a", fix(at(455.0, 0.0)))
+    assertNull(fix(at(520.0)))
+  }
+
+  @Test
+  fun aCameraBesideTheRoadGoesAwaySoonAfterItIsPassed() {
+    fix(at(0.0, 60.0), HazardAlert(camera("a", 500.0), 504.0))
+    assertEquals("a", fix(at(495.0, 60.0)))
+    assertNull(fix(at(590.0, 60.0)))
+  }
+
+  @Test
+  fun theWayBeforeTheWarningDoesNotCount() {
+    fix(at(5_000.0), HazardAlert(camera("old", 5_100.0), 100.0))
+    assertNull(fix(at(5_200.0)))
+    // Crawling 2 km further south, no GPS bearing, when a new report arrives.
+    assertEquals("new", fix(at(3_000.0, heading = null), HazardAlert(camera("new", 3_040.0), 40.0)))
   }
 
   @Test
@@ -74,9 +107,9 @@ class HazardWarningTrackerTest {
     fix(at(0.0), HazardAlert(camera("police", 800.0, HazardType.POLICE), 800.0))
     assertEquals("camera", fix(at(100.0), HazardAlert(camera("camera", 600.0), 500.0)))
     assertEquals("camera", fix(at(590.0)))
-    assertEquals("police", fix(at(610.0)))
-    assertEquals(190.0, tracker.current!!.distanceM, 2.0)
-    assertNull(fix(at(810.0)))
+    assertEquals("police", fix(at(620.0)))
+    assertEquals(180.0, tracker.current!!.distanceM, 2.0)
+    assertNull(fix(at(820.0)))
   }
 
   @Test
@@ -120,7 +153,11 @@ class HazardWarningTrackerTest {
     val zone = zone(0.0 to 0.0, 5_000.0 to 0.0, 10_000.0 to 0.0)
     fix(at(4_000.0), HazardAlert(zone, 0.0, zoneLengthM = 6_000.0))
     assertEquals("zone", fix(at(4_100.0, 100.0, heading = 90.0)))
-    assertNull(fix(at(4_100.0, 250.0, heading = 90.0)))
+    // One bad position, then off the road for good.
+    assertEquals("zone", fix(at(4_100.0, 900.0, heading = 90.0)))
+    assertEquals("zone", fix(at(4_100.0, 150.0, heading = 90.0)))
+    assertEquals("zone", fix(at(4_100.0, 250.0, heading = 90.0)))
+    assertNull(fix(at(4_100.0, 300.0, heading = 90.0)))
 
     fix(at(-700.0), HazardAlert(zone, 700.0, zoneLengthM = 10_000.0))
     assertEquals("zone", fix(at(-500.0)))
@@ -141,7 +178,7 @@ class HazardWarningTrackerTest {
     val zone = zone(0.0 to 0.0, 5_000.0 to 0.0, 10_000.0 to 0.0)
     fix(at(1_000.0), HazardAlert(zone, 0.0, zoneLengthM = 9_000.0))
     assertEquals("police", fix(at(1_100.0), HazardAlert(camera("police", 1_500.0, HazardType.POLICE), 400.0)))
-    assertEquals("zone", fix(at(1_510.0)))
+    assertEquals("zone", fix(at(1_520.0)))
   }
 
   @Test
@@ -153,6 +190,11 @@ class HazardWarningTrackerTest {
     assertEquals(shown, HazardWarning.of(alert.copy(distanceM = 480.0), 25.0))
     assertEquals(450, HazardWarning.of(alert.copy(distanceM = 470.0), 25.0).distanceM)
     assertEquals(50, HazardWarning.of(alert.copy(distanceM = 3.0), 25.0).distanceM)
+
+    // Standing between two steps.
+    val near = alert.copy(distanceM = 470.0)
+    assertEquals(500, HazardWarning.of(near, 25.0, shown).distanceM)
+    assertEquals(450, HazardWarning.of(near.copy(distanceM = 460.0), 25.0, shown).distanceM)
 
     val zone = HazardWarning.of(alert.copy(distanceM = 300.0, zoneLengthM = 6_900.0), null)
     assertNotNull(zone.zoneKm)

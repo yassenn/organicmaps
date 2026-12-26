@@ -72,10 +72,25 @@ class CurrentWarningTest {
     assertEquals(300, HazardAlertService.currentWarning!!.distanceM)
     assertEquals(2, changes)
 
-    drive(40.0046)
+    drive(40.0048)
     assertNull(HazardAlertService.currentWarning)
     assertEquals(3, changes)
     drive(40.005)
+    assertEquals(3, changes)
+  }
+
+  @Test
+  fun anotherWarningReplacesTheFirst() {
+    val police = camera.copy(id = "police", type = HazardType.POLICE, lat = 40.0022)
+    val store = HazardStore(context)
+    store.upsert(listOf(police))
+    store.close()
+    drive(40.0, alert)
+    drive(40.0001, HazardAlert(police, 233.0))
+    assertEquals(HazardType.POLICE, HazardAlertService.currentWarning!!.type)
+    assertEquals(2, changes)
+    drive(40.0025)
+    assertEquals(HazardType.FIXED_CAMERA, HazardAlertService.currentWarning!!.type)
     assertEquals(3, changes)
   }
 

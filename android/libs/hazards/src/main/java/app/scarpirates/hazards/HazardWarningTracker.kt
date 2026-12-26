@@ -13,11 +13,13 @@ internal class HazardWarningTracker {
     var startOffM = Double.NaN
     var closestOffM = Double.MAX_VALUE
     var entered = false
+    var fixesOffZone = 0
   }
 
   private val tracked = LinkedHashMap<String, Tracked>()
   private var bearing: Double? = null
   private var bearingFrom: HazardFix? = null
+  private var lastFix: HazardFix? = null
 
   /** The warning to show, with its distance at the last fix: the nearest exact place, else the nearest zone. */
   @get:Synchronized
@@ -28,11 +30,27 @@ internal class HazardWarningTracker {
    * One location fix, with the warning the engine raised for it, if any. Hazards for which [applies]
    * is false (switched off, other side, gone from the database) are dropped.
    */
-  @Synchronized
   fun onFix(fix: HazardFix, alert: HazardAlert?, applies: (Hazard) -> Boolean) {
-    updateBearing(fix)
-    if (alert != null) tracked[alert.hazard.id] = Tracked(alert)
-    tracked.values.removeAll { !applies(it.alert.hazard) || isOver(it, fix) }
+    // Asks the database: not under the lock, which the main thread takes too.
+    val gone = hazards().filterNot(applies)
+    val raised = alert?.takeIf { applies(it.hazard) }
+    synchronized(this) {
+      if (tracked.isEmpty()) forgetWay() // fixes are not fed while there is nothing to follow
+      updateBearing(fix)
+      gone.forEach { tracked.remove(it.id) }
+      if (raised != null) tracked[raised.hazard.id] = Tracked(raised)
+      tracked.values.removeAll { isOver(it, fix) }
+      lastFix = fix
+    }
+  }
+
+  @Synchronized
+  private fun hazards(): List<Hazard> = tracked.values.map { it.alert.hazard }
+
+  private fun forgetWay() {
+    bearing = null
+    bearingFrom = null
+    lastFix = null
   }
 
   @Synchronized
@@ -43,13 +61,17 @@ internal class HazardWarningTracker {
   @Synchronized
   fun clear() {
     tracked.clear()
-    bearing = null
-    bearingFrom = null
+    forgetWay()
   }
 
   /** The GPS bearing, else the one between fixes; kept while the car stands still. */
   private fun updateBearing(fix: HazardFix) {
     val from = bearingFrom
+    // Standing still, the position drifts: that is not a direction of travel.
+    if (fix.headingDeg == null && fix.speedMps != null && fix.speedMps < MIN_BEARING_SPEED_MPS) {
+      bearingFrom = null
+      return
+    }
     if (fix.headingDeg != null) bearing = fix.headingDeg
     else if (from != null) {
       if (WatchedZone.meters(from.lat, from.lon, fix.lat, fix.lon) < MIN_BEARING_DISTANCE_M) return
@@ -66,7 +88,11 @@ internal class HazardWarningTracker {
 
     val distance = WatchedZone.meters(fix.lat, fix.lon, hazard.lat, hazard.lon)
     t.alert = t.alert.copy(distanceM = distance)
-    if (distance <= AT_POINT_M && isBehind(fix, hazard.lat, hazard.lon)) return true
+    // Fixes can be 100 m apart: what counts is how close the way between them came.
+    lastFix?.let { from ->
+      val way = WatchedZone.project(from.lat, from.lon, fix.lat, fix.lon, hazard.lat, hazard.lon)
+      t.closestOffM = minOf(t.closestOffM, way.distanceM)
+    }
     return isLeftBehind(t, fix, distance, hazard.lat, hazard.lon)
   }
 
@@ -93,15 +119,22 @@ internal class HazardWarningTracker {
     if (!t.entered) return isLeftBehind(t, fix, off, entry[0], entry[1])
     val atExit = left <= AT_POINT_M &&
       (WatchedZone.meters(fix.lat, fix.lon, exit[0], exit[1]) <= ZONE_CORRIDOR_M || isBehind(fix, exit[0], exit[1]))
-    return atExit || off > LEFT_M
+    t.fixesOffZone = if (off > LEFT_M) t.fixesOffZone + 1 else 0
+    return atExit || t.fixesOffZone > 1 // one bad position does not end a zone
   }
 
   /** The driver turned off before reaching the hazard, or passed it at some distance. */
   private fun isLeftBehind(t: Tracked, fix: HazardFix, offM: Double, lat: Double, lon: Double): Boolean {
     if (t.startOffM.isNaN()) t.startOffM = offM
     t.closestOffM = minOf(t.closestOffM, offM)
-    // A bend can point the car away from a hazard that is still ahead: some way has to follow.
-    return offM > t.startOffM + LEFT_M || (offM > t.closestOffM + AWAY_M && isBehind(fix, lat, lon))
+    // A bend or a roundabout can point the car away from a hazard that is still ahead: some way has
+    // to follow, less of it the closer the car has been.
+    val away = when {
+      t.closestOffM <= AT_POINT_M -> 15.0
+      t.closestOffM <= NEAR_POINT_M -> 40.0
+      else -> 100.0
+    }
+    return offM > t.startOffM + LEFT_M || (offM > t.closestOffM + away && isBehind(fix, lat, lon))
   }
 
   private fun isBehind(fix: HazardFix, lat: Double, lon: Double): Boolean {
@@ -111,9 +144,9 @@ internal class HazardWarningTracker {
 
   private companion object {
     const val MIN_BEARING_DISTANCE_M = 5.0
-    /** This close and behind the driver: passed. */
+    const val MIN_BEARING_SPEED_MPS = 2.0
     const val AT_POINT_M = 50.0
-    const val AWAY_M = 100.0
+    const val NEAR_POINT_M = 150.0
     const val LEFT_M = 200.0
     const val ZONE_CORRIDOR_M = 150.0
   }
