@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- One hazard legend row (SCA-54 Rev 10 §6): 28 dp glyph-on-plate + type name +
-     one-line meaning + the spoken phrase. 56 dp min row height. -->
+     one-line meaning + the spoken phrase. 56 dp min row height. Also used for the
+     extra camera rows and the route colour rows (swatch instead of glyph, no phrase). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:tools="http://schemas.android.com/tools"
   android:id="@+id/hazard_legend_row"

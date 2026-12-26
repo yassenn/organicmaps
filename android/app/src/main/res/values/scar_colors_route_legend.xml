@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Swatches of the "Colours on the route" block of the hazard legend. They repeat the colours
+       the route line is drawn with (native); the purple swatch uses scar_marker_possible_radar. -->
+  <color name="scar_legend_route_normal">#FF0087FF</color>
+  <color name="scar_legend_route_red">#FFD93025</color>
+  <color name="scar_legend_route_orange">#FFFF7A00</color>
+  <color name="scar_legend_route_yellow">#FFE0B93B</color>
+</resources>
