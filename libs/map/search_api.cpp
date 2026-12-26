@@ -8,6 +8,7 @@
 
 #include "storage/downloader_search_params.hpp"
 
+#include "indexer/categories_holder.hpp"
 #include "indexer/feature_data.hpp"
 #include "indexer/feature_utils.hpp"
 #include "indexer/scales.hpp"
@@ -232,6 +233,8 @@ bool SearchAPI::SearchInViewport(ViewportSearchParams params)
 
 bool SearchAPI::SearchInDownloader(storage::DownloaderSearchParams params)
 {
+  m_placeMapSearch.reset();
+
   SearchParams p;
   p.m_query = params.m_query;
   p.m_inputLocale = params.m_inputLocale;
@@ -246,6 +249,69 @@ bool SearchAPI::SearchInDownloader(storage::DownloaderSearchParams params)
   p.m_onResults = DownloaderSearchCallback(*this, m_dataSource, m_infoGetter, m_storage, std::move(params));
 
   return Search(std::move(p), true /* forceSearch */);
+}
+
+void SearchAPI::FindPlaceMap(std::string const & query, std::string const & inputLocale, Results const & results,
+                             OnPlaceMapFound onFound)
+{
+  CancelSearch(Mode::Downloader);
+
+  auto places = GetPlaceNames(query, inputLocale, GetDefaultCategories());
+  std::erase_if(places, [&results](PlaceName const & place) { return HasResultWithPlace(results, place); });
+  if (places.empty())
+    return;
+
+  m_placeMapSearch = std::make_shared<PlaceMapSearch>();
+  m_placeMapSearch->m_inputLocale = inputLocale;
+  m_placeMapSearch->m_places = std::move(places);
+  m_placeMapSearch->m_onFound = std::move(onFound);
+  SearchCurrentPlace();
+}
+
+void SearchAPI::SearchCurrentPlace()
+{
+  auto const & place = m_placeMapSearch->m_places[m_placeMapSearch->m_current];
+
+  SearchParams p;
+  p.m_query = ToSearchQuery(place);
+  p.m_inputLocale = m_placeMapSearch->m_inputLocale;
+  p.m_position = m_delegate.GetCurrentPosition();
+  SetViewportIfPossible(p);  // Search request will be delayed if viewport is not available.
+  p.m_mode = Mode::Downloader;
+
+  std::weak_ptr<PlaceMapSearch> const search = m_placeMapSearch;
+  p.m_onResults = PlaceMapCallback(m_dataSource, m_infoGetter, place, [this, search](std::optional<PlaceMap> placeMap)
+  {
+    RunUITask([this, search, placeMap = std::move(placeMap)]()
+    {
+      // Skip the answer if the search was cancelled or replaced by another one.
+      if (auto const s = search.lock(); s && s == m_placeMapSearch)
+        OnPlaceSearched(placeMap);
+    });
+  });
+
+  Search(std::move(p), true /* forceSearch */);
+}
+
+void SearchAPI::OnPlaceSearched(std::optional<PlaceMap> const & placeMap)
+{
+  auto & search = *m_placeMapSearch;
+  // The biggest place wins among the names of the same length: "Algeciras" and not "Of" in "port of Algeciras".
+  if (placeMap && (!search.m_best || search.m_best->m_rank < placeMap->m_rank))
+    search.m_best = placeMap;
+
+  auto const & places = search.m_places;
+  size_t const next = ++search.m_current;
+  // Shorter names are parts of the found one or are less specific.
+  if (next < places.size() && (!search.m_best || places[next].size() == places[next - 1].size()))
+  {
+    SearchCurrentPlace();
+    return;
+  }
+
+  auto const finished = std::move(m_placeMapSearch);
+  if (finished->m_best)
+    finished->m_onFound(finished->m_best->m_countryId);
 }
 
 bool SearchAPI::SearchInBookmarks(search::BookmarksSearchParams params)
@@ -285,6 +351,8 @@ void SearchAPI::CancelSearch(Mode mode)
 
   if (mode == Mode::Viewport)
     m_delegate.ClearViewportSearchResults();
+  else if (mode == Mode::Downloader)
+    m_placeMapSearch.reset();
 
   auto & intent = m_searchIntents[static_cast<size_t>(mode)];
   intent.m_params.Clear();

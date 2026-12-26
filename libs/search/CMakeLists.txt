@@ -101,6 +101,8 @@ set(SRC
   irish_grid_coords_match.hpp
   os_grid_coords_match.cpp
   os_grid_coords_match.hpp
+  place_map_finder.cpp
+  place_map_finder.hpp
   point_rect_matcher.hpp
   postcode_points.cpp
   postcode_points.hpp

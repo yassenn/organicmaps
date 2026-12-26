@@ -1,0 +1,226 @@
+#include "testing/testing.hpp"
+
+#include "generator/generator_tests_support/test_feature.hpp"
+#include "generator/generator_tests_support/test_with_custom_mwms.hpp"
+
+#include "map/everywhere_search_params.hpp"
+#include "map/search_api.hpp"
+
+#include "search/result.hpp"
+
+#include "storage/country_info_getter.hpp"
+#include "storage/storage.hpp"
+
+#include "platform/local_country_file.hpp"
+#include "platform/platform.hpp"
+
+#include "geometry/mercator.hpp"
+
+#include <chrono>
+#include <condition_variable>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <queue>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace place_map_search_tests
+{
+using namespace generator::tests_support;
+using namespace search;
+using std::string;
+
+// Runs UI tasks on the test thread, like in the app.
+class UiDelegate : public SearchAPI::Delegate
+{
+public:
+  void RunUITask(std::function<void()> fn) override
+  {
+    {
+      std::lock_guard lock(m_mutex);
+      m_tasks.push(std::move(fn));
+    }
+    m_added.notify_one();
+  }
+
+  // Returns false if there were no tasks for |timeout|.
+  bool RunOne(std::chrono::milliseconds timeout)
+  {
+    std::function<void()> task;
+    {
+      std::unique_lock lock(m_mutex);
+      if (!m_added.wait_for(lock, timeout, [this] { return !m_tasks.empty(); }))
+        return false;
+      task = std::move(m_tasks.front());
+      m_tasks.pop();
+    }
+    task();
+    return true;
+  }
+
+private:
+  std::mutex m_mutex;
+  std::condition_variable m_added;
+  std::queue<std::function<void()>> m_tasks;
+};
+
+class PlaceMapSearchTest : public TestWithCustomMwms
+{
+public:
+  PlaceMapSearchTest()
+    : m_infoGetter(storage::CountryInfoReader::CreateCountryInfoGetter(GetPlatform()))
+    , m_api(m_dataSource, m_storage, *m_infoGetter, 1 /* numThreads */, m_delegate)
+  {
+    SetViewport(36.7, -4.4);
+  }
+
+protected:
+  static auto constexpr kTimeout = std::chrono::seconds(20);
+  static auto constexpr kNoAnswerTimeout = std::chrono::milliseconds(300);
+
+  void SetViewport(double lat, double lon)
+  {
+    m_api.OnViewportChanged(mercator::RectByCenterLatLonAndSizeInMeters(lat, lon, 10000.0));
+  }
+
+  static TestCity City(double lat, double lon, string const & name, uint8_t rank)
+  {
+    return TestCity(mercator::FromLatLon(lat, lon), name, "default", rank);
+  }
+
+  Results SearchEverywhere(string const & query, string const & locale)
+  {
+    std::optional<Results> found;
+    m_api.SearchEverywhere({query,
+                            locale,
+                            {} /* timeout */,
+                            false /* isCategory */,
+                            [&found](Results results)
+    {
+      if (results.IsEndMarker())
+        found = std::move(results);
+    }});
+    while (!found)
+      TEST(m_delegate.RunOne(kTimeout), (query));
+    return *found;
+  }
+
+  // Empty if no map is found.
+  string FindPlaceMap(string const & query, string const & locale, Results const & results)
+  {
+    string found;
+    m_api.FindPlaceMap(query, locale, results, [&found](storage::CountryId const & id) { found = id; });
+    while (found.empty() && m_delegate.RunOne(kNoAnswerTimeout))
+      ;
+    return found;
+  }
+
+  // The same steps as in the app.
+  string Find(string const & query, string const & locale = "es")
+  {
+    return FindPlaceMap(query, locale, SearchEverywhere(query, locale));
+  }
+
+  storage::Storage m_storage;
+  std::unique_ptr<storage::CountryInfoGetter> m_infoGetter;
+  UiDelegate m_delegate;
+  SearchAPI m_api;
+};
+
+UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_TestWorld)
+{
+  auto const algeciras = City(36.13, -5.45, "Algeciras", 120);
+  auto const of = City(40.94, 40.26, "Of", 90);
+  auto const toledoSpain = City(39.86, -4.02, "Toledo", 110);
+  auto const toledoUsa = City(41.66, -83.55, "Toledo", 130);
+  TestVillage const village(mercator::FromLatLon(36.2, -5.5), "Pelayo", "default", 10);
+  BuildWorld([&](TestMwmBuilder & builder)
+  {
+    builder.Add(algeciras);
+    builder.Add(of);
+    builder.Add(toledoSpain);
+    builder.Add(toledoUsa);
+    builder.Add(village);
+  });
+
+  string const kSevilla = "Spain_Andalusia_Sevilla";
+  TEST_EQUAL(Find("puerto de Algeciras"), kSevilla, ());
+  // "Of" is a town too, but it is smaller.
+  TEST_EQUAL(Find("port of Algeciras", "en"), kSevilla, ());
+  TEST_EQUAL(Find("Algeciras qwerty"), kSevilla, ());
+
+  // Half-typed and misprinted names.
+  TEST_EQUAL(Find("puerto de Algecir"), "", ());
+  TEST_EQUAL(Find("puerto de Algesiras"), "", ());
+  // No place, or it is an ordinary result.
+  TEST_EQUAL(Find("restaurant"), "", ());
+  TEST_EQUAL(Find("puerto de Qwertyuiop"), "", ());
+  TEST_EQUAL(Find("Algeciras"), "", ());
+  // Only cities and towns are looked up.
+  TEST_EQUAL(Find("puerto de Pelayo"), "", ());
+
+  // An ambiguous name follows the ranking of the search.
+  SetViewport(40.4, -3.7);
+  TEST_EQUAL(Find("museo de Toledo").substr(0, 5), "Spain", ());
+  SetViewport(41.6, -83.5);
+  TEST_EQUAL(Find("museo de Toledo").substr(0, 2), "US", ());
+}
+
+UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_ResultsMentionPlace)
+{
+  auto const toledo = City(39.86, -4.02, "Toledo", 110);
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(toledo); });
+
+  Results results;
+  results.AddResultNoChecks(Result(m2::PointD(0, 0), "Calle Mayor"));
+  TEST(!FindPlaceMap("calle Toledo", "es", results).empty(), ());
+
+  results.AddResultNoChecks(Result(m2::PointD(0, 0), "Calle de Toledo"));
+  TEST_EQUAL(FindPlaceMap("calle Toledo", "es", results), "", ());
+}
+
+UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_Cancelled)
+{
+  auto const algeciras = City(36.13, -5.45, "Algeciras", 120);
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(algeciras); });
+
+  size_t calls = 0;
+  auto const onFound = [&calls](storage::CountryId const &) { ++calls; };
+
+  // The query is changed before the answer.
+  m_api.FindPlaceMap("puerto de Algeciras", "es", {}, onFound);
+  m_api.CancelAllSearches();
+  while (m_delegate.RunOne(kNoAnswerTimeout))
+    ;
+  TEST_EQUAL(calls, 0, ());
+
+  // Only the last request is answered.
+  m_api.FindPlaceMap("puerto de Algeciras", "es", {}, onFound);
+  m_api.FindPlaceMap("hotel Algeciras", "es", {}, onFound);
+  while (m_delegate.RunOne(kNoAnswerTimeout))
+    ;
+  TEST_EQUAL(calls, 1, ());
+}
+
+UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_RealWorld)
+{
+  auto const [id, res] = m_dataSource.RegisterMap(platform::LocalCountryFile::MakeForTesting("World"));
+  TEST_EQUAL(res, DataSource::RegResult::Success, ());
+
+  string const kSevilla = "Spain_Andalusia_Sevilla";
+  TEST_EQUAL(Find("puerto de Algeciras"), kSevilla, ());
+  TEST_EQUAL(Find("port of Algeciras", "en"), kSevilla, ());
+  TEST_EQUAL(Find("port d'Algésiras", "fr"), kSevilla, ());
+  TEST_EQUAL(Find("puerto de Tarifa"), kSevilla, ());
+  TEST_EQUAL(Find("estación de Algeciras"), kSevilla, ());
+  TEST_EQUAL(Find("Tanger Med port", "en"), "Morocco_Rabat-Sale-Zemmour-Zaer", ());
+
+  TEST_EQUAL(Find("restaurant", "en"), "", ());
+  TEST_EQUAL(Find("gasolinera"), "", ());
+  TEST_EQUAL(Find("qwrtzx plmokn"), "", ());
+  TEST_EQUAL(Find("puerto de Algecir"), "", ());
+}
+}  // namespace place_map_search_tests
