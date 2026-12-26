@@ -226,5 +226,42 @@ UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_RealWorld)
   TEST_EQUAL(Find("gasolinera"), "", ());
   TEST_EQUAL(Find("qwrtzx plmokn"), "", ());
   TEST_EQUAL(Find("puerto de Algecir"), "", ());
+
+  // Ordinary words that are names of towns too.
+  for (string const query : {"best pizza", "nice restaurant", "nice hotel", "best hotel", "hotel con piscina",
+                             "bar restaurant", "restaurant bar"})
+    TEST_EQUAL(Find(query, "en"), "", (query));
+  // The place is where the query points at, and not the biggest town.
+  TEST_EQUAL(Find("best hotel Tarifa", "en"), kSevilla, ());
+  TEST_EQUAL(Find("nice hotel Algeciras", "en"), kSevilla, ());
+}
+
+UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_OrdinaryResults)
+{
+  TEST_EQUAL(m_dataSource.RegisterMap(platform::LocalCountryFile::MakeForTesting("World")).second,
+             DataSource::RegResult::Success, ());
+
+  auto const makeResults = [](std::vector<string> const & names)
+  {
+    Results results;
+    for (auto const & name : names)
+    {
+      Result result(m2::PointD(0, 0), name);
+      result.SetType(Result::Type::LatLon);
+      results.AddResultNoChecks(std::move(result));
+    }
+    return results;
+  };
+
+  string const kSevilla = "Spain_Andalusia_Sevilla";
+  auto const results = makeResults({"Pizzeria Napoli", "Hotel Central", "Calle de Algeciras", "Hotel Algeciras"});
+  TEST_EQUAL(FindPlaceMap("best pizza", "en", results), "", ());
+  TEST_EQUAL(FindPlaceMap("nice restaurant", "en", results), "", ());
+  TEST_EQUAL(FindPlaceMap("hotel con piscina", "es", results), "", ());
+  TEST_EQUAL(FindPlaceMap("best hotel Tarifa", "en", results), kSevilla, ());
+  // The results have the place, so don't take another word for it.
+  TEST_EQUAL(FindPlaceMap("nice hotel Algeciras", "en", results).substr(0, 6), "", ());
+  // A street with the name of the town is not the port.
+  TEST_EQUAL(FindPlaceMap("puerto de Algeciras", "es", makeResults({"Calle de Algeciras"})), kSevilla, ());
 }
 }  // namespace place_map_search_tests
