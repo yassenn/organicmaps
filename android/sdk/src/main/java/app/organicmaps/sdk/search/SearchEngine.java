@@ -21,6 +21,7 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
 
   @Nullable
   private SearchResult[] mCachedResults = null;
+  private boolean mHasFinalResults = false;
   @Nullable
   private String mCachedSearchBarQuery = null;
 
@@ -38,6 +39,7 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
   public void onResultsEnd(final long timestamp)
   {
     UiThread.run(() -> {
+      mHasFinalResults = mCachedResults != null;
       for (SearchListener listener : mListeners)
         listener.onResultsEnd(timestamp);
     });
@@ -125,7 +127,10 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
     boolean started = nativeRunSearch(query.getBytes(StandardCharsets.UTF_8), isCategory,
                                       Language.getKeyboardLocale(context), timestamp, hasLocation, lat, lon);
     if (started)
+    {
       mCachedSearchBarQuery = query;
+      mHasFinalResults = false;
+    }
     return started;
   }
 
@@ -139,7 +144,10 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
     // navigation search wheel) don't deliver list results, so caching their query would pair it
     // with the previous search's cached results when the search fragment is recreated.
     if (started && isMapAndTable)
+    {
       mCachedSearchBarQuery = query;
+      mHasFinalResults = false;
+    }
     return started;
   }
 
@@ -160,7 +168,7 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
 
   /**
    * Looks for the map with the city or the town named in the finished search {@code query}. Results are delivered to
-   * {@link SearchListener#onPlaceMapFound} only if the results of that search don't mention the place.
+   * {@link SearchListener#onPlaceMapFound} only if that search didn't find what is named.
    * The map may be already downloaded. Any new search or {@link #cancel()} drops the request.
    */
   @MainThread
@@ -210,6 +218,7 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
   {
     mQuery = "";
     mCachedResults = null;
+    mHasFinalResults = false;
     mCachedSearchBarQuery = null;
     nativeCancelInteractiveSearch();
   }
@@ -219,6 +228,7 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
   {
     mQuery = "";
     mCachedResults = null;
+    mHasFinalResults = false;
     mCachedSearchBarQuery = null;
     nativeCancelAllSearches();
   }
@@ -250,6 +260,14 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
   public SearchResult[] getCachedResults()
   {
     return mCachedResults;
+  }
+
+  /**
+   * @return {@code false} if the search is still running, so {@link #getCachedResults()} may be incomplete.
+   */
+  public boolean hasFinalResults()
+  {
+    return mHasFinalResults;
   }
 
   @Nullable

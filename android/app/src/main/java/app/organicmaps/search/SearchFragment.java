@@ -505,11 +505,13 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
     if (cachedResults != null)
     {
       mSearchAdapter.refreshData(cachedResults);
-      mSearchRunning = false;
-      mToolbarController.showProgress(false);
+      // The search may be still in flight with only a part of its results cached.
+      mSearchRunning = !SearchEngine.INSTANCE.hasFinalResults();
+      mToolbarController.showProgress(mSearchRunning);
       updateFrames();
       updateResultsPlaceholder();
-      mMissingMap.onSearchEnd(getQuery(), isCategory());
+      if (!mSearchRunning)
+        mMissingMap.onSearchEnd(getQuery(), isCategory());
       // Cached results already satisfy any pending restore request — consume it so the
       // mSearchEnabledObserver doesn't wipe the adapter and re-fire a fresh search.
       mSearchViewModel.clearPendingRequest();

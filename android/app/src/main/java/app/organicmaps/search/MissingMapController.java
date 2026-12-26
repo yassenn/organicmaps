@@ -46,6 +46,7 @@ class MissingMapController implements MapManager.StorageCallback
   private long mTimestamp;
   @Nullable
   private CountryItem mCountry;
+  private boolean mIsStartedHere;
 
   /**
    * @param onDownloaded Called when the offered map becomes available and the query is still the same.
@@ -74,6 +75,7 @@ class MissingMapController implements MapManager.StorageCallback
     mHandler.removeCallbacksAndMessages(null);
     mQuery = null;
     mCountry = null;
+    mIsStartedHere = false;
     UiUtils.hide(mFrame);
   }
 
@@ -106,7 +108,13 @@ class MissingMapController implements MapManager.StorageCallback
     if (!MissingMapRules.isActual(mQuery, mTimestamp, currentQuery, timestamp))
       return;
 
-    mCountry = CountryItem.fill(countryId);
+    final CountryItem country = CountryItem.fill(countryId);
+    // The map is already downloaded.
+    if (MissingMapRules.getOffer(country.status, true) == MissingMapRules.Offer.NONE)
+      return;
+
+    // If the map is being downloaded, then the row is hidden, but the search will be repeated with the new map.
+    mCountry = country;
     update();
   }
 
@@ -150,15 +158,17 @@ class MissingMapController implements MapManager.StorageCallback
     if (mCountry == null)
       return;
 
-    if (MissingMapRules.getOffer(mCountry.status) == MissingMapRules.Offer.RETRY)
-      MapManagerHelper.warn3gAndRetry(mFrame.getContext(), mCountry.id, null);
+    final CountryItem country = mCountry;
+    final Runnable onAccept = () -> mIsStartedHere = country == mCountry;
+    if (MissingMapRules.getOffer(country.status, mIsStartedHere) == MissingMapRules.Offer.RETRY)
+      MapManagerHelper.warn3gAndRetry(mFrame.getContext(), country.id, onAccept);
     else
-      MapManagerHelper.warn3gAndDownload(mFrame.getContext(), mCountry.id, null);
+      MapManagerHelper.warn3gAndDownload(mFrame.getContext(), country.id, onAccept);
   }
 
   private void update()
   {
-    final MissingMapRules.Offer offer = MissingMapRules.getOffer(mCountry.status);
+    final MissingMapRules.Offer offer = MissingMapRules.getOffer(mCountry.status, mIsStartedHere);
     if (offer == MissingMapRules.Offer.NONE)
     {
       UiUtils.hide(mFrame);

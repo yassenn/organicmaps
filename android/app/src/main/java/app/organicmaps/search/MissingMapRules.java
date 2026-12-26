@@ -39,15 +39,17 @@ final class MissingMapRules
 
   /**
    * @param status One of CountryItem.STATUS_* constants.
+   * @param isStartedHere The user has started this download from the offer: other downloads are not shown.
    */
   @NonNull
-  static Offer getOffer(int status)
+  static Offer getOffer(int status, boolean isStartedHere)
   {
     return switch (status)
     {
       case CountryItem.STATUS_DOWNLOADABLE -> Offer.DOWNLOAD;
       case CountryItem.STATUS_FAILED -> Offer.RETRY;
-      case CountryItem.STATUS_ENQUEUED, CountryItem.STATUS_PROGRESS, CountryItem.STATUS_APPLYING -> Offer.PROGRESS;
+      case CountryItem.STATUS_ENQUEUED, CountryItem.STATUS_PROGRESS, CountryItem.STATUS_APPLYING ->
+        isStartedHere ? Offer.PROGRESS : Offer.NONE;
       default -> Offer.NONE;
     };
   }

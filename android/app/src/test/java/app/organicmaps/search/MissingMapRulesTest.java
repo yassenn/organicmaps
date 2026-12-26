@@ -14,24 +14,32 @@ public class MissingMapRulesTest
   @Test
   public void offersMissingMap()
   {
-    assertEquals(MissingMapRules.Offer.DOWNLOAD, MissingMapRules.getOffer(CountryItem.STATUS_DOWNLOADABLE));
-    assertEquals(MissingMapRules.Offer.RETRY, MissingMapRules.getOffer(CountryItem.STATUS_FAILED));
+    assertEquals(MissingMapRules.Offer.DOWNLOAD, MissingMapRules.getOffer(CountryItem.STATUS_DOWNLOADABLE, false));
+    assertEquals(MissingMapRules.Offer.RETRY, MissingMapRules.getOffer(CountryItem.STATUS_FAILED, false));
   }
 
   @Test
   public void doesNotOfferDownloadedMap()
   {
-    assertEquals(MissingMapRules.Offer.NONE, MissingMapRules.getOffer(CountryItem.STATUS_DONE));
-    assertEquals(MissingMapRules.Offer.NONE, MissingMapRules.getOffer(CountryItem.STATUS_UPDATABLE));
-    assertEquals(MissingMapRules.Offer.NONE, MissingMapRules.getOffer(CountryItem.STATUS_UNKNOWN));
+    assertEquals(MissingMapRules.Offer.NONE, MissingMapRules.getOffer(CountryItem.STATUS_DONE, false));
+    assertEquals(MissingMapRules.Offer.NONE, MissingMapRules.getOffer(CountryItem.STATUS_UPDATABLE, false));
+    assertEquals(MissingMapRules.Offer.NONE, MissingMapRules.getOffer(CountryItem.STATUS_UNKNOWN, false));
   }
 
   @Test
   public void showsProgressOfActiveDownload()
   {
-    assertEquals(MissingMapRules.Offer.PROGRESS, MissingMapRules.getOffer(CountryItem.STATUS_ENQUEUED));
-    assertEquals(MissingMapRules.Offer.PROGRESS, MissingMapRules.getOffer(CountryItem.STATUS_PROGRESS));
-    assertEquals(MissingMapRules.Offer.PROGRESS, MissingMapRules.getOffer(CountryItem.STATUS_APPLYING));
+    assertEquals(MissingMapRules.Offer.PROGRESS, MissingMapRules.getOffer(CountryItem.STATUS_ENQUEUED, true));
+    assertEquals(MissingMapRules.Offer.PROGRESS, MissingMapRules.getOffer(CountryItem.STATUS_PROGRESS, true));
+    assertEquals(MissingMapRules.Offer.PROGRESS, MissingMapRules.getOffer(CountryItem.STATUS_APPLYING, true));
+  }
+
+  @Test
+  public void hidesDownloadStartedElsewhere()
+  {
+    assertEquals(MissingMapRules.Offer.NONE, MissingMapRules.getOffer(CountryItem.STATUS_ENQUEUED, false));
+    assertEquals(MissingMapRules.Offer.NONE, MissingMapRules.getOffer(CountryItem.STATUS_PROGRESS, false));
+    assertEquals(MissingMapRules.Offer.NONE, MissingMapRules.getOffer(CountryItem.STATUS_APPLYING, false));
   }
 
   @Test
