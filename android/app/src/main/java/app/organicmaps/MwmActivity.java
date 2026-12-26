@@ -1676,8 +1676,12 @@ public class MwmActivity extends BaseMwmFragmentActivity
         .setPositiveButton(R.string.ok, endPoint.isMyPosition() ?
             (dialog, which) -> controller.swapPoints() :
             (dialog, which) -> {
-              // The current location may change while this dialog is still shown on the screen.
-              controller.setStartPoint(myPosition);
+              // The current location may change, or first become known, while this dialog is still shown on the screen.
+              final MapObject currentPosition = MwmApplication.from(this).getLocationHelper().getMyPosition();
+              if (currentPosition == null)
+                Toast.makeText(this, R.string.scar_places_no_location, Toast.LENGTH_SHORT).show();
+              else
+                controller.setStartPoint(currentPosition);
             }
         )
         .setOnDismissListener(dialog -> mAlertDialog = null);
@@ -2584,7 +2588,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
     // instead of starting a new route from the current position.
     final RoutingController controller = RoutingController.get();
     final SavedPlace place = savedPlaceManager().get(kind);
-    if (controller.isWaitingPoiPick() && place != null)
+    if (place != null
+        && PlaceButtons.onSearchCellTap(place, controller.isWaitingPoiPick())
+               == PlaceButtons.SearchCellAction.FILL_ROUTE_SLOT)
     {
       final String title = PlaceButtons.routeTitle(place, placeName(kind));
       controller.onPoiSelected(MapObject.createMapObject(MapObject.API_POINT, title, "",

@@ -39,7 +39,8 @@ public class ManageRouteAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
     void onPartialSlotReplaceClicked(@NonNull RouteMarkType realType);
   }
 
-  private boolean isPartial()
+  /** Whether the start or the destination is still empty; the list then shows exactly those two rows. */
+  boolean isPartial()
   {
     return mRoutePoints.size() < 2;
   }

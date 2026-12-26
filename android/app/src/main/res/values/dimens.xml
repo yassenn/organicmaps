@@ -122,6 +122,7 @@
   <dimen name="routing_transit_setp_min_acceptable_with">104dp</dimen>
   <dimen name="track_recorder_status_top_margin">64dp</dimen>
   <dimen name="routing_margin_peek_height">35dp</dimen>
+  <dimen name="manage_route_row_height">50dp</dimen>
   <dimen name="routing_toolbar_pill_padding">4dp</dimen>
   <dimen name="routing_toolbar_cell_height">40dp</dimen>
   <dimen name="routing_toolbar_pill_corner_radius">24dp</dimen>
