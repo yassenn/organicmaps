@@ -31,7 +31,7 @@ class TripPackUpgradeTest {
   private fun pack(name: String): List<Hazard> = File(name).inputStream().use { TripPack.read(it) }!!.rows
 
   private val old by lazy { pack("src/test/resources/trip-es-ma-2026-12-22.hazards") }
-  private val new by lazy { pack("src/test/resources/trip-es-ma-2026-12-26-approximate.hazards") }
+  private val new by lazy { pack("src/test/resources/trip-es-ma-2026-12-26-old-n1.hazards") }
 
   private val lists by lazy {
     com.google.gson.JsonParser.parseString(File("src/test/resources/trip-es-ma-2026-12-25.ids.json").readText()).asJsonObject

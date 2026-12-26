@@ -92,8 +92,8 @@ class TripPackTest {
     assertTrue(decree.all { it.line != null && it.road != null })
     val motorways = decree.filter { it.type == HazardType.DANGER_ZONE }
     assertEquals(16, motorways.size)
-    // Each along its own carriageway, from where it starts; the two over two motorways know their ends only.
-    assertEquals(setOf("ma-bo7052-asilah-tanger-0", "ma-bo7052-asilah-tanger-1"), motorways.filter { it.line!!.size == 2 }.map { it.id }.toSet())
+    // Each along its own carriageway, from where it starts.
+    assertTrue(motorways.all { it.line!!.size > 20 })
     for (m in motorways) assertEquals(m.id, listOf(m.lat, m.lon), m.line!![0])
     assertEquals(41, decree.count { it.type == HazardType.POSSIBLE_RADAR && it.id.startsWith("ma-bo7052-row-") })
   }

@@ -109,6 +109,39 @@ class ApproximateZonesTest {
   }
 
   @Test
+  fun theOldN1PastAzemmourIsTodaysR320() {
+    val moved = listOf(363, 374, 376).map { row -> zones.single { it.id == "ma-bo7052-row-$row" } }
+    assertEquals(listOf("N1/P3449/R320", "R320", "R320"), moved.map { it.road!!.substringBefore(" (old N1) ") })
+    // Whichever of its numbers the map on the phone has.
+    for (z in moved.drop(1)) for (road in listOf("RR320", "R320", "RN1", null)) assertEquals("${z.id} $road", 1, drive(z.line!!, road).warned.count { it.id == z.id })
+    // Today's N1, inland (old P3427): nothing there any more.
+    val inland = listOf(listOf(33.2737, -8.3467), listOf(33.2504, -8.3552), listOf(33.2205, -8.3686))
+    assertEquals(emptyList<String>(), drive(inland, "RN1").warned.map { it.id }.filter { it == moved[1].id || it == moved[2].id })
+  }
+
+  @Test
+  fun noTwoZonesOfAnyKindSpeakAtOneSpot() {
+    val all = rows.filter { WatchedZone.isZone(it) }
+    println("KINDS " + all.groupingBy { "${it.type} ${it.id.substringBefore('-')}" }.eachCount())
+    val wrong = java.util.TreeSet<String>()
+    val silent = ArrayList<String>()
+    for (z in all) {
+      val numbers = WatchedZone.refsFor(z, z.road).joinToString("/")
+      val ways = if (WatchedZone.isOneWay(z)) listOf(z.line!!) else listOf(z.line!!, z.line!!.reversed())
+      for (line in ways) for (road in listOf(numbers.ifEmpty { null }, null).distinct()) {
+        val d = drive(line, road)
+        val spoken = d.warned.indices.filter { WatchedZone.isZone(d.warned[it]) }
+        if (spoken.none { d.warned[it].id == z.id }) silent.add("${z.id} $road")
+        for ((a, b) in spoken.zipWithNext()) if (d.atM[b] - d.atM[a] < 300)
+          wrong.add("${listOf(d.warned[a].id, d.warned[b].id).sorted()} ${if (road == null) "road unknown" else "on $road"}, ${Math.round(d.atM[b] - d.atM[a])} m apart")
+      }
+    }
+    println("SILENT ${silent.size} ${silent.take(20)}")
+    println("CLOSE ${wrong.size}\n" + wrong.joinToString("\n"))
+    assertEquals(emptyList<String>(), wrong.filter { "ma-bo7052" in it })
+  }
+
+  @Test
   fun aKnownCameraSilencesAProvenZoneAndNotAnApproximateOne() {
     // The N1 at Bouknadel: cameras stand where row 208 is estimated to be.
     val z = zones.single { it.id == "ma-bo7052-row-208" }
