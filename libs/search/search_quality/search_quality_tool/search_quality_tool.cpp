@@ -7,6 +7,7 @@
 #include "search/result.hpp"
 #include "search/search_params.hpp"
 
+#include "indexer/classificator.hpp"
 #include "indexer/classificator_loader.hpp"
 #include "indexer/data_source.hpp"
 #include "indexer/mwm_set.hpp"
@@ -54,6 +55,11 @@ DEFINE_string(queries_path, "", "Path to the file with queries");
 DEFINE_int32(top, 1, "Number of top results to show for every query");
 DEFINE_string(viewport, "", "Viewport to use when searching (default, moscow, london, zurich)");
 DEFINE_string(check_completeness, "", "Path to the file with completeness data");
+DEFINE_string(center, "", "DIAG: viewport center lat,lon,sizeMeters");
+DEFINE_string(pos, "", "DIAG: user position lat,lon");
+DEFINE_int32(max_results, 30, "DIAG: max results");
+DEFINE_bool(prefix, false, "DIAG: last token is a prefix");
+DEFINE_bool(details, false, "DIAG: print types and ranking info");
 DEFINE_string(ranking_csv_file, "", "File ranking info will be exported to");
 
 std::string const kDefaultQueriesPathSuffix = "/../search/search_quality/search_quality_tool/queries.txt";
@@ -144,8 +150,36 @@ void PrintTopResults(std::string const & query, std::vector<Result> const & resu
       std::cout << std::endl;
     std::cout << "\t";
     if (i < results.size())
-      // todo(@m) Print more information: coordinates, viewport, etc.
-      std::cout << results[i].GetString();
+    {
+      auto const & r = results[i];
+      std::cout << r.GetString();
+      if (FLAGS_details)
+      {
+        std::cout << " | " << DebugPrint(r.GetResultType());
+        if (r.GetResultType() == Result::Type::Feature)
+        {
+          std::cout << " | " << classif().GetReadableObjectName(r.GetFeatureType());
+          auto const ll = mercator::ToLatLon(r.GetFeatureCenter());
+          std::cout << " | " << ll.m_lat << "," << ll.m_lon;
+        }
+        std::cout << " | addr=" << r.GetAddress();
+        if (r.GetResultType() != Result::Type::PureSuggest && r.GetResultType() != Result::Type::SuggestFromFeature)
+        {
+          auto const & ri = r.GetRankingInfo();
+          std::ostringstream parse;
+          for (size_t t = 0; t < Model::TYPE_COUNT; ++t)
+            if (!ri.m_tokenRanges[t].Empty())
+              parse << DebugPrint(static_cast<Model::Type>(t)) << "[" << ri.m_tokenRanges[t].Begin() << ","
+                    << ri.m_tokenRanges[t].End() << ") ";
+          std::cout << " | score=" << ri.GetLinearModelRank() << " distKm=" << ri.m_distanceToPivot / 1000
+                    << " model=" << DebugPrint(ri.m_type) << " name=" << DebugPrint(ri.m_nameScore)
+                    << " err=" << ri.m_errorsMade.m_errorsMade << " allUsed=" << ri.m_allTokensUsed
+                    << " frac=" << ri.m_matchedFraction << " pureCats=" << ri.m_pureCats
+                    << " falseCats=" << ri.m_falseCats << " rank=" << ri.m_rank << " pop=" << int(ri.m_popularity)
+                    << " common=" << ri.m_commonTokensFactor << " alt=" << ri.m_isAltOrOldName << " parse=" << parse.str();
+        }
+      }
+    }
     else
       std::cout << kEmptyResult;
   }
@@ -289,8 +323,21 @@ void RunRequests(TestSearchEngine & engine, m2::RectD const & viewport, std::str
   for (size_t i = 0; i < queries.size(); ++i)
   {
     // todo(@m) Add a bool flag to search with prefixes?
-    requests.emplace_back(
-        std::make_unique<TestSearchRequest>(engine, MakePrefixFree(queries[i]), locale, Mode::Everywhere, viewport));
+    SearchParams sp;
+    sp.m_query = FLAGS_prefix ? queries[i] : MakePrefixFree(queries[i]);
+    sp.m_inputLocale = locale;
+    sp.m_viewport = viewport;
+    sp.m_mode = Mode::Everywhere;
+    sp.m_needAddress = true;
+    sp.m_maxNumResults = FLAGS_max_results;
+    sp.m_suggestsEnabled = true;
+    if (!FLAGS_pos.empty())
+    {
+      double lat, lon;
+      CHECK_EQUAL(sscanf(FLAGS_pos.c_str(), "%lf,%lf", &lat, &lon), 2, ());
+      sp.m_position = mercator::FromLatLon(lat, lon);
+    }
+    requests.emplace_back(std::make_unique<TestSearchRequest>(engine, sp));
   }
 
   std::ofstream csv;
@@ -361,6 +408,12 @@ int main(int argc, char * argv[])
 
   m2::RectD viewport;
   InitViewport(FLAGS_viewport, viewport);
+  if (!FLAGS_center.empty())
+  {
+    double lat, lon, sz;
+    CHECK_EQUAL(sscanf(FLAGS_center.c_str(), "%lf,%lf,%lf", &lat, &lon, &sz), 3, ());
+    viewport = mercator::RectByCenterLatLonAndSizeInMeters(lat, lon, sz);
+  }
 
   std::ios_base::sync_with_stdio(false);
 
