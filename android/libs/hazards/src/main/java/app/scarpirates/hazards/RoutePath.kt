@@ -163,19 +163,19 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
         if (along[i] > along[high]) high = i
         if (along[i] < along[low]) low = i
         if (way >= 0 && along[high] - along[i] > turnM) {
-          if (way > 0 || at[high] - piece.first >= MIN_STRETCH_M) cutAt.add(at[high])
+          cutAt.add(turnNear(line, at[high], piece, 1))
           way = -1
           low = i
           high = i
         } else if (way <= 0 && along[i] - along[low] > turnM) {
-          if (way < 0 || at[low] - piece.first >= MIN_STRETCH_M) cutAt.add(at[low])
+          cutAt.add(turnNear(line, at[low], piece, -1))
           way = 1
           low = i
           high = i
         }
       }
       cutAt.add(piece.second)
-      cutAt.zipWithNext()
+      cutAt.zipWithNext().filter { length(it) > 0 }
     }
 
   /** True when most of [piece] of the route runs on the road that one of [wholes], other pieces of it, drives. */
@@ -190,6 +190,17 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
       }
     }
     return 2 * on > steps + 1
+  }
+
+  /** The point of the route where he turns, near [m] (known to [SAMPLE_M]): farthest along [line], or nearest its start for [way] -1. */
+  private fun turnNear(line: List<List<Double>>, m: Double, piece: Pair<Double, Double>, way: Int): Double {
+    var best = m
+    var k = segmentAt(maxOf(piece.first, m - SAMPLE_M)) + 1
+    while (k < cumulative.size && cumulative[k] < minOf(piece.second, m + SAMPLE_M)) {
+      if (cumulative[k] > piece.first && way * alongLine(line, cumulative[k]) > way * alongLine(line, best)) best = cumulative[k]
+      k++
+    }
+    return best
   }
 
   /** What is left of [piece] without [others] (in route order). */

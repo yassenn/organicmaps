@@ -51,6 +51,8 @@ internal class RouteProgress {
     return atM
   }
 
+  val hasRoute get() = path != null
+
   /** Whether [route] is another one than at the last fix. */
   fun isNew(route: RoutePath) = path?.isSameRoute(route) != true
 

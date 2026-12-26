@@ -39,9 +39,22 @@ class ZoneDriveTest {
 
   private fun numbered(route: DoubleArray) = RouteRoads.parse("${route.size / 2 - 1}\tN-340\n", route.size / 2 - 1)!!
 
+  private var clock = 1_798_200_000_000L
+
+  /** What is left of [route] from [fromM] on: the route the app makes when it plans again there. */
+  private fun rest(route: DoubleArray, fromM: Double): DoubleArray {
+    var m = 0.0
+    for (i in 0 until route.size / 2 - 1) {
+      m += WatchedZone.meters(route[2 * i], route[2 * i + 1], route[2 * i + 2], route[2 * i + 3])
+      if (m >= fromM) return route.copyOfRange(2 * i, route.size)
+    }
+    return route
+  }
+
   /** The warnings of a drive along [route], as metres along it, with a minute's stop at [stopM] and [turnSpeed] around it. */
-  private fun drive(route: DoubleArray, roads: RouteRoads?, z: Hazard, stopM: Double, turnSpeed: Double, seed: Long): List<Double> {
-    HazardAlertService.reset()
+  private fun drive(route: DoubleArray, roads: RouteRoads?, z: Hazard, stopM: Double, turnSpeed: Double, seed: Long,
+    stopS: Int = 60, reset: Boolean = true, planned: (Double) -> DoubleArray? = { route }): List<Double> {
+    if (reset) HazardAlertService.reset()
     val random = Random(seed)
     val sigma = 5.0 + random.nextDouble()
     val segments = route.size / 2 - 1
@@ -49,7 +62,7 @@ class ZoneDriveTest {
     var before = 0.0
     var m = 0.0
     var standing = 0
-    var t = 1_798_200_000_000L
+    var t = clock
     val said = ArrayList<Double>()
     while (true) {
       var length = WatchedZone.meters(route[2 * i], route[2 * i + 1], route[2 * i + 2], route[2 * i + 3])
@@ -58,17 +71,20 @@ class ZoneDriveTest {
         i++
         length = WatchedZone.meters(route[2 * i], route[2 * i + 1], route[2 * i + 2], route[2 * i + 3])
       }
-      if (m > before + length) return said
+      if (m > before + length) {
+        clock = t
+        return said
+      }
       val on = if (length <= 0) 0.0 else (m - before) / length
       val lat = route[2 * i] + on * (route[2 * i + 2] - route[2 * i])
       val lon = route[2 * i + 1] + on * (route[2 * i + 3] - route[2 * i + 1])
       val heading = WatchedZone.project(route[2 * i], route[2 * i + 1], route[2 * i + 2], route[2 * i + 3], lat, lon).bearingDeg
-      val stands = m >= stopM && standing < 60
+      val stands = m >= stopM && standing < stopS
       val fix = HazardFix(
         lat + sigma * random.nextGaussian() / 111_132.0, lon + sigma * random.nextGaussian() / (111_320.0 * Math.cos(Math.toRadians(lat))),
         if (stands) null else (heading + 5 * random.nextGaussian() + 360.0) % 360.0, if (stands) 0.0 else if (Math.abs(m - stopM) < 1_500) turnSpeed else 25.0,
       )
-      if (HazardAlertService.warningFor(listOf(z), fix, route, t, roads = roads) != null) said.add(m)
+      if (HazardAlertService.warningFor(listOf(z), fix, planned(m), t, roads = roads?.let { planned(m)?.let(::numbered) }) != null) said.add(m)
       t += 1_000L
       if (stands) standing++ else m += if (Math.abs(m - stopM) < 1_500) turnSpeed else 25.0
     }
@@ -100,6 +116,57 @@ class ZoneDriveTest {
     assertEquals(wrong.joinToString("\n"), 0, wrong.size)
   }
 
+  /** Drives out and back that must be warned once each way; says which were not. */
+  private fun assertOncePerWay(label: String, turnM: Double, drives: List<List<Double>>) {
+    val wrong = drives.filter { said -> said.size != 2 || said.count { it < turnM - 120 } != 1 }
+    assertEquals("$label: ${wrong.size} of ${drives.size}, ${wrong.take(4)}", 0, wrong.size)
+  }
+
+  @Test
+  fun aLongStopJustInsideTheZoneDoesNotWarnAgainAndAgain() {
+    // Under 300 m of zone is not worth a word: silence is right there, a second warning never.
+    val short = route(listOf(at(-1.5), at(0.3), at(0.3, 0.02), at(-1.0, 0.02)))
+    for (seed in 0L until 10L) {
+      val said = drive(short, numbered(short), zone, 1_800.0, 8.0, seed, stopS = 600)
+      assertEquals("$seed: $said", true, said.count { it < 1_680 } <= 1 && said.count { it >= 1_680 } <= 1)
+    }
+    for (turn in listOf(0.4, 0.7, 1.0)) {
+      val trip = route(listOf(at(-1.5), at(turn), at(turn, 0.02), at(-1.0, 0.02)))
+      assertOncePerWay("turn $turn km", (turn + 1.5) * 1000, (0L until 10L).map { drive(trip, numbered(trip), zone, (turn + 1.5) * 1000, 8.0, it, stopS = 600) })
+    }
+  }
+
+  @Test
+  fun anotherRouteInsideAnAnnouncedZoneLeavesTheWayBackItsWarning() {
+    for (turn in listOf(9.0, 12.3)) for (apart in listOf(0.0, 0.02)) {
+      val trip = route(listOf(at(-1.5), at(turn), at(turn, apart), at(-1.0, apart)))
+      val turnM = (turn + 1.5) * 1000
+      // From just before the zone (announced already) to well inside it, and at the turn itself.
+      for (againM in listOf(1_300.0, 2_000.0, 4_500.0, 7_500.0, turnM - 200, turnM + 400)) {
+        val then = rest(trip, againM)
+        assertOncePerWay("turn $turn, $apart apart, planned again at $againM", turnM,
+          (0L until 6L).map { seed -> drive(trip, numbered(trip), zone, turnM, 14.0, seed) { m -> if (m < againM) trip else then } })
+        assertOncePerWay("turn $turn, $apart apart, first planned at $againM", turnM,
+          (0L until 6L).map { seed -> drive(trip, numbered(trip), zone, turnM, 14.0, seed) { m -> if (m < againM) null else then } })
+      }
+    }
+  }
+
+  @Test
+  fun theSameRouteStartedAgainWarnsAgain() {
+    val trip = route(listOf(at(-1.5), at(6.0), at(6.0, 0.02), at(-1.5, 0.02)))
+    for (seed in 0L until 5L) {
+      val roads = numbered(trip)
+      val first = drive(trip, roads, zone, 7_500.0, 14.0, seed)
+      // Navigation ends: a few fixes without a route, then the same one again.
+      val home = HazardFix(at(-1.5)[0], at(-1.5)[1], 0.0, 0.0)
+      repeat(5) { clock += 1_000; HazardAlertService.warningFor(listOf(zone), home, null, clock) }
+      clock += 600_000
+      val second = drive(trip, roads, zone, 7_500.0, 14.0, seed, reset = false)
+      assertOncePerWay("seed $seed", 7_500.0, listOf(first, second))
+    }
+  }
+
   @Test
   fun aWindingZoneDrivenOnceIsOnePassAndOneWarning() {
     // Swings of 1 and 2 km to each side of the straight line, on past both ends inside the zone's wide shape.
@@ -108,7 +175,9 @@ class ZoneDriveTest {
       val road = (-20..140).map { k -> at(k / 10.0, swing * (Math.sin(2 * Math.PI * (k / 10.0 / waveKm + phase)) - Math.sin(2 * Math.PI * phase))) }
       val trip = route(road)
       val z = zone.copy(line = listOf(road[20], road[140]))
-      val curl = route(road + listOf(at(14.6, road.last().let { 1.0 }), at(13.0, 1.6), at(12.6, 2.4)))
+      // Past the zone's end the same road curls back beside it, 1.6 km off.
+      fun off(northKm: Double, eastKm: Double) = listOf(at(northKm)[0], road[140][1] + (at(0.0, eastKm)[1] + 3.0))
+      val curl = route(road.take(141) + listOf(off(12.5, 0.6), off(12.4, 1.6), off(10.4, 1.7), off(10.3, 2.6)))
       for ((name, r) in listOf("on" to trip, "curls back" to curl)) for (hasNumbers in listOf(true, false)) {
         val roads = if (hasNumbers) numbered(r) else null
         val label = "$name, swing $swing, wave $waveKm, phase $phase, numbers $hasNumbers"

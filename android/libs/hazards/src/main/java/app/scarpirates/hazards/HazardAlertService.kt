@@ -167,6 +167,13 @@ object HazardAlertService {
     // enforce our direction of travel (same filter as the map layer, incl. the driver's
     // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
     val passes = HashMap<String, Int>()
+    if (route == null || route.size < 4) synchronized(engineLock) {
+      // Navigation has ended: the same route started again is another drive.
+      if (progress.hasRoute) {
+        engine.onNewRoute()
+        progress.reset()
+      }
+    }
     val candidates = if (route != null && route.size >= 4)
       onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers, roads = roads), route, roads, fix, passes)
     else nearby

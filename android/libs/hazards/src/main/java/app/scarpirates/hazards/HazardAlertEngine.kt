@@ -113,8 +113,11 @@ class HazardAlertEngine(
    */
   private val warnedZones = HashMap<String, Warned>()
 
-  /** A zone as it was warned about, and on which of the route's passes over it (null: no route, or an earlier one). */
-  private class Warned(val zone: Hazard, val pass: Int?)
+  /**
+   * A zone as it was warned about, whether the driver goes the way its line runs, and on which of
+   * the route's passes over it (null: no route, or an earlier one).
+   */
+  private class Warned(val zone: Hazard, val forward: Boolean, val pass: Int?)
 
   /**
    * The last pass over each zone that is done with, on the active route: warned about, or joined
@@ -199,7 +202,7 @@ class HazardAlertEngine(
       }
       return best // an exact place first; the zone follows on the next fix
     }
-    bestZone?.let { warned(it.hazard, passes[it.hazard.id]) }
+    bestZone?.let { warned(it.hazard, it.zoneForward, passes[it.hazard.id]) }
     return bestZone
   }
 
@@ -231,7 +234,15 @@ class HazardAlertEngine(
     for (k in 0..1) nearestSoFar[k] = minOf(nearestSoFar[k], toEnds[k])
     if (pass != null && pass <= (passesDone[zone.id] ?: -1)) return null
     val before = warnedZones[zone.id]
-    if (before != null && (pass == null || before.pass == null || pass <= before.pass)) return null
+    if (before != null) {
+      if (pass == null) return null
+      // Warned before this route was made. The pass that goes on the same way along the zone is the
+      // one he is on already; one the other way is the way back, and he has not heard of it.
+      if (before.pass == null && runsLike(zone, before)) {
+        warned(zone, forward = true, pass)
+        return null
+      }
+    }
     // The line runs the way it is driven: a one-way zone's, and a zone's cut to the route.
     val oneWay = pass != null || WatchedZone.isOneWay(zone)
     if (WatchedZone.onOtherRoad(zone, fix.road)) return null
@@ -248,7 +259,7 @@ class HazardAlertEngine(
         if (left >= MIN_LEFT_M) return HazardAlert(zone, 0.0, zoneLengthM = left, zoneForward = off <= ALONG_DEG)
         // Joined with almost nothing left: say nothing, and say nothing at the way out either
         // (it would otherwise be taken for a way in a few fixes later).
-        warned(zone, pass)
+        warned(zone, off <= ALONG_DEG, pass)
         return null
       }
     }
@@ -280,15 +291,23 @@ class HazardAlertEngine(
     return HazardAlert(zone, nearest, zoneLengthM = length, zoneForward = entry == 0)
   }
 
-  private fun warned(zone: Hazard, pass: Int?) {
-    warnedZones[zone.id] = Warned(zone, pass)
+  /** True when [pass], a zone cut to the route, leads the way the driver was going when he was warned [before]. */
+  private fun runsLike(pass: Hazard, before: Warned): Boolean {
+    val (from, to) = WatchedZone.ends(pass) ?: return true
+    val line = before.zone.line ?: return true
+    val gain = WatchedZone.project(line, to[0], to[1]).alongM - WatchedZone.project(line, from[0], from[1]).alongM
+    return if (before.forward) gain >= 0 else gain <= 0
+  }
+
+  private fun warned(zone: Hazard, forward: Boolean, pass: Int?) {
+    warnedZones[zone.id] = Warned(zone, forward, pass)
     if (pass != null) passesDone[zone.id] = pass
   }
 
-  /** Another route: its passes are other passes. A zone warned about stays so until the driver is clear of it. */
+  /** Another route, or none any more: its passes are other passes. The one being driven stays warned about. */
   fun onNewRoute() {
     passesDone.clear()
-    for ((id, w) in warnedZones.toList()) warnedZones[id] = Warned(w.zone, null)
+    for ((id, w) in warnedZones.toList()) warnedZones[id] = Warned(w.zone, w.forward, null)
   }
 
   /** True once the driver is clear of a zone: the next pass warns again. */
