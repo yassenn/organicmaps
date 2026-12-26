@@ -199,6 +199,14 @@ public:
     for (size_t i = 0; i < m_params.GetNumTokens(); ++i)
       if (IsLinkWord(m_params.GetToken(i).GetOriginal()))
         m_skipLinkWords = false;
+
+    // Processor removes "of" from the query like "port of algeciras", but it can be a name of the locality.
+    if (m_skipLinkWords)
+    {
+      auto tokens = TokensVector(m_ranker.m_params.m_query.m_query).GetTokens();
+      if (std::any_of(tokens.begin(), tokens.end(), &IsLinkWord))
+        m_tokensWithLinkWords = std::move(tokens);
+    }
   }
 
   NameScores GetNameScores(FeatureType & ft, TokenRange const & range, Model::Type type) const
@@ -325,7 +333,7 @@ public:
       if (StringUtf8Multilang::IsAltOrOldName(lang))
         return;
 
-      auto tokens = TokensVector(name).GetTokens();
+      auto tokens = TokensVector(name, m_skipLinkWords).GetTokens();
       if (tokens.empty())
         return;
 
@@ -475,10 +483,43 @@ public:
     return best;
   }
 
-  // Feature with the city in its own name should be ranked not worse than other features in this city, but near
-  // features with the same name should stay above. So, for the "puerto algeciras" or "pizzeria napoli" query:
-  // - All features with the requested city in the name get the same bonus, wherever they are.
-  // - Distance for the features inside the city is measured from the city's center + kCityInNameDistM.
+  void SetExactNameFlags(FeatureType & ft, m2::PointD const & center, PreRankingInfo const & preInfo,
+                         RankingInfo const & info, RankerResult & res) const
+  {
+    if (m_isViewportMode || info.m_categorialRequest)
+      return;
+
+    if (Model::IsLocalityType(info.m_type))
+    {
+      if (!m_tokensWithLinkWords.empty())
+      {
+        ft.ForEachName([&](int8_t lang, std::string_view name)
+        {
+          if (!StringUtf8Multilang::IsAltOrOldName(lang) && TokensVector(name).GetTokens() == m_tokensWithLinkWords)
+            res.m_isRequestedLocality = true;
+        });
+      }
+      return;
+    }
+
+    if (!Model::IsPoiOrBuilding(info.m_type) && info.m_type != Model::TYPE_UNCLASSIFIED)
+      return;
+
+    double constexpr kNearDistanceM = 50.0E3;
+    if (mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot) > kNearDistanceM)
+    {
+      res.m_isFarCityInName = info.m_cityInName;
+    }
+    else
+    {
+      res.m_isNearFullMatch = info.m_nameScore == NameScore::FULL_MATCH && info.m_errorsMade.IsZero() &&
+                              !info.m_isAltOrOldName && info.m_numTokens > 1 &&
+                              preInfo.InnermostTokenRange().Size() == info.m_numTokens;
+    }
+  }
+
+  // Feature with the city in its own name should be ranked not worse than other features in this city, so distance is
+  // measured from the city's center for both. Near features with the same name are processed in PreferExactNames.
   // Streets are skipped, because "Calle Algeciras" is usually not in Algeciras.
   void UpdateByCityInName(FeatureType & ft, feature::TypesHolder const & featureTypes, m2::PointD const & center,
                           PreRankingInfo const & preInfo, RankingInfo & info)
@@ -490,40 +531,36 @@ public:
       return;
     }
 
-    auto city = preInfo.m_cityInName;
     bool const isSeparateCity = preInfo.m_cityId.IsValid();
-    if (isSeparateCity)
-    {
-      city.m_id = preInfo.m_cityId;
-      city.m_type = preInfo.m_tokenRanges[Model::TYPE_CITY].Empty() ? Model::TYPE_VILLAGE : Model::TYPE_CITY;
-      city.m_range = preInfo.m_tokenRanges[city.m_type];
-      city.m_isInside = true;
-    }
-    if (!city.m_id.IsValid())
+    auto const & cityId = isSeparateCity ? preInfo.m_cityId : preInfo.m_cityInNameId;
+    if (!cityId.IsValid())
       return;
 
-    auto const & cityNames = GetCityNames(city.m_id, city.m_range);
+    auto cityRange = preInfo.m_cityInNameRange;
+    if (isSeparateCity)
+    {
+      cityRange = preInfo.m_tokenRanges[Model::TYPE_CITY];
+      if (cityRange.Empty())
+        cityRange = preInfo.m_tokenRanges[Model::TYPE_VILLAGE];
+    }
+
+    auto const & cityNames = GetCityNames(cityId, cityRange);
     if (!cityNames.m_isMatched)
       return;
 
     auto const & range = preInfo.InnermostTokenRange();
-    auto const match = MatchCityInName(ft, featureTypes, cityNames, range, city.m_range);
+    auto const match = MatchCityInName(ft, featureTypes, cityNames, range, cityRange);
     if (!match)
       return;
 
     RankingInfo updated = info;
 
-    // Villages are known only for the features from the same mwm, so the bonus is not fair for others.
-    updated.m_cityInName = city.m_type == Model::TYPE_CITY;
-    if (city.m_isInside)
-    {
-      updated.m_distanceToPivot =
-          std::min(mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot),
-                   mercator::DistanceOnEarth(center, cityNames.m_center) + RankingInfo::kCityInNameDistM);
-    }
+    updated.m_cityInName = true;
+    updated.m_distanceToPivot = std::min(mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot),
+                                         mercator::DistanceOnEarth(center, cityNames.m_center));
 
     // Do not touch scores if there are other matched parts, like street or suburb.
-    size_t const usedTokens = range.Size() + (isSeparateCity ? city.m_range.Size() : 0);
+    size_t const usedTokens = range.Size() + (isSeparateCity ? cityRange.Size() : 0);
     size_t allTokens = 0;
     for (auto const & r : preInfo.m_tokenRanges)
       allTokens += r.Size();
@@ -628,6 +665,7 @@ public:
       info.m_commonTokensFactor = std::min(3, std::max(0, count - int(info.m_tokenRanges[info.m_type].Size())));
     }
 
+    SetExactNameFlags(*ft, center, preResult.GetInfo(), info, res);
     res.SetRankingInfo(info, m_isViewportMode);
     if (m_params.m_useDebugInfo)
       res.m_dbgInfo = std::make_shared<RankingInfo>(std::move(info));
@@ -947,6 +985,9 @@ private:
   // Skip "of" in features' names if there is no one in the query.
   bool m_skipLinkWords = true;
 
+  // All tokens of the query if some link words were removed from it, empty otherwise.
+  Tokens m_tokensWithLinkWords;
+
   std::map<std::pair<FeatureID, TokenRange>, CityNames> m_cityNames;
   // Category types for each token of the query, filled on demand.
   std::vector<std::vector<uint32_t>> m_categoryTypes;
@@ -1084,6 +1125,7 @@ void Ranker::UpdateResults(bool lastUpdate)
 
   /// @todo Unroll this function into loop here with Cancelled check.
   MakeRankerResults();
+  PreferExactNames();
   RemoveDuplicatingLinear(m_tentativeResults);
 
   if (m_tentativeResults.empty())
@@ -1209,6 +1251,36 @@ void Ranker::MakeRankerResults()
   };
 
   m_preRankerResults.clear();
+}
+
+void Ranker::PreferExactNames()
+{
+  // Moves all |isPreferred| results above the best |isOther| one and keeps their order.
+  auto const prefer = [this](auto && isPreferred, auto && isOther)
+  {
+    std::optional<double> preferred, other;
+    for (auto const & r : m_tentativeResults)
+    {
+      if (isPreferred(r))
+        preferred = std::max(preferred.value_or(r.m_finalRank), r.m_finalRank);
+      else if (isOther(r))
+        other = std::max(other.value_or(r.m_finalRank), r.m_finalRank);
+    }
+    if (!preferred || !other || *preferred > *other)
+      return;
+
+    double constexpr kEps = 1.0E-6;
+    double const delta = *other - *preferred + kEps;
+    for (auto & r : m_tentativeResults)
+      if (isPreferred(r))
+        r.m_finalRank += delta;
+  };
+
+  // "pizzeria napoli": the one next to the user is better than the same one in Napoli.
+  prefer([](RankerResult const & r) { return r.m_isNearFullMatch; },
+         [](RankerResult const & r) { return r.m_isFarCityInName; });
+  // "port of spain": the city is better than any port in Spain.
+  prefer([](RankerResult const & r) { return r.m_isRequestedLocality; }, [](RankerResult const &) { return true; });
 }
 
 void Ranker::GetBestMatchName(FeatureType & f, std::string & name) const

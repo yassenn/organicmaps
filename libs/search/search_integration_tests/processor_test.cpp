@@ -4106,4 +4106,57 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Viewport)
   TEST(ResultsMatch("puerto algeciras norte ", rules, "es", Mode::Viewport), ());
 }
 
+// Place with the village in its name is better than others in this village.
+UNIT_CLASS_TEST(ProcessorTest, CityInName_Village)
+{
+  using namespace mercator;
+
+  TestVillage village(FromLatLon(40.95, 14.4), "Fontanelle", "default", 5 /* rank */);
+  TestPOI port(FromLatLon(40.955, 14.405), "Puerto de Fontanelle", "default");
+  port.SetTypes({{"landuse", "industrial"}});
+  TestPOI restaurant(FromLatLon(40.95, 14.4), "Puerto Chico", "default");
+  restaurant.SetTypes({{"amenity", "restaurant"}});
+
+  auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(village);
+    builder.Add(port);
+    builder.Add(restaurant);
+  });
+
+  SetViewport(ms::LatLon(41.39, 2.17), 10000 /* radiusM */);
+  auto const request = MakeRequest("puerto de fontanelle ", "es");
+  auto const & results = request->Results();
+  TEST_GREATER(results.size(), 1, ());
+  TEST(ResultsMatch({results[0]}, {ExactMatch(countryId, port)}), (results));
+}
+
+// "of" is a part of the city's name.
+UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
+{
+  using namespace mercator;
+
+  TestCity city(FromLatLon(10.65, -61.52), "Port of Spain", "en", 100 /* rank */);
+  TestCountry spain(FromLatLon(40, -4), "Spain", "en");
+  TestPOI port(FromLatLon(41.35, 2.16), "Port Vell", "en");
+  port.SetTypes({{"leisure", "marina"}});
+
+  auto const worldId = BuildWorld([&](TestMwmBuilder & builder)
+  {
+    builder.Add(city);
+    builder.Add(spain);
+  });
+  RegisterCountry("Spain", RectByCenterXYAndSizeInMeters(FromLatLon(40, -4), 1.0E6));
+  BuildCountry("Spain", [&](TestMwmBuilder & builder) { builder.Add(port); });
+
+  SetViewport(ms::LatLon(41.39, 2.17), 10000 /* radiusM */);
+  for (auto const * query : {"port of spain", "port of spain "})
+  {
+    auto const request = MakeRequest(query, "en");
+    auto const & results = request->Results();
+    TEST(!results.empty(), (query));
+    TEST(ResultsMatch({results[0]}, {ExactMatch(worldId, city)}), (query, results));
+  }
+}
+
 }  // namespace processor_test

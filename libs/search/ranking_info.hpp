@@ -54,10 +54,6 @@ struct StoredRankingInfo
   // Do not change this constant, it is used to normalize distance and takes part in distance rank, accordingly.
   static double constexpr kMaxDistMeters = 2.0E6;
 
-  // Added to the distance of features inside the requested city, which have this city in their own name. So a feature
-  // with the same name, that is closer than this distance to the user, is always better.
-  static double constexpr kCityInNameDistM = 5.0E4;
-
   // Distance from the feature to the pivot point.
   double m_distanceToPivot = kMaxDistMeters;
 
@@ -161,7 +157,7 @@ struct RankingInfo : public StoredRankingInfo
   // Nearby match: POI and Complex POI (planning POI and Street/Suburb/City).
   bool m_nearbyMatch : 1;
 
-  // Feature has the requested city in its own name, like "Puerto de Algeciras".
+  // Feature is inside the requested city and has this city in its own name, like "Puerto de Algeciras".
   bool m_cityInName : 1;
 };
 

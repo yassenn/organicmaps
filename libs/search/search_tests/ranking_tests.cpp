@@ -335,9 +335,6 @@ UNIT_TEST(RankingInfo_CityInName)
   other.m_nameScore = NameScore::FULL_PREFIX;
   other.m_distanceToPivot = 0;
 
-  // Distance for the feature with the city in its name, when the user is far away.
-  port.m_distanceToPivot += RankingInfo::kCityInNameDistM;
-
   TEST_LESS(port.GetLinearModelRank(), other.GetLinearModelRank(), ());
   port.m_cityInName = true;
   TEST_GREATER(port.GetLinearModelRank(), other.GetLinearModelRank(), ());

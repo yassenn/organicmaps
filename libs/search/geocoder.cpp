@@ -1859,18 +1859,6 @@ void Geocoder::EmitResult(BaseContext & ctx, FeatureID const & id, Model::Type t
     info.m_tokenRanges[city.m_type] = city.m_tokenRange;
     info.m_cityId = city.m_featureId;
   }
-  else if (Model::IsPoiOrBuilding(type) || type == Model::TYPE_UNCLASSIFIED)
-  {
-    // Feature is not necessarily in this city, like "Pizzeria Napoli" in Barcelona.
-    for (auto const & [range, cities] : m_cities)
-    {
-      if (range.Size() <= info.m_cityInName.m_range.Size() || !tokenRange.IsStrictlyContains(range))
-        continue;
-      auto const it = std::find_if(cities.begin(), cities.end(), [](City const & c) { return c.m_exactMatch; });
-      if (it != cities.end())
-        info.m_cityInName = {it->m_featureId, range, it->m_type, false /* m_isInside */};
-    }
-  }
 
   if (geoParts)
     info.m_geoParts = *geoParts;

@@ -372,6 +372,9 @@ void RunRequests(TestSearchEngine & engine, m2::RectD const & viewport, std::str
     {
       for (auto const & result : requests[i]->Results())
       {
+        // Coordinates, postcodes and suggests have no ranking info.
+        if (result.GetResultType() != Result::Type::Feature)
+          continue;
         result.GetRankingInfo().ToCSV(csv);
         csv << std::endl;
       }

@@ -188,6 +188,11 @@ private:
   feature::GeomType m_geomType = feature::GeomType::Undefined;
   bool m_hnPrefixMatch = false;
 
+  // See Ranker::PreferExactNames.
+  bool m_isFarCityInName = false;
+  bool m_isNearFullMatch = false;
+  bool m_isRequestedLocality = false;
+
 #ifdef SEARCH_USE_PROVENANCE
   // The call path in the Geocoder that leads to this result.
   std::vector<ResultTracer::Branch> m_provenance;
