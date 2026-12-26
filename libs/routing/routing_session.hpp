@@ -106,6 +106,9 @@ public:
   /// Returns true if following was disabled, false if a route is not ready for the following yet.
   bool DisableFollowMode();
 
+  /// Stops searching for more variants of the shown route. The variants found but not shown yet are dropped.
+  void CancelExtraRoutes();
+
   /// Now indicates only that user pushed start button. Route follows by default.
   /// Returns true if following was enabled, false if a route is not ready for the following yet.
   bool EnableFollowMode();

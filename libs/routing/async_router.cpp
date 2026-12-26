@@ -35,6 +35,7 @@ AsyncRouter::RouterDelegateProxy::RouterDelegateProxy(ReadyCallbackOwnership con
 
 void AsyncRouter::RouterDelegateProxy::OnReady(std::shared_ptr<RoutesResult> result, RouterResultCode resultCode)
 {
+  m_isAnswered = true;
   if (!m_onReadyOwnership)
     return;
   {
@@ -47,6 +48,7 @@ void AsyncRouter::RouterDelegateProxy::OnReady(std::shared_ptr<RoutesResult> res
 
 void AsyncRouter::RouterDelegateProxy::OnNeedMoreMaps(uint64_t routeId, std::set<std::string> const & absentCounties)
 {
+  m_isAnswered = true;
   if (!m_onNeedMoreMaps)
     return;
   {
@@ -59,6 +61,7 @@ void AsyncRouter::RouterDelegateProxy::OnNeedMoreMaps(uint64_t routeId, std::set
 
 void AsyncRouter::RouterDelegateProxy::OnRemoveRoute(RouterResultCode resultCode)
 {
+  m_isAnswered = true;
   if (!m_onRemoveRoute)
     return;
   {
@@ -209,8 +212,9 @@ void AsyncRouter::CalculateRoute(Checkpoints const & checkpoints, m2::PointD con
 void AsyncRouter::CancelExtraRoutes()
 {
   lock_guard ul(m_guard);
-  // |m_delegateProxy| belongs to the next request if there is one.
-  if (m_isCalculating && m_isMainRouteReturned && !m_hasRequest)
+  // |m_delegateProxy| belongs to the last request. If that one is not answered, there is nothing to cancel: its
+  // main route is still needed, and the variants of the former request are cancelled already.
+  if (m_hasExtraRoutes && m_delegateProxy && m_delegateProxy->IsAnswered())
     ResetDelegate();
 }
 
@@ -237,11 +241,14 @@ void AsyncRouter::SwapAltRouteToActive()
   if (!m_router)
     return;
 
-  if (!m_isCalculating)
-    m_router->SwapAltRouteToActive();
-  else if (m_isMainRouteReturned)
+  // The result the user has picked from is about to be replaced by the one of the last request.
+  if (m_delegateProxy && !m_delegateProxy->IsAnswered())
+    return;
+
+  if (m_isCalculating)
     ++m_pendingSwaps;
-  // Otherwise the result the user has picked from is about to be replaced by the one being calculated.
+  else
+    m_router->SwapAltRouteToActive();
 }
 
 // static
@@ -346,7 +353,7 @@ void AsyncRouter::CalculateRoute()
     m_guides.clear();
     needAlternatives = m_needAlternatives;
     m_isCalculating = true;
-    m_isMainRouteReturned = false;
+    m_hasExtraRoutes = false;
   }
 
   // Must be called when |router| is not used by this thread any more.
@@ -396,7 +403,7 @@ void AsyncRouter::CalculateRoute()
       {
         // Before the ui thread gets the route and can start navigation or pick a variant.
         lock_guard ul(m_guard);
-        m_isMainRouteReturned = true;
+        m_hasExtraRoutes = true;
       }
       // |added| stays with the router, the ui thread gets its own copy.
       GetPlatform().RunTask(Platform::Thread::Gui, [delegateProxy, copy = std::make_shared<RoutesResult>(added)]()

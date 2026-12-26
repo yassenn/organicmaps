@@ -7,7 +7,6 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.util.log.Logger;
 import java.lang.reflect.Field;
 import org.junit.Test;
@@ -30,20 +29,14 @@ public class RoutingControllerBuildStateTest
   }
 
   @Test
-  public void extraRouteOnlyRefreshesVariants() throws ReflectiveOperationException
+  public void extraRouteOnlyRefreshesVariants()
   {
     final RoutingController controller = new RoutingController();
     final RoutingController.Container container = mock(RoutingController.Container.class);
     controller.attach(container);
-    final Field listener = RoutingController.class.getDeclaredField("mExtraRouteListener");
-    listener.setAccessible(true);
     final RouteAlt[] variants = {new RouteAlt(0, 60, 1000, true, 0, 0), new RouteAlt(1, 70, 900, false, 0, 0)};
 
-    try (MockedStatic<Framework> framework = mockStatic(Framework.class))
-    {
-      framework.when(Framework::nativeGetRouteAlternatives).thenReturn(variants);
-      ((ExtraRouteListener) listener.get(controller)).onExtraRouteAdded();
-    }
+    controller.onExtraRouteAdded(variants);
 
     assertArrayEquals(variants, controller.getCachedRouteAlternatives());
     verify(container).onExtraRouteAdded();

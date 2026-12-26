@@ -1509,6 +1509,8 @@ void RoutingManager::BuildRoute(uint32_t timeoutSec)
     auto const & myPosition = m_bmManager->MyPositionMark();
     if (!myPosition.HasPosition())
     {
+      // The former route stays in the session, but it doesn't fit the changed points any more.
+      m_routingSession.CancelExtraRoutes();
       CallRouteBuilded(RouterResultCode::NoCurrentPosition, storage::CountriesSet());
       return;
     }

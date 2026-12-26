@@ -16,8 +16,11 @@
 #include "base/thread_safe_queue.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <future>
 #include <memory>
+#include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -224,7 +227,109 @@ double GetRouteLengthMeters(RoutingManager const & manager)
     length += mercator::DistanceOnEarth(points[i - 1].m_position, points[i].m_position);
   return length;
 }
+
+// Returns the main route and one more variant, then goes on searching until it is cancelled.
+class LateRouter : public routing::IRouter
+{
+public:
+  LateRouter(std::promise<void> & variantQueued, std::promise<void> & cancelled)
+    : m_variantQueued(variantQueued)
+    , m_cancelled(cancelled)
+  {}
+
+  std::string GetName() const override { return "late"; }
+  void ClearState() override {}
+  void SetGuides(routing::GuidesTracks &&) override {}
+
+  routing::RouterResultCode CalculateRoute(routing::Checkpoints const & checkpoints, m2::PointD const &, bool, bool,
+                                           routing::RouterDelegate const & delegate,
+                                           routing::RoutesResult & result) override
+  {
+    result.MakeFrom(GetName(), MakeRoute(checkpoints));
+    delegate.OnRouteAdded(result);
+    result.m_routes.emplace_back(MakeRoute(checkpoints));
+    delegate.OnRouteAdded(result);
+    m_variantQueued.set_value();
+
+    while (!delegate.IsCancelled())
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    m_cancelled.set_value();
+    return routing::RouterResultCode::NoError;
+  }
+
+  bool FindClosestProjectionToRoad(m2::PointD const &, m2::PointD const &, double, routing::EdgeProj &) override
+  {
+    return false;
+  }
+
+private:
+  static routing::Route MakeRoute(routing::Checkpoints const & checkpoints)
+  {
+    geometry::PointWithAltitude const start(checkpoints.GetStart(), 0);
+    geometry::PointWithAltitude const finish(checkpoints.GetFinish(), 0);
+
+    routing::Route route;
+    std::vector<m2::PointD> const points = {start.GetPoint(), finish.GetPoint()};
+    route.SetGeometry(points.begin(), points.end());
+    std::vector<routing::RouteSegment> segments;
+    segments.emplace_back(routing::Segment(0, 0, 0, true),
+                          routing::turns::TurnItem(1, routing::turns::CarDirection::ReachedYourDestination), finish,
+                          routing::RouteSegment::RoadNameInfo());
+    segments.back().SetDistancesAndTime(1.0 /* distFromBeginningMeters */, 1.0 /* distFromBeginningMerc */,
+                                        1.0 /* timeFromBeginningS */);
+    route.SetRouteSegments(std::move(segments));
+    route.SetSubroutes({routing::Route::SubrouteAttrs(start, finish, 0, 1)});
+    return route;
+  }
+
+  std::promise<void> & m_variantQueued;
+  std::promise<void> & m_cancelled;
+};
 }  // namespace
+
+// The points are changed while the router looks for other variants, but the new route can't be built.
+UNIT_TEST(RoutingManager_NoCurrentPositionCancelsExtraRoutes)
+{
+  WithSavedRoute([](RoutingManager & manager, BookmarkManager &, TestGuiThread & guiThread)
+  {
+    std::promise<void> variantQueued;
+    std::promise<void> cancelled;
+    std::vector<routing::RouterResultCode> codes;
+    int extraRoutes = 0;
+    manager.SetRouteBuildingListener([&codes](routing::RouterResultCode code, storage::CountriesSet const &)
+    { codes.push_back(code); });
+    manager.SetExtraRouteListener([&extraRoutes] { ++extraRoutes; });
+
+    auto & session = manager.RoutingSession();
+    session.SetRouter(std::make_unique<LateRouter>(variantQueued, cancelled), nullptr /* finder */);
+    session.BuildRoute(routing::Checkpoints(m2::PointD(1.0, 1.0), m2::PointD(1.0, 1.1)),
+                       routing::RouterDelegate::kNoTimeout);
+    // The variant waits in the queue of the gui thread.
+    TEST(variantQueued.get_future().wait_for(std::chrono::seconds(30)) == std::future_status::ready, ());
+    while (codes.empty())
+      guiThread.RunNext();
+    TEST_EQUAL(codes, std::vector<routing::RouterResultCode>({routing::RouterResultCode::NoError}), ());
+    TEST_EQUAL(extraRoutes, 0, ());
+
+    auto start = MakeRoutePoint(RouteMarkType::Start, 0, 1.0);
+    start.m_isMyPosition = true;
+    manager.AddRoutePoint(std::move(start), false /* optimize */);
+    manager.AddRoutePoint(MakeRoutePoint(RouteMarkType::Finish, 0, 2.0), false /* optimize */);
+    manager.BuildRoute();
+    TEST_EQUAL(codes.back(), routing::RouterResultCode::NoCurrentPosition, ());
+    TEST(cancelled.get_future().wait_for(std::chrono::seconds(30)) == std::future_status::ready, ());
+
+    bool drained = false;
+    GetPlatform().RunTask(Platform::Thread::Gui, [&drained] { drained = true; });
+    while (!drained)
+      guiThread.RunNext();
+    TEST_EQUAL(extraRoutes, 0, ("A variant of the former route must not be shown."));
+
+    session.Reset();
+    manager.SetRouteBuildingListener({});
+    manager.SetExtraRouteListener({});
+  });
+}
 
 UNIT_TEST(RoutingManager_ReverseRoutePointsRequiresBothEndpoints)
 {

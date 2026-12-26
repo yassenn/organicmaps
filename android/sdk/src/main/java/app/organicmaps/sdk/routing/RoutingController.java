@@ -5,6 +5,7 @@ import androidx.annotation.IntRange;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.util.Pair;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.Router;
@@ -166,12 +167,16 @@ public class RoutingController
   }
 
   @SuppressWarnings("FieldCanBeLocal")
-  private final ExtraRouteListener mExtraRouteListener = () ->
+  private final ExtraRouteListener mExtraRouteListener =
+      () -> onExtraRouteAdded(Framework.nativeGetRouteAlternatives());
+
+  @VisibleForTesting
+  void onExtraRouteAdded(@Nullable RouteAlt[] alternatives)
   {
-    mCachedRouteAlternatives = Framework.nativeGetRouteAlternatives();
+    mCachedRouteAlternatives = alternatives;
     if (mContainer != null)
       mContainer.onExtraRouteAdded();
-  };
+  }
 
   private final RoutingProgressListener mRoutingProgressListener = progress ->
   {

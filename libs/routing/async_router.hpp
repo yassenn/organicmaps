@@ -50,7 +50,8 @@ public:
                       NeedMoreMapsCallback const & needMoreMapsCallback,
                       RemoveRouteCallback const & removeRouteCallback, ProgressCallback const & progressCallback,
                       ExtraRouteCallback const & extraRouteCallback, uint32_t timeoutSec = RouterDelegate::kNoTimeout);
-  /// Stops searching for more variants if the main route is already returned, otherwise does nothing.
+  /// Stops searching for more variants and drops the found ones which are not returned yet.
+  /// Does nothing until the main route is returned.
   void CancelExtraRoutes();
 
   void SetGuidesTracks(GuidesTracks && guides);
@@ -90,6 +91,9 @@ private:
     void StopProgress();
     void Cancel();
 
+    /// The ui thread has got the route of this request or knows that there is none. Used on the ui thread only.
+    bool IsAnswered() const { return m_isAnswered; }
+
     RouterDelegate const & GetDelegate() const { return m_delegate; }
 
   private:
@@ -107,6 +111,7 @@ private:
     ProgressCallback m_onProgress;
     ExtraRouteCallback const m_onExtraRoute;
     RouterDelegate m_delegate;
+    bool m_isAnswered = false;
   };
 
 private:
@@ -132,8 +137,8 @@ private:
 
   // The router's state may be touched only when the worker thread is not inside IRouter::CalculateRoute().
   bool m_isCalculating = false;
-  // The main route of the running calculation is returned, the router is looking for other variants.
-  bool m_isMainRouteReturned = false;
+  // The last started calculation returns other variants after the main route.
+  bool m_hasExtraRoutes = false;
   // SwapAltRouteToActive() calls to forward when the running calculation ends.
   size_t m_pendingSwaps = 0;
 

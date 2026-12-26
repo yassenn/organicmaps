@@ -714,6 +714,13 @@ bool RoutingSession::DisableFollowMode()
   return false;
 }
 
+void RoutingSession::CancelExtraRoutes()
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  if (m_router)
+    m_router->CancelExtraRoutes();
+}
+
 bool RoutingSession::EnableFollowMode()
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
@@ -722,8 +729,7 @@ bool RoutingSession::EnableFollowMode()
   {
     SetState(SessionState::OnRoute);
     m_isFollowing = true;
-    if (m_router)
-      m_router->CancelExtraRoutes();
+    CancelExtraRoutes();
   }
   return m_isFollowing;
 }
