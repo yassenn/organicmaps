@@ -390,6 +390,7 @@
     <!-- SCA-306 / SCA-309 — Random Drive: a Fun/Relaxing round-trip loop from the current position. -->
     <string name="scar_random_drive">Random drive</string>
     <string name="scar_plan_route">Plan a route</string>
+    <string name="scar_plan_route_same_place">Start and destination are the same place. Change one of them.</string>
     <string name="scar_random_drive_fun">Fun drive</string>
     <string name="scar_random_drive_relaxing">Relaxing drive</string>
     <string name="scar_random_drive_min_15">15 min</string>
