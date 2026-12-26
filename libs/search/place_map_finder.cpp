@@ -32,6 +32,7 @@ namespace
 // Every name is a separate search, so limit their number for long queries.
 size_t constexpr kMaxPlaceWords = 3;
 size_t constexpr kMaxQueryWords = 8;
+// Small towns with names like ordinary words are not guessed.
 uint64_t constexpr kMinGuessPopulation = 100000;
 
 struct Word
@@ -71,7 +72,8 @@ strings::UniString GetArticle(strings::UniString const & word)
   return it == kArticles.end() ? strings::UniString() : it->second;
 }
 
-// Prepositions of place in the languages with translated names of places in most of the queries.
+// Words before a name of a place in the most used languages of the app. In other languages only the last place
+// of the query is found.
 bool IsPreposition(strings::UniString const & word)
 {
   static std::set<strings::UniString> const kPrepositions = []
@@ -79,7 +81,7 @@ bool IsPreposition(strings::UniString const & word)
     std::set<strings::UniString> res;
     for (char const * s : {"of", "in", "at", "near",        // English
                            "de", "del", "en",               // Spanish
-                           "d", "du", "des", "au", "aux",   // French, "à" is the same as the English article
+                           "d", "du", "des", "au", "aux",   // French; "à" can't be told from the English article
                            "da", "do", "di", "im", "bei"})  // Portuguese, Italian, German
       res.insert(strings::MakeUniString(s));
     return res;

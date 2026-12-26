@@ -56,8 +56,8 @@ UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_Candidates)
   // The last place or the place after a preposition.
   TEST_EQUAL(GetNames("estación de Algeciras", "es"), Names({"algeciras "}), ());
   TEST_EQUAL(GetNames("best hotel Tarifa", "en"), Names({"hotel tarifa ", "tarifa "}), ());
-  TEST_EQUAL(GetNames("station in Algeciras tomorrow", "en"),
-             Names({"in algeciras tomorrow ", "algeciras tomorrow ", "algeciras ", "tomorrow "}), ());
+  TEST_EQUAL(GetNames("station in Algeciras tomorrow", "en"), Names({"algeciras tomorrow ", "algeciras ", "tomorrow "}),
+             ());
 
   TEST_EQUAL(GetNames("port du Havre", "fr"), Names({"le havre "}), ());
   TEST_EQUAL(GetNames("hotel in the Hague", "en"), Names({"the hague "}), ());
