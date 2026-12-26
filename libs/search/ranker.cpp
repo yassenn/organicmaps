@@ -573,7 +573,7 @@ public:
                           PreRankingInfo const & preInfo, RankingInfo & info)
   {
     // Distance doesn't matter for the viewport search, and all features are already in the viewport.
-    if (m_isViewportMode || info.m_pureCats || !ft.HasName() ||
+    if (m_isViewportMode || !ft.HasName() ||
         !(Model::IsPoiOrBuilding(info.m_type) || info.m_type == Model::TYPE_UNCLASSIFIED))
     {
       return;
@@ -598,17 +598,25 @@ public:
 
     auto const & range = preInfo.InnermostTokenRange();
     auto const match = MatchCityInName(ft, featureTypes, cityNames, range, cityRange);
-    if (!match)
+    // Pure category results are equal, except the ones with all the requested words in the name.
+    if (!match || (info.m_pureCats && match->m_isCategoryUsed))
       return;
 
     RankingInfo updated = info;
+    updated.m_pureCats = false;
 
     updated.m_cityInName = true;
     updated.m_isCategoryNotInName = match->m_isCategoryUsed;
     updated.m_isCityWithCategory = true;
     for (size_t const i : range)
+    {
       if ((i < cityRange.Begin() || i >= cityRange.End()) && !IsCategoryToken(i, featureTypes))
+      {
         updated.m_isCityWithCategory = false;
+        if (!m_categoryTypes[i].empty())
+          updated.m_isCityWithOtherCategory = true;
+      }
+    }
     updated.m_distanceToPivot = std::min(mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot),
                                          mercator::DistanceOnEarth(center, cityNames.m_center));
 
@@ -1354,8 +1362,11 @@ void Ranker::PreferExactNames()
     if (!r.m_farNameMismatch)
       continue;
     farMismatch = std::min(farMismatch.value_or(*r.m_farNameMismatch), *r.m_farNameMismatch);
-    if (!bestFar || r.m_finalRank > bestFar->m_finalRank)
+    if (!bestFar || r.m_finalRank > bestFar->m_finalRank ||
+        (r.m_finalRank == bestFar->m_finalRank && r.GetID() < bestFar->GetID()))
+    {
       bestFar = &r;
+    }
   }
   if (farMismatch)
   {

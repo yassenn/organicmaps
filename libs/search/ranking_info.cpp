@@ -280,7 +280,10 @@ std::string DebugPrint(RankingInfo const & info)
      << ", m_matchedFraction: " << info.m_matchedFraction << ", m_pureCats: " << info.m_pureCats
      << ", m_falseCats: " << info.m_falseCats << ", m_allTokensUsed: " << info.m_allTokensUsed
      << ", m_categorialRequest: " << info.m_categorialRequest << ", m_hasName: " << info.m_hasName
-     << ", m_nearbyMatch: " << info.m_nearbyMatch << ", m_cityInName: " << info.m_cityInName << " }";
+     << ", m_nearbyMatch: " << info.m_nearbyMatch << ", m_cityInName: " << info.m_cityInName
+     << ", m_isCityWithCategory: " << info.m_isCityWithCategory
+     << ", m_isCityWithOtherCategory: " << info.m_isCityWithOtherCategory
+     << ", m_isCategoryNotInName: " << info.m_isCategoryNotInName << " }";
 
   return os.str();
 }
@@ -358,13 +361,14 @@ double RankingInfo::GetLinearModelRank(bool viewportMode /* = false */) const
     // Other words in the beginning of the name mean another object: "Parking Puerto de Algeciras".
     if (m_cityInName)
     {
-      if (m_nameScore == NameScore::FULL_MATCH)
-        result += m_isCategoryNotInName ? kCityInNamePrefix : kCityInNameFullMatch;
-      else if (m_isCategoryNotInName)
-        result += 0;  // Not better than the name with all the requested words.
-      else if (m_nameScore == NameScore::FULL_PREFIX)
-        result += m_isCityWithCategory ? kCityInNameCategory : kCityInNamePrefix;
-      else if (m_nameScore == NameScore::FIRST_MATCH)
+      bool const isFull = m_nameScore == NameScore::FULL_MATCH;
+      if (m_isCategoryNotInName || m_isCityWithOtherCategory)
+        result += isFull ? kCityInNamePrefix : 0;  // Not better than the real one with all the requested words.
+      else if (isFull)
+        result += kCityInNameFullMatch;
+      else if (m_isCityWithCategory)
+        result += kCityInNameCategory;  // In any order: "Aeropuerto Adolfo Suárez Madrid-Barajas".
+      else if (m_nameScore == NameScore::FULL_PREFIX || m_nameScore == NameScore::FIRST_MATCH)
         result += kCityInNamePrefix;
     }
   }

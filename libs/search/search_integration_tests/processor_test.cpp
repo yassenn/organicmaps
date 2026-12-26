@@ -4187,6 +4187,62 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Category)
   }
 }
 
+// Places of another type with the requested category in the name should not be above the real ones.
+UNIT_CLASS_TEST(ProcessorTest, CityInName_OtherCategory)
+{
+  using namespace mercator;
+
+  TestCity barcelona(FromLatLon(41.3828, 2.1771), "Barcelona", "default", 100 /* rank */);
+  // Big enough to have the airport inside.
+  TestCity madrid(FromLatLon(40.4168, -3.7035), "Madrid", "default", 200 /* rank */);
+
+  auto const makePlace = [](double lat, double lon, std::string const & name, base::StringIL type)
+  {
+    TestPOI poi(FromLatLon(lat, lon), name, "default");
+    poi.SetTypes({type});
+    return poi;
+  };
+  auto const parking = makePlace(41.3830, 2.1772, "Hotel Barcelona", {"amenity", "parking"});
+  auto const parkingLonger = makePlace(41.3831, 2.1772, "Hotel Icària Barcelona", {"amenity", "parking"});
+  auto const hotel = makePlace(41.3916, 2.1593, "Hotel Barcelona Center", {"tourism", "hotel"});
+  auto const hotelFar = makePlace(41.4125, 2.2092, "Hotel Barcelona Condal", {"tourism", "hotel"});
+
+  auto const airport = makePlace(40.495, -3.5619, "Aeropuerto Adolfo Suárez Madrid-Barajas", {"aeroway", "aerodrome"});
+  auto const airportHotel = makePlace(40.4457, -3.5435, "Madrid Aeropuerto", {"tourism", "hotel"});
+
+  BuildWorld([&](TestMwmBuilder & builder)
+  {
+    builder.Add(barcelona);
+    builder.Add(madrid);
+  });
+  auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(barcelona);
+    builder.Add(madrid);
+    for (auto const * poi : {&parking, &parkingLonger, &hotel, &hotelFar, &airport, &airportHotel})
+      builder.Add(*poi);
+  });
+
+  auto const testFirst = [&](std::string const & query, TestFeature const & expected)
+  {
+    auto const request = MakeRequest(query, "es");
+    auto const & results = request->Results();
+    TEST_GREATER(results.size(), 1, (query));
+    TEST(ResultsMatch({results[0]}, {ExactMatch(countryId, expected)}), (query, results));
+  };
+
+  // Barcelona, Madrid, Algeciras.
+  for (auto const & ll : {ms::LatLon(41.39, 2.17), ms::LatLon(40.42, -3.70), ms::LatLon(36.13, -5.45)})
+  {
+    SetViewport(ll, 10000 /* radiusM */);
+    testFirst("hotel barcelona ", hotel);
+    testFirst("barcelona hotel ", hotel);
+    testFirst("aeropuerto madrid ", airport);
+    testFirst("aeropuerto de madrid ", airport);
+    testFirst("madrid aeropuerto", airport);
+  }
+}
+
 // Near place with additional words should be of the same kind as the far one.
 UNIT_CLASS_TEST(ProcessorTest, CityInName_NearOtherKind)
 {
