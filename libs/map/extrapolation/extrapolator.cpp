@@ -29,6 +29,8 @@ double constexpr kMinTimeForAccelerationSeconds = 0.4;
 // Nobody accelerates evenly for long; braking is followed until the car stands.
 double constexpr kMaxAccelerationTimeSeconds = 1.0;
 double constexpr kMinDrivingSpeedMPS = 2.5;
+// Slower than this it stands: the way between two fixes is their error, and carrying it on makes it larger.
+double constexpr kStandingSpeedMPS = 0.5;
 
 class LinearExtrapolator
 {
@@ -129,6 +131,9 @@ bool AreCoordsGoodForExtrapolation(location::GpsInfo const & info1, location::Gp
 location::GpsInfo PredictMotion(location::GpsInfo const & gpsInfo1, location::GpsInfo const & gpsInfo2,
                                 uint64_t timeAfterPoint2Ms)
 {
+  if (gpsInfo2.HasSpeed() && gpsInfo2.m_speed < kStandingSpeedMPS)
+    return gpsInfo2;
+
   if (!gpsInfo2.HasSpeed() || !gpsInfo2.HasBearing() || gpsInfo2.m_speed > kMaxExtrapolationSpeedMPS)
   {
     return AreCoordsGoodForExtrapolation(gpsInfo1, gpsInfo2)

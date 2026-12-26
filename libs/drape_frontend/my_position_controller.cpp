@@ -25,6 +25,13 @@ int const kPositionRoutingOffsetY = 104;
 
 // https://t.me/OrganicMapsRu/88317
 double const kMinSpeedThresholdMps = 0.7;  // for the pedestrian mode 2.5 km/h
+
+// Below this speed the device stands and its position only wanders with the errors of the receiver.
+double const kStandingSpeedMps = 0.5;
+// Wandering up to this far from where the marker is held is not shown.
+double const kStandingRadiusM = 3.0;
+// The marker follows the first fixes after a stop: they still come closer to the place where the device stands.
+double const kStandingSettleSec = 2.0;
 /// @todo Should depend on the _previous_ avg speed (say for the last 5 minutes).
 /// Bigger for cars (up to 30 seconds is ok, IMO) and lower for pedestrians.
 double const kGpsBearingLifetimeSec = 3.0;
@@ -133,6 +140,7 @@ MyPositionController::MyPositionController(Params && params, ref_ptr<DrapeNotifi
   , m_errorRadius(0.0)
   , m_horizontalAccuracy(0.0)
   , m_position(m2::PointD::Zero())
+  , m_fixPosition(m2::PointD::Zero())
   , m_drawDirection(0.0)
   , m_oldPosition(m2::PointD::Zero())
   , m_oldDrawDirection(0.0)
@@ -400,6 +408,41 @@ void MyPositionController::NextMode(ScreenBase const & screen)
   }
 }
 
+// static
+bool MyPositionController::IsStanding(location::GpsInfo const & info)
+{
+  return info.HasSpeed() && info.m_speed < kStandingSpeedMps;
+}
+
+m2::PointD MyPositionController::HoldWhileStanding(location::GpsInfo const & info, bool isNavigable)
+{
+  // On a route the fix is moved onto the road: a position from before that is of no use.
+  if (isNavigable != m_isStandingNavigable || info.m_timestamp < m_standingSince)
+    m_heldPosition.reset();
+  m_isStandingNavigable = isNavigable;
+
+  if (!IsStanding(info))
+  {
+    m_standingSince = kNotStanding;
+    m_isHeld = false;
+    return m_fixPosition;
+  }
+
+  if (m_standingSince == kNotStanding || info.m_timestamp < m_standingSince)
+    m_standingSince = info.m_timestamp;
+
+  bool const isNearHeld =
+      m_heldPosition && mercator::DistanceOnEarth(*m_heldPosition, m_fixPosition) <= kStandingRadiusM;
+  if (m_isHeld && isNearHeld)
+    return *m_heldPosition;
+
+  // Near the last place, only the speed was wrong for a moment and there is nothing to settle.
+  m_isHeld = m_isHeld || isNearHeld || info.m_timestamp - m_standingSince >= kStandingSettleSec;
+  if (m_isHeld)
+    m_heldPosition = m_fixPosition;
+  return m_fixPosition;
+}
+
 void MyPositionController::OnLocationUpdate(location::GpsInfo const & info, bool isNavigable, ScreenBase const & screen)
 {
   m2::PointD const oldPos = GetDrawablePosition();
@@ -410,7 +453,8 @@ void MyPositionController::OnLocationUpdate(location::GpsInfo const & info, bool
   m2::RectD const rect = mercator::MetersToXY(info.m_longitude, info.m_latitude, info.m_horizontalAccuracy);
   // Use FromLatLon instead of rect.Center() since in case of large info.m_horizontalAccuracy
   // there is significant difference between the real location and the estimated one.
-  m_position = mercator::FromLatLon(info.m_latitude, info.m_longitude);
+  m_fixPosition = mercator::FromLatLon(info.m_latitude, info.m_longitude);
+  m_position = HoldWhileStanding(info, isNavigable);
   m_errorRadius = rect.SizeX() * 0.5;
   m_horizontalAccuracy = info.m_horizontalAccuracy;
 
@@ -433,7 +477,12 @@ void MyPositionController::OnLocationUpdate(location::GpsInfo const & info, bool
   bool const isMovingFast = info.HasSpeed() && info.m_speed > kMinSpeedThresholdMps;
   bool const glueArrowInRouting = isNavigable && m_isArrowGluedInRouting;
 
-  if ((!m_isCompassAvailable || glueArrowInRouting || isMovingFast) && info.HasBearing())
+  // The bearing of a receiver that hardly moves is noise. The direction of the road is not, but it stays with the held
+  // position.
+  bool const isBearingNoise = m_isDirectionAssigned && (glueArrowInRouting ? m_position != m_fixPosition
+                                                                           : info.HasSpeed() && !isMovingFast);
+
+  if ((!m_isCompassAvailable || glueArrowInRouting || isMovingFast) && info.HasBearing() && !isBearingNoise)
   {
     SetDirection(math::DegToRad(info.m_bearing));
     m_lastGPSBearingTimer.Reset();
@@ -515,7 +564,7 @@ void MyPositionController::OnLocationUpdate(location::GpsInfo const & info, bool
   m_isPositionAssigned = true;
 
   if (m_listener != nullptr)
-    m_listener->PositionChanged(Position(), IsModeHasPosition());
+    m_listener->PositionChanged(m_fixPosition, IsModeHasPosition());
 
   if (fabs(m_lastLocationTimestamp - info.m_timestamp) > 1.0E-5)
   {
@@ -535,7 +584,7 @@ void MyPositionController::LoseLocation()
     ChangeMode(location::NotFollowNoPosition);
 
   if (m_listener != nullptr)
-    m_listener->PositionChanged(Position(), false /* hasPosition */);
+    m_listener->PositionChanged(m_fixPosition, false /* hasPosition */);
 }
 
 void MyPositionController::OnCompassUpdate(location::CompassInfo const & info, ScreenBase const & screen)
