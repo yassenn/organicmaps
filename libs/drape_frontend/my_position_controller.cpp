@@ -25,9 +25,20 @@ int const kPositionRoutingOffsetY = 104;
 
 // https://t.me/OrganicMapsRu/88317
 double const kMinSpeedThresholdMps = 0.7;  // for the pedestrian mode 2.5 km/h
+
+// Below this speed the device stands and its position only wanders with the errors of the receiver.
+double const kStandingSpeedMps = 0.5;
+// Wandering up to this far from where the marker is held is not shown.
+double const kStandingRadiusM = 3.0;
+// The marker follows the first fixes after a stop: they still come closer to the place where the device stands.
+double const kStandingSettleSec = 2.0;
 /// @todo Should depend on the _previous_ avg speed (say for the last 5 minutes).
 /// Bigger for cars (up to 30 seconds is ok, IMO) and lower for pedestrians.
 double const kGpsBearingLifetimeSec = 3.0;
+
+// A move to a new position lasts longer than the 0.2 s after which the next one comes (extrapolation::Extrapolator),
+// so the marker is still moving when it gets its next target. With a shorter move it stops and starts every time.
+double const kPositionUpdateDurationSec = 0.3;
 
 double const kMaxTimeInBackgroundSec = 60.0 * 60 * 30;  // 30 hours before starting detecting position again
 double const kMaxNotFollowRoutingTimeSec = 20.0;
@@ -129,6 +140,7 @@ MyPositionController::MyPositionController(Params && params, ref_ptr<DrapeNotifi
   , m_errorRadius(0.0)
   , m_horizontalAccuracy(0.0)
   , m_position(m2::PointD::Zero())
+  , m_fixPosition(m2::PointD::Zero())
   , m_drawDirection(0.0)
   , m_oldPosition(m2::PointD::Zero())
   , m_oldDrawDirection(0.0)
@@ -141,7 +153,6 @@ MyPositionController::MyPositionController(Params && params, ref_ptr<DrapeNotifi
   , m_positionRoutingOffsetY(kPositionRoutingOffsetY * GetVisualScale())
   , m_isDirtyViewport(false)
   , m_isDirtyAutoZoom(false)
-  , m_isPendingAnimation(false)
   , m_isPositionAssigned(false)
   , m_isDirectionAssigned(false)
   , m_isCompassAvailable(false)
@@ -397,15 +408,53 @@ void MyPositionController::NextMode(ScreenBase const & screen)
   }
 }
 
+// static
+bool MyPositionController::IsStanding(location::GpsInfo const & info)
+{
+  return info.HasSpeed() && info.m_speed < kStandingSpeedMps;
+}
+
+m2::PointD MyPositionController::HoldWhileStanding(location::GpsInfo const & info, bool isNavigable)
+{
+  // On a route the fix is moved onto the road: a position from before that is of no use.
+  if (isNavigable != m_isStandingNavigable || info.m_timestamp < m_standingSince)
+    m_heldPosition.reset();
+  m_isStandingNavigable = isNavigable;
+
+  if (!IsStanding(info))
+  {
+    m_standingSince = kNotStanding;
+    m_isHeld = false;
+    return m_fixPosition;
+  }
+
+  if (m_standingSince == kNotStanding || info.m_timestamp < m_standingSince)
+    m_standingSince = info.m_timestamp;
+
+  bool const isNearHeld =
+      m_heldPosition && mercator::DistanceOnEarth(*m_heldPosition, m_fixPosition) <= kStandingRadiusM;
+  if (m_isHeld && isNearHeld)
+    return *m_heldPosition;
+
+  // Near the last place, only the speed was wrong for a moment and there is nothing to settle.
+  m_isHeld = m_isHeld || isNearHeld || info.m_timestamp - m_standingSince >= kStandingSettleSec;
+  if (m_isHeld)
+    m_heldPosition = m_fixPosition;
+  return m_fixPosition;
+}
+
 void MyPositionController::OnLocationUpdate(location::GpsInfo const & info, bool isNavigable, ScreenBase const & screen)
 {
   m2::PointD const oldPos = GetDrawablePosition();
   double const oldAzimut = GetDrawableAzimut();
+  m2::PointD const oldTargetPos = m_position;
+  double const oldTargetAzimut = m_drawDirection;
 
   m2::RectD const rect = mercator::MetersToXY(info.m_longitude, info.m_latitude, info.m_horizontalAccuracy);
   // Use FromLatLon instead of rect.Center() since in case of large info.m_horizontalAccuracy
   // there is significant difference between the real location and the estimated one.
-  m_position = mercator::FromLatLon(info.m_latitude, info.m_longitude);
+  m_fixPosition = mercator::FromLatLon(info.m_latitude, info.m_longitude);
+  m_position = HoldWhileStanding(info, isNavigable);
   m_errorRadius = rect.SizeX() * 0.5;
   m_horizontalAccuracy = info.m_horizontalAccuracy;
 
@@ -428,15 +477,23 @@ void MyPositionController::OnLocationUpdate(location::GpsInfo const & info, bool
   bool const isMovingFast = info.HasSpeed() && info.m_speed > kMinSpeedThresholdMps;
   bool const glueArrowInRouting = isNavigable && m_isArrowGluedInRouting;
 
-  if ((!m_isCompassAvailable || glueArrowInRouting || isMovingFast) && info.HasBearing())
+  // The bearing of a receiver that hardly moves is noise. The direction of the road is not, but it stays with the held
+  // position.
+  bool const isBearingNoise = m_isDirectionAssigned && (glueArrowInRouting ? m_position != m_fixPosition
+                                                                           : info.HasSpeed() && !isMovingFast);
+
+  if ((!m_isCompassAvailable || glueArrowInRouting || isMovingFast) && info.HasBearing() && !isBearingNoise)
   {
     SetDirection(math::DegToRad(info.m_bearing));
     m_lastGPSBearingTimer.Reset();
   }
 
-  if (m_isPositionAssigned && (!AlmostCurrentPosition(oldPos) || !AlmostCurrentAzimut(oldAzimut)))
+  // The same fix comes again until there is a newer one: the marker is on its way already.
+  bool const isOnTheWay = AlmostCurrentPosition(oldTargetPos) && AlmostCurrentAzimut(oldTargetAzimut) &&
+                          AnimationSystem::Instance().AnimationExists(Animation::Object::MyPositionArrow);
+  if (m_isPositionAssigned && !isOnTheWay && (!AlmostCurrentPosition(oldPos) || !AlmostCurrentAzimut(oldAzimut)))
   {
-    CreateAnim(oldPos, oldAzimut, screen);
+    CreateAnim(oldPos, oldAzimut, screen, kPositionUpdateDurationSec);
     m_isDirtyViewport = true;
   }
 
@@ -507,7 +564,7 @@ void MyPositionController::OnLocationUpdate(location::GpsInfo const & info, bool
   m_isPositionAssigned = true;
 
   if (m_listener != nullptr)
-    m_listener->PositionChanged(Position(), IsModeHasPosition());
+    m_listener->PositionChanged(m_fixPosition, IsModeHasPosition());
 
   if (fabs(m_lastLocationTimestamp - info.m_timestamp) > 1.0E-5)
   {
@@ -527,7 +584,7 @@ void MyPositionController::LoseLocation()
     ChangeMode(location::NotFollowNoPosition);
 
   if (m_listener != nullptr)
-    m_listener->PositionChanged(Position(), false /* hasPosition */);
+    m_listener->PositionChanged(m_fixPosition, false /* hasPosition */);
 }
 
 void MyPositionController::OnCompassUpdate(location::CompassInfo const & info, ScreenBase const & screen)
@@ -546,7 +603,7 @@ void MyPositionController::OnCompassUpdate(location::CompassInfo const & info, S
 
   if (m_isPositionAssigned && m_mode == location::FollowAndRotate && !AlmostCurrentAzimut(oldAzimut))
   {
-    CreateAnim(GetDrawablePosition(), oldAzimut, screen);
+    CreateAnim(GetDrawablePosition(), oldAzimut, screen, 0.0 /* minDuration */);
     m_isDirtyViewport = true;
   }
 }
@@ -563,6 +620,20 @@ bool MyPositionController::UpdateViewportWithAutoZoom()
   return false;
 }
 
+void MyPositionController::FollowPosition()
+{
+  if ((m_isDirtyViewport || m_isDirtyAutoZoom) && !m_needBlockAnimation)
+  {
+    if (!UpdateViewportWithAutoZoom() && m_isDirtyViewport)
+      UpdateViewport(kDoNotChangeZoom);
+    m_isDirtyViewport = false;
+    m_isDirtyAutoZoom = false;
+  }
+
+  if (!IsModeChangeViewport())
+    m_isPendingPosition = m_isPendingDirection = false;
+}
+
 void MyPositionController::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
                                   ScreenBase const & screen, int zoomLevel, FrameValues const & frameValues)
 {
@@ -573,16 +644,7 @@ void MyPositionController::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<
     CheckBlockAutoZoom();
     CheckUpdateLocation();
 
-    if ((m_isDirtyViewport || m_isDirtyAutoZoom) && !m_needBlockAnimation)
-    {
-      if (!UpdateViewportWithAutoZoom() && m_isDirtyViewport)
-        UpdateViewport(kDoNotChangeZoom);
-      m_isDirtyViewport = false;
-      m_isDirtyAutoZoom = false;
-    }
-
-    if (!IsModeChangeViewport())
-      m_isPendingAnimation = false;
+    FollowPosition();
 
     /// @todo Put under !m_hints.m_screenshotMode?
     /// Why do we have 6 modifiers (and 6 variables inside), if better to make 1 function m_shape->Render(Params)?
@@ -608,7 +670,9 @@ bool MyPositionController::IsRouteFollowingActive() const
 
 bool MyPositionController::AlmostCurrentPosition(m2::PointD const & pos) const
 {
-  double constexpr kPositionEqualityDelta = 1e-5;
+  // About 1 cm. Up to 20 km/h the position moves less than a metre between two updates, and each of these moves counts:
+  // what is left out here is drawn as a jump, without the map.
+  double constexpr kPositionEqualityDelta = 1e-7;
   return pos.EqualDxDy(m_position, kPositionEqualityDelta);
 }
 
@@ -769,11 +833,11 @@ m2::PointD MyPositionController::GetDrawablePosition()
   m2::PointD position;
   if (AnimationSystem::Instance().GetArrowPosition(position))
   {
-    m_isPendingAnimation = false;
+    m_isPendingPosition = false;
     return position;
   }
 
-  if (m_isPendingAnimation)
+  if (m_isPendingPosition)
     return m_oldPosition;
 
   return m_position;
@@ -784,44 +848,52 @@ double MyPositionController::GetDrawableAzimut()
   double angle;
   if (AnimationSystem::Instance().GetArrowAngle(angle))
   {
-    m_isPendingAnimation = false;
+    m_isPendingDirection = false;
     return angle;
   }
 
-  if (m_isPendingAnimation)
+  if (m_isPendingDirection)
     return m_oldDrawDirection;
 
   return m_drawDirection;
 }
 
-void MyPositionController::CreateAnim(m2::PointD const & oldPos, double oldAzimut, ScreenBase const & screen)
+void MyPositionController::CreateAnim(m2::PointD const & oldPos, double oldAzimut, ScreenBase const & screen,
+                                      double minDuration)
 {
-  double const moveDuration = PositionInterpolator::GetMoveDuration(oldPos, m_position, screen);
+  double moveDuration = PositionInterpolator::GetMoveDuration(oldPos, m_position, screen);
   double const rotateDuration = AngleInterpolator::GetRotateDuration(oldAzimut, m_drawDirection);
   if (df::IsAnimationAllowed(std::max(moveDuration, rotateDuration), screen))
   {
+    moveDuration = std::max(moveDuration, minDuration);
     if (IsModeChangeViewport())
     {
-      m_animCreator = [this, moveDuration](ref_ptr<Animation> syncAnim) -> drape_ptr<Animation>
+      m_animCreator = [this, moveDuration, minDuration](ref_ptr<Animation> syncAnim) -> drape_ptr<Animation>
       {
+        if (syncAnim != nullptr && minDuration > 0.0)
+          syncAnim->SetMinDuration(minDuration);
         drape_ptr<Animation> anim = make_unique_dp<ArrowAnimation>(
             GetDrawablePosition(), m_position, syncAnim == nullptr ? moveDuration : syncAnim->GetDuration(),
             GetDrawableAzimut(), m_drawDirection);
         if (syncAnim != nullptr)
         {
           anim->SetMaxDuration(syncAnim->GetMaxDuration());
-          anim->SetMinDuration(syncAnim->GetMinDuration());
+          anim->SetMinDuration(minDuration > 0.0 ? minDuration : syncAnim->GetMinDuration());
         }
+        // The animation starts from what was drawn last and takes over from here.
+        m_isPendingPosition = m_isPendingDirection = false;
         return anim;
       };
       m_oldPosition = oldPos;
       m_oldDrawDirection = oldAzimut;
-      m_isPendingAnimation = true;
+      m_isPendingPosition = m_isPendingDirection = true;
     }
     else
     {
-      AnimationSystem::Instance().CombineAnimation(
-          make_unique_dp<ArrowAnimation>(oldPos, m_position, moveDuration, oldAzimut, m_drawDirection));
+      auto anim = make_unique_dp<ArrowAnimation>(oldPos, m_position, moveDuration, oldAzimut, m_drawDirection);
+      if (minDuration > 0.0)
+        anim->SetMinDuration(minDuration);
+      AnimationSystem::Instance().CombineAnimation(std::move(anim));
     }
   }
 }

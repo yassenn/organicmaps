@@ -81,6 +81,8 @@ public:
   void Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
               bool routingMode);
 
+  bool IsFlat() const { return m_isFlat; }
+
 private:
   // Returns transform matrix and normal transform matrix.
   std::pair<glsl::mat4, glsl::mat4> CalculateTransform(ScreenBase const & screen, float dz, float scaleFactor,
@@ -96,12 +98,17 @@ private:
   drape_ptr<dp::MeshObject> m_shadowMesh;
 
   bool m_isValid = false;
+  // All points of the mesh lie on the map plane: a 2D marker.
+  bool m_isFlat = false;
 
   m2::PointD m_position;
   double m_azimuth = 0.0;
   bool m_obsoletePosition = false;
 
   dp::RenderState m_state;
+  // For the shadow mesh (shadow and outline): never carries the arrow's texture, their programs have no sampler
+  // for it and Vulkan aborts on a texture the program does not know.
+  dp::RenderState m_shadowState;
 
   glsl::vec3 m_meshOffset{0.0f, 0.0f, 0.0f};
   glsl::vec3 m_meshEulerAngles{0.0f, 0.0f, 0.0f};

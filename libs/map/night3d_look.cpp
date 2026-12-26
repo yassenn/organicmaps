@@ -44,9 +44,18 @@ void Override3dMode(bool & allow3d, bool & allow3dBuildings)
 
 std::optional<df::Arrow3dCustomDecl> GetArrow3dDecl()
 {
-  if (!IsShowing())
-    return std::nullopt;
+  // The same flat arrow in every look: the stock mesh is a low pyramid, this is its outline on the map plane.
+  df::Arrow3dCustomDecl decl;
+  decl.m_arrowMeshPath = "arrow2d.obj";
+  decl.m_shadowMeshPath = "arrow_shadow.obj";
+  decl.m_loadFromDefaultResourceFolder = true;
+  decl.m_enableShadow = false;
+  decl.m_enableOutline = true;
+  return decl;
+}
 
+df::Arrow3dCustomDecl GetCarDecl()
+{
   // Made by tools/python/night3d/generate_car.py.
   df::Arrow3dCustomDecl decl;
   decl.m_arrowMeshPath = "night3d-car.obj";
