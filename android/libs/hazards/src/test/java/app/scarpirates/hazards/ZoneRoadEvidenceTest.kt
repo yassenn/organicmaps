@@ -288,18 +288,19 @@ class ZoneRoadEvidenceTest {
   // ---- N3: "some motorway" is no proof ----
 
   @Test
-  fun aSectionWithoutANumberIsSpokenOnAMotorwayButNotPainted() {
+  fun aSectionKnownByItsTwoEndsIsSpokenOnAnyMotorwayAndOneWithItsRoadsLineIsPaintedToo() {
     val rows = packRows().filter { it.type == HazardType.DANGER_ZONE && WatchedZone.isZone(it) }
     for (row in rows) {
-      val (a, b) = WatchedZone.ends(row)!!
-      val route = routeThrough(listOf(a, b))
+      val route = routeThrough(row.line!!)
+      val traced = row.line!!.size > 2
       val own = WatchedZone.moroccanRefsIn(row.road).firstOrNull()
       fun paints(ref: String): Pair<Int, Int> {
         val r = roads(route, 1000.0, ref, "")
         val shown = HazardRouteFilter.filter(listOf(row), route, roads = r)
         return shown.size to HazardRouteHighlights.forRoute(listOf(row), shown, route, r).kinds.size
       }
-      assertEquals(row.id, 1 to 0, paints("A9"))
+      // Another motorway number proves nothing; the line of the very road does.
+      assertEquals(row.id, 1 to (if (traced) 1 else 0), paints("A9"))
       assertEquals(row.id, 0 to 0, paints("N1"))
       if (own != null) assertEquals(row.id, 1 to 1, paints(own))
     }
