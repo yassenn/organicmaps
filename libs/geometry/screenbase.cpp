@@ -182,10 +182,9 @@ void ScreenBase::ResetManualTilt()
 
 m2::AnyRectD ScreenBase::GetFlatGlobalRect() const
 {
-  m2::PointD const center = m_ViewportRect.Center();
   ScreenBase flat = *this;
   flat.ResetPerspective();
-  flat.MatchGandP3d(PtoG(P3dtoP(center)), center);
+  flat.MatchGandP3d(GetViewportCenter(), m_ViewportRect.Center());
   return flat.GlobalRect();
 }
 
@@ -224,6 +223,11 @@ void ScreenBase::MatchGandP3d(m2::PointD const & g, m2::PointD const & p3d)
 {
   m2::PointD g_current = PtoG(P3dtoP(p3d));
   SetOrg(m_Org - g_current + g);
+}
+
+m2::PointD ScreenBase::GetViewportCenter() const
+{
+  return PtoG(P3dtoP(m_ViewportRect.Center()));
 }
 
 void ScreenBase::SetOrg(m2::PointD const & p)

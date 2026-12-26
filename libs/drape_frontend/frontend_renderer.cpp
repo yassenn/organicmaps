@@ -816,8 +816,7 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
         if (GetCurrentZoom() < scales::GetAddNewPlaceScale())
           zoom = scales::GetAddNewPlaceScale();
         // The center of the plane is not in the center of the viewport if the map is tilted.
-        ScreenBase const & screen = m_userEventStream.GetCurrentScreen();
-        m2::PointD const center = screen.PtoG(screen.P3dtoP(screen.PixelRectIn3d().Center()));
+        m2::PointD const center = m_userEventStream.GetCurrentScreen().GetViewportCenter();
         AddUserEvent(make_unique_dp<SetCenterEvent>(
             pt ? *pt : center, zoom, true /* isAnim */,
             true /* trackVisibleViewport */, nullptr /* parallelAnimCreator */));
@@ -1387,8 +1386,8 @@ void FrontendRenderer::PullToBoundArea(bool randomPlace, bool applyZoom)
   if (m_dragBoundArea.empty())
     return;
 
-  ScreenBase const & screen = m_userEventStream.GetCurrentScreen();
-  m2::PointD const center = screen.GlobalRect().Center();
+  // The tilt may be still there, it is suspended by an event.
+  m2::PointD const center = m_userEventStream.GetCurrentScreen().GetViewportCenter();
   if (!m2::IsPointInsideTriangles(center, m_dragBoundArea))
   {
     m2::PointD const dest = randomPlace ? m2::GetRandomPointInsideTriangles(m_dragBoundArea)

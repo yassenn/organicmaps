@@ -58,6 +58,9 @@ public:
 
   void MatchGandP3d(m2::PointD const & g, m2::PointD const & p3d);
 
+  /// @return Global point in the center of the viewport. GlobalRect().Center() is another point if the map is tilted.
+  m2::PointD GetViewportCenter() const;
+
   m2::AnyRectD GetTouchRect(m2::PointD const & pixPoint, double const pxWidth, double const pxHeight) const;
 
   MatrixT const & GtoPMatrix() const { return m_GtoP; }

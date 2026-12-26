@@ -234,6 +234,19 @@ UNIT_TEST(ScreenBase_ManualTiltRoundTrip)
   }
 }
 
+UNIT_TEST(ScreenBase_ViewportCenter)
+{
+  auto screen = MakePhoneScreen(kTownScale);
+  TEST(screen.GetViewportCenter().EqualDxDy(screen.GlobalRect().Center(), 1e-7), ());
+
+  screen.SetManualTilt(math::DegToRad(40.0));
+  m2::PointD const target(-3.7, 45.0);
+  screen.MatchGandP3d(target, screen.PixelRectIn3d().Center());
+  TEST(screen.GetViewportCenter().EqualDxDy(target, 1e-7), (screen.GetViewportCenter()));
+  // The center of the plane is far from it.
+  TEST_GREATER(screen.GtoP(screen.GlobalRect().Center()).Length(screen.GtoP(target)), 100.0, ());
+}
+
 UNIT_TEST(ScreenBase_FlatGlobalRect)
 {
   auto screen = MakePhoneScreen(kTownScale);

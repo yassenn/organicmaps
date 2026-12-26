@@ -76,7 +76,7 @@ void Navigator::OnSize(int w, int h)
   {
     // The center of a tilted plane is not in the center of the viewport, keep there what the user sees.
     bool const keepCenter = screen.HasManualTilt() && screen.isPerspective();
-    m2::PointD const center = screen.PtoG(screen.P3dtoP(screen.PixelRectIn3d().Center()));
+    m2::PointD const center = screen.GetViewportCenter();
     screen.OnSize(0, 0, w, h);
     if (keepCenter)
       screen.MatchGandP3d(center, screen.PixelRectIn3d().Center());
