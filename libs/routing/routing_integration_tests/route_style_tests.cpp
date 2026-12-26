@@ -243,6 +243,7 @@ UNIT_CLASS_TEST(RebuildStyleTest, RouteStyle_KeptAfterClosure)
       info.m_latitude = start.m_lat;
       info.m_longitude = start.m_lon;
       info.m_horizontalAccuracy = 5.0;
+      m_session->SetUserCurrentPosition(m_session->GetRoute()->GetPoly().Front());
       m_session->OnLocationPositionChanged(info);
       m_session->SetRoadBlocks({}, true /* rebuild */);
     });
