@@ -45,7 +45,7 @@
     android:layout_width="wrap_content"
     android:layout_height="match_parent"
     android:layout_marginTop="@dimen/action_bar_extended_height"
-    android:layout_marginBottom="@dimen/nav_menu_height"
+    android:layout_marginBottom="@dimen/scar_dock_height"
     android:layout_alignParentEnd="true"
     android:clipChildren="false"
     android:clipToPadding="false"

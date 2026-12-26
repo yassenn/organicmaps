@@ -23,6 +23,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
+import androidx.appcompat.widget.TooltipCompat;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
@@ -78,6 +79,9 @@ import java.util.Map;
 
 public class MapButtonsController extends Fragment
 {
+  private static final int[] BOTTOM_BUTTONS = {R.id.btn_directions, R.id.help_button, R.id.btn_search,
+                                               R.id.btn_bookmarks, R.id.menu_button};
+
   Map<MapButtons, View> mButtonsMap;
   private View mFrame;
   private View mInnerLeftButtonsFrame;
@@ -236,6 +240,8 @@ public class MapButtonsController extends Fragment
                         (v) -> mMapButtonClickListener.onSearchCanceled(), mMapButtonsViewModel, mSearchPageViewModel);
     final View searchButton = mFrame.findViewById(R.id.btn_search);
 
+    setupBottomButtonTooltips();
+
     // Used to get the maximum height the buttons will evolve in
     mFrame.addOnLayoutChangeListener(new MapButtonsController.ContentViewLayoutChangeListener(mFrame));
 
@@ -263,6 +269,19 @@ public class MapButtonsController extends Fragment
     setupPlacesFab();
     setupNearbyFab();
     return mFrame;
+  }
+
+  /** The bottom buttons are icons only: a long press shows the name that TalkBack reads. */
+  private void setupBottomButtonTooltips()
+  {
+    if (mBottomButtonsFrame == null)
+      return;
+    for (int id : BOTTOM_BUTTONS)
+    {
+      final View button = mBottomButtonsFrame.findViewById(id);
+      if (button != null)
+        TooltipCompat.setTooltipText(button, button.getContentDescription());
+    }
   }
 
   /** SCA-149 wave 3b — the parking FAB opens the save/clear sheet. */
@@ -441,7 +460,7 @@ public class MapButtonsController extends Fragment
         new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
     lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
-    lp.bottomMargin = (int) (96 * getResources().getDisplayMetrics().density);
+    lp.bottomMargin = cardBottomMargin();
     final View still = card.findViewById(R.id.scar_alerter_still);
     if (still != null)
       still.setOnClickListener(v -> onHazardVote(true));
@@ -451,6 +470,13 @@ public class MapButtonsController extends Fragment
     ((ViewGroup) mFrame).addView(card, lp);
     mAlertCard = card;
     return card;
+  }
+
+  /** The hazard cards sit just above the bottom buttons. */
+  private int cardBottomMargin()
+  {
+    return getResources().getDimensionPixelSize(R.dimen.scar_dock_height)
+        + getResources().getDimensionPixelSize(R.dimen.scar_space_4);
   }
 
   private void hideHazardAlerter()
@@ -518,7 +544,7 @@ public class MapButtonsController extends Fragment
           new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
       rlp.addRule(RelativeLayout.CENTER_HORIZONTAL);
       rlp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
-      rlp.bottomMargin = (int) (96 * getResources().getDisplayMetrics().density);
+      rlp.bottomMargin = cardBottomMargin();
       lp = rlp;
     }
     else if (mFrame instanceof ConstraintLayout)

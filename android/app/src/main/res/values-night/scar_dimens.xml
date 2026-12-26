@@ -12,7 +12,7 @@
   <dimen name="scar_shape_sheet">28dp</dimen>
   <dimen name="scar_shape_panel">12dp</dimen>
 
-  <dimen name="scar_dock_height">76dp</dimen>
+  <dimen name="scar_dock_height">64dp</dimen>
   <dimen name="scar_dock_radius">32dp</dimen>
   <dimen name="scar_dock_margin">16dp</dimen>
   <dimen name="scar_dock_control_min">56dp</dimen>
@@ -20,7 +20,6 @@
 
   <dimen name="scar_menu_row_height">64dp</dimen>
   <dimen name="scar_menu_icon_container">40dp</dimen>
-  <dimen name="scar_type_label_size">11sp</dimen>
 
   <dimen name="scar_capsule_height">44dp</dimen>
   <dimen name="scar_rail_radius">12dp</dimen>
