@@ -67,12 +67,12 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
       if (numbered.isNotEmpty()) return numbered.map { Stretch(it.first, it.second, sure = true) }
     }
     if (whole != null) return if (says != null && isMostlyOther(whole, says)) emptyList() else listOf(Stretch(whole.first, whole.second, sure = false))
-    // Neither end on the route: a trip wholly inside the zone, and close to its line, or any road
-    // in the wide country a long zone's shape covers would be announced.
-    if (cuts.isEmpty() && !isInside(a, b, zoneM)) return emptyList()
-    val pieces = piecesBy(zone, cuts) { lat, lon ->
-      inEllipse(lat, lon, a, b, zoneM) && (cuts.isNotEmpty() || WatchedZone.project(line, lat, lon).distanceM <= CHORD_CORRIDOR_M)
-    }
+    // Neither end on the route: only a trip that stays close to the zone's line from start to end,
+    // or any road in the wide country a long zone's shape covers would be announced. The cost: a
+    // trip on the zone's own road, where the route has no number and the road swings more than
+    // [CHORD_CORRIDOR_M] off the straight line, is not warned.
+    if (cuts.isEmpty() && !staysInside(line, a, b, zoneM)) return emptyList()
+    val pieces = piecesBy(zone, cuts) { lat, lon -> inEllipse(lat, lon, a, b, zoneM) }
     val best = pieces.map { whileAdvancing(line, it) }.filter(::follows).maxByOrNull(::length) ?: return emptyList()
     return listOf(Stretch(best.first, best.second, sure = false))
   }
@@ -175,11 +175,11 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
     return if (to > from) at[from] to at[to] else piece
   }
 
-  /** True when the whole trip lies by the zone: it starts and ends inside it. */
-  private fun isInside(a: List<Double>, b: List<Double>, zoneM: Double): Boolean {
-    val n = route.size
-    return inEllipse(route[0], route[1], a, b, zoneM) && inEllipse(route[n - 2], route[n - 1], a, b, zoneM)
-  }
+  /** True when the whole trip lies inside the zone and close to its line ([line] is straight, so its points tell). */
+  private fun staysInside(line: List<List<Double>>, a: List<Double>, b: List<Double>, zoneM: Double): Boolean =
+    (0 until route.size step 2).all { i ->
+      inEllipse(route[i], route[i + 1], a, b, zoneM) && WatchedZone.project(line, route[i], route[i + 1]).distanceM <= CHORD_CORRIDOR_M
+    }
 
   /** The segment that holds [m] metres along the route. */
   private fun segmentAt(m: Double): Int {

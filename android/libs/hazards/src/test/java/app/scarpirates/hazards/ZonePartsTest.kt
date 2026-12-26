@@ -102,6 +102,8 @@ class ZonePartsTest {
       assertEquals("$east km beside", false, shown(trip, null, zone))
       assertEquals("$east km beside, zone without a number", false, shown(trip, roads(trip, 9.0 to "A-7"), zone.copy(road = null)))
     }
+    // Close to the line at first, then away from it: not a road that keeps to the zone.
+    assertEquals(false, shown(route(at(4.0, 0.3), at(6.0, 0.3), at(7.0, 1.5)), null, zone))
     val close = route(at(5.0, 0.45), at(7.0, 0.45))
     assertEquals(true, shown(close, null, zone))
     assertEquals(emptyList<Any>(), painted(close, null))
@@ -109,12 +111,16 @@ class ZonePartsTest {
   }
 
   @Test
-  fun shortUnnumberedTripsAroundThePacksPointsSeldomMeetAZone() {
+  fun shortUnnumberedTripsThatStartAwayFromEveryZoneAreSeldomAnnounced() {
     val zones = packRows.filter { WatchedZone.isZone(it) }
     val points = packRows.filter { it.line == null }
     val random = Random(20261226L)
     val trips = 3_000
     var announced = 0
+    // Many of the pack's cameras stand on a watched road: a trip that starts there may well be on the zone.
+    var away = 0
+    var announcedAway = 0
+    val cases = ArrayList<String>()
     repeat(trips) {
       val p = points[random.nextInt(points.size)]
       val deg = Math.toRadians(random.nextDouble() * 360.0)
@@ -123,10 +129,19 @@ class ZonePartsTest {
         if (i % 2 == 0) p.lat + m * Math.cos(deg) / 111_132.0 else p.lon + m * Math.sin(deg) / (111_320.0 * Math.cos(Math.toRadians(p.lat)))
       }
       val near = zones.filter { z -> LineBounds.of(z)!!.let { b -> p.lat > b[0] - 0.4 && p.lat < b[1] + 0.4 && p.lon > b[2] - 0.5 && p.lon < b[3] + 0.5 } }
-      if (HazardRouteFilter.filter(near, trip).isNotEmpty()) announced++
+      val startsAway = near.none { WatchedZone.distanceM(it, p.lat, p.lon) <= 500.0 }
+      if (startsAway) away++
+      val said = HazardRouteFilter.filter(near, trip)
+      if (said.isEmpty()) return@repeat
+      announced++
+      if (startsAway) {
+        announcedAway++
+        cases.add("${p.id} ${Math.round(Math.toDegrees(deg))} deg: ${said.map { it.id }}")
+      }
     }
-    println("SHARE $announced of $trips = ${100.0 * announced / trips}%")
-    assertTrue("$announced of $trips", announced <= trips / 100)
+    println("SHARE away from zones $announcedAway of $away; all trips $announced of $trips; cases $cases")
+    assertTrue("only $away trips start away from the zones", away > trips / 2)
+    assertTrue("$announcedAway of $away: $cases", announcedAway * 100 <= away)
   }
 
   // ---- b: every part on the zone's road, one warning ----
