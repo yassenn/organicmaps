@@ -5,6 +5,9 @@
 #include "base/assert.hpp"
 #include "base/math.hpp"
 
+#include <algorithm>
+#include <cmath>
+
 double constexpr kPerspectiveAngleFOV = math::pi / 3.0;
 double constexpr kMaxPerspectiveAngle1 = math::pi4;
 double constexpr kMaxPerspectiveAngle2 = math::pi * 55.0 / 180.0;
@@ -12,6 +15,16 @@ double constexpr kMaxPerspectiveAngle2 = math::pi * 55.0 / 180.0;
 double constexpr kStartPerspectiveScale1 = 1.7e-5;
 double constexpr kEndPerspectiveScale1 = 0.3e-5;
 double constexpr kEndPerspectiveScale2 = 0.13e-5;
+
+// The limit of the manual tilt where the automatic perspective gives less. The plane is 2.9 times larger than the
+// viewport at 40 degrees (3.7 at 45, 9.4 at 54), so a phone needs up to 49 tiles, as many as the automatic
+// perspective needs at most. With 45 degrees it would be 81.
+double constexpr kWideTiltLimit = math::pi * 40.0 / 180.0;
+// Full limit up to the view of a town (drawing zoom 12 on a phone), no tilt from three zoom levels above it.
+double constexpr kStartTiltLimitScale = 0.8e-4;
+double constexpr kEndTiltLimitScale = 8.0 * kStartTiltLimitScale;
+// Smaller angles are drawn flat: the projection degenerates at 0.
+double constexpr kMinManualTilt = 1.0e-3;
 
 ScreenBase::ScreenBase()
   : m_Org(320, 240)
@@ -34,20 +47,15 @@ ScreenBase::ScreenBase()
   m_PtoG = math::Identity<double, 3>();
 }
 
-ScreenBase::ScreenBase(m2::RectI const & pxRect, m2::AnyRectD const & glbRect)
+ScreenBase::ScreenBase(m2::RectI const & pxRect, m2::AnyRectD const & glbRect) : ScreenBase()
 {
   OnSize(pxRect);
   SetFromRect(glbRect);
 }
 
-ScreenBase::ScreenBase(ScreenBase const & s, m2::PointD const & org, double scale, double angle)
-  : m_Org(org)
-  , m_ViewportRect(s.m_ViewportRect)
-  , m_Scale(scale)
-  , m_Angle(angle)
+ScreenBase::ScreenBase(ScreenBase const & s, m2::PointD const & org, double scale, double angle) : ScreenBase(s)
 {
-  ASSERT_GREATER(m_Scale, 0.0, ());
-  UpdateDependentParameters();
+  SetFromParams(org, angle, scale);
 }
 
 void ScreenBase::UpdateDependentParameters()
@@ -116,6 +124,12 @@ double ScreenBase::GetStartPerspectiveScale()
 
 double ScreenBase::CalculatePerspectiveAngle(double scale) const
 {
+  if (HasManualTilt())
+  {
+    double const angle = std::min(m_manualTilt, CalculateManualTiltLimit(scale));
+    return angle < kMinManualTilt ? 0.0 : angle;
+  }
+
   if (!m_isAutoPerspective)
     return m_3dAngleX;
 
@@ -126,6 +140,53 @@ void ScreenBase::SetAutoPerspective(bool isAutoPerspective)
 {
   m_isAutoPerspective = isAutoPerspective;
   UpdateDependentParameters();
+}
+
+// static
+double ScreenBase::GetMaxManualTilt()
+{
+  return kMaxPerspectiveAngle2 * 0.99;
+}
+
+// static
+double ScreenBase::CalculateManualTiltLimit(double scale)
+{
+  double limit = 0.0;
+  if (scale <= kStartTiltLimitScale)
+    limit = kWideTiltLimit;
+  else if (scale < kEndTiltLimitScale)
+    limit = kWideTiltLimit * std::log(kEndTiltLimitScale / scale) / std::log(kEndTiltLimitScale / kStartTiltLimitScale);
+
+  return std::max(limit, CalculateAutoPerspectiveAngle(scale));
+}
+
+void ScreenBase::SetManualTilt(double angle)
+{
+  m_manualTilt = math::Clamp(angle, 0.0, GetMaxManualTilt());
+  UpdateDependentParameters();
+}
+
+void ScreenBase::ResetManualTilt()
+{
+  if (!HasManualTilt())
+    return;
+
+  if (!m_isAutoPerspective)
+  {
+    // Without the automatic perspective the angle is not calculated, but kept.
+    SetManualTilt(0.0);
+  }
+  m_manualTilt = kNoManualTilt;
+  UpdateDependentParameters();
+}
+
+m2::AnyRectD ScreenBase::GetFlatGlobalRect() const
+{
+  m2::PointD const center = m_ViewportRect.Center();
+  ScreenBase flat = *this;
+  flat.ResetPerspective();
+  flat.MatchGandP3d(PtoG(P3dtoP(center)), center);
+  return flat.GlobalRect();
 }
 
 void ScreenBase::SetFromRects(m2::AnyRectD const & glbRect, m2::RectD const & pxRect)
@@ -326,6 +387,7 @@ void ScreenBase::ApplyPerspective(double currentRotationAngle, double maxRotatio
 
   m_isPerspective = true;
   m_isAutoPerspective = false;
+  m_manualTilt = kNoManualTilt;
 
   m_3dMaxAngleX = maxRotationAngle;
   m_3dAngleX = currentRotationAngle;
@@ -389,6 +451,7 @@ void ScreenBase::ResetPerspective()
 {
   m_isPerspective = false;
   m_isAutoPerspective = false;
+  m_manualTilt = kNoManualTilt;
 
   double const old_dy = m_ViewportRect.SizeY() * (m_3dScale - 1.0);
 

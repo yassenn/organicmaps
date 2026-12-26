@@ -87,6 +87,24 @@ public:
   bool isAutoPerspective() const { return m_isAutoPerspective; }
   void SetAutoPerspective(bool isAutoPerspective);
 
+  /// @name Manual tilt.
+  /// The angle the user asked for. While it is set, it wins over the automatic perspective. The angle in use is never
+  /// above CalculateManualTiltLimit(), so the map flattens when zooming out and tilts again when zooming in.
+  /// These methods keep GetOrg(), so the caller has to keep the needed point in place (see MatchGandP3d).
+  /// @{
+  bool HasManualTilt() const { return m_manualTilt >= 0.0; }
+  double GetManualTilt() const { return m_manualTilt; }
+  void SetManualTilt(double angle);
+  /// Goes back to the automatic perspective if it is on, to the flat map otherwise.
+  void ResetManualTilt();
+
+  static double GetMaxManualTilt();
+  static double CalculateManualTiltLimit(double scale);
+  /// @}
+
+  /// @return Global rect of the flat screen with the same scale, angle and point in the center of the viewport.
+  m2::AnyRectD GetFlatGlobalRect() const;
+
   bool IsReverseProjection3d(m2::PointD const & pt) const;
 
   m2::PointD PtoP3d(m2::PointD const & pt) const;
@@ -120,6 +138,8 @@ public:
   bool operator==(ScreenBase const & src) const { return (m_GtoP == src.m_GtoP) && (m_PtoG == src.m_PtoG); }
 
 private:
+  static double constexpr kNoManualTilt = -1.0;
+
   // Used when initializing m_GlobalRect.
   m2::PointD m_Org;
 
@@ -165,4 +185,5 @@ private:
   double m_3dScale;
   bool m_isPerspective;
   bool m_isAutoPerspective;
+  double m_manualTilt = kNoManualTilt;
 };

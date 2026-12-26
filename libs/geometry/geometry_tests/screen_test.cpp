@@ -103,6 +103,152 @@ UNIT_TEST(ScreenBase_P2P3d2P)
   TEST(p3d.EqualDxDy(screen.PtoP3d(pp), kEps), ());
 }
 
+namespace
+{
+double constexpr kStreetScale = 1.0e-5;
+double constexpr kTownScale = 5.0e-5;
+double constexpr kDistrictScale = 2.0e-4;
+double constexpr kRegionScale = 1.0e-3;
+
+ScreenBase MakePhoneScreen(double scale)
+{
+  ScreenBase screen;
+  screen.OnSize(0, 0, 1080, 2340);
+  screen.SetFromParams(m2::PointD(-3.7, 45.0), 0.3 /* angle */, scale);
+  return screen;
+}
+}  // namespace
+
+UNIT_TEST(ScreenBase_ManualTiltLimit)
+{
+  double const max = ScreenBase::GetMaxManualTilt();
+  TEST_LESS(max, math::DegToRad(55.0), ());
+  TEST_GREATER(max, math::DegToRad(54.0), ());
+
+  TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateManualTiltLimit(kTownScale), math::DegToRad(40.0), 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateManualTiltLimit(1.0e-6), max, 1e-9, ());
+  TEST_EQUAL(ScreenBase::CalculateManualTiltLimit(kRegionScale), 0.0, ());
+
+  // Never less than the automatic angle, never grows or jumps on the way out.
+  double prev = max;
+  for (double scale = 1.0e-6; scale < 1.0e-2; scale *= 1.01)
+  {
+    double const limit = ScreenBase::CalculateManualTiltLimit(scale);
+    TEST_GREATER_OR_EQUAL(limit, ScreenBase::CalculateAutoPerspectiveAngle(scale), (scale));
+    TEST_LESS_OR_EQUAL(limit, prev + 1e-12, (scale));
+    TEST_LESS(prev - limit, math::DegToRad(1.0), (scale));
+    prev = limit;
+  }
+}
+
+UNIT_TEST(ScreenBase_ManualTilt)
+{
+  auto screen = MakePhoneScreen(kTownScale);
+  TEST(!screen.HasManualTilt(), ());
+  m2::RectD const flatRect = screen.PixelRect();
+
+  double const tilt = math::DegToRad(30.0);
+  screen.SetManualTilt(tilt);
+  TEST(screen.isPerspective(), ());
+  TEST_ALMOST_EQUAL_ABS(screen.GetRotationAngle(), tilt, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(screen.PixelRect().SizeX(), flatRect.SizeX() * screen.GetScale3d(), 1e-6, ());
+
+  // It flattens on the way out and comes back on the way in.
+  screen.SetScale(kDistrictScale);
+  double const reduced = screen.GetRotationAngle();
+  TEST_LESS(reduced, tilt, ());
+  TEST_GREATER(reduced, 0.0, ());
+  screen.SetScale(kRegionScale);
+  TEST(!screen.isPerspective(), ());
+  TEST_EQUAL(screen.GetRotationAngle(), 0.0, ());
+  TEST_EQUAL(screen.PixelRect(), flatRect, ());
+  screen.SetScale(kTownScale);
+  TEST_ALMOST_EQUAL_ABS(screen.GetRotationAngle(), tilt, 1e-9, ());
+
+  // Everything that recalculates a screen keeps it.
+  screen.SetFromParams(m2::PointD(2.0, 48.0), 1.0, kTownScale);
+  screen.SetFromRects(m2::AnyRectD(m2::RectD(2.0, 48.0, 2.05, 48.05)), m2::RectD(0, 0, 1080, 2340));
+  screen.OnSize(0, 0, 2340, 1080);
+  screen.SetGtoPMatrix(screen.GtoPMatrix());
+  screen = ScreenBase(screen, m2::PointD(1.0, 1.0), kTownScale, 0.0);
+  TEST_ALMOST_EQUAL_ABS(screen.GetRotationAngle(), tilt, 1e-9, ());
+
+  screen.SetManualTilt(10.0);
+  TEST_EQUAL(screen.GetManualTilt(), ScreenBase::GetMaxManualTilt(), ());
+  screen.SetManualTilt(-1.0);
+  TEST(screen.HasManualTilt(), ());
+  TEST(!screen.isPerspective(), ());
+
+  screen.SetManualTilt(tilt);
+  screen.ResetManualTilt();
+  TEST(!screen.HasManualTilt(), ());
+  TEST(!screen.isPerspective(), ());
+  TEST_EQUAL(screen.GetScale3d(), 1.0, ());
+}
+
+UNIT_TEST(ScreenBase_ManualTiltOverAutoPerspective)
+{
+  auto screen = MakePhoneScreen(kStreetScale);
+  screen.SetAutoPerspective(true);
+  double const automatic = screen.GetRotationAngle();
+  TEST_ALMOST_EQUAL_ABS(automatic, ScreenBase::CalculateAutoPerspectiveAngle(kStreetScale), 1e-9, ());
+
+  screen.SetManualTilt(0.0);
+  TEST(!screen.isPerspective(), ());
+  screen.SetScale(0.5 * kStreetScale);
+  TEST(!screen.isPerspective(), ());
+
+  screen.SetManualTilt(math::DegToRad(35.0));
+  screen.SetAutoPerspective(false);
+  screen.SetAutoPerspective(true);
+  screen.SetScale(kStreetScale);
+  TEST_ALMOST_EQUAL_ABS(screen.GetRotationAngle(), math::DegToRad(35.0), 1e-9, ());
+
+  screen.ResetManualTilt();
+  TEST(screen.isAutoPerspective(), ());
+  TEST_ALMOST_EQUAL_ABS(screen.GetRotationAngle(), automatic, 1e-9, ());
+}
+
+UNIT_TEST(ScreenBase_ManualTiltRoundTrip)
+{
+  for (double const scale : {1.0e-6, kStreetScale, kTownScale, kDistrictScale})
+  {
+    for (double const degrees : {0.5, 5.0, 20.0, 40.0, 54.0})
+    {
+      auto screen = MakePhoneScreen(scale);
+      screen.SetManualTilt(math::DegToRad(degrees));
+      for (double const x : {0.0, 300.0, 1080.0})
+      {
+        for (double const y : {0.0, 700.0, 1170.0, 2340.0})
+        {
+          m2::PointD const pt(x, y);
+          m2::PointD const onPlane = screen.P3dtoP(pt);
+          TEST(screen.PtoP3d(onPlane).EqualDxDy(pt, 0.05), (scale, degrees, pt, screen.PtoP3d(onPlane)));
+          // All that is seen has to be on the loaded part of the plane.
+          TEST_GREATER_OR_EQUAL(onPlane.x, -1.0, (scale, degrees, pt));
+          TEST_LESS_OR_EQUAL(onPlane.x, screen.PixelRect().maxX() + 1.0, (scale, degrees, pt));
+          TEST_GREATER_OR_EQUAL(onPlane.y, -1.0, (scale, degrees, pt));
+        }
+      }
+    }
+  }
+}
+
+UNIT_TEST(ScreenBase_FlatGlobalRect)
+{
+  auto screen = MakePhoneScreen(kTownScale);
+  auto const flat = screen.GlobalRect();
+  m2::PointD const center = screen.PixelRectIn3d().Center();
+  m2::PointD const g = screen.PtoG(center);
+  screen.SetManualTilt(math::DegToRad(40.0));
+  screen.MatchGandP3d(g, center);
+
+  auto const rect = screen.GetFlatGlobalRect();
+  TEST(rect.GlobalCenter().EqualDxDy(flat.GlobalCenter(), 1e-7), (rect.GlobalCenter(), flat.GlobalCenter()));
+  TEST_ALMOST_EQUAL_ABS(rect.GetLocalRect().SizeX(), flat.GetLocalRect().SizeX(), 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(rect.GetLocalRect().SizeY(), flat.GetLocalRect().SizeY(), 1e-9, ());
+}
+
 UNIT_TEST(ScreenBase_AxisOrientation)
 {
   ScreenBase screen;
