@@ -78,6 +78,12 @@ void MyPosition::SetAzimuth(float azimut)
   m_azimuth = azimut;
 }
 
+void MyPosition::SetPitch(double pitch)
+{
+  CHECK(m_arrow3d != nullptr, ());
+  m_arrow3d->SetPitch(pitch);
+}
+
 void MyPosition::SetIsValidAzimuth(bool isValid)
 {
   m_showAzimuth = isValid;

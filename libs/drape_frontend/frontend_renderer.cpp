@@ -452,6 +452,7 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     m_myPositionController->OnLocationUpdate(msg->GetInfo(), msg->IsNavigable(), m_userEventStream.GetCurrentScreen());
 
     location::RouteMatchingInfo const & info = msg->GetRouteInfo();
+    m_myPositionController->SetRoadGrade(info.GetRoadGrade());
     if (info.HasDistanceFromBegin())
     {
       m_routeRenderer->UpdateDistanceFromBegin(info.GetDistanceFromBegin());
@@ -1884,6 +1885,7 @@ void FrontendRenderer::RenderFrame()
   isActiveFrame |= InterpolationHolder::Instance().IsActive();
 
   bool isActiveFrameForScene = isActiveFrame || m_frameData.m_forceFullRedrawNextFrame;
+  isActiveFrame |= m_myPositionController->IsPitchChanging();
   if (AnimationSystem::Instance().HasAnimations())
   {
     isActiveFrameForScene |= AnimationSystem::Instance().HasMapAnimations();
@@ -1963,6 +1965,7 @@ void FrontendRenderer::RenderFrame()
   InterpolationHolder::Instance().Advance(m_frameData.m_frameTime);
   AnimationSystem::Instance().Advance(m_frameData.m_frameTime);
   m_userEventStream.AdvanceAutoTilt(m_frameData.m_frameTime);
+  m_myPositionController->AdvancePitch(m_frameData.m_frameTime);
 
   // On the first inactive frame we invalidate overlay tree.
   if (!isActiveFrame)

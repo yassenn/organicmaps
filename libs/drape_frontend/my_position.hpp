@@ -30,6 +30,7 @@ public:
   // pt - mercator point.
   void SetPosition(m2::PointF const & pt);
   void SetAzimuth(float azimut);
+  void SetPitch(double pitch);
   void SetIsValidAzimuth(bool isValid);
   void SetAccuracy(float accuracy);
   void SetRoutingMode(bool routingMode);

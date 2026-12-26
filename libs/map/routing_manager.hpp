@@ -111,6 +111,7 @@ public:
   };
   using RouteRecommendCallback = std::function<void(Recommendation)>;
   using ExtraRouteCallback = std::function<void()>;
+  using RouteHeightsCallback = std::function<void()>;
 
   RoutingManager(Callbacks && callbacks, Delegate & delegate);
   void Init(std::shared_ptr<routing::NumMwmIds> ptr);
@@ -165,6 +166,8 @@ public:
   }
   /// |callback| is called when one more variant is added to GetRoutesResult(). The selected route is the same.
   void SetExtraRouteListener(ExtraRouteCallback const & callback) { m_extraRouteCallback = callback; }
+  /// |callback| is called when HasRouteAltitude() becomes true for the current car route, after the route is shown.
+  void SetRouteHeightsListener(RouteHeightsCallback const & callback) { m_routeHeightsCallback = callback; }
   void SetRouteRecommendationListener(RouteRecommendCallback const & recommendCallback)
   {
     m_routeRecommendCallback = recommendCallback;
@@ -287,7 +290,7 @@ public:
   }
   void SetDrapeEngine(ref_ptr<df::DrapeEngine> engine);
   /// \returns true if altitude information along |m_route| is available and
-  /// false otherwise.
+  /// false otherwise. For cars it is not available at once, see SetRouteHeightsListener().
   bool HasRouteAltitude() const;
 
   /// \return False if current route is invalid or doesn't have altitudes.
@@ -376,6 +379,9 @@ private:
 
   void SetPointsFollowingMode(bool enabled);
 
+  /// Reads the heights of the current car route in background. The router does not read them, it would be slower.
+  void LoadRouteHeights();
+
   /// A route may have only one point that follows the current position. If there is one already, keeps the start
   /// following, or |added| if the start does not follow, and turns the other of the two into an ordinary point at the
   /// current position. |added| must have its final type.
@@ -401,6 +407,7 @@ private:
   RouteSpeedCamsClearCallback m_routeSpeedCamsClearCallback;
   RouteRecommendCallback m_routeRecommendCallback;
   ExtraRouteCallback m_extraRouteCallback;
+  RouteHeightsCallback m_routeHeightsCallback;
   Callbacks m_callbacks;
   df::DrapeEngineSafePtr m_drapeEngine;
   routing::RouterType m_currentRouterType = routing::RouterType::Count;

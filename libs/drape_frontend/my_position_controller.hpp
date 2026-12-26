@@ -130,6 +130,12 @@ public:
   void OnLocationUpdate(location::GpsInfo const & info, bool isNavigable, ScreenBase const & screen);
   void OnCompassUpdate(location::CompassInfo const & info, ScreenBase const & screen);
 
+  /// The marker is level when the |grade| of the road is not known, see location::RouteMatchingInfo.
+  void SetRoadGrade(std::optional<double> grade);
+  double GetPitch() const { return m_pitch; }
+  bool IsPitchChanging() const { return m_pitch != m_targetPitch; }
+  void AdvancePitch(double elapsedSeconds);
+
   /// Asks the map to follow the newest position, if it changed. The part of Render() that needs no graphics context.
   void FollowPosition();
   void Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
@@ -201,6 +207,8 @@ private:
   bool m_isHeld = false;  // Otherwise |m_heldPosition| is where it was held last.
   bool m_isStandingNavigable = false;
   double m_drawDirection;
+  double m_pitch = 0.0;
+  double m_targetPitch = 0.0;
   m2::PointD m_oldPosition;  // position in mercator.
   double m_oldDrawDirection;
 

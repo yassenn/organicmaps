@@ -26,6 +26,8 @@ public:
   geometry::Altitudes GetAltitudes(uint32_t featureId, size_t pointCount);
 
   bool HasAltitudes() const;
+  /// \returns false also if there are altitudes, but not of this feature: GetAltitudes() returns the lowest one then.
+  bool HasAltitudes(uint32_t featureId) const;
 
 private:
   std::unique_ptr<CopiedMemoryRegion> m_altitudeAvailabilityRegion;

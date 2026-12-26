@@ -1,6 +1,7 @@
 #pragma once
 
 #include "routing/lanes/lane_info.hpp"
+#include "routing/route_heights.hpp"
 #include "routing/route_style.hpp"
 #include "routing/routing_options.hpp"
 #include "routing/routing_settings.hpp"
@@ -398,7 +399,7 @@ protected:
 
   RouteStyle m_style = RouteStyle::Main;
   std::vector<RouteSegment> m_routeSegments;
-  // |m_haveAltitudes| is true if and only if all route points have altitude information.
+  // |m_haveAltitudes| is true if and only if all route points have altitude information, and not only the default one.
   bool m_haveAltitudes = false;
 
   // Subroute
@@ -489,6 +490,10 @@ public:
 
   void SetRoutingSettings(RoutingSettings const & routingSettings) { m_routingSettings = routingSettings; }
 
+  /// Heights are read after the route is ready, so there are none at first, see ReadRouteHeights().
+  void SetHeights(RouteHeights && heights) { m_heights = std::move(heights); }
+  RouteHeights const & GetHeights() const { return m_heights; }
+
   double GetCurrentDistanceFromBeginMeters() const;
   double GetCurrentDistanceToEndMeters() const;
   double GetMercatorDistanceFromBegin() const;
@@ -558,6 +563,8 @@ private:
   // For "fresh" Routes built via SetGeometry/SetRouteSegments the polyline is set directly;
   // for promoted alternatives, it is reconstructed from base segments by RebuildFollowedPolyline().
   FollowedPolyline m_poly;
+
+  RouteHeights m_heights;
 
   // Vehicle-specific tuning (matching threshold, finish tolerance, etc.). Set by RoutingSession after
   // promoting an alternative to a followed Route.

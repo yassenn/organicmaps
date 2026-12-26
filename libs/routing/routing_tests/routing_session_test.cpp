@@ -1346,4 +1346,30 @@ UNIT_CLASS_TEST(RouteStyleSessionTest, RouteStyle_FollowsFallback)
   RebuildAndWait([&] { Rebuild(); });
   TEST_EQUAL(m_requested.back(), RouteStyle::Main, ());
 }
+
+UNIT_CLASS_TEST(RouteStyleSessionTest, RouteHeights_OfReplacedRouteAreDropped)
+{
+  InitStyles();
+  BuildAndWait();
+  auto const makeHeights = [] { return RouteHeights({0.0, 1000.0}, {0.0, 50.0}, {false}); };
+  OnGui([&]
+  {
+    auto const first = m_session->GetRouteWeak();
+    TEST(m_session->GetRoute()->GetHeights().GetAltitudes().empty(), ());
+
+    // Another variant is chosen while the heights are being read.
+    Pick(RouteStyle::Fun);
+    TEST(first.expired(), ());
+    TEST(!m_session->SetRouteHeights(first, makeHeights()), ());
+    TEST(m_session->GetRoute()->GetHeights().GetAltitudes().empty(), ());
+
+    auto const second = m_session->GetRouteWeak();
+    TEST(m_session->SetRouteHeights(second, makeHeights()), ());
+    TEST_EQUAL(m_session->GetRoute()->GetHeights().GetAltitudes().size(), 2, ());
+
+    m_session->Reset();
+    TEST(!m_session->SetRouteHeights(second, makeHeights()), ());
+    TEST(!m_session->SetRouteHeights({}, makeHeights()), ());
+  });
+}
 }  // namespace routing_session_test

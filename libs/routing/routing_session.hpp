@@ -83,6 +83,11 @@ public:
 
   Route const * GetRoute() const;
 
+  /// Expires when the route is replaced or removed.
+  std::weak_ptr<Route const> GetRouteWeak() const;
+  /// \returns false if |route| is not the current one anymore. The heights are dropped then.
+  bool SetRouteHeights(std::weak_ptr<Route const> const & route, RouteHeights && heights);
+
   /// \brief returns points of route junctions.
   /// \returns true if there is valid route information. If the route is not valid returns false.
   bool GetRouteJunctionPoints(RouteJunctions & routeJunctionPoints) const;

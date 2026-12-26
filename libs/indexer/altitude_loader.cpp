@@ -58,6 +58,11 @@ bool AltitudeLoaderBase::HasAltitudes() const
   return m_reader != nullptr && m_header.m_minAltitude != geometry::kInvalidAltitude;
 }
 
+bool AltitudeLoaderBase::HasAltitudes(uint32_t featureId) const
+{
+  return HasAltitudes() && featureId < m_altitudeAvailability.size() && m_altitudeAvailability[featureId];
+}
+
 geometry::Altitudes AltitudeLoaderBase::GetAltitudes(uint32_t featureId, size_t pointCount)
 {
   if (!HasAltitudes())

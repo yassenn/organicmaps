@@ -437,6 +437,7 @@ void RoutingManager::OnBuildRouteReady(RoutesResult const & result, RouterResult
                            true /* isAnim */, true /* useVisibleViewport */);
   }
 
+  LoadRouteHeights();
   CallRouteBuilded(hasWarnings ? RouterResultCode::HasWarnings : code, storage::CountriesSet());
 }
 
@@ -448,7 +449,41 @@ void RoutingManager::OnRebuildRouteReady(RoutesResult const & result, RouterResu
     return;
 
   auto const hasWarnings = InsertRoute(result);
+  LoadRouteHeights();
   CallRouteBuilded(hasWarnings ? RouterResultCode::HasWarnings : code, storage::CountriesSet());
+}
+
+void RoutingManager::LoadRouteHeights()
+{
+  auto const * route = m_routingSession.GetRoute();
+  if (m_currentRouterType != RouterType::Vehicle || !route || !m_numMwmIDs)
+    return;
+
+  RouteRoads roads(*route);
+  std::map<NumMwmId, MwmSet::MwmId> mwmIds;
+  for (auto const & segment : roads.m_segments)
+  {
+    auto const id = segment.GetMwmId();
+    if (mwmIds.find(id) == mwmIds.end() && m_numMwmIDs->ContainsFileForMwm(id))
+      mwmIds.emplace(id, GetMwmId(id));
+  }
+
+  GetPlatform().RunTask(Platform::Thread::Background,
+                        [this, &dataSource = m_callbacks.m_dataSourceGetter(), roads = std::move(roads),
+                         mwmIds = std::move(mwmIds), weakRoute = m_routingSession.GetRouteWeak()]() mutable
+  {
+    auto heights = ReadRouteHeights(dataSource, roads, mwmIds, [&weakRoute] { return weakRoute.expired(); });
+    if (!heights)
+      return;
+
+    GetPlatform().RunTask(Platform::Thread::Gui,
+                          [this, heights = std::move(*heights), weakRoute = std::move(weakRoute)]() mutable
+    {
+      if (m_routingSession.SetRouteHeights(weakRoute, std::move(heights)) && HasRouteAltitude() &&
+          m_routeHeightsCallback)
+        m_routeHeightsCallback();
+    });
+  });
 }
 
 void RoutingManager::OnExtraRouteReady(RoutesResult const & result)
@@ -1059,6 +1094,7 @@ bool RoutingManager::SwapActiveAlternative(size_t idx)
   bool hasWarnings = false;
   m_routingSession.RouteCall([this, &hasWarnings](routing::RoutesResult const & result)
   { hasWarnings = InsertRoute(result); });
+  LoadRouteHeights();
   CallRouteBuilded(hasWarnings ? RouterResultCode::HasWarnings : RouterResultCode::NoError, storage::CountriesSet());
   return true;
 }
@@ -1728,17 +1764,24 @@ void RoutingManager::SetDrapeEngine(ref_ptr<df::DrapeEngine> engine)
 
 bool RoutingManager::HasRouteAltitude() const
 {
-  return m_loadAltitudes && m_routingSession.HasRouteAltitude();
+  // The router reads altitudes for all but cars.
+  if (m_loadAltitudes)
+    return m_routingSession.HasRouteAltitude();
+  auto const * route = m_routingSession.GetRoute();
+  return route && !route->GetHeights().GetAltitudes().empty();
 }
 
 bool RoutingManager::GetRouteElevationInfo(ElevationInfo & ei) const
 {
   auto const * route = m_routingSession.GetRoute();
-  if (!route || !route->IsValid() || !route->HaveAltitudes())
+  if (!route || !route->IsValid() || !HasRouteAltitude())
     return false;
 
   geometry::Altitudes altitudes;
-  route->GetAltitudes(altitudes);
+  if (m_loadAltitudes)
+    route->GetAltitudes(altitudes);
+  else
+    altitudes = route->GetHeights().GetAltitudes();
 
   ei.Assign(route->GetSegDistanceMeters(), altitudes);
   ei.Simplify();

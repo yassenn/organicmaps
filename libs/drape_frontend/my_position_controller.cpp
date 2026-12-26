@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 
 namespace df
 {
@@ -39,6 +40,10 @@ double const kGpsBearingLifetimeSec = 3.0;
 // A move to a new position lasts longer than the 0.2 s after which the next one comes (extrapolation::Extrapolator),
 // so the marker is still moving when it gets its next target. With a shorter move it stops and starts every time.
 double const kPositionUpdateDurationSec = 0.3;
+
+// In this time the marker does two thirds of its way to the pitch of the road.
+double const kPitchSmoothingSec = 0.5;
+double const kPitchEps = math::DegToRad(0.05);
 
 double const kMaxTimeInBackgroundSec = 60.0 * 60 * 30;  // 30 hours before starting detecting position again
 double const kMaxNotFollowRoutingTimeSec = 20.0;
@@ -629,6 +634,17 @@ void MyPositionController::OnCompassUpdate(location::CompassInfo const & info, S
   }
 }
 
+void MyPositionController::SetRoadGrade(std::optional<double> grade)
+{
+  m_targetPitch = grade ? Arrow3d::GetPitchForGrade(*grade) : 0.0;
+}
+
+void MyPositionController::AdvancePitch(double elapsedSeconds)
+{
+  double const left = (m_targetPitch - m_pitch) * std::exp(-elapsedSeconds / kPitchSmoothingSec);
+  m_pitch = std::fabs(left) < kPitchEps ? m_targetPitch : m_targetPitch - left;
+}
+
 bool MyPositionController::UpdateViewportWithAutoZoom()
 {
   double const autoScale = m_enablePerspectiveInRouting ? m_autoScale3d : m_autoScale2d;
@@ -673,6 +689,7 @@ void MyPositionController::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<
     m_shape->SetPositionObsolete(m_positionIsObsolete);
     m_shape->SetPosition(m2::PointF(GetDrawablePosition()));
     m_shape->SetAzimuth(static_cast<float>(GetDrawableAzimut()));
+    m_shape->SetPitch(m_pitch);
     m_shape->SetIsValidAzimuth(IsRotationAvailable());
     m_shape->SetAccuracy(static_cast<float>(m_errorRadius));
     m_shape->SetRoutingMode(IsInRouting());
@@ -964,6 +981,7 @@ void MyPositionController::DeactivateRouting()
   {
     m_isInRouting = false;
     m_isArrowGluedInRouting = false;
+    m_targetPitch = 0.0;
 
     m_isDirectionAssigned = m_isCompassAvailable && m_isDirectionAssigned;
 
