@@ -131,24 +131,18 @@ std::vector<Word> GetWords(std::string_view query, std::string_view inputLocale)
   return words;
 }
 
-// Returns true if the name of some result has all the words that tell what is searched: "Calle de Toledo" for
-// "calle toledo", but not "Calle de Algeciras" for "puerto de algeciras" or "hotel en algeciras". The address doesn't
-// count: a hotel in the street of Algeciras is not in Algeciras.
+// Returns true if some result has all the words that tell what is searched: "Calle de Toledo" for "calle toledo",
+// but not "Calle de Algeciras" for "puerto de algeciras".
 bool HasFullResult(Results const & results, std::vector<Word> const & words, bool isLastWordFinished)
 {
   return std::any_of(results.begin(), results.end(), [&](Result const & result)
   {
     if (result.IsSuggest())
       return false;
-    auto const resultWords = NormalizeAndTokenizeString(result.GetString());
-    auto const typeWords = result.GetResultType() == Result::Type::Feature
-                             ? NormalizeAndTokenizeString(result.GetLocalizedFeatureType())
-                             : std::vector<strings::UniString>();
+    auto const resultWords = NormalizeAndTokenizeString(result.GetString() + ' ' + result.GetAddress());
     return std::all_of(words.begin(), words.end(), [&](Word const & word)
     {
-      if (word.m_isCategory && base::IsExist(typeWords, word.m_text))
-        return true;
-      if (word.m_isCommon && !word.m_isCategory)
+      if (word.m_isCommon)
         return true;
       bool const isPrefix = !isLastWordFinished && &word == &words.back();
       return std::any_of(resultWords.begin(), resultWords.end(), [&](strings::UniString const & resultWord)

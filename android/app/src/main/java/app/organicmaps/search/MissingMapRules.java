@@ -28,6 +28,16 @@ final class MissingMapRules
   }
 
   /**
+   * The download has finished or was cancelled: the next one may be started elsewhere.
+   * @param status One of CountryItem.STATUS_* constants.
+   */
+  static boolean isDownloadEnded(int status)
+  {
+    final Offer offer = getOffer(status, true);
+    return offer != Offer.PROGRESS && offer != Offer.RETRY;
+  }
+
+  /**
    * The answer is only for the query it was requested for.
    * @param requestedQuery {@code null} if there is no active request.
    */

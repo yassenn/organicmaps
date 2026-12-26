@@ -43,6 +43,19 @@ public class MissingMapRulesTest
   }
 
   @Test
+  public void forgetsEndedDownload()
+  {
+    // Cancelled or finished.
+    assertTrue(MissingMapRules.isDownloadEnded(CountryItem.STATUS_DOWNLOADABLE));
+    assertTrue(MissingMapRules.isDownloadEnded(CountryItem.STATUS_DONE));
+    assertFalse(MissingMapRules.isDownloadEnded(CountryItem.STATUS_ENQUEUED));
+    assertFalse(MissingMapRules.isDownloadEnded(CountryItem.STATUS_PROGRESS));
+    assertFalse(MissingMapRules.isDownloadEnded(CountryItem.STATUS_APPLYING));
+    // May be retried from the row.
+    assertFalse(MissingMapRules.isDownloadEnded(CountryItem.STATUS_FAILED));
+  }
+
+  @Test
   public void looksUpTypedQueriesOnly()
   {
     assertTrue(MissingMapRules.canLookUp(QUERY, false));

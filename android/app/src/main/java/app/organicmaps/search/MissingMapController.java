@@ -63,6 +63,11 @@ class MissingMapController implements MapManager.StorageCallback
     mViewModel = viewModel;
     mOnDownloaded = onDownloaded;
     mStorageSlot = MapManager.nativeSubscribe(this);
+
+    // The download could end while there was no controller.
+    final String started = mViewModel.getStartedMissingMap();
+    if (started != null)
+      forgetEndedDownload(started, CountryItem.fill(started).status);
   }
 
   void destroy()
@@ -122,6 +127,10 @@ class MissingMapController implements MapManager.StorageCallback
   @Override
   public void onStatusChanged(List<MapManager.StorageCallbackData> data)
   {
+    // The search may be closed or changed.
+    for (MapManager.StorageCallbackData item : data)
+      forgetEndedDownload(item.countryId, item.newStatus);
+
     if (mCountry == null)
       return;
 
@@ -132,7 +141,6 @@ class MissingMapController implements MapManager.StorageCallback
 
       if (item.newStatus == CountryItem.STATUS_DONE)
       {
-        mViewModel.setStartedMissingMap(null);
         reset();
         mOnDownloaded.run();
       }
@@ -153,6 +161,12 @@ class MissingMapController implements MapManager.StorageCallback
 
     mCountry.update();
     update();
+  }
+
+  private void forgetEndedDownload(@NonNull String countryId, int status)
+  {
+    if (countryId.equals(mViewModel.getStartedMissingMap()) && MissingMapRules.isDownloadEnded(status))
+      mViewModel.setStartedMissingMap(null);
   }
 
   private boolean isStartedHere(@NonNull CountryItem country)
