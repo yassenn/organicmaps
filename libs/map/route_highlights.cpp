@@ -196,16 +196,25 @@ std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & po
       auto const tos = ProjectOnEveryPass(polyline, cumulativeM, to);
       if (!froms.empty() && !tos.empty())
       {
-        // A zone is watched whichever way it is driven and its ends are listed. The two ends of one
-        // drive over it are the nearest to each other; from one way to the other is the whole trip.
-        double shortestM = std::numeric_limits<double>::max();
-        for (double const f : froms)
-          for (double const t : tos)
-            shortestM = std::min(shortestM, std::abs(f - t));
-        for (double const f : froms)
-          for (double const t : tos)
-            if (std::abs(f - t) <= shortestM + 2 * kMatchRadiusM)
-              paint(std::min(f, t), std::max(f, t));
+        // The ends come in the order they are driven: a shortcut back to the first one is no zone.
+        // A zone is watched either way, so ends listed against the route count when there is no other
+        // way. The two ends of one drive over a zone are the nearest to each other; from one way to
+        // the other is the whole trip.
+        auto const paintShortest = [&](std::vector<double> const & starts, std::vector<double> const & ends)
+        {
+          double shortestM = std::numeric_limits<double>::max();
+          for (double const s : starts)
+            for (double const e : ends)
+              if (s < e)
+                shortestM = std::min(shortestM, e - s);
+          for (double const s : starts)
+            for (double const e : ends)
+              if (s < e && e - s <= shortestM + 2 * kMatchRadiusM)
+                paint(s, e);
+          return shortestM < std::numeric_limits<double>::max();
+        };
+        if (!paintShortest(froms, tos))
+          paintShortest(tos, froms);
         continue;
       }
     }

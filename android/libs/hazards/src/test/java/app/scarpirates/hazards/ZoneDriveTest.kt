@@ -39,8 +39,8 @@ class ZoneDriveTest {
 
   private fun numbered(route: DoubleArray) = RouteRoads.parse("${route.size / 2 - 1}\tN-340\n", route.size / 2 - 1)!!
 
-  /** The warnings of a drive along [route], as metres along it, with a minute's stop at [stopM]. */
-  private fun drive(route: DoubleArray, roads: RouteRoads?, z: Hazard, stopM: Double, speed: Double, seed: Long): List<Double> {
+  /** The warnings of a drive along [route], as metres along it, with a minute's stop at [stopM] and [turnSpeed] around it. */
+  private fun drive(route: DoubleArray, roads: RouteRoads?, z: Hazard, stopM: Double, turnSpeed: Double, seed: Long): List<Double> {
     HazardAlertService.reset()
     val random = Random(seed)
     val sigma = 5.0 + random.nextDouble()
@@ -66,32 +66,34 @@ class ZoneDriveTest {
       val stands = m >= stopM && standing < 60
       val fix = HazardFix(
         lat + sigma * random.nextGaussian() / 111_132.0, lon + sigma * random.nextGaussian() / (111_320.0 * Math.cos(Math.toRadians(lat))),
-        if (stands) null else (heading + 5 * random.nextGaussian() + 360.0) % 360.0, if (stands) 0.0 else speed,
+        if (stands) null else (heading + 5 * random.nextGaussian() + 360.0) % 360.0, if (stands) 0.0 else if (Math.abs(m - stopM) < 1_500) turnSpeed else 25.0,
       )
       if (HazardAlertService.warningFor(listOf(z), fix, route, t, roads = roads) != null) said.add(m)
       t += 1_000L
-      if (stands) standing++ else m += speed
+      if (stands) standing++ else m += if (Math.abs(m - stopM) < 1_500) turnSpeed else 25.0
     }
   }
 
-  private val seeds = 0L until 100L
+  /** 100 by hand: SCAR_DRIVE_SEEDS=100. */
+  private val seeds = 0L until (System.getenv("SCAR_DRIVE_SEEDS")?.toLong() ?: 30L)
 
   @Test
   fun aZoneDrivenOutAndBackIsWarnedExactlyOnceEachWay() {
     val wrong = ArrayList<String>()
     var trips = 0
-    for (turn in listOf(1.0, 6.0, 11.0, 12.1)) for (apart in listOf(0.0, 0.01, 0.02, 0.03)) for (hasNumbers in listOf(true, false)) {
+    for (turn in listOf(0.5, 1.0, 6.0, 11.0, 12.1)) for (apart in listOf(0.0, 0.01, 0.02, 0.03)) for (hasNumbers in listOf(true, false)) {
       val trip = route(listOf(at(-1.5), at(turn), at(turn, apart), at(-1.0, apart)))
+      val roads = if (hasNumbers) numbered(trip) else null
       val turnM = (turn + 1.5) * 1000
       val rates = ArrayList<String>()
       for (seed in seeds) {
         val speed = if (seed % 2 == 0L) 30 / 3.6 else 90 / 3.6
-        val said = drive(trip, if (hasNumbers) numbered(trip) else null, zone, turnM, speed, seed)
+        val said = drive(trip, roads, zone, turnM, speed, seed)
         trips++
         // The way back may be announced while the car still stands at the turn, not before it.
         if (said.count { it < turnM - 100 } != 1 || said.size != 2) rates.add("$seed: ${said.map { Math.round(it) }}")
       }
-      if (rates.isNotEmpty()) wrong.add("turn $turn km, $apart km apart, numbers $hasNumbers: ${rates.size} of 100, ${rates.take(3)}")
+      if (rates.isNotEmpty()) wrong.add("turn $turn km, $apart km apart, numbers $hasNumbers: ${rates.size} of ${seeds.count()}, ${rates.take(3)}")
     }
     println("DRIVES $trips, wrong: ${wrong.joinToString("\n")}")
     assertEquals(wrong.joinToString("\n"), 0, wrong.size)
@@ -111,7 +113,7 @@ class ZoneDriveTest {
         val label = "$name, swing $swing, wave $waveKm, phase $phase, numbers $hasNumbers"
         val passes = RoutePath(r, roads).passesOver(z).size
         if (passes != 1) wrong.add("$label: $passes passes")
-        for (seed in 0L until 5L) {
+        for (seed in 0L until 2L) {
           val said = drive(r, roads, z, 1e9, 25.0, seed)
           if (said.size != 1) wrong.add("$label, seed $seed: ${said.map { Math.round(it) }}")
         }

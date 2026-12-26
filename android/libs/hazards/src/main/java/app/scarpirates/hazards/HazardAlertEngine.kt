@@ -111,7 +111,16 @@ class HazardAlertEngine(
    * Zones already warned about on this pass, with the geometry they were warned with. Kept here and
    * checked on every fix, so leaving a zone re-arms it even when the search no longer returns it.
    */
-  private val warnedZones = HashMap<String, Hazard>()
+  private val warnedZones = HashMap<String, Warned>()
+
+  /** A zone as it was warned about, and on which of the route's passes over it (null: no route, or an earlier one). */
+  private class Warned(val zone: Hazard, val pass: Int?)
+
+  /**
+   * The last pass over each zone that is done with, on the active route: warned about, or joined
+   * with nothing left of it. Each pass warns once per route, whatever the GPS says next.
+   */
+  private val passesDone = HashMap<String, Int>()
 
   /** Nearest the driver has been to each end of the zones around: tells a way out from a way in. */
   private val nearestToEnds = HashMap<String, DoubleArray>()
@@ -126,18 +135,17 @@ class HazardAlertEngine(
     hazards: List<Hazard>,
     /** What the driver said about cameras' sides, by hazard id (approach card). */
     answers: Map<String, UserDirection> = emptyMap(),
-    /** Zones the route comes to for another time (out and back): they warn again, clear of them or not. */
-    newPasses: Set<String> = emptySet(),
+    /** With a route: which of its passes over each zone (out and back are two) the driver has before him, by id. */
+    passes: Map<String, Int> = emptyMap(),
   ): HazardAlert? {
     val bearing = deriveBearing(fix, nowMs)
     lastFix = fix
-    if (nowMs - lastFixAtMs > NEW_TRIP_MS) warnedZones.clear()
-    lastFixAtMs = nowMs
-    warnedZones.values.removeAll { isClearOf(fix, it) }
-    for (id in newPasses) {
-      warnedZones.remove(id)
-      nearestToEnds.remove(id)
+    if (nowMs - lastFixAtMs > NEW_TRIP_MS) {
+      warnedZones.clear()
+      passesDone.clear()
     }
+    lastFixAtMs = nowMs
+    warnedZones.values.removeAll { isClearOf(fix, it.zone) }
     if (nearestToEnds.isNotEmpty()) {
       val around = hazards.mapTo(HashSet(hazards.size)) { it.id }
       nearestToEnds.keys.retainAll(around)
@@ -151,7 +159,7 @@ class HazardAlertEngine(
       if (WatchedZone.isZone(hazard)) {
         // One row that cannot be measured must never cost the driver the other warnings.
         val alert = (try {
-          zoneAlert(fix, hazard, bearing)
+          zoneAlert(fix, hazard, bearing, passes[hazard.id])
         } catch (_: RuntimeException) {
           null
         }) ?: continue
@@ -191,7 +199,7 @@ class HazardAlertEngine(
       }
       return best // an exact place first; the zone follows on the next fix
     }
-    bestZone?.let { warnedZones[it.hazard.id] = it.hazard }
+    bestZone?.let { warned(it.hazard, passes[it.hazard.id]) }
     return bestZone
   }
 
@@ -211,16 +219,21 @@ class HazardAlertEngine(
    * A watched zone warns once: on approach to whichever end lies ahead (the entry), or on the first
    * fix inside it when the driver joined midway, with what is left of it. Never at its midpoint and
    * never again at its exit: it re-arms only once the driver is clear of the whole zone
-   * ([isClearOf]) or the route brings him to it for another pass. No timed re-arm: crossing a 20 km zone takes longer than [rearmS]. Skipped when
+   * ([isClearOf]). With a route, each of its passes over the zone warns once instead, and only a
+   * driver going the way the route drives it: near a turn the GPS cannot tell the ways apart. No timed re-arm: crossing a 20 km zone takes longer than [rearmS]. Skipped when
    * the driver is known to be on another road ([WatchedZone.onOtherRoad]).
    */
-  private fun zoneAlert(fix: HazardFix, zone: Hazard, bearing: Double?): HazardAlert? {
+  private fun zoneAlert(fix: HazardFix, zone: Hazard, bearing: Double?, pass: Int?): HazardAlert? {
     val (a, b) = WatchedZone.ends(zone) ?: return null
     val line = zone.line ?: return null
     val toEnds = doubleArrayOf(distanceMeters(fix.lat, fix.lon, a[0], a[1]), distanceMeters(fix.lat, fix.lon, b[0], b[1]))
     val nearestSoFar = nearestToEnds.getOrPut(zone.id) { toEnds.copyOf() }
     for (k in 0..1) nearestSoFar[k] = minOf(nearestSoFar[k], toEnds[k])
-    if (warnedZones.containsKey(zone.id)) return null
+    if (pass != null && pass <= (passesDone[zone.id] ?: -1)) return null
+    val before = warnedZones[zone.id]
+    if (before != null && (pass == null || before.pass == null || pass <= before.pass)) return null
+    // The line runs the way it is driven: a one-way zone's, and a zone's cut to the route.
+    val oneWay = pass != null || WatchedZone.isOneWay(zone)
     if (WatchedZone.onOtherRoad(zone, fix.road)) return null
     val length = WatchedZone.lengthM(zone)
 
@@ -230,40 +243,52 @@ class HazardAlertEngine(
       val off = HazardRouteFilter.headingDeltaDeg(bearing, here.bearingDeg)
       if (off <= ALONG_DEG || off >= 180 - ALONG_DEG) {
         // A one-way zone driven against its line is the other carriageway's row's business.
-        if (WatchedZone.isOneWay(zone) && off > ALONG_DEG) return null
+        if (oneWay && off > ALONG_DEG) return null
         val left = if (off <= ALONG_DEG) length - here.alongM else here.alongM
         if (left >= MIN_LEFT_M) return HazardAlert(zone, 0.0, zoneLengthM = left, zoneForward = off <= ALONG_DEG)
         // Joined with almost nothing left: say nothing, and say nothing at the way out either
         // (it would otherwise be taken for a way in a few fixes later).
-        warnedZones[zone.id] = zone
+        warned(zone, pass)
         return null
       }
     }
 
     // One row per carriageway, and both begin where the other ends: without a direction of travel the
     // row of the other carriageway would speak to a driver just past the section. Wait for one.
-    if (WatchedZone.isOneWay(zone) && bearing == null) return null
+    if (oneWay && bearing == null) return null
 
     val threshold = thresholds.forType(zone.type, fix.speedMps)
     val endToEnd = distanceMeters(a[0], a[1], b[0], b[1])
     var nearest = Double.MAX_VALUE
     var entry = 0
-    for (k in 0..(if (WatchedZone.isOneWay(zone)) 0 else 1)) {
+    for (k in 0..(if (oneWay) 0 else 1)) {
       val end = if (k == 0) a else b
       val other = if (k == 0) b else a
       if (toEnds[k] > threshold || toEnds[k] >= nearest) continue
       // One-way: only for a driver going the way the line runs (leaving by its far end is no entry).
-      if (WatchedZone.isOneWay(zone) && HazardRouteFilter.headingDeltaDeg(bearing!!, here.bearingDeg) > 90.0) continue
+      // On a route its first bend may turn right round: only close to the zone does the way tell.
+      if (oneWay && (pass == null || toEnds[k] <= WAY_TELLS_M) && HazardRouteFilter.headingDeltaDeg(bearing!!, here.bearingDeg) > 90.0) continue
       if (isBehindPoint(fix, end[0], end[1], bearing)) continue
       // Coming from inside (the driver has been well nearer the other end) and heading away from it:
       // this is the exit of a zone whose road runs far off its straight line, not an entry.
-      val cameFromInside = nearestSoFar[1 - k] < endToEnd - CAME_FROM_INSIDE_M
+      val cameFromInside = pass == null && nearestSoFar[1 - k] < endToEnd - CAME_FROM_INSIDE_M
       if (cameFromInside && isBehindPoint(fix, other[0], other[1], bearing)) continue
       nearest = toEnds[k]
       entry = k
     }
     if (nearest == Double.MAX_VALUE) return null
     return HazardAlert(zone, nearest, zoneLengthM = length, zoneForward = entry == 0)
+  }
+
+  private fun warned(zone: Hazard, pass: Int?) {
+    warnedZones[zone.id] = Warned(zone, pass)
+    if (pass != null) passesDone[zone.id] = pass
+  }
+
+  /** Another route: its passes are other passes. A zone warned about stays so until the driver is clear of it. */
+  fun onNewRoute() {
+    passesDone.clear()
+    for ((id, w) in warnedZones.toList()) warnedZones[id] = Warned(w.zone, null)
   }
 
   /** True once the driver is clear of a zone: the next pass warns again. */
@@ -291,6 +316,7 @@ class HazardAlertEngine(
   fun reset() {
     lastAlertedAtMs.clear()
     warnedZones.clear()
+    passesDone.clear()
     nearestToEnds.clear()
     lastFix = null
   }
@@ -359,6 +385,8 @@ class HazardAlertEngine(
     const val ALONG_DEG = 50.0
     /** Joined with less than this left: nothing useful to say any more. */
     const val MIN_LEFT_M = 300.0
+    /** This close to the start of a pass, a driver heading the other way is on another pass. */
+    const val WAY_TELLS_M = 300.0
     const val CAME_FROM_INSIDE_M = 1_000.0
     /** No position for this long: a new trip, zones warn again. */
     const val NEW_TRIP_MS = 2 * 3_600_000L

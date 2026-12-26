@@ -34,6 +34,11 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
   /** A [Stretch] and how it lies on the zone: metres along the zone's line at its two ends. */
   private class Part(val s: Stretch, val fromM: Double, val toM: Double, val forward: Boolean, val whole: Int = -1)
 
+  fun isSameRoute(other: RoutePath) = route === other.route || route.contentEquals(other.route)
+
+  /** [passesOver] is asked several times for every fix; the zones around are few. */
+  private val passesKnown = HashMap<Hazard, List<List<Stretch>>>()
+
   /** The parts of the route that are on [zone], in route order; none when it is not on it. */
   fun stretchesOn(zone: Hazard): List<Stretch> = passesOver(zone).flatten()
 
@@ -52,6 +57,11 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
    * much longer than what is left of the zone. A one-way zone has only the passes along its line.
    */
   fun passesOver(zone: Hazard): List<List<Stretch>> {
+    if (passesKnown.size > MAX_KNOWN) passesKnown.clear()
+    return passesKnown.getOrPut(zone) { findPasses(zone) }
+  }
+
+  private fun findPasses(zone: Hazard): List<List<Stretch>> {
     val (a, b) = WatchedZone.ends(zone) ?: return emptyList()
     val line = zone.line ?: return emptyList()
     val zoneM = WatchedZone.lengthM(zone)
@@ -94,8 +104,11 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
       }
       // Elsewhere the route starts, ends, joins, leaves or turns back inside the zone: the pieces
       // of it inside, cut where it passes an end.
+      // Beside a pass from end to end, only a drive on that same road is another pass: the road
+      // going on beyond the end, however it winds, is not on the zone.
       val pieces = turns(line, turnM, piecesBy(zone, cuts, bendM(zoneM)) { lat, lon -> inEllipse(lat, lon, a, b, zoneM) }
         .filter { piece -> wholes.none { piece.first < it.second && piece.second > it.first } })
+        .filter { piece -> wholes.isEmpty() || runsOn(wholes, piece) }
       val same = numbered(pieces)
       for (piece in same) add(piece, sure = true)
       // By no number, only from an end of the zone on. With no end on the route, only a trip that
@@ -128,8 +141,16 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
     return next.s.startM - before.s.endM <= MAX_DETOUR * left + 2_000
   }
 
-  /** [pieces], cut where the driver turns back: from there on he loses more than [turnM] of his way along [line]. */
+  /**
+   * [pieces], cut where the driver turns back: from there on he loses more than [turnM] of his way
+   * along [line]. A piece that brings him nowhere as a whole holds a shorter turn, or is none.
+   */
   private fun turns(line: List<List<Double>>, turnM: Double, pieces: List<Pair<Double, Double>>): List<Pair<Double, Double>> =
+    cutAtTurns(line, turnM, pieces).flatMap { piece ->
+      if (advance(line, piece) >= MIN_ADVANCE_NUMBERED * length(piece)) listOf(piece) else cutAtTurns(line, minOf(turnM, MIN_STRETCH_M), listOf(piece))
+    }
+
+  private fun cutAtTurns(line: List<List<Double>>, turnM: Double, pieces: List<Pair<Double, Double>>): List<Pair<Double, Double>> =
     pieces.flatMap { piece ->
       val steps = maxOf(1, ceil(length(piece) / SAMPLE_M).toInt())
       val at = DoubleArray(steps + 1) { piece.first + length(piece) * it / steps }
@@ -156,6 +177,20 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
       cutAt.add(piece.second)
       cutAt.zipWithNext()
     }
+
+  /** True when most of [piece] of the route runs on the road that one of [wholes], other pieces of it, drives. */
+  private fun runsOn(wholes: List<Pair<Double, Double>>, piece: Pair<Double, Double>): Boolean {
+    val steps = maxOf(1, ceil(length(piece) / SAMPLE_M).toInt())
+    val on = (0..steps).count { k ->
+      val p = pointAt(piece.first + length(piece) * k / steps)
+      index.segmentsNear(p[0], p[1], p[0], p[1], SAME_ROAD_M).any { i ->
+        val at = cumulative[i / 2]
+        wholes.any { at >= it.first && at < it.second } &&
+          WatchedZone.project(route[i], route[i + 1], route[i + 2], route[i + 3], p[0], p[1]).distanceM <= SAME_ROAD_M
+      }
+    }
+    return 2 * on > steps + 1
+  }
 
   /** What is left of [piece] without [others] (in route order). */
   private fun without(piece: Pair<Double, Double>, others: List<Pair<Double, Double>>): List<Pair<Double, Double>> {
@@ -428,6 +463,9 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
     private const val LINE_CORRIDOR_M = 60.0
     private const val CHORD_CORRIDOR_M = 500.0
     private const val MAX_DETOUR = 3.0
+    /** Between a road's two carriageways at most. */
+    private const val SAME_ROAD_M = 200.0
+    private const val MAX_KNOWN = 2_000
     /** Way lost along the zone that is a turn back, not a bend. */
     private const val TURN_M = 1_000.0
     /** This near to its start, metres along the route, the next pass is before the driver (the farthest a zone warns). */

@@ -320,6 +320,21 @@ UNIT_TEST(RouteHighlights_PossibleRadarOutAndBackOverTheSameRoad)
   }
 }
 
+UNIT_TEST(RouteHighlights_PossibleRadarShortcutBackToTheStartIsNotPainted)
+{
+  // 1 km north over the zone's bend to the east, then straight back to where the zone starts.
+  std::vector<ms::LatLon> const way = {{40.999, 2.0}, {41.0, 2.0},   {41.003, 2.012}, {41.007, 2.012},
+                                       {41.01, 2.0},  {41.005, 2.0}, {41.0, 2.0},     {40.999, 2.0}};
+  std::vector<m2::PointD> pts;
+  for (auto const & p : way)
+    pts.push_back(mercator::FromLatLon(p));
+  RouteHighlight const zone{{41.0, 2.0}, {41.01, 2.0}, RouteHighlight::Kind::PossibleRadar};
+  auto const colors = ComputeSegmentColors(pts, {zone});
+  TEST_EQUAL(colors.size(), 7, ());
+  for (size_t i = 0; i < colors.size(); ++i)
+    TEST_EQUAL(!colors[i].empty(), i >= 1 && i < 4, (i));
+}
+
 UNIT_TEST(RouteHighlights_PossibleRadarOffTheRouteIgnored)
 {
   RouteHighlight const farAway{{41.002, 2.01}, {41.007, 2.01}, RouteHighlight::Kind::PossibleRadar};

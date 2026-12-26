@@ -166,11 +166,11 @@ object HazardAlertService {
     // With an active route, warn ONLY about what the map shows: hazards on the route that
     // enforce our direction of travel (same filter as the map layer, incl. the driver's
     // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
-    val newPasses = HashSet<String>()
+    val passes = HashMap<String, Int>()
     val candidates = if (route != null && route.size >= 4)
-      onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers, roads = roads), route, roads, fix, newPasses)
+      onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers, roads = roads), route, roads, fix, passes)
     else nearby
-    return synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates, answers, newPasses) }
+    return synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates, answers, passes) }
   }
 
   /**
@@ -207,14 +207,17 @@ object HazardAlertService {
 
   /**
    * Watched zones take the stretch of road the route drives: its real entry, exit and length on this
-   * pass. Ids of the zones the driver comes to for another time on this route go to [newPasses].
+   * pass. Which of the route's passes over each zone that is goes to [passes], by id.
    */
-  private fun onRoute(hazards: List<Hazard>, route: DoubleArray, roads: RouteRoads?, fix: HazardFix, newPasses: MutableSet<String>): List<Hazard> {
+  private fun onRoute(hazards: List<Hazard>, route: DoubleArray, roads: RouteRoads?, fix: HazardFix, passes: MutableMap<String, Int>): List<Hazard> {
     val path = RoutePath.of(route, roads)
-    val here = synchronized(engineLock) { progress.update(path, fix) }
+    val here = synchronized(engineLock) {
+      if (progress.isNew(path)) engine.onNewRoute()
+      progress.update(path, fix)
+    }
     return hazards.map { h ->
       val ahead = (if (WatchedZone.isZone(h)) path.ahead(h, here) else null) ?: return@map h
-      if (synchronized(engineLock) { progress.startsPass(h.id, ahead.pass) }) newPasses.add(h.id)
+      passes[h.id] = ahead.pass
       ahead.zone
     }
   }

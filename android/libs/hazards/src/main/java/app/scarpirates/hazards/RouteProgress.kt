@@ -13,23 +13,16 @@ internal class RouteProgress {
   private var atM: Double? = null
   private var furthestM = 0.0
 
-  /** The pass of each zone the driver was given last, by id. */
-  private val passes = HashMap<String, Int>()
-
   fun reset() {
     path = null
     last = null
     atM = null
-    passes.clear()
   }
 
   /** Metres along [route] at [fix]; null until it can be told. Off the route: where he was last. */
   fun update(route: RoutePath, fix: HazardFix): Double? {
-    if (route !== path) {
-      path = route
-      atM = null
-      passes.clear()
-    }
+    if (path?.isSameRoute(route) != true) atM = null
+    path = route
     val before = last
     last = fix
     val moved = if (before == null) 0.0 else WatchedZone.meters(before.lat, before.lon, fix.lat, fix.lon)
@@ -58,11 +51,8 @@ internal class RouteProgress {
     return atM
   }
 
-  /** Notes that [zone] is given to the driver as its pass number [pass]; true when that is a new pass. */
-  fun startsPass(zone: String, pass: Int): Boolean {
-    val before = passes.put(zone, pass)
-    return before != null && pass > before
-  }
+  /** Whether [route] is another one than at the last fix. */
+  fun isNew(route: RoutePath) = path?.isSameRoute(route) != true
 
   private companion object {
     const val MIN_BEARING_M = 5.0
