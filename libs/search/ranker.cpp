@@ -766,16 +766,15 @@ private:
             {
               info.m_cityInName = true;
               info.m_distanceToPivot = mercator::DistanceOnEarth(center, city->GetCenter());
-              if (match->m_isFullMatch)
-                nameScore = NameScore::FULL_MATCH;
-
               // Do not touch scores if there are other matched parts, like street or suburb.
-              size_t usedTokens = range.Size() + (isSeparateCity ? cityRange.Size() : 0);
+              size_t const usedTokens = range.Size() + (isSeparateCity ? cityRange.Size() : 0);
               size_t allTokens = 0;
               for (auto const & r : preInfo.m_tokenRanges)
                 allTokens += r.Size();
               if (usedTokens == allTokens)
               {
+                if (match->m_isFullMatch)
+                  nameScore = NameScore::FULL_MATCH;
                 errorsMade = match->m_errorsMade;
                 isAltOrOldName = match->m_isAltOrOldName;
                 matchedLength = 0;
