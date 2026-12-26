@@ -125,6 +125,8 @@ public:
   void OnLocationUpdate(location::GpsInfo const & info, bool isNavigable, ScreenBase const & screen);
   void OnCompassUpdate(location::CompassInfo const & info, ScreenBase const & screen);
 
+  /// Asks the map to follow the newest position, if it changed. The part of Render() that needs no graphics context.
+  void FollowPosition();
   void Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
               int zoomLevel, FrameValues const & frameValues);
 
@@ -135,6 +137,7 @@ public:
 
   bool IsWaitingForLocation() const;
   m2::PointD GetDrawablePosition();
+  double GetDrawableAzimut();
   void UpdateRoutingOffsetY(bool useDefault, int offsetY);
 
 private:
@@ -153,7 +156,6 @@ private:
   m2::PointD GetRotationPixelCenter() const;
   m2::PointD GetRoutingRotationPixelCenter() const;
 
-  double GetDrawableAzimut();
   void CreateAnim(m2::PointD const & oldPos, double oldAzimut, ScreenBase const & screen);
 
   bool AlmostCurrentPosition(m2::PointD const & pos) const;

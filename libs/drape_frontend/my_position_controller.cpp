@@ -588,6 +588,20 @@ bool MyPositionController::UpdateViewportWithAutoZoom()
   return false;
 }
 
+void MyPositionController::FollowPosition()
+{
+  if ((m_isDirtyViewport || m_isDirtyAutoZoom) && !m_needBlockAnimation)
+  {
+    if (!UpdateViewportWithAutoZoom() && m_isDirtyViewport)
+      UpdateViewport(kDoNotChangeZoom);
+    m_isDirtyViewport = false;
+    m_isDirtyAutoZoom = false;
+  }
+
+  if (!IsModeChangeViewport())
+    m_isPendingAnimation = false;
+}
+
 void MyPositionController::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
                                   ScreenBase const & screen, int zoomLevel, FrameValues const & frameValues)
 {
@@ -598,16 +612,7 @@ void MyPositionController::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<
     CheckBlockAutoZoom();
     CheckUpdateLocation();
 
-    if ((m_isDirtyViewport || m_isDirtyAutoZoom) && !m_needBlockAnimation)
-    {
-      if (!UpdateViewportWithAutoZoom() && m_isDirtyViewport)
-        UpdateViewport(kDoNotChangeZoom);
-      m_isDirtyViewport = false;
-      m_isDirtyAutoZoom = false;
-    }
-
-    if (!IsModeChangeViewport())
-      m_isPendingAnimation = false;
+    FollowPosition();
 
     /// @todo Put under !m_hints.m_screenshotMode?
     /// Why do we have 6 modifiers (and 6 variables inside), if better to make 1 function m_shape->Render(Params)?
