@@ -4222,6 +4222,8 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
   TestCity city(FromLatLon(10.65, -61.52), "Port of Spain", "en", 100 /* rank */);
   TestCity london(FromLatLon(51.5074, -0.1277), "London", "en", 200 /* rank */);
   TestCity cityOfLondon(FromLatLon(51.5156, -0.092), "City of London", "en", 50 /* rank */);
+  // Far from the user too, but much closer.
+  TestCity spada(FromLatLon(42.9, 0.5), "Port Spada", "en", 50 /* rank */);
   TestCountry spain(FromLatLon(40, -4), "Spain", "en");
   // Has all the words, except "of".
   TestPOI port(FromLatLon(41.35, 2.16), "Port Spain", "en");
@@ -4244,6 +4246,7 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
     builder.Add(puertoCruz);
     builder.Add(london);
     builder.Add(cityOfLondon);
+    builder.Add(spada);
     builder.Add(spain);
   });
   RegisterCountry("Spain", RectByCenterXYAndSizeInMeters(FromLatLon(40, -4), 1.0E6));
@@ -4270,6 +4273,7 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
   testFirst("puerto real", puertoReal);
   testFirst("puerto real ", puertoReal);
   testFirst("city of lo", cityOfLondon);
+  testFirst("city of lon", cityOfLondon);
   testFirst("city of lond", cityOfLondon);
   testFirst("city of london ", cityOfLondon);
 
@@ -4280,6 +4284,11 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
     TEST(!results.empty(), (query));
     TEST(ResultsMatch({results[0]}, {ExactMatch(spainId, monument)}), (query, results));
   }
+
+  // Without near places, half-typed city is better than the closer one with other words.
+  SetViewport(ms::LatLon(48.0, 2.0), 10000 /* radiusM */);
+  testFirst("port of spa", city);
+  testFirst("city of lond", cityOfLondon);
 }
 
 }  // namespace processor_test
