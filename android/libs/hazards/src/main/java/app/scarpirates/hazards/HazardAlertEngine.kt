@@ -104,6 +104,7 @@ class HazardAlertEngine(
   var rearmS: Double = 600.0
 
   private var lastFix: HazardFix? = null
+  private var lastBearing: Double? = null
   private var lastFixAtMs = 0L
   private val lastAlertedAtMs = HashMap<String, Long>()
 
@@ -141,7 +142,7 @@ class HazardAlertEngine(
     /** With a route: which of its passes over each zone (out and back are two) the driver has before him, by id. */
     passes: Map<String, Int> = emptyMap(),
   ): HazardAlert? {
-    val bearing = deriveBearing(fix, nowMs)
+    val bearing = deriveBearing(fix)
     lastFix = fix
     if (nowMs - lastFixAtMs > NEW_TRIP_MS) {
       warnedZones.clear()
@@ -349,13 +350,20 @@ class HazardAlertEngine(
     passesDone.clear()
     nearestToEnds.clear()
     lastFix = null
+    lastBearing = null
   }
 
   /**
    * Travel bearing in degrees 0..359 (true), or null when it cannot be derived
-   * yet: prefers the device heading, else consecutive fixes.
+   * yet: prefers the device heading, else consecutive fixes. A car that stands still faces the way
+   * it last drove: there the step between two fixes is GPS error and points anywhere.
    */
-  private fun deriveBearing(fix: HazardFix, nowMs: Long): Double? {
+  private fun deriveBearing(fix: HazardFix): Double? {
+    if (fix.headingDeg == null && fix.speedMps != null && fix.speedMps < RouteProgress.MIN_BEARING_MPS) return lastBearing
+    return bearingOf(fix).also { if (it != null) lastBearing = it }
+  }
+
+  private fun bearingOf(fix: HazardFix): Double? {
     fix.headingDeg?.let { return normalize(it) }
     val prev = lastFix ?: return null
     val d = distanceMeters(prev.lat, prev.lon, fix.lat, fix.lon)

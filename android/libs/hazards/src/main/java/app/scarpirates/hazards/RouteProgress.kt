@@ -58,14 +58,14 @@ internal class RouteProgress {
   /** Whether [route] is another one than at the last fix. */
   fun isNew(route: RoutePath) = path?.isSameRoute(route) != true
 
-  private companion object {
-    const val MIN_BEARING_M = 5.0
+  companion object {
+    private const val MIN_BEARING_M = 5.0
     /** Below it [HazardAlertService] does not trust the GPS's own heading either. */
     const val MIN_BEARING_MPS = 2.0
-    const val SLIP_M = 300.0
+    private const val SLIP_M = 300.0
     /** Two carriageways' distance and a GPS error. */
-    const val BESIDE_M = 60.0
+    private const val BESIDE_M = 60.0
     /** The route comes by here more than once. */
-    const val SEVERAL_M = 1_000.0
+    private const val SEVERAL_M = 1_000.0
   }
 }
