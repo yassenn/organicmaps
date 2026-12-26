@@ -19,7 +19,7 @@ class ApproximateZonesTest {
   private val rows by lazy { File("../../app/src/main/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!.rows }
   private val zones by lazy { rows.filter { it.type == HazardType.POSSIBLE_RADAR } }
 
-  private class Drive(val warned: List<Hazard>, val offered: Int, val fixes: Int)
+  private class Drive(val warned: List<Hazard>, val offered: Int, val fixes: Int, val atM: List<Double>)
 
   @Before
   fun load() {
@@ -45,6 +45,8 @@ class ApproximateZonesTest {
     val path = listOf(before) + line
     val along = if (route) path.flatten().toDoubleArray() else null
     val warned = ArrayList<Hazard>()
+    val atM = ArrayList<Double>()
+    var driven = 0.0
     var offered = 0
     var fixes = 0
     for (k in 1 until path.size) {
@@ -55,14 +57,18 @@ class ApproximateZonesTest {
         clock += 4_000
         val fix = HazardFix(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n, heading, 25.0, road)
         RadarHere.onFix(fix, 5f, clock)
-        HazardAlertService.nextAlert(context, fix, along, clock)?.let { warned.add(it.hazard) }
+        HazardAlertService.nextAlert(context, fix, along, clock)?.let {
+          warned.add(it.hazard)
+          atM.add(driven)
+        }
+        driven += metres(p, q) / n
         if (k > 1) {
           fixes++
           if (RadarHere.isOffered(clock)) offered++
         }
       }
     }
-    return Drive(warned, offered, fixes)
+    return Drive(warned, offered, fixes, atM)
   }
 
   /** The number the zone's road has today, as the phone's map writes it: RN1, RP3615, RR322. */
@@ -77,6 +83,10 @@ class ApproximateZonesTest {
       val d = drive(line, road, route)
       val own = d.warned.count { it.id == z.id }
       val twice = d.warned.groupBy { it.id }.filter { it.value.size > 1 }.keys
+      // One warning at one spot: no camera warning just before or after the zone's own.
+      val zoneAt = d.warned.indexOfFirst { it.id == z.id }
+      val close = d.warned.indices.filter { it != zoneAt && zoneAt >= 0 && Math.abs(d.atM[it] - d.atM[zoneAt]) < 300 && d.warned[it].type == HazardType.FIXED_CAMERA }
+      if (close.isNotEmpty()) wrong.add("${z.id} $way route=$route road=$road: at one spot with ${close.map { d.warned[it].id to Math.round(d.atM[it] - d.atM[zoneAt]) }}")
       if (own != 1 || twice.isNotEmpty()) wrong.add("${z.id} $way route=$route road=$road: own $own, twice $twice, all ${d.warned.map { it.id }}")
       if (d.offered < d.fixes * 0.9) noButton.add("${z.id} $way ${d.offered}/${d.fixes}")
     }
@@ -112,6 +122,31 @@ class ApproximateZonesTest {
       store.close()
     }
     assertEquals(0, drive(z.line!!, "RN1").warned.count { it.id == z.id })
+  }
+
+  @Test
+  fun theDriversOwnMarkSilencesAnApproximateZoneThatWayOnly() {
+    for (row in listOf(208, 233)) {
+      val z = zones.single { it.id == "ma-bo7052-row-$row" }
+      val line = z.line!!
+      val k = line.size / 2
+      val heading = (Math.toDegrees(Math.atan2((line[k + 1][1] - line[k][1]) * Math.cos(Math.toRadians(line[k][0])), line[k + 1][0] - line[k][0])) + 360) % 360
+      val mark = Hazard(id = RadarHere.MARK_PREFIX + row, type = HazardType.FIXED_CAMERA, lat = line[k][0], lon = line[k][1],
+        heading = Math.round(heading).toInt() % 360, createdAt = "2026-12-26T00:00:00Z", road = z.road)
+      val store = HazardStore(context)
+      try {
+        store.upsert(listOf(mark))
+      } finally {
+        store.close()
+      }
+      val on = drive(line, roadOf(z))
+      assertEquals("$row: ${on.warned.map { it.id }}", 0, on.warned.count { it.id == z.id })
+      assertEquals("$row: the mark speaks", 1, on.warned.count { it.id == mark.id })
+      assertEquals("$row: nothing left to declare", 0, on.offered)
+      val back = drive(line.reversed(), roadOf(z))
+      assertEquals("$row: the other way the zone speaks", 1, back.warned.count { it.id == z.id })
+      assertTrue("$row: and asks", back.offered > 0)
+    }
   }
 
   @Test
