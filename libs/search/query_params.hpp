@@ -14,6 +14,9 @@ namespace search
 {
 class TokenRange;
 
+// Returns true for the words like "port", which are translated in QueryParams::AddSynonyms.
+bool IsTranslatedGenericWord(strings::UniString const & s);
+
 class QueryParams
 {
 public:

@@ -283,6 +283,67 @@ size_t UniqueMwmIdCount(std::vector<MwmIdWrapper> & test)
 }
 }  // namespace
 
+UNIT_TEST(TokensVector_LinkWords)
+{
+  auto const toStrings = [](TokensVector const & v)
+  {
+    vector<string> res;
+    for (auto const & t : v.GetTokens())
+      res.push_back(strings::ToUtf8(t));
+    return res;
+  };
+  TEST_EQUAL(toStrings(TokensVector("Port of Barcelona")), vector<string>({"port", "of", "barcelona"}), ());
+  TEST_EQUAL(toStrings(TokensVector("Port of Barcelona", true /* skipLinkWords */)),
+             vector<string>({"port", "barcelona"}), ());
+}
+
+UNIT_TEST(QueryParams_GenericWordTranslations)
+{
+  auto const hasSynonym = [](string const & query, size_t idx, string const & synonym)
+  {
+    QueryParams params;
+    params.Init(query, NormalizeAndTokenizeString(query), true /* isLastPrefix */);
+    return params.GetToken(idx).AnyOfSynonyms(
+        [s = strings::MakeUniString(synonym)](strings::UniString const & e) { return e == s; });
+  };
+
+  TEST(hasSynonym("port algeciras", 0, "puerto"), ());
+  TEST(hasSynonym("algeciras port", 1, "puerto"), ());
+  TEST(hasSynonym("puerto genova", 0, "porto"), ());
+  // Single word shouldn't be translated.
+  TEST(!hasSynonym("port", 0, "puerto"), ());
+  // "Porto" is a city.
+  TEST(!hasSynonym("porto portugal", 0, "port"), ());
+}
+
+UNIT_TEST(RankingInfo_CityInName)
+{
+  // Industrial area with the city in its name vs any TransportMajor with the matched name's prefix in this city.
+  RankingInfo port;
+  port.m_type = Model::TYPE_COMPLEX_POI;
+  port.m_classifType.poi = PoiType::General;
+  port.m_numTokens = 2;
+  port.m_errorsMade = ErrorsMade(0);
+  port.m_matchedFraction = 1;
+  port.m_distanceToPivot = 5000;
+  port.m_nameScore = NameScore::FULL_MATCH;
+
+  auto other = port;
+  other.m_classifType.poi = PoiType::TransportMajor;
+  other.m_nameScore = NameScore::FULL_PREFIX;
+  other.m_distanceToPivot = 0;
+
+  TEST_LESS(port.GetLinearModelRank(), other.GetLinearModelRank(), ());
+  port.m_cityInName = true;
+  TEST_GREATER(port.GetLinearModelRank(), other.GetLinearModelRank(), ());
+
+  // Prefix is worse than full match.
+  auto prefix = port;
+  prefix.m_classifType.poi = PoiType::Attraction;
+  prefix.m_nameScore = NameScore::FULL_PREFIX;
+  TEST_GREATER(port.GetLinearModelRank(), prefix.GetLinearModelRank(), ());
+}
+
 UNIT_TEST(PreRanker_ForEachMwmOrder)
 {
   MwmSet::MwmId id1(make_shared<MwmInfo>());

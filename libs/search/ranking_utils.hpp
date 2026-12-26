@@ -183,6 +183,10 @@ std::string DebugPrint(NameScores const & scores);
 // Returns true when |s| is a stop-word and may be removed from a query.
 bool IsStopWord(strings::UniString const & s);
 
+// Returns true when |s| links a generic word with a proper name, like in "Port of Barcelona". Unlike the stop-word, it
+// can be removed only after the generic word, because it is an important part of names like "Gulf of Mexico".
+bool IsLinkWord(strings::UniString const & s);
+
 class TokensVector
 {
   std::vector<strings::UniString> m_tokens;
@@ -193,7 +197,7 @@ private:
 
 public:
   TokensVector() = default;
-  explicit TokensVector(std::string_view name);
+  explicit TokensVector(std::string_view name, bool skipLinkWords = false);
   explicit TokensVector(std::vector<strings::UniString> && tokens) : m_tokens(std::move(tokens)) { Init(); }
 
   std::vector<strings::UniString> const & GetTokens() const { return m_tokens; }

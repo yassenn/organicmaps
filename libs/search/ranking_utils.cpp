@@ -107,7 +107,7 @@ bool IsStopWord(UniString const & s)
       // Don't want to put _full_ stopwords list, not to break current ranking.
       // Only 2-letters and the most common.
       char const * arr[] = {
-          "a",  "s",  "of",  "the",                   // English
+          "a",  "s",  "the",                          // English
           "am", "im", "an",                           // German
           "d",  "da", "de",  "di", "du", "la", "le",  // French, Spanish, Italian
           "и",  "я"                                   // Cyrillic
@@ -122,11 +122,17 @@ bool IsStopWord(UniString const & s)
   return swChecker.Has(s);
 }
 
-TokensVector::TokensVector(std::string_view name)
+bool IsLinkWord(UniString const & s)
 {
-  ForEachNormalizedToken(name, [this](strings::UniString && token)
+  static UniString const kOf = MakeUniString("of");
+  return s == kOf;
+}
+
+TokensVector::TokensVector(std::string_view name, bool skipLinkWords)
+{
+  ForEachNormalizedToken(name, [&](strings::UniString && token)
   {
-    if (!IsStopWord(token))
+    if (!IsStopWord(token) && !(skipLinkWords && IsLinkWord(token)))
       m_tokens.push_back(std::move(token));
   });
 

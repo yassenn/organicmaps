@@ -192,7 +192,11 @@ public:
     , m_reverseGeocoder(reverseGeocoder)
     , m_params(params)
     , m_isViewportMode(m_params.m_mode == Mode::Viewport)
-  {}
+  {
+    for (size_t i = 0; i < m_params.GetNumTokens(); ++i)
+      if (IsLinkWord(m_params.GetToken(i).GetOriginal()))
+        m_skipLinkWords = false;
+  }
 
   NameScores GetNameScores(FeatureType & ft, TokenRange const & range, Model::Type type) const
   {
@@ -209,7 +213,7 @@ public:
 
       auto const updateScore = [&](std::string_view name)
       {
-        TokensVector vec(name);
+        TokensVector vec(name, m_skipLinkWords);
         // Name consists of stop words only.
         if (vec.Size() == 0)
           return;
@@ -361,7 +365,7 @@ public:
     std::optional<CityInNameMatch> best;
     auto const processName = [&](std::string_view name, bool isAltOrOldName)
     {
-      Tokens rest = TokensVector(name).GetTokens();
+      Tokens rest = TokensVector(name, m_skipLinkWords).GetTokens();
       auto const isCityCut = std::any_of(cityNames.begin(), cityNames.end(), [&rest](Tokens const & cityName)
       {
         auto const it = std::search(rest.begin(), rest.end(), cityName.begin(), cityName.end());
@@ -859,6 +863,8 @@ private:
   ReverseGeocoder const & m_reverseGeocoder;
   Geocoder::Params const & m_params;
   bool m_isViewportMode;
+  // Skip "of" in features' names if there is no one in the query.
+  bool m_skipLinkWords = true;
 
   std::unique_ptr<FeaturesLoaderGuard> m_loader;
 };

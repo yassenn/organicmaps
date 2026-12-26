@@ -77,6 +77,11 @@ std::map<std::string, std::vector<std::string>> const kGenericWordTranslations =
 };
 }  // namespace
 
+bool IsTranslatedGenericWord(strings::UniString const & s)
+{
+  return kGenericWordTranslations.contains(ToUtf8(MakeLowerCase(s)));
+}
+
 // QueryParams::Token ------------------------------------------------------------------------------
 void QueryParams::Token::AddSynonym(std::string const & s)
 {

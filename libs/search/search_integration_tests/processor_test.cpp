@@ -3813,4 +3813,128 @@ UNIT_CLASS_TEST(ProcessorTest, USAddress_WState_NY)
   }
 }
 
+// Place with the city in its own name should be better than any other place with the similar name in this city,
+// even when the user is far away.
+UNIT_CLASS_TEST(ProcessorTest, CityInName_Rank)
+{
+  using namespace mercator;
+
+  StringUtf8Multilang cityName;
+  cityName.AddString("default", "Algeciras");
+  cityName.AddString("fr", "Algésiras");
+  TestCity city(FromLatLon(36.131, -5.447), cityName, 100 /* rank */);
+
+  auto const makePOI = [](double lat, double lon, std::string const & name, base::StringIL type)
+  {
+    TestPOI poi(FromLatLon(lat, lon), name, "default");
+    poi.SetTypes({type});
+    return poi;
+  };
+
+  auto const port = makePOI(36.133, -5.430, "Puerto de Algeciras", {"landuse", "industrial"});
+  auto const parking = makePOI(36.122, -5.431, "Parking 5 (Puerto de Algeciras)", {"amenity", "parking"});
+  auto const marina = makePOI(36.135, -5.440, "Puerto Deportivo Mayorga", {"leisure", "marina"});
+  auto const restaurant = makePOI(36.130, -5.446, "Puerto Parrilla", {"amenity", "restaurant"});
+  // Matches "of" by the category name: "place of worship".
+  auto const church = makePOI(36.128, -5.448, "Caridad", {"amenity", "place_of_worship"});
+  auto const station = makePOI(36.126, -5.449, "Estación de Algeciras-Paco de Lucía", {"building", "train_station"});
+  auto const otherStation = makePOI(36.128, -5.445, "Estación de Los Barrios", {"building", "train_station"});
+  auto const ferry = makePOI(36.129, -5.439, "Estación Marítima de Algeciras", {"amenity", "ferry_terminal"});
+  auto const tickets = makePOI(36.130, -5.447, "Tickets Ferry", {"shop", "ticket"});
+
+  auto const worldId = BuildWorld([&](TestMwmBuilder & builder) { builder.Add(city); });
+  auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(city);
+    for (auto const * poi :
+         {&port, &parking, &marina, &restaurant, &church, &station, &otherStation, &ferry, &tickets})
+      builder.Add(*poi);
+  });
+
+  auto const testFirst = [&](std::string const & query, std::string const & locale, TestFeature const & expected)
+  {
+    auto const request = MakeRequest(query, locale);
+    auto const & results = request->Results();
+    TEST(!results.empty(), (query));
+    TEST(ResultsMatch({results[0]}, {ExactMatch(countryId, expected)}), (query, locale, results));
+  };
+
+  // Barcelona, Algeciras.
+  for (auto const & ll : {ms::LatLon(41.39, 2.17), ms::LatLon(36.13, -5.45)})
+  {
+    SetViewport(ll, 10000 /* radiusM */);
+
+    testFirst("puerto de Algeciras", "es", port);
+    testFirst("puerto algeciras ", "es", port);
+    testFirst("port of Algeciras", "en", port);
+    testFirst("Algeciras port ", "en", port);
+    testFirst("port d'Algésiras", "fr", port);
+
+    testFirst("estación de Algeciras", "es", station);
+    testFirst("Algeciras ferry ", "en", ferry);
+
+    // City should not be a mandatory part of the name.
+    testFirst("puerto parrilla algeciras", "es", restaurant);
+  }
+}
+
+// "of" is skipped after generic words only.
+UNIT_CLASS_TEST(ProcessorTest, LinkWord)
+{
+  using namespace mercator;
+
+  TestSea gulf(FromLatLon(25, -90), "Gulf of Mexico", "en");
+  TestPOI golf(FromLatLon(36.5, -5.0), "Golf Club", "en");
+  golf.SetTypes({{"leisure", "sports_centre"}});
+  TestStreet street({FromLatLon(36.5, -5.0), FromLatLon(36.501, -5.001)}, "Mexico", "en");
+  TestPOI university(FromLatLon(36.6, -5.0), "University of Mexico", "en");
+  university.SetTypes({{"amenity", "university"}});
+
+  auto const worldId = BuildWorld([&](TestMwmBuilder & builder) { builder.Add(gulf); });
+  auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(golf);
+    builder.Add(street);
+    builder.Add(university);
+  });
+
+  SetViewport(ms::LatLon(36.5, -5.0), 10000 /* radiusM */);
+
+  auto const testFirst = [&](std::string const & query, MwmSet::MwmId const & id, TestFeature const & expected)
+  {
+    auto const request = MakeRequest(query, "en");
+    auto const & results = request->Results();
+    TEST(!results.empty(), (query));
+    TEST(ResultsMatch({results[0]}, {ExactMatch(id, expected)}), (query, results));
+  };
+  testFirst("gulf of mexico", worldId, gulf);
+  testFirst("university of mexico", countryId, university);
+  testFirst("university mexico", countryId, university);
+}
+
+// Streets are usually named after _other_ cities, so the nearest one is better.
+UNIT_CLASS_TEST(ProcessorTest, CityInName_Streets)
+{
+  using namespace mercator;
+  std::string const lang = "default";
+
+  TestCity toledo(FromLatLon(39.86, -4.02), "Toledo", lang, 100 /* rank */);
+  TestStreet far({FromLatLon(39.86, -4.02), FromLatLon(39.861, -4.021)}, "Calle de Toledo", lang);
+  TestStreet near({FromLatLon(41.39, 2.17), FromLatLon(41.391, 2.171)}, "Calle de Toledo", lang);
+
+  auto const worldId = BuildWorld([&](TestMwmBuilder & builder) { builder.Add(toledo); });
+  auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(toledo);
+    builder.Add(far);
+    builder.Add(near);
+  });
+
+  SetViewport(ms::LatLon(41.39, 2.17), 10000 /* radiusM */);
+  auto const request = MakeRequest("calle de toledo", "es");
+  auto const & results = request->Results();
+  TEST_GREATER(results.size(), 1, ());
+  TEST(ResultsMatch({results[0]}, {ExactMatch(countryId, near)}), (results));
+}
+
 }  // namespace processor_test
