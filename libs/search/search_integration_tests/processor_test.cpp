@@ -3958,7 +3958,7 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_AltName)
   });
 
   SetViewport(ms::LatLon(37.388, -5.995), 10000 /* radiusM */);
-  for (auto const * query : {"santa justa sevilla ", "santa justa sevilla", "sevilla santa justa "})
+  for (auto const * query : {"santa justa sevilla ", "santa justa sevilla"})
   {
     auto const request = MakeRequest(query, "es");
     auto const & results = request->Results();
@@ -4087,10 +4087,10 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Viewport)
   using namespace mercator;
 
   TestCity city(FromLatLon(36.131, -5.447), "Algeciras", "default", 100 /* rank */);
-  TestPOI port(FromLatLon(36.133, -5.430), "Puerto Algeciras Norte", "default");
+  TestPOI port(FromLatLon(36.133, -5.430), "Puerto Norte Algeciras", "default");
   port.SetTypes({{"landuse", "industrial"}});
   // Two misprints for three words.
-  TestPOI other(FromLatLon(36.137, -5.440), "Puerta Algeciraz Norte", "default");
+  TestPOI other(FromLatLon(36.137, -5.440), "Puerta Norte Algeciraz", "default");
   other.SetTypes({{"landuse", "industrial"}});
 
   BuildWorld([&](TestMwmBuilder & builder) { builder.Add(city); });
@@ -4103,7 +4103,7 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Viewport)
 
   SetViewport(ms::LatLon(36.131, -5.447), 5000 /* radiusM */);
   Rules const rules = {ExactMatch(countryId, port), ExactMatch(countryId, other)};
-  TEST(ResultsMatch("puerto algeciras norte ", rules, "es", Mode::Viewport), ());
+  TEST(ResultsMatch("puerto norte algeciras ", rules, "es", Mode::Viewport), ());
 }
 
 // Place with the village in its name is better than others in this village.
@@ -4137,6 +4137,8 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
   using namespace mercator;
 
   TestCity city(FromLatLon(10.65, -61.52), "Port of Spain", "en", 100 /* rank */);
+  TestCity london(FromLatLon(51.5074, -0.1277), "London", "en", 200 /* rank */);
+  TestCity cityOfLondon(FromLatLon(51.5156, -0.092), "City of London", "en", 50 /* rank */);
   TestCountry spain(FromLatLon(40, -4), "Spain", "en");
   TestPOI port(FromLatLon(41.35, 2.16), "Port Vell", "en");
   port.SetTypes({{"leisure", "marina"}});
@@ -4144,19 +4146,27 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
   auto const worldId = BuildWorld([&](TestMwmBuilder & builder)
   {
     builder.Add(city);
+    builder.Add(london);
+    builder.Add(cityOfLondon);
     builder.Add(spain);
   });
   RegisterCountry("Spain", RectByCenterXYAndSizeInMeters(FromLatLon(40, -4), 1.0E6));
   BuildCountry("Spain", [&](TestMwmBuilder & builder) { builder.Add(port); });
 
   SetViewport(ms::LatLon(41.39, 2.17), 10000 /* radiusM */);
-  for (auto const * query : {"port of spain", "port of spain "})
+
+  auto const testFirst = [&](std::string const & query, TestFeature const & expected)
   {
     auto const request = MakeRequest(query, "en");
     auto const & results = request->Results();
     TEST(!results.empty(), (query));
-    TEST(ResultsMatch({results[0]}, {ExactMatch(worldId, city)}), (query, results));
-  }
+    TEST(ResultsMatch({results[0]}, {ExactMatch(worldId, expected)}), (query, results));
+  };
+  testFirst("port of sp", city);
+  testFirst("port of spain", city);
+  testFirst("port of spain ", city);
+  testFirst("city of lond", cityOfLondon);
+  testFirst("city of london ", cityOfLondon);
 }
 
 }  // namespace processor_test

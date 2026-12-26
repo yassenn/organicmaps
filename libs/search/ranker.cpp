@@ -483,6 +483,16 @@ public:
     return best;
   }
 
+  // Returns true if the name is equal to the typed query, or starts with it when the last word is not finished.
+  bool IsRequestedName(Tokens const & name) const
+  {
+    auto const & query = m_tokensWithLinkWords;
+    if (m_ranker.m_params.m_query.m_prefix.empty())
+      return name == query;
+    return name.size() >= query.size() && std::equal(query.begin(), query.end() - 1, name.begin()) &&
+           strings::StartsWith(name[query.size() - 1], query.back());
+  }
+
   void SetExactNameFlags(FeatureType & ft, m2::PointD const & center, PreRankingInfo const & preInfo,
                          RankingInfo const & info, RankerResult & res) const
   {
@@ -495,7 +505,7 @@ public:
       {
         ft.ForEachName([&](int8_t lang, std::string_view name)
         {
-          if (!StringUtf8Multilang::IsAltOrOldName(lang) && TokensVector(name).GetTokens() == m_tokensWithLinkWords)
+          if (!StringUtf8Multilang::IsAltOrOldName(lang) && IsRequestedName(TokensVector(name).GetTokens()))
             res.m_isRequestedLocality = true;
         });
       }
