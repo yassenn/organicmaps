@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <future>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -223,6 +224,38 @@ double GetRouteLengthMeters(RoutingManager const & manager)
   for (size_t i = 1; i < points.size(); ++i)
     length += mercator::DistanceOnEarth(points[i - 1].m_position, points[i].m_position);
   return length;
+}
+
+// Builds a ruler route, which needs no maps, through |positions| and returns the result reported to the UI.
+routing::RouterResultCode BuildRouteThrough(std::vector<m2::PointD> const & positions)
+{
+  std::optional<routing::RouterResultCode> result;
+  WithSavedRoute([&](RoutingManager & manager, BookmarkManager &, TestGuiThread & guiThread)
+  {
+    auto const originalRouter = manager.GetLastUsedRouter();
+    SCOPE_GUARD(restoreRouter, [&] { manager.SetLastUsedRouter(originalRouter); });
+    manager.Init(std::make_shared<routing::NumMwmIds>());
+    manager.SetRouter(routing::RouterType::Ruler);
+    manager.SetRouteBuildingListener([&result](routing::RouterResultCode code, storage::CountriesSet const &)
+    { result = code; });
+
+    for (size_t i = 0; i < positions.size(); ++i)
+    {
+      bool const isStart = i == 0;
+      bool const isFinish = i + 1 == positions.size();
+      auto const type = isStart    ? RouteMarkType::Start
+                        : isFinish ? RouteMarkType::Finish
+                                   : RouteMarkType::Intermediate;
+      auto point = MakeRoutePoint(type, isStart || isFinish ? 0 : i - 1, 0.0);
+      point.m_position = positions[i];
+      TEST(manager.AddRoutePoint(std::move(point), false /* optimize */), (i));
+    }
+
+    manager.BuildRoute();
+    while (!result)
+      guiThread.RunNext();
+  });
+  return *result;
 }
 }  // namespace
 
@@ -890,5 +923,31 @@ UNIT_TEST(RoutingManager_OptimizeRoutePointsPreservesPassedStops)
   TEST_EQUAL(passedPoint->GetId(), passedId, ());
   TEST(passedPoint->IsPassed(), ());
   TEST(!passedPoint->IsVisible(), ());
+}
+
+// A round trip, like Random drive, starts and finishes at the same place.
+UNIT_TEST(RoutingManager_BuildsRoundTripWithStops)
+{
+  m2::PointD const home(1.0, 1.0);
+  TEST_EQUAL(BuildRouteThrough({home, {2.0, 1.0}, home}), routing::RouterResultCode::NoError, ());
+  TEST_EQUAL(BuildRouteThrough({home, {2.0, 1.0}, {2.0, 2.0}, home}), routing::RouterResultCode::NoError, ());
+}
+
+UNIT_TEST(RoutingManager_RefusesSameNeighbouringPoints)
+{
+  m2::PointD const a(1.0, 1.0);
+  m2::PointD const b(2.0, 1.0);
+  m2::PointD const c(2.0, 2.0);
+  TEST_EQUAL(BuildRouteThrough({a, a, b}), routing::RouterResultCode::Cancelled, ());
+  TEST_EQUAL(BuildRouteThrough({a, b, b, c}), routing::RouterResultCode::Cancelled, ());
+  TEST_EQUAL(BuildRouteThrough({a, b, b}), routing::RouterResultCode::Cancelled, ());
+  // A round trip whose only stop is the start itself.
+  TEST_EQUAL(BuildRouteThrough({a, a, a}), routing::RouterResultCode::Cancelled, ());
+}
+
+UNIT_TEST(RoutingManager_RefusesSameStartAndFinishWithoutStops)
+{
+  m2::PointD const a(1.0, 1.0);
+  TEST_EQUAL(BuildRouteThrough({a, a}), routing::RouterResultCode::Cancelled, ());
 }
 }  // namespace routing_manager_tests
