@@ -102,6 +102,9 @@ private:
   bool m_obsoletePosition = false;
 
   dp::RenderState m_state;
+  // For the shadow mesh (shadow and outline): never carries the arrow's texture, their programs have no sampler
+  // for it and Vulkan aborts on a texture the program does not know.
+  dp::RenderState m_shadowState;
 
   glsl::vec3 m_meshOffset{0.0f, 0.0f, 0.0f};
   glsl::vec3 m_meshEulerAngles{0.0f, 0.0f, 0.0f};

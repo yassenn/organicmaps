@@ -283,6 +283,7 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
             ? make_unique_dp<dp::MeshObject>(context, dp::MeshObject::DrawPrimitive::Triangles, "Arrow3dShadow")
             : nullptr)
   , m_state(CreateRenderState(gpu::Program::Arrow3d, DepthLayer::OverlayLayer))
+  , m_shadowState(CreateRenderState(gpu::Program::Arrow3d, DepthLayer::OverlayLayer))
   , m_meshOffset(std::move(preloadedData.m_meshOffset))
   , m_meshEulerAngles(std::move(preloadedData.m_meshEulerAngles))
   , m_meshScale(std::move(preloadedData.m_meshScale))
@@ -290,6 +291,7 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
   , m_enableOutline(preloadedData.m_enableOutline)
 {
   m_state.SetDepthTestEnabled(true);
+  m_shadowState.SetDepthTestEnabled(true);
 
   m_isValid = preloadedData.m_meshData.has_value();
 
@@ -444,7 +446,8 @@ void Arrow3d::RenderArrow(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::Pro
   params.m_texCoordFlipping = m_texCoordFlipping;
 
   auto gpuProgram = mng->GetProgram(program);
-  mesh.Render(context, gpuProgram, m_state, mng->GetParamsSetter(), params);
+  auto const & state = (&mesh == m_shadowMesh.get()) ? m_shadowState : m_state;
+  mesh.Render(context, gpuProgram, state, mng->GetParamsSetter(), params);
 }
 
 std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const & screen, float dz, float scaleFactor,
