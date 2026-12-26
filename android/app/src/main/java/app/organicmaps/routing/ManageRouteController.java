@@ -78,6 +78,11 @@ public class ManageRouteController implements ManageRouteAdapter.ManageRouteList
     mManageRouteAdapter.setRoutePoints(Framework.nativeGetRoutePoints());
   }
 
+  boolean hasEmptySlot()
+  {
+    return mManageRouteAdapter.isPartial();
+  }
+
   @Override
   public void startDrag(RecyclerView.ViewHolder viewHolder)
   {

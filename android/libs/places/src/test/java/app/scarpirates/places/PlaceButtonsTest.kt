@@ -18,6 +18,20 @@ class PlaceButtonsTest {
     }
 
     @Test
+    fun `a set place fills the route slot only while the plan waits for one`() {
+        for (kind in PlaceKind.entries) {
+            assertEquals(PlaceButtons.SearchCellAction.FILL_ROUTE_SLOT, PlaceButtons.onSearchCellTap(place(kind), true))
+            assertEquals(PlaceButtons.SearchCellAction.ROUTE, PlaceButtons.onSearchCellTap(place(kind), false))
+        }
+    }
+
+    @Test
+    fun `an unset place opens the set-up from the search screen, planning or not`() {
+        assertEquals(PlaceButtons.SearchCellAction.SET_UP, PlaceButtons.onSearchCellTap(null, true))
+        assertEquals(PlaceButtons.SearchCellAction.SET_UP, PlaceButtons.onSearchCellTap(null, false))
+    }
+
+    @Test
     fun `set-up offers an address search, the current location and a map pick, never remove`() {
         assertEquals(
             listOf(PlaceButtons.Option.SEARCH_ADDRESS, PlaceButtons.Option.CURRENT_LOCATION, PlaceButtons.Option.PICK_ON_MAP),

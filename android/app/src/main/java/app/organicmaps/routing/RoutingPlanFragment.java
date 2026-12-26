@@ -57,6 +57,7 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
   private BottomSheetBehavior<View> mSheetBehavior;
   private int mBottomButtonsMaxHeight;
   private int mPeekHeightMargins;
+  private int mRouteRowHeight;
   private View mButtonsLayout;
   private int mTopInset;
 
@@ -100,6 +101,7 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
     mRoutingTypesContainer = mFrame.findViewById(R.id.routing_types_frame);
     mRouterTypes = mFrame.findViewById(R.id.route_type);
     mPeekHeightMargins = getResources().getDimensionPixelSize(R.dimen.routing_margin_peek_height);
+    mRouteRowHeight = getResources().getDimensionPixelSize(R.dimen.manage_route_row_height);
     mBottomButtonsMaxHeight = getResources().getDimensionPixelSize(R.dimen.routing_bottom_buttons_max_height);
 
     setupRouterButtons();
@@ -287,8 +289,10 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
     // none), while setMaxHeight caps a long list to scroll inside the sheet instead of covering the map.
     final boolean stepsVisible = mTransitStepsView.getVisibility() == View.VISIBLE;
     final int chartHeader = stepsVisible ? mTransitStepsView.getTop() : mChartPanel.getHeight();
-    final int peekHeight =
-        mRoutingTypesContainer.getHeight() + chartHeader + mBottomButtonsMaxHeight + mPeekHeightMargins;
+    // An unfinished plan is waiting for its start and destination: keep both rows in sight of the collapsed sheet.
+    final int emptySlotRows = mRoutingBottomMenuController.hasEmptyRouteSlot() ? 2 * mRouteRowHeight : 0;
+    final int peekHeight = mRoutingTypesContainer.getHeight() + chartHeader + emptySlotRows + mBottomButtonsMaxHeight
+                         + mPeekHeightMargins;
     mSheetBehavior.setPeekHeight(peekHeight);
   }
 

@@ -52,7 +52,6 @@ import app.organicmaps.util.UiUtils;
 import app.organicmaps.widget.PlaceholderView;
 import app.organicmaps.widget.SearchShimmerView;
 import app.organicmaps.widget.SearchToolbarController;
-import app.scarpirates.places.PlaceKind;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.tabs.TabLayout;
 import java.util.ArrayList;
@@ -259,7 +258,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
     home.setOnClickListener(v -> mwmActivity.onSearchQuickCellHome());
     root.findViewById(R.id.quick_cell_work).setOnClickListener(v -> mwmActivity.onSearchQuickCellWork());
     root.findViewById(R.id.quick_cell_favourite)
-        .setOnClickListener(v -> mwmActivity.onPlaceButtonTap(PlaceKind.FAVOURITE));
+        .setOnClickListener(v -> mwmActivity.onSearchQuickCellFavourite());
     root.findViewById(R.id.quick_cell_add_stop).setOnClickListener(v -> mwmActivity.onSearchQuickCellAddStop());
   }
 
