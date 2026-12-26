@@ -86,12 +86,12 @@ class TripPackTest {
     // One device, one row: no Lufop point within 60 m of another camera in the pack.
     val cams = rows().filter { it.type == HazardType.FIXED_CAMERA && it.line == null && !it.id.startsWith("lufop-") }
     for (l in lufop) assertTrue(l.id, cams.none { metres(it.lat, it.lon, l.lat, l.lon) < 60.0 })
-    // The decree's 16 motorway stretches, and the 2 of its stretches on numbered roads that are not held back.
+    // The decree's 16 motorway stretches, and the 5 stretches on numbered roads that could be placed.
     val decree = ma.filter { it.id.startsWith("ma-bo7052-") }
-    assertEquals(18, decree.size)
+    assertEquals(21, decree.size)
     assertTrue(decree.all { it.line != null && it.road != null })
     assertEquals(16, decree.count { it.type == HazardType.DANGER_ZONE })
-    assertEquals(2, decree.count { it.type == HazardType.POSSIBLE_RADAR && it.id.startsWith("ma-bo7052-row-") })
+    assertEquals(5, decree.count { it.type == HazardType.POSSIBLE_RADAR && it.id.startsWith("ma-bo7052-row-") })
   }
 
   @Test
@@ -139,11 +139,10 @@ class TripPackTest {
   }
 
   @Test
-  fun theShippedPackHoldsTheTwoZonesThatPassTheStrictMeasurement() {
+  fun theShippedPackHoldsTheZones() {
     val zones = rows().filter { it.type == HazardType.POSSIBLE_RADAR }
-    // Rows 282, 297 and 404 are held back (hazard-service research/ma-bo7052/held-back-2026-12-26.json).
-    assertEquals(listOf("ma-bo7052-row-243", "ma-bo7052-row-319"), zones.map { it.id }.sorted())
-    assertEquals(zoneData().filter { z -> zones.any { it.id == z.id } }.sortedBy { it.id }, zones.sortedBy { it.id })
+    assertEquals(5, zones.size)
+    assertEquals(zoneData().filter { it.type == HazardType.POSSIBLE_RADAR }.sortedBy { it.id }, zones.sortedBy { it.id })
   }
 
   @Test
