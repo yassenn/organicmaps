@@ -18,7 +18,7 @@ own strings (English, Spanish) and settings screen. Nothing is sent to a server 
 - `MapButtonsController.setupNearbyFab`: the chooser opens `FuelActivity` pages.
 - `app/src/main/AndroidManifest.xml`: the two old nearby activities removed.
 - `HazardAlertService.kt`: `lastSpeechElapsedMs`, set when a hazard is spoken.
-- `CarAppSessionBase.java`: one lifecycle observer. `MapScreen.java`: one grid item.
+- `CarAppSessionBase.java`: one lifecycle observer. `MenuScreen.java`: one grid item.
 - `sdk/src/main/cpp/CMakeLists.txt`: one source file.
 - `libs/nearby`: store version 2 deletes the sample rows (`NearbyDemoRows`); bootstrap, loader, sample file removed.
 
