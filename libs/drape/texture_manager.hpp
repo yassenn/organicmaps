@@ -160,7 +160,10 @@ public:
 
   ref_ptr<Texture> GetSymbolsTexture() const;
   ref_ptr<Texture> GetTrafficArrowTexture() const;
+  /// The newest arrow texture, for the thread that loads it (it goes with the mesh that is being loaded).
   ref_ptr<Texture> GetArrowTexture() const;
+  /// The arrow texture in use, for the render thread: it lives until the next ApplyInvalidatedStaticTextures there.
+  ref_ptr<Texture> GetAppliedArrowTexture() const;
   ref_ptr<Texture> GetSMAAAreaTexture() const;
   ref_ptr<Texture> GetSMAASearchTexture() const;
 
@@ -211,6 +214,8 @@ private:
   drape_ptr<Texture> m_smaaSearchTexture;
 
   drape_ptr<Texture> m_newArrowTexture;
+  // The new texture is made on the backend thread and taken over on the render thread.
+  mutable std::mutex m_arrowTextureMutex;
 
   drape_ptr<GlyphManager> m_glyphManager;
   drape_ptr<HWTextureAllocator> m_textureAllocator;

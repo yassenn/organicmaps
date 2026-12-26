@@ -9,6 +9,8 @@
 
 #include "geometry/rect2d.hpp"
 
+#include "base/buffer_vector.hpp"
+
 #include <optional>
 #include <string>
 #include <vector>
@@ -53,7 +55,20 @@ public:
 
     bool m_enableShadow = true;
     bool m_enableOutline = true;
+    std::optional<dp::Color> m_outlineColor;
   };
+
+  /// One draw call of the marker.
+  struct Pass
+  {
+    gpu::Program m_program;
+    /// Draws the shadow mesh, else the marker's own one.
+    bool m_isShadowMesh;
+    dp::Color m_color;
+    float m_dz;
+    float m_scaleFactor;
+  };
+  using Passes = buffer_vector<Pass, 3>;
 
   static PreloadedData PreloadMesh(std::optional<Arrow3dCustomDecl> const & customDecl,
                                    ref_ptr<dp::TextureManager> texMng);
@@ -83,13 +98,17 @@ public:
 
   bool IsFlat() const { return m_isFlat; }
 
+  /// What Render() draws, in this order, and the state each of them is drawn with. Vulkan aborts if a state has
+  /// a texture its program does not know, so the two must always fit.
+  Passes GetPasses(bool isPerspective, bool routingMode) const;
+  dp::RenderState const & GetState(Pass const & pass) const { return pass.m_isShadowMesh ? m_shadowState : m_state; }
+
 private:
   // Returns transform matrix and normal transform matrix.
   std::pair<glsl::mat4, glsl::mat4> CalculateTransform(ScreenBase const & screen, float dz, float scaleFactor,
                                                        dp::ApiVersion apiVersion) const;
-  void RenderArrow(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, dp::MeshObject & mesh,
-                   ScreenBase const & screen, gpu::Program program, dp::Color const & color, float dz,
-                   float scaleFactor);
+  void RenderPass(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
+                  Pass const & pass);
 
   dp::MeshObject m_arrowMesh;
   bool const m_arrowMeshTexturingEnabled;
@@ -116,5 +135,6 @@ private:
 
   bool m_enableShadow = true;
   bool m_enableOutline = true;
+  std::optional<dp::Color> const m_outlineColor;
 };
 }  // namespace df

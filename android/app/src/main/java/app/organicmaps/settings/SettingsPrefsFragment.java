@@ -19,6 +19,7 @@ import app.organicmaps.editor.ProfileActivity;
 import app.organicmaps.help.HelpActivity;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.Night3dLook;
+import app.organicmaps.sdk.PositionMarker;
 import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.editor.OsmOAuth;
 import app.organicmaps.sdk.editor.data.Language;
@@ -63,6 +64,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     initTransliterationPrefsCallbacks();
     init3dModePrefsCallbacks();
     initNight3dLookPrefsCallbacks();
+    initPositionMarkerPrefsCallbacks();
     initPerspectivePrefsCallbacks();
     initAutoZoomPrefsCallbacks();
     initLoggingEnabledPrefsCallbacks();
@@ -126,6 +128,8 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     super.onResume();
 
     updateProfileSettingsPrefsSummary();
+    // A car may have been connected in the meantime.
+    updatePositionMarkerPrefs();
     updateVoiceInstructionsPrefsSummary();
     updateRoutingSettingsPrefsSummary();
     updateMapLanguageCodeSummary();
@@ -368,6 +372,48 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
       Night3dLook.setEnabled((Boolean) newValue);
       return true;
     });
+  }
+
+  private void initPositionMarkerPrefsCallbacks()
+  {
+    final ListPreference marker = getPreference(getString(R.string.pref_position_marker));
+    marker.setOnPreferenceChangeListener((preference, newValue) -> {
+      PositionMarker.setCar(getResources().getStringArray(R.array.position_marker_values)[1].equals(newValue));
+      updatePositionMarkerPrefs();
+      return true;
+    });
+
+    final ListPreference car = getPreference(getString(R.string.pref_marker_car));
+    car.setOnPreferenceChangeListener((preference, newValue) -> {
+      PositionMarker.pickCar((String) newValue);
+      updatePositionMarkerPrefs();
+      return true;
+    });
+
+    final TwoStatePreference auto = getPreference(getString(R.string.pref_marker_car_auto));
+    auto.setOnPreferenceChangeListener((preference, newValue) -> {
+      // Turned off, the car that is shown now stays as the user's own pick.
+      PositionMarker.pickCar((Boolean) newValue ? "" : PositionMarker.getCarId());
+      updatePositionMarkerPrefs();
+      return true;
+    });
+
+    updatePositionMarkerPrefs();
+  }
+
+  private void updatePositionMarkerPrefs()
+  {
+    final boolean isCar = PositionMarker.isCar();
+    final ListPreference marker = getPreference(getString(R.string.pref_position_marker));
+    marker.setValueIndex(isCar ? 1 : 0);
+
+    final ListPreference car = getPreference(getString(R.string.pref_marker_car));
+    car.setVisible(isCar);
+    car.setValue(PositionMarker.getCarId());
+
+    final TwoStatePreference auto = getPreference(getString(R.string.pref_marker_car_auto));
+    auto.setVisible(isCar);
+    auto.setChecked(!PositionMarker.isCarPicked());
   }
 
   // Argument `powerManagementValue` could be null on the first app run.

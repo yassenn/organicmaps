@@ -57,7 +57,10 @@ VariantsT FamilyVariants(MapStyle style)
   // Loaded only when the look is on, each from its own single-variant file.
   case MapStyleDefaultNight3d:
   case MapStyleVehicleNight3d:
-  case MapStyleOutdoorsNight3d: return {style};
+  case MapStyleOutdoorsNight3d:
+  case MapStyleDefaultDay3d:
+  case MapStyleVehicleDay3d:
+  case MapStyleOutdoorsDay3d: return {style};
   case MapStyleCount: break;
   }
   return {MapStyleDefaultLight, MapStyleDefaultDark};

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contrast check for the "3D night driving look".
+"""Contrast check for the "3D driving look".
 
 Reads the shared palette and the packed vehicle/default styles and prints the WCAG contrast
 ratio (1..21) and, for colours that must not be mixed up, the CIE76 colour difference (dE).
@@ -74,6 +74,15 @@ def main():
     for name, color in hazards.items():
         checks.append(("contrast", f"{name} / ground", color, ground, 3.0))
         checks.append(("contrast", f"{name} / building", color, building, 2.0))
+
+    # Day: 3D buildings are put on the light ground at 70%, see FrontendRenderer::Render3dLayer.
+    d = dict(VAR.findall(read("data/styles/vehicle/light/colors.mapcss")))
+    d.update(VAR.findall(read("data/styles/day3d/buildings.mapcss")))
+    seen = "#" + "".join(f"{round((0.7 * b + 0.3 * g) * 255):02X}"
+                         for b, g in zip(rgb(d["day_building"]), rgb(d["background"])))
+    checks.append(("contrast", "day: building / ground", seen, d["background"], 1.8))
+    checks.append(("contrast", "day: building edge / building", d["day_building_border"], d["day_building"], 1.8))
+    checks.append(("contrast", "day: building label / building", d["building_label"], seen, 3.0))
 
     lines = {"route": route, "red band": red, "orange roadworks": orange, "yellow jam": yellow,
              "purple possible radar": purple}

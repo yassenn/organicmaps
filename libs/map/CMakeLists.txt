@@ -39,6 +39,8 @@ set(SRC
   night3d_look.hpp
   place_page_info.cpp
   place_page_info.hpp
+  position_marker.cpp
+  position_marker.hpp
   share.cpp
   share.hpp
   selection_processor.cpp

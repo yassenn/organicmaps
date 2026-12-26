@@ -615,11 +615,15 @@ void TextureManager::InvalidateArrowTexture(ref_ptr<dp::GraphicsContext> context
                                             bool useDefaultResourceFolder /* = false */)
 {
   CHECK(m_isInitialized, ());
-  m_newArrowTexture = CreateArrowTexture(context, make_ref(m_textureAllocator), texturePath, useDefaultResourceFolder);
+  auto texture = CreateArrowTexture(context, make_ref(m_textureAllocator), texturePath, useDefaultResourceFolder);
+  std::lock_guard<std::mutex> const lock(m_arrowTextureMutex);
+  // One that was not applied yet is dropped here: only GetArrowTexture() gave it out, to this same thread.
+  m_newArrowTexture = std::move(texture);
 }
 
 void TextureManager::ApplyInvalidatedStaticTextures()
 {
+  std::lock_guard<std::mutex> const lock(m_arrowTextureMutex);
   if (m_newArrowTexture)
   {
     std::swap(m_arrowTexture, m_newArrowTexture);
@@ -781,9 +785,17 @@ ref_ptr<Texture> TextureManager::GetTrafficArrowTexture() const
 ref_ptr<Texture> TextureManager::GetArrowTexture() const
 {
   CHECK(m_isInitialized, ());
+  std::lock_guard<std::mutex> const lock(m_arrowTextureMutex);
   if (m_newArrowTexture)
     return make_ref(m_newArrowTexture);
 
+  return make_ref(m_arrowTexture);
+}
+
+ref_ptr<Texture> TextureManager::GetAppliedArrowTexture() const
+{
+  CHECK(m_isInitialized, ());
+  std::lock_guard<std::mutex> const lock(m_arrowTextureMutex);
   return make_ref(m_arrowTexture);
 }
 

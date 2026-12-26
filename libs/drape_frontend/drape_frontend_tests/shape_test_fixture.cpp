@@ -148,7 +148,7 @@ void ShapeTestFixture::Render()
   auto const contextRef = make_ref(m_context);
 
   m_framebuffer->Bind();
-  m_context->SetClearColor(dp::Color::White());
+  m_context->SetClearColor(m_background);
   m_context->Clear(dp::ClearBits::ColorBit | dp::ClearBits::DepthBit, 0);
 
   // Coordinate pipeline:

@@ -185,6 +185,15 @@ bool LoadMesh(std::string const & pathToMesh, bool isDefaultResource, TLoadingCo
 
   return true;
 }
+
+// The mesh and the texture come from the backend thread one after the other. When the marker is switched twice in
+// a row the texture here may already be that of the next marker, or none at all if that one is not textured. Then
+// this one is drawn in the plain arrow colour until the next one arrives, a frame or two later.
+bool HasArrowTexture(ref_ptr<dp::TextureManager> texMng)
+{
+  ref_ptr<dp::StaticTexture> const texture = texMng->GetAppliedArrowTexture();
+  return texture != nullptr && texture->IsLoadingCorrect();
+}
 }  // namespace
 
 // static
@@ -271,6 +280,7 @@ Arrow3d::PreloadedData Arrow3d::PreloadMesh(std::optional<Arrow3dCustomDecl> con
     data.m_meshScale = glsl::vec3{customDecl->m_scale.x, customDecl->m_scale.y, customDecl->m_scale.z};
     data.m_enableShadow = customDecl->m_enableShadow;
     data.m_enableOutline = customDecl->m_enableOutline;
+    data.m_outlineColor = customDecl->m_outlineColor;
   }
 
   return data;
@@ -279,7 +289,7 @@ Arrow3d::PreloadedData Arrow3d::PreloadMesh(std::optional<Arrow3dCustomDecl> con
 Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManager> texMng,
                  PreloadedData && preloadedData)
   : m_arrowMesh(context, dp::MeshObject::DrawPrimitive::Triangles, "Arrow3d")
-  , m_arrowMeshTexturingEnabled(preloadedData.m_arrowMeshTexturingEnabled)
+  , m_arrowMeshTexturingEnabled(preloadedData.m_arrowMeshTexturingEnabled && HasArrowTexture(texMng))
   , m_texCoordFlipping(std::move(preloadedData.m_texCoordFlipping))
   , m_shadowMesh(
         preloadedData.m_shadowMeshData.has_value()
@@ -292,6 +302,7 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
   , m_meshScale(std::move(preloadedData.m_meshScale))
   , m_enableShadow(preloadedData.m_enableShadow)
   , m_enableOutline(preloadedData.m_enableOutline)
+  , m_outlineColor(preloadedData.m_outlineColor)
 {
   m_state.SetDepthTestEnabled(true);
   m_shadowState.SetDepthTestEnabled(true);
@@ -331,7 +342,7 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
     if (m_arrowMeshTexturingEnabled)
     {
       CHECK(!preloadedData.m_meshData->m_texCoords.empty(), ());
-      m_state.SetColorTexture(texMng->GetArrowTexture());
+      m_state.SetColorTexture(texMng->GetAppliedArrowTexture());
 
       m_arrowMesh.SetBuffer(kTexCoordBufferInd, std::move(preloadedData.m_meshData->m_texCoords),
                             sizeof(float) * kComponentsInTexCoord);
@@ -411,61 +422,69 @@ void Arrow3d::SetOutlineEnabled(bool enabled)
   m_enableOutline = enabled;
 }
 
-void Arrow3d::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
-                     bool routingMode)
+Arrow3d::Passes Arrow3d::GetPasses(bool isPerspective, bool routingMode) const
 {
-  // Render shadow.
-  if (m_shadowMesh && m_enableShadow && screen.isPerspective())
+  Passes passes;
+
+  // Shadow.
+  if (m_shadowMesh && m_enableShadow && isPerspective)
   {
-    RenderArrow(context, mng, *m_shadowMesh, screen, gpu::Program::Arrow3dShadow,
-                df::GetColorConstant(df::kArrow3DShadowColor), 0.05f /* dz */,
-                routingMode ? kOutlineScale : 1.0f /* scaleFactor */);
+    passes.push_back({gpu::Program::Arrow3dShadow, true /* m_isShadowMesh */,
+                      df::GetColorConstant(df::kArrow3DShadowColor), 0.05f /* m_dz */,
+                      routingMode ? kOutlineScale : 1.0f /* m_scaleFactor */});
   }
 
-  // Render outline. A flat marker has no shading that sets it apart from the map, so it always has its outline.
-  if (m_shadowMesh && m_enableOutline && (routingMode || m_isFlat))
+  // Outline. A flat marker has no shading that sets it apart from the map, so it always has its outline. So does
+  // a marker with an outline colour of its own.
+  if (m_shadowMesh && m_enableOutline && (routingMode || m_isFlat || m_outlineColor))
   {
-    dp::Color const outlineColor = df::GetColorConstant(df::kArrow3DOutlineColor);
-    RenderArrow(context, mng, *m_shadowMesh, screen, gpu::Program::Arrow3dOutline, outlineColor, 0.0f /* dz */,
-                kOutlineScale /* scaleFactor */);
+    passes.push_back({gpu::Program::Arrow3dOutline, true /* m_isShadowMesh */,
+                      m_outlineColor ? *m_outlineColor : df::GetColorConstant(df::kArrow3DOutlineColor),
+                      0.0f /* m_dz */, kOutlineScale /* m_scaleFactor */});
   }
 
-  // Render arrow.
+  // The marker.
   if (m_arrowMeshTexturingEnabled)
   {
     // Use only alpha channel from arrow color for textured meshes, but grey them out when the position is obsolete.
     auto const color = m_obsoletePosition
                          ? df::GetColorConstant(df::kArrow3DObsoleteColor)
                          : dp::Color(255, 255, 255, df::GetColorConstant(df::kArrow3DColor).GetAlpha());
-
-    RenderArrow(context, mng, m_arrowMesh, screen, gpu::Program::Arrow3dTextured, color, 0.0f /* dz */,
-                1.0f /* scaleFactor */);
+    passes.push_back({gpu::Program::Arrow3dTextured, false /* m_isShadowMesh */, color, 0.0f, 1.0f});
   }
   else
   {
     dp::Color const color = df::GetColorConstant(m_obsoletePosition ? df::kArrow3DObsoleteColor : df::kArrow3DColor);
     // The shadow mesh is the same outline with a soft rim, so a flat marker gets smooth edges and its plain colour.
     if (m_isFlat && m_shadowMesh)
-      RenderArrow(context, mng, *m_shadowMesh, screen, gpu::Program::Arrow3dOutline, color, 0.0f, 1.0f);
+      passes.push_back({gpu::Program::Arrow3dOutline, true /* m_isShadowMesh */, color, 0.0f, 1.0f});
     else
-      RenderArrow(context, mng, m_arrowMesh, screen, gpu::Program::Arrow3d, color, 0.0f /* dz */, 1.0f /* scale */);
+      passes.push_back({gpu::Program::Arrow3d, false /* m_isShadowMesh */, color, 0.0f, 1.0f});
   }
+  return passes;
 }
 
-void Arrow3d::RenderArrow(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, dp::MeshObject & mesh,
-                          ScreenBase const & screen, gpu::Program program, dp::Color const & color, float dz,
-                          float scaleFactor)
+void Arrow3d::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
+                     bool routingMode)
+{
+  for (auto const & pass : GetPasses(screen.isPerspective(), routingMode))
+    RenderPass(context, mng, screen, pass);
+}
+
+void Arrow3d::RenderPass(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
+                         ScreenBase const & screen, Pass const & pass)
 {
   gpu::Arrow3dProgramParams params;
-  auto [transform, normalTransform] = CalculateTransform(screen, dz, scaleFactor, context->GetApiVersion());
+  auto [transform, normalTransform] =
+      CalculateTransform(screen, pass.m_dz, pass.m_scaleFactor, context->GetApiVersion());
   params.m_transform = std::move(transform);
   params.m_normalTransform = std::move(normalTransform);
-  params.m_color = glsl::ToVec4(color);
+  params.m_color = glsl::ToVec4(pass.m_color);
   params.m_texCoordFlipping = m_texCoordFlipping;
 
-  auto gpuProgram = mng->GetProgram(program);
-  auto const & state = (&mesh == m_shadowMesh.get()) ? m_shadowState : m_state;
-  mesh.Render(context, gpuProgram, state, mng->GetParamsSetter(), params);
+  auto gpuProgram = mng->GetProgram(pass.m_program);
+  dp::MeshObject & mesh = pass.m_isShadowMesh ? *m_shadowMesh : m_arrowMesh;
+  mesh.Render(context, gpuProgram, GetState(pass), mng->GetParamsSetter(), params);
 }
 
 std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const & screen, float dz, float scaleFactor,

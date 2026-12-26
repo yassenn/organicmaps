@@ -5,6 +5,7 @@
 #include "map/hazard_mark.hpp"
 #include "map/night3d_look.hpp"
 #include "map/place_page_info.hpp"
+#include "map/position_marker.hpp"
 #include "map/raster_tile_provider.hpp"
 #include "map/relation_track.hpp"
 #include "map/track_mark.hpp"
@@ -1859,7 +1860,7 @@ void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFac
       std::move(myPositionModeChangedFn), allow3dBuildings, trafficEnabled, isolinesEnabled,
       params.m_isChoosePositionMode, params.m_isChoosePositionMode, GetSelectedFeatureTriangles(),
       m_routingManager.IsRoutingActive() && m_routingManager.IsRoutingFollowing(), isAutozoomEnabled,
-      simplifiedTrafficColors, tileBackgroundMode, satelliteAreaOpacity, night3d_look::GetArrow3dDecl(),
+      simplifiedTrafficColors, tileBackgroundMode, satelliteAreaOpacity, position_marker::GetDecl(),
       std::move(overlaysShowStatsFn), std::move(onGraphicsContextInitialized),
       std::move(params.m_renderInjectionHandler));
 
@@ -2096,20 +2097,11 @@ void Framework::MarkMapStyle(MapStyle mapStyle)
   }
   settings::Set(kMapStyleKey, mapStyleStr);
 
-  bool const wasNight3d = night3d_look::IsShowing();
   mapStyle = night3d_look::ResolveStyle(mapStyle);
   // Make sure the new style's family is resident before switching (a no-op once it is loaded, so
   // light<->dark stays zero-IO); drape worker threads observe the switch only via UpdateMapStyle.
   classificator::EnsureStyleLoaded(mapStyle);
   GetStyleReader().SetCurrentStyle(mapStyle);
-
-  if (m_drapeEngine != nullptr && wasNight3d != night3d_look::IsShowing())
-  {
-    bool allow3d, allow3dBuildings;
-    Load3dMode(allow3d, allow3dBuildings);
-    Allow3dMode(allow3d, allow3dBuildings);
-    m_drapeEngine->SetCustomArrow3d(night3d_look::GetArrow3dDecl());
-  }
 }
 
 void Framework::SetMapStyle(MapStyle mapStyle)
@@ -2129,9 +2121,20 @@ MapStyle Framework::GetMapStyle() const
 
 void Framework::SetNight3dLook(bool enabled)
 {
+  if (night3d_look::IsEnabled() == enabled)
+    return;
   night3d_look::SetEnabled(enabled);
-  if (night3d_look::ResolveStyle(GetMapStyle()) != GetStyleReader().GetCurrentStyle())
-    SetMapStyle(GetMapStyle());
+  SetMapStyle(GetMapStyle());
+
+  bool allow3d, allow3dBuildings;
+  Load3dMode(allow3d, allow3dBuildings);
+  Allow3dMode(allow3d, allow3dBuildings);
+}
+
+void Framework::UpdatePositionMarker()
+{
+  if (m_drapeEngine != nullptr)
+    m_drapeEngine->SetCustomArrow3d(position_marker::GetDecl());
 }
 
 void Framework::SetupMeasurementSystem()

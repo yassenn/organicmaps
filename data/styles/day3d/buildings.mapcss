@@ -1,0 +1,17 @@
+/*
+ * "3D driving look" in day mode: put after the light default, vehicle and outdoors styles by
+ * tools/unix/generate_night3d.sh, which makes data/drules_*_day3d.* of them.
+ * The light styles draw them in a pale grey, and the 3D layer is put on the map at 70% on top of that, so extruded
+ * walls nearly vanish on the light ground. Contrast is checked by tools/python/night3d/check_colors.py.
+ */
+
+@day_building: #A09B87;
+@day_building_border: #6B6757;
+
+area|z15-[building],
+area|z16-[building:part],
+{fill-color: @day_building; fill-opacity: 0.95; casing-width: 1; casing-color: @day_building_border;}
+
+/* Building under construction stays as in the light styles, only solid. */
+area|z15-[building=construction],
+{fill-color: @industrial; fill-opacity: 1; casing-width: 0;}

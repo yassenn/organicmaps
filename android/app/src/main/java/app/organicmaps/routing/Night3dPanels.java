@@ -54,7 +54,7 @@ final class Night3dPanels
   /** Cheap when nothing changed, so it can be called on every navigation update. */
   void update()
   {
-    final boolean navy = mIsDarkTheme && Night3dLook.isShowing();
+    final boolean navy = mIsDarkTheme && Night3dLook.isNightShowing();
     if (navy == mIsNavy)
       return;
     mIsNavy = navy;
