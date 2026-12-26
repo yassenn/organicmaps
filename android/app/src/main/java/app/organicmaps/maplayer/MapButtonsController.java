@@ -458,7 +458,7 @@ public class MapButtonsController extends Fragment
     mAlerterHandler.removeCallbacksAndMessages(null);
   }
 
-  /** The "Radar here" button never covers a warning card: it moves above the one on screen. */
+  /** The "Radar here" button never covers a warning card: the one on screen stands above it. */
   private void keepRadarHereClear()
   {
     if (mRadarHere == null)

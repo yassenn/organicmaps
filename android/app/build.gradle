@@ -198,6 +198,10 @@ android {
     noCompress = ['png', 'mwm', 'ttf', 'packed_polygons.bin']
   }
 
+  testOptions {
+    unitTests.includeAndroidResources = true // RadarHereButtonTest draws the real layouts
+  }
+
   compileOptions {
     coreLibraryDesugaringEnabled = true
   }
@@ -274,6 +278,7 @@ dependencies {
 
   // Test Dependencies
   testImplementation libs.androidx.junit
+  testImplementation libs.robolectric // RadarHereButtonTest lays out and draws the real screens
   testImplementation libs.mockito.core
   testImplementation libs.mockito.inline
 }
