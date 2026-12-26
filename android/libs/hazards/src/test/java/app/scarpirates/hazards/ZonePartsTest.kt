@@ -187,8 +187,9 @@ class ZonePartsTest {
 
   @Test
   fun anotherMotorwaysNumberIsNoGapInAMoroccanSection() {
-    val row = packRows.first { it.id == "ma-bo7052-skhirat-rabat-0" }
-    val (a, b) = WatchedZone.ends(row)!!
+    val traced = packRows.first { it.id == "ma-bo7052-skhirat-rabat-0" }
+    val (a, b) = WatchedZone.ends(traced)!!
+    val row = traced.copy(line = listOf(a, b)) // known by its two ends only
     val route = route(a, b)
     val km = cumulative(route).last()
     for (off in listOf(0.3, 5.0)) {
@@ -198,6 +199,12 @@ class ZonePartsTest {
     val other = roads(route, 99.0 to "A5")
     assertEquals(true, shown(route, other, row))
     assertEquals(emptyList<Any>(), painted(route, other, row))
+    // With the line of its own road no number is needed, and another motorway's is no gap either.
+    val along = route(*traced.line!!.toTypedArray())
+    val alongKm = cumulative(along).last()
+    for (r in listOf(roads(along, 5.0 to "A1", 10.0 to "A5", 99.0 to "A1"), roads(along, 99.0 to "A5"))) {
+      assertParts("along its line", listOf(0.0 to alongKm), painted(along, r, traced))
+    }
   }
 
   // ---- e: a zone with its road's own line ----
