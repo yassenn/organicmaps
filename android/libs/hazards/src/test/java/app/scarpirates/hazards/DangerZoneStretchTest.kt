@@ -3,6 +3,9 @@ package app.scarpirates.hazards
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.File
 
 /**
@@ -12,6 +15,8 @@ import java.io.File
  * The routes here are straight lines between the rows' own two ends (the motorway itself is not in
  * the test data), and a line 3 km beside them for the parallel road.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE, sdk = [34])
 class DangerZoneStretchTest {
   private val rows: List<Hazard> by lazy {
     val asset = File("../../app/src/main/assets/hazards/trip-es-ma.hazards")
