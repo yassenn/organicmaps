@@ -101,7 +101,7 @@ public class Factory
         RoutingController.get().prepare(
             resolveStartPoint(target, from),
             MapObject.createMapObject(MapObject.API_POINT, to.mName, "", to.mLat, to.mLon));
-        RoutingController.get().notifyIfSameStartAndEnd();
+        RoutingController.get().notifyIfSamePlaceTwiceInARow();
         return true;
       case RequestType.SEARCH:
       {
