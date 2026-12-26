@@ -33,4 +33,8 @@
   <dimen name="scar_marker_outline">1.5dp</dimen>
   <dimen name="scar_marker_ring_radius">17.5dp</dimen>
   <dimen name="scar_marker_tap_target">48dp</dimen>
+
+  <!-- Keeps the build version above the scale ruler and the copyright, which the engine draws up to about
+       40dp above the bottom buttons (see Map.updateRulerOffset). -->
+  <dimen name="scar_build_version_bottom">44dp</dimen>
 </resources>
