@@ -32,7 +32,12 @@ data class Hazard(
   @SerializedName("line") val line: List<List<Double>>? = null,
   /** Traffic-jam severity: "heavy" (stopped/queuing) or "moderate"; null otherwise. */
   @SerializedName("severity") val severity: String? = null,
+  /** Set on a zone whose place is an estimate: how far off it may be, metres. Null: the place is confirmed. */
+  @SerializedName("approx_m") val approxM: Int? = null,
 ) {
+  /** A zone the driver is told is approximate. */
+  val isApproximate: Boolean get() = approxM != null
+
   /** True when this row can expire (user report whose `expires_at` has passed at [nowUtc]). */
   fun isExpired(nowUtc: String): Boolean =
     expiresAt != null && HazardTimes.isExpired(expiresAt, nowUtc)

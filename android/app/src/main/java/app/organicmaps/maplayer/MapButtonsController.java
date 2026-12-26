@@ -646,6 +646,7 @@ public class MapButtonsController extends Fragment
   {
     final Integer zoneKm = alert.getZoneKm();
     return shortLabel(WatchedZone.shownType(alert.getHazard())) + " · "
+           + (alert.getHazard().isApproximate() ? getString(R.string.hazard_zone_approximate) + " · " : "")
            + (zoneKm != null ? getString(R.string.hazard_zone_next_km, zoneKm) : distanceText(alert.getDistanceM()));
   }
 
