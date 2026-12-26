@@ -1198,8 +1198,8 @@ m2::PointD Framework::GetViewportCenter() const
 
 m2::AnyRectD Framework::GetVisibleGlobalRect() const
 {
-  return m_currentModelView.GetTouchRect(m_visibleViewport.Center(), m_visibleViewport.SizeX() / 2,
-                                         m_visibleViewport.SizeY() / 2);
+  return m_currentModelView.GetTouchRect(m_currentModelView.P3dtoP(m_visibleViewport.Center()),
+                                         m_visibleViewport.SizeX() / 2, m_visibleViewport.SizeY() / 2);
 }
 
 void Framework::SetViewportCenter(m2::PointD const & pt, int zoomLevel /* = -1 */, bool isAnim /* = true */,
