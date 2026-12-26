@@ -166,7 +166,11 @@ internal class RoutePath(private val route: DoubleArray) {
       start = -1.0
     }
     var previous = -2
-    for (i in index.segmentsNear(box[0], box[2], box[1], box[3], CHORD_CORRIDOR_M)) {
+    // A zone known by its two ends only may bend as far from the straight line as its ellipse is
+    // wide (half the length times sqrt(slack² - 1)): look that far around its box, or a road that
+    // bends is cut in pieces where it leaves a narrow box.
+    val around = if (line.size == 2) maxOf(CHORD_CORRIDOR_M, 0.29 * WatchedZone.lengthM(zone)) else CHORD_CORRIDOR_M
+    for (i in index.segmentsNear(box[0], box[2], box[1], box[3], around)) {
       if (i != previous + 2) close()
       previous = i
       val from = cumulative[i / 2]
