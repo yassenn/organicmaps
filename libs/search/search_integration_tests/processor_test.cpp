@@ -4023,35 +4023,48 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_NearIsBetter)
   auto const farVillage = makePizzeria(40.95, 14.4, "Pizzeria Fontanelle");
   auto const nearCity = makePizzeria(41.45, 2.2, "Pizzeria Napoli");
   auto const nearVillage = makePizzeria(41.45, 2.21, "Pizzeria Fontanelle");
+  auto const farTrattoria = makePizzeria(40.854, 14.27, "Trattoria Napoli");
+  auto const nearMisprint = makePizzeria(41.45, 2.22, "Trattorio Napoli");
 
   BuildWorld([&](TestMwmBuilder & builder) { builder.Add(napoli); });
-  BuildCountry("Italy", [&](TestMwmBuilder & builder)
+  auto const italyId = BuildCountry("Italy", [&](TestMwmBuilder & builder)
   {
     builder.Add(napoli);
     builder.Add(village);
     builder.Add(farCity1);
     builder.Add(farCity2);
     builder.Add(farVillage);
+    builder.Add(farTrattoria);
   });
   auto const spainId = BuildCountry("Spain", [&](TestMwmBuilder & builder)
   {
     builder.Add(nearCity);
     builder.Add(nearVillage);
+    builder.Add(nearMisprint);
   });
 
   SetViewport(ms::LatLon(41.39, 2.17), 10000 /* radiusM */);
 
-  auto const testFirst = [&](std::string const & query, TestFeature const & expected)
+  auto const testFirst = [&](std::string const & query, TestFeature const & expected, bool isNear = true)
   {
     auto const request = MakeRequest(query, "es");
     auto const & results = request->Results();
     TEST_GREATER(results.size(), 1, (query));
-    TEST(ResultsMatch({results[0]}, {ExactMatch(spainId, expected)}), (query, results));
+    TEST(ResultsMatch({results[0]}, {ExactMatch(isNear ? spainId : italyId, expected)}), (query, results));
   };
   testFirst("pizzeria napoli", nearCity);
   testFirst("pizzeria napoli ", nearCity);
   testFirst("napoli pizzeria ", nearCity);
   testFirst("pizzeria fontanelle ", nearVillage);
+
+  // Misprints and not finished words.
+  testFirst("pizeria napoli", nearCity);
+  testFirst("pizeria napoli ", nearCity);
+  testFirst("napoli pizeria ", nearCity);
+  testFirst("napoli pizzer", nearCity);
+
+  // But the exact match in the city is better than the near one with a misprint.
+  testFirst("trattoria napoli ", farTrattoria, false /* isNear */);
 }
 
 // Near place, that has only a part of the query in its name, is not better than the one in the requested city.
@@ -4080,6 +4093,44 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_NearCategory)
     auto const & results = request->Results();
     TEST_GREATER(results.size(), 1, (query));
     TEST(ResultsMatch({results[0]}, {ExactMatch(countryId, station)}), (query, results));
+  }
+}
+
+// Far city should not be above the near place, when only a part of its name is typed.
+UNIT_CLASS_TEST(ProcessorTest, CityName_PartlyTyped)
+{
+  using namespace mercator;
+
+  TestCity malaga(FromLatLon(36.72, -4.42), "Málaga", "es", 100 /* rank */);
+  TestCity maldonado(FromLatLon(-12.59, -69.19), "Puerto Maldonado", "es", 80 /* rank */);
+  TestCity menteith(FromLatLon(56.18, -4.28), "Port of Malteith", "es", 20 /* rank */);
+  TestPOI port(FromLatLon(36.713, -4.413), "Puerto de Málaga", "es");
+  port.SetTypes({{"landuse", "industrial"}});
+
+  BuildWorld([&](TestMwmBuilder & builder)
+  {
+    builder.Add(malaga);
+    builder.Add(maldonado);
+    builder.Add(menteith);
+  });
+  auto const spainId = BuildCountry("Spain", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(malaga);
+    builder.Add(port);
+  });
+
+  SetViewport(ms::LatLon(36.72, -4.42), 10000 /* radiusM */);
+  for (std::string const & prefix : {"puerto ", "puerto de ", "port of "})
+  {
+    for (auto const * name : {"mal", "mala", "malag", "malaga", "malaga "})
+    {
+      auto const request = MakeRequest(prefix + name, "es");
+      auto const & results = request->Results();
+      // Skip suggests.
+      auto const it = std::find_if(results.begin(), results.end(), [](Result const & r) { return !r.IsSuggest(); });
+      TEST(it != results.end(), (prefix, name));
+      TEST(ResultsMatch({*it}, {ExactMatch(spainId, port)}), (prefix, name, results));
+    }
   }
 }
 
@@ -4222,7 +4273,7 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
   testFirst("city of lond", cityOfLondon);
   testFirst("city of london ", cityOfLondon);
 
-  for (auto const * query : {"puerto cruz", "puerto cruz "})
+  for (auto const * query : {"puerto cru", "puerto cruz", "puerto cruz "})
   {
     auto const request = MakeRequest(query, "en");
     auto const & results = request->Results();
