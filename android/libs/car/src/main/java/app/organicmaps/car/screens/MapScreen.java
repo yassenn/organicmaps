@@ -5,12 +5,15 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
 import androidx.car.app.CarContext;
+import androidx.car.app.Screen;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.ActionStrip;
 import androidx.car.app.model.CarIcon;
 import androidx.car.app.model.Template;
 import androidx.car.app.navigation.model.NavigationTemplate;
 import androidx.core.graphics.drawable.IconCompat;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleOwner;
 import app.organicmaps.car.R;
 import app.organicmaps.car.screens.bookmarks.BookmarkCategoriesScreen;
 import app.organicmaps.car.screens.search.SearchScreen;
@@ -19,12 +22,17 @@ import app.organicmaps.car.util.UiHelpers;
 import app.organicmaps.sdk.OrganicMaps;
 import app.organicmaps.sdk.car.renderer.Renderer;
 import app.organicmaps.sdk.car.screens.BaseMapScreen;
+import app.organicmaps.sdk.util.concurrency.UiThread;
+import java.util.function.Supplier;
 
 /**
  * The opening car screen: the whole map with a few icon buttons, no panel. Everything else is in {@link MenuScreen}.
  */
 public class MapScreen extends BaseMapScreen
 {
+  @NonNull
+  private final AfterMapShown mAfterMapShown = new AfterMapShown();
+
   public MapScreen(@NonNull CarContext carContext, @NonNull OrganicMaps organicMapsContext,
                    @NonNull Renderer surfaceRenderer)
   {
@@ -42,13 +50,19 @@ public class MapScreen extends BaseMapScreen
         UiHelpers.createMapActionStrip(getCarContext(), getSurfaceRenderer(), getLocationHelper()));
     builder.setActionStrip(createActionStrip(getCarContext(), this::openSearch, this::openFreeDrive,
                                              this::openBookmarks, this::openMenu));
+    if (getScreenManager().getTop() == this)
+      mAfterMapShown.onMapTemplate(UiThread::runLater);
     return builder.build();
   }
 
-  /**
-   * Four buttons is the template's maximum. Bookmarks are here and not in the menu because hosts allow five screens in
-   * a row and the fifth can't be a list: menu, bookmark lists, bookmarks and sorting would break that rule.
-   */
+  @Override
+  public void onStop(@NonNull LifecycleOwner owner)
+  {
+    super.onStop(owner);
+    mAfterMapShown.clear();
+  }
+
+  /** Four buttons is the template's maximum. */
   @VisibleForTesting
   @NonNull
   static ActionStrip createActionStrip(@NonNull Context context, @NonNull Runnable openSearch,
@@ -104,6 +118,17 @@ public class MapScreen extends BaseMapScreen
     // Details in UiHelpers.createSettingsAction()
     if (getScreenManager().getTop() != this)
       return;
-    getScreenManager().push(new MenuScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer()));
+    getScreenManager().push(
+        new MenuScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer(), this::openFromMenu));
+  }
+
+  /** The menu closes itself right after this call. See {@link AfterMapShown} for the detour over the map. */
+  private void openFromMenu(@NonNull Supplier<Screen> screen)
+  {
+    mAfterMapShown.set(() -> {
+      // The car may have been disconnected, or another screen opened, in the meantime.
+      if (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED) && getScreenManager().getTop() == this)
+        getScreenManager().push(screen.get());
+    });
   }
 }

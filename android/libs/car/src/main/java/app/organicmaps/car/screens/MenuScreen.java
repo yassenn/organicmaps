@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.StringRes;
 import androidx.car.app.CarContext;
+import androidx.car.app.Screen;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.CarIcon;
 import androidx.car.app.model.GridItem;
@@ -20,14 +21,27 @@ import app.organicmaps.sdk.OrganicMaps;
 import app.organicmaps.sdk.car.renderer.Renderer;
 import app.organicmaps.sdk.car.screens.BaseMapScreen;
 import app.scarpirates.fuel.car.CarFuelScreen;
+import java.util.function.Supplier;
 
-/** The menu opened from {@link MapScreen}. Search, free driving and bookmarks are buttons on the map itself. */
+/**
+ * The menu opened from {@link MapScreen}. Search, free driving and bookmarks are buttons on the map itself. A chosen
+ * entry closes the menu and is opened by the map screen, so Back from it leads to the map.
+ */
 public class MenuScreen extends BaseMapScreen
 {
-  public MenuScreen(@NonNull CarContext carContext, @NonNull OrganicMaps organicMapsContext,
-                    @NonNull Renderer surfaceRenderer)
+  interface Opener
+  {
+    void open(@NonNull Supplier<Screen> screen);
+  }
+
+  @NonNull
+  private final Opener mOpener;
+
+  MenuScreen(@NonNull CarContext carContext, @NonNull OrganicMaps organicMapsContext,
+             @NonNull Renderer surfaceRenderer, @NonNull Opener opener)
   {
     super(carContext, organicMapsContext, surfaceRenderer);
+    mOpener = opener;
   }
 
   @NonNull
@@ -49,52 +63,58 @@ public class MenuScreen extends BaseMapScreen
                               .build();
     final ItemList items =
         new ItemList.Builder()
-            .addItem(createItem(R.string.categories, R.drawable.ic_address, this::openCategories))
-            .addItem(createItem(R.string.hazards_screen_title, R.drawable.ic_warning_amber, this::openHazards))
+            .addItem(createItem(R.string.categories, R.drawable.ic_address, this::createCategories))
+            .addItem(createItem(R.string.hazards_screen_title, R.drawable.ic_warning_amber, this::createHazards))
             .addItem(createItem(app.scarpirates.fuel.R.string.fuel_car_and_fuel,
-                                app.scarpirates.fuel.R.drawable.ic_fuel_pump, this::openFuel))
-            .addItem(createItem(R.string.settings, R.drawable.ic_settings, this::openSettings))
+                                app.scarpirates.fuel.R.drawable.ic_fuel_pump, this::createFuel))
+            .addItem(createItem(R.string.settings, R.drawable.ic_settings, this::createSettings))
             .build();
     return new GridTemplate.Builder().setHeader(header).setSingleList(items).build();
   }
 
   @NonNull
-  private GridItem createItem(@StringRes int title, @DrawableRes int icon, @NonNull Runnable onClick)
+  private GridItem createItem(@StringRes int title, @DrawableRes int icon, @NonNull Supplier<Screen> screen)
   {
     return new GridItem.Builder()
         .setTitle(getCarContext().getString(title))
         .setImage(new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), icon)).build())
         .setOnClickListener(() -> {
           // Details in UiHelpers.createSettingsAction()
-          if (getScreenManager().getTop() == this)
-            onClick.run();
+          if (getScreenManager().getTop() != this)
+            return;
+          mOpener.open(screen);
+          finish();
         })
         .build();
   }
 
-  private void openCategories()
+  @NonNull
+  private Screen createCategories()
   {
-    getScreenManager().push(new CategoriesScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer()));
+    return new CategoriesScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer());
   }
 
-  private void openHazards()
+  @NonNull
+  private Screen createHazards()
   {
-    getScreenManager().push(new HazardsScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer()));
+    return new HazardsScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer());
   }
 
   /** Car data and cheapest fuel stations (:libs:fuel). A station with no route opens as a place. */
-  private void openFuel()
+  @NonNull
+  private Screen createFuel()
   {
-    getScreenManager().push(new CarFuelScreen(
+    return new CarFuelScreen(
         getCarContext(), place
         -> getScreenManager().push(
             new PlaceScreen.Builder(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer())
                 .setMapObject(place)
-                .build())));
+                .build()));
   }
 
-  private void openSettings()
+  @NonNull
+  private Screen createSettings()
   {
-    getScreenManager().push(new SettingsScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer()));
+    return new SettingsScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer());
   }
 }

@@ -11,6 +11,10 @@ android {
   compileOptions {
     coreLibraryDesugaringEnabled = true
   }
+
+  testOptions {
+    unitTests.includeAndroidResources = true  // MapScreenTest builds real icons
+  }
 }
 
 dependencies {
