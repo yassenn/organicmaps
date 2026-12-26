@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Title of a block of legend rows ("Colours on the route"). -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:id="@+id/hazard_legend_text"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:paddingStart="@dimen/margin_base"
+  android:paddingEnd="@dimen/margin_base"
+  android:paddingTop="@dimen/margin_base"
+  android:paddingBottom="4dp"
+  android:textAppearance="?fontHeadline6"
+  tools:text="Colours on the route" />
