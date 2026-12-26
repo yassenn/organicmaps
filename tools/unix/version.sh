@@ -55,6 +55,11 @@ function android_code {
   echo "${cutYear//./}$(printf %02d "$COUNT")"
 }
 
+function git_hash {
+  # With a "-dirty" suffix when the build has uncommitted changes.
+  echo "$GIT_HASH"
+}
+
 function qt_int_version {
   # yy_MM_dd
   # yy - year
@@ -85,6 +90,7 @@ Where format is one of the following arguments (shows current values):
   ios_build      $(ios_build)
   android_name   $(android_name)
   android_code   $(android_code)
+  git_hash       $(git_hash)
   qt_version     $(qt_version)
   qt_int_version $(qt_int_version)
   windows_version $(windows_version)

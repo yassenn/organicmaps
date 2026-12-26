@@ -11,6 +11,10 @@ android {
   compileOptions {
     coreLibraryDesugaringEnabled = true
   }
+
+  testOptions {
+    unitTests.includeAndroidResources = true  // MapScreenTest builds real icons
+  }
 }
 
 dependencies {
@@ -29,4 +33,8 @@ dependencies {
   coreLibraryDesugaring libs.android.tools.desugaring
 
   implementation libs.androidx.car.app
+
+  testImplementation libs.junit
+  // Real icons and template checks under the JVM tests.
+  testImplementation libs.robolectric
 }

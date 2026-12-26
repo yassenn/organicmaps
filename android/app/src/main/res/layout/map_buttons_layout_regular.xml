@@ -107,6 +107,16 @@
     android:layout_alignParentStart="true"
     android:layout_margin="@dimen/nav_frame_padding" />
 
+  <!-- Above the speed box, or above the bottom buttons while the box is gone. -->
+  <include
+    layout="@layout/map_build_version"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_above="@+id/free_drive_speed"
+    android:layout_alignParentStart="true"
+    android:layout_marginStart="@dimen/nav_frame_padding"
+    android:layout_marginBottom="@dimen/scar_build_version_bottom" />
+
   <include
     layout="@layout/map_buttons_bottom"
     android:layout_width="match_parent"
