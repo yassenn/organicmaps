@@ -80,6 +80,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
   private boolean mPickerActionsShown;
   private PlaceholderView mResultsPlaceholder;
   private SearchShimmerView mShimmerView;
+  private MissingMapController mMissingMap;
   private SearchPageViewModel mSearchViewModel;
   private MapButtonsViewModel mMapButtonsViewModel;
 
@@ -472,6 +473,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
     mResultsPlaceholder = mResultsFrame.findViewById(R.id.placeholder);
     mResultsPlaceholder.setContent(R.string.search_not_found, R.string.search_not_found_query);
     mShimmerView = mResultsFrame.findViewById(R.id.search_shimmer);
+    mMissingMap = new MissingMapController(mResultsFrame.findViewById(R.id.missing_map), this::runSearch);
     mSearchAdapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
       @Override
       public void onChanged()
@@ -507,6 +509,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
       mToolbarController.showProgress(false);
       updateFrames();
       updateResultsPlaceholder();
+      mMissingMap.onSearchEnd(getQuery(), isCategory());
       // Cached results already satisfy any pending restore request — consume it so the
       // mSearchEnabledObserver doesn't wipe the adapter and re-fire a fresh search.
       mSearchViewModel.clearPendingRequest();
@@ -637,6 +640,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
   {
     mSearchDebounceHandler.removeCallbacks(mDebouncedRunSearch);
     SearchEngine.INSTANCE.removeListener(this);
+    mMissingMap.destroy();
     if (mPickerActionsAnimator != null)
       mPickerActionsAnimator.cancel();
     super.onDestroyView();
@@ -714,7 +718,10 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
   private void onSearchEnd()
   {
     if (mSearchRunning && isAdded())
+    {
       updateSearchView();
+      mMissingMap.onSearchEnd(getQuery(), isCategory());
+    }
   }
 
   private void updateSearchView()
@@ -744,6 +751,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
     // The previous search should be cancelled before the new one is started, since previous search
     // results are no longer needed.
     SearchEngine.INSTANCE.cancel();
+    mMissingMap.onSearchStart();
 
     boolean hasLocation = mLastPosition.valid;
     double lat = mLastPosition.lat;
@@ -803,6 +811,12 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
   public void onResultsEnd(long timestamp)
   {
     onSearchEnd();
+  }
+
+  @Override
+  public void onPlaceMapFound(@NonNull String countryId, long timestamp)
+  {
+    mMissingMap.onPlaceMapFound(countryId, getQuery(), timestamp);
   }
 
   @Override
@@ -1086,6 +1100,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
         return;
 
       mSearchViewModel.setCurrentToolbarCategorical(isCategory());
+      mMissingMap.reset();
 
       if (query.trim().isEmpty())
       {

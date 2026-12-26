@@ -26,4 +26,14 @@ public interface SearchListener
   @SuppressWarnings("unused")
   default void onResultsEnd(long timestamp)
   {}
+
+  /**
+   * @param countryId Map with the place named in the query, see {@link SearchEngine#findPlaceMap}.
+   * @param timestamp Timestamp of the {@link SearchEngine#findPlaceMap} request.
+   */
+  // Called by JNI.
+  @Keep
+  @SuppressWarnings("unused")
+  default void onPlaceMapFound(@NonNull String countryId, long timestamp)
+  {}
 }

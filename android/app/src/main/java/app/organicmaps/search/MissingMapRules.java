@@ -1,0 +1,54 @@
+package app.organicmaps.search;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import app.organicmaps.sdk.downloader.CountryItem;
+
+/**
+ * Decides when the search offers to download the map with the place named in the query.
+ */
+final class MissingMapRules
+{
+  enum Offer
+  {
+    // Nothing to download.
+    NONE,
+    DOWNLOAD,
+    // The last download has failed.
+    RETRY,
+    // Is being downloaded or waits in the queue.
+    PROGRESS
+  }
+
+  private MissingMapRules() {}
+
+  static boolean canLookUp(@NonNull String query, boolean isCategory)
+  {
+    return !isCategory && !query.trim().isEmpty();
+  }
+
+  /**
+   * The answer is only for the query it was requested for.
+   * @param requestedQuery {@code null} if there is no active request.
+   */
+  static boolean isActual(@Nullable String requestedQuery, long requestTimestamp, @NonNull String currentQuery,
+                          long answerTimestamp)
+  {
+    return requestTimestamp == answerTimestamp && currentQuery.equals(requestedQuery);
+  }
+
+  /**
+   * @param status One of CountryItem.STATUS_* constants.
+   */
+  @NonNull
+  static Offer getOffer(int status)
+  {
+    return switch (status)
+    {
+      case CountryItem.STATUS_DOWNLOADABLE -> Offer.DOWNLOAD;
+      case CountryItem.STATUS_FAILED -> Offer.RETRY;
+      case CountryItem.STATUS_ENQUEUED, CountryItem.STATUS_PROGRESS, CountryItem.STATUS_APPLYING -> Offer.PROGRESS;
+      default -> Offer.NONE;
+    };
+  }
+}

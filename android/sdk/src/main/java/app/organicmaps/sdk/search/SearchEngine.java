@@ -44,6 +44,15 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
   }
 
   @Override
+  public void onPlaceMapFound(@NonNull final String countryId, final long timestamp)
+  {
+    UiThread.run(() -> {
+      for (SearchListener listener : mListeners)
+        listener.onPlaceMapFound(countryId, timestamp);
+    });
+  }
+
+  @Override
   public void onMapSearchResults(@NonNull final MapSearchListener.Result[] results, final long timestamp,
                                  final boolean isLast)
   {
@@ -147,6 +156,17 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
   {
     return searchInteractive(query, isCategory, Language.getKeyboardLocale(context), timestamp, isMapAndTable, false, 0,
                              0);
+  }
+
+  /**
+   * Looks for the map with the city or the town named in the finished search {@code query}. Results are delivered to
+   * {@link SearchListener#onPlaceMapFound} only if the results of that search don't mention the place.
+   * The map may be already downloaded. Any new search or {@link #cancel()} drops the request.
+   */
+  @MainThread
+  public static void findPlaceMap(@NonNull Context context, @NonNull String query, long timestamp)
+  {
+    nativeFindPlaceMap(query.getBytes(StandardCharsets.UTF_8), Language.getKeyboardLocale(context), timestamp);
   }
 
   @MainThread
@@ -262,6 +282,11 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
    * @param bytes utf-8 formatted query bytes
    */
   private static native void nativeRunSearchMaps(byte[] bytes, String language, long timestamp);
+
+  /**
+   * @param bytes utf-8 formatted query bytes
+   */
+  private static native void nativeFindPlaceMap(byte[] bytes, String language, long timestamp);
 
   private static native boolean nativeRunSearchInBookmarks(byte[] bytes, long categoryId, long timestamp);
 
