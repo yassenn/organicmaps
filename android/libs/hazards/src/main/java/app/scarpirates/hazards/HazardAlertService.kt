@@ -90,14 +90,17 @@ object HazardAlertService {
     Framework.nativeGetRoadSpeedLimitMps(fix.lat, fix.lon, fix.headingDeg!!)
   }
 
-  /** The road under the car when there is no route; used on [checks] only. */
-  private val drivenRoad = DrivenRoad()
-
-  /** Reads the map, on [checks]. */
+  /** Read the map, on [checks]. */
   @VisibleForTesting
   internal var roadNumberLookup: (HazardFix) -> String? = { fix ->
     Framework.nativeGetRoadNumber(fix.lat, fix.lon, fix.headingDeg!!)
   }
+
+  @VisibleForTesting
+  internal var roadNumbersAroundLookup: (Double, Double) -> String? = Framework::nativeGetRoadNumbersAround
+
+  /** What is on another road than the driver's when there is no route; used on [checks] only. */
+  private val otherRoads = OtherRoads({ roadNumberLookup(it) }, { lat, lon -> roadNumbersAroundLookup(lat, lon) })
 
   /**
    * The warning that applies now, for screens that show it for as long as it does; null when there
@@ -330,7 +333,7 @@ object HazardAlertService {
         HazardTimes.nowUtc(atMillis), located.lat - BOX_DEG, located.lon - BOX_DEG, located.lat + BOX_DEG, located.lon + BOX_DEG,
       )
       val nearby = around.filter { settings.isAlertEnabled(WatchedZone.shownType(it)) }
-      val fix = withDrivenNumber(located, around, route, atMillis, accuracyM)
+      val fix = withOtherRoads(located, around, route, atMillis, accuracyM)
       val alert = warningFor(nearby, fix, route, atMillis, answers, roads)
       val path = if (route != null && route.size >= 4) RoutePath.of(route, roads) else null
       RadarHere.update(zonesNow, around, fix, atMillis, hasRoute = path != null) { zone, travel ->
@@ -352,14 +355,14 @@ object HazardAlertService {
     }
   }
 
-  /** [fix] with the number of the road under the car, when there is no route to tell it and a stretch around that asks for it. */
-  private fun withDrivenNumber(fix: HazardFix, around: List<Hazard>, route: DoubleArray?, atMillis: Long, accuracyM: Float?): HazardFix {
+  /** [fix] with the stretches [around] it that are on another road, when there is no route to tell the road. */
+  private fun withOtherRoads(fix: HazardFix, around: List<Hazard>, route: DoubleArray?, atMillis: Long, accuracyM: Float?): HazardFix {
     if ((route != null && route.size >= 4) || fix.road != null) {
-      drivenRoad.reset()
+      otherRoads.reset()
       return fix
     }
-    val number = drivenRoad.numberAt(fix, accuracyM, atMillis, around.any(WatchedZone::hasNumberedRoad), roadNumberLookup)
-    return if (number == null) fix else fix.copy(drivenNumber = number)
+    val elsewhere = otherRoads.at(fix, accuracyM, atMillis, around)
+    return if (elsewhere.isEmpty()) fix else fix.copy(elsewhere = elsewhere)
   }
 
   /** The warning due now among [nearby] hazards, if any. */
@@ -471,7 +474,7 @@ object HazardAlertService {
       progress.reset()
       silenced.clear()
     }
-    drivenRoad.reset()
+    otherRoads.reset()
     tracker.clear()
   }
 

@@ -200,31 +200,6 @@ object WatchedZone {
   @JvmStatic
   fun onOtherRoad(zone: Hazard, currentRoad: String?): Boolean = roadMatch(zone, currentRoad) == RoadMatch.OTHER
 
-  /**
-   * In free driving: the driver is on another road than [zone]'s, by the number of the road under him
-   * ([HazardFix.drivenNumber]). Only for a stretch of radar checks whose own number is known, when no number
-   * matches. Never:
-   *  - on the zone's own drawn line, going along it: its road has got another number since;
-   *  - for a short stretch, over before a wrong silence would end.
-   */
-  internal fun isElsewhere(zone: Hazard, fix: HazardFix): Boolean {
-    val line = zone.line
-    if (fix.drivenNumber == null || line == null || !hasNumberedRoad(zone)) return false
-    if (roadMatch(zone, fix.drivenNumber) != RoadMatch.OTHER || lengthM(zone) < MIN_ELSEWHERE_M) return false
-    if (line.size == 2) return true
-    val at = project(line, fix.lat, fix.lon)
-    val off = fix.headingDeg?.let { HazardRouteFilter.headingDeltaDeg(it, at.bearingDeg) } ?: 0.0
-    return at.distanceM > ON_LINE_M || (off > ON_LINE_DEG && off < 180 - ON_LINE_DEG)
-  }
-
-  /** A stretch of radar checks that the number of the road driven can say something about. */
-  internal fun hasNumberedRoad(zone: Hazard): Boolean =
-    (zone.type == HazardType.MOBILE_CAMERA || isRadarStretch(zone)) && isZone(zone) && refsFor(zone, zone.road).isNotEmpty()
-
-  private const val MIN_ELSEWHERE_M = 700.0
-  private const val ON_LINE_M = 100.0
-  private const val ON_LINE_DEG = 50.0
-
   internal fun meters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val dy = (lat2 - lat1) * 111_132.0
     val dx = (lon2 - lon1) * 111_320.0 * cos(Math.toRadians((lat1 + lat2) / 2))

@@ -12,7 +12,6 @@
 #include "platform/local_country_file.hpp"
 
 #include <chrono>
-#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -34,12 +33,13 @@ UNIT_TEST(RoadNumber_NoMap)
 {
   Framework frm({} /* params */, false /* loadMaps */);
   TEST_EQUAL(frm.GetRoadNumber(ms::LatLon(39.47, -6.32), 90.0), "", ());
-  TEST_EQUAL(frm.GetRoadNumber(ms::LatLon(std::nan(""), 0.0), 90.0), "", ());
+  TEST_EQUAL(frm.GetRoadNumbersAround(ms::LatLon(39.47, -6.32)), "", ());
   TEST_EQUAL(frm.GetRoadNumber(ms::LatLon(1000.0, 1000.0), 90.0), "", ());
 }
 
 // On real maps, when SCAR_MAPS names their folder ("Spain_*.mwm"); SCAR_ROADS is a folder to work in:
 //   boxes.txt ("ref minLat minLon maxLat maxLon")  -> roads.txt, the roads with that ref in the box
+//   places.txt ("lat lon")                       -> around.txt ("microseconds<TAB>numbers")
 //   positions.txt ("lat lon bearing")              -> numbers.txt ("microseconds<TAB>number")
 // The same positions are then read on three threads at once: the answers have to be the same.
 UNIT_TEST(RoadNumber_RealMaps)
@@ -82,6 +82,19 @@ UNIT_TEST(RoadNumber_RealMaps)
         }
         out << '\n';
       }, rect, scales::GetUpperScale());
+    }
+  }
+
+  {
+    std::ifstream in(dir + "places.txt");
+    std::ofstream out(dir + "around.txt");
+    double lat, lon;
+    while (in >> lat >> lon)
+    {
+      auto const start = std::chrono::steady_clock::now();
+      auto const numbers = frm.GetRoadNumbersAround(ms::LatLon(lat, lon));
+      auto const us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start);
+      out << us.count() << '\t' << numbers << '\n';
     }
   }
 

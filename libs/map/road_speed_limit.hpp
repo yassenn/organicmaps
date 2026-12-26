@@ -44,4 +44,7 @@ double constexpr kRoadNumberRadiusM = 30.0;
 /// nearest road lies along the travel direction |bearingDeg|, is no unsure one, has a number, and within
 /// kRoadNumberRadiusM there is no other road with another number, nor one alongside without a number.
 std::string SureRoadNumber(std::vector<NumberedRoad> const & roads, m2::PointD const & pt, double bearingDeg);
+
+/// \returns the refs of the roads within |radiusM| of |pt|, each once, separated by ';'.
+std::string NumbersWithin(std::vector<NumberedRoad> const & roads, m2::PointD const & pt, double radiusM);
 }  // namespace road_speed_limit

@@ -1,0 +1,72 @@
+package app.scarpirates.hazards
+
+/**
+ * Free driving: which stretches of radar checks around are on another road than the driver's, by its number.
+ * [numberLookup] is the number of the road under the car, [aroundLookup] every number the map has around a
+ * place; both read the map. Whatever is not certain is not on another road: those stretches speak.
+ *
+ * Not thread-safe: for the one thread that checks the fixes.
+ */
+internal class OtherRoads(
+  private val numberLookup: (HazardFix) -> String?,
+  private val aroundLookup: (Double, Double) -> String?,
+) {
+  private val road = DrivenRoad()
+
+  /** Whether the map writes a stretch's number at both its ends, by id. */
+  private val isOnMap = HashMap<String, Boolean>()
+
+  /** The ids of the zones of [around] that are on another road. */
+  fun at(fix: HazardFix, accuracyM: Float?, atMs: Long, around: List<Hazard>): Set<String> {
+    val zones = around.filter(::hasNumber)
+    val number = road.numberAt(fix, accuracyM, atMs, zones.isNotEmpty(), numberLookup) ?: return emptySet()
+    return zones.filter { isElsewhere(it, fix, number) && isNumberOnMap(it) }.mapTo(HashSet()) { it.id }
+  }
+
+  /** A stretch of radar checks that comes with its road's number. */
+  private fun hasNumber(zone: Hazard) = (zone.type == HazardType.MOBILE_CAMERA || WatchedZone.isRadarStretch(zone)) &&
+    WatchedZone.isZone(zone) && WatchedZone.refsFor(zone, zone.road).isNotEmpty()
+
+  /**
+   * No number of the road under the car is [zone]'s. Never:
+   *  - on the zone's own drawn line, going along it: its road has got another number since;
+   *  - for a short stretch, over before a wrong silence would end.
+   */
+  private fun isElsewhere(zone: Hazard, fix: HazardFix, number: String): Boolean {
+    val line = zone.line ?: return false
+    if (WatchedZone.roadMatch(zone, number) != WatchedZone.RoadMatch.OTHER || WatchedZone.lengthM(zone) < MIN_LENGTH_M) return false
+    if (line.size == 2) return true
+    val at = WatchedZone.project(line, fix.lat, fix.lon)
+    val off = fix.headingDeg?.let { HazardRouteFilter.headingDeltaDeg(it, at.bearingDeg) } ?: 0.0
+    return at.distanceM > ON_LINE_M || (off > ON_LINE_DEG && off < 180 - ON_LINE_DEG)
+  }
+
+  /**
+   * The map writes the zone's number at both its ends. Where it does not, the road is renumbered or written
+   * another way in the map: its number under the car would be "another" on the very road of the zone.
+   */
+  private fun isNumberOnMap(zone: Hazard): Boolean = isOnMap.getOrPut(zone.id) {
+    val (a, b) = WatchedZone.ends(zone) ?: return false
+    val refs = WatchedZone.refsFor(zone, zone.road)
+    listOf(a, b).all { end ->
+      val around = try {
+        aroundLookup(end[0], end[1])
+      } catch (_: Throwable) { // no native library, or a map that cannot be read
+        null
+      }
+      WatchedZone.refsFor(zone, around).any { it in refs }
+    }
+  }
+
+  /** The road is not known any more: a route tells it, or a new drive begins. A map may have come or gone meanwhile. */
+  fun reset() {
+    road.reset()
+    isOnMap.clear()
+  }
+
+  private companion object {
+    const val MIN_LENGTH_M = 700.0
+    const val ON_LINE_M = 100.0
+    const val ON_LINE_DEG = 50.0
+  }
+}

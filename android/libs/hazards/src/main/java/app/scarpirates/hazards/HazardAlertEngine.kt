@@ -69,10 +69,10 @@ data class HazardFix(
   /** Name or reference of the road being driven (route following info), null when unknown. */
   val road: String? = null,
   /**
-   * Without a route: the number(s) of the road under the car, when beyond doubt ([DrivenRoad]). Only ever
-   * keeps quiet about a stretch of another road ([WatchedZone.isElsewhere]); null when not known.
+   * Without a route: the ids of the zones around that are on another road than the one under the car, beyond
+   * doubt ([OtherRoads]). They stay quiet for now.
    */
-  val drivenNumber: String? = null,
+  val elsewhere: Set<String> = emptySet(),
 )
 
 /** One spoken/visual warning to raise. */
@@ -150,7 +150,7 @@ class HazardAlertEngine(
    */
   private val passesDone = HashMap<String, Int>()
 
-  /** Zones kept quiet about near their way in, because the driver was on another road ([WatchedZone.isElsewhere]). */
+  /** Zones kept quiet about near their way in, because the driver was on another road ([HazardFix.elsewhere]). */
   private val heldBack = HashSet<String>()
 
   /** Nearest the driver has been to each end of the zones around: tells a way out from a way in. */
@@ -362,7 +362,7 @@ class HazardAlertEngine(
     // The line runs the way it is driven: a one-way zone's, and a zone's cut to the route.
     val oneWay = pass != null || WatchedZone.isOneWay(zone)
     if (WatchedZone.onOtherRoad(zone, fix.road)) return null
-    if (pass == null && WatchedZone.isElsewhere(zone, fix)) {
+    if (pass == null && zone.id in fix.elsewhere) {
       // Not used up: on its road it speaks at once.
       if (toEnds.min() <= thresholds.forType(zone.type, null)) heldBack.add(zone.id)
       return null

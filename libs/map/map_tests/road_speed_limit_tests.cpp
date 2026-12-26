@@ -4,7 +4,6 @@
 
 #include "geometry/mercator.hpp"
 
-#include <cmath>
 #include <string>
 #include <utility>
 #include <vector>
@@ -99,7 +98,6 @@ UNIT_TEST(RoadNumber_OnOneRoad)
   TEST_EQUAL(NumberAt({n340}, 0, 24, 0), "", ());
   TEST_EQUAL(NumberAt({n340}, 0, 5, 90), "", ());
   TEST_EQUAL(NumberAt({n340}, 0, 5, -1), "", ());
-  TEST_EQUAL(NumberAt({n340}, 0, 5, std::nan("")), "", ());
   TEST_EQUAL(NumberAt({}, 0, 0, 0), "", ());
   TEST_EQUAL(NumberAt({Numbered("", {{-1000, 0}, {1000, 0}})}, 0, 0, 0), "", ());
   TEST_EQUAL(NumberAt({Numbered("E-15", {{-1000, 0}, {1000, 0}})}, 0, 0, 0), "", ());
@@ -144,5 +142,15 @@ UNIT_TEST(RoadNumber_TwoNumbersOnOneRoad)
   // It goes on with one of them only, and then with another.
   TEST_EQUAL(NumberAt({both, Numbered("N 340", {{0, 0}, {1000, 0}})}, -10, 3, 0), "A-7;E-15;N-340", ());
   TEST_EQUAL(NumberAt({both, Numbered("E-15;N-332", {{0, 0}, {1000, 0}})}, -10, 3, 0), "", ());
+}
+
+UNIT_TEST(RoadNumber_NumbersWithin)
+{
+  std::vector<road_speed_limit::NumberedRoad> const roads{
+      Numbered("N-340", {{-1000, 0}, {0, 0}}), Numbered("N-340", {{0, 0}, {1000, 0}}),
+      Numbered("CV-13", {{0, 0}, {0, 1000}}, true /* isUnsure */), Numbered("", {{0, 0}, {0, -1000}}),
+      Numbered("AP-7", {{-1000, 150}, {1000, 150}})};
+  TEST_EQUAL(road_speed_limit::NumbersWithin(roads, At(20, 20), 100.0), "CV-13;N-340", ());
+  TEST_EQUAL(road_speed_limit::NumbersWithin(roads, At(5000, 0), 100.0), "", ());
 }
 }  // namespace road_speed_limit_tests

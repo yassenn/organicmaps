@@ -9,6 +9,7 @@
 #include <cmath>
 #include <limits>
 #include <numbers>
+#include <set>
 
 namespace road_speed_limit
 {
@@ -116,7 +117,7 @@ std::optional<Match> PickNearestRoad(std::vector<Road> const & roads, m2::PointD
 
 std::string SureRoadNumber(std::vector<NumberedRoad> const & roads, m2::PointD const & pt, double bearingDeg)
 {
-  if (!(bearingDeg >= 0.0))
+  if (bearingDeg < 0.0)
     return {};
 
   std::vector<Near> near;
@@ -147,5 +148,14 @@ std::string SureRoadNumber(std::vector<NumberedRoad> const & roads, m2::PointD c
     }
   }
   return mine.m_ref;
+}
+
+std::string NumbersWithin(std::vector<NumberedRoad> const & roads, m2::PointD const & pt, double radiusM)
+{
+  std::set<std::string> refs;
+  for (auto const & road : roads)
+    if (!road.m_ref.empty() && MeasureRoad(road, pt, 0.0 /* bearingDeg */).m_distanceM <= radiusM)
+      refs.insert(road.m_ref);
+  return strings::JoinStrings(refs, ';');
 }
 }  // namespace road_speed_limit

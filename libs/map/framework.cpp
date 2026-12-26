@@ -2315,22 +2315,21 @@ double Framework::GetRoadSpeedLimitMps(ms::LatLon const & ll, double bearingDeg)
   return speed.GetSpeed() == routing::kNoneMaxSpeed ? 0.0 : -1.0;
 }
 
-std::string Framework::GetRoadNumber(ms::LatLon const & ll, double bearingDeg) const
+namespace
 {
-  if (!std::isfinite(ll.m_lat) || !std::isfinite(ll.m_lon) || std::fabs(ll.m_lat) > 85.0 || std::fabs(ll.m_lon) > 180.0 ||
-      !(bearingDeg >= 0.0))
-    return {};
-
+// Car roads around |pt| with their numbers; none when the map cannot be read.
+std::vector<road_speed_limit::NumberedRoad> CollectNumberedRoads(DataSource const & dataSource, m2::PointD const & pt,
+                                                                 double radiusM)
+{
   auto const & carModel = routing::CarModel::AllLimitsInstance();
   auto const & isLink = ftypes::IsLinkChecker::Instance();
   auto const & isRoundabout = ftypes::IsRoundAboutChecker::Instance();
   static ftypes::IsBridgeOrTunnelChecker const isBridgeOrTunnel;
 
-  m2::PointD const pt = mercator::FromLatLon(ll);
   std::vector<road_speed_limit::NumberedRoad> roads;
   try
   {
-    m_featuresFetcher.GetDataSource().ForEachInRect([&](FeatureType & ft)
+    dataSource.ForEachInRect([&](FeatureType & ft)
     {
       if (ft.GetGeomType() != feature::GeomType::Line)
         return;
@@ -2345,15 +2344,35 @@ std::string Framework::GetRoadNumber(ms::LatLon const & ll, double bearingDeg) c
       for (size_t i = 0; i < ft.GetPointsCount(); ++i)
         road.m_points.push_back(ft.GetPoint(i));
       roads.push_back(std::move(road));
-    }, mercator::RectByCenterXYAndSizeInMeters(pt, road_speed_limit::kRoadNumberRadiusM), scales::GetUpperScale());
+    }, mercator::RectByCenterXYAndSizeInMeters(pt, radiusM), scales::GetUpperScale());
   }
   catch (RootException const & e)
   {
-    // A map that cannot be read tells nothing.
-    LOG(LWARNING, ("Can't read the road number:", e.Msg()));
+    LOG(LWARNING, ("Can't read road numbers:", e.Msg()));
     return {};
   }
+  return roads;
+}
+
+bool IsOnEarth(ms::LatLon const & ll) { return std::fabs(ll.m_lat) <= 85.0 && std::fabs(ll.m_lon) <= 180.0; }
+}  // namespace
+
+std::string Framework::GetRoadNumber(ms::LatLon const & ll, double bearingDeg) const
+{
+  if (!IsOnEarth(ll) || bearingDeg < 0.0)
+    return {};
+  auto const pt = mercator::FromLatLon(ll);
+  auto const roads = CollectNumberedRoads(m_featuresFetcher.GetDataSource(), pt, road_speed_limit::kRoadNumberRadiusM);
   return road_speed_limit::SureRoadNumber(roads, pt, bearingDeg);
+}
+
+std::string Framework::GetRoadNumbersAround(ms::LatLon const & ll) const
+{
+  double constexpr kRadiusM = 100.0;
+  if (!IsOnEarth(ll))
+    return {};
+  auto const pt = mercator::FromLatLon(ll);
+  return road_speed_limit::NumbersWithin(CollectNumberedRoads(m_featuresFetcher.GetDataSource(), pt, kRadiusM), pt, kRadiusM);
 }
 
 osm::MapObject Framework::GetMapObjectByID(FeatureID const & fid) const

@@ -716,6 +716,9 @@ public:
   /// May be called on any thread: it only reads the maps, as search and routing do on theirs.
   std::string GetRoadNumber(ms::LatLon const & ll, double bearingDeg) const;
 
+  /// The numbers of all roads within 100 m of |ll|, separated by ';'. Any thread, like GetRoadNumber.
+  std::string GetRoadNumbersAround(ms::LatLon const & ll) const;
+
   /// Closes, for the car router, the road segment nearest to each of |closures| (both directions).
   /// \returns true when the current route crossed a newly closed segment and is being rebuilt.
   bool SetRoadClosures(std::vector<ms::LatLon> const & closures);

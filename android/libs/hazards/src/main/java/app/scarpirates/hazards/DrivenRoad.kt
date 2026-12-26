@@ -30,7 +30,8 @@ internal class DrivenRoad {
    */
   fun numberAt(fix: HazardFix, accuracyM: Float?, atMs: Long, isWanted: Boolean, lookup: (HazardFix) -> String?): String? {
     val heading = fix.headingDeg
-    val isPlaced = accuracyM != null && accuracyM <= MAX_ACCURACY_M
+    // The map engine is built for finite numbers only.
+    val isPlaced = accuracyM != null && accuracyM <= MAX_ACCURACY_M && fix.lat.isFinite() && fix.lon.isFinite() && heading?.isFinite() != false
     val isMoving = fix.speedMps != null && fix.speedMps >= RouteProgress.MIN_BEARING_MPS
     val sinceAsked = atMs - askedAtMs
     if (isWanted && isPlaced && isMoving && heading != null && (askedAtMs == Long.MIN_VALUE || sinceAsked < 0 || sinceAsked >= LOOKUP_MS)) {

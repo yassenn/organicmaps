@@ -24,6 +24,8 @@ import org.robolectric.annotation.Config
 class DrivenRoadTest {
   private val context get() = RuntimeEnvironment.getApplication()
   private val nativeLookup = HazardAlertService.roadNumberLookup
+  private val nativeAround = HazardAlertService.roadNumbersAroundLookup
+  private var lookedAround = 0
   private var clock = 1_798_300_000_000L
   private var lookups = 0
   private val packed by lazy { File("../../app/src/main/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!.rows }
@@ -35,11 +37,14 @@ class DrivenRoadTest {
     HazardAlertService.applyDistanceFactor(1f)
     HazardAlertService.reset()
     RadarHere.reset()
+    // The map writes every number the stretches here have, unless a test says otherwise.
+    HazardAlertService.roadNumbersAroundLookup = { _, _ -> lookedAround++; "CV-13;CV-14;N-332;N-340;N1;N8;N11;R122;R320;R401" }
   }
 
   @After
   fun restore() {
     HazardAlertService.roadNumberLookup = nativeLookup
+    HazardAlertService.roadNumbersAroundLookup = nativeAround
     HazardAlertService.reset()
   }
 
@@ -47,7 +52,7 @@ class DrivenRoadTest {
   private fun at(north: Double, east: Double) = listOf(40.0 + north / 111_132.0, -3.0 + east / (111_320.0 * Math.cos(Math.toRadians(40.0))))
 
   private fun zone(id: String, road: String?, vararg points: Pair<Double, Double>, type: HazardType = HazardType.MOBILE_CAMERA) =
-    points.map { (n, e) -> at(n, e) }.let { line ->
+    points.map { p -> at(p.first, p.second) }.let { line ->
       Hazard(id = id, type = type, lat = line[0][0], lon = line[0][1], createdAt = "2026-12-22T00:00:00Z", road = road, line = line)
     }
 
@@ -173,6 +178,23 @@ class DrivenRoadTest {
     }
   }
 
+  /** The road was renumbered, or the map writes it another way: its new number must not silence it. */
+  @Test
+  fun aNumberTheMapDoesNotWriteAtBothEndsSilencesNothing() {
+    store(listOf(crossing))
+    val answers: List<(Double, Double) -> String?> = listOf(
+      { _, _ -> "N-340" }, { _, _ -> null }, { _, _ -> throw IllegalStateException() },
+      { _, lon -> if (lon > at(0.0, 2_500.0)[1]) "CV-1300" else "N-340;CV-13" },
+    )
+    for (around in answers) {
+      HazardAlertService.reset()
+      HazardAlertService.roadNumbersAroundLookup = around
+      val said = drive(straightOn, map = ::junction)
+      assertEquals(listOf("crossing"), said.ids())
+      assertEquals(-500.0, said[0].north, 30.0)
+    }
+  }
+
   @Test
   fun aStretchWithoutANumberOrAShortOneIsNeverSilenced() {
     store(listOf(zone("none", null, 0.0 to 0.0, 0.0 to 5_000.0), zone("short", "CV-13", 0.0 to 20.0, 0.0 to 600.0)))
@@ -207,7 +229,7 @@ class DrivenRoadTest {
       val line = packed.single { it.id == row }.line!!
       val (lat0, lon0) = at(0.0, 0.0)
       val perLon = 111_320.0 * Math.cos(Math.toRadians(40.0))
-      return drive(line.map { (it[0] - lat0) * 111_132.0 to (it[1] - lon0) * perLon }) { _, _ -> number }
+      return drive(line.map { p -> Pair((p[0] - lat0) * 111_132.0, (p[1] - lon0) * perLon) }) { _, _ -> number }
     }
     // The old N1 past Azemmour, today R320; the old N8, today N11; the old P1708, today R122.
     for ((row, numbers) in listOf(374 to listOf("R320", "RR320", "N1", "RN1"), 427 to listOf("N11", "N8", "RN8"), 473 to listOf("R122", "P1708", "RP1708")))
@@ -254,6 +276,7 @@ class DrivenRoadTest {
     HazardAlertService.reset()
     drive(listOf(-1_500.0 to 0.0, 1_500.0 to 0.0), map = ::junction)
     assertTrue("$lookups in 120 s", lookups in 50..60)
+    assertEquals("both ends, once", 2, lookedAround)
   }
 
   // What the follower itself says, one position at a time.
