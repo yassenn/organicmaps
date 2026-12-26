@@ -107,7 +107,7 @@ bool IsStopWord(UniString const & s)
       // Don't want to put _full_ stopwords list, not to break current ranking.
       // Only 2-letters and the most common.
       char const * arr[] = {
-          "a",  "s",  "the",                          // English
+          "a",  "s",  "of",  "the",                   // English
           "am", "im", "an",                           // German
           "d",  "da", "de",  "di", "du", "la", "le",  // French, Spanish, Italian
           "и",  "я"                                   // Cyrillic

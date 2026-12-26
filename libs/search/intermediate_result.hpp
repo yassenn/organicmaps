@@ -57,6 +57,7 @@ public:
   uint8_t GetRank() const { return m_info.m_rank; }
   uint8_t GetPopularity() const { return m_info.m_popularity; }
   PreRankingInfo const & GetInfo() const { return m_info; }
+  PreRankingInfo & GetInfo() { return m_info; }
 
 #ifdef SEARCH_USE_PROVENANCE
   std::vector<ResultTracer::Branch> const & GetProvenance() const { return m_provenance; }

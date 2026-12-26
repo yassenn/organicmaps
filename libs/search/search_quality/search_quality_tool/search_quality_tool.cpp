@@ -176,7 +176,8 @@ void PrintTopResults(std::string const & query, std::vector<Result> const & resu
                     << " err=" << ri.m_errorsMade.m_errorsMade << " allUsed=" << ri.m_allTokensUsed
                     << " frac=" << ri.m_matchedFraction << " pureCats=" << ri.m_pureCats
                     << " falseCats=" << ri.m_falseCats << " rank=" << ri.m_rank << " pop=" << int(ri.m_popularity)
-                    << " common=" << ri.m_commonTokensFactor << " alt=" << ri.m_isAltOrOldName << " parse=" << parse.str();
+                    << " common=" << ri.m_commonTokensFactor << " alt=" << ri.m_isAltOrOldName << " cityInName=" << ri.m_cityInName
+                    << " parse=" << parse.str();
         }
       }
     }

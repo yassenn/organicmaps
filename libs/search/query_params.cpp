@@ -67,6 +67,14 @@ std::map<std::string, std::vector<std::string>> const kSynonyms = {
     {"нов", {"новая", "новый"}},
     {"стар", {"старая", "старый"}},
 };
+
+// Translations of generic words that are a part of the local name, while OSM has no type to match them by category:
+// "Puerto de Algeciras", "Port de Barcelona", "Porto di Genova" are mapped as industrial areas.
+// Used only together with other words, otherwise "port" will be flooded with all the "Puerto ..." places.
+std::map<std::string, std::vector<std::string>> const kGenericWordTranslations = {
+    {"port", {"puerto", "porto"}},
+    {"puerto", {"port", "porto"}},
+};
 }  // namespace
 
 // QueryParams::Token ------------------------------------------------------------------------------
@@ -212,22 +220,27 @@ void QueryParams::RemoveToken(size_t i)
 
 void QueryParams::AddSynonyms()
 {
-  for (auto & token : m_tokens)
+  bool const hasOtherWords = GetNumTokens() > 1;
+  auto const addSynonyms = [hasOtherWords](Token & token)
   {
     std::string const ss = ToUtf8(MakeLowerCase(token.GetOriginal()));
-    auto const it = kSynonyms.find(ss);
-    if (it != kSynonyms.end())
-      for (auto const & synonym : it->second)
-        token.AddSynonym(synonym);
-  }
+    auto const addFrom = [&](auto const & synonyms)
+    {
+      auto const it = synonyms.find(ss);
+      if (it != synonyms.end())
+        for (auto const & synonym : it->second)
+          token.AddSynonym(synonym);
+    };
+
+    addFrom(kSynonyms);
+    if (hasOtherWords)
+      addFrom(kGenericWordTranslations);
+  };
+
+  for (auto & token : m_tokens)
+    addSynonyms(token);
   if (m_hasPrefix)
-  {
-    std::string const ss = ToUtf8(MakeLowerCase(m_prefixToken.GetOriginal()));
-    auto const it = kSynonyms.find(ss);
-    if (it != kSynonyms.end())
-      for (auto const & synonym : it->second)
-        m_prefixToken.AddSynonym(synonym);
-  }
+    addSynonyms(m_prefixToken);
 }
 
 std::string DebugPrint(QueryParams const & params)

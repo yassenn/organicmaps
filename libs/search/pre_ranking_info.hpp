@@ -53,6 +53,12 @@ struct PreRankingInfo
   // Id of the matched city, if any.
   FeatureID m_cityId;
 
+  // City (village) and its tokens, matched for the same feature by another parse of the query, when tokens of
+  // the city are also a part of the feature's own name: "Puerto de Algeciras" for the "puerto algeciras" query.
+  // Invalid, if there is no such parse.
+  FeatureID m_cityInNameId;
+  TokenRange m_cityInNameRange;
+
   // Rank of the feature.
   uint8_t m_rank = 0;
 
