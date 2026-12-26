@@ -1058,6 +1058,9 @@ public class RoutingController
       applyRemovingIntermediatePointsTransaction();
       addRoutePoint(RouteMarkType.Start, point);
       startPoint = getStartPoint();
+      // The core turned a destination at the current position into an ordinary point.
+      if (point.isMyPosition())
+        endPoint = getEndPoint();
     }
 
     if (isSamePoint)
@@ -1120,7 +1123,8 @@ public class RoutingController
     if (isSamePoint)
       return false;
 
-    if (point != null && point.sameAs(startPoint))
+    // With the current position at both ends the start keeps following it, and the core fixes the destination.
+    if (point != null && !point.isMyPosition() && point.sameAs(startPoint))
     {
       if (endPoint == null)
         return false;

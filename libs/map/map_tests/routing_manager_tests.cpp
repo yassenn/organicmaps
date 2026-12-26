@@ -288,62 +288,81 @@ private:
   std::promise<void> & m_cancelled;
 };
 
-// Builds a ruler route, which needs no maps, through |positions| and returns the result reported to the UI.
-// Then adds each of |laterStops| before the finish and builds again, and finally removes as many first stops as
-// |stopsToRemove|, building after each one. Returns one result per build.
-std::vector<routing::RouterResultCode> BuildRoutes(std::vector<m2::PointD> const & positions,
-                                                   std::vector<m2::PointD> const & laterStops,
-                                                   size_t stopsToRemove = 0)
+// Builds ruler routes, which need no maps, and returns the results reported to the UI.
+class RulerRouteBuilder
 {
-  auto & platform = GetPlatform();
-  auto testGuiThread = std::make_unique<TestGuiThread>();
-  auto * guiThread = testGuiThread.get();
-  platform.SetGuiThread(std::move(testGuiThread));
-  SCOPE_GUARD(restoreGuiThread, [&platform] { platform.SetGuiThread(std::make_unique<platform::GuiThread>()); });
+public:
+  RulerRouteBuilder()
+  {
+    auto guiThread = std::make_unique<TestGuiThread>();
+    m_guiThread = guiThread.get();
+    GetPlatform().SetGuiThread(std::move(guiThread));
 
-  std::optional<routing::RouterResultCode> result;
-  Framework framework(FrameworkParams(false /* m_enableDiffs */));
-  auto & manager = framework.GetRoutingManager();
-  manager.Init(routing::CreateNumMwmIds(framework.GetStorage()));
-  auto const originalRouter = manager.GetLastUsedRouter();
-  SCOPE_GUARD(restoreRouter, [&] { manager.SetLastUsedRouter(originalRouter); });
-  manager.SetRouter(routing::RouterType::Ruler);
-  manager.SetRouteBuildingListener([&result](routing::RouterResultCode code, storage::CountriesSet const &)
-  { result = code; });
+    m_framework.emplace(FrameworkParams(false /* m_enableDiffs */));
+    auto & manager = GetManager();
+    manager.Init(routing::CreateNumMwmIds(m_framework->GetStorage()));
+    m_originalRouter = manager.GetLastUsedRouter();
+    manager.SetRouter(routing::RouterType::Ruler);
+    manager.SetRouteBuildingListener([this](routing::RouterResultCode code, storage::CountriesSet const &)
+    { m_result = code; });
+  }
 
-  auto const add = [&manager](RouteMarkType type, m2::PointD const & position)
+  ~RulerRouteBuilder()
+  {
+    GetManager().SetLastUsedRouter(m_originalRouter);
+    m_framework.reset();
+    GetPlatform().SetGuiThread(std::make_unique<platform::GuiThread>());
+  }
+
+  RoutingManager & GetManager() { return m_framework->GetRoutingManager(); }
+  Framework & GetFramework() { return *m_framework; }
+
+  void Add(RouteMarkType type, m2::PointD const & position)
   {
     // The manager appends stops in the order they are added.
     auto point = MakeRoutePoint(type, 0 /* intermediateIndex */, 0.0);
     point.m_position = position;
-    TEST(manager.AddRoutePoint(std::move(point), false /* optimize */), (position));
-  };
+    TEST(GetManager().AddRoutePoint(std::move(point), false /* optimize */), (position));
+  }
 
-  std::vector<routing::RouterResultCode> results;
-  auto const build = [&]
+  routing::RouterResultCode Build()
   {
-    result.reset();
-    manager.BuildRoute();
-    while (!result)
-      guiThread->RunNext();
-    results.push_back(*result);
-  };
+    m_result.reset();
+    GetManager().BuildRoute();
+    while (!m_result)
+      m_guiThread->RunNext();
+    return *m_result;
+  }
 
-  add(RouteMarkType::Start, positions.front());
-  add(RouteMarkType::Finish, positions.back());
+private:
+  TestGuiThread * m_guiThread = nullptr;
+  std::optional<Framework> m_framework;
+  std::optional<routing::RouterResultCode> m_result;
+  routing::RouterType m_originalRouter = routing::RouterType::Vehicle;
+};
+
+// Builds a route through |positions|, then adds each of |laterStops| before the finish and builds again, and finally
+// removes as many first stops as |stopsToRemove|, building after each one. Returns one result per build.
+std::vector<routing::RouterResultCode> BuildRoutes(std::vector<m2::PointD> const & positions,
+                                                   std::vector<m2::PointD> const & laterStops,
+                                                   size_t stopsToRemove = 0)
+{
+  RulerRouteBuilder builder;
+  builder.Add(RouteMarkType::Start, positions.front());
+  builder.Add(RouteMarkType::Finish, positions.back());
   for (size_t i = 1; i + 1 < positions.size(); ++i)
-    add(RouteMarkType::Intermediate, positions[i]);
-  build();
+    builder.Add(RouteMarkType::Intermediate, positions[i]);
 
+  std::vector<routing::RouterResultCode> results = {builder.Build()};
   for (auto const & stop : laterStops)
   {
-    add(RouteMarkType::Intermediate, stop);
-    build();
+    builder.Add(RouteMarkType::Intermediate, stop);
+    results.push_back(builder.Build());
   }
   for (size_t i = 0; i < stopsToRemove; ++i)
   {
-    manager.RemoveRoutePoint(RouteMarkType::Intermediate, 0 /* intermediateIndex */);
-    build();
+    builder.GetManager().RemoveRoutePoint(RouteMarkType::Intermediate, 0 /* intermediateIndex */);
+    results.push_back(builder.Build());
   }
   return results;
 }
@@ -565,6 +584,134 @@ UNIT_TEST(RoutingManager_SwapStartAndFinishRequiresBothEndpoints)
     auto const & end = type == RouteMarkType::Start ? points.front() : points.back();
     TEST(end.m_pointType == type, ());
     TEST_EQUAL(end.m_position.x, 1.0, ());
+  }
+}
+
+// The calls that RoutingController.setStartPoint() makes on Android.
+void PickStart(RoutingManager & manager, RouteMarkData const & point)
+{
+  manager.AddRoutePoint(RouteMarkData(point), true /* optimize */);
+  auto const finish = manager.GetRoutePoints().back();
+  manager.AddRoutePoint(RouteMarkData(point), true /* optimize */);
+  if (finish.m_pointType == RouteMarkType::Finish)
+    manager.AddRoutePoint(RouteMarkData(finish), true /* optimize */);
+}
+
+// The calls that RoutingController.setEndPoint() makes on Android.
+void PickFinish(RoutingManager & manager, RouteMarkData const & point)
+{
+  auto const points = manager.GetRoutePoints();
+  manager.AddRoutePoint(RouteMarkData(point), true /* optimize */);
+  if (!points.empty() && points.front().m_pointType == RouteMarkType::Start)
+    manager.AddRoutePoint(RouteMarkData(points.front()), true /* optimize */);
+  manager.AddRoutePoint(RouteMarkData(point), true /* optimize */);
+}
+
+enum class PickWay
+{
+  Start,
+  Finish,
+  ReplaceStart,
+  ReplaceFinish,
+  Append
+};
+
+UNIT_TEST(RoutingManager_MyPositionAtBothEndsKeepsAllPoints)
+{
+  double constexpr kPickedBefore = 1.0;
+  double constexpr kCurrent = 2.0;
+  double constexpr kOtherEnd = 100.0;
+
+  for (auto const way :
+       {PickWay::Start, PickWay::Finish, PickWay::ReplaceStart, PickWay::ReplaceFinish, PickWay::Append})
+  {
+    bool const pickStart = way == PickWay::Start || way == PickWay::ReplaceStart;
+    for (size_t stopsCount : {0, 1, 3})
+    {
+      Framework framework(FrameworkParams(false /* m_enableDiffs */));
+      auto & manager = framework.GetRoutingManager();
+      framework.GetBookmarkManager().MyPositionMark().SetUserPosition({kCurrent, kCurrent}, true /* hasPosition */);
+
+      // The current position is the end that is not going to be picked.
+      auto start = MakeRoutePoint(RouteMarkType::Start, 0, pickStart ? kOtherEnd : kPickedBefore);
+      start.m_isMyPosition = !pickStart;
+      manager.AddRoutePoint(std::move(start), false /* optimize */);
+      std::vector<double> expectedStops;
+      for (size_t i = 0; i < stopsCount; ++i)
+      {
+        double const coord = 10.0 * (i + 1);
+        manager.AddRoutePoint(MakeRoutePoint(RouteMarkType::Intermediate, i, coord), false /* optimize */);
+        expectedStops.push_back(coord);
+      }
+      auto finish = MakeRoutePoint(RouteMarkType::Finish, 0, pickStart ? kPickedBefore : kOtherEnd);
+      finish.m_isMyPosition = pickStart;
+      manager.AddRoutePoint(std::move(finish), false /* optimize */);
+
+      auto myPosition = MakeRoutePoint(pickStart ? RouteMarkType::Start : RouteMarkType::Finish, 0, kCurrent);
+      myPosition.m_isMyPosition = true;
+      myPosition.m_title = "Current position";
+      switch (way)
+      {
+      case PickWay::Start: PickStart(manager, myPosition); break;
+      case PickWay::Finish: PickFinish(manager, myPosition); break;
+      case PickWay::ReplaceStart:
+      case PickWay::ReplaceFinish:
+      {
+        auto const type = myPosition.m_pointType;
+        manager.ReplaceRoutePoint(type, 0 /* intermediateIndex */, std::move(myPosition));
+        break;
+      }
+      case PickWay::Append:
+        TEST(manager.ContinueRouteToPoint(std::move(myPosition)), ());
+        expectedStops.push_back(kOtherEnd);
+        break;
+      }
+
+      auto const points = manager.GetRoutePoints();
+      TEST_EQUAL(GetStopCoordinates(manager), expectedStops, (static_cast<int>(way), stopsCount));
+      TEST_EQUAL(points.size(), expectedStops.size() + 2, (static_cast<int>(way), stopsCount));
+      // The start follows the current position, the finish stays where the current position was when it was picked.
+      TEST(points.front().m_pointType == RouteMarkType::Start, ());
+      TEST(points.front().m_isMyPosition, ());
+      TEST(points.back().m_pointType == RouteMarkType::Finish, ());
+      TEST(!points.back().m_isMyPosition, ());
+      TEST(points.back().m_isVisible, ());
+      TEST_EQUAL(points.back().m_position, m2::PointD(kCurrent, kCurrent), ());
+      TEST_EQUAL(points.back().m_title, "Current position", ());
+    }
+  }
+}
+
+UNIT_TEST(RoutingManager_MyPositionAtBothEndsBuildsOnlyWithStops)
+{
+  for (bool const pickStart : {true, false})
+  {
+    for (bool const hasStop : {true, false})
+    {
+      RulerRouteBuilder builder;
+      auto & manager = builder.GetManager();
+      m2::PointD const current(2.0, 2.0);
+      builder.GetFramework().GetBookmarkManager().MyPositionMark().SetUserPosition(current, true /* hasPosition */);
+
+      // The other end was picked before the current position changed.
+      auto otherEnd = MakeRoutePoint(pickStart ? RouteMarkType::Finish : RouteMarkType::Start, 0, 1.0);
+      otherEnd.m_isMyPosition = true;
+      manager.AddRoutePoint(std::move(otherEnd), false /* optimize */);
+      builder.Add(pickStart ? RouteMarkType::Start : RouteMarkType::Finish, {50.0, 50.0});
+      if (hasStop)
+        builder.Add(RouteMarkType::Intermediate, {10.0, 10.0});
+
+      auto myPosition = MakeRoutePoint(pickStart ? RouteMarkType::Start : RouteMarkType::Finish, 0, 2.0);
+      myPosition.m_isMyPosition = true;
+      if (pickStart)
+        PickStart(manager, myPosition);
+      else
+        PickFinish(manager, myPosition);
+
+      TEST_EQUAL(builder.Build(), hasStop ? routing::RouterResultCode::NoError : routing::RouterResultCode::Cancelled,
+                 (pickStart, hasStop));
+      TEST_EQUAL(manager.GetRoutePointsCount(), hasStop ? 3 : 2, ());
+    }
   }
 }
 
