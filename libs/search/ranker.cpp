@@ -493,8 +493,25 @@ public:
            strings::StartsWith(name[query.size() - 1], query.back());
   }
 
-  void SetExactNameFlags(FeatureType & ft, m2::PointD const & center, PreRankingInfo const & preInfo,
-                         RankingInfo const & info, RankerResult & res) const
+  // Returns true if the name consists of exactly the words from the query, in any order.
+  bool HasOnlyQueryWords(Tokens name) const
+  {
+    size_t const count = m_params.GetNumTokens();
+    if (name.size() != count)
+      return false;
+    for (size_t i = 0; i < count; ++i)
+    {
+      auto const it =
+          std::find_if(name.begin(), name.end(), [&](strings::UniString const & s) { return IsEqualToken(i, s); });
+      if (it == name.end())
+        return false;
+      name.erase(it);
+    }
+    return true;
+  }
+
+  void SetExactNameFlags(FeatureType & ft, m2::PointD const & center, RankingInfo const & info,
+                         RankerResult & res) const
   {
     if (m_isViewportMode || info.m_categorialRequest)
       return;
@@ -522,9 +539,15 @@ public:
     }
     else
     {
-      res.m_isNearFullMatch = info.m_nameScore == NameScore::FULL_MATCH && info.m_errorsMade.IsZero() &&
-                              !info.m_isAltOrOldName && info.m_numTokens > 1 &&
-                              preInfo.InnermostTokenRange().Size() == info.m_numTokens;
+      // Do not use m_nameScore here: the "Sevilla" metro stop is a full match for the "sevilla station" query,
+      // because the category is matched separately.
+      res.m_isNearFullMatch =
+          m_params.GetNumTokens() > 1 &&
+          std::any_of(m_params.GetLangs().begin(), m_params.GetLangs().end(), [&](int8_t lang)
+      {
+        return !StringUtf8Multilang::IsAltOrOldName(lang) &&
+               HasOnlyQueryWords(TokensVector(ft.GetName(lang), m_skipLinkWords).GetTokens());
+      });
     }
   }
 
@@ -675,7 +698,7 @@ public:
       info.m_commonTokensFactor = std::min(3, std::max(0, count - int(info.m_tokenRanges[info.m_type].Size())));
     }
 
-    SetExactNameFlags(*ft, center, preResult.GetInfo(), info, res);
+    SetExactNameFlags(*ft, center, info, res);
     res.SetRankingInfo(info, m_isViewportMode);
     if (m_params.m_useDebugInfo)
       res.m_dbgInfo = std::make_shared<RankingInfo>(std::move(info));
@@ -1265,6 +1288,13 @@ void Ranker::MakeRankerResults()
 
 void Ranker::PreferExactNames()
 {
+  // Some results can be left from the previous batch, start from their own ranks.
+  for (auto & r : m_tentativeResults)
+  {
+    r.m_finalRank -= r.m_exactNameBonus;
+    r.m_exactNameBonus = 0.0;
+  }
+
   // Moves all |isPreferred| results above the best |isOther| one and keeps their order.
   auto const prefer = [this](auto && isPreferred, auto && isOther)
   {
@@ -1282,8 +1312,13 @@ void Ranker::PreferExactNames()
     double constexpr kEps = 1.0E-6;
     double const delta = *other - *preferred + kEps;
     for (auto & r : m_tentativeResults)
+    {
       if (isPreferred(r))
+      {
         r.m_finalRank += delta;
+        r.m_exactNameBonus += delta;
+      }
+    }
   };
 
   // "pizzeria napoli": the one next to the user is better than the same one in Napoli.

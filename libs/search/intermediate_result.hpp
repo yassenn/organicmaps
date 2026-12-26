@@ -192,6 +192,7 @@ private:
   bool m_isFarCityInName = false;
   bool m_isNearFullMatch = false;
   bool m_isRequestedLocality = false;
+  double m_exactNameBonus = 0.0;  // Already included into m_finalRank.
 
 #ifdef SEARCH_USE_PROVENANCE
   // The call path in the Geocoder that leads to this result.

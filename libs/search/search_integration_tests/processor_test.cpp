@@ -3958,6 +3958,8 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_AltName)
   });
 
   SetViewport(ms::LatLon(37.388, -5.995), 10000 /* radiusM */);
+  /// @todo "Santa Juste" is above for the "sevilla santa justa" query (and was before CityInName was introduced),
+  /// because its misprint costs less than the words order.
   for (auto const * query : {"santa justa sevilla ", "santa justa sevilla"})
   {
     auto const request = MakeRequest(query, "es");
@@ -4048,7 +4050,37 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_NearIsBetter)
   };
   testFirst("pizzeria napoli", nearCity);
   testFirst("pizzeria napoli ", nearCity);
+  testFirst("napoli pizzeria ", nearCity);
   testFirst("pizzeria fontanelle ", nearVillage);
+}
+
+// Near place, that has only a part of the query in its name, is not better than the one in the requested city.
+UNIT_CLASS_TEST(ProcessorTest, CityInName_NearCategory)
+{
+  using namespace mercator;
+
+  TestCity city(FromLatLon(37.388, -5.995), "Sevilla", "en", 100 /* rank */);
+  TestPOI station(FromLatLon(37.392, -5.975), "Sevilla Station", "en");
+  station.SetTypes({{"building", "train_station"}});
+  TestPOI metro(FromLatLon(40.418, -3.699), "Sevilla", "en");
+  metro.SetTypes({{"railway", "station", "subway"}});
+
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(city); });
+  auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(city);
+    builder.Add(station);
+    builder.Add(metro);
+  });
+
+  SetViewport(ms::LatLon(40.417, -3.703), 10000 /* radiusM */);
+  for (auto const * query : {"sevilla station", "sevilla station "})
+  {
+    auto const request = MakeRequest(query, "en");
+    auto const & results = request->Results();
+    TEST_GREATER(results.size(), 1, (query));
+    TEST(ResultsMatch({results[0]}, {ExactMatch(countryId, station)}), (query, results));
+  }
 }
 
 // Name with several "of" should be a full match for the same query.
@@ -4140,7 +4172,8 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
   TestCity london(FromLatLon(51.5074, -0.1277), "London", "en", 200 /* rank */);
   TestCity cityOfLondon(FromLatLon(51.5156, -0.092), "City of London", "en", 50 /* rank */);
   TestCountry spain(FromLatLon(40, -4), "Spain", "en");
-  TestPOI port(FromLatLon(41.35, 2.16), "Port Vell", "en");
+  // Has all the words, except "of".
+  TestPOI port(FromLatLon(41.35, 2.16), "Port Spain", "en");
   port.SetTypes({{"leisure", "marina"}});
 
   auto const worldId = BuildWorld([&](TestMwmBuilder & builder)
