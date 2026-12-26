@@ -82,6 +82,11 @@ data class HazardAlert(
   val zoneLengthM: Double? = null,
   /** Zones: the driver goes the way the zone's line runs (first to last point). */
   val zoneForward: Boolean = true,
+  /**
+   * Other stretches of the same road that begin where this one does and are announced with it:
+   * [zoneLengthM] then reaches to the farthest end of them all.
+   */
+  val joined: List<HazardAlert> = emptyList(),
 ) {
   /** Kilometres of zone to announce, at least 1; null when this is not a zone. */
   val zoneKm: Int? get() = zoneLengthM?.let { maxOf(1, Math.round(it / 1000.0).toInt()) }
@@ -233,8 +238,62 @@ class HazardAlertEngine(
       }
       return best // an exact place first; the zone follows on the next fix
     }
-    bestZone?.let { warned(it.hazard, it.zoneForward, passes[it.hazard.id]) }
-    return bestZone
+    val zone = bestZone?.let { joinedWith(it, fix, hazards, bearing, answers, passes, nowUtc) } ?: return null
+    for (part in listOf(zone) + zone.joined) warned(part.hazard, part.zoneForward, passes[part.hazard.id])
+    return zone
+  }
+
+  /**
+   * [first] with the stretches that belong in the same warning, or as it is. The DGT lists some stretches
+   * twice, one inside another, or a few metres of one just before the next: each speaking for itself, the
+   * second would cut the first one off. One warning then goes from the first way in to the farthest end.
+   *
+   * Only for stretches that begin at most [JOIN_M] after the first, so no gap between them is longer
+   * either; a later one speaks for itself. Every one keeps its own mark as warned about, by the usual rules.
+   */
+  private fun joinedWith(
+    first: HazardAlert, fix: HazardFix, hazards: List<Hazard>, bearing: Double?,
+    answers: Map<String, UserDirection>, passes: Map<String, Int>, nowUtc: String,
+  ): HazardAlert {
+    val zone = first.hazard
+    if (!canJoin(zone) || !leadsOn(first, fix, bearing, passes)) return first
+    val others = hazards.mapNotNull { other ->
+      if (other.id == zone.id || other.isExpired(nowUtc) || !isSameWatch(zone, other) || answers[other.id] != answers[zone.id]) return@mapNotNull null
+      val alert = try {
+        zoneAlert(fix, other, bearing, passes[other.id], reachM = first.distanceM + JOIN_M)
+      } catch (_: RuntimeException) {
+        null
+      }
+      alert?.takeIf { it.distanceM - first.distanceM <= JOIN_M && entriesApartM(first, it) <= JOIN_M && leadsOn(it, fix, bearing, passes) }
+    }
+    if (others.isEmpty()) return first
+    val farthestM = (others + first).maxOf { it.distanceM + (it.zoneLengthM ?: 0.0) }
+    return first.copy(zoneLengthM = farthestM - first.distanceM, joined = others)
+  }
+
+  /** A stretch watched by mobile radar, its place known. Never the Moroccan zones, nor France's danger zones. */
+  private fun canJoin(zone: Hazard) = zone.type == HazardType.MOBILE_CAMERA && WatchedZone.isZone(zone) && !zone.isApproximate
+
+  /**
+   * [other] watches the same road by the same means; a road without a number is never the same. Rows carry no
+   * speed limit: should they ever, two that differ, or one known and one not, are two warnings.
+   */
+  private fun isSameWatch(zone: Hazard, other: Hazard) = canJoin(other) &&
+    WatchedZone.refsFor(zone, zone.road).any { it in WatchedZone.refsFor(other, other.road) }
+
+  /** The zone goes on ahead of the driver, not back past him. On a route its line runs the way he drives. */
+  private fun leadsOn(alert: HazardAlert, fix: HazardFix, bearing: Double?, passes: Map<String, Int>): Boolean {
+    if (alert.hazard.id in passes) return true
+    val (a, b) = WatchedZone.ends(alert.hazard) ?: return false
+    val exit = if (alert.zoneForward) b else a
+    return bearing != null && !isBehindPoint(fix, exit[0], exit[1], bearing)
+  }
+
+  /** Metres between the ways in of two zones; 0 when the driver is inside one of them already. */
+  private fun entriesApartM(x: HazardAlert, y: HazardAlert): Double {
+    if (x.distanceM <= 0.0 || y.distanceM <= 0.0) return 0.0
+    val (p, q) = listOf(x, y).map { alert -> WatchedZone.ends(alert.hazard)!!.let { if (alert.zoneForward) it.first else it.second } }
+    return distanceMeters(p[0], p[1], q[0], q[1])
   }
 
   /**
@@ -255,9 +314,9 @@ class HazardAlertEngine(
    * never again at its exit: it re-arms only once the driver is clear of the whole zone
    * ([isClearOf]). With a route, each of its passes over the zone warns once instead, and only a
    * driver going the way the route drives it: near a turn the GPS cannot tell the ways apart. No timed re-arm: crossing a 20 km zone takes longer than [rearmS]. Skipped when
-   * the driver is known to be on another road ([WatchedZone.onOtherRoad]).
+   * the driver is known to be on another road ([WatchedZone.onOtherRoad]). [reachM]: look at least this far for a way in.
    */
-  private fun zoneAlert(fix: HazardFix, zone: Hazard, bearing: Double?, pass: Int?): HazardAlert? {
+  private fun zoneAlert(fix: HazardFix, zone: Hazard, bearing: Double?, pass: Int?, reachM: Double = 0.0): HazardAlert? {
     val (a, b) = WatchedZone.ends(zone) ?: return null
     val line = zone.line ?: return null
     // Parked, and which way he will set off is not known: nothing to say until the car moves.
@@ -301,7 +360,7 @@ class HazardAlertEngine(
     // row of the other carriageway would speak to a driver just past the section. Wait for one.
     if (oneWay && bearing == null) return null
 
-    val threshold = thresholds.forType(zone.type, fix.speedMps)
+    val threshold = maxOf(thresholds.forType(zone.type, fix.speedMps), reachM)
     val endToEnd = distanceMeters(a[0], a[1], b[0], b[1])
     var nearest = Double.MAX_VALUE
     var entry = 0
@@ -501,6 +560,8 @@ class HazardAlertEngine(
   }
 
   private companion object {
+    /** Stretches of one road that begin this near to each other are one warning. */
+    const val JOIN_M = 300.0
     const val EARTH_RADIUS_M = 6371000.0
     const val MIN_BEARING_DISTANCE_M = 5.0
     /** This close to a zone's line, and not at one of its ends, the driver is inside it. */

@@ -124,4 +124,115 @@ class SpanishDoubleWarningsTest {
     }
     assertEquals("", untold.joinToString("\n"))
   }
+
+  // A straight road north along one meridian, places in metres along it.
+  private fun lat(m: Double) = 40.0 + m / 111_132.0
+
+  private fun made(id: String, from: Double, to: Double, road: String? = "N-340", type: HazardType = HazardType.MOBILE_CAMERA, approxM: Int? = null) =
+    Hazard(
+      id = id, type = type, lat = lat((from + to) / 2), lon = 0.0, createdAt = "2026-12-22T00:00:00Z", road = road,
+      line = listOf(listOf(lat(from), 0.0), listOf(lat(to), 0.0)), approxM = approxM,
+    )
+
+  /** Warnings on the straight road [from] -> [to], one position a second at 90 km/h. */
+  private fun straight(engine: HazardAlertEngine, rows: List<Hazard>, from: Double, to: Double, answers: Map<String, UserDirection> = emptyMap()): List<Said> {
+    val said = ArrayList<Said>()
+    val steps = (Math.abs(to - from) / 25).toInt()
+    for (i in 0..steps) {
+      clock += 1_000
+      val m = from + (to - from) * i / steps
+      engine.onLocation(HazardFix(lat(m), 0.0, if (to > from) 0.0 else 180.0, 25.0, null), clock, rows, answers)?.let { said.add(Said(m, it)) }
+    }
+    return said
+  }
+
+  private fun List<Said>.ids() = map { it.alert.hazard.id }
+
+  @Test
+  fun aShortStretchAndTheLongOneBehindItAreOneWarningEachWay() {
+    val engine = HazardAlertEngine()
+    val rows = listOf(made("short", 0.0, 120.0), made("long", 120.0, 5_120.0))
+    val out = straight(engine, rows, -3_000.0, 8_000.0)
+    assertEquals(listOf("short"), out.ids())
+    assertEquals(5_120.0, out[0].alert.zoneLengthM!!, 20.0)
+    assertEquals(listOf("long"), out[0].alert.joined.map { it.hazard.id })
+    // The way back begins 5 km before the short one: each speaks at its own way in.
+    assertEquals(listOf("long", "short"), straight(engine, rows, 8_000.0, -3_000.0).ids())
+  }
+
+  @Test
+  fun theWarningReachesTheFarthestEndWhicheverStretchComesFirst() {
+    for (rows in listOf(listOf(made("a", 0.0, 9_000.0), made("b", 50.0, 90.0)), listOf(made("a", 0.0, 900.0), made("b", 250.0, 2_000.0)))) {
+      val farthest = rows.maxOf { maxOf(it.line!![0][0], it.line!![1][0]) }
+      for (order in listOf(rows, rows.reversed())) {
+        val said = straight(HazardAlertEngine(), order, -3_000.0, 200.0)
+        assertEquals(listOf("a"), said.ids())
+        assertEquals((farthest - lat(0.0)) * 111_132.0, said[0].alert.zoneLengthM!!, 20.0)
+      }
+    }
+  }
+
+  @Test
+  fun aStretchThatBeginsLaterSpeaksForItself() {
+    val said = straight(HazardAlertEngine(), listOf(made("a", 0.0, 590.0), made("b", 590.0, 9_000.0)), -3_000.0, 2_000.0)
+    assertEquals(listOf("a", "b"), said.ids())
+    assertEquals(590.0, said[0].alert.zoneLengthM!!, 10.0)
+  }
+
+  @Test
+  fun whatIsNotTheSameWatchOnTheSameRoadStaysItsOwnWarning() {
+    val a = made("a", 0.0, 3_000.0)
+    val others = mapOf(
+      "another number" to made("b", 10.0, 4_000.0, road = "N-232"),
+      "no number" to made("b", 10.0, 4_000.0, road = null),
+      "another kind" to made("b", 10.0, 4_000.0, type = HazardType.DANGER_ZONE),
+      "a Moroccan zone" to made("b", 10.0, 4_000.0, type = HazardType.POSSIBLE_RADAR),
+      "an estimated place" to made("b", 10.0, 4_000.0, approxM = 500),
+    )
+    for ((what, b) in others) {
+      val said = straight(HazardAlertEngine(), listOf(a, b), -3_000.0, 2_000.0)
+      assertEquals(what, setOf("a", "b"), said.ids().toSet())
+      assertEquals(what, emptyList<HazardAlert>(), said.flatMap { it.alert.joined })
+    }
+    // The driver said something about one of the two and not the other.
+    val said = straight(HazardAlertEngine(), listOf(a, made("b", 10.0, 4_000.0)), -3_000.0, 2_000.0, mapOf("a" to UserDirection.OPPOSITE))
+    assertEquals(setOf("a", "b"), said.ids().toSet())
+  }
+
+  @Test
+  fun aCameraAtTheSameSpotStillWarns() {
+    val camera = Hazard(id = "camera", type = HazardType.FIXED_CAMERA, lat = lat(100.0), lon = 0.0, createdAt = "2026-12-22T00:00:00Z", road = "N-340")
+    val said = straight(HazardAlertEngine(), listOf(made("a", 0.0, 3_000.0), made("b", 0.0, 3_000.0), camera), -3_000.0, 2_000.0)
+    assertEquals(listOf("a", "camera"), said.ids())
+  }
+
+  /** The other half of the road, behind the driver who joins where the two meet, adds nothing to the length. */
+  @Test
+  fun aStretchThatLeadsBackIsNotAddedToTheOneAhead() {
+    val rows = listOf(made("ahead", 0.0, 3_000.0), made("behind", 0.0, -8_000.0))
+    // From a side road 200 m to the west, going north-east onto the road just where they meet.
+    val lon = -200 / (111_320.0 * Math.cos(Math.toRadians(40.0)))
+    val alert = HazardAlertEngine().onLocation(HazardFix(lat(-200.0), lon, 45.0, 25.0, null), clock, rows)!!
+    assertEquals(emptyList<HazardAlert>(), alert.joined)
+    assertEquals("ahead", alert.hazard.id)
+    assertEquals(3_000.0, alert.zoneLengthM!!, 10.0)
+  }
+
+  @Test
+  fun theCardShowsTheWholeStretchUntilItsFarthestEnd() {
+    val (short, long) = made("short", 0.0, 120.0) to made("long", 120.0, 5_120.0)
+    val engine = HazardAlertEngine()
+    val tracker = HazardWarningTracker()
+    val left = HashMap<Int, Double?>()
+    for (i in 0..260) {
+      clock += 1_000
+      val m = -1_000.0 + 25 * i
+      val fix = HazardFix(lat(m), 0.0, 0.0, 25.0, null)
+      tracker.onFix(fix, engine.onLocation(fix, clock, listOf(short, long)), clock) { true }
+      left[m.toInt()] = tracker.current?.let { it.distanceM + it.zoneLengthM!! }
+    }
+    // From the driver to the far end at 5,120 m, before the first stretch, on it and long past it.
+    for (m in listOf(-400, -100, 50, 1_000, 4_000)) assertEquals("at $m m", 5_120.0 - m, left.getValue(m)!!, 60.0)
+    assertEquals(null, left.getValue(5_400))
+  }
 }
