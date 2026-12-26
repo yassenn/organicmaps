@@ -4131,6 +4131,92 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_NearWithSuffix)
   testFirst("puerto de algeciras ", farId, farPort);
 }
 
+// The place, that has all the requested words in its name, is better than the ones matched by the category only.
+// The real airport is better than the hotel with its name.
+UNIT_CLASS_TEST(ProcessorTest, CityInName_Category)
+{
+  using namespace mercator;
+
+  TestCity city(FromLatLon(41.3828, 2.1771), "Barcelona", "default", 100 /* rank */);
+
+  auto const makePlace = [](double lat, double lon, std::string const & name, base::StringIL type)
+  {
+    TestPOI poi(FromLatLon(lat, lon), name, "default");
+    poi.SetTypes({type});
+    return poi;
+  };
+  // The requested words are not in all the names.
+  TestMultilingualPOI mainStation(FromLatLon(41.379, 2.13996), "Estació de Barcelona Sants",
+                                  {{"en", "Barcelona Sants railway station"}});
+  mainStation.SetTypes({{"building", "train_station"}});
+  auto const station1 = makePlace(41.3876, 2.16929, "Barcelona-Plaça de Catalunya", {"railway", "station"});
+  auto const station2 = makePlace(41.3925, 2.16538, "Barcelona-Passeig de Gràcia", {"railway", "station"});
+  TestMultilingualPOI airport(FromLatLon(41.2969, 2.08269), "Aeroport Josep Tarradellas Barcelona-El Prat",
+                              {{"es", "Aeropuerto Barcelona-El Prat Josep Tarradellas"}});
+  airport.SetTypes({{"aeroway", "aerodrome"}});
+  auto const airportHotel = makePlace(41.3126, 2.06849, "Barcelona Aeropuerto", {"tourism", "hotel"});
+  auto const hotel = makePlace(41.39, 2.16, "Hotel Barcelona", {"tourism", "hotel"});
+  auto const hotelLonger = makePlace(41.383, 2.177, "Hotel Barcelona Centro", {"tourism", "hotel"});
+
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(city); });
+  auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(city);
+    builder.Add(mainStation);
+    builder.Add(airport);
+    for (auto const * poi : {&station1, &station2, &airportHotel, &hotel, &hotelLonger})
+      builder.Add(*poi);
+  });
+
+  auto const testFirst = [&](std::string const & query, TestFeature const & expected)
+  {
+    auto const request = MakeRequest(query, "es");
+    auto const & results = request->Results();
+    TEST_GREATER(results.size(), 1, (query));
+    TEST(ResultsMatch({results[0]}, {ExactMatch(countryId, expected)}), (query, results));
+  };
+
+  // Barcelona, Madrid, Algeciras.
+  for (auto const & ll : {ms::LatLon(41.39, 2.17), ms::LatLon(40.42, -3.70), ms::LatLon(36.13, -5.45)})
+  {
+    SetViewport(ll, 10000 /* radiusM */);
+    testFirst("barcelona station ", mainStation);
+    testFirst("aeropuerto de barcelona ", airport);
+    testFirst("aeropuerto barcelona", airport);
+    testFirst("hotel barcelona ", hotel);
+  }
+}
+
+// Near place with additional words should be of the same kind as the far one.
+UNIT_CLASS_TEST(ProcessorTest, CityInName_NearOtherKind)
+{
+  using namespace mercator;
+
+  TestCity city(FromLatLon(41.3828, 2.1771), "Barcelona", "default", 100 /* rank */);
+  TestPOI port(FromLatLon(41.3605, 2.1715), "Puerto de Barcelona", "default");
+  port.SetTypes({{"landuse", "industrial"}});
+  TestPOI stop(FromLatLon(40.42, -3.57), "Puerto de Barcelona - Mar Mediterráneo", "default");
+  stop.SetTypes({{"highway", "bus_stop"}});
+
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(city); });
+  // In one country, because results from the user's country can be shown before the others are ready.
+  auto const countryId = BuildCountry("Spain", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(city);
+    builder.Add(port);
+    builder.Add(stop);
+  });
+
+  SetViewport(ms::LatLon(40.42, -3.70), 10000 /* radiusM */);
+  for (auto const * query : {"port of barcelona ", "puerto barcelona ", "puerto de barcelona"})
+  {
+    auto const request = MakeRequest(query, "es");
+    auto const & results = request->Results();
+    TEST_GREATER(results.size(), 1, (query));
+    TEST(ResultsMatch({results[0]}, {ExactMatch(countryId, port)}), (query, results));
+  }
+}
+
 // Near place, that has only a part of the query in its name, is not better than the one in the requested city.
 UNIT_CLASS_TEST(ProcessorTest, CityInName_NearCategory)
 {

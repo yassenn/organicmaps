@@ -387,6 +387,8 @@ public:
     bool m_isAltOrOldName = false;
     bool m_isPrefixUsed = false;
     bool m_isAllNameUsed = false;
+    // Some tokens are matched by the feature's category only.
+    bool m_isCategoryUsed = false;
   };
 
   // Checks that all |queryTokens| are matched by the different words of the |name| in any order,
@@ -421,7 +423,10 @@ public:
       {
         // Category is better than the name with misprints.
         if (featureTypes && IsCategoryToken(idx, *featureTypes))
+        {
+          match.m_isCategoryUsed = true;
           continue;
+        }
 
         auto const & token = m_params.GetToken(idx);
         for (size_t i = 0; i < name.Size(); ++i)
@@ -480,7 +485,7 @@ public:
       match->m_isAltOrOldName = isAltOrOldName;
 
       auto const getKey = [](NameMatch const & m)
-      { return std::make_tuple(m.m_isAltOrOldName, m.m_errorsMade.m_errorsMade, !m.IsFull()); };
+      { return std::make_tuple(m.m_isAltOrOldName, m.m_errorsMade.m_errorsMade, m.m_isCategoryUsed, !m.IsFull()); };
       if (!best || getKey(*match) < getKey(*best))
         best = match;
     };
@@ -599,6 +604,11 @@ public:
     RankingInfo updated = info;
 
     updated.m_cityInName = true;
+    updated.m_isCategoryNotInName = match->m_isCategoryUsed;
+    updated.m_isCityWithCategory = true;
+    for (size_t const i : range)
+      if ((i < cityRange.Begin() || i >= cityRange.End()) && !IsCategoryToken(i, featureTypes))
+        updated.m_isCityWithCategory = false;
     updated.m_distanceToPivot = std::min(mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot),
                                          mercator::DistanceOnEarth(center, cityNames.m_center));
 
@@ -1338,13 +1348,26 @@ void Ranker::PreferExactNames()
 
   // "pizzeria napoli": the one next to the user is better than the same one in Napoli, if it's matched not worse.
   std::optional<size_t> farMismatch;
+  RankerResult const * bestFar = nullptr;
   for (auto const & r : m_tentativeResults)
-    if (r.m_farNameMismatch)
-      farMismatch = std::min(farMismatch.value_or(*r.m_farNameMismatch), *r.m_farNameMismatch);
+  {
+    if (!r.m_farNameMismatch)
+      continue;
+    farMismatch = std::min(farMismatch.value_or(*r.m_farNameMismatch), *r.m_farNameMismatch);
+    if (!bestFar || r.m_finalRank > bestFar->m_finalRank)
+      bestFar = &r;
+  }
   if (farMismatch)
   {
+    // The bus stop "Puerto de Barcelona - Mar Mediterráneo" is not a port, unlike "Pizzeria Napoli Gràcia".
+    auto const getKind = [](RankerResult const & r)
+    { return Model::IsPoi(r.m_info.m_type) ? r.m_info.m_classifType.poi : PoiType::General; };
+    auto const farKind = getKind(*bestFar);
     auto const isNear = [&](RankerResult const & r)
-    { return r.m_nearNameMismatch && *r.m_nearNameMismatch <= *farMismatch; };
+    {
+      return r.m_nearNameMismatch && *r.m_nearNameMismatch <= *farMismatch &&
+             (!r.m_isNearNameLonger || getKind(r) == farKind);
+    };
     prefer(isNear, [](RankerResult const & r) { return r.m_farNameMismatch.has_value(); });
     // And "Pizzeria Napoli" is better than "Pizzeria Napoli Gràcia".
     prefer([&](RankerResult const & r) { return isNear(r) && !r.m_isNearNameLonger; }, isNear);

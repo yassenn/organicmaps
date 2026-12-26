@@ -83,6 +83,8 @@ struct RankingInfo : public StoredRankingInfo
     , m_hasName(false)
     , m_nearbyMatch(false)
     , m_cityInName(false)
+    , m_isCityWithCategory(false)
+    , m_isCategoryNotInName(false)
   {
     m_classifType.street = StreetType::Default;
   }
@@ -159,6 +161,12 @@ struct RankingInfo : public StoredRankingInfo
 
   // Feature is inside the requested city and has this city in its own name, like "Puerto de Algeciras".
   bool m_cityInName : 1;
+
+  // These flags are valid for m_cityInName only.
+  // Feature's type is the requested category: airport for the "aeropuerto barcelona".
+  bool m_isCityWithCategory : 1;
+  // Some words are matched by the category, but not by the name: "Barcelona-El Clot" for the "barcelona station".
+  bool m_isCategoryNotInName : 1;
 };
 
 std::string DebugPrint(StoredRankingInfo const & info);

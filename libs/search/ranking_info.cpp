@@ -43,6 +43,10 @@ double constexpr kAltOldName = -0.3;  // Some reasonable penalty like kErrorsMad
 // - Prefix ("Puerto de Algeciras Norte") is a weaker match, should not compensate PoiType difference with FullMatch.
 double constexpr kCityInNameFullMatch = 0.04;
 double constexpr kCityInNamePrefix = 0.02;
+// "Aeropuerto Barcelona-El Prat" is a real airport, and should be better than the "Barcelona Aeropuerto" hotel.
+// But "Hotel Barcelona" should be better than "Hotel Barcelona Centro".
+double constexpr kCityInNameCategory = 0.03;
+static_assert(kCityInNamePrefix < kCityInNameCategory && kCityInNameCategory < kCityInNameFullMatch);
 
 // Some thoughts about reasonable diff here:
 // - should be a bit less than fabs(kAltOldName) to filter non-obvious matching
@@ -127,6 +131,8 @@ static_assert(kPopularity >= 0, "");
 static_assert(kErrorsMade <= 0, "");
 static_assert(kCityInNameFullMatch >
               kPoiType[base::E2I(PoiType::TransportMajor)] - kPoiType[base::E2I(PoiType::General)]);
+static_assert(kCityInNameCategory + kPoiType[base::E2I(PoiType::TransportMajor)] >
+              kCityInNameFullMatch + kPoiType[base::E2I(PoiType::Hotel)]);
 
 double TransformDistance(double distance)
 {
@@ -353,8 +359,12 @@ double RankingInfo::GetLinearModelRank(bool viewportMode /* = false */) const
     if (m_cityInName)
     {
       if (m_nameScore == NameScore::FULL_MATCH)
-        result += kCityInNameFullMatch;
+        result += m_isCategoryNotInName ? kCityInNamePrefix : kCityInNameFullMatch;
+      else if (m_isCategoryNotInName)
+        result += 0;  // Not better than the name with all the requested words.
       else if (m_nameScore == NameScore::FULL_PREFIX)
+        result += m_isCityWithCategory ? kCityInNameCategory : kCityInNamePrefix;
+      else if (m_nameScore == NameScore::FIRST_MATCH)
         result += kCityInNamePrefix;
     }
   }
