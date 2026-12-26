@@ -189,7 +189,7 @@ private:
   bool m_hnPrefixMatch = false;
 
   // See Ranker::PreferExactNames.
-  // How bad the name is matched. For near places with the whole query in the name, and far ones with the city in it.
+  // How bad the name is matched. For near places which name begins with the query, and far ones with the city in it.
   std::optional<size_t> m_nearNameMismatch;
   std::optional<size_t> m_farNameMismatch;
   bool m_isRequestedLocality = false;

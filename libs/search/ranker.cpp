@@ -499,8 +499,10 @@ public:
     return best;
   }
 
-  // Matches the whole query with the whole name, so the "Sevilla" metro stop is not a match for "sevilla station".
-  std::optional<size_t> GetWholeNameMismatch(FeatureType & ft)
+  // Matches the whole query with the beginning of the name, so the "Sevilla" metro stop is not a match for "sevilla
+  // station". "Pizzeria Napoli Gràcia" is a match for "pizzeria napoli", but other words before the requested ones mean
+  // another object: "Bar Puerto de Algeciras".
+  std::optional<size_t> GetNameBeginningMismatch(FeatureType & ft)
   {
     size_t const count = m_params.GetNumTokens();
     if (count < 2)
@@ -514,10 +516,11 @@ public:
     {
       if (StringUtf8Multilang::IsAltOrOldName(lang))
         continue;
-      TokensVector name(ft.GetName(lang), m_skipLinkWords);
-      if (name.Size() != count)
+      auto name = TokensVector(ft.GetName(lang), m_skipLinkWords).GetTokens();
+      if (name.size() < count)
         continue;
-      if (auto const match = MatchName(tokens, std::move(name), nullptr /* featureTypes */))
+      name.resize(count);
+      if (auto const match = MatchName(tokens, TokensVector(std::move(name)), nullptr /* featureTypes */))
         best = std::min(best.value_or(match->GetMismatch()), match->GetMismatch());
     }
     return best;
@@ -545,7 +548,7 @@ public:
 
     double constexpr kNearDistanceM = 50.0E3;
     if (mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot) <= kNearDistanceM)
-      res.m_nearNameMismatch = GetWholeNameMismatch(ft);
+      res.m_nearNameMismatch = GetNameBeginningMismatch(ft);
     else if (info.m_cityInName)
       res.m_farNameMismatch = m_cityInNameMismatch;
   }

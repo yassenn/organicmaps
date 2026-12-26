@@ -4067,6 +4067,70 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_NearIsBetter)
   testFirst("trattoria napoli ", farTrattoria, false /* isNear */);
 }
 
+// Near place is better than the same far one, when it has additional words after the requested ones.
+UNIT_CLASS_TEST(ProcessorTest, CityInName_NearWithSuffix)
+{
+  using namespace mercator;
+
+  TestCity napoli(FromLatLon(40.852, 14.268), "Napoli", "default", 100 /* rank */);
+  TestCity algeciras(FromLatLon(36.13, -5.45), "Algeciras", "default", 80 /* rank */);
+
+  auto const makePlace = [](double lat, double lon, std::string const & name, base::StringIL type)
+  {
+    TestPOI poi(FromLatLon(lat, lon), name, "default");
+    poi.SetTypes({type});
+    return poi;
+  };
+  auto const far1 = makePlace(40.852, 14.268, "Pizzeria Napoli", {"amenity", "restaurant"});
+  auto const far2 = makePlace(40.853, 14.269, "Pizzeria Napoli Centro", {"amenity", "restaurant"});
+  auto const farPort = makePlace(36.128, -5.44, "Puerto de Algeciras", {"landuse", "industrial"});
+  auto const farTrattoria = makePlace(40.854, 14.27, "Trattoria Napoli", {"amenity", "restaurant"});
+  auto const nearSuffix = makePlace(41.40, 2.16, "Pizzeria Napoli Gràcia", {"amenity", "restaurant"});
+  auto const nearPrefix = makePlace(36.9, -5.44, "Bar Puerto de Algeciras", {"amenity", "bar"});
+  auto const nearExact = makePlace(41.45, 2.22, "Trattoria Napoli", {"amenity", "restaurant"});
+  auto const nearLonger = makePlace(41.40, 2.18, "Trattoria Napoli Gràcia", {"amenity", "restaurant"});
+
+  BuildWorld([&](TestMwmBuilder & builder)
+  {
+    builder.Add(napoli);
+    builder.Add(algeciras);
+  });
+  auto const farId = BuildCountry("Far", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(napoli);
+    builder.Add(algeciras);
+    builder.Add(far1);
+    builder.Add(far2);
+    builder.Add(farPort);
+    builder.Add(farTrattoria);
+  });
+  auto const nearId = BuildCountry("Near", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(nearSuffix);
+    builder.Add(nearPrefix);
+    builder.Add(nearExact);
+    builder.Add(nearLonger);
+  });
+
+  SetViewport(ms::LatLon(41.39, 2.17), 10000 /* radiusM */);
+
+  auto const testFirst = [&](std::string const & query, MwmSet::MwmId const & id, TestFeature const & expected)
+  {
+    auto const request = MakeRequest(query, "es");
+    auto const & results = request->Results();
+    TEST_GREATER(results.size(), 1, (query));
+    TEST(ResultsMatch({results[0]}, {ExactMatch(id, expected)}), (query, results));
+  };
+
+  for (auto const * query : {"pizzeria napoli", "pizzeria napoli ", "napoli pizzeria "})
+    testFirst(query, nearId, nearSuffix);
+  testFirst("trattoria napoli ", nearId, nearExact);
+
+  // Words before the requested ones mean another object. The bar is in 31 km, and the port is in 55 km from here.
+  SetViewport(ms::LatLon(36.62, -5.44), 10000 /* radiusM */);
+  testFirst("puerto de algeciras ", farId, farPort);
+}
+
 // Near place, that has only a part of the query in its name, is not better than the one in the requested city.
 UNIT_CLASS_TEST(ProcessorTest, CityInName_NearCategory)
 {
@@ -4303,6 +4367,7 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
   // Without near places, half-typed city is better than the closer one with other words.
   SetViewport(ms::LatLon(48.0, 2.0), 10000 /* radiusM */);
   testFirst("port of spa", city);
+  testFirst("city of lond", cityOfLondon);
 }
 
 }  // namespace processor_test
