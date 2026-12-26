@@ -288,12 +288,15 @@ std::optional<PlaceMap> PlaceMapCallback::Find(Results const & results) const
     if (isFirst && !same)
       return {};
     isFirst = false;
-    if (!suitable)
+    if (!same)
       continue;
 
     auto const type = ftypes::IsLocalityChecker::Instance().GetType(*ft);
     if (type == ftypes::LocalityType::Country || type == ftypes::LocalityType::State)
       hasBiggerNamesake = true;
+    if (!suitable)
+      continue;
+
     if (type != ftypes::LocalityType::City && type != ftypes::LocalityType::Town)
       continue;
 
