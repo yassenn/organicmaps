@@ -52,6 +52,8 @@ public:
 
 private:
   bool ApplyTilt(ScreenBase tilted, m2::PointD const & pxAnchor);
+  /// A change of the perspective has to survive the gesture in progress.
+  void SyncStartScreen();
 
   // Internal screen corresponding to the state when navigation began with StartDrag or StartScale.
   ScreenBase m_StartScreen;

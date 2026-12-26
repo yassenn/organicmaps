@@ -288,6 +288,14 @@ bool Navigator::IsRotatingDuringScale() const
 void Navigator::SetAutoPerspective(bool enable)
 {
   m_Screen.SetAutoPerspective(enable);
+  SyncStartScreen();
+}
+
+void Navigator::SyncStartScreen()
+{
+  // DoDrag continues from the start screen, without this it brings the old perspective back.
+  // DoScale does not need the old one, it continues from the current screen.
+  m_StartScreen = m_Screen;
 }
 
 void Navigator::Enable3dMode()
@@ -297,6 +305,7 @@ void Navigator::Enable3dMode()
   double const angle = m_Screen.CalculateAutoPerspectiveAngle(m_Screen.GetScale());
   if (angle > 0)
     m_Screen.ApplyPerspective(angle, angle, m_Screen.GetAngleFOV());
+  SyncStartScreen();
 }
 
 void Navigator::SetRotationIn3dMode(double rotationAngle)
@@ -308,6 +317,7 @@ void Navigator::Disable3dMode()
 {
   if (m_Screen.isPerspective())
     m_Screen.ResetPerspective();
+  SyncStartScreen();
 }
 
 bool Navigator::SetManualTilt(double angle, m2::PointD const & pxAnchor)
@@ -342,8 +352,7 @@ bool Navigator::ApplyTilt(ScreenBase tilted, m2::PointD const & pxAnchor)
   }
 
   m_Screen = tilted;
-  if (!m_InAction)
-    m_StartScreen = tilted;
+  SyncStartScreen();
   return isChanged;
 }
 
