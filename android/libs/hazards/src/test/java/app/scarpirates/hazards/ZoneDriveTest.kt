@@ -90,8 +90,9 @@ class ZoneDriveTest {
         val speed = if (seed % 2 == 0L) 30 / 3.6 else 90 / 3.6
         val said = drive(trip, roads, zone, turnM, speed, seed)
         trips++
-        // The way back may be announced while the car still stands at the turn, not before it.
-        if (said.count { it < turnM - 100 } != 1 || said.size != 2) rates.add("$seed: ${said.map { Math.round(it) }}")
+        // The way back may be announced while the car still stands at the turn, or from the zone's end
+        // on when it turns just beyond it (100 m, and the GPS error), not before.
+        if (said.count { it < turnM - 120 } != 1 || said.size != 2) rates.add("$seed: ${said.map { Math.round(it) }}")
       }
       if (rates.isNotEmpty()) wrong.add("turn $turn km, $apart km apart, numbers $hasNumbers: ${rates.size} of ${seeds.count()}, ${rates.take(3)}")
     }
