@@ -68,7 +68,7 @@ UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_Candidates)
   TEST_EQUAL(GetNames("Tanger Med port", "en", MakeResults({"Port"})), Names({"med port ", "port "}), ());
   TEST_EQUAL(GetNames("best pizza", "en"), Names(), ());
   TEST_EQUAL(GetNames("nice restaurant", "en"), Names(), ());
-  TEST_EQUAL(GetNames("hotel con piscina", "es"), Names({"con piscina "}), ());
+  TEST_EQUAL(GetNames("hotel con piscina", "es"), Names(), ());
 
   // The whole query is an ordinary search.
   TEST_EQUAL(GetNames("Algeciras", "es"), Names(), ());
