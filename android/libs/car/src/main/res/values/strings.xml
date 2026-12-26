@@ -115,4 +115,8 @@
     <string name="hazards_screen_title">Hazards</string>
     <string name="hazards_none_nearby">No hazards nearby</string>
     <string name="hazards_row_title_prefix">Upcoming:</string>
+    <!-- Length of a radar zone still to drive. -->
+    <string name="hazards_warning_zone">next %1$d km</string>
+    <!-- Speed limit of the road, with its unit: Speed limit: 90 km/h -->
+    <string name="hazards_warning_speed_limit">Speed limit: %1$s</string>
 </resources>

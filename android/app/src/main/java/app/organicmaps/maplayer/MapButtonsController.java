@@ -610,6 +610,8 @@ public class MapButtonsController extends Fragment
     hideHazardAlerter();
     if (alert == null)
       return;
+    if (!confirm)
+      HazardAlertService.dismissWarning(alert.getHazard().getId());
     HazardStore store = null;
     try
     {
