@@ -59,7 +59,7 @@ UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_Candidates)
   TEST_EQUAL(GetNames("station in Algeciras tomorrow", "en"), Names({"algeciras tomorrow ", "algeciras ", "tomorrow "}),
              ());
 
-  TEST_EQUAL(GetNames("port du Havre", "fr"), Names({"le havre "}), ());
+  TEST_EQUAL(GetNames("port du Havre", "fr"), Names({"le havre ", "?port "}), ());
   TEST_EQUAL(GetNames("hotel in the Hague", "en"), Names({"the hague "}), ());
 
   // Guesses go last.
