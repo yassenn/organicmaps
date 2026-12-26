@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Radar here" button: the warning cards' dark plate, always dark so it reads by day and by night,
+     with the radar zones' purple around it. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+  android:color="#40FFFFFF">
+  <item>
+    <shape android:shape="rectangle">
+      <solid android:color="#FF202124" />
+      <stroke android:width="2dp" android:color="@color/scar_marker_possible_radar" />
+      <corners android:radius="32dp" />
+    </shape>
+  </item>
+</ripple>

@@ -207,7 +207,7 @@ class HazardAlertEngine(
   }
 
   /**
-   * Two rows of one camera for this driver: published camera rows (never a user's report) of the
+   * Two rows of one camera for this driver: published camera rows and the driver's own marks (never a report) of the
    * same type, both points (a section with a line is its own thing), at most 50 m apart, with
    * headings that do not tell them apart (one unknown, or at most 30 degrees between them). Two
    * cabins for the two directions, or a speed camera beside a red-light camera, stay two warnings.
@@ -289,6 +289,17 @@ class HazardAlertEngine(
     }
     if (nearest == Double.MAX_VALUE) return null
     return HazardAlert(zone, nearest, zoneLengthM = length, zoneForward = entry == 0)
+  }
+
+  /** [id] counts as warned about at [nowMs]: it warns again once the driver has been away from it. */
+  fun countAsWarned(id: String, nowMs: Long) {
+    lastAlertedAtMs[id] = nowMs
+  }
+
+  /** The zone [id] was taken as warned about but never spoken: it may speak on this pass. */
+  fun forget(id: String) {
+    warnedZones.remove(id)
+    passesDone.remove(id)
   }
 
   /** True when [pass], a zone cut to the route, leads the way the driver was going when he was warned [before]. */
@@ -409,7 +420,7 @@ class HazardAlertEngine(
     const val CAME_FROM_INSIDE_M = 1_000.0
     /** No position for this long: a new trip, zones warn again. */
     const val NEW_TRIP_MS = 2 * 3_600_000L
-    /** Rows that come from a publisher's data (pack, bundles, the app's own fetch), by id. */
-    val PUBLISHED_PREFIXES = listOf("osm-", "dgt-", "sct-", "madrid-", "lufop-")
+    /** Rows that come from a publisher's data (pack, bundles, the app's own fetch), and the driver's marks, by id. */
+    val PUBLISHED_PREFIXES = listOf("osm-", "dgt-", "sct-", "madrid-", "lufop-", RadarHere.MARK_PREFIX)
   }
 }

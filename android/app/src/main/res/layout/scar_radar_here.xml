@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One tap declares the radar of the zone being driven (RadarHereButton). After it, "Radar saved"
+     stands where the button was and Undo beside it, so a double tap never undoes. -->
+<LinearLayout
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:id="@+id/scar_radar_here"
+  android:layout_width="wrap_content"
+  android:layout_height="wrap_content"
+  android:orientation="horizontal"
+  android:visibility="gone"
+  tools:visibility="visible">
+  <TextView
+    android:id="@+id/scar_radar_here_main"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:minHeight="64dp"
+    android:background="@drawable/bg_scar_radar_here"
+    android:drawablePadding="@dimen/scar_space_2"
+    android:elevation="@dimen/scar_space_1"
+    android:fontFamily="@string/robotoMedium"
+    android:gravity="center_vertical"
+    android:maxLines="2"
+    android:paddingStart="@dimen/scar_space_4"
+    android:paddingEnd="@dimen/scar_space_4"
+    android:textColor="@color/white_primary"
+    android:textSize="18sp"
+    tools:text="@string/scar_radar_here" />
+  <TextView
+    android:id="@+id/scar_radar_here_undo"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/scar_space_2"
+    android:minWidth="64dp"
+    android:minHeight="64dp"
+    android:background="@drawable/bg_scar_radar_here"
+    android:contentDescription="@string/scar_radar_here_undo_cd"
+    android:elevation="@dimen/scar_space_1"
+    android:fontFamily="@string/robotoMedium"
+    android:gravity="center"
+    android:maxLines="1"
+    android:paddingStart="@dimen/scar_space_4"
+    android:paddingEnd="@dimen/scar_space_4"
+    android:text="@string/scar_radar_here_undo"
+    android:textColor="@color/white_primary"
+    android:textSize="18sp"
+    android:visibility="gone"
+    tools:visibility="visible" />
+</LinearLayout>

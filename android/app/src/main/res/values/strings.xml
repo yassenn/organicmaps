@@ -1082,6 +1082,24 @@
     <!-- Toast after a report that is kept on the device only (never uploaded) -->
     <string name="scar_report_saved_local">Reported · kept on this phone</string>
     <string name="scar_report_no_position">No position yet. Try again in a moment.</string>
+    <!-- One-tap button while driving in a zone where a radar is known to be, but not where. Keep it very short. -->
+    <string name="scar_radar_here">Radar here</string>
+    <string name="scar_radar_here_cd">Radar here. Saves this place as a radar.</string>
+    <string name="scar_radar_here_saved">Radar saved</string>
+    <string name="scar_radar_here_undo">Undo</string>
+    <string name="scar_radar_here_undo_cd">Undo. Removes the radar you just saved.</string>
+    <string name="scar_radar_here_removed">Radar removed</string>
+    <string name="scar_radar_here_already">You already marked this radar</string>
+    <string name="scar_radar_here_no_position">No GPS position right now. Nothing saved.</string>
+    <string name="scar_radar_here_no_direction">Your direction isn\'t known yet. Nothing saved.</string>
+    <string name="scar_radar_here_left_zone">You\'ve left the radar zone. Nothing saved.</string>
+    <string name="scar_radar_here_failed">Couldn\'t save the radar. Tap again.</string>
+    <!-- Card of a radar the driver marked himself -->
+    <string name="scar_radar_mark_title">Radar you marked</string>
+    <string name="scar_radar_mark_fixed">Fixed radar · kept until you remove it</string>
+    <string name="scar_radar_mark_mobile">Mobile radar · disappears after 2 hours</string>
+    <string name="scar_radar_mark_remove">Remove radar</string>
+    <string name="scar_radar_mark_remove_failed">Couldn\'t remove the radar. Tap again.</string>
     <!-- Free-drive speedometer: accessibility label of the road's speed limit sign -->
     <string name="scar_speed_limit">Speed limit</string>
     <!-- Toast while navigating: a road closure is on the route, so the route is rebuilt around it -->

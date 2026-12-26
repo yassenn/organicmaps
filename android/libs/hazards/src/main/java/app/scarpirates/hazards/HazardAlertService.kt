@@ -4,6 +4,7 @@ import android.content.Context
 import android.location.Location
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.location.LocationHelper
@@ -45,6 +46,21 @@ object HazardAlertService {
 
   /** Where on the active route the driver is; guarded by [engineLock] too. */
   private val progress = RouteProgress()
+
+  /** The zones of the last check, cut to the route when there is one; used on [checks] only. */
+  private var zonesNow: List<Hazard> = emptyList()
+
+  /** Zones that stayed silent because their radar's place is known; guarded by [engineLock]. */
+  private val silenced = HashSet<String>()
+
+  /** The driver has just marked [id] where he is: no warning about it until he comes back. */
+  internal fun countAsWarned(id: String, atMillis: Long) = synchronized(engineLock) { engine.countAsWarned(id, atMillis) }
+
+  /** A mark is gone: a zone it kept silent is checked again on the next fix. */
+  internal fun speakSilencedZonesAgain() = synchronized(engineLock) {
+    silenced.forEach(engine::forget)
+    silenced.clear()
+  }
 
   @Volatile
   private var appContext: Context? = null
@@ -107,13 +123,19 @@ object HazardAlertService {
     val roads = if (route == null || route.size < 4) null
       else try { RouteRoads.parse(Framework.nativeGetRouteRoadRefs(), route.size / 2 - 1) } catch (_: Throwable) { null }
     val atMillis = System.currentTimeMillis()
+    // A provider may hand out an old position first: its age counts from when it was measured.
+    val ageMs = if (location.elapsedRealtimeNanos <= 0) 0L
+      else maxOf(0L, (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000)
+    RadarHere.onFix(fix, if (location.hasAccuracy()) location.accuracy else null, atMillis - ageMs)
     checks.submit { checkFix(context, fix, route, roads, atMillis) }
   }
 
   private fun checkFix(context: Context, fix: HazardFix, route: DoubleArray?, roads: RouteRoads?, atMillis: Long) {
     try {
       val answers = HazardDirectionStore(context).all()
-      val alert = nextAlert(context, fix, route, atMillis, answers, roads) ?: return
+      val alert = nextAlert(context, fix, route, atMillis, answers, roads)
+      mainHandler.post { RadarHere.listeners.forEach { it.onRadarHere(RadarHere.isOffered(System.currentTimeMillis())) } }
+      if (alert == null) return
       // A camera the driver marked "other side" (green) is not spoken: it only re-opens the
       // direction card so a wrong answer can be taken back. Everything else is warned,
       // including cameras whose direction is still unknown.
@@ -142,12 +164,25 @@ object HazardAlertService {
     val settings = HazardSettings(context)
     val store = HazardStore(context)
     try {
-      val nearby = store.activeHazardsInBox(
+      val around = store.activeHazardsInBox(
         HazardTimes.nowUtc(atMillis), fix.lat - BOX_DEG, fix.lon - BOX_DEG, fix.lat + BOX_DEG, fix.lon + BOX_DEG,
-      ).filter { settings.isAlertEnabled(WatchedZone.shownType(it)) }
-      val alert = warningFor(nearby, fix, route, atMillis, answers, roads) ?: return null
-      // The zone counts as announced either way: once past the camera it does not start talking.
-      return if (exactCameraAhead(store, settings, alert, fix, atMillis, answers)) null else alert
+      )
+      val nearby = around.filter { settings.isAlertEnabled(WatchedZone.shownType(it)) }
+      val alert = warningFor(nearby, fix, route, atMillis, answers, roads)
+      RadarHere.update(zonesNow, around, fix, atMillis) { zone, travel ->
+        val at = zone.line?.let { WatchedZone.project(it, fix.lat, fix.lon) }
+        val forward = at == null || HazardRouteFilter.headingDeltaDeg(travel, at.bearingDeg) <= 90.0
+        isPlaceKnown(store, zone, around.firstOrNull { it.id == zone.id } ?: zone, forward, null, atMillis, answers)
+      }
+      if (alert == null) return null
+      val zone = alert.hazard
+      if (!WatchedZone.isRadarStretch(zone) || !settings.isAlertEnabled(HazardType.FIXED_CAMERA)) return alert
+      val hereM = if (alert.distanceM > 0) -1.0 else WatchedZone.project(zone.line!!, fix.lat, fix.lon).alongM
+      val stored = nearby.firstOrNull { it.id == zone.id } ?: zone
+      if (!isPlaceKnown(store, zone, stored, alert.zoneForward, hereM, atMillis, answers)) return alert
+      // The zone counts as announced all the same: once past the camera it does not start talking.
+      synchronized(engineLock) { silenced.add(zone.id) }
+      return null
     } finally {
       store.close()
     }
@@ -177,38 +212,52 @@ object HazardAlertService {
     val candidates = if (route != null && route.size >= 4)
       onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers, roads = roads), route, roads, fix, passes)
     else nearby
+    zonesNow = candidates.filter(WatchedZone::isZone)
     return synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates, answers, passes) }
   }
 
   /**
-   * True when [alert] is an official radar zone and a known speed camera that will warn the driver
-   * stands ahead inside it, on the same road: the camera speaks and the zone stays silent. Asked
-   * only when a zone is about to speak, because the camera can be kilometres beyond the search box.
+   * True when [zone] is an official radar zone and the place of its radar is known for a driver going
+   * [forward] along it: the camera speaks and the zone stays silent. [stored] is the zone as the
+   * store has it, not cut to the route.
+   *
+   * A published camera counts when it stands on the zone's line, and only ahead of [hereM] metres
+   * along it when that is given (it is this pass's warning). The driver's own mark is the zone's
+   * radar itself: it counts anywhere on the zone, for its own direction.
    */
-  private fun exactCameraAhead(
+  private fun isPlaceKnown(
     store: HazardStore,
-    settings: HazardSettings,
-    alert: HazardAlert,
-    fix: HazardFix,
+    zone: Hazard,
+    stored: Hazard,
+    forward: Boolean,
+    hereM: Double?,
     atMillis: Long,
     answers: Map<String, UserDirection>,
   ): Boolean {
-    val zone = alert.hazard
-    if (!WatchedZone.isRadarStretch(zone) || !settings.isAlertEnabled(HazardType.FIXED_CAMERA)) return false
+    if (!WatchedZone.isRadarStretch(zone)) return false
     val line = zone.line ?: return false
+    val nowUtc = HazardTimes.nowUtc(atMillis)
+    fun faces(heading: Int, at: WatchedZone.Projection, maxOff: Double): Boolean =
+      HazardRouteFilter.headingDeltaDeg(heading.toDouble(), if (forward) at.bearingDeg else at.bearingDeg + 180.0) <= maxOff
+    val marked = store.marks(nowUtc).any { mark ->
+      val heading = mark.heading
+      mark.type == HazardType.FIXED_CAMERA && heading != null && !WatchedZone.onOtherRoad(zone, mark.road) &&
+        (WatchedZone.holds(zone, mark.lat, mark.lon) || WatchedZone.holds(stored, mark.lat, mark.lon, bend = 1.0)) &&
+        faces(heading, WatchedZone.project(line, mark.lat, mark.lon), 90.0)
+    }
+    if (marked) return true
     val box = LineBounds.of(zone) ?: return false
-    val here = if (alert.distanceM > 0) null else WatchedZone.project(line, fix.lat, fix.lon).alongM
-    return store.activeHazardsInBox(HazardTimes.nowUtc(atMillis), box[0] - NEAR_LINE_DEG, box[2] - NEAR_LINE_DEG,
+    return store.activeHazardsInBox(nowUtc, box[0] - NEAR_LINE_DEG, box[2] - NEAR_LINE_DEG,
       box[1] + NEAR_LINE_DEG, box[3] + NEAR_LINE_DEG).any { camera ->
-      if (camera.type != HazardType.FIXED_CAMERA || camera.line != null) return@any false
+      if (camera.type != HazardType.FIXED_CAMERA || camera.line != null || RadarHere.isMark(camera.id)) return@any false
       if (answers[camera.id] == UserDirection.OPPOSITE || WatchedZone.onOtherRoad(zone, camera.road)) return@any false
       val at = WatchedZone.project(line, camera.lat, camera.lon)
       if (at.distanceM > HazardRouteFilter.CAMERA_CORRIDOR_METERS) return@any false
-      val ahead = here == null || (if (alert.zoneForward) at.alongM > here else at.alongM < here)
-      val travel = if (alert.zoneForward) at.bearingDeg else at.bearingDeg + 180.0
+      // Before the zone (-1) every camera on it is ahead.
+      val ahead = hereM == null || hereM < 0 || (if (forward) at.alongM > hereM else at.alongM < hereM)
       val heading = camera.heading
       ahead && (heading == null || answers[camera.id] == UserDirection.OURS ||
-        HazardRouteFilter.headingDeltaDeg(heading.toDouble(), travel) <= HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG)
+        faces(heading, at, HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG))
     }
   }
 
@@ -235,6 +284,7 @@ object HazardAlertService {
     synchronized(engineLock) {
       engine.reset()
       progress.reset()
+      silenced.clear()
     }
   }
 

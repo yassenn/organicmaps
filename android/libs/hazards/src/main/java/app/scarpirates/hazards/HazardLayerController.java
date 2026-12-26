@@ -98,6 +98,9 @@ public final class HazardLayerController {
             if (seen.add(h.getId()))
               hazards.add(h);
         }
+        for (final Hazard h : mStore.marks(nowUtc))
+          if (seen.add(h.getId()))
+            hazards.add(h);
       } catch (final Exception e) {
         android.util.Log.w("ScarHazard", "store read failed", e);
         // A locked/corrupt store must never take the process down; retry shortly instead of
@@ -135,18 +138,12 @@ public final class HazardLayerController {
   }
 
   /**
-   * Clears the native hazard mark layer (no marks, no route highlights). Used by the "minimized /
-   * route only" display mode while there is no active route, where nothing must be drawn.
-   * Async; safe to call from any thread. Bumps the generation so a stale in-flight query
-   * cannot repaint marks afterwards.
+   * Draws the driver's own radar marks and nothing else. Used by the "minimized / route only"
+   * display mode while there is no active route: his marks stay in reach there, because their card
+   * is where a wrong one is removed. Async; safe to call from any thread.
    */
-  public void clearMarks() {
-    final long generation = mGeneration.incrementAndGet();
-    mMainHandler.post(() -> {
-      if (mGeneration.get() == generation)
-        pushToNative(java.util.Collections.<Hazard>emptyList(), HazardRouteHighlights.empty(),
-                     java.util.Collections.<String, UserDirection>emptyMap());
-    });
+  public void renderMarksOnly() {
+    renderBoxes(new double[0][], null);
   }
 
   /**

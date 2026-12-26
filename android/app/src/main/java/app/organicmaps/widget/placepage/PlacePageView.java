@@ -26,6 +26,7 @@ import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
@@ -81,6 +82,7 @@ import app.organicmaps.widget.placepage.sections.PlacePageProductsFragment;
 import app.organicmaps.widget.placepage.sections.PlacePageTrackFragment;
 import app.organicmaps.widget.placepage.sections.PlacePageTrackRecordingFragment;
 import app.organicmaps.widget.placepage.sections.PlacePageWikipediaFragment;
+import app.scarpirates.hazards.RadarHere;
 import com.google.android.material.button.MaterialButton;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -531,6 +533,7 @@ public class PlacePageView extends Fragment implements View.OnClickListener, Vie
     UiUtils.setTextAndHideIfEmpty(mTvAddress, mMapObject.getAddress());
 
     refreshCategoryPreview();
+    refreshRadarMark();
 
     final String osmDescription = mMapObject.getOsmDescription();
     if (osmDescription.isEmpty())
@@ -560,6 +563,33 @@ public class PlacePageView extends Fragment implements View.OnClickListener, Vie
       liveData.observe(getViewLifecycleOwner(), mTrackRecordingObserver);
       UiUtils.hide(mAvDirection, mTvDistance);
     }
+  }
+
+  /** The card of a radar the driver marked with "Radar here": what it is, and the way to remove it. */
+  private void refreshRadarMark()
+  {
+    // The core gives a hazard's id as its subtitle, and opens a card for the driver's own marks only.
+    final String id = mMapObject.getSubtitle();
+    final boolean isMark = RadarHere.isMark(id);
+    final View remove = mFrame.findViewById(R.id.scar_radar_mark_remove);
+    UiUtils.showIf(isMark, remove);
+    if (!isMark)
+      return;
+    final String title = getString(R.string.scar_radar_mark_title);
+    UiUtils.setTextAndHideIfEmpty(mTvTitle, title);
+    if (mToolbar != null)
+      mToolbar.setTitle(title);
+    UiUtils.setTextAndHideIfEmpty(mTvSubtitle, getString(RadarHere.isFixedMark(requireContext(), id)
+                                                             ? R.string.scar_radar_mark_fixed
+                                                             : R.string.scar_radar_mark_mobile));
+    remove.setOnClickListener(v -> {
+      final boolean removed = RadarHere.remove(requireContext(), id);
+      Toast.makeText(requireContext(), removed ? R.string.scar_radar_here_removed : R.string.scar_radar_mark_remove_failed,
+                     Toast.LENGTH_SHORT)
+          .show();
+      if (removed)
+        mPlacePageViewListener.onPlacePageRequestClose();
+    });
   }
 
   void refreshCategoryPreview()

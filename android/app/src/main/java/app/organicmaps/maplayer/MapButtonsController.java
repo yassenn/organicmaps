@@ -133,6 +133,10 @@ public class MapButtonsController extends Fragment
   private final Handler mDirectionHandler = new Handler(Looper.getMainLooper());
   private static final long DIRECTION_ACTIVE_MS = 15000L;
 
+  /** One tap declares the radar of the zone being driven. */
+  @Nullable
+  private RadarHereButton mRadarHere;
+
   private MapButtonClickListener mMapButtonClickListener;
   private PlacePageViewModel mPlacePageViewModel;
   private RoutingPlanViewModel mRoutingPlanViewModel;
@@ -168,6 +172,10 @@ public class MapButtonsController extends Fragment
       mFrame = inflater.inflate(R.layout.map_buttons_layout_navigation, container, false);
     else
       mFrame = inflater.inflate(R.layout.map_buttons_layout_regular, container, false);
+
+    mAlertCard = null;
+    mDirectionCard = null;
+    mRadarHere = RadarHereButton.create(mFrame);
 
     mInnerLeftButtonsFrame = mFrame.findViewById(R.id.map_buttons_inner_left);
     mInnerRightButtonsFrame = mFrame.findViewById(R.id.map_buttons_inner_right);
@@ -410,6 +418,7 @@ public class MapButtonsController extends Fragment
     if (text != null)
       text.setText(alertText(alert));
     card.setVisibility(View.VISIBLE);
+    keepRadarHereClear();
     mAlerterHandler.removeCallbacksAndMessages(null);
     mAlerterHandler.postDelayed(this::hideHazardAlerter, ALERTER_ACTIVE_MS);
   }
@@ -445,7 +454,19 @@ public class MapButtonsController extends Fragment
     if (mAlertCard != null)
       mAlertCard.setVisibility(View.GONE);
     mAlertCardHazard = null;
+    keepRadarHereClear();
     mAlerterHandler.removeCallbacksAndMessages(null);
+  }
+
+  /** The "Radar here" button never covers a warning card: it moves above the one on screen. */
+  private void keepRadarHereClear()
+  {
+    if (mRadarHere == null)
+      return;
+    if (mDirectionCard != null && UiUtils.isVisible(mDirectionCard))
+      mRadarHere.setCard(mDirectionCard);
+    else
+      mRadarHere.setCard(mAlertCard != null && UiUtils.isVisible(mAlertCard) ? mAlertCard : null);
   }
 
   /**
@@ -485,6 +506,7 @@ public class MapButtonsController extends Fragment
     if (text != null)
       text.setText(alertText(alert));
     card.setVisibility(View.VISIBLE);
+    keepRadarHereClear();
     mDirectionHandler.removeCallbacksAndMessages(null);
     mDirectionHandler.postDelayed(this::hideDirectionCard, DIRECTION_ACTIVE_MS);
   }
@@ -553,6 +575,7 @@ public class MapButtonsController extends Fragment
     if (mDirectionCard != null)
       mDirectionCard.setVisibility(View.GONE);
     mDirectionCardHazard = null;
+    keepRadarHereClear();
     mDirectionHandler.removeCallbacksAndMessages(null);
   }
 
@@ -953,6 +976,8 @@ public class MapButtonsController extends Fragment
     mMapButtonsViewModel.getTrackRecorderState().observe(viewLifecycleOwner, mTrackRecorderObserver);
     mMapButtonsViewModel.getTopButtonsMarginTop().observe(viewLifecycleOwner, mTopButtonMarginObserver);
     HazardAlertService.addListener(mHazardAlertListener);
+    if (mRadarHere != null)
+      mRadarHere.start();
   }
 
   @Override
@@ -972,6 +997,8 @@ public class MapButtonsController extends Fragment
   {
     super.onStop();
     HazardAlertService.removeListener(mHazardAlertListener);
+    if (mRadarHere != null)
+      mRadarHere.stop();
     mCapsuleHandler.removeCallbacksAndMessages(null);
     hideHazardAlerter();
     hideDirectionCard();

@@ -919,6 +919,22 @@
     <string name="scar_report_saved_local">Avisado · guardado en este teléfono</string>
     <string name="scar_report_no_position">Todavía no hay posición. Inténtalo de nuevo en un momento.</string>
     <!-- Free-drive speedometer: accessibility label of the road's speed limit sign -->
+    <string name="scar_radar_here">Radar aquí</string>
+    <string name="scar_radar_here_cd">Radar aquí. Guarda este lugar como radar.</string>
+    <string name="scar_radar_here_saved">Radar guardado</string>
+    <string name="scar_radar_here_undo">Deshacer</string>
+    <string name="scar_radar_here_undo_cd">Deshacer. Elimina el radar que acabas de guardar.</string>
+    <string name="scar_radar_here_removed">Radar eliminado</string>
+    <string name="scar_radar_here_already">Ya habías marcado este radar</string>
+    <string name="scar_radar_here_no_position">Ahora no hay posición GPS. No se ha guardado nada.</string>
+    <string name="scar_radar_here_no_direction">Aún no se sabe hacia dónde vas. No se ha guardado nada.</string>
+    <string name="scar_radar_here_left_zone">Ya has salido de la zona de radar. No se ha guardado nada.</string>
+    <string name="scar_radar_here_failed">No se ha podido guardar el radar. Toca otra vez.</string>
+    <string name="scar_radar_mark_title">Radar que has marcado</string>
+    <string name="scar_radar_mark_fixed">Radar fijo · se guarda hasta que lo elimines</string>
+    <string name="scar_radar_mark_mobile">Radar móvil · desaparece a las 2 horas</string>
+    <string name="scar_radar_mark_remove">Eliminar radar</string>
+    <string name="scar_radar_mark_remove_failed">No se ha podido eliminar el radar. Toca otra vez.</string>
     <string name="scar_speed_limit">Límite de velocidad</string>
     <!-- Toast while navigating: a road closure is on the route, so the route is rebuilt around it -->
     <string name="scar_road_closed_rerouting">Carretera cortada más adelante · buscando otra ruta</string>

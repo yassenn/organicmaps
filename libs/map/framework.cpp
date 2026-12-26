@@ -2804,7 +2804,30 @@ UserMark const * Framework::FindUserMarkInTapPosition(place_page::BuildInfo cons
 
     return df::TapInfo::GetDefaultTapRect(buildInfo.m_mercator, m_currentModelView);
   }, [](UserMark::Type type) { return type == UserMark::Type::TRACK_INFO || type == UserMark::Type::TRACK_SELECTION; });
+  if (mark == nullptr && buildInfo.m_source == place_page::BuildInfo::Source::User)
+    mark = FindDriversHazardMark(buildInfo.m_mercator);
   return mark;
+}
+
+UserMark const * Framework::FindDriversHazardMark(m2::PointD const & mercator) const
+{
+  auto const rect = df::TapInfo::GetDefaultTapRect(mercator, m_currentModelView);
+  auto const & bm = GetBookmarkManager();
+  UserMark const * best = nullptr;
+  double bestSquaredDist = std::numeric_limits<double>::max();
+  for (auto const id : bm.GetUserMarkIds(UserMark::Type::HAZARD))
+  {
+    auto const * mark = bm.GetMark<HazardMark>(id);
+    if (!mark->IsDriversOwn() || !rect.IsPointInside(mark->GetPivot()))
+      continue;
+    double const d = mercator.SquaredLength(mark->GetPivot());
+    if (d < bestSquaredDist)
+    {
+      best = mark;
+      bestSquaredDist = d;
+    }
+  }
+  return best;
 }
 
 void Framework::PredictLocation(double & lat, double & lon, double accuracy, double bearing, double speed,

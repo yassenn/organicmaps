@@ -388,6 +388,7 @@ private:
   std::vector<Track::TrackSelectionInfo> FindRelationTracksInTapPosition(
       std::vector<std::pair<double, FeatureID>> const & lineCandidates, m2::PointD const & mercator);
   UserMark const * FindUserMarkInTapPosition(place_page::BuildInfo const & buildInfo) const;
+  UserMark const * FindDriversHazardMark(m2::PointD const & mercator) const;
   FeatureID FindBuildingAtPoint(m2::PointD const & mercator) const;
 
   void UpdateMinBuildingsTapZoom();
