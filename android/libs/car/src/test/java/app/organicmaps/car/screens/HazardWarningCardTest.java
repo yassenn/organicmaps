@@ -111,6 +111,12 @@ public class HazardWarningCardTest
     driveTo(40.0042); // 20 m past it
     waitFor(() -> HazardAlertService.getCurrentWarning() == null);
     assertEquals(1, mRefreshes);
+    card.onStart(() -> lifecycle);
+    assertEquals(2, mRefreshes);
     assertNull(template(card).getNavigationInfo());
+    card.onStop(() -> lifecycle);
+    card.onStart(() -> lifecycle);
+    assertEquals(2, mRefreshes);
+    card.onStop(() -> lifecycle);
   }
 }

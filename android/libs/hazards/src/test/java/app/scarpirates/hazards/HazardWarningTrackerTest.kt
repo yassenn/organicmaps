@@ -7,6 +7,7 @@ import org.junit.Test
 
 class HazardWarningTrackerTest {
   private val tracker = HazardWarningTracker()
+  private var clock = 1_766_400_000_000L
 
   /** A place in metres north and east of a fixed point. */
   private fun lat(north: Double) = 40.0 + north / 111_132.0
@@ -24,7 +25,8 @@ class HazardWarningTrackerTest {
     HazardFix(lat(north), lon(east), heading, 25.0)
 
   private fun fix(fix: HazardFix, alert: HazardAlert? = null, applies: (Hazard) -> Boolean = { true }): String? {
-    tracker.onFix(fix, alert, applies)
+    clock += 3_000
+    tracker.onFix(fix, alert, clock, applies)
     return tracker.current?.hazard?.id
   }
 
@@ -70,7 +72,7 @@ class HazardWarningTrackerTest {
   fun aCameraBesideTheRoadGoesAwaySoonAfterItIsPassed() {
     fix(at(0.0, 60.0), HazardAlert(camera("a", 500.0), 504.0))
     assertEquals("a", fix(at(495.0, 60.0)))
-    assertNull(fix(at(590.0, 60.0)))
+    assertNull(fix(at(620.0, 60.0)))
   }
 
   @Test
@@ -171,6 +173,62 @@ class HazardWarningTrackerTest {
     assertEquals("zone", fix(at(3_000.0, 2_000.0, heading = 60.0)))
     assertEquals("zone", fix(at(7_000.0, 1_500.0, heading = 300.0)))
     assertNull(fix(at(9_990.0)))
+  }
+
+  /** Drives a straight way in 75 m steps; metres driven when the warning went away, null when it did not. */
+  private fun clearedAfter(north: Double, east: Double, heading: Double, metres: Int): Int? {
+    val rad = Math.toRadians(heading)
+    for (d in 0..metres step 75)
+      if (fix(at(north + d * Math.cos(rad), east + d * Math.sin(rad), heading)) == null) return d
+    return null
+  }
+
+  @Test
+  fun turningOffOrCrossingATwoPointZoneClears() {
+    val zone = zone(0.0 to 0.0, 13_200.0 to 0.0)
+    for (heading in listOf(60.0, 75.0, 90.0)) {
+      tracker.clear()
+      fix(at(-500.0), HazardAlert(zone, 500.0, zoneLengthM = 13_200.0))
+      assertNull(clearedAfter(-500.0, 0.0, 0.0, 6_000))
+      val after = clearedAfter(5_500.0, 0.0, heading, 6_000)
+      assertNotNull("heading $heading", after)
+      assertEquals("heading $heading", 1_300.0, after!!.toDouble(), 1_000.0)
+
+      // A road that only touches the zone's end.
+      tracker.clear()
+      fix(at(0.0, -300.0, heading = 90.0), HazardAlert(zone, 300.0, zoneLengthM = 13_200.0))
+      val crossed = clearedAfter(0.0, 0.0, heading, 6_000)
+      assertNotNull("crossing at $heading", crossed)
+      assertEquals("crossing at $heading", 1_300.0, crossed!!.toDouble(), 1_200.0)
+    }
+  }
+
+  @Test
+  fun aRoadThatStartsAcrossTheLineOfTheZoneKeepsTheWarning() {
+    fix(at(-500.0), HazardAlert(zone(0.0 to 0.0, 10_000.0 to 0.0), 500.0, zoneLengthM = 10_000.0))
+    assertNull(clearedAfter(-500.0, 0.0, 0.0, 500))
+    assertNull(clearedAfter(0.0, 0.0, 90.0, 250))
+    assertNull(clearedAfter(0.0, 250.0, 10.0, 4_000))
+    assertEquals(6, tracker.current!!.zoneKm)
+  }
+
+  @Test
+  fun turningRoundInAZoneCountsDownToTheOtherEnd() {
+    for (zone in listOf(zone(0.0 to 0.0, 10_000.0 to 0.0), zone(0.0 to 0.0, 5_000.0 to 0.0, 10_000.0 to 0.0))) {
+      tracker.clear()
+      fix(at(-500.0), HazardAlert(zone, 500.0, zoneLengthM = 10_000.0))
+      assertNull(clearedAfter(-500.0, 0.0, 0.0, 4_500))
+      assertNull(clearedAfter(4_000.0, 0.0, 180.0, 2_025))
+      assertEquals(2, tracker.current!!.zoneKm)
+      assertNotNull(clearedAfter(1_975.0, 0.0, 180.0, 2_000))
+    }
+  }
+
+  @Test
+  fun aWarningFromAnEarlierTripIsForgotten() {
+    fix(at(0.0), HazardAlert(camera("a", 500.0), 500.0))
+    clock += 3_600_000
+    assertNull(fix(at(0.0)))
   }
 
   @Test

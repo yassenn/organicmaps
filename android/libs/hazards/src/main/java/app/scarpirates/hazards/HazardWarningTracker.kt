@@ -14,12 +14,18 @@ internal class HazardWarningTracker {
     var closestOffM = Double.MAX_VALUE
     var entered = false
     var fixesOffZone = 0
+    /** Metres driven since the alert, and how they went along the line of a zone. */
+    var drivenM = 0.0
+    val way = ArrayList<Along>()
   }
+
+  private class Along(val drivenM: Double, val alongM: Double)
 
   private val tracked = LinkedHashMap<String, Tracked>()
   private var bearing: Double? = null
   private var bearingFrom: HazardFix? = null
   private var lastFix: HazardFix? = null
+  private var lastFixAtMs = 0L
 
   /** The warning to show, with its distance at the last fix: the nearest exact place, else the nearest zone. */
   @get:Synchronized
@@ -28,15 +34,23 @@ internal class HazardWarningTracker {
 
   /**
    * One location fix, with the warning the engine raised for it, if any. Hazards for which [applies]
-   * is false (switched off, other side, gone from the database) are dropped.
+   * is false (switched off, other side, gone from the database) are dropped, and all of them after
+   * a long time without a fix.
    */
-  fun onFix(fix: HazardFix, alert: HazardAlert?, applies: (Hazard) -> Boolean) {
+  fun onFix(fix: HazardFix, alert: HazardAlert?, atMillis: Long, applies: (Hazard) -> Boolean) {
     // Asks the database: not under the lock, which the main thread takes too.
     val gone = hazards().filterNot(applies)
     val raised = alert?.takeIf { applies(it.hazard) }
     synchronized(this) {
+      if (atMillis - lastFixAtMs > NEW_TRIP_MS) tracked.clear()
+      lastFixAtMs = atMillis
       if (tracked.isEmpty()) forgetWay() // fixes are not fed while there is nothing to follow
       updateBearing(fix)
+      val from = lastFix
+      if (from != null && !isStanding(fix)) {
+        val driven = WatchedZone.meters(from.lat, from.lon, fix.lat, fix.lon)
+        tracked.values.forEach { it.drivenM += driven }
+      }
       gone.forEach { tracked.remove(it.id) }
       if (raised != null) tracked[raised.hazard.id] = Tracked(raised)
       tracked.values.removeAll { isOver(it, fix) }
@@ -67,8 +81,7 @@ internal class HazardWarningTracker {
   /** The GPS bearing, else the one between fixes; kept while the car stands still. */
   private fun updateBearing(fix: HazardFix) {
     val from = bearingFrom
-    // Standing still, the position drifts: that is not a direction of travel.
-    if (fix.headingDeg == null && fix.speedMps != null && fix.speedMps < MIN_BEARING_SPEED_MPS) {
+    if (fix.headingDeg == null && isStanding(fix)) {
       bearingFrom = null
       return
     }
@@ -79,6 +92,9 @@ internal class HazardWarningTracker {
     }
     bearingFrom = fix
   }
+
+  /** Standing still, the position drifts: that is not a way driven. */
+  private fun isStanding(fix: HazardFix) = fix.speedMps != null && fix.speedMps < MIN_BEARING_SPEED_MPS
 
   /** Updates [t] to the fix; true when its hazard is behind the driver for good. */
   private fun isOver(t: Tracked, fix: HazardFix): Boolean {
@@ -102,39 +118,73 @@ internal class HazardWarningTracker {
     line: List<List<Double>>,
     ends: Pair<List<Double>, List<Double>>,
   ): Boolean {
-    val (entry, exit) = if (t.alert.zoneForward) ends else ends.second to ends.first
     val length = WatchedZone.lengthM(t.alert.hazard)
     val here = WatchedZone.project(line, fix.lat, fix.lon)
-    // Only two ends known: the road bends somewhere inside the circle around them (as in the engine).
-    val off = if (line.size == 2)
-      maxOf(0.0, WatchedZone.meters(fix.lat, fix.lon, (entry[0] + exit[0]) / 2, (entry[1] + exit[1]) / 2) - length / 2)
-    else here.distanceM
-    if (off <= (if (line.size == 2) 0.0 else ZONE_CORRIDOR_M)) t.entered = true
+    val toFirst = WatchedZone.meters(fix.lat, fix.lon, ends.first[0], ends.first[1])
+    val toLast = WatchedZone.meters(fix.lat, fix.lon, ends.second[0], ends.second[1])
+    // Only two ends known: the road bends somewhere between them.
+    val isChord = line.size == 2
 
-    val left = if (t.alert.zoneForward) length - here.alongM else here.alongM
-    t.alert = t.alert.copy(
-      distanceM = if (t.entered) 0.0 else WatchedZone.meters(fix.lat, fix.lon, entry[0], entry[1]),
-      zoneLengthM = left,
-    )
-    if (!t.entered) return isLeftBehind(t, fix, off, entry[0], entry[1])
-    val atExit = left <= AT_POINT_M &&
-      (WatchedZone.meters(fix.lat, fix.lon, exit[0], exit[1]) <= ZONE_CORRIDOR_M || isBehind(fix, exit[0], exit[1]))
-    t.fixesOffZone = if (off > LEFT_M) t.fixesOffZone + 1 else 0
-    return atExit || t.fixesOffZone > 1 // one bad position does not end a zone
+    var forward = t.alert.zoneForward
+    var left = if (forward) length - here.alongM else here.alongM
+    if (!t.entered) t.entered = if (isChord) left < length - AT_POINT_M else here.distanceM <= ZONE_CORRIDOR_M
+    if (!t.entered) {
+      val (entry, toEntry) = if (forward) ends.first to toFirst else ends.second to toLast
+      t.alert = t.alert.copy(distanceM = toEntry, zoneLengthM = left)
+      // The road may start off across the line between the two ends.
+      return isLeftBehind(t, fix, here.distanceM, entry[0], entry[1], minAwayM = if (isChord) 300.0 else 100.0)
+    }
+
+    var isAstray = false
+    t.way.add(Along(t.drivenM, here.alongM))
+    if (isGoing(t.way, forward = !forward)) {
+      forward = !forward // turned round
+      left = length - left
+      t.way.clear()
+    } else if (isChord) {
+      while (t.way.size > 1 && t.drivenM - t.way[1].drivenM >= PROGRESS_M) t.way.removeAt(0)
+      val from = t.way.first()
+      val driven = t.drivenM - from.drivenM
+      isAstray = driven >= PROGRESS_M && Math.abs(here.alongM - from.alongM) < MIN_ADVANCE * driven
+    } else {
+      while (t.way.size > 1 && t.drivenM - t.way[1].drivenM >= TURNED_M) t.way.removeAt(0)
+    }
+    t.alert = t.alert.copy(distanceM = 0.0, zoneLengthM = left, zoneForward = forward)
+
+    val (exit, toExit) = if (forward) ends.second to toLast else ends.first to toFirst
+    if (left <= AT_POINT_M && (toExit <= ZONE_CORRIDOR_M || isBehind(fix, exit[0], exit[1]))) return true
+    val isOff = if (isChord) toFirst + toLast > CHORD_SLACK * length + 2 * LEFT_M else here.distanceM > LEFT_M
+    t.fixesOffZone = if (isOff) t.fixesOffZone + 1 else 0
+    return isAstray || t.fixesOffZone > 1 // one bad position does not end a zone
+  }
+
+  /** The last [TURNED_M] driven went along the zone's line in the given direction. */
+  private fun isGoing(way: List<Along>, forward: Boolean): Boolean {
+    val now = way.last()
+    val from = way.lastOrNull { now.drivenM - it.drivenM >= TURNED_M } ?: return false
+    val advance = if (forward) now.alongM - from.alongM else from.alongM - now.alongM
+    return advance >= MIN_ADVANCE * (now.drivenM - from.drivenM)
   }
 
   /** The driver turned off before reaching the hazard, or passed it at some distance. */
-  private fun isLeftBehind(t: Tracked, fix: HazardFix, offM: Double, lat: Double, lon: Double): Boolean {
+  private fun isLeftBehind(
+    t: Tracked,
+    fix: HazardFix,
+    offM: Double,
+    lat: Double,
+    lon: Double,
+    minAwayM: Double = 0.0,
+  ): Boolean {
     if (t.startOffM.isNaN()) t.startOffM = offM
     t.closestOffM = minOf(t.closestOffM, offM)
     // A bend or a roundabout can point the car away from a hazard that is still ahead: some way has
     // to follow, less of it the closer the car has been.
     val away = when {
       t.closestOffM <= AT_POINT_M -> 15.0
-      t.closestOffM <= NEAR_POINT_M -> 40.0
+      t.closestOffM <= NEAR_POINT_M -> 60.0
       else -> 100.0
     }
-    return offM > t.startOffM + LEFT_M || (offM > t.closestOffM + away && isBehind(fix, lat, lon))
+    return offM > t.startOffM + LEFT_M || (offM > t.closestOffM + maxOf(away, minAwayM) && isBehind(fix, lat, lon))
   }
 
   private fun isBehind(fix: HazardFix, lat: Double, lon: Double): Boolean {
@@ -149,5 +199,11 @@ internal class HazardWarningTracker {
     const val NEAR_POINT_M = 150.0
     const val LEFT_M = 200.0
     const val ZONE_CORRIDOR_M = 150.0
+    /** Room for the bends of a road known by its two ends, and share of the way that must be progress: as in [RoutePath]. */
+    const val CHORD_SLACK = 1.15
+    const val MIN_ADVANCE = 0.6
+    const val PROGRESS_M = 2_000.0
+    const val TURNED_M = 400.0
+    const val NEW_TRIP_MS = 10 * 60_000L
   }
 }

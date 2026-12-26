@@ -201,7 +201,7 @@ object HazardAlertService {
       if (isStoreCheckDue) lastStoreCheckMs = atMillis
       val store = if (isStoreCheckDue) HazardStore(context) else null
       try {
-        tracker.onFix(fix, alert) { hazard ->
+        tracker.onFix(fix, alert, atMillis) { hazard ->
           settings.isAlertEnabled(hazard.type) && !HazardRouteFilter.isOtherSide(hazard, answers) &&
             (store == null || isStored(store, hazard, nowUtc))
         }

@@ -15,6 +15,7 @@ import app.organicmaps.sdk.util.StringUtils;
 import app.scarpirates.hazards.HazardAlertService;
 import app.scarpirates.hazards.HazardTypeKt;
 import app.scarpirates.hazards.HazardWarning;
+import java.util.Objects;
 
 /**
  * The hazard warning on a map screen: a message panel for as long as the warning applies. It refreshes the screen
@@ -27,6 +28,9 @@ final class HazardWarningCard implements DefaultLifecycleObserver
   // One instance: a fresh method reference in onStop would not remove the one added in onStart.
   @NonNull
   private final HazardAlertService.WarningListener mListener;
+  /** What the last template showed. */
+  @Nullable
+  private HazardWarning mShown;
 
   HazardWarningCard(@NonNull Screen screen)
   {
@@ -45,6 +49,9 @@ final class HazardWarningCard implements DefaultLifecycleObserver
   public void onStart(@NonNull LifecycleOwner owner)
   {
     HazardAlertService.addWarningListener(mListener);
+    // The host may bring back the old template after the whole app was hidden.
+    if (!Objects.equals(mShown, HazardAlertService.getCurrentWarning()))
+      mListener.onHazardWarningChanged();
   }
 
   @Override
@@ -56,6 +63,7 @@ final class HazardWarningCard implements DefaultLifecycleObserver
   void addTo(@NonNull NavigationTemplate.Builder builder)
   {
     final HazardWarning warning = HazardAlertService.getCurrentWarning();
+    mShown = warning;
     if (warning == null)
       return;
     String speedLimit = null;
