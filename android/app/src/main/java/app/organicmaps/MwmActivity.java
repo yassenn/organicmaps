@@ -2621,6 +2621,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
    */
   public void onSearchQuickCellAddStop()
   {
+    // Closing the search cancels its pending pick. One armed while the sheet still slides away would outlive it.
+    if (mSearchPageViewModel.isSearchClosed())
+      return;
+
     final RoutingController controller = RoutingController.get();
     if (controller.getStartPoint() == null || controller.getEndPoint() == null)
     {
