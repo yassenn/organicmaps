@@ -520,6 +520,9 @@ private:
                           TAnimationCreator const & parallelAnimCreator = nullptr);
   void SetAutoPerspective(AutoTilt tilt);
   void ApplyAutoTilt();
+  void StartAutoTilt(ScreenBase::TiltShares const & to);
+  /// The tilt goes from the angle made by hand to the automatic one, without a jump.
+  bool ReleaseManualTilt();
   bool OnManualTilt(ref_ptr<ManualTiltEvent> tiltEvent);
 
   m2::AnyRectD GetCurrentRect() const;

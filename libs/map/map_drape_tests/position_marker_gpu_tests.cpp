@@ -507,7 +507,7 @@ UNIT_TEST(PositionMarkerGpu_OnlyCarsAreTurnedByTheSlope)
         return GetOnScreen(*shape, tilted, body, point).y;
       };
       glm::vec3 const front{0.0f, 1.9f, 0.0f};
-      glm::vec3 const rear{0.0f, -1.2f, 0.0f};
+      glm::vec3 const rear{0.0f, -0.84f, 0.0f};  // The rear wheels.
       float const levelFront = getHeightOnScreen(0.0, front);
       float const levelRear = getHeightOnScreen(0.0, rear);
       // Climbing the front goes up, descending the rear does. The other end stays on the map and does not sink.

@@ -7,8 +7,10 @@
 #include "geometry/point2d.hpp"
 #include "geometry/point_with_altitude.hpp"
 
+#include <chrono>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -61,11 +63,33 @@ struct RouteRoads
   std::vector<Segment> m_segments;
 };
 
-/// Reads the heights of the roads of a route from the maps. It takes a while, so not for the main thread.
-/// \param mwmIds of the maps of the route. The heights of a map that is not here are not known.
-/// \param isCancelled is checked from time to time.
-/// \returns nothing if cancelled.
-std::optional<RouteHeights> ReadRouteHeights(DataSource const & dataSource, RouteRoads const & roads,
-                                             std::map<NumMwmId, MwmSet::MwmId> const & mwmIds,
-                                             std::function<bool()> const & isCancelled);
+/// Reads the heights of the roads of a route from the maps, part by part.
+class RouteHeightsReader
+{
+public:
+  /// \param mwmIds of the maps of the route. The heights of a map that is not here are not known.
+  RouteHeightsReader(DataSource const & dataSource, RouteRoads && roads, std::map<NumMwmId, MwmSet::MwmId> && mwmIds);
+
+  /// Goes on for about |duration|. No map stays open after it.
+  /// \returns true at the end of the route.
+  bool Read(std::chrono::steady_clock::duration duration);
+  /// After the end of the reading.
+  RouteHeights GetHeights();
+
+private:
+  DataSource const & m_dataSource;
+  RouteRoads const m_roads;
+  std::map<NumMwmId, MwmSet::MwmId> const m_mwmIds;
+  std::vector<RouteHeights::Height> m_heights;
+  std::vector<bool> m_isAboveGround;
+  size_t m_next = 0;
+};
+
+/// Reads on the background thread. It is also the thread of the position updates, so they get their turn after every
+/// |partDuration|.
+/// \param isCancelled is checked before every part.
+/// \param onReady is called on the background thread, if not cancelled.
+void ReadRouteHeightsInBackground(std::shared_ptr<RouteHeightsReader> reader, std::function<bool()> isCancelled,
+                                  std::function<void(RouteHeights &&)> onReady,
+                                  std::chrono::steady_clock::duration partDuration = std::chrono::milliseconds(10));
 }  // namespace routing

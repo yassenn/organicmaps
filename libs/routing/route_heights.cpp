@@ -7,6 +7,8 @@
 #include "indexer/feature.hpp"
 #include "indexer/ftypes_matcher.hpp"
 
+#include "platform/platform.hpp"
+
 #include "geometry/mercator.hpp"
 #include "geometry/parametrized_segment.hpp"
 
@@ -14,6 +16,7 @@
 #include "base/math.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <memory>
 #include <utility>
@@ -228,10 +231,19 @@ RouteRoads::RouteRoads(Route const & route)
   route.ForEachPoint([this](geometry::PointWithAltitude const & point) { m_points.push_back(point.GetPoint()); });
 }
 
-std::optional<RouteHeights> ReadRouteHeights(DataSource const & dataSource, RouteRoads const & roads,
-                                             std::map<NumMwmId, MwmSet::MwmId> const & mwmIds,
-                                             std::function<bool()> const & isCancelled)
+RouteHeightsReader::RouteHeightsReader(DataSource const & dataSource, RouteRoads && roads,
+                                       std::map<NumMwmId, MwmSet::MwmId> && mwmIds)
+  : m_dataSource(dataSource)
+  , m_roads(std::move(roads))
+  , m_mwmIds(std::move(mwmIds))
+  , m_heights(m_roads.m_points.size())
+  , m_isAboveGround(m_roads.m_segments.size(), false)
+{}
+
+bool RouteHeightsReader::Read(std::chrono::steady_clock::duration duration)
 {
+  auto const end = std::chrono::steady_clock::now() + duration;
+
   struct Mwm
   {
     Mwm(DataSource const & dataSource, MwmSet::MwmId const & id) : m_features(dataSource, id)
@@ -263,9 +275,9 @@ std::optional<RouteHeights> ReadRouteHeights(DataSource const & dataSource, Rout
       altitudes.clear();
       // Not two maps at once.
       mwm.reset();
-      auto const it = mwmIds.find(numMwmId);
-      if (it != mwmIds.end() && it->second.IsAlive())
-        mwm = std::make_unique<Mwm>(dataSource, it->second);
+      auto const it = m_mwmIds.find(numMwmId);
+      if (it != m_mwmIds.end() && it->second.IsAlive())
+        mwm = std::make_unique<Mwm>(m_dataSource, it->second);
     }
     else if (road && roadId == segment.GetFeatureId())
       return;
@@ -304,26 +316,47 @@ std::optional<RouteHeights> ReadRouteHeights(DataSource const & dataSource, Rout
     return altitude + (altitudes[segment.GetMaxPointId()] - altitude) * part;
   };
 
-  std::vector<Height> heights(roads.m_points.size());
-  std::vector<bool> isAboveGround(roads.m_segments.size(), false);
-  for (size_t i = 0; i < roads.m_segments.size(); ++i)
+  while (m_next < m_roads.m_segments.size())
   {
-    if (i % 64 == 0 && isCancelled())
-      return {};
+    size_t const i = m_next++;
+    auto const & segment = m_roads.m_segments[i];
+    if (segment.IsRealSegment())
+    {
+      loadRoad(segment);
+      if (road && !altitudes.empty())
+      {
+        m_isAboveGround[i] = isRoadAboveGround;
+        if (!m_heights[i])
+          m_heights[i] = getHeight(segment, m_roads.m_points[i]);
+        m_heights[i + 1] = getHeight(segment, m_roads.m_points[i + 1]);
+      }
+    }
 
-    auto const & segment = roads.m_segments[i];
-    if (!segment.IsRealSegment())
-      continue;
-    loadRoad(segment);
-    if (!road || altitudes.empty())
-      continue;
-
-    isAboveGround[i] = isRoadAboveGround;
-    if (!heights[i])
-      heights[i] = getHeight(segment, roads.m_points[i]);
-    heights[i + 1] = getHeight(segment, roads.m_points[i + 1]);
+    if (std::chrono::steady_clock::now() >= end)
+      break;
   }
+  return m_next >= m_roads.m_segments.size();
+}
 
-  return RouteHeights(roads.m_distancesM, std::move(heights), isAboveGround);
+RouteHeights RouteHeightsReader::GetHeights()
+{
+  ASSERT_GREATER_OR_EQUAL(m_next, m_roads.m_segments.size(), ());
+  return RouteHeights(m_roads.m_distancesM, std::move(m_heights), m_isAboveGround);
+}
+
+void ReadRouteHeightsInBackground(std::shared_ptr<RouteHeightsReader> reader, std::function<bool()> isCancelled,
+                                  std::function<void(RouteHeights &&)> onReady,
+                                  std::chrono::steady_clock::duration partDuration)
+{
+  GetPlatform().RunTask(Platform::Thread::Background, [reader = std::move(reader), isCancelled = std::move(isCancelled),
+                                                       onReady = std::move(onReady), partDuration]() mutable
+  {
+    if (isCancelled())
+      return;
+    if (reader->Read(partDuration))
+      onReady(reader->GetHeights());
+    else
+      ReadRouteHeightsInBackground(std::move(reader), std::move(isCancelled), std::move(onReady), partDuration);
+  });
 }
 }  // namespace routing

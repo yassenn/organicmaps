@@ -468,22 +468,19 @@ void RoutingManager::LoadRouteHeights()
       mwmIds.emplace(id, GetMwmId(id));
   }
 
-  GetPlatform().RunTask(Platform::Thread::Background,
-                        [this, &dataSource = m_callbacks.m_dataSourceGetter(), roads = std::move(roads),
-                         mwmIds = std::move(mwmIds), weakRoute = m_routingSession.GetRouteWeak()]() mutable
+  auto weakRoute = m_routingSession.GetRouteWeak();
+  auto const onReady = [this, weakRoute](RouteHeights && heights)
   {
-    auto heights = ReadRouteHeights(dataSource, roads, mwmIds, [&weakRoute] { return weakRoute.expired(); });
-    if (!heights)
-      return;
-
-    GetPlatform().RunTask(Platform::Thread::Gui,
-                          [this, heights = std::move(*heights), weakRoute = std::move(weakRoute)]() mutable
+    GetPlatform().RunTask(Platform::Thread::Gui, [this, weakRoute, heights = std::move(heights)]() mutable
     {
       if (m_routingSession.SetRouteHeights(weakRoute, std::move(heights)) && HasRouteAltitude() &&
           m_routeHeightsCallback)
         m_routeHeightsCallback();
     });
-  });
+  };
+  ReadRouteHeightsInBackground(
+      std::make_shared<RouteHeightsReader>(m_callbacks.m_dataSourceGetter(), std::move(roads), std::move(mwmIds)),
+      [weakRoute] { return weakRoute.expired(); }, onReady);
 }
 
 void RoutingManager::OnExtraRouteReady(RoutesResult const & result)

@@ -12,6 +12,7 @@
 
 #include "platform/location.hpp"
 
+#include "base/scope_guard.hpp"
 #include "base/logging.hpp"
 #include "base/math.hpp"
 
@@ -159,6 +160,8 @@ public:
   {
     df::MyPositionController controller({m_params.m_mode, 0.0 /* timeInBackground */, {}, false, false, {}}, nullptr);
     controller.SetListener(static_cast<df::MyPositionController::Listener *>(this));
+    m_controller = &controller;
+    SCOPE_GUARD(resetController, [this] { m_controller = nullptr; });
 
     double const frameTime = m_params.m_navigation ? 1.0 / 30.0 : 1.0 / 60.0;
     m_stream.AddEvent(make_unique_dp<df::ResizeEvent>(1080, 2340));
@@ -326,7 +329,11 @@ public:
   void OnScaleStarted() override {}
   void OnRotated() override {}
   void OnScrolled(m2::PointD const &) override {}
-  void CorrectScalePoint(m2::PointD &) const override {}
+  void CorrectScalePoint(m2::PointD & pt) const override
+  {
+    if (m_controller)
+      m_controller->CorrectScalePoint(pt);
+  }
   void CorrectGlobalScalePoint(m2::PointD &) const override {}
   void CorrectScalePoint(m2::PointD &, m2::PointD &) const override {}
   void OnScaleEnded() override {}
@@ -382,6 +389,7 @@ private:
   Drive const & m_drive;
   Params const m_params;
   df::UserEventStream m_stream;
+  df::MyPositionController const * m_controller = nullptr;
 };
 
 std::vector<double> EverySecond(double until)

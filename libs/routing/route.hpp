@@ -490,7 +490,7 @@ public:
 
   void SetRoutingSettings(RoutingSettings const & routingSettings) { m_routingSettings = routingSettings; }
 
-  /// Heights are read after the route is ready, so there are none at first, see ReadRouteHeights().
+  /// Heights are read after the route is ready, so there are none at first, see RouteHeightsReader.
   void SetHeights(RouteHeights && heights) { m_heights = std::move(heights); }
   RouteHeights const & GetHeights() const { return m_heights; }
 

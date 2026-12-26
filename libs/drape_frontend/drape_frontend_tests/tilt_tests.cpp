@@ -595,8 +595,11 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_InNavigation)
     map.Swipe(-300);
 
     // The end of the navigation.
+    double const last = map.Degrees();
     map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Reset);
     TEST(!map.Screen().HasManualTilt(), ());
+    TEST_ALMOST_EQUAL_ABS(map.Degrees(), last, 1e-6, ());
+    map.FinishAnimations();
     TEST_ALMOST_EQUAL_ABS(
         map.Screen().GetRotationAngle(),
         isAutoPerspective ? ScreenBase::CalculateAutoPerspectiveAngle(map.Screen().GetScale()) : 0.0, 1e-6, ());
@@ -686,7 +689,7 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_ChangesDuringOtherGestures)
       TEST(map.InAction(), (info));
       bool const isTilted = change == Change::AutoPerspectiveOn;
       // The automatic tilt waits for the end of the gesture.
-      bool const isTiltedNow = change == Change::AutoPerspectiveOff;
+      bool const isTiltedNow = change == Change::AutoPerspectiveOff || change == Change::Reset;
       TEST_EQUAL(map.Degrees() > 0.0, isTiltedNow, (info));
 
       // The gesture goes on and does not bring the old tilt back.
@@ -833,6 +836,49 @@ UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_HandTiltWins)
   TEST_EQUAL(map.Degrees(), 0.0, ());
   map.FinishAutoTilt(AutoTilt::Driving);
   TEST_ALMOST_EQUAL_ABS(map.Degrees(), 40.0, 1e-6, ());
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_NoJumpAfterHandTilt)
+{
+  // In every frame a small step, and never away from the end.
+  auto const checkWay = [](Map & map, double from, double to)
+  {
+    TEST_ALMOST_EQUAL_ABS(map.Degrees(), from, 1e-6, ());
+    for (double prev = from; map.IsAutoTiltChanging(); prev = map.Degrees())
+    {
+      map.Frame();
+      TEST_LESS(std::fabs(map.Degrees() - prev), 4.0, (from, to));
+      TEST_LESS_OR_EQUAL(std::fabs(map.Degrees() - to), std::fabs(prev - to) + 1e-6, (from, to));
+    }
+    TEST_ALMOST_EQUAL_ABS(map.Degrees(), to, 1e-6, (from));
+  };
+
+  for (bool const isFlattened : {false, true})
+  {
+    for (auto const action : {ManualTiltEvent::Action::Reset, ManualTiltEvent::Action::Suspend})
+    {
+      // The end of the navigation, or choosing a position during it.
+      Map map(kTownScale);
+      map.FinishAutoTilt(AutoTilt::Driving);
+      map.Swipe(isFlattened ? 900 : 200);
+      map.FinishAnimations();
+      TEST(map.Screen().HasManualTilt(), ());
+      double const byHand = map.Degrees();
+      TEST_EQUAL(byHand == 0.0, isFlattened, ());
+      map.Send<ManualTiltEvent>(action);
+      map.SetAutoTilt(AutoTilt::Flat);
+      checkWay(map, byHand, 0.0);
+    }
+  }
+
+  // The start of the navigation.
+  Map map(kTownScale);
+  map.Swipe(-300);
+  double const byHand = map.Degrees();
+  TEST_GREATER(byHand, 10.0, ());
+  map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Reset);
+  map.SetAutoTilt(AutoTilt::Driving);
+  checkWay(map, byHand, 40.0);
 }
 
 UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_WaitsForAnimationToPlace)

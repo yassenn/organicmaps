@@ -741,9 +741,14 @@ void UserEventStream::SetAutoPerspective(AutoTilt tilt)
     m_navigator.ResetManualTilt(GetTiltAnchor());
   }
 
-  m_autoTiltFrom = screen.GetAutoTilt();
-  m_autoTiltTo = {.m_close = tilt == AutoTilt::Overview ? 1.0 : 0.0,
-                  .m_driving = tilt == AutoTilt::Driving ? 1.0 : 0.0};
+  StartAutoTilt(
+      {.m_close = tilt == AutoTilt::Overview ? 1.0 : 0.0, .m_driving = tilt == AutoTilt::Driving ? 1.0 : 0.0});
+}
+
+void UserEventStream::StartAutoTilt(ScreenBase::TiltShares const & to)
+{
+  m_autoTiltFrom = GetCurrentScreen().GetAutoTilt();
+  m_autoTiltTo = to;
   m_autoTiltProgress = m_autoTiltFrom == m_autoTiltTo ? 1.0 : 0.0;
   m_autoTiltElapsed = 0.0;
 }
@@ -780,6 +785,18 @@ void UserEventStream::ApplyAutoTilt()
     m_modelViewChanged = true;
 }
 
+bool UserEventStream::ReleaseManualTilt()
+{
+  ScreenBase const & screen = GetCurrentScreen();
+  double const limit = ScreenBase::CalculateManualTiltLimit(screen.GetScale());
+  // The same angle, but as a share of the automatic one.
+  double const share = limit > 0.0 ? std::min(screen.GetRotationAngle() / limit, 1.0) : 0.0;
+  m_navigator.SetAutoTilt({.m_driving = share}, GetTiltAnchor());
+  bool const isChanged = m_navigator.ResetManualTilt(GetTiltAnchor());
+  StartAutoTilt(m_autoTiltTo);
+  return isChanged;
+}
+
 bool UserEventStream::OnManualTilt(ref_ptr<ManualTiltEvent> tiltEvent)
 {
   if (m_state == STATE_TILT)
@@ -794,7 +811,7 @@ bool UserEventStream::OnManualTilt(ref_ptr<ManualTiltEvent> tiltEvent)
       return false;
     // The ends of the animations are calculated for the current tilt.
     ResetMapPlaneAnimations();
-    return m_navigator.ResetManualTilt(GetTiltAnchor());
+    return ReleaseManualTilt();
 
   case ManualTiltEvent::Action::Suspend:
     m_isTiltAllowed = false;
@@ -802,7 +819,10 @@ bool UserEventStream::OnManualTilt(ref_ptr<ManualTiltEvent> tiltEvent)
       return false;
     m_suspendedTilt = GetCurrentScreen().GetManualTilt();
     ResetMapPlaneAnimations();
-    return m_navigator.ResetManualTilt(GetTiltAnchor());
+    // Without the automatic tilt the map is flat at once, as before.
+    if (m_autoTiltTo == ScreenBase::TiltShares() && GetCurrentScreen().GetAutoTilt() == ScreenBase::TiltShares())
+      return m_navigator.ResetManualTilt(GetTiltAnchor());
+    return ReleaseManualTilt();
 
   case ManualTiltEvent::Action::Resume:
   {

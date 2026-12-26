@@ -22,8 +22,12 @@
 #include "defines.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <functional>
+#include <future>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -95,9 +99,17 @@ public:
     return roads;
   }
 
-  std::optional<RouteHeights> Read(RouteRoads const & roads, bool isCancelled = false) const
+  std::shared_ptr<RouteHeightsReader> MakeReader(RouteRoads roads) const
   {
-    return ReadRouteHeights(m_dataSource, roads, m_mwmIds, [isCancelled] { return isCancelled; });
+    auto mwmIds = m_mwmIds;
+    return std::make_shared<RouteHeightsReader>(m_dataSource, std::move(roads), std::move(mwmIds));
+  }
+
+  RouteHeights Read(RouteRoads const & roads) const
+  {
+    auto const reader = MakeReader(roads);
+    TEST(reader->Read(std::chrono::hours(1)), ());
+    return reader->GetHeights();
   }
 
   std::map<NumMwmId, MwmSet::MwmId> m_mwmIds;
@@ -173,22 +185,61 @@ UNIT_TEST(RouteHeights_ReadFromMaps)
   TEST(roads.m_segments.back().IsForward(), ());
 
   auto const heights = reader.Read(roads);
-  TEST(heights, ());
-  auto const & altitudes = heights->GetAltitudes();
+  auto const & altitudes = heights.GetAltitudes();
   TEST_EQUAL(altitudes.size(), points.size(), ());
   for (size_t i = 1; i < points.size(); ++i)
     TEST_LESS_OR_EQUAL(std::fabs(altitudes[i] - GetRoadHeight(points[i])), 1.0, (i, points[i]));
   for (double d = 200.0; d < roads.m_distancesM.back() - 200.0; d += 50.0)
-    TEST_ALMOST_EQUAL_ABS(*heights->GetGrade(d), kGrade, 0.01, (d));
+    TEST_ALMOST_EQUAL_ABS(*heights.GetGrade(d), kGrade, 0.01, (d));
 
   // The way back.
   std::reverse(points.begin(), points.end());
   auto const back = reader.Read(reader.MakeRoads(points));
-  TEST(back, ());
-  TEST_ALMOST_EQUAL_ABS(*back->GetGrade(500.0), -kGrade, 0.01, ());
+  TEST_ALMOST_EQUAL_ABS(*back.GetGrade(500.0), -kGrade, 0.01, ());
+}
 
-  // The route was replaced meanwhile.
-  TEST(!reader.Read(roads, true /* isCancelled */), ());
+UNIT_TEST(RouteHeights_ReadingLetsOthersWork)
+{
+  Platform::ThreadRunner runner;
+  HeightsReader maps;
+  auto const roads = maps.MakeRoads(MakePoints(0, 29));
+  auto const whole = maps.Read(roads);
+
+  for (bool const isReplaced : {false, true})
+  {
+    // Only on the background thread, until the end of the test.
+    size_t otherTasks = 0;
+    size_t otherTasksBeforeHeights = 0;
+    std::optional<RouteHeights> heights;
+    std::promise<void> done;
+
+    // Like the position updates: every task adds the next one.
+    std::function<void()> const other = [&]
+    {
+      if (++otherTasks == 100)
+        done.set_value();
+      else
+        GetPlatform().RunTask(Platform::Thread::Background, other);
+    };
+    GetPlatform().RunTask(Platform::Thread::Background, [&]
+    {
+      ReadRouteHeightsInBackground(maps.MakeReader(roads), [&] { return isReplaced && otherTasks == 3; },
+                                   [&](RouteHeights && res)
+      {
+        otherTasksBeforeHeights = otherTasks;
+        heights = std::move(res);
+      }, std::chrono::seconds(0));
+      other();
+    });
+    done.get_future().wait();
+
+    TEST_EQUAL(heights.has_value(), !isReplaced, ());
+    if (isReplaced)
+      continue;
+    // One segment at a time.
+    TEST_GREATER_OR_EQUAL(otherTasksBeforeHeights, roads.m_segments.size() - 1, ());
+    TEST_EQUAL(heights->GetAltitudes(), whole.GetAltitudes(), ());
+  }
 }
 
 UNIT_TEST(RouteHeights_MapsWithoutHeights)
@@ -200,19 +251,17 @@ UNIT_TEST(RouteHeights_MapsWithoutHeights)
   TEST_EQUAL(both.m_segments.front().GetMwmId(), 0, ());
   TEST_EQUAL(both.m_segments.back().GetMwmId(), 1, ());
   auto const heights = reader.Read(both);
-  TEST(heights, ());
-  TEST(heights->GetAltitudes().empty(), ());
-  TEST_ALMOST_EQUAL_ABS(*heights->GetGrade(500.0), kGrade, 0.01, ());
-  TEST(!heights->GetGrade(2000.0), ());
+  TEST(heights.GetAltitudes().empty(), ());
+  TEST_ALMOST_EQUAL_ABS(*heights.GetGrade(500.0), kGrade, 0.01, ());
+  TEST(!heights.GetGrade(2000.0), ());
 
   // A map that was deleted.
   reader.m_mwmIds.clear();
   auto const unknown = reader.Read(both);
-  TEST(unknown, ());
-  TEST(unknown->GetAltitudes().empty(), ());
-  TEST(!unknown->GetGrade(500.0), ());
+  TEST(unknown.GetAltitudes().empty(), ());
+  TEST(!unknown.GetGrade(500.0), ());
 
   // No route.
-  TEST(reader.Read(RouteRoads()), ());
+  TEST(reader.Read(RouteRoads()).GetAltitudes().empty(), ());
 }
 }  // namespace route_heights_reading_tests
