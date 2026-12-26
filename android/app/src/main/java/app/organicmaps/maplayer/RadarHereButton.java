@@ -2,6 +2,7 @@ package app.organicmaps.maplayer;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -25,8 +26,8 @@ import app.scarpirates.hazards.RadarHere;
 /**
  * The "Radar here" button over the map, in navigation and in free driving: shown while
  * {@link RadarHere} offers it, and for the seconds in which the radar just saved can be undone.
- * It stands at the start side, above the speed box or the buttons there, and moves up for the
- * warning cards.
+ * It stands at the start side, above the speed box or the buttons there (in landscape navigation
+ * beside the buttons of the end side), and moves up for the warning cards.
  */
 final class RadarHereButton
 {
@@ -87,8 +88,16 @@ final class RadarHereButton
     if (frame instanceof ConstraintLayout)
     {
       final ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(wrap, wrap);
-      lp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
       lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
+      if (frame.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE)
+      {
+        // The start side is full there: the turn and the speed limit above, the menu below.
+        lp.endToStart = R.id.map_buttons_inner_right;
+        lp.setMarginEnd(margin);
+        lp.bottomMargin = frame.getResources().getDimensionPixelSize(R.dimen.nav_menu_height) + margin;
+        return lp;
+      }
+      lp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
       lp.setMarginStart(margin);
       // Above the menu and the row of round buttons on it.
       lp.bottomMargin = frame.getResources().getDimensionPixelSize(R.dimen.nav_menu_height) + 2 * margin
