@@ -193,7 +193,6 @@ private:
   std::optional<size_t> m_nearNameMismatch;
   std::optional<size_t> m_farNameMismatch;
   bool m_isRequestedLocality = false;
-  bool m_isHalfTypedLocality = false;
   bool m_hasTypedName = false;
   double m_exactNameBonus = 0.0;  // Already included into m_finalRank.
 

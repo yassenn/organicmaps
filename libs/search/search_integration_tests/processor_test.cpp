@@ -4104,6 +4104,9 @@ UNIT_CLASS_TEST(ProcessorTest, CityName_PartlyTyped)
   TestCity malaga(FromLatLon(36.72, -4.42), "Málaga", "es", 100 /* rank */);
   TestCity maldonado(FromLatLon(-12.59, -69.19), "Puerto Maldonado", "es", 80 /* rank */);
   TestCity menteith(FromLatLon(56.18, -4.28), "Port of Malteith", "es", 20 /* rank */);
+  TestCity barrios(FromLatLon(15.73, -88.6), "Puerto Barrios", "es", 80 /* rank */);
+  // Not near, but on the same side of the ocean.
+  TestVillage bajo(FromLatLon(36.9, -5.9), "Puerto Bajo", "es", 10 /* rank */);
   TestPOI port(FromLatLon(36.713, -4.413), "Puerto de Málaga", "es");
   port.SetTypes({{"landuse", "industrial"}});
 
@@ -4112,18 +4115,24 @@ UNIT_CLASS_TEST(ProcessorTest, CityName_PartlyTyped)
     builder.Add(malaga);
     builder.Add(maldonado);
     builder.Add(menteith);
+    builder.Add(barrios);
   });
   auto const spainId = BuildCountry("Spain", [&](TestMwmBuilder & builder)
   {
     builder.Add(malaga);
     builder.Add(port);
+    builder.Add(bajo);
   });
 
   SetViewport(ms::LatLon(36.72, -4.42), 10000 /* radiusM */);
-  for (std::string const & prefix : {"puerto ", "puerto de ", "port of "})
+  for (std::string const prefix : {"puerto ", "puerto de ", "port of "})
   {
-    for (auto const * name : {"mal", "mala", "malag", "malaga", "malaga "})
+    for (std::string const name : {"mal", "mala", "malag", "malaga", "malaga "})
     {
+      // "of" is a required word until the next one has at least 4 letters, see RemoveLinkWords.
+      if (prefix == "port of " && name == "mal")
+        continue;
+
       auto const request = MakeRequest(prefix + name, "es");
       auto const & results = request->Results();
       // Skip suggests.
@@ -4132,6 +4141,12 @@ UNIT_CLASS_TEST(ProcessorTest, CityName_PartlyTyped)
       TEST(ResultsMatch({*it}, {ExactMatch(spainId, port)}), (prefix, name, results));
     }
   }
+
+  auto const request = MakeRequest("puerto ba", "es");
+  auto const & results = request->Results();
+  auto const it = std::find_if(results.begin(), results.end(), [](Result const & r) { return !r.IsSuggest(); });
+  TEST(it != results.end(), ());
+  TEST(ResultsMatch({*it}, {ExactMatch(spainId, bajo)}), (results));
 }
 
 // Name with several "of" should be a full match for the same query.
@@ -4288,7 +4303,6 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
   // Without near places, half-typed city is better than the closer one with other words.
   SetViewport(ms::LatLon(48.0, 2.0), 10000 /* radiusM */);
   testFirst("port of spa", city);
-  testFirst("city of lond", cityOfLondon);
 }
 
 }  // namespace processor_test

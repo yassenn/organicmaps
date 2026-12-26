@@ -91,8 +91,8 @@ void RemoveStopWordsIfNeeded(QueryTokens & tokens, strings::UniString & prefix)
 template <class IsGenericWordFn>
 void RemoveLinkWords(QueryTokens & tokens, strings::UniString & prefix, IsGenericWordFn && isGenericWord)
 {
-  // Too short words match too much without the link word, so "City of London" is lost for the "city of lo" query.
-  size_t constexpr kMinPrefixLength = 3;
+  // Too short words match too much without the link word, so "City of London" is lost for the "city of lon" query.
+  size_t constexpr kMinPrefixLength = 4;
 
   bool isLinkFound = false;
   for (size_t i = 1; i < tokens.size() && !isLinkFound; ++i)

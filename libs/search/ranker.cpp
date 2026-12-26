@@ -183,9 +183,6 @@ bool IsCountryOrCity(ftypes::LocalityType type)
   UNREACHABLE();
 }
 
-
-// Places that are not farther than this from the user are not covered by the better matched far ones.
-double constexpr kNearDistanceM = 50.0E3;
 }  // namespace
 
 class RankerResultMaker
@@ -526,39 +523,27 @@ public:
     return best;
   }
 
-  // Returns true if the name starts with the query like "port of spa", when its last word is not finished.
-  bool IsHalfTypedName(Tokens const & name) const
-  {
-    auto const & query = m_typedTokens;
-    return m_skipLinkWords && !m_ranker.m_params.m_query.m_prefix.empty() && name.size() >= query.size() &&
-           std::equal(query.begin(), query.end() - 1, name.begin()) &&
-           strings::StartsWith(name[query.size() - 1], query.back());
-  }
-
   void SetExactNameFlags(FeatureType & ft, m2::PointD const & center, RankingInfo const & info, RankerResult & res)
   {
     if (m_isViewportMode || info.m_categorialRequest)
       return;
 
-    bool const isLocality = Model::IsLocalityType(info.m_type);
     if (!m_typedTokens.empty())
     {
       ft.ForEachName([&](int8_t lang, std::string_view name)
       {
-        if (StringUtf8Multilang::IsAltOrOldName(lang))
-          return;
-        TokensVector const nameTokens(name);
-        res.m_hasTypedName |= nameTokens.GetTokens() == m_typedTokens;
-        res.m_isHalfTypedLocality |= isLocality && IsHalfTypedName(nameTokens.GetTokens());
+        if (!StringUtf8Multilang::IsAltOrOldName(lang) && TokensVector(name).GetTokens() == m_typedTokens)
+          res.m_hasTypedName = true;
       });
     }
 
     if (!Model::IsPoiOrBuilding(info.m_type) && info.m_type != Model::TYPE_UNCLASSIFIED)
     {
-      res.m_isRequestedLocality = res.m_hasTypedName && isLocality;
+      res.m_isRequestedLocality = res.m_hasTypedName && Model::IsLocalityType(info.m_type);
       return;
     }
 
+    double constexpr kNearDistanceM = 50.0E3;
     if (mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot) <= kNearDistanceM)
       res.m_nearNameMismatch = GetWholeNameMismatch(ft);
     else if (info.m_cityInName)
@@ -1351,9 +1336,6 @@ void Ranker::PreferExactNames()
            [](RankerResult const & r) { return r.m_farNameMismatch.has_value(); });
   }
 
-  // "city of lond", "port of spa": keep the city above the other far places, but not above the near ones.
-  prefer([](RankerResult const & r) { return r.m_isHalfTypedLocality; },
-         [](RankerResult const & r) { return r.GetDistanceToPivot() > kNearDistanceM; });
   // "port of spain": the city is better than any port in Spain. "puerto real": better than "Real ..." in "el Port".
   // But a place next to the user with exactly the same name is not worse than the city on the other side of the ocean.
   prefer([](RankerResult const & r) { return r.m_isRequestedLocality; },
