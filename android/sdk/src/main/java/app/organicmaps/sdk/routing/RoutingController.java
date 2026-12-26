@@ -530,7 +530,8 @@ public class RoutingController
     }
   }
 
-  private void notifyIfSameStartAndEnd()
+  // prepare() leaves this to its callers: a round trip starts there with equal ends on purpose.
+  public void notifyIfSameStartAndEnd()
   {
     if (mContainer != null && isSamePlace(getStartPoint(), getEndPoint()))
       mContainer.onSameStartAndEndPicked();

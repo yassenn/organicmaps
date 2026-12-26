@@ -1016,6 +1016,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
     MapObject startPoint = MwmApplication.from(this).getLocationHelper().getMyPosition();
     RoutingController.get().prepare(startPoint, endPoint);
+    RoutingController.get().notifyIfSameStartAndEnd();
   }
 
   private void initOnmapDownloader()
