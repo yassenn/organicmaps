@@ -241,6 +241,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
       PowerManagment.setScheme(scheme);
 
       disableOrEnable3DBuildingsForPowerMode(scheme);
+      updatePerspectivePref();
 
       return true;
     });
@@ -394,10 +395,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
 
     final TwoStatePreference auto = getPreference(getString(R.string.pref_marker_car_auto));
     auto.setOnPreferenceChangeListener((preference, newValue) -> {
-      if ((Boolean) newValue)
-        PositionMarker.useConnectedCar(true);
-      else // The car that is shown now stays.
-        PositionMarker.pickCar(PositionMarker.getCarId());
+      PositionMarker.useConnectedCar((Boolean) newValue);
       updatePositionMarkerPrefs();
       return true;
     });
@@ -464,19 +462,25 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     });
   }
 
-  // The 3D driving look has the perspective always on, the user's own choice is back when the look is off.
+  // The 3D driving look has the perspective always on, unless the battery is saved. The user's own choice is back when
+  // the look is off.
   private void updatePerspectivePref()
   {
     final TwoStatePreference pref = getPreference(getString(R.string.pref_3d));
     final boolean isLookOn = Night3dLook.isEnabled();
+    final int scheme = PowerManagment.getScheme();
+    final boolean isSavingPower = scheme == PowerManagment.MEDIUM || scheme == PowerManagment.HIGH;
 
     final Framework.Params3dMode _3d = new Framework.Params3dMode();
     Framework.nativeGet3dMode(_3d);
 
     pref.setShouldDisableView(isLookOn);
     pref.setEnabled(!isLookOn);
-    pref.setSummary(isLookOn ? getString(R.string.pref_3d_by_look_summary) : "");
-    pref.setChecked(isLookOn || _3d.enabled);
+    if (isLookOn)
+      pref.setSummary(isSavingPower ? R.string.pref_3d_power_saving_summary : R.string.pref_3d_by_look_summary);
+    else
+      pref.setSummary("");
+    pref.setChecked(isLookOn ? !isSavingPower : _3d.enabled);
   }
 
   private void initAutoDownloadPrefsCallbacks()
