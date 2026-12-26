@@ -1,10 +1,14 @@
 #include "testing/testing.hpp"
 
 #include "map/framework.hpp"
+#include "map/road_speed_limit.hpp"
 
 #include "indexer/data_source.hpp"
 #include "indexer/feature.hpp"
+#include "indexer/ftypes_matcher.hpp"
 #include "indexer/scales.hpp"
+
+#include "routing_common/car_model.hpp"
 
 #include "geometry/mercator.hpp"
 
@@ -38,7 +42,7 @@ UNIT_TEST(RoadNumber_NoMap)
 }
 
 // On real maps, when SCAR_MAPS names their folder ("Spain_*.mwm"); SCAR_ROADS is a folder to work in:
-//   boxes.txt ("ref minLat minLon maxLat maxLon")  -> roads.txt, the roads with that ref in the box
+//   boxes.txt ("ref minLat minLon maxLat maxLon")  -> roads.txt, the numbered roads, links and roundabouts in the box
 //   places.txt ("lat lon")                       -> around.txt ("microseconds<TAB>numbers")
 //   positions.txt ("lat lon bearing")              -> numbers.txt ("microseconds<TAB>number")
 // The same positions are then read on three threads at once: the answers have to be the same.
@@ -71,10 +75,11 @@ UNIT_TEST(RoadNumber_RealMaps)
       m2::RectD const rect(mercator::FromLatLon(minLat, minLon), mercator::FromLatLon(maxLat, maxLon));
       frm.GetDataSource().ForEachInRect([&](FeatureType & ft)
       {
-        if (ft.GetGeomType() != feature::GeomType::Line || (";" + ft.GetRef() + ";").find(";" + ref + ";") == std::string::npos)
+        if (ft.GetGeomType() != feature::GeomType::Line || !routing::CarModel::AllLimitsInstance().IsRoad(feature::TypesHolder(ft)) ||
+            (ft.GetRef().empty() && !ftypes::IsLinkChecker::Instance()(ft) && !ftypes::IsRoundAboutChecker::Instance()(ft)))
           return;
         ft.ParseGeometry(FeatureType::BEST_GEOMETRY);
-        out << ref << '\t' << ft.GetRef() << '\t';
+        out << ref << '\t' << road_speed_limit::PlainNumbers(ft.GetRef()) << '\t';
         for (size_t i = 0; i < ft.GetPointsCount(); ++i)
         {
           auto const ll = mercator::ToLatLon(ft.GetPoint(i));

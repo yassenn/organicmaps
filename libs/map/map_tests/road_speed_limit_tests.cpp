@@ -144,6 +144,15 @@ UNIT_TEST(RoadNumber_TwoNumbersOnOneRoad)
   TEST_EQUAL(NumberAt({both, Numbered("E-15;N-332", {{0, 0}, {1000, 0}})}, -10, 3, 0), "", ());
 }
 
+UNIT_TEST(RoadNumber_PlainNumbers)
+{
+  using road_speed_limit::PlainNumbers;
+  TEST_EQUAL(PlainNumbers(""), "", ());
+  TEST_EQUAL(PlainNumbers("N-340"), "N-340", ());
+  TEST_EQUAL(PlainNumbers("ES:A-road/A-62;e-road/E 80"), "A-62;E 80", ());
+  TEST_EQUAL(PlainNumbers("ES:CL:Básica/CL-517;;ES. N-road/"), "CL-517", ());
+}
+
 UNIT_TEST(RoadNumber_NumbersWithin)
 {
   std::vector<road_speed_limit::NumberedRoad> const roads{

@@ -45,6 +45,9 @@ double constexpr kRoadNumberRadiusM = 30.0;
 /// kRoadNumberRadiusM there is no other road with another number, nor one alongside without a number.
 std::string SureRoadNumber(std::vector<NumberedRoad> const & roads, m2::PointD const & pt, double bearingDeg);
 
+/// \returns |ref| without the networks the map writes before a number: "ES:A-road/A-62;e-road/E 80" is "A-62;E 80".
+std::string PlainNumbers(std::string const & ref);
+
 /// \returns the refs of the roads within |radiusM| of |pt|, each once, separated by ';'.
 std::string NumbersWithin(std::vector<NumberedRoad> const & roads, m2::PointD const & pt, double radiusM);
 }  // namespace road_speed_limit

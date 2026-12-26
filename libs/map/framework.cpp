@@ -2337,7 +2337,7 @@ std::vector<road_speed_limit::NumberedRoad> CollectNumberedRoads(DataSource cons
       if (!carModel.IsRoad(types))
         return;
       road_speed_limit::NumberedRoad road;
-      road.m_ref = ft.GetRef();
+      road.m_ref = road_speed_limit::PlainNumbers(ft.GetRef());
       road.m_isUnsure = isLink(types) || isRoundabout(types) || isBridgeOrTunnel(types);
       ft.ParseGeometry(FeatureType::BEST_GEOMETRY);
       road.m_points.reserve(ft.GetPointsCount());

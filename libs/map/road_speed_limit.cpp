@@ -150,6 +150,21 @@ std::string SureRoadNumber(std::vector<NumberedRoad> const & roads, m2::PointD c
   return mine.m_ref;
 }
 
+std::string PlainNumbers(std::string const & ref)
+{
+  std::string numbers;
+  strings::Tokenize(ref, ";", [&numbers](std::string_view number)
+  {
+    number.remove_prefix(number.rfind('/') + 1);  // npos + 1 is 0.
+    if (number.empty())
+      return;
+    if (!numbers.empty())
+      numbers += ';';
+    numbers += number;
+  });
+  return numbers;
+}
+
 std::string NumbersWithin(std::vector<NumberedRoad> const & roads, m2::PointD const & pt, double radiusM)
 {
   std::set<std::string> refs;
