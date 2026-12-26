@@ -2,6 +2,7 @@
 
 #include "routing/checkpoints.hpp"
 #include "routing/road_graph.hpp"
+#include "routing/route_style.hpp"
 #include "routing/router_delegate.hpp"
 #include "routing/routing_callbacks.hpp"
 
@@ -77,10 +78,8 @@ public:
   virtual bool FindClosestProjectionToRoad(m2::PointD const & point, m2::PointD const & direction, double radius,
                                            EdgeProj & proj) = 0;
 
-  /// Swap the saved last-route state with the alternative's saved state. Called when the user
-  /// picks an alternative variant so subsequent adjustments and full rebuilds (off-route rebuilds)
-  /// keep the selected variant rather than the original primary. Default: no-op.
-  virtual void SwapAltRouteToActive() {}
+  /// Sets the style of the main route for the next CalculateRoute() calls. Is not called during a calculation.
+  virtual void SetRouteStyle(RouteStyle /* style */) {}
 };
 
 }  // namespace routing

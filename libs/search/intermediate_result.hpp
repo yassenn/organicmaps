@@ -57,7 +57,6 @@ public:
   uint8_t GetRank() const { return m_info.m_rank; }
   uint8_t GetPopularity() const { return m_info.m_popularity; }
   PreRankingInfo const & GetInfo() const { return m_info; }
-  PreRankingInfo & GetInfo() { return m_info; }
 
 #ifdef SEARCH_USE_PROVENANCE
   std::vector<ResultTracer::Branch> const & GetProvenance() const { return m_provenance; }
@@ -187,15 +186,6 @@ private:
   Type m_resultType;
   feature::GeomType m_geomType = feature::GeomType::Undefined;
   bool m_hnPrefixMatch = false;
-
-  // See Ranker::PreferExactNames.
-  // How bad the name is matched. For near places whose name begins with the query, and far ones with the city in it.
-  std::optional<size_t> m_nearNameMismatch;
-  bool m_isNearNameLonger = false;
-  std::optional<size_t> m_farNameMismatch;
-  bool m_isRequestedLocality = false;
-  bool m_hasTypedName = false;
-  double m_exactNameBonus = 0.0;  // Already included into m_finalRank.
 
 #ifdef SEARCH_USE_PROVENANCE
   // The call path in the Geocoder that leads to this result.

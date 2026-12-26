@@ -8,6 +8,7 @@
 #include "search/downloader_search_callback.hpp"
 #include "search/engine.hpp"
 #include "search/mode.hpp"
+#include "search/place_map_finder.hpp"
 #include "search/query_saver.hpp"
 #include "search/result.hpp"
 #include "search/search_params.hpp"
@@ -77,6 +78,13 @@ public:
   // Search for maps by countries or cities.
   bool SearchInDownloader(storage::DownloaderSearchParams params);
 
+  // Finds the map with the city or the town named in |query|, see search/place_map_finder.hpp.
+  // |results| are the final results of the usual search of the same query. |onFound| is called on the UI thread
+  // and only if they don't have what is searched. The map may be already downloaded.
+  using OnPlaceMapFound = std::function<void(storage::CountryId const &)>;
+  void FindPlaceMap(std::string const & query, std::string const & inputLocale, search::Results const & results,
+                    OnPlaceMapFound onFound);
+
   // Search for bookmarks.
   bool SearchInBookmarks(search::BookmarksSearchParams params);
 
@@ -132,6 +140,18 @@ private:
     bool m_isDelayed = false;
   };
 
+  struct PlaceMapSearch
+  {
+    std::string m_inputLocale;
+    std::vector<search::PlaceCandidate> m_candidates;
+    size_t m_current = 0;
+    std::optional<search::PlaceMap> m_best;
+    OnPlaceMapFound m_onFound;
+  };
+
+  void SearchCurrentPlace();
+  void OnPlaceSearched(std::optional<search::PlaceMap> const & placeMap);
+
   bool Search(search::SearchParams params, bool forceSearch);
   void Search(SearchIntent & intent);
 
@@ -152,6 +172,9 @@ private:
   // used for search requests skipping. This field is not guarded
   // because it must be used from the UI thread only.
   SearchIntent m_searchIntents[static_cast<size_t>(search::Mode::Count)];
+
+  // Uses the intent of Mode::Downloader and is dropped together with it. UI thread only.
+  std::shared_ptr<PlaceMapSearch> m_placeMapSearch;
 
   m2::RectD m_viewport;
   bool m_isViewportInitialized = false;

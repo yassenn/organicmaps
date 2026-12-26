@@ -37,6 +37,10 @@ public class SearchPageViewModel extends ViewModel
   @Nullable
   private SearchRequest mPendingRequest;
 
+  // The map which download was started from the search results: keeps the progress row after a rotation.
+  @Nullable
+  private String mStartedMissingMap;
+
   private boolean mCurrentToolbarIsCategory = false;
 
   private boolean mHiddenByPlacePage = false;
@@ -51,6 +55,17 @@ public class SearchPageViewModel extends ViewModel
   public LiveData<Integer> getHistoryRefreshRequest()
   {
     return mHistoryRefreshRequest;
+  }
+
+  @Nullable
+  String getStartedMissingMap()
+  {
+    return mStartedMissingMap;
+  }
+
+  void setStartedMissingMap(@Nullable String countryId)
+  {
+    mStartedMissingMap = countryId;
   }
 
   public void notifyHistoryChanged()

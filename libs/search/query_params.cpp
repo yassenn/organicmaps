@@ -67,21 +67,7 @@ std::map<std::string, std::vector<std::string>> const kSynonyms = {
     {"нов", {"новая", "новый"}},
     {"стар", {"старая", "старый"}},
 };
-
-// Translations of generic words that are a part of the local name, while OSM has no type to match them by category:
-// "Puerto de Algeciras", "Port de Barcelona" are mapped as industrial areas.
-// Used only together with other words, otherwise "port" will be flooded with all the "Puerto ..." places.
-// Do not add "porto", because it is a big city.
-std::map<std::string, std::vector<std::string>> const kGenericWordTranslations = {
-    {"port", {"puerto"}},
-    {"puerto", {"port"}},
-};
 }  // namespace
-
-bool IsTranslatedGenericWord(strings::UniString const & s)
-{
-  return kGenericWordTranslations.contains(ToUtf8(MakeLowerCase(s)));
-}
 
 // QueryParams::Token ------------------------------------------------------------------------------
 void QueryParams::Token::AddSynonym(std::string const & s)
@@ -226,27 +212,22 @@ void QueryParams::RemoveToken(size_t i)
 
 void QueryParams::AddSynonyms()
 {
-  bool const hasOtherWords = GetNumTokens() > 1;
-  auto const addSynonyms = [hasOtherWords](Token & token)
+  for (auto & token : m_tokens)
   {
     std::string const ss = ToUtf8(MakeLowerCase(token.GetOriginal()));
-    auto const addFrom = [&](auto const & synonyms)
-    {
-      auto const it = synonyms.find(ss);
-      if (it != synonyms.end())
-        for (auto const & synonym : it->second)
-          token.AddSynonym(synonym);
-    };
-
-    addFrom(kSynonyms);
-    if (hasOtherWords)
-      addFrom(kGenericWordTranslations);
-  };
-
-  for (auto & token : m_tokens)
-    addSynonyms(token);
+    auto const it = kSynonyms.find(ss);
+    if (it != kSynonyms.end())
+      for (auto const & synonym : it->second)
+        token.AddSynonym(synonym);
+  }
   if (m_hasPrefix)
-    addSynonyms(m_prefixToken);
+  {
+    std::string const ss = ToUtf8(MakeLowerCase(m_prefixToken.GetOriginal()));
+    auto const it = kSynonyms.find(ss);
+    if (it != kSynonyms.end())
+      for (auto const & synonym : it->second)
+        m_prefixToken.AddSynonym(synonym);
+  }
 }
 
 std::string DebugPrint(QueryParams const & params)

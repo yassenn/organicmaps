@@ -86,28 +86,6 @@ void RemoveStopWordsIfNeeded(QueryTokens & tokens, strings::UniString & prefix)
   tokens.erase_if(&IsStopWord);
 }
 
-// "port of algeciras" -> "port algeciras".
-// Removes all link words or none of them, because features' names are compared either with all link words or without.
-template <class IsGenericWordFn>
-void RemoveLinkWords(QueryTokens & tokens, strings::UniString & prefix, IsGenericWordFn && isGenericWord)
-{
-  // Too short words match too much without the link word, so "City of London" is lost for the "city of lon" query.
-  size_t constexpr kMinPrefixLength = 4;
-
-  bool isLinkFound = false;
-  for (size_t i = 1; i < tokens.size() && !isLinkFound; ++i)
-  {
-    bool const isLast = i + 1 == tokens.size() && prefix.size() < kMinPrefixLength;
-    isLinkFound = !isLast && IsLinkWord(tokens[i]) && isGenericWord(tokens[i - 1]);
-  }
-  if (!isLinkFound)
-    return;
-
-  tokens.erase_if(&IsLinkWord);
-  if (IsLinkWord(prefix))
-    prefix.clear();
-}
-
 void TrimLeadingSpaces(std::string & s)
 {
   auto const it = std::find_if(s.cbegin(), s.cend(), [](auto c) { return !strings::IsASCIISpace(c); });
@@ -305,13 +283,6 @@ void Processor::SetQuery(std::string const & query, bool categorialRequest /* = 
 
   // Remove stopwords *after* FillCategories call (it makes exact tokens match).
   RemoveStopWordsIfNeeded(m_query.m_tokens, m_query.m_prefix);
-  RemoveLinkWords(m_query.m_tokens, m_query.m_prefix, [&](strings::UniString const & token)
-  {
-    bool isGeneric = IsTranslatedGenericWord(token);
-    for (int8_t const locale : locales)
-      m_categories.ForEachTypeByName(locale, token, [&isGeneric](uint32_t) { isGeneric = true; });
-    return isGeneric;
-  });
 
   if (!m_isCategorialRequest)
   {

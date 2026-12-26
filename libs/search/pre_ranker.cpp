@@ -165,27 +165,6 @@ public:
 };
 }  // namespace
 
-namespace
-{
-// Same feature can be matched by its full name and by a part of the name + city. The first one is better,
-// but keep the city, because it tells _where_ the user is looking for the feature.
-void KeepCityFromWorseMatch(PreRankingInfo & best, PreRankingInfo const & worse)
-{
-  if (best.m_cityId.IsValid() || !worse.m_cityId.IsValid())
-    return;
-
-  auto const & city = worse.m_tokenRanges[Model::TYPE_CITY];
-  auto const & range = city.Empty() ? worse.m_tokenRanges[Model::TYPE_VILLAGE] : city;
-
-  // Prefer the longest city name.
-  if (best.InnermostTokenRange().IsStrictlyContains(range) && range.Size() > best.m_cityInNameRange.Size())
-  {
-    best.m_cityInNameId = worse.m_cityId;
-    best.m_cityInNameRange = range;
-  }
-}
-}  // namespace
-
 void PreRanker::DbgFindAndLog(std::set<uint32_t> const & ids) const
 {
   for (auto const & r : m_results)
@@ -208,16 +187,7 @@ void PreRanker::Filter()
   /// @DebugNote
   /// Use DbgFindAndLog to check needed ids before and after filtering
 
-  std::sort(m_results.begin(), m_results.end(), lessForUnique);
-  for (size_t best = 0, i = 1; i < m_results.size(); ++i)
-  {
-    if (m_results[best].GetId() == m_results[i].GetId())
-      KeepCityFromWorseMatch(m_results[best].GetInfo(), m_results[i].GetInfo());
-    else
-      best = i;
-  }
-  m_results.erase(std::unique(m_results.begin(), m_results.end(), base::EqualsBy(&PreRankerResult::GetId)),
-                  m_results.end());
+  base::SortUnique(m_results, lessForUnique, base::EqualsBy(&PreRankerResult::GetId));
 
   if (m_params.m_viewportSearch)
     FilterForViewportSearch();

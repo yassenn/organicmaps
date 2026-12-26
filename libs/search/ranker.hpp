@@ -98,8 +98,6 @@ private:
   friend class RankerResultMaker;
 
   void MakeRankerResults();
-  // Puts results with exactly the requested name above the results, which are better only by other factors.
-  void PreferExactNames();
   std::string ResolveAddress(RankerResult const & res) const;
 
   void GetBestMatchName(FeatureType & f, std::string & name) const;

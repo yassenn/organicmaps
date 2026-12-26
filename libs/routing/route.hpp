@@ -1,6 +1,7 @@
 #pragma once
 
 #include "routing/lanes/lane_info.hpp"
+#include "routing/route_style.hpp"
 #include "routing/routing_options.hpp"
 #include "routing/routing_settings.hpp"
 #include "routing/segment.hpp"
@@ -291,6 +292,9 @@ public:
 
   RouteBase() = default;
 
+  RouteStyle GetStyle() const { return m_style; }
+  void SetStyle(RouteStyle style) { m_style = style; }
+
   std::vector<RouteSegment> & GetRouteSegments() { return m_routeSegments; }
   std::vector<RouteSegment> const & GetRouteSegments() const { return m_routeSegments; }
 
@@ -392,6 +396,7 @@ protected:
   template <class DiffFnT>
   std::optional<m2::PointD> FindMaxDiffMidpointImpl(DiffFnT const & isDiff) const;
 
+  RouteStyle m_style = RouteStyle::Main;
   std::vector<RouteSegment> m_routeSegments;
   // |m_haveAltitudes| is true if and only if all route points have altitude information.
   bool m_haveAltitudes = false;
