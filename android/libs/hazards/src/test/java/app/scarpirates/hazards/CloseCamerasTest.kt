@@ -114,6 +114,32 @@ class CloseCamerasTest {
   }
 
   @Test
+  fun theSecondRowWarnsAgainOnTheNextPassLikeTheFirst() {
+    // Both rows come free together once the driver is far away. The next pass is offered the second
+    // row only: had it stayed marked as warned, that pass would be silent.
+    val a = cam("dgt-a", HazardType.FIXED_CAMERA, 40.0, -3.7)
+    val b = cam("dgt-b", HazardType.FIXED_CAMERA, 40.0, -3.7)
+    val engine = HazardAlertEngine(HazardAlertThresholds())
+    var t = t0
+    fun pass(rows: List<Hazard>): List<String> {
+      val out = ArrayList<String>()
+      var m = -1500.0
+      while (m <= 1500.0) {
+        engine.onLocation(HazardFix(north(m), -3.7, 0.0, 14.0), t, rows)?.let { out.add(it.hazard.id) }
+        m += 14.0
+        t += 1000L
+      }
+      // Back to the start by another road, out of range; well within the timed re-arm.
+      engine.onLocation(HazardFix(north(-1500.0), -3.8, 0.0, 14.0), t, rows)
+      t += 60_000L
+      return out
+    }
+    assertEquals(listOf("dgt-a"), pass(listOf(a, b)))
+    assertEquals(listOf("dgt-b"), pass(listOf(b)))
+    assertEquals(1, pass(listOf(a, b)).size)
+  }
+
+  @Test
   fun aCameraTheDriverSaidWatchesTheOtherSideDoesNotSilenceItsNeighbour() {
     // Two rows 10 m apart, no headings. The driver answered "other side" for one of them: they are
     // two cameras then, and the one for this side still warns, whichever comes first.

@@ -104,6 +104,46 @@ class DangerZoneStretchTest {
   }
 
   @Test
+  fun withoutABearingTheOppositeCarriagewaysRowWaitsAtTheSectionsEnd() {
+    for (row in rows) {
+      val twin = rows.first { it.id != row.id && it.id.substringBeforeLast("-") == row.id.substringBeforeLast("-") }
+      val (a, b) = WatchedZone.ends(row)!!
+      // First fix of a trip 200 m past the section's far end, where the other direction's row begins.
+      val past = line(a, b, 0.0, 400.0).last()
+      val engine = HazardAlertEngine(HazardAlertThresholds())
+      val first = engine.onLocation(HazardFix(past[0], past[1], null, 0.0), 1_798_200_000_000L, listOf(row, twin))
+      assertEquals(row.id, null, first?.hazard?.id)
+      // Once it moves on, away from the section: still nothing. Towards it: the row of that direction.
+      val on = line(a, b, 0.0, 800.0).last()
+      assertEquals(row.id, null, engine.onLocation(HazardFix(on[0], on[1], null, 20.0), 1_798_200_010_000L, listOf(row, twin))?.hazard?.id)
+      assertEquals(row.id, twin.id, engine.onLocation(HazardFix(past[0], past[1], null, 20.0), 1_798_200_020_000L, listOf(row, twin))?.hazard?.id)
+    }
+  }
+
+  @Test
+  fun aKnownCameraAheadOnTheRouteSilencesTheSectionLikeAnyOtherRadarZone() {
+    val context = org.robolectric.RuntimeEnvironment.getApplication()
+    val row = rows.first()
+    val (a, b) = WatchedZone.ends(row)!!
+    val pts = line(a, b, 3_000.0, 3_000.0)
+    val mid = pts[pts.size / 2]
+    val camera = Hazard(id = "osm-n1", type = HazardType.FIXED_CAMERA, lat = mid[0], lon = mid[1], createdAt = "2026-12-25T00:00:00Z")
+    fun drive(vararg stored: Hazard): List<String> {
+      context.deleteDatabase("hazards.db")
+      val store = HazardStore(context)
+      try { store.upsert(stored.toList()) } finally { store.close() }
+      HazardAlertService.applyDistanceFactor(1f)
+      var t = 1_798_200_000_000L
+      return pts.mapNotNull { p ->
+        t += 6_700L
+        HazardAlertService.nextAlert(context, HazardFix(p[0], p[1], null, 30.0), route(pts), t)?.hazard?.id
+      }
+    }
+    assertEquals(listOf(row.id), drive(row))
+    assertEquals(listOf(camera.id), drive(row, camera))
+  }
+
+  @Test
   fun joiningASectionMidwayWarnsWithWhatIsLeftAndLeavingItSaysNothing() {
     val row = rows.first()
     val twin = rows.first { it.id != row.id && it.id.substringBeforeLast("-") == row.id.substringBeforeLast("-") }
@@ -125,5 +165,42 @@ class DangerZoneStretchTest {
     val other = row.copy(id = "osm-w5")
     assertTrue(HazardAlertService.speech(HazardAlert(other, 400.0, zoneLengthM = 5_000.0)).startsWith("Danger zone 400 meters ahead"))
     assertEquals(false, WatchedZone.isRadarStretch(other))
+  }
+
+  @Test
+  fun aRoadBesideASectionsEndThatIsNoMotorwayIsAnotherRoad() {
+    for (row in rows) {
+      val (a, b) = WatchedZone.ends(row)!!
+      // The national road passes 100 m from the section's start and then runs along it, 300 m to the side.
+      val pts = line(a, b, 3_000.0, 0.0, side = 100.0).take(16) + line(a, b, -1_000.0, 3_000.0, side = 300.0)
+      val r = route(pts)
+      val national = RouteRoads.parse("${pts.size - 1}\tRN1\n", pts.size - 1)
+      assertEquals(row.id, emptyList<Hazard>(), HazardRouteFilter.filter(listOf(row), r, roads = national))
+      val motorway = RouteRoads.parse("${pts.size - 1}\tRN1;A501\n", pts.size - 1)
+      assertEquals(row.id, listOf(row), HazardRouteFilter.filter(listOf(row), r, roads = motorway))
+      // Motorways were renumbered: another motorway's number proves nothing, only a road without one does.
+      assertEquals(row.id, false, WatchedZone.onOtherRoad(row, "A1"))
+      assertEquals(row.id, false, WatchedZone.onOtherRoad(row, "Autoroute Port Tanger Med - Rabat"))
+      assertEquals(row.id, true, WatchedZone.onOtherRoad(row, "RN1"))
+    }
+  }
+
+  @Test
+  fun theSectionsAreShownSwitchedAndSpokenAsPossibleRadarZones() {
+    for (row in rows) {
+      assertEquals(HazardType.POSSIBLE_RADAR, WatchedZone.shownType(row))
+      assertEquals("never the driver's own hazard recording", null, HazardPrompts.promptKey(row))
+    }
+    // France's danger zones stay what they are.
+    val french = rows[0].copy(id = "fr-dz-2000-1-2", line = null)
+    assertEquals(HazardType.DANGER_ZONE, WatchedZone.shownType(french))
+    assertEquals(app.scarpirates.voice.CustomPromptKey.HAZARD, HazardPrompts.promptKey(french))
+    val settings = HazardSettings(org.robolectric.RuntimeEnvironment.getApplication())
+    settings.setTypeEnabled(HazardType.DANGER_ZONE, false)
+    assertEquals(listOf(rows[0]), HazardLayerController.enabledOnly(listOf(rows[0], french), settings))
+    settings.setTypeEnabled(HazardType.DANGER_ZONE, true)
+    settings.setTypeEnabled(HazardType.POSSIBLE_RADAR, false)
+    assertEquals(listOf(french), HazardLayerController.enabledOnly(listOf(rows[0], french), settings))
+    settings.setTypeEnabled(HazardType.POSSIBLE_RADAR, true)
   }
 }

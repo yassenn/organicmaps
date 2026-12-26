@@ -28,6 +28,7 @@ set(SRC
   relation_track_tests.cpp
   road_speed_limit_tests.cpp
   route_highlights_tests.cpp
+  route_roads_tests.cpp
   routing_manager_tests.cpp
   track_tests.cpp
 )

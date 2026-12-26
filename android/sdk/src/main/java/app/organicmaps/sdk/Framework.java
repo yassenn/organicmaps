@@ -515,6 +515,11 @@ public class Framework
   @NonNull
   public static native double[] nativeGetRoutePolyline();
 
+  /// Road numbers along the active route, one per segment of nativeGetRoutePolyline(), runs of equal
+  /// neighbours as "count TAB refs LF". Empty when no valid route is built.
+  @NonNull
+  public static native String nativeGetRouteRoadRefs();
+
   /// Number of points of the active route polyline (0 = no route), without copying the polyline.
   public static native int nativeGetRoutePointCount();
 

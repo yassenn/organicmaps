@@ -59,6 +59,7 @@ object HazardRouteFilter {
    * input is returned; otherwise only the hazards within [corridorMeters] of the route that
    * are not monitoring the opposite carriageway. [overrides] carries the driver's answers
    * from the approach card (id -> [UserDirection]); an override wins over the row's heading.
+   * [roads]: the route's road numbers, where known; they tell a zone's road from one beside it.
    */
   @JvmOverloads
   fun filter(
@@ -67,6 +68,7 @@ object HazardRouteFilter {
     corridorMeters: Double = DEFAULT_CORRIDOR_METERS,
     maxHeadingOffsetDeg: Double = DEFAULT_MAX_HEADING_OFFSET_DEG,
     overrides: Map<String, UserDirection> = emptyMap(),
+    roads: RouteRoads? = null,
   ): List<Hazard> {
     // Fewer than two points is not a usable polyline -> no route -> show everything.
     if (routeLatLon.size < 4) return hazards
@@ -97,7 +99,7 @@ object HazardRouteFilter {
     // long route does not measure every point against every segment. Same answers inside the
     // corridor; a point farther out is dropped either way.
     val segIndex =
-      if (native == null && n * (routeLatLon.size / 2) > INDEX_MIN_WORK) RoutePath.of(routeLatLon).index else null
+      if (native == null && n * (routeLatLon.size / 2) > INDEX_MIN_WORK) RoutePath.of(routeLatLon, roads).index else null
     val radius = maxOf(corridor, WatchedZone.END_CORRIDOR_METERS)
     val dist = DoubleArray(n)
     val bearing = DoubleArray(n)
@@ -115,19 +117,19 @@ object HazardRouteFilter {
         bearing[i] = seg?.bearingDeg ?: 0.0
       }
     }
-    val path by lazy(LazyThreadSafetyMode.NONE) { RoutePath.of(routeLatLon) }
+    val path by lazy(LazyThreadSafetyMode.NONE) { RoutePath.of(routeLatLon, roads) }
     val kept = ArrayList<Hazard>(hazards.size)
     for (k in hazards.indices) {
       val h = hazards[k]
       val i = first[k]
       if (WatchedZone.isZone(h)) {
         // On the route when BOTH ends lie on it: the route runs along the zone, whatever the
-        // road does in between. Otherwise only when a part of the route follows the zone (it
+        // road does in between, unless its road numbers say it is the road beside. Otherwise only when a part of the route follows the zone (it
         // starts, ends, joins or leaves inside it); one that merely touches an end is a side road.
         val a = dist[i]
         val b = dist[i + 1]
         val on = a.isNaN() || b.isNaN() ||
-          (a <= WatchedZone.END_CORRIDOR_METERS && b <= WatchedZone.END_CORRIDOR_METERS) ||
+          (a <= WatchedZone.END_CORRIDOR_METERS && b <= WatchedZone.END_CORRIDOR_METERS && !path.isOnAnotherRoad(h)) ||
           path.stretchOn(h) != null
         // A one-way zone is on the route only when the route drives it the way its line runs.
         if (on && !(WatchedZone.isOneWay(h) && path.runsAgainst(h))) kept.add(h)

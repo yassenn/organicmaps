@@ -26,8 +26,6 @@ interface HazardStoreReader {
 }
 
 /** Columns of the SELECTs below, in mapper order. */
-private val OSM_ID = Regex("osm-[nrw](\\d+)")
-
 private const val HAZARD_COLUMNS =
   "id, type, lat, lon, heading, created_at, expires_at, confirms, dismisses, osm_id, road, payload"
 
@@ -255,8 +253,9 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
    *
    * Standing close is not enough to be the same camera: a row without a heading is compatible with
    * anything, the other carriageway's camera included. So the two must also be known to be one:
-   * the same OpenStreetMap object under another id ([kin]), the official row this row was merged
-   * into, or two headings that agree. And "other side" never goes to a row without a heading.
+   * the official row this row was merged into, or two headings that agree. (An OpenStreetMap
+   * relation and its device node have unrelated numbers and no row names the other, so an id
+   * change without headings carries nothing: the driver is asked again.) And "other side" never goes to a row without a heading.
    * Returns what to write once the transaction is committed ([keep]).
    */
   private fun carryAnswers(db: SQLiteDatabase, left: List<Leaving>): List<Carry> {
@@ -269,18 +268,12 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
       if (db.rawQuery("SELECT 1 FROM hazards WHERE id = ?", arrayOf(old.id)).use { it.moveToFirst() }) continue // it is back
       val heirs = storedNear(db, old).filter { it.id !in leaving.neighboursBefore && CameraTwins.areTwins(old, it) }
       val heir = heirs.singleOrNull() ?: continue
-      val one = leaving.merged || kin(old.id, heir.id) || (old.heading != null && heir.heading != null)
+      val one = leaving.merged || (old.heading != null && heir.heading != null)
       if (!one) continue
       if (answer == UserDirection.OPPOSITE && heir.heading == null) continue
       out.add(Carry(heir.id, answer))
     }
     return out
-  }
-
-  /** The same OpenStreetMap object number under osm-n, osm-r or osm-w. */
-  private fun kin(a: String, b: String): Boolean {
-    val x = OSM_ID.matchEntire(a)?.groupValues?.get(1) ?: return false
-    return x == OSM_ID.matchEntire(b)?.groupValues?.get(1)
   }
 
   /**

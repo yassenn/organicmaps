@@ -179,13 +179,13 @@ class StoreReviewFixesTest {
         cam("osm-n9", 40.00036),            // no heading, another object: nothing says it is the same camera
         cam("osm-n10", 40.20036, heading = 90), // the old row had no heading
         cam("osm-n700", 40.4),              // the same object under its node id, but "other side" and no heading
-        cam("osm-n800", 40.6),              // the same object, "this side": carried
+        cam("osm-n800", 40.6),              // a relation and a node that happen to share a number are two objects
       ))
       assertEquals(null, answers.get("osm-n9"))
       assertEquals(null, answers.get("osm-n10"))
       assertEquals(null, answers.get("osm-n700"))
-      assertEquals(UserDirection.OURS, answers.get("osm-n800"))
-      assertEquals(5, answers.all().size)
+      assertEquals(null, answers.get("osm-n800"))
+      assertEquals(4, answers.all().size)
     } finally {
       store.close()
       forget()
@@ -289,4 +289,26 @@ class StoreReviewFixesTest {
     }
   }
 
+  @Test
+  fun theEngineSkipsARowItCannotMeasureAndWarnsAboutTheRest() {
+    // Straight into the engine, as if a row had got past everything else. Its line passes every
+    // check of a zone and then throws as soon as it is measured.
+    var thrown = 0
+    val trap = object : AbstractList<List<Double>>() {
+      private val points = listOf(listOf(34.0, -6.0), listOf(34.02, -6.0), listOf(34.04, -6.0))
+      override val size get() = points.size
+      override fun get(index: Int): List<Double> {
+        // project() and lengthM() walk the line pair by pair; the checks before them use iterators and the ends.
+        if (Throwable().stackTrace.any { it.methodName == "lengthM" }) { thrown++; throw IllegalStateException("cannot be measured") }
+        return points[index]
+      }
+    }
+    val broken = brokenZone().copy(line = trap)
+    assertEquals(true, WatchedZone.isZone(broken))
+    val camera = cam("osm-n1", 34.003).copy(lon = -6.0)
+    val engine = HazardAlertEngine(HazardAlertThresholds())
+    val first = engine.onLocation(HazardFix(34.0, -6.0, 0.0, 14.0), 1_798_200_000_000L, listOf(broken, camera))
+    assertEquals("the row did throw", true, thrown > 0)
+    assertEquals(camera.id, first?.hazard?.id)
+  }
 }

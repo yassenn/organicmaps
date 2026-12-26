@@ -54,6 +54,8 @@ set(SRC
   road_speed_limit.hpp
   route_highlights.cpp
   route_highlights.hpp
+  route_roads.cpp
+  route_roads.hpp
   routing_manager.cpp
   routing_manager.hpp
   routing_mark.cpp

@@ -234,6 +234,10 @@ class HazardAlertEngine(
       }
     }
 
+    // One row per carriageway, and both begin where the other ends: without a direction of travel the
+    // row of the other carriageway would speak to a driver just past the section. Wait for one.
+    if (WatchedZone.isOneWay(zone) && bearing == null) return null
+
     val threshold = thresholds.forType(zone.type, fix.speedMps)
     val endToEnd = distanceMeters(a[0], a[1], b[0], b[1])
     var nearest = Double.MAX_VALUE
@@ -243,7 +247,7 @@ class HazardAlertEngine(
       val other = if (k == 0) b else a
       if (toEnds[k] > threshold || toEnds[k] >= nearest) continue
       // One-way: only for a driver going the way the line runs (leaving by its far end is no entry).
-      if (WatchedZone.isOneWay(zone) && bearing != null && HazardRouteFilter.headingDeltaDeg(bearing, here.bearingDeg) > 90.0) continue
+      if (WatchedZone.isOneWay(zone) && HazardRouteFilter.headingDeltaDeg(bearing!!, here.bearingDeg) > 90.0) continue
       if (isBehindPoint(fix, end[0], end[1], bearing)) continue
       // Coming from inside (the driver has been well nearer the other end) and heading away from it:
       // this is the exit of a zone whose road runs far off its straight line, not an entry.

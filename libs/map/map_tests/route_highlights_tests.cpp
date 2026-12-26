@@ -11,9 +11,13 @@
 
 #include "drape/color.hpp"
 
+#include "base/logging.hpp"
+#include "base/math.hpp"
 #include "base/scope_guard.hpp"
+#include "base/timer.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <functional>
 #include <vector>
@@ -40,6 +44,49 @@ UNIT_TEST(RouteHighlights_SectionAlongRoute)
   for (size_t i = 0; i < colors.size(); ++i)
     TEST_EQUAL(colors[i].empty(), !(i >= 2 && i < 5), (i));
   TEST_EQUAL(colors[2], route_highlights::GetColor(RouteHighlight::Kind::SectionCamera), ());
+}
+
+UNIT_TEST(RouteHighlights_LongRouteWithFiftyZones)
+{
+  // 50,000 points, 15 m apart, on a road that winds; 50 radar zones of 5 km, 10 km apart.
+  std::vector<ms::LatLon> road;
+  for (int i = 0; i < 50000; ++i)
+    road.emplace_back(35.0 + i * 0.000135, -5.0 + 0.02 * std::sin(i * 0.002));
+  std::vector<m2::PointD> pts;
+  for (auto const & p : road)
+    pts.push_back(mercator::FromLatLon(p));
+  std::vector<RouteHighlight> zones;
+  for (int k = 0; k < 50; ++k)
+    zones.push_back({road[200 + k * 990], road[200 + k * 990 + 330], RouteHighlight::Kind::PossibleRadar});
+
+  base::Timer timer;
+  auto const colors = ComputeSegmentColors(pts, zones);
+  LOG(LINFO, ("50 zones on a route of", pts.size(), "points:", timer.ElapsedMilliseconds(), "ms"));
+
+  TEST_EQUAL(colors.size(), pts.size() - 1, ());
+  for (int i = 0; i < static_cast<int>(colors.size()); ++i)
+  {
+    int const k = (i - 200) / 990;
+    bool const inside = i >= 200 && k < 50 && (i - 200) % 990 < 330;
+    TEST_EQUAL(!colors[i].empty(), inside, (i));
+  }
+}
+
+UNIT_TEST(RouteHighlights_SnapsWithinItsRadiusAtAnyLatitude)
+{
+  // 45 m beside the road is on it, 55 m is not, near the equator as in the far north.
+  for (double const lat : {1.0, 35.0, 41.0, 60.0, 70.0})
+  {
+    std::vector<m2::PointD> pts;
+    for (int i = 0; i <= 10; ++i)
+      pts.push_back(mercator::FromLatLon(lat + i * 0.001, 2.0));
+    double const perLon = 111320.0 * std::cos(lat * math::pi / 180.0);
+    for (double const m : {45.0, 55.0})
+    {
+      RouteHighlight const zone{{lat + 0.002, 2.0 + m / perLon}, {lat + 0.005, 2.0 + m / perLon}, RouteHighlight::Kind::PossibleRadar};
+      TEST_EQUAL(ComputeSegmentColors(pts, {zone}).empty(), m > 50.0, (lat, m));
+    }
+  }
 }
 
 UNIT_TEST(RouteHighlights_OppositeDirectionAndFarAwayIgnored)

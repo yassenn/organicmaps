@@ -65,7 +65,13 @@ public final class HazardLayerController {
    */
   public void renderViewport(double minLat, double minLon, double maxLat, double maxLon,
                              @Nullable double[] routeLatLon) {
-    renderBoxes(new double[][] {{minLat, minLon, maxLat, maxLon}}, routeLatLon);
+    renderViewport(minLat, minLon, maxLat, maxLon, routeLatLon, null);
+  }
+
+  /** As above, with the route's road numbers: they tell a radar zone's road from one beside it. */
+  public void renderViewport(double minLat, double minLon, double maxLat, double maxLon,
+                             @Nullable double[] routeLatLon, @Nullable RouteRoads roads) {
+    renderBoxes(new double[][] {{minLat, minLon, maxLat, maxLon}}, routeLatLon, roads);
   }
 
   /**
@@ -74,6 +80,10 @@ public final class HazardLayerController {
    * {@link #renderViewport(double, double, double, double, double[])}. Async; any thread.
    */
   public void renderBoxes(final double[][] boxes, @Nullable double[] routeLatLon) {
+    renderBoxes(boxes, routeLatLon, null);
+  }
+
+  private void renderBoxes(final double[][] boxes, @Nullable double[] routeLatLon, @Nullable RouteRoads roads) {
     final String nowUtc = HazardTimes.nowUtc(System.currentTimeMillis());
     final double[] route = (routeLatLon != null) ? routeLatLon : EMPTY_ROUTE;
     // Each request gets a generation; only the newest one may reach the map, so a slow,
@@ -94,7 +104,7 @@ public final class HazardLayerController {
         // leaving the map without marks until the next viewport change.
         mMainHandler.postDelayed(() -> {
           if (mGeneration.get() == generation)
-            renderBoxes(boxes, routeLatLon);
+            renderBoxes(boxes, routeLatLon, roads);
         }, RETRY_MS);
         return;
       }
@@ -106,13 +116,13 @@ public final class HazardLayerController {
       final Map<String, UserDirection> overrides = mDirections.all();
       final List<Hazard> shown = HazardRouteFilter.INSTANCE.filter(
           hazards, route, HazardRouteFilter.DEFAULT_CORRIDOR_METERS,
-          HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG, overrides);
+          HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG, overrides, roads);
       final List<Hazard> enabled = enabledOnly(shown);
       // Tramo sections (red), jams (red/yellow), roadworks (orange) and radar zones (purple) recolour
       // the route line itself; native snaps them onto the route and only redraws it when the set
       // changes. Route-only. Measured here: a long route must not hold the main thread.
       final HazardRouteHighlights.Result highlights = route.length >= 4
-          ? HazardRouteHighlights.forRoute(enabledOnly(hazards), enabled, route)
+          ? HazardRouteHighlights.forRoute(enabledOnly(hazards), enabled, route, roads)
           : HazardRouteHighlights.empty();
       mMainHandler.post(() -> {
         if (mGeneration.get() == generation)
@@ -157,7 +167,7 @@ public final class HazardLayerController {
       ids[k] = h.getId();
       latlons[2 * k] = h.getLat();
       latlons[2 * k + 1] = h.getLon();
-      ordinals[k] = ordinalFor(h.getType());
+      ordinals[k] = ordinalFor(WatchedZone.shownType(h));
       // Compass direction the camera enforces (0..359); -1 when the row has none.
       final Integer heading = h.getHeading();
       headings[k] = (heading != null) ? heading : -1;
@@ -186,7 +196,7 @@ public final class HazardLayerController {
   static List<Hazard> enabledOnly(List<Hazard> hazards, HazardSettings settings) {
     final List<Hazard> out = new ArrayList<>(hazards.size());
     for (int i = 0; i < hazards.size(); i++)
-      if (settings.isTypeEnabled(hazards.get(i).getType()))
+      if (settings.isTypeEnabled(WatchedZone.shownType(hazards.get(i))))
         out.add(hazards.get(i));
     return out;
   }

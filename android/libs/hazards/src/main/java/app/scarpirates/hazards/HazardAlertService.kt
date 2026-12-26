@@ -101,14 +101,16 @@ object HazardAlertService {
       road = currentRoad(),
     )
     val route = try { Framework.nativeGetRoutePolyline() } catch (_: Throwable) { null }
+    val roads = if (route == null || route.size < 4) null
+      else try { RouteRoads.parse(Framework.nativeGetRouteRoadRefs(), route.size / 2 - 1) } catch (_: Throwable) { null }
     val atMillis = System.currentTimeMillis()
-    checks.submit { checkFix(context, fix, route, atMillis) }
+    checks.submit { checkFix(context, fix, route, roads, atMillis) }
   }
 
-  private fun checkFix(context: Context, fix: HazardFix, route: DoubleArray?, atMillis: Long) {
+  private fun checkFix(context: Context, fix: HazardFix, route: DoubleArray?, roads: RouteRoads?, atMillis: Long) {
     try {
       val answers = HazardDirectionStore(context).all()
-      val alert = nextAlert(context, fix, route, atMillis, answers) ?: return
+      val alert = nextAlert(context, fix, route, atMillis, answers, roads) ?: return
       // A camera the driver marked "other side" (green) is not spoken: it only re-opens the
       // direction card so a wrong answer can be taken back. Everything else is warned,
       // including cameras whose direction is still unknown.
@@ -132,18 +134,19 @@ object HazardAlertService {
     route: DoubleArray?,
     atMillis: Long,
     answers: Map<String, UserDirection> = emptyMap(),
+    roads: RouteRoads? = null,
   ): HazardAlert? {
     val settings = HazardSettings(context)
     val store = HazardStore(context)
     try {
       val nearby = store.activeHazardsInBox(
         HazardTimes.nowUtc(atMillis), fix.lat - BOX_DEG, fix.lon - BOX_DEG, fix.lat + BOX_DEG, fix.lon + BOX_DEG,
-      ).filter { settings.isAlertEnabled(it.type) }
+      ).filter { settings.isAlertEnabled(WatchedZone.shownType(it)) }
       // With an active route, warn ONLY about what the map shows: hazards on the route that
       // enforce our direction of travel (same filter as the map layer, incl. the driver's
       // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
       val candidates = if (route != null && route.size >= 4)
-        onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers), route)
+        onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers, roads = roads), route, roads)
       else nearby
       val alert = synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates, answers) } ?: return null
       // The zone counts as announced either way: once past the camera it does not start talking.
@@ -167,7 +170,7 @@ object HazardAlertService {
     answers: Map<String, UserDirection>,
   ): Boolean {
     val zone = alert.hazard
-    if (zone.type != HazardType.POSSIBLE_RADAR || !settings.isAlertEnabled(HazardType.FIXED_CAMERA)) return false
+    if (!WatchedZone.isRadarStretch(zone) || !settings.isAlertEnabled(HazardType.FIXED_CAMERA)) return false
     val line = zone.line ?: return false
     val box = LineBounds.of(zone) ?: return false
     val here = if (alert.distanceM > 0) null else WatchedZone.project(line, fix.lat, fix.lon).alongM
@@ -186,9 +189,9 @@ object HazardAlertService {
   }
 
   /** Watched zones take the stretch of road the route drives: its real entry, exit and length. */
-  private fun onRoute(hazards: List<Hazard>, route: DoubleArray): List<Hazard> {
+  private fun onRoute(hazards: List<Hazard>, route: DoubleArray, roads: RouteRoads?): List<Hazard> {
     if (hazards.none(WatchedZone::isZone)) return hazards
-    val path = RoutePath.of(route)
+    val path = RoutePath.of(route, roads)
     return hazards.map { if (WatchedZone.isZone(it)) path.fitted(it) else it }
   }
 
@@ -251,7 +254,7 @@ object HazardAlertService {
     val resolver = promptResolver ?: synchronized(this) {
       promptResolver ?: buildResolver(context).also { promptResolver = it }
     }
-    val key = HazardPrompts.promptKey(alert.hazard.type)
+    val key = HazardPrompts.promptKey(alert.hazard)
     promptPlayer.play(if (key == null) VoicePromptSource.TtsFallback else resolver.resolve(key), speech(alert))
   }
 

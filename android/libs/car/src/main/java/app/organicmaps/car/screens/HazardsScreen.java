@@ -103,7 +103,7 @@ public class HazardsScreen extends BaseMapScreen
   {
     final double distanceM = WatchedZone.distanceM(hazard, lat, lon);
     final Row.Builder builder = new Row.Builder();
-    builder.setTitle(typeName(hazard.getType()));
+    builder.setTitle(typeName(WatchedZone.shownType(hazard)));
     final SpannableString distanceText = new SpannableString(" ");
     distanceText.setSpan(DistanceSpan.create(
         RoutingHelpers.createDistance(StringUtils.nativeFormatDistance(distanceM))),

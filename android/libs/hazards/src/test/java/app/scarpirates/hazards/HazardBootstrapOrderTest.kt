@@ -51,9 +51,38 @@ class HazardBootstrapOrderTest {
     HazardBootstrap.onAppCreate(context)
     // Nothing was done on the calling thread: when onAppCreate returns no step has run there.
     assertTrue(done.await(60, TimeUnit.SECONDS))
-    assertEquals(listOf("start", "seed done", "pack", "pack done", "refresh"), steps.map { it.first })
+    assertEquals(listOf("start", "seed done", "workers", "pack", "pack done", "refresh"), steps.map { it.first })
     assertEquals(setOf("hazard-trip-pack"), steps.map { it.second }.toSet())
     assertTrue(caller != "hazard-trip-pack")
+  }
+
+  @Test
+  fun theSyncWorkersAreScheduledAfterTheSeedAndBeforeThePack() {
+    val steps = Collections.synchronizedList(ArrayList<String>())
+    val done = CountDownLatch(1)
+    HazardBootstrap.onStep = { step ->
+      steps.add(step)
+      if (step == "refresh") done.countDown()
+    }
+    HazardBootstrap.prepareAsync(context) { steps.add("workers") }
+    assertTrue(done.await(60, TimeUnit.SECONDS))
+    assertEquals(listOf("start", "seed done", "workers", "pack", "pack done", "refresh"), steps)
+  }
+
+  @Test
+  fun aFailedSeedAndAFailedPackAreLoggedWithTheirStackTrace() {
+    val broken = object : android.content.ContextWrapper(context) {
+      override fun getApplicationContext() = this
+      override fun getAssets(): android.content.res.AssetManager = throw IllegalStateException("no assets here")
+    }
+    HazardSyncState(context).lastServerTime = null
+    val done = CountDownLatch(1)
+    HazardBootstrap.onStep = { if (it == "refresh") done.countDown() }
+    org.robolectric.shadows.ShadowLog.clear()
+    HazardBootstrap.prepareAsync(broken) {}
+    assertTrue(done.await(60, TimeUnit.SECONDS))
+    val traces = org.robolectric.shadows.ShadowLog.getLogs().filter { it.tag == "ScarHazard" && it.throwable is IllegalStateException }.map { it.msg }
+    assertEquals(traces.toString(), 2, traces.size)
   }
 
   @Test

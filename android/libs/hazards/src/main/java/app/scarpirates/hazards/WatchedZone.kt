@@ -40,7 +40,18 @@ object WatchedZone {
   /** A stretch the official Moroccan list names as holding a radar somewhere: spoken as a possible radar zone. */
   @JvmStatic
   fun isRadarStretch(h: Hazard): Boolean =
-    h.type == HazardType.POSSIBLE_RADAR || (h.type == HazardType.DANGER_ZONE && h.id.startsWith("ma-bo") && isZone(h))
+    h.type == HazardType.POSSIBLE_RADAR || isMotorwaySection(h)
+
+  /** One of the official Moroccan list's sections "on the motorway axes" (its annex 2, part 2). */
+  private fun isMotorwaySection(h: Hazard): Boolean =
+    h.type == HazardType.DANGER_ZONE && h.id.startsWith("ma-bo") && isZone(h)
+
+  /**
+   * The type [h] is shown, switched and spoken as. The Moroccan motorway sections are stored as
+   * danger zones, but that name is for France's zones: to the driver they are possible radar zones.
+   */
+  @JvmStatic
+  fun shownType(h: Hazard): HazardType = if (isRadarStretch(h)) HazardType.POSSIBLE_RADAR else h.type
 
   /** First and last point of the zone line as [lat, lon], or null when the row has no usable line. */
   @JvmStatic
@@ -116,19 +127,36 @@ object WatchedZone {
     if (text.isNullOrBlank()) emptySet()
     else MOROCCAN_REF.findAll(text).map { it.groupValues[1].takeLast(1) + it.groupValues[2] }.toSet()
 
+  /** What a road's number says about a zone. */
+  enum class RoadMatch { SAME, OTHER, UNKNOWN }
+
+  /**
+   * Whether [road] (a name or reference, of the road driven or of a piece of the route) is the
+   * zone's road. A Moroccan motorway section is known to lie on a motorway even when its number is
+   * not known: a road that has numbers and none of them a motorway's (A...) is another road.
+   * Motorways there have been renumbered, so another motorway number than the row's is no proof.
+   */
+  @JvmStatic
+  fun roadMatch(zone: Hazard, road: String?): RoadMatch {
+    val moroccan = isRadarStretch(zone)
+    val here = if (moroccan) moroccanRefsIn(road) else refsIn(road)
+    if (here.isEmpty()) return RoadMatch.UNKNOWN
+    val zoneRefs = if (moroccan) moroccanRefsIn(zone.road) else refsIn(zone.road)
+    if (zoneRefs.any { it in here }) return RoadMatch.SAME
+    if (isMotorwaySection(zone)) {
+      if (here.none { it.startsWith("A") }) return RoadMatch.OTHER
+      return if (zoneRefs.isEmpty()) RoadMatch.SAME else RoadMatch.UNKNOWN
+    }
+    return if (zoneRefs.isEmpty()) RoadMatch.UNKNOWN else RoadMatch.OTHER
+  }
+
   /**
    * True when the driver is known to be on another road than the zone's: the current road names a
    * reference and none of them is the zone's (route on the AP-7, zone on the N-340 beside it).
    * Unknown on either side -> false: a missed warning costs more than an extra one.
    */
   @JvmStatic
-  fun onOtherRoad(zone: Hazard, currentRoad: String?): Boolean {
-    val refs = if (zone.type == HazardType.POSSIBLE_RADAR) ::moroccanRefsIn else ::refsIn
-    val zoneRefs = refs(zone.road)
-    val here = refs(currentRoad)
-    if (zoneRefs.isEmpty() || here.isEmpty()) return false
-    return zoneRefs.none { it in here }
-  }
+  fun onOtherRoad(zone: Hazard, currentRoad: String?): Boolean = roadMatch(zone, currentRoad) == RoadMatch.OTHER
 
   internal fun meters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val dy = (lat2 - lat1) * 111_132.0
