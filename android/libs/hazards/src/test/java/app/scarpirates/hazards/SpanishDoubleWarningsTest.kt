@@ -135,13 +135,13 @@ class SpanishDoubleWarningsTest {
     )
 
   /** Warnings on the straight road [from] -> [to], one position a second at 90 km/h. */
-  private fun straight(engine: HazardAlertEngine, rows: List<Hazard>, from: Double, to: Double, answers: Map<String, UserDirection> = emptyMap()): List<Said> {
+  private fun straight(engine: HazardAlertEngine, rows: List<Hazard>, from: Double, to: Double, answers: Map<String, UserDirection> = emptyMap(), speed: Double = 25.0): List<Said> {
     val said = ArrayList<Said>()
-    val steps = (Math.abs(to - from) / 25).toInt()
+    val steps = (Math.abs(to - from) / speed).toInt()
     for (i in 0..steps) {
       clock += 1_000
       val m = from + (to - from) * i / steps
-      engine.onLocation(HazardFix(lat(m), 0.0, if (to > from) 0.0 else 180.0, 25.0, null), clock, rows, answers)?.let { said.add(Said(m, it)) }
+      engine.onLocation(HazardFix(lat(m), 0.0, if (to > from) 0.0 else 180.0, speed, null), clock, rows, answers)?.let { said.add(Said(m, it)) }
     }
     return said
   }
@@ -170,6 +170,27 @@ class SpanishDoubleWarningsTest {
         assertEquals((farthest - lat(0.0)) * 111_132.0, said[0].alert.zoneLengthM!!, 20.0)
       }
     }
+  }
+
+  /** Told from 1,080 m away, farther than a single stretch ever is: its mark must last until he is there. */
+  @Test
+  fun atHighSpeedTheSecondStretchIsNotToldAgain() {
+    val rows = listOf(made("a", 0.0, 3_000.0), made("b", 280.0, 6_000.0))
+    for (speed in listOf(35.0, 42.0, 45.0, 55.0)) {
+      val engine = HazardAlertEngine()
+      assertEquals("at $speed m/s", listOf("a"), straight(engine, rows, -3_000.0, 9_000.0, speed = speed).ids())
+      assertEquals("back at $speed m/s", listOf("b", "a"), straight(engine, rows, 9_000.0, -3_000.0, speed = speed).ids())
+    }
+  }
+
+  /** Two arms of one road that begin together and lead 60 degrees apart are not one length. */
+  @Test
+  fun armsOfAForkAreNotAddedUp() {
+    val east = 3_000 * Math.sin(Math.toRadians(60.0)) / (111_320.0 * Math.cos(Math.toRadians(40.0)))
+    val arm = made("arm", 0.0, 1_500.0).copy(line = listOf(listOf(lat(0.0), 0.0), listOf(lat(1_500.0), east)))
+    val said = straight(HazardAlertEngine(), listOf(made("ahead", 0.0, 5_000.0), arm), -3_000.0, 1_000.0)
+    assertEquals(setOf("ahead", "arm"), said.ids().toSet())
+    assertEquals(emptyList<HazardAlert>(), said.flatMap { it.alert.joined })
   }
 
   @Test

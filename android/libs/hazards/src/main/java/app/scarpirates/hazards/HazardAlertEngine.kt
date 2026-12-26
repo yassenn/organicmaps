@@ -135,9 +135,9 @@ class HazardAlertEngine(
 
   /**
    * A zone as it was warned about, whether the driver goes the way its line runs, and on which of
-   * the route's passes over it (null: no route, or an earlier one).
+   * the route's passes over it (null: no route, or an earlier one). [inJoined]: in one warning with others.
    */
-  private class Warned(val zone: Hazard, val forward: Boolean, val pass: Int?)
+  private class Warned(val zone: Hazard, val forward: Boolean, val pass: Int?, val inJoined: Boolean = false)
 
   /**
    * The last pass over each zone that is done with, on the active route: warned about, or joined
@@ -182,7 +182,7 @@ class HazardAlertEngine(
       isParkingOver = false
     }
     lastFix = fix
-    warnedZones.values.removeAll { isClearOf(fix, it.zone) }
+    warnedZones.values.removeAll { isClearOf(fix, it) }
     if (nearestToEnds.isNotEmpty()) {
       val around = hazards.mapTo(HashSet(hazards.size)) { it.id }
       nearestToEnds.keys.retainAll(around)
@@ -239,7 +239,7 @@ class HazardAlertEngine(
       return best // an exact place first; the zone follows on the next fix
     }
     val zone = bestZone?.let { joinedWith(it, fix, hazards, bearing, answers, passes, nowUtc) } ?: return null
-    for (part in listOf(zone) + zone.joined) warned(part.hazard, part.zoneForward, passes[part.hazard.id])
+    for (part in listOf(zone) + zone.joined) warned(part.hazard, part.zoneForward, passes[part.hazard.id], inJoined = zone.joined.isNotEmpty())
     return zone
   }
 
@@ -264,7 +264,7 @@ class HazardAlertEngine(
       } catch (_: RuntimeException) {
         null
       }
-      alert?.takeIf { it.distanceM - first.distanceM <= JOIN_M && entriesApartM(first, it) <= JOIN_M && leadsOn(it, fix, bearing, passes) }
+      alert?.takeIf { it.distanceM - first.distanceM <= JOIN_M && entriesApartM(first, it) <= JOIN_M && leadsOn(it, fix, bearing, passes) && !forks(first, it, fix, passes) }
     }
     if (others.isEmpty()) return first
     val farthestM = (others + first).maxOf { it.distanceM + (it.zoneLengthM ?: 0.0) }
@@ -287,6 +287,21 @@ class HazardAlertEngine(
     val (a, b) = WatchedZone.ends(alert.hazard) ?: return false
     val exit = if (alert.zoneForward) b else a
     return bearing != null && !isBehindPoint(fix, exit[0], exit[1], bearing)
+  }
+
+  /**
+   * Two arms of a road that parts: they begin together and lead apart, and the driver takes one. A few hundred
+   * metres of road tell no direction, and on a route both lie on it.
+   */
+  private fun forks(x: HazardAlert, y: HazardAlert, fix: HazardFix, passes: Map<String, Int>): Boolean {
+    if (x.hazard.id in passes && y.hazard.id in passes) return false
+    if (minOf(x.zoneLengthM ?: 0.0, y.zoneLengthM ?: 0.0) < MIN_FORK_M) return false
+    val (p, q) = listOf(x, y).map { alert ->
+      val (a, b) = WatchedZone.ends(alert.hazard)!!
+      val (entry, exit) = if (alert.zoneForward) a to b else b to a
+      if (alert.distanceM <= 0.0) initialBearingDeg(fix.lat, fix.lon, exit[0], exit[1]) else initialBearingDeg(entry[0], entry[1], exit[0], exit[1])
+    }
+    return HazardRouteFilter.headingDeltaDeg(normalize(p), normalize(q)) > FORK_DEG
   }
 
   /** Metres between the ways in of two zones; 0 when the driver is inside one of them already. */
@@ -421,24 +436,26 @@ class HazardAlertEngine(
     return if (before.forward) gain >= 0 else gain <= 0
   }
 
-  private fun warned(zone: Hazard, forward: Boolean, pass: Int?) {
-    warnedZones[zone.id] = Warned(zone, forward, pass)
+  private fun warned(zone: Hazard, forward: Boolean, pass: Int?, inJoined: Boolean = false) {
+    warnedZones[zone.id] = Warned(zone, forward, pass, inJoined)
     if (pass != null) passesDone[zone.id] = pass
   }
 
   /** Another route, or none any more: its passes are other passes. The one being driven stays warned about. */
   fun onNewRoute() {
     passesDone.clear()
-    for ((id, w) in warnedZones.toList()) warnedZones[id] = Warned(w.zone, w.forward, null)
+    for ((id, w) in warnedZones.toList()) warnedZones[id] = Warned(w.zone, w.forward, null, w.inJoined)
   }
 
   /** True once the driver is clear of a zone: the next pass warns again. */
-  private fun isClearOf(fix: HazardFix, zone: Hazard): Boolean {
+  private fun isClearOf(fix: HazardFix, warned: Warned): Boolean {
+    val zone = warned.zone
     val (a, b) = WatchedZone.ends(zone) ?: return true
     val line = zone.line ?: return true
     // The widest distance the zone can warn at, whatever the speed is now: a zone warned about at
-    // speed must not come free again because a queue slows the car before the way in.
-    val margin = thresholds.forType(zone.type, null) + exitSlackM
+    // speed must not come free again because a queue slows the car before the way in. A stretch told
+    // with the one before it was told from up to [JOIN_M] farther away.
+    val margin = thresholds.forType(zone.type, null) + exitSlackM + if (warned.inJoined) JOIN_M else 0.0
     // Only two ends known: the road bends somewhere inside the circle around them.
     if (line.size == 2) {
       val mid = distanceMeters(fix.lat, fix.lon, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
@@ -562,6 +579,9 @@ class HazardAlertEngine(
   private companion object {
     /** Stretches of one road that begin this near to each other are one warning. */
     const val JOIN_M = 300.0
+    /** From this length on, stretches that lead this far apart are two arms of a fork. */
+    const val MIN_FORK_M = 500.0
+    const val FORK_DEG = 30.0
     const val EARTH_RADIUS_M = 6371000.0
     const val MIN_BEARING_DISTANCE_M = 5.0
     /** This close to a zone's line, and not at one of its ends, the driver is inside it. */
