@@ -26,12 +26,15 @@ import app.organicmaps.sdk.util.concurrency.UiThread;
 import java.util.function.Supplier;
 
 /**
- * The opening car screen: the whole map with a few icon buttons, no panel. Everything else is in {@link MenuScreen}.
+ * The opening car screen: the whole map with a few icon buttons, and a panel only while a hazard warning applies.
+ * Everything else is in {@link MenuScreen}.
  */
 public class MapScreen extends BaseMapScreen
 {
   @NonNull
   private final AfterMapShown mAfterMapShown = new AfterMapShown();
+  @NonNull
+  private final HazardWarningCard mHazardWarning = new HazardWarningCard(this);
 
   public MapScreen(@NonNull CarContext carContext, @NonNull OrganicMaps organicMapsContext,
                    @NonNull Renderer surfaceRenderer)
@@ -50,6 +53,7 @@ public class MapScreen extends BaseMapScreen
         UiHelpers.createMapActionStrip(getCarContext(), getSurfaceRenderer(), getLocationHelper()));
     builder.setActionStrip(createActionStrip(getCarContext(), this::openSearch, this::openFreeDrive,
                                              this::openBookmarks, this::openMenu));
+    mHazardWarning.addTo(builder);
     if (getScreenManager().getTop() == this)
       mAfterMapShown.onMapTemplate(UiThread::runLater);
     return builder.build();
