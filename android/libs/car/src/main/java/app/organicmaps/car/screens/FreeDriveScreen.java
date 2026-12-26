@@ -18,6 +18,7 @@ import app.organicmaps.sdk.car.renderer.Renderer;
 import app.organicmaps.sdk.car.screens.BaseMapScreen;
 import app.scarpirates.hazards.HazardAlert;
 import app.scarpirates.hazards.HazardAlertService;
+import app.scarpirates.hazards.RadarHere;
 import app.scarpirates.hazards.WatchedZone;
 import app.scarpirates.hazards.HazardTypeKt;
 
@@ -33,6 +34,9 @@ public class FreeDriveScreen extends BaseMapScreen implements DefaultLifecycleOb
   // One instance: a fresh this::onHazardAlert in onStop would not match the one added in
   // onStart, so the listener was never removed and piled up on every start.
   private final HazardAlertService.Listener mHazardAlertListener = this::onHazardAlert;
+  private final RadarHere.Listener mRadarHereListener = this::onRadarHere;
+  /** Whether the template on screen offers "Radar here". */
+  private boolean mRadarHereShown;
 
   public FreeDriveScreen(@NonNull CarContext carContext, @NonNull OrganicMaps organicMapsContext,
                          @NonNull Renderer surfaceRenderer)
@@ -44,12 +48,20 @@ public class FreeDriveScreen extends BaseMapScreen implements DefaultLifecycleOb
   public void onStart(@NonNull LifecycleOwner owner)
   {
     HazardAlertService.addListener(mHazardAlertListener);
+    RadarHere.addListener(mRadarHereListener);
   }
 
   @Override
   public void onStop(@NonNull LifecycleOwner owner)
   {
     HazardAlertService.removeListener(mHazardAlertListener);
+    RadarHere.removeListener(mRadarHereListener);
+  }
+
+  private void onRadarHere(boolean offered)
+  {
+    if (offered != mRadarHereShown)
+      invalidate();
   }
 
   private void onHazardAlert(@NonNull HazardAlert alert)
@@ -93,6 +105,9 @@ public class FreeDriveScreen extends BaseMapScreen implements DefaultLifecycleOb
     finishActionBuilder.setOnClickListener(this::finish);
 
     final ActionStrip.Builder builder = new ActionStrip.Builder();
+    mRadarHereShown = RadarHere.isOffered(System.currentTimeMillis());
+    if (mRadarHereShown)
+      builder.addAction(UiHelpers.createRadarHereAction(getCarContext()));
     builder.addAction(finishActionBuilder.build());
     builder.addAction(UiHelpers.createSettingsAction(this, getSurfaceRenderer()));
     return builder.build();

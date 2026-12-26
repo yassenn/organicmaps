@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.car.app.CarContext;
+import androidx.car.app.CarToast;
 import androidx.car.app.OnScreenResultListener;
 import androidx.car.app.Screen;
 import androidx.car.app.model.Action;
@@ -27,6 +28,7 @@ import app.organicmaps.sdk.location.LocationState;
 import app.organicmaps.sdk.location.LocationUtils;
 import app.organicmaps.utils.Utils;
 import java.util.Calendar;
+import app.scarpirates.hazards.RadarHere;
 
 public final class UiHelpers
 {
@@ -107,6 +109,29 @@ public final class UiHelpers
             mapScreen.getScreenManager().pushForResult(settingsScreen, onScreenResultListener);
           else
             mapScreen.getScreenManager().push(settingsScreen);
+        })
+        .build();
+  }
+
+  /**
+   * "Radar here" for the driver on a radar zone (see {@link RadarHere}); offer it only while
+   * {@link RadarHere#isOffered}. A mark made by mistake is removed on the phone, from its card.
+   */
+  @NonNull
+  public static Action createRadarHereAction(@NonNull CarContext context)
+  {
+    return new Action.Builder()
+        .setTitle(context.getString(R.string.hazards_radar_here))
+        .setOnClickListener(() -> {
+          final int text = switch (RadarHere.tap(context, System.currentTimeMillis()))
+          {
+            case SAVED -> R.string.hazards_radar_here_saved;
+            case ALREADY_MARKED -> R.string.hazards_radar_here_already;
+            case NO_POSITION, NO_DIRECTION -> R.string.hazards_radar_here_no_position;
+            case NOT_IN_ZONE -> R.string.hazards_radar_here_left_zone;
+            case FAILED -> R.string.hazards_radar_here_failed;
+          };
+          CarToast.makeText(context, text, CarToast.LENGTH_SHORT).show();
         })
         .build();
   }

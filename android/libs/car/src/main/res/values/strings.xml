@@ -113,4 +113,10 @@
     <string name="hazards_screen_title">Hazards</string>
     <string name="hazards_none_nearby">No hazards nearby</string>
     <string name="hazards_row_title_prefix">Upcoming:</string>
+    <string name="hazards_radar_here">Radar here</string>
+    <string name="hazards_radar_here_saved">Radar saved</string>
+    <string name="hazards_radar_here_already">You already marked this radar</string>
+    <string name="hazards_radar_here_no_position">No GPS position or direction right now. Nothing saved.</string>
+    <string name="hazards_radar_here_left_zone">You\'ve left the radar zone. Nothing saved.</string>
+    <string name="hazards_radar_here_failed">Couldn\'t save the radar. Tap again.</string>
 </resources>
