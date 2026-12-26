@@ -1,9 +1,11 @@
 package app.organicmaps.car.screens;
 
+import android.content.Context;
+import android.location.Location;
 import android.text.SpannableString;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.car.app.CarContext;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.DistanceSpan;
@@ -12,6 +14,7 @@ import androidx.car.app.model.ItemList;
 import androidx.car.app.model.ListTemplate;
 import androidx.car.app.model.Row;
 import androidx.car.app.model.Template;
+import androidx.lifecycle.LifecycleOwner;
 
 import static android.text.Spanned.SPAN_INCLUSIVE_INCLUSIVE;
 
@@ -20,6 +23,7 @@ import app.organicmaps.sdk.OrganicMaps;
 import app.organicmaps.sdk.car.renderer.Renderer;
 import app.organicmaps.sdk.car.screens.BaseMapScreen;
 import app.organicmaps.sdk.car.RoutingHelpers;
+import app.organicmaps.sdk.location.LocationListener;
 import app.organicmaps.sdk.util.StringUtils;
 import app.scarpirates.hazards.Hazard;
 import app.scarpirates.hazards.HazardStore;
@@ -36,6 +40,10 @@ public class HazardsScreen extends BaseMapScreen
 {
   private static final int MAX_ROWS = 12;
 
+  @NonNull
+  private final LocationListener mLocationListener = this::onLocationUpdated;
+  private boolean mIsWaitingForLocation = false;
+
   public HazardsScreen(@NonNull CarContext carContext, @NonNull OrganicMaps organicMapsContext,
                        @NonNull Renderer surfaceRenderer)
   {
@@ -46,33 +54,66 @@ public class HazardsScreen extends BaseMapScreen
   @Override
   protected Template onGetTemplateImpl()
   {
-    final Header.Builder header = new Header.Builder();
-    header.setStartHeaderAction(Action.BACK);
-    header.setTitle(getCarContext().getString(R.string.hazards_screen_title));
-
-    final ListTemplate.Builder builder = new ListTemplate.Builder();
-    builder.setHeader(header.build());
-    builder.setSingleList(createHazardList());
-    builder.setLoading(isLoading());
-    return builder.build();
+    final Location location = getLocationHelper().getSavedLocation();
+    mIsWaitingForLocation = location == null;
+    return createTemplate(getCarContext(),
+                          location == null ? createWaitingList(getCarContext()) : createHazardList(location));
   }
 
-  private boolean isLoading()
+  @Override
+  public void onStart(@NonNull LifecycleOwner owner)
   {
-    return getLocationHelper().getSavedLocation() == null;
+    super.onStart(owner);
+    getLocationHelper().addListener(mLocationListener);
+  }
+
+  @Override
+  public void onStop(@NonNull LifecycleOwner owner)
+  {
+    super.onStop(owner);
+    getLocationHelper().removeListener(mLocationListener);
+  }
+
+  /** Only the first location matters: the list must not change by itself while the driver reads it. */
+  private void onLocationUpdated(@NonNull Location location)
+  {
+    if (!mIsWaitingForLocation)
+      return;
+    mIsWaitingForLocation = false;
+    invalidate();
+  }
+
+  /** The template is never "loading": the library throws when a loading template also has a list. */
+  @VisibleForTesting
+  @NonNull
+  static ListTemplate createTemplate(@NonNull Context context, @NonNull ItemList items)
+  {
+    final Header header = new Header.Builder()
+                              .setStartHeaderAction(Action.BACK)
+                              .setTitle(context.getString(R.string.hazards_screen_title))
+                              .build();
+    return new ListTemplate.Builder().setHeader(header).setSingleList(items).build();
+  }
+
+  @VisibleForTesting
+  @NonNull
+  static ItemList createWaitingList(@NonNull Context context)
+  {
+    return new ItemList.Builder()
+        .setNoItemsMessage(context.getString(app.scarpirates.fuel.R.string.fuel_waiting_location))
+        .build();
   }
 
   @NonNull
-  private ItemList createHazardList()
+  private ItemList createHazardList(@NonNull Location location)
   {
     final ItemList.Builder items = new ItemList.Builder();
 
-    final android.location.Location location = getLocationHelper().getSavedLocation();
     final HazardStore store = new HazardStore(getCarContext());
     try
     {
-      final double lat = location != null ? location.getLatitude() : 40.4168;
-      final double lon = location != null ? location.getLongitude() : -3.7038;
+      final double lat = location.getLatitude();
+      final double lon = location.getLongitude();
       final java.util.List<Hazard> hazards = new java.util.ArrayList<>(
           store.activeHazardsInBox(HazardTimes.nowUtc(System.currentTimeMillis()),
                                    lat - 0.05, lon - 0.05, lat + 0.05, lon + 0.05));
