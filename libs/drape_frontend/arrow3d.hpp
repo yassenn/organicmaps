@@ -82,6 +82,8 @@ public:
               bool routingMode);
 
   bool IsFlat() const { return m_isFlat; }
+  /// \returns how much larger a flat marker is drawn on a map tilted by |tilt| radians: 1 on the flat map.
+  static double GetFlatScale(double tilt);
 
 private:
   // Returns transform matrix and normal transform matrix.

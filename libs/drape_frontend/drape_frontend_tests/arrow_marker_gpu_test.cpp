@@ -158,6 +158,40 @@ UNIT_TEST(ArrowMarker_FlatInEveryView)
   TEST_LESS(courseUp.m_tip.y, -3.0, ("The map is turned so that the course is up"));
 }
 
+UNIT_TEST(ArrowMarker_ScaleGrowsSmoothlyWithTilt)
+{
+  auto const scale = [](double degrees) { return df::Arrow3d::GetFlatScale(math::DegToRad(degrees)); };
+  TEST_ALMOST_EQUAL_ABS(scale(0.0), 1.0, 1e-9, ());
+  for (double const degrees : {15.0, 30.0, 45.0, 70.0})
+    TEST_ALMOST_EQUAL_ABS(scale(degrees), 1.5, 1e-9, (degrees));
+
+  double constexpr kStep = 0.1;
+  for (double degrees = 0.0; degrees < 20.0; degrees += kStep)
+  {
+    double const step = scale(degrees + kStep) - scale(degrees);
+    TEST_GREATER_OR_EQUAL(step, 0.0, (degrees));
+    TEST_LESS(step, 0.006, (degrees));
+  }
+}
+
+UNIT_TEST(ArrowMarker_NoSizeStepWhenTiltingByHand)
+{
+  SCOPE_GUARD(reset, [] { df::VisualParams::Init(1.0, 1024); });
+
+  auto previous = Draw("arrow-tilt", {});
+  if (!previous.m_hasGpu)
+    return;
+  // The first angle is the smallest one that makes the map perspective.
+  for (double const tilt : {0.1, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0,
+                            17.0, 18.0, 19.0, 20.0})
+  {
+    auto const next = Draw("arrow-tilt", {.m_tilt = tilt});
+    TEST_LESS(std::fabs(next.m_width - previous.m_width), previous.m_width * 0.08, (tilt));
+    TEST_LESS(std::fabs(next.m_height - previous.m_height), previous.m_height * 0.08, (tilt));
+    previous = next;
+  }
+}
+
 UNIT_TEST(ArrowMarker_GreyWhenPositionIsLost)
 {
   SCOPE_GUARD(reset, [] { df::VisualParams::Init(1.0, 1024); });
