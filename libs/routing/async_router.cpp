@@ -198,14 +198,11 @@ void AsyncRouter::SetRouter(std::unique_ptr<IRouter> && router, std::unique_ptr<
   ResetDelegate();
 
   m_router = std::move(router);
-  m_pendingSwaps = 0;
-  m_replacedResultSwaps = 0;
-  m_isRouterSwapped = false;
   m_absentRegionsFinder = std::move(finder);
 }
 
 void AsyncRouter::CalculateRoute(Checkpoints const & checkpoints, m2::PointD const & direction, bool adjustToPrevRoute,
-                                 bool needAlternatives, ReadyCallbackOwnership const & readyCallback,
+                                 bool needAlternatives, RouteStyle style, ReadyCallbackOwnership const & readyCallback,
                                  NeedMoreMapsCallback const & needMoreMapsCallback,
                                  RemoveRouteCallback const & removeRouteCallback,
                                  ProgressCallback const & progressCallback,
@@ -217,6 +214,7 @@ void AsyncRouter::CalculateRoute(Checkpoints const & checkpoints, m2::PointD con
   m_startDirection = direction;
   m_adjustToPrevRoute = adjustToPrevRoute;
   m_needAlternatives = needAlternatives;
+  m_style = style;
 
   ResetDelegate();
 
@@ -258,30 +256,6 @@ void AsyncRouter::ClearState()
   m_threadCondVar.notify_one();
 
   ResetDelegate();
-}
-
-void AsyncRouter::SwapAltRouteToActive()
-{
-  lock_guard ul(m_guard);
-  if (!m_router)
-    return;
-
-  // The started request may replace the result the user has picked from: the choice matters only if it finds no
-  // route. A request which isn't started yet follows the choice, unless the router's state is cleared for it; then
-  // the choice is kept for the case of a failure too, see ThreadFunc().
-  bool const canBeReplaced = !m_hasRequest && m_delegateProxy && !m_delegateProxy->IsAnswered();
-  if (m_isCalculating)
-    ++(canBeReplaced ? m_replacedResultSwaps : m_pendingSwaps);
-  else if (!canBeReplaced || !m_isRouteFound)
-    SwapRouterRoutes(1);
-}
-
-void AsyncRouter::SwapRouterRoutes(size_t count)
-{
-  for (size_t i = 0; i < count; ++i)
-    m_router->SwapAltRouteToActive();
-  if (count % 2 != 0)
-    m_isRouterSwapped = !m_isRouterSwapped;
 }
 
 // static
@@ -337,9 +311,6 @@ void AsyncRouter::ThreadFunc()
       {
         m_router->ClearState();
         m_clearState = false;
-        // The router has forgotten the picked variant, but it's still shown until there is a new route.
-        m_replacedResultSwaps += m_isRouterSwapped;
-        m_isRouterSwapped = false;
       }
 
       if (m_threadExit)
@@ -387,26 +358,19 @@ void AsyncRouter::CalculateRoute()
     routerName = router->GetName();
     router->SetGuides(std::move(m_guides));
     m_guides.clear();
+    router->SetRouteStyle(m_style);
     needAlternatives = m_needAlternatives;
     m_isCalculating = true;
     m_hasExtraRoutes = false;
   }
 
   // Must be called when |router| is not used by this thread any more.
-  auto const finishCalculation = [&](bool isRouteFound)
+  auto const finishCalculation = [&]
   {
     delegateProxy->SetRouteAddedCallback(nullptr);
 
     lock_guard ul(m_guard);
     m_isCalculating = false;
-    m_isRouteFound = isRouteFound;
-    size_t swaps = std::exchange(m_pendingSwaps, 0);
-    // The former result stays if there is no new one, or if nobody is going to take it.
-    size_t const replacedResultSwaps = std::exchange(m_replacedResultSwaps, 0);
-    if (!isRouteFound || (delegateProxy->GetDelegate().IsCancelled() && !delegateProxy->IsAnswered()))
-      swaps += replacedResultSwaps;
-    if (m_router == router)
-      SwapRouterRoutes(swaps);
   };
 
   auto result = std::make_shared<RoutesResult>(router->GetName(), routeId);
@@ -474,7 +438,7 @@ void AsyncRouter::CalculateRoute()
     }
 
     router->SetGuides({});
-    finishCalculation(isMainRouteReturned || code == RouterResultCode::NoError);
+    finishCalculation();
     elapsedSec = timer.ElapsedSeconds();  // routing build time
     LogCode(code, elapsedSec);
     if (result->IsValid())
@@ -482,7 +446,7 @@ void AsyncRouter::CalculateRoute()
   }
   catch (RootException const & e)
   {
-    finishCalculation(isMainRouteReturned);
+    finishCalculation();
     if (isMainRouteReturned)
     {
       LOG(LWARNING, ("Exception happened while calculating extra routes:", e.Msg()));

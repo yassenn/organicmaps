@@ -59,11 +59,12 @@ void RoutingSession::Init(PointCheckCallback const & pointCheckCallback)
   m_router = std::make_unique<AsyncRouter>(pointCheckCallback);
 }
 
-void RoutingSession::BuildRoute(Checkpoints const & checkpoints, uint32_t timeoutSec)
+void RoutingSession::BuildRoute(Checkpoints const & checkpoints, uint32_t timeoutSec, RouteStyle style)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
   CHECK(m_router, ());
   m_checkpoints = checkpoints;
+  m_routeStyle = style;
   m_router->ClearState();
 
   m_isFollowing = false;
@@ -93,7 +94,7 @@ void RoutingSession::RebuildRoute(m2::PointD const & startPoint, ReadyCallback c
   // (callback param isn't captured by value).
   // RoutingManager::InsertRoute draws alternatives only outside navigation, don't pay for them.
   m_router->CalculateRoute(
-      checkpoints, direction, adjustToPrevRoute, !m_isFollowing /* needAlternatives */,
+      checkpoints, direction, adjustToPrevRoute, !m_isFollowing /* needAlternatives */, m_routeStyle,
       DoReadyCallback(*this, readyCallback), needMoreMapsCallback, removeRouteCallback, m_progressCallback,
       [this](uint64_t routesId, std::shared_ptr<RouteBase const> const & route,
              std::optional<m2::PointD> const & mainDiffMidpoint) { AddExtraRoute(routesId, *route, mainDiffMidpoint); },
@@ -229,6 +230,7 @@ void RoutingSession::Reset()
 
   m_passedDistanceOnRouteMeters = 0.0;
   m_isFollowing = false;
+  m_routeStyle = RouteStyle::Main;
   m_lastCompletionPercent = 0;
 
   // reset announcement counters
@@ -544,10 +546,7 @@ void RoutingSession::AssignRoute(std::shared_ptr<RoutesResult> const & result, R
   {
     // Route building was not success. If the former route is valid let's continue moving along it.
     // If not, let's set corresponding state.
-    if (IsRouteValid())
-      SetState(SessionState::OnRoute);
-    else
-      SetState(SessionState::NoValidRoute);
+    OnBuildingFailed();
     return;
   }
 
@@ -562,6 +561,8 @@ void RoutingSession::AssignRoute(std::shared_ptr<RoutesResult> const & result, R
   m_route = route;
 
   m_lastResult = result;
+  // The router may have found no route of the requested style and returned the main one.
+  m_routeStyle = route->GetStyle();
 
   m_speedCameraManager.Reset();
   m_speedCameraManager.SetRoute(m_route);
@@ -609,8 +610,8 @@ bool RoutingSession::SwapActiveAlternative(size_t idx)
 
   m_speedCameraManager.Reset();
   m_speedCameraManager.SetRoute(m_route);
-  if (m_router)
-    m_router->SwapAltRouteToActive();
+  // The next rebuild asks for it. If one is already running, it either replaces this route or leaves it as it is.
+  m_routeStyle = m_route->GetStyle();
   return true;
 }
 
@@ -726,9 +727,28 @@ void RoutingSession::CancelBuilding()
   CHECK_THREAD_CHECKER(m_threadChecker, ());
   if (m_router)
     m_router->CancelRequest();
-  // The same states as after a failed build, see AssignRoute().
   if (IsBuilding())
-    SetState(IsRouteValid() ? SessionState::OnRoute : SessionState::NoValidRoute);
+    OnBuildingFailed();
+}
+
+void RoutingSession::OnBuildingFailed()
+{
+  if (!IsRouteValid())
+  {
+    SetState(SessionState::NoValidRoute);
+    return;
+  }
+  SetState(SessionState::OnRoute);
+  m_routeStyle = m_route->GetStyle();
+}
+
+RouteStyle RoutingSession::GetStyleFor(m2::PointD const & finish) const
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  // Checkpoints are set whenever a style is.
+  bool const isKept =
+      m_routeStyle != RouteStyle::Main && m_checkpoints.GetFinish().EqualDxDy(finish, mercator::kPointEqualityEps);
+  return isKept ? m_routeStyle : RouteStyle::Main;
 }
 
 bool RoutingSession::EnableFollowMode()

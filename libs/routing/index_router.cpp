@@ -92,14 +92,6 @@ bool IsAlternativeEtaAcceptable(VehicleType vehicleType, double activeEtaSec, do
   return vehicleType == VehicleType::Transit || alternativeEtaSec <= kMaxAltEtaRatio * activeEtaSec;
 }
 
-// The route to follow is built with one strategy and its alternative with the other one. More
-// alternatives would need a list of strategies here and an adjust-cache per route in IndexRouter.
-EdgeEstimator::Strategy OtherStrategy(EdgeEstimator::Strategy strategy)
-{
-  return strategy == EdgeEstimator::Strategy::Normal ? EdgeEstimator::Strategy::DistanceBiased
-                                                     : EdgeEstimator::Strategy::Normal;
-}
-
 // If user left the route within this range(meters), adjust the route. Else full rebuild.
 double constexpr kAdjustRangeM = 5000.0;
 // Full rebuild if distance(meters) is less.
@@ -382,23 +374,53 @@ void IndexRouter::ClearState()
 
   // Drop the adjust-cache for both the active and the alternative route so a later (re)build
   // can't accidentally AdjustRoute against state from a cancelled session.
-  m_lastRoute.reset();
-  m_lastFakeEdges.reset();
-  m_lastAltRoute.reset();
-  m_lastAltFakeEdges.reset();
-  // A new route starts from the default variant again.
-  m_activeStrategy = EdgeEstimator::Strategy::Normal;
+  m_lastRoutes = {};
+  // A new route starts from the default style again.
+  m_style = RouteStyle::Main;
 }
 
-void IndexRouter::SwapAltRouteToActive()
+void IndexRouter::SetSearchStyle(RouteStyle style)
 {
-  std::swap(m_lastRoute, m_lastAltRoute);
-  std::swap(m_lastFakeEdges, m_lastAltFakeEdges);
-  // Keep rebuilding the variant the user follows instead of the fastest one (issue #13205). Transit
-  // keeps the default weights: its alternative also scales the walking weights that
-  // TransitWorldGraph::CheckLength budgets, so a rebuild with them could find no route at all.
-  if (m_vehicleType != VehicleType::Transit)
-    m_activeStrategy = OtherStrategy(m_activeStrategy);
+  m_searchStyle = style;
+  SetSearchWeights(style);
+}
+
+void IndexRouter::SetSearchWeights(RouteStyle style)
+{
+  auto strategy = EdgeEstimator::Strategy::Normal;
+  auto driveStyle = drivestyle::DriveStyle::Normal;
+  double transitWalkFactor = 1.0;
+  double transitBoardingPenaltyS = 0.0;
+
+  switch (style)
+  {
+  case RouteStyle::Main: break;
+  case RouteStyle::Alternative:
+    if (m_vehicleType == VehicleType::Transit)
+    {
+      // Less walking and fewer transfers, e.g. a direct bus instead of subway + walk.
+      transitWalkFactor = kTransitAltWalkFactor;
+      transitBoardingPenaltyS = kTransitAltBoardingPenaltyS;
+    }
+    else
+    {
+      strategy = EdgeEstimator::Strategy::DistanceBiased;
+    }
+    break;
+  // The FuelEfficient weight bias is a car fuel-economy proxy, see EdgeEstimator::Strategy.
+  case RouteStyle::FuelEfficient: strategy = EdgeEstimator::Strategy::FuelEfficient; break;
+  // Drive styles: the same trip shaped for a "fun" (curvy, away from motorways) or "relaxing" (scenic) drive,
+  // using the weight bias from routing/drive_style/. Base strategy stays Normal.
+  case RouteStyle::Fun: driveStyle = drivestyle::DriveStyle::Fun; break;
+  case RouteStyle::Relaxing: driveStyle = drivestyle::DriveStyle::Relaxing; break;
+  case RouteStyle::Count: UNREACHABLE();
+  }
+
+  // Guides edges are priced at max speed (see SetGuidesGraphParams), above the DistanceBiased cap, so the tighter
+  // heuristic is only valid without them. They may be not attached to the graph yet, hence IsActive().
+  m_estimator->SetStrategy(strategy, !m_guides.IsActive() /* tightHeuristicAllowed */);
+  m_estimator->SetDriveStyle(driveStyle);
+  m_estimator->SetTransitAltFactors(transitWalkFactor, transitBoardingPenaltyS);
 }
 
 bool IndexRouter::FindClosestProjectionToRoad(m2::PointD const & point, m2::PointD const & direction, double radius,
@@ -458,16 +480,18 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
   {
     SCOPE_GUARD(featureRoadGraphClear, [this] { ClearRouteCalculationState(); });
 
-    // Both the adjustment and the full build below keep the strategy of the route the user follows.
-    // Guides edges are priced at max speed (see SetGuidesGraphParams), above the DistanceBiased cap,
-    // so the tighter heuristic is only valid without them. They are not attached to the graph yet,
-    // hence IsActive() and not IsAttached().
-    m_estimator->SetStrategy(m_activeStrategy, !m_guides.IsActive() /* tightHeuristicAllowed */);
+    // Both the adjustment and the full build below keep the style of the route the user follows.
+    SetSearchStyle(m_style);
+    // Transit is always rebuilt with the default weights: its alternative also scales the walking weights that
+    // TransitWorldGraph::CheckLength budgets, so a rebuild with them could find no route at all.
+    if (m_vehicleType == VehicleType::Transit)
+      SetSearchWeights(RouteStyle::Main);
 
     bool doCalculate = true;
-    if (adjustToPrevRoute && m_lastRoute && m_lastFakeEdges && finalPoint == m_lastRoute->GetFinish())
+    auto const & last = GetLastRoute();
+    if (adjustToPrevRoute && last.m_route && last.m_fakeEdges && finalPoint == last.m_route->GetFinish())
     {
-      double const distanceToRoute = m_lastRoute->CalcDistance(startPoint);
+      double const distanceToRoute = last.m_route->CalcDistance(startPoint);
       double const distanceToFinish = mercator::DistanceOnEarth(startPoint, finalPoint);
       if (distanceToRoute <= kAdjustRangeM && distanceToFinish >= kMinDistanceToFinishM)
       {
@@ -478,7 +502,7 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
           doCalculate = false;
         else
           LOG(LWARNING,
-              ("Can't adjust route, do full rebuild, prev start:", mercator::ToLatLon(m_lastRoute->GetStart()),
+              ("Can't adjust route, do full rebuild, prev start:", mercator::ToLatLon(last.m_route->GetStart()),
                "start:", mercator::ToLatLon(startPoint), "finish:", mercator::ToLatLon(finalPoint)));
       }
     }
@@ -491,12 +515,19 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
         m_requestCache.emplace();
       SCOPE_GUARD(dropRequestCache, [this] { m_requestCache.reset(); });
 
-      code = DoCalculateRoute(checkpoints, startDirection, delegate, route);
+      code = CalculateOrFallBackToMain(m_vehicleType == VehicleType::Transit ? RouteStyle::Main : m_style,
+                                       [&](RouteStyle style)
+      {
+        SetSearchStyle(style);
+        route = Route();
+        return DoCalculateRoute(checkpoints, startDirection, delegate, route);
+      });
 
       double const extrasMaxDistanceM = m_vehicleType == VehicleType::Car ? 300'000.0 : 100'000.0;
       if (needAlternatives && (code == RouterResultCode::NoError || code == RouterResultCode::HasWarnings) &&
           !delegate.IsCancelled() && mercator::DistanceOnEarth(startPoint, finalPoint) <= extrasMaxDistanceM)
       {
+        route.SetStyle(m_searchStyle);
         result.MakeFrom(GetName(), std::move(route));
         if (code == RouterResultCode::NoError)
           delegate.OnRouteAdded(result);
@@ -515,33 +546,28 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
 
   if (code == RouterResultCode::NoError || code == RouterResultCode::HasWarnings)
   {
+    route.SetStyle(m_searchStyle);
     result.MakeFrom(GetName(), std::move(route));
 
-    // No alternative for this route: drop the cache of a former one, so a stale state can't be
-    // promoted by a stray SwapAltRouteToActive.
-    m_lastAltRoute.reset();
-    m_lastAltFakeEdges.reset();
+    // This route comes alone, the variants of a former one are gone.
+    ClearLastRoutesExcept(m_searchStyle);
   }
 
   return code;
 }
 
+void IndexRouter::ClearLastRoutesExcept(RouteStyle style)
+{
+  for (size_t i = 0; i < m_lastRoutes.size(); ++i)
+    if (i != base::Underlying(style))
+      m_lastRoutes[i] = {};
+}
+
 void IndexRouter::CalculateExtraRoutes(Checkpoints const & checkpoints, m2::PointD const & startDirection,
                                        RouterDelegate const & delegate, RoutesResult & result)
 {
-  // Save the active route's adjust-cache; the searches below overwrite it.
-  auto savedLastRoute = std::move(m_lastRoute);
-  auto savedLastFakeEdges = std::move(m_lastFakeEdges);
-  m_lastAltRoute.reset();
-  m_lastAltFakeEdges.reset();
-  SCOPE_GUARD(restoreActive, [&]
-  {
-    m_estimator->SetStrategy(EdgeEstimator::Strategy::Normal);
-    m_estimator->SetDriveStyle(drivestyle::DriveStyle::Normal);
-    m_estimator->SetTransitAltFactors(1.0, 0.0);
-    m_lastRoute = std::move(savedLastRoute);
-    m_lastFakeEdges = std::move(savedLastFakeEdges);
-  });
+  auto const activeStyle = result.GetActive().GetStyle();
+  ClearLastRoutesExcept(activeStyle);
 
   double const activeTotalTimeSec = result.GetActive().GetTotalTimeSec();
   auto const isAcceptable = [&](RouterResultCode code, Route const & route)
@@ -554,81 +580,57 @@ void IndexRouter::CalculateExtraRoutes(Checkpoints const & checkpoints, m2::Poin
   try
   {
     // The alternative search costs about 0.5-1x of the normal one (measured; the tight DistanceBiased
-    // heuristic keeps it cheap, see EdgeEstimator::CalcHeuristic). Non-transit profiles get the route of the
-    // other strategy; transit gets a less-walking / fewer-transfers alternative (e.g. a direct bus instead
-    // of subway + walk).
-    if (m_vehicleType == VehicleType::Transit)
+    // heuristic keeps it cheap, see EdgeEstimator::CalcHeuristic). The other styles are offered for cars only.
+    auto const lastStyle = m_vehicleType == VehicleType::Car ? RouteStyle::Relaxing : RouteStyle::Alternative;
+    for (uint8_t i = 0; i <= base::Underlying(lastStyle); ++i)
     {
-      // Rewrite walking weights and add a boarding penalty for the alternative route.
-      m_estimator->SetTransitAltFactors(kTransitAltWalkFactor, kTransitAltBoardingPenaltyS);
-    }
-    else
-    {
-      // Guides edges are priced at max speed (see SetGuidesGraphParams call below), above the
-      // DistanceBiased cap, so the tighter heuristic is only valid without attached guides.
-      m_estimator->SetStrategy(OtherStrategy(m_activeStrategy), !m_guides.IsAttached() /* tightHeuristicAllowed */);
-    }
-
-    Route altRoute;
-    auto const altCode = DoCalculateRoute(checkpoints, startDirection, delegate, altRoute);
-    if (isAcceptable(altCode, altRoute))
-    {
-      // Calculate middle point of the longest length-diff part. nullopt if routes are equal.
-      // Transit is distinguished by fake transit (subway/bus) segments, so compare by geometry;
-      // road vehicles compare by real-road feature identity.
-      auto const findDiff = [this](RouteBase const & route, RouteBase const & other)
-      {
-        return m_vehicleType == VehicleType::Transit ? route.FindMaxDiffMidpointByGeometry(other.GetRouteSegments())
-                                                     : route.FindMaxDiffMidpoint(other.GetRouteSegments());
-      };
-
-      auto & active = result.GetActive();
-      if (auto const altMidpoint = findDiff(altRoute, active))
-      {
-        // Set mid-points for both routes.
-        altRoute.SetDiffMidpoint(*altMidpoint);
-        if (auto const activeMidpoint = findDiff(active, altRoute))
-          active.SetDiffMidpoint(*activeMidpoint);
-
-        // Keep the adjust-cache for SwapAltRouteToActive. An alternative that isn't shown leaves no cache.
-        m_lastAltRoute = std::move(m_lastRoute);
-        m_lastAltFakeEdges = std::move(m_lastFakeEdges);
-
-        result.m_routes.emplace_back(std::move(static_cast<RouteBase &>(altRoute)));
-        delegate.OnRouteAdded(result);
-      }
-    }
-
-    if (m_vehicleType != VehicleType::Car)
-      return;
-
-    // Display-only routes, never promoted to "active" by SwapAltRouteToActive, so they need no adjust-cache.
-    auto const addDisplayRoute = [&]
-    {
+      auto const style = static_cast<RouteStyle>(i);
+      if (style == activeStyle)
+        continue;
       if (delegate.IsCancelled())
         return;
 
+      SetSearchStyle(style);
       Route route;
       auto const code = DoCalculateRoute(checkpoints, startDirection, delegate, route);
-      if (isAcceptable(code, route))
+      bool isShown = isAcceptable(code, route);
+      if (isShown && (style == RouteStyle::Main || style == RouteStyle::Alternative))
       {
-        result.m_routes.emplace_back(std::move(static_cast<RouteBase &>(route)));
-        delegate.OnRouteAdded(result);
+        // Calculate middle point of the longest length-diff part. nullopt if routes are equal.
+        // Transit is distinguished by fake transit (subway/bus) segments, so compare by geometry;
+        // road vehicles compare by real-road feature identity.
+        auto const findDiff = [this](RouteBase const & route, RouteBase const & other)
+        {
+          return m_vehicleType == VehicleType::Transit ? route.FindMaxDiffMidpointByGeometry(other.GetRouteSegments())
+                                                       : route.FindMaxDiffMidpoint(other.GetRouteSegments());
+        };
+
+        auto & active = result.GetActive();
+        if (auto const midpoint = findDiff(route, active))
+        {
+          // Set mid-points for both routes.
+          route.SetDiffMidpoint(*midpoint);
+          if (!active.GetDiffMidpoint())
+            if (auto const activeMidpoint = findDiff(active, route))
+              active.SetDiffMidpoint(*activeMidpoint);
+        }
+        else
+        {
+          isShown = false;
+        }
       }
-    };
 
-    // The FuelEfficient weight bias is a car fuel-economy proxy, see EdgeEstimator::Strategy.
-    m_estimator->SetStrategy(EdgeEstimator::Strategy::FuelEfficient, false /* tightHeuristicAllowed */);
-    addDisplayRoute();
+      if (!isShown)
+      {
+        // Can't be picked, so there is nothing to adjust to.
+        GetLastRoute() = {};
+        continue;
+      }
 
-    // Drive-style extras: the same trip shaped for a "fun" (curvy, away from motorways) or "relaxing" (scenic)
-    // drive, using the weight bias from routing/drive_style/. Base strategy stays Normal. Guides edges are
-    // priced at max speed, so keep the loose heuristic (false) like the other extras here.
-    m_estimator->SetStrategy(EdgeEstimator::Strategy::Normal, false /* tightHeuristicAllowed */);
-    m_estimator->SetDriveStyle(drivestyle::DriveStyle::Fun);
-    addDisplayRoute();
-    m_estimator->SetDriveStyle(drivestyle::DriveStyle::Relaxing);
-    addDisplayRoute();
+      route.SetStyle(style);
+      result.m_routes.emplace_back(std::move(static_cast<RouteBase &>(route)));
+      delegate.OnRouteAdded(result);
+    }
   }
   catch (RootException const & e)
   {
@@ -772,7 +774,7 @@ void IndexRouter::AddGuidesOsmConnectionsToGraphStarter(size_t checkpointIdxFrom
 RouterResultCode IndexRouter::DoCalculateRoute(Checkpoints const & checkpoints, m2::PointD const & startDirection,
                                                RouterDelegate const & delegate, Route & route)
 {
-  m_lastRoute.reset();
+  GetLastRoute().m_route.reset();
 
   TrafficStash::Guard guard(m_trafficStash);
   std::unique_ptr<WorldGraph> ownGraph;
@@ -955,11 +957,13 @@ RouterResultCode IndexRouter::DoCalculateRoute(Checkpoints const & checkpoints, 
 
   LOG(LINFO, ("Route length:", route.GetTotalDistanceMeters(), "meters. ETA:", route.GetTotalTimeSec(), "seconds."));
 
-  m_lastRoute = std::make_unique<SegmentedRoute>(checkpoints.GetStart(), checkpoints.GetFinish(), route.GetSubroutes());
+  auto & last = GetLastRoute();
+  last.m_route =
+      std::make_unique<SegmentedRoute>(checkpoints.GetStart(), checkpoints.GetFinish(), route.GetSubroutes());
   for (Segment const & segment : segments)
-    m_lastRoute->AddStep(segment, mercator::FromLatLon(starter->GetPoint(segment, true /* front */)));
+    last.m_route->AddStep(segment, mercator::FromLatLon(starter->GetPoint(segment, true /* front */)));
 
-  m_lastFakeEdges = std::make_unique<FakeEdgesContainer>(std::move(*starter));
+  last.m_fakeEdges = std::make_unique<FakeEdgesContainer>(std::move(*starter));
 
   return RouterResultCode::NoError;
 }
@@ -1313,18 +1317,19 @@ RouterResultCode IndexRouter::AdjustRoute(Checkpoints const & checkpoints, m2::P
     return RouterResultCode::StartPointNotFound;
   }
 
-  auto const & lastSubroutes = m_lastRoute->GetSubroutes();
+  auto const & last = GetLastRoute();
+  auto const & lastSubroutes = last.m_route->GetSubroutes();
   CHECK(!lastSubroutes.empty(), ());
-  auto const & rebuiltSubroute = m_lastRoute->GetSubroute(checkpoints.GetPassedIdx());
+  auto const & rebuiltSubroute = last.m_route->GetSubroute(checkpoints.GetPassedIdx());
 
-  auto const & steps = m_lastRoute->GetSteps();
+  auto const & steps = last.m_route->GetSteps();
   CHECK(!steps.empty(), ());
 
   FakeEnding dummy{};
-  IndexGraphStarter starter(MakeFakeEnding(startSegments, pointFrom, *graph), dummy, m_lastFakeEdges->GetNumFakeEdges(),
-                            bestSegmentIsAlmostCodirectional, *graph);
+  IndexGraphStarter starter(MakeFakeEnding(startSegments, pointFrom, *graph), dummy,
+                            last.m_fakeEdges->GetNumFakeEdges(), bestSegmentIsAlmostCodirectional, *graph);
 
-  starter.Append(*m_lastFakeEdges);
+  starter.Append(*last.m_fakeEdges);
 
   std::vector<SegmentEdge> prevEdges;
   CHECK_LESS_OR_EQUAL(rebuiltSubroute.GetEndSegmentIdx(), steps.size(), ());
@@ -1360,7 +1365,7 @@ RouterResultCode IndexRouter::AdjustRoute(Checkpoints const & checkpoints, m2::P
   PushPassedSubroutes(checkpoints, subroutes);
 
   size_t subrouteOffset = result.m_path.size();
-  // Append() above copied starter's finish ending from m_lastFakeEdges: it is the whole route's final
+  // Append() above copied starter's finish ending from the last fake edges: it is the whole route's final
   // destination, which differs from this leg's finish while an intermediate checkpoint is pending.
   subroutes.emplace_back(starter.GetStartJunction().ToPointWithAltitude(), rebuiltSubroute.GetFinish(),
                          0 /* beginSegmentIdx */, subrouteOffset);

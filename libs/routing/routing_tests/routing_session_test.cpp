@@ -99,30 +99,40 @@ private:
   vector<bool> & m_flags;
 };
 
-// Router returning two route variants and counting the "user picked the other one" notifications.
-class AltRoutesRouter : public IRouter
+RouteStyle constexpr kAllStyles[] = {RouteStyle::Main, RouteStyle::Alternative, RouteStyle::FuelEfficient,
+                                     RouteStyle::Fun, RouteStyle::Relaxing};
+
+// Router returning a route of every style, the requested one first, and recording the requests.
+class AllStylesRouter : public IRouter
 {
 public:
-  explicit AltRoutesRouter(size_t & swapCount) : m_swapCount(swapCount) {}
+  explicit AllStylesRouter(vector<RouteStyle> & requested) : m_requested(requested) {}
 
-  string GetName() const override { return "alt routes"; }
+  string GetName() const override { return "all styles"; }
   void ClearState() override {}
   void SetGuides(GuidesTracks && /* guides */) override {}
-  void SwapAltRouteToActive() override { ++m_swapCount; }
+  void SetRouteStyle(RouteStyle style) override { m_style = style; }
 
   RouterResultCode CalculateRoute(Checkpoints const & /* checkpoints */, m2::PointD const & /* startDirection */,
-                                  bool /* adjust */, bool /* needAlternatives */, RouterDelegate const & /* delegate */,
+                                  bool /* adjust */, bool needAlternatives, RouterDelegate const & /* delegate */,
                                   RoutesResult & result) override
   {
-    Route active;
-    active.SetGeometry(kTestRoute.begin(), kTestRoute.end());
-    FillSubroutesInfo(active);
-    result.MakeFrom(GetName(), std::move(active));
+    m_requested.push_back(m_style);
+    auto const add = [&](RouteStyle style)
+    {
+      bool const isMain = style == RouteStyle::Main;
+      auto const & points = isMain ? kTestRoute : kTestAltRoute;
+      Route route;
+      route.SetGeometry(points.begin(), points.end());
+      FillSubroutesInfo(route);
+      route.SetStyle(style);
+      result.m_routes.emplace_back(std::move(static_cast<RouteBase &>(route)));
+    };
 
-    Route alt;
-    alt.SetGeometry(kTestAltRoute.begin(), kTestAltRoute.end());
-    FillSubroutesInfo(alt);
-    result.m_routes.emplace_back(std::move(static_cast<RouteBase &>(alt)));
+    add(m_style);
+    for (auto const style : kAllStyles)
+      if (needAlternatives && style != m_style)
+        add(style);
     return RouterResultCode::NoError;
   }
 
@@ -133,7 +143,8 @@ public:
   }
 
 private:
-  size_t & m_swapCount;
+  vector<RouteStyle> & m_requested;
+  RouteStyle m_style = RouteStyle::Main;
 };
 
 // Router which every next call of CalculateRoute() method return different return codes.
@@ -701,44 +712,6 @@ UNIT_CLASS_TEST(AsyncGuiThreadTestWithRoutingSession, TestAlternativesSkippedWhi
   TEST_EQUAL(flags, vector<bool>({true, false}), ("A rebuild while navigating skips alternatives."));
 }
 
-// Picking an alternative route must reach the router: IndexRouter remembers the chosen variant
-// there and keeps its weights on the next rebuild.
-// https://github.com/organicmaps/organicmaps/issues/13205
-UNIT_CLASS_TEST(AsyncGuiThreadTestWithRoutingSession, TestSwapActiveAlternative)
-{
-  TimedSignal builtSignal;
-  size_t swapCount = 0;
-
-  GetPlatform().RunTask(Platform::Thread::Gui, [&builtSignal, &swapCount, this]()
-  {
-    InitRoutingSession();
-    m_session->SetRouter(make_unique<AltRoutesRouter>(swapCount), nullptr);
-    m_session->SetRoutingCallbacks([&builtSignal](RoutesResult const &, RouterResultCode) {
-      builtSignal.Signal();
-    }, nullptr /* rebuildReadyCallback */, nullptr /* needMoreMapsCallback */, nullptr /* removeRouteCallback */);
-    m_session->BuildRoute(Checkpoints(kTestRoute.front(), kTestRoute.back()), RouterDelegate::kNoTimeout);
-  });
-  TEST(builtSignal.WaitUntil(steady_clock::now() + kRouteBuildingMaxDuration), ("Route was not built."));
-
-  TimedSignal swappedSignal;
-  GetPlatform().RunTask(Platform::Thread::Gui, [&swappedSignal, &swapCount, this]()
-  {
-    TEST(m_session->SwapActiveAlternative(1), ());
-    TEST_EQUAL(swapCount, 1, ());
-
-    // Picking the route which is already active changes nothing.
-    TEST(!m_session->SwapActiveAlternative(1), ());
-    TEST_EQUAL(swapCount, 1, ());
-
-    // Switching back is forwarded just the same.
-    TEST(m_session->SwapActiveAlternative(0), ());
-    TEST_EQUAL(swapCount, 2, ());
-
-    swappedSignal.Signal();
-  });
-  TEST(swappedSignal.WaitUntil(steady_clock::now() + kRouteBuildingMaxDuration), ("Alternative was not swapped."));
-}
-
 // State of StepRouter shared with the test.
 struct RouterSteps
 {
@@ -757,11 +730,10 @@ struct RouterSteps
   atomic<int> m_queued{0};
   atomic<int> m_cancelled{0};
   atomic<int> m_finished{0};
-  atomic<int> m_swaps{0};
   atomic<int> m_started{0};
   atomic<int> m_clears{0};
-  // The router follows the picked variant, like IndexRouter::m_activeStrategy.
-  atomic<bool> m_isAlt{false};
+  // Style of the last request.
+  atomic<RouteStyle> m_style{RouteStyle::Main};
   End m_end = End::Ok;
   // Fail to find even the main route. Waits for one Allow().
   atomic<bool> m_noRoute{false};
@@ -774,17 +746,12 @@ public:
   StepRouter(shared_ptr<RouterSteps> steps, int extraCount) : m_steps(std::move(steps)), m_extraCount(extraCount) {}
 
   string GetName() const override { return "steps"; }
-  void ClearState() override
-  {
-    ++m_steps->m_clears;
-    m_steps->m_isAlt = false;
-  }
+  void ClearState() override { ++m_steps->m_clears; }
   void SetGuides(GuidesTracks && /* guides */) override {}
-  void SwapAltRouteToActive() override
+  void SetRouteStyle(RouteStyle style) override
   {
     TEST(!m_isCalculating, ("The router must not be changed while it is calculating."));
-    ++m_steps->m_swaps;
-    m_steps->m_isAlt = !m_steps->m_isAlt;
+    m_steps->m_style = style;
   }
 
   RouterResultCode CalculateRoute(Checkpoints const & /* checkpoints */, m2::PointD const & /* startDirection */,
@@ -819,7 +786,9 @@ private:
       return RouterResultCode::RouteNotFound;
     }
 
-    result.MakeFrom(GetName(), MakeRoute(kTestRoute));
+    // The main route is of the requested style, the first variant is the other one of the two.
+    RouteStyle const style = m_steps->m_style;
+    result.MakeFrom(GetName(), MakeRoute(kTestRoute, style));
     delegate.OnRouteAdded(result);
 
     for (int i = 0; i <= m_extraCount; ++i)
@@ -837,16 +806,18 @@ private:
 
       if (i == m_extraCount)
         break;
-      result.m_routes.emplace_back(MakeRoute(kTestAltRoute));
+      result.m_routes.emplace_back(
+          MakeRoute(kTestAltRoute, style == RouteStyle::Alternative ? RouteStyle::Main : RouteStyle::Alternative));
       delegate.OnRouteAdded(result);
       ++m_steps->m_queued;
     }
     return m_steps->m_end == RouterSteps::End::Ok ? RouterResultCode::NoError : RouterResultCode::InternalError;
   }
 
-  static Route MakeRoute(vector<m2::PointD> const & points)
+  static Route MakeRoute(vector<m2::PointD> const & points, RouteStyle style)
   {
     Route route;
+    route.SetStyle(style);
     route.SetGeometry(points.begin(), points.end());
     FillSubroutesInfo(route);
     return route;
@@ -1000,7 +971,6 @@ UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_KeepSelection)
   OnGui([&]
   {
     TEST(m_session->SwapActiveAlternative(1), ());
-    TEST_EQUAL(m_steps->m_swaps, 0, ("The router is still calculating."));
     route = m_session->GetRoute();
     location::GpsInfo info;
     // Two points about 55 m apart give a direction, which is needed to look for a road.
@@ -1018,9 +988,12 @@ UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_KeepSelection)
     TEST_EQUAL(m_session->GetRoute(), route, ());
   });
 
-  // The router learns about the choice when it is free.
   m_steps->Allow(1);
-  WaitFor([&] { return m_steps->m_swaps == 1; });
+  WaitFor([&] { return m_steps->m_finished == 1; });
+  TEST_EQUAL(m_steps->m_style.load(), RouteStyle::Main, ("The router isn't touched by the choice."));
+  OnGui([&] { Rebuild(); });
+  WaitFor([&] { return m_rebuilt == 1; });
+  TEST_EQUAL(m_steps->m_style.load(), RouteStyle::Alternative, ());
 }
 
 UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_CancelledByNavigation)
@@ -1116,14 +1089,12 @@ UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_PickFromReplacedResultDropped)
   m_steps->Allow(1);
   WaitFor([&] { return m_rebuilt == 1 && m_steps->m_finished == 2; });
 
-  // Starts after everything of the first rebuild is handled by the router thread. Unlike a build, it doesn't clear
-  // the router's state, which would hide a wrong swap.
   OnGui([&] { Rebuild(); });
   WaitFor([&] { return m_rebuilt == 2; });
-  TEST_EQUAL(m_steps->m_swaps, 0, ("The new result has its main route selected."));
+  TEST_EQUAL(m_steps->m_style.load(), RouteStyle::Main, ("The new result has its main route selected."));
 }
 
-// The same tap, but there is no new route: the picked variant stays, and the router must know about it.
+// The same tap, but there is no new route: the picked variant stays and the next rebuild keeps it.
 UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_PickKeptIfReplacementFails)
 {
   Init(1 /* extraCount */);
@@ -1141,19 +1112,40 @@ UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_PickKeptIfReplacementFails)
       this_thread::sleep_for(chrono::milliseconds(1));
     }
     TEST(m_session->SwapActiveAlternative(1), ());
-    TEST_EQUAL(m_steps->m_swaps, 0, ("The router is calculating."));
   });
   m_steps->Allow(1);
-  WaitFor([&] { return m_steps->m_swaps == 1; });
+  WaitFor([&] { return m_steps->m_finished == 2; });
   OnGui([&]
   {
     TEST_EQUAL(m_rebuilt, 0, ());
     TEST(m_session->IsRouteValid(), ());
     m_session->RouteCall([](RoutesResult const & result) { TEST_EQUAL(result.m_activeIdx, 1, ()); });
+    m_steps->m_noRoute = false;
+    Rebuild();
   });
+  WaitFor([&] { return m_rebuilt == 1; });
+  TEST_EQUAL(m_steps->m_style.load(), RouteStyle::Alternative, ());
 }
 
-// A rebuild because of closed roads clears the router's state, so it must be told about the shown variant again.
+// The rebuild is cancelled instead: the choice made meanwhile stays too.
+UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_PickKeptIfReplacementCancelled)
+{
+  Init(1 /* extraCount */);
+  m_steps->Allow(2);
+  WaitFor([&] { return m_extra == 1 && m_steps->m_finished == 1; });
+
+  OnGui([&]
+  {
+    Rebuild();
+    TEST(m_session->SwapActiveAlternative(1), ());
+    m_session->CancelBuilding();
+    Rebuild();
+  });
+  WaitFor([&] { return m_rebuilt == 1; });
+  TEST_EQUAL(m_steps->m_style.load(), RouteStyle::Alternative, ());
+}
+
+// A rebuild because of closed roads clears the router's state, but not the choice.
 UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_PickKeptIfRoadBlockRebuildFails)
 {
   Init(1 /* extraCount */);
@@ -1168,28 +1160,10 @@ UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_PickKeptIfRoadBlockRebuildFails)
     m_session->SetRoadBlocks({}, true /* rebuild */);
   });
   m_steps->Allow(1);
-  WaitFor([&] { return m_steps->m_finished == 2 && m_steps->m_isAlt; });
+  WaitFor([&] { return m_steps->m_finished == 2; });
   TEST_EQUAL(m_steps->m_clears, clears + 1, ());
+  TEST_EQUAL(m_steps->m_style.load(), RouteStyle::Alternative, ());
   OnGui([&] { m_session->RouteCall([](RoutesResult const & result) { TEST_EQUAL(result.m_activeIdx, 1, ()); }); });
-}
-
-UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_PickDroppedByRoadBlockRebuild)
-{
-  Init(1 /* extraCount */);
-  m_steps->Allow(2);
-  WaitFor([&] { return m_extra == 1 && m_steps->m_finished == 1; });
-
-  OnGui([&]
-  {
-    TEST(m_session->SwapActiveAlternative(1), ());
-    m_session->SetRoadBlocks({}, true /* rebuild */);
-  });
-  m_steps->Allow(2);
-  WaitFor([&] { return m_rebuilt == 1 && m_steps->m_finished == 2; });
-  // Starts after everything of the first rebuild is handled by the router thread.
-  OnGui([&] { Rebuild(); });
-  WaitFor([&] { return m_rebuilt == 2; });
-  TEST(!m_steps->m_isAlt, ("The new result has its main route selected."));
 }
 
 // The main route is queued for the busy gui thread when the whole request is dropped.
@@ -1251,5 +1225,150 @@ UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_LateExceptionKeepsMainRoute)
     TEST_EQUAL(m_removed, 0, ("No error is reported."));
     TEST(m_session->IsRouteValid(), ());
   });
+}
+
+class RouteStyleSessionTest : public ExtraRoutesTest
+{
+public:
+  void InitStyles()
+  {
+    OnGui([this]
+    {
+      InitRoutingSession();
+      m_session->SetRouter(make_unique<AllStylesRouter>(m_requested), nullptr);
+      m_session->SetRoutingCallbacks([this](RoutesResult const &, RouterResultCode) { ++m_ready; },
+                                     [this](RoutesResult const &, RouterResultCode) { ++m_rebuilt; },
+                                     nullptr /* needMoreMapsCallback */, nullptr /* removeRouteCallback */);
+    });
+  }
+
+  void BuildAndWait(RouteStyle style = RouteStyle::Main)
+  {
+    int const ready = m_ready;
+    OnGui([&]
+    { m_session->BuildRoute(Checkpoints(kTestRoute.front(), kTestRoute.back()), RouterDelegate::kNoTimeout, style); });
+    WaitFor([&] { return m_ready == ready + 1; });
+  }
+
+  // |rebuild| is called on the gui thread.
+  template <class Fn>
+  void RebuildAndWait(Fn && rebuild)
+  {
+    int const rebuilt = m_rebuilt;
+    OnGui(rebuild);
+    WaitFor([&] { return m_rebuilt == rebuilt + 1; });
+  }
+
+  void Pick(RouteStyle style)
+  {
+    size_t idx = 0;
+    m_session->RouteCall([&](RoutesResult const & result)
+    {
+      while (result.m_routes[idx].GetStyle() != style)
+        ++idx;
+    });
+    if (style != m_session->GetRoute()->GetStyle())
+      TEST(m_session->SwapActiveAlternative(idx), ());
+  }
+
+  // Written by the router thread, read when it's idle.
+  vector<RouteStyle> m_requested;
+};
+
+UNIT_CLASS_TEST(RouteStyleSessionTest, RouteStyle_RebuildsKeepIt)
+{
+  InitStyles();
+  for (auto const style : kAllStyles)
+  {
+    BuildAndWait();
+    TEST_EQUAL(m_requested.back(), RouteStyle::Main, ("A new route starts from the default."));
+
+    // While planning: an odd and an even number of choices.
+    OnGui([&]
+    {
+      Pick(RouteStyle::Fun);
+      Pick(style);
+    });
+    RebuildAndWait([&] { m_session->SetRoadBlocks({}, true /* rebuild */); });
+    TEST_EQUAL(m_requested.back(), style, ());
+
+    // While navigating: leaving the route, closed roads.
+    OnGui([&] { TEST(m_session->EnableFollowMode(), ()); });
+    for (int i = 0; i < 2; ++i)
+    {
+      RebuildAndWait([&] { Rebuild(); });
+      TEST_EQUAL(m_requested.back(), style, ());
+      RebuildAndWait([&] { m_session->SetRoadBlocks({}, true /* rebuild */); });
+      TEST_EQUAL(m_requested.back(), style, ());
+      OnGui([&] { TEST_EQUAL(m_session->GetRoute()->GetStyle(), style, ()); });
+    }
+  }
+}
+
+UNIT_CLASS_TEST(RouteStyleSessionTest, RouteStyle_KeptForSameFinishOnly)
+{
+  InitStyles();
+  BuildAndWait();
+  OnGui([&]
+  {
+    Pick(RouteStyle::Relaxing);
+    TEST_EQUAL(m_session->GetStyleFor(kTestRoute.back()), RouteStyle::Relaxing, ());
+    TEST_EQUAL(m_session->GetStyleFor(kTestRoute.front()), RouteStyle::Main, ("Another destination."));
+  });
+
+  BuildAndWait(RouteStyle::Relaxing);
+  TEST_EQUAL(m_requested.back(), RouteStyle::Relaxing, ());
+  RebuildAndWait([&] { Rebuild(); });
+  TEST_EQUAL(m_requested.back(), RouteStyle::Relaxing, ());
+
+  OnGui([&]
+  {
+    m_session->Reset();
+    TEST_EQUAL(m_session->GetStyleFor(kTestRoute.back()), RouteStyle::Main, ("The route is closed."));
+  });
+  BuildAndWait();
+  TEST_EQUAL(m_requested.back(), RouteStyle::Main, ());
+}
+
+UNIT_TEST(RouteStyle_FallBackToMain)
+{
+  auto const calculate = [](RouteStyle style, RouterResultCode styleCode)
+  {
+    vector<RouteStyle> calls;
+    auto const code = CalculateOrFallBackToMain(style, [&](RouteStyle s)
+    {
+      calls.push_back(s);
+      return s == style ? styleCode : RouterResultCode::NoError;
+    });
+    return make_pair(code, calls);
+  };
+  using Calls = vector<RouteStyle>;
+
+  for (auto const code : {RouterResultCode::RouteNotFound, RouterResultCode::RouteNotFoundRedressRouteError})
+  {
+    TEST_EQUAL(calculate(RouteStyle::Fun, code),
+               make_pair(RouterResultCode::NoError, Calls({RouteStyle::Fun, RouteStyle::Main})), ());
+    TEST_EQUAL(calculate(RouteStyle::Main, code), make_pair(code, Calls({RouteStyle::Main})), ());
+  }
+  // One search is enough in all other cases.
+  for (auto const code : {RouterResultCode::NoError, RouterResultCode::Cancelled, RouterResultCode::StartPointNotFound})
+    TEST_EQUAL(calculate(RouteStyle::Fun, code), make_pair(code, Calls({RouteStyle::Fun})), ());
+}
+
+UNIT_CLASS_TEST(RouteStyleSessionTest, RouteStyle_FollowsFallback)
+{
+  InitStyles();
+  BuildAndWait();
+  OnGui([&]
+  {
+    Pick(RouteStyle::Fun);
+    // The router has found the main route only.
+    Route route;
+    route.SetGeometry(kTestRoute.begin(), kTestRoute.end());
+    FillSubroutesInfo(route);
+    m_session->AssignRouteForTesting(std::move(route), RouterResultCode::NoError);
+  });
+  RebuildAndWait([&] { Rebuild(); });
+  TEST_EQUAL(m_requested.back(), RouteStyle::Main, ());
 }
 }  // namespace routing_session_test

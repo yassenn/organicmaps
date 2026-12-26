@@ -262,7 +262,6 @@ public:
     return false;
   }
 
-private:
   static routing::Route MakeRoute(routing::Checkpoints const & checkpoints)
   {
     geometry::PointWithAltitude const start(checkpoints.GetStart(), 0);
@@ -283,10 +282,94 @@ private:
     return route;
   }
 
+private:
   std::promise<void> & m_variantQueued;
   std::promise<void> & m_cancelled;
 };
+
+// Returns the route of the requested style and the fun one, and records the request.
+class StyleRouter : public routing::IRouter
+{
+public:
+  explicit StyleRouter(routing::RouteStyle & requested) : m_requested(requested) {}
+
+  std::string GetName() const override { return "style"; }
+  void ClearState() override {}
+  void SetGuides(routing::GuidesTracks &&) override {}
+  void SetRouteStyle(routing::RouteStyle style) override { m_requested = style; }
+
+  routing::RouterResultCode CalculateRoute(routing::Checkpoints const & checkpoints, m2::PointD const &, bool, bool,
+                                           routing::RouterDelegate const &, routing::RoutesResult & result) override
+  {
+    auto route = LateRouter::MakeRoute(checkpoints);
+    route.SetStyle(m_requested);
+    result.MakeFrom(GetName(), std::move(route));
+    route = LateRouter::MakeRoute(checkpoints);
+    route.SetStyle(routing::RouteStyle::Fun);
+    result.m_routes.emplace_back(std::move(route));
+    return routing::RouterResultCode::NoError;
+  }
+
+  bool FindClosestProjectionToRoad(m2::PointD const &, m2::PointD const &, double, routing::EdgeProj &) override
+  {
+    return false;
+  }
+
+private:
+  routing::RouteStyle & m_requested;
+};
 }  // namespace
+
+UNIT_TEST(RoutingManager_AddedStopKeepsRouteStyle)
+{
+  WithSavedRoute([](RoutingManager & manager, BookmarkManager &, TestGuiThread & guiThread)
+  {
+    int built = 0;
+    manager.SetRouteBuildingListener([&built](routing::RouterResultCode code, storage::CountriesSet const &)
+    {
+      TEST_EQUAL(code, routing::RouterResultCode::NoError, ());
+      ++built;
+    });
+    routing::RouteStyle requested = routing::RouteStyle::Main;
+    manager.RoutingSession().SetRouter(std::make_unique<StyleRouter>(requested), nullptr /* finder */);
+    auto const build = [&]
+    {
+      int const expected = built + 1;
+      manager.BuildRoute();
+      while (built < expected)
+        guiThread.RunNext();
+    };
+
+    manager.RemoveRoutePoints();
+    manager.AddRoutePoint(MakeRoutePoint(RouteMarkType::Start, 0, 1.0), false /* optimize */);
+    manager.AddRoutePoint(MakeRoutePoint(RouteMarkType::Finish, 0, 4.0), false /* optimize */);
+    build();
+    TEST_EQUAL(requested, routing::RouteStyle::Main, ());
+
+    // The fun route is picked and followed, then a stop is added.
+    TEST(manager.SwapActiveAlternative(1), ());
+    TEST(manager.RoutingSession().EnableFollowMode(), ());
+    manager.AddRoutePoint(MakeRoutePoint(RouteMarkType::Intermediate, 0, 2.0), false /* optimize */);
+    build();
+    TEST_EQUAL(requested, routing::RouteStyle::Fun, ());
+    build();
+    TEST_EQUAL(requested, routing::RouteStyle::Fun, ("The same route once more."));
+
+    // Another destination.
+    manager.AddRoutePoint(MakeRoutePoint(RouteMarkType::Finish, 0, 5.0), false /* optimize */);
+    build();
+    TEST_EQUAL(requested, routing::RouteStyle::Main, ());
+
+    // The route is closed.
+    TEST(manager.SwapActiveAlternative(1), ());
+    manager.CloseRouting(false /* removeRoutePoints */);
+    build();
+    TEST_EQUAL(requested, routing::RouteStyle::Main, ());
+
+    manager.RoutingSession().Reset();
+    manager.SetRouteBuildingListener({});
+  });
+}
 
 // The points are changed while the router looks for other variants, but the new route can't be built.
 UNIT_TEST(RoutingManager_NoCurrentPositionCancelsExtraRoutes)

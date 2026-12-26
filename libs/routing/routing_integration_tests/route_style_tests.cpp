@@ -10,8 +10,12 @@
 
 #include "geometry/mercator.hpp"
 
+#include "base/stl_helpers.hpp"
+
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -44,7 +48,7 @@ public:
   {
     return m_router.FindClosestProjectionToRoad(point, direction, radius, proj);
   }
-  void SwapAltRouteToActive() override { m_router.SwapAltRouteToActive(); }
+  void SetRouteStyle(RouteStyle style) override { m_router.SetRouteStyle(style); }
 
 private:
   IRouter & m_router;
@@ -120,62 +124,176 @@ std::vector<Segment> GetRealSegments(RouteBase const & route)
   return res;
 }
 
-struct Choice
+// The offered choices differ from each other enough on these trips to tell which one a rebuild follows.
+Checkpoints const kTrips[] = {
+    {mercator::FromLatLon(41.2372, 1.8110), mercator::FromLatLon(41.3463, 1.6980)},  // Sitges - Vilafranca
+    {mercator::FromLatLon(41.5610, 2.0089), mercator::FromLatLon(41.7282, 1.8240)},  // Terrassa - Manresa
+};
+size_t constexpr kChoices = base::Underlying(RouteStyle::Count);
+
+// Real segments of the route of every style.
+using Choices = std::map<RouteStyle, std::vector<Segment>>;
+
+class RebuildStyleTest : public RouteStyleTest
 {
-  double m_distanceM = 0.0;
-  std::vector<Segment> m_segments;
+public:
+  // Builds the route, waits for all the choices and returns them.
+  Choices Build(Checkpoints const & checkpoints, RouteStyle style = RouteStyle::Main)
+  {
+    size_t found = 0;
+    OnGui([&]
+    {
+      m_ready = 0;
+      m_session->BuildRoute(checkpoints, RouterDelegate::kNoTimeout, style);
+    });
+    WaitFor([&]
+    {
+      m_session->RouteCall([&](RoutesResult const & result) { found = result.m_routes.size(); });
+      return m_ready == 1 && found == kChoices;
+    });
+
+    Choices choices;
+    OnGui([&]
+    {
+      TEST_EQUAL(m_session->GetRoute()->GetStyle(), style, ());
+      m_session->RouteCall([&](RoutesResult const & result)
+      {
+        for (auto const & route : result.m_routes)
+          choices[route.GetStyle()] = GetRealSegments(route);
+      });
+    });
+    TEST_EQUAL(choices.size(), kChoices, ());
+    return choices;
+  }
+
+  // Call it on the gui thread.
+  void Pick(RouteStyle style)
+  {
+    size_t idx = 0;
+    m_session->RouteCall([&](RoutesResult const & result)
+    {
+      while (result.m_routes[idx].GetStyle() != style)
+        ++idx;
+    });
+    if (idx != 0)
+      TEST(m_session->SwapActiveAlternative(idx), ());
+    TEST(m_session->EnableFollowMode(), ());
+  }
+
+  void Leave(m2::PointD const & position, bool adjust)
+  {
+    OnGui([&]
+    {
+      m_session->RebuildRoute(position,
+                              [this](RoutesResult const &, RouterResultCode code)
+      {
+        TEST_EQUAL(code, RouterResultCode::NoError, ());
+        ++m_ready;
+      }, nullptr /* needMoreMapsCallback */, nullptr /* removeRouteCallback */, RouterDelegate::kNoTimeout,
+                              SessionState::RouteRebuilding, adjust);
+    });
+    WaitFor([&] { return m_ready == 2; });
+  }
+
+  void TestFollowed(RouteStyle style, std::vector<Segment> const & segments)
+  {
+    OnGui([&]
+    {
+      auto const & route = *m_session->GetRoute();
+      TEST_EQUAL(route.GetStyle(), style, ());
+      TEST(segments == GetRealSegments(route),
+           (style, "is rebuilt as another route of", route.GetTotalDistanceMeters()));
+    });
+  }
+
+  template <class Fn>
+  static void ForEachStyle(Fn && fn)
+  {
+    for (size_t i = 0; i < kChoices; ++i)
+      fn(static_cast<RouteStyle>(i));
+  }
 };
 
-// The offered choices differ from each other enough on these trips to tell which one a reroute follows.
-UNIT_CLASS_TEST(RouteStyleTest, RouteStyle_KeptAfterLeavingRoute)
+UNIT_CLASS_TEST(RebuildStyleTest, RouteStyle_KeptAfterLeavingRoute)
 {
-  Checkpoints const trips[] = {
-      {mercator::FromLatLon(41.2372, 1.8110), mercator::FromLatLon(41.3463, 1.6980)},  // Sitges - Vilafranca
-      {mercator::FromLatLon(41.5610, 2.0089), mercator::FromLatLon(41.7282, 1.8240)},  // Terrassa - Manresa
-  };
-
-  for (auto const & checkpoints : trips)
+  for (auto const & checkpoints : kTrips)
   {
-    size_t constexpr kChoices = 5;
-    for (size_t picked = 0; picked < kChoices; ++picked)
+    ForEachStyle([&](RouteStyle style)
     {
-      size_t found = 0;
-      OnGui([&]
-      {
-        m_ready = 0;
-        m_session->BuildRoute(checkpoints, RouterDelegate::kNoTimeout);
-      });
-      WaitFor([&]
-      {
-        m_session->RouteCall([&](RoutesResult const & result) { found = result.m_routes.size(); });
-        return m_ready == 1 && found == kChoices;
-      });
-
-      Choice choice;
-      OnGui([&]
-      {
-        if (picked != 0)
-          TEST(m_session->SwapActiveAlternative(picked), ());
-        choice = {m_session->GetRoute()->GetTotalDistanceMeters(), GetRealSegments(*m_session->GetRoute())};
-
-        TEST(m_session->EnableFollowMode(), ());
-        m_session->RebuildRoute(checkpoints.GetStart(),
-                                [this](RoutesResult const &, RouterResultCode code)
-        {
-          TEST_EQUAL(code, RouterResultCode::NoError, ());
-          ++m_ready;
-        }, nullptr /* needMoreMapsCallback */, nullptr /* removeRouteCallback */, RouterDelegate::kNoTimeout,
-                                SessionState::RouteRebuilding, false /* adjustToPrevRoute */);
-      });
-      WaitFor([&] { return m_ready == 2; });
-      OnGui([&]
-      {
-        TEST(choice.m_segments == GetRealSegments(*m_session->GetRoute()),
-             ("Choice", picked, "of", choice.m_distanceM, "m is rebuilt as another route of",
-              m_session->GetRoute()->GetTotalDistanceMeters(), "m"));
-        m_session->Reset();
-      });
-    }
+      auto const choices = Build(checkpoints);
+      OnGui([&] { Pick(style); });
+      Leave(checkpoints.GetStart(), false /* adjust */);
+      TestFollowed(style, choices.at(style));
+    });
   }
+}
+
+UNIT_CLASS_TEST(RebuildStyleTest, RouteStyle_KeptAfterClosure)
+{
+  ForEachStyle([&](RouteStyle style)
+  {
+    auto const choices = Build(kTrips[0]);
+    OnGui([&]
+    {
+      Pick(style);
+      m_session->SetUserCurrentPosition(kTrips[0].GetStart());
+      m_session->SetRoadBlocks({}, true /* rebuild */);
+    });
+    WaitFor([&] { return m_ready == 2; });
+    TestFollowed(style, choices.at(style));
+  });
+}
+
+// The route is adjusted to the followed one, not to the main one. That's much faster than a full search.
+UNIT_CLASS_TEST(RebuildStyleTest, RouteStyle_AdjustedToFollowedRoute)
+{
+  ForEachStyle([&](RouteStyle style)
+  {
+    auto const choices = Build(kTrips[1]);
+    m2::PointD position;
+    OnGui([&]
+    {
+      Pick(style);
+      for (auto const & segment : m_session->GetRoute()->GetRouteSegments())
+      {
+        position = segment.GetJunction().GetPoint();
+        if (segment.GetDistFromBeginningMeters() > 5000.0)
+          break;
+      }
+    });
+    Leave(position, true /* adjust */);
+
+    OnGui([&]
+    {
+      auto const & route = *m_session->GetRoute();
+      TEST_EQUAL(route.GetStyle(), style, ());
+      auto const segments = GetRealSegments(route);
+      auto const & followed = choices.at(style);
+      // Except for the way back to the route.
+      size_t constexpr kSkip = 20;
+      TEST_GREATER(segments.size(), 2 * kSkip, ());
+      size_t const count = segments.size() - kSkip;
+      TEST_GREATER(followed.size(), count, ());
+      TEST(std::equal(segments.end() - count, segments.end(), followed.end() - count), (style));
+    });
+  });
+}
+
+// Whichever style comes first, the offered routes are the same.
+UNIT_CLASS_TEST(RebuildStyleTest, RouteStyle_AddedStop)
+{
+  auto const & trip = kTrips[0];
+  Checkpoints const withStop({trip.GetStart(), mercator::FromLatLon(41.2870, 1.7640), trip.GetFinish()});
+  auto const expected = Build(withStop);
+  ForEachStyle([&](RouteStyle style)
+  {
+    Build(trip);
+    OnGui([&]
+    {
+      Pick(style);
+      TEST_EQUAL(m_session->GetStyleFor(withStop.GetFinish()), style, ());
+    });
+    TEST(Build(withStop, style) == expected, (style));
+  });
 }
 }  // namespace route_style_tests
