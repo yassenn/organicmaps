@@ -255,8 +255,8 @@ UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_CountryAndState)
   TEST_EQUAL(Find("hotel california", "en"), "", ());
 
   // Big cities named like a country or a state.
-  TEST_EQUAL(Find("hotel en Granada", "es"), "Spain_Andalusia_Jaen", ());
-  TEST_EQUAL(Find("puerto de Santander", "es"), "Spain_Cantabria", ());
+  TEST_EQUAL(Find("hotel en Granada", "es"), "Spain_Andalusia_Granada", ());
+  TEST_EQUAL(Find("hotel en Santander", "es"), "Spain_Cantabria", ());
   TEST(Find("hotel in New York", "en").starts_with("US_New York"), ());
 }
 

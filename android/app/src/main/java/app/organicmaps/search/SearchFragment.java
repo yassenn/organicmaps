@@ -473,7 +473,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
     mResultsPlaceholder = mResultsFrame.findViewById(R.id.placeholder);
     mResultsPlaceholder.setContent(R.string.search_not_found, R.string.search_not_found_query);
     mShimmerView = mResultsFrame.findViewById(R.id.search_shimmer);
-    mMissingMap = new MissingMapController(mResultsFrame.findViewById(R.id.missing_map), this::runSearch);
+    mMissingMap = new MissingMapController(mResultsFrame.findViewById(R.id.missing_map), mSearchViewModel, this::runSearch);
     mSearchAdapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
       @Override
       public void onChanged()

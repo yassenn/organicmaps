@@ -97,15 +97,15 @@ UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_FullResult)
   TEST_EQUAL(GetNames("hotel Vic", "es", victoria), Names(), ());
   TEST_EQUAL(GetNames("hotel Vic ", "es", victoria), Names({"vic "}), ());
 
-  // The address counts, suggests don't.
+  // Suggests and addresses don't count.
   Results results;
   results.AddResultNoChecks(Result("San Roque", "san roque "));
-  TEST(!GetNames("hotel San Roque", "es", results).empty(), ());
   Result withAddress(m2::PointD(0, 0), "Hotel");
   withAddress.SetType(Result::Type::LatLon);
-  withAddress.SetAddress("San Roque, Cádiz");
+  withAddress.SetAddress("Calle San Roque, Madrid");
   results.AddResultNoChecks(std::move(withAddress));
-  TEST_EQUAL(GetNames("hotel San Roque", "es", results), Names(), ());
+  TEST(!GetNames("hotel San Roque", "es", results).empty(), ());
+  TEST_EQUAL(GetNames("hotel San Roque", "es", MakeResults({"Hotel San Roque"})), Names(), ());
 }
 
 UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_SmallGuess)
@@ -117,6 +117,11 @@ UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_SmallGuess)
   TEST(IsGoodPlace(pointed, town), ());
   TEST(!IsGoodPlace(guess, town), ());
   TEST(IsGoodPlace(guess, city), ());
+
+  PlaceMap const townLikeCountry{"Peru", feature::PopulationToRank(11000), true /* m_hasBiggerNamesake */};
+  PlaceMap const cityLikeCountry{"Granada", feature::PopulationToRank(230000), true /* m_hasBiggerNamesake */};
+  TEST(!IsGoodPlace(pointed, townLikeCountry), ());
+  TEST(IsGoodPlace(pointed, cityLikeCountry), ());
 }
 
 UNIT_TEST(PlaceMapFinder_SameName)

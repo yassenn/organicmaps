@@ -36,6 +36,8 @@ class MissingMapController implements MapManager.StorageCallback
   @NonNull
   private final Button mButton;
   @NonNull
+  private final SearchPageViewModel mViewModel;
+  @NonNull
   private final Runnable mOnDownloaded;
 
   private final Handler mHandler = new Handler(Looper.getMainLooper());
@@ -46,12 +48,11 @@ class MissingMapController implements MapManager.StorageCallback
   private long mTimestamp;
   @Nullable
   private CountryItem mCountry;
-  private boolean mIsStartedHere;
 
   /**
    * @param onDownloaded Called when the offered map becomes available and the query is still the same.
    */
-  MissingMapController(@NonNull View frame, @NonNull Runnable onDownloaded)
+  MissingMapController(@NonNull View frame, @NonNull SearchPageViewModel viewModel, @NonNull Runnable onDownloaded)
   {
     mFrame = frame;
     mStatus = frame.findViewById(R.id.missing_map_status);
@@ -59,6 +60,7 @@ class MissingMapController implements MapManager.StorageCallback
     mDetails = frame.findViewById(R.id.missing_map_details);
     mButton = frame.findViewById(R.id.missing_map_download);
     mButton.setOnClickListener(v -> onDownloadClicked());
+    mViewModel = viewModel;
     mOnDownloaded = onDownloaded;
     mStorageSlot = MapManager.nativeSubscribe(this);
   }
@@ -75,7 +77,6 @@ class MissingMapController implements MapManager.StorageCallback
     mHandler.removeCallbacksAndMessages(null);
     mQuery = null;
     mCountry = null;
-    mIsStartedHere = false;
     UiUtils.hide(mFrame);
   }
 
@@ -131,6 +132,7 @@ class MissingMapController implements MapManager.StorageCallback
 
       if (item.newStatus == CountryItem.STATUS_DONE)
       {
+        mViewModel.setStartedMissingMap(null);
         reset();
         mOnDownloaded.run();
       }
@@ -153,14 +155,19 @@ class MissingMapController implements MapManager.StorageCallback
     update();
   }
 
+  private boolean isStartedHere(@NonNull CountryItem country)
+  {
+    return country.id.equals(mViewModel.getStartedMissingMap());
+  }
+
   private void onDownloadClicked()
   {
     if (mCountry == null)
       return;
 
     final CountryItem country = mCountry;
-    final Runnable onAccept = () -> mIsStartedHere = country == mCountry;
-    if (MissingMapRules.getOffer(country.status, mIsStartedHere) == MissingMapRules.Offer.RETRY)
+    final Runnable onAccept = () -> mViewModel.setStartedMissingMap(country.id);
+    if (MissingMapRules.getOffer(country.status, isStartedHere(country)) == MissingMapRules.Offer.RETRY)
       MapManagerHelper.warn3gAndRetry(mFrame.getContext(), country.id, onAccept);
     else
       MapManagerHelper.warn3gAndDownload(mFrame.getContext(), country.id, onAccept);
@@ -168,7 +175,7 @@ class MissingMapController implements MapManager.StorageCallback
 
   private void update()
   {
-    final MissingMapRules.Offer offer = MissingMapRules.getOffer(mCountry.status, mIsStartedHere);
+    final MissingMapRules.Offer offer = MissingMapRules.getOffer(mCountry.status, isStartedHere(mCountry));
     if (offer == MissingMapRules.Offer.NONE)
     {
       UiUtils.hide(mFrame);

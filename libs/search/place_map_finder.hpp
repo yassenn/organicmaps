@@ -42,7 +42,8 @@ struct PlaceCandidate
 {
   bool IsSameLevel(PlaceCandidate const & rhs) const
   {
-    return m_isGuess == rhs.m_isGuess && m_name.m_words.size() == rhs.m_name.m_words.size();
+    return m_isGuess == rhs.m_isGuess && m_isAfterPreposition == rhs.m_isAfterPreposition &&
+           m_name.m_words.size() == rhs.m_name.m_words.size();
   }
 
   PlaceName m_name;
@@ -58,6 +59,9 @@ struct PlaceMap
   storage::CountryId m_countryId;
   // Rank (population) of the place.
   uint8_t m_rank = 0;
+  // A country or a state with the same name is a better match: "Peru" is hardly the town in Indiana, but "Granada" may
+  // be the city and not Grenada.
+  bool m_hasBiggerNamesake = false;
 };
 
 // Names to look up, the most probable first: the longest ones, then the guesses.
@@ -77,7 +81,7 @@ bool IsSamePlaceName(std::string_view name, PlaceName const & place);
 // only the local, international, English and |inputLang| names count.
 bool IsSuitableLanguage(PlaceCandidate const & candidate, int8_t lang, int8_t inputLang);
 
-// Small towns are not guessed.
+// Small towns are not guessed and don't replace a country or a state with the same name.
 bool IsGoodPlace(PlaceCandidate const & candidate, PlaceMap const & placeMap);
 
 // Results callback of the downloader search for one name. Called on the search thread.

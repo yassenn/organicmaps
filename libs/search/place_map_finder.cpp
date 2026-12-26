@@ -32,8 +32,8 @@ namespace
 // Every name is a separate search, so limit their number for long queries.
 size_t constexpr kMaxPlaceWords = 3;
 size_t constexpr kMaxQueryWords = 8;
-// Small towns with names like ordinary words are not guessed.
-uint64_t constexpr kMinGuessPopulation = 100000;
+// For names that rather mean something else than a town.
+uint64_t constexpr kBigCityPopulation = 100000;
 
 struct Word
 {
@@ -131,18 +131,24 @@ std::vector<Word> GetWords(std::string_view query, std::string_view inputLocale)
   return words;
 }
 
-// Returns true if some result has all the words that tell what is searched: "Calle de Toledo" for "calle toledo",
-// but not "Calle de Algeciras" for "puerto de algeciras".
+// Returns true if the name of some result has all the words that tell what is searched: "Calle de Toledo" for
+// "calle toledo", but not "Calle de Algeciras" for "puerto de algeciras" or "hotel en algeciras". The address doesn't
+// count: a hotel in the street of Algeciras is not in Algeciras.
 bool HasFullResult(Results const & results, std::vector<Word> const & words, bool isLastWordFinished)
 {
   return std::any_of(results.begin(), results.end(), [&](Result const & result)
   {
     if (result.IsSuggest())
       return false;
-    auto const resultWords = NormalizeAndTokenizeString(result.GetString() + ' ' + result.GetAddress());
+    auto const resultWords = NormalizeAndTokenizeString(result.GetString());
+    auto const typeWords = result.GetResultType() == Result::Type::Feature
+                             ? NormalizeAndTokenizeString(result.GetLocalizedFeatureType())
+                             : std::vector<strings::UniString>();
     return std::all_of(words.begin(), words.end(), [&](Word const & word)
     {
-      if (word.m_isCommon)
+      if (word.m_isCategory && base::IsExist(typeWords, word.m_text))
+        return true;
+      if (word.m_isCommon && !word.m_isCategory)
         return true;
       bool const isPrefix = !isLastWordFinished && &word == &words.back();
       return std::any_of(resultWords.begin(), resultWords.end(), [&](strings::UniString const & resultWord)
@@ -234,7 +240,8 @@ bool IsSuitableLanguage(PlaceCandidate const & candidate, int8_t lang, int8_t in
 
 bool IsGoodPlace(PlaceCandidate const & candidate, PlaceMap const & placeMap)
 {
-  return !candidate.m_isGuess || feature::RankToPopulation(placeMap.m_rank) >= kMinGuessPopulation;
+  return (!candidate.m_isGuess && !placeMap.m_hasBiggerNamesake) ||
+         feature::RankToPopulation(placeMap.m_rank) >= kBigCityPopulation;
 }
 
 PlaceMapCallback::PlaceMapCallback(DataSource const & dataSource, storage::CountryInfoGetter const & infoGetter,
@@ -255,6 +262,7 @@ void PlaceMapCallback::operator()(Results const & results) const
 std::optional<PlaceMap> PlaceMapCallback::Find(Results const & results) const
 {
   bool isFirst = true;
+  bool hasBiggerNamesake = false;
   for (auto const & result : results)
   {
     if (result.GetResultType() != Result::Type::Feature)
@@ -284,12 +292,14 @@ std::optional<PlaceMap> PlaceMapCallback::Find(Results const & results) const
       continue;
 
     auto const type = ftypes::IsLocalityChecker::Instance().GetType(*ft);
+    if (type == ftypes::LocalityType::Country || type == ftypes::LocalityType::State)
+      hasBiggerNamesake = true;
     if (type != ftypes::LocalityType::City && type != ftypes::LocalityType::Town)
       continue;
 
     auto countryId = m_infoGetter.GetRegionCountryId(result.GetFeatureCenter());
     if (storage::IsCountryIdValid(countryId))
-      return PlaceMap{std::move(countryId), ft->GetRank()};
+      return PlaceMap{std::move(countryId), ft->GetRank(), hasBiggerNamesake};
   }
   return {};
 }
