@@ -26,59 +26,70 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
     for (i in 1 until c.size) c[i] = c[i - 1] + WatchedZone.meters(route[2 * i - 2], route[2 * i - 1], route[2 * i], route[2 * i + 1])
   }
 
-  /** The part of the route on a zone, as metres along the route: spoken always, painted only when [sure]. */
+  /** A part of the route on a zone, as metres along the route: painted only when [sure]. */
   class Stretch(val startM: Double, val endM: Double, val sure: Boolean) {
     val lengthM: Double get() = endM - startM
   }
 
   /**
-   * The stretch of the route that is on [zone], or null. The one place that decides, by one rule:
+   * The parts of the route that are on [zone], in route order; none when it is not on it. The one
+   * place that decides, by one rule:
    *
-   * 1. The road's number is the zone's: spoken and painted, on exactly the part that carries it.
+   * 1. The road's number is the zone's: spoken and painted, on every part that carries it.
    * 2. The road's number is another: neither.
-   * 3. Nothing can tell (no number on one side): spoken where the route runs by the zone, not painted.
+   * 3. Nothing can tell (no number on one side): spoken where the route runs close by the zone, not painted.
    *
-   * A zone that comes with its road's own line, not just its two ends, needs no number: a route on
-   * that line is on that road, so 3 is painted too.
+   * A zone that comes with its road's own line, not just its two ends, needs no number: where the
+   * route follows that line it is on that road, and only there.
    */
-  fun stretchOn(zone: Hazard): Stretch? {
-    val (a, b) = WatchedZone.ends(zone) ?: return null
-    val line = zone.line ?: return null
-    val drawn = line.size > 2
+  fun stretchesOn(zone: Hazard): List<Stretch> {
+    val (a, b) = WatchedZone.ends(zone) ?: return emptyList()
+    val line = zone.line ?: return emptyList()
     val zoneM = WatchedZone.lengthM(zone)
-    val atA = project(a[0], a[1])
-    val atB = project(b[0], b[1])
-    val match = roads?.let { matcher(zone, it) }
+    val ends = listOf(project(a[0], a[1]), project(b[0], b[1]))
+    val cuts = ends.filterNotNull()
+    val says = roads?.let { matcher(zone, it) }
+    fun follows(piece: Pair<Double, Double>) = length(piece) >= MIN_STRETCH_M && advance(line, piece) >= MIN_ADVANCE * length(piece) &&
+      (says == null || !isMostlyOther(piece, says))
+    if (line.size > 2) {
+      return piecesBy(zone, cuts) { lat, lon -> WatchedZone.project(line, lat, lon).distanceM <= LINE_CORRIDOR_M }
+        .filter(::follows).map { Stretch(it.first, it.second, sure = true) }
+    }
+
     // Both ends on the route: everything between them, whatever the road does there, unless the
-    // route comes back to the other end by a long way round.
-    if (atA != null && atB != null && abs(atA - atB) <= MAX_DETOUR * zoneM + 2_000) {
-      val whole = minOf(atA, atB) to maxOf(atA, atB)
-      match?.let { m -> sameRoad(whole, m)?.let { return Stretch(it.first, it.second, sure = true) } }
-      return Stretch(whole.first, whole.second, drawn).takeUnless { match != null && isMostlyOther(whole, match) }
+    // route comes back to the other end by a long way round. Otherwise the route starts, ends,
+    // joins or leaves inside the zone: the pieces of it inside, cut where it passes an end.
+    val whole = if (cuts.size == 2 && abs(cuts[0] - cuts[1]) <= MAX_DETOUR * zoneM + 2_000) cuts.min() to cuts.max() else null
+    if (says != null) {
+      val numbered = if (whole != null) sameRoad(whole, says)
+      else piecesBy(zone, cuts) { lat, lon -> inEllipse(lat, lon, a, b, zoneM) }
+        .flatMap { sameRoad(it, says) }.filter { advance(line, it) >= MIN_ADVANCE_NUMBERED * length(it) }
+      if (numbered.isNotEmpty()) return numbered.map { Stretch(it.first, it.second, sure = true) }
     }
-    // The route starts, ends, joins or leaves inside the zone: the pieces of it that lie by the
-    // zone, cut where it passes an end.
-    val cuts = listOfNotNull(atA, atB)
+    if (whole != null) return if (says != null && isMostlyOther(whole, says)) emptyList() else listOf(Stretch(whole.first, whole.second, sure = false))
+    // Neither end on the route: a trip wholly inside the zone, and close to its line, or any road
+    // in the wide country a long zone's shape covers would be announced.
+    if (cuts.isEmpty() && !isInside(a, b, zoneM)) return emptyList()
     val pieces = piecesBy(zone, cuts) { lat, lon ->
-      if (drawn) WatchedZone.project(line, lat, lon).distanceM <= LINE_CORRIDOR_M else inEllipse(lat, lon, a, b, zoneM)
+      inEllipse(lat, lon, a, b, zoneM) && (cuts.isNotEmpty() || WatchedZone.project(line, lat, lon).distanceM <= CHORD_CORRIDOR_M)
     }
-    if (match != null) {
-      pieces.mapNotNull { sameRoad(it, match) }.filter { advance(line, it) >= MIN_ADVANCE_NUMBERED * length(it) }
-        .maxByOrNull(::length)?.let { return Stretch(it.first, it.second, sure = true) }
-    }
-    if (!drawn && cuts.isEmpty() && !isInside(a, b, zoneM)) return null
-    val best = pieces.map { if (drawn) it else whileAdvancing(line, it) }
-      .filter { length(it) >= MIN_STRETCH_M && advance(line, it) >= MIN_ADVANCE * length(it) }
-      .filterNot { match != null && isMostlyOther(it, match) }
-      .maxByOrNull(::length) ?: return null
-    return Stretch(best.first, best.second, drawn)
+    val best = pieces.map { whileAdvancing(line, it) }.filter(::follows).maxByOrNull(::length) ?: return emptyList()
+    return listOf(Stretch(best.first, best.second, sure = false))
   }
 
-  /** What the number of each route segment says about [zone]. */
-  private fun matcher(zone: Hazard, roads: RouteRoads): (Int) -> WatchedZone.RoadMatch {
+  /** What a route segment's number says about a zone; [UNPROVEN]: it has a number, and that proves nothing. */
+  private enum class Says { SAME, OTHER, UNPROVEN, NOTHING }
+
+  private fun matcher(zone: Hazard, roads: RouteRoads): (Int) -> Says {
     val refs = WatchedZone.refsFor(zone, zone.road)
-    val runs = roads.refsFor(zone)
-    return { segment -> WatchedZone.roadMatch(zone, refs, runs[roads.runOf(segment)]) }
+    val says = roads.refsFor(zone).map {
+      when (WatchedZone.roadMatch(zone, refs, it)) {
+        WatchedZone.RoadMatch.SAME -> Says.SAME
+        WatchedZone.RoadMatch.OTHER -> Says.OTHER
+        WatchedZone.RoadMatch.UNKNOWN -> if (it.isEmpty()) Says.NOTHING else Says.UNPROVEN
+      }
+    }
+    return { segment -> says[roads.runOf(segment)] }
   }
 
   private fun length(piece: Pair<Double, Double>) = piece.second - piece.first
@@ -91,39 +102,53 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
     return WatchedZone.project(line, p[0], p[1]).alongM
   }
 
+  /** Metres [from]..[to] of the route, of which [same] carry the zone's number. */
+  private class Numbered(val from: Double, var to: Double, var same: Double)
+
   /**
-   * The longest part of [piece] on the zone's road, by number. A gap without a number (a tunnel, a
-   * slip road, a hole in the map) does not end it when the number comes back; another road's number
-   * does, but for the few metres of a junction. Null when it is not a drive along that road.
+   * The parts of [piece] on the zone's road, by number. Every one holds [MIN_STRETCH_M] of road that
+   * really carries the number. A junction's few metres without it, or with another road's, do not
+   * end a part. A longer gap without any number (a tunnel, a hole in the map) does not either when
+   * there is such a part on both sides of it. Another road's number does.
    */
-  private fun sameRoad(piece: Pair<Double, Double>, match: (Int) -> WatchedZone.RoadMatch): Pair<Double, Double>? {
-    var best: Pair<Double, Double>? = null
-    var start = -1.0
-    var end = -1.0
+  private fun sameRoad(piece: Pair<Double, Double>, says: (Int) -> Says): List<Pair<Double, Double>> {
+    val parts = ArrayList<Numbered>()
+    val open = ArrayList<Boolean>() // the gap before each part holds no number at all
     var other = 0.0
-    fun close() {
-      if (start >= 0 && end - start >= MIN_STRETCH_M && end - start > (best?.let(::length) ?: 0.0)) best = start to end
-      start = -1.0
-    }
+    var unproven = false
     eachSegment(piece) { segment, from, to ->
-      when (match(segment)) {
-        WatchedZone.RoadMatch.SAME -> {
-          if (start >= 0 && other > JUNCTION_M) close()
-          if (start < 0) start = from
-          end = to
+      when (says(segment)) {
+        Says.SAME -> {
+          val last = parts.lastOrNull()
+          if (last != null && !unproven && from - last.to <= JUNCTION_M) {
+            last.to = to
+            last.same += to - from
+          } else {
+            parts.add(Numbered(from, to, to - from))
+            open.add(!unproven && other <= JUNCTION_M)
+          }
           other = 0.0
+          unproven = false
         }
-        WatchedZone.RoadMatch.OTHER -> other += to - from
-        WatchedZone.RoadMatch.UNKNOWN -> {}
+        Says.OTHER -> other += to - from
+        Says.UNPROVEN -> unproven = true
+        Says.NOTHING -> {}
       }
     }
-    close()
-    return best
+    val out = ArrayList<Numbered>()
+    var bridge = false
+    for ((k, part) in parts.withIndex()) {
+      if (!open[k]) bridge = false
+      if (part.same < MIN_STRETCH_M) continue
+      if (bridge) out.last().to = part.to else out.add(part)
+      bridge = true
+    }
+    return out.map { it.from to it.to }
   }
 
-  private fun isMostlyOther(piece: Pair<Double, Double>, match: (Int) -> WatchedZone.RoadMatch): Boolean {
+  private fun isMostlyOther(piece: Pair<Double, Double>, says: (Int) -> Says): Boolean {
     var other = 0.0
-    eachSegment(piece) { segment, from, to -> if (match(segment) == WatchedZone.RoadMatch.OTHER) other += to - from }
+    eachSegment(piece) { segment, from, to -> if (says(segment) == Says.OTHER) other += to - from }
     return other > length(piece) / 2
   }
 
@@ -166,18 +191,32 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
   /** True when the route drives [zone] from its line's last point towards its first. Unknown -> false. */
   fun runsAgainst(zone: Hazard): Boolean {
     val (a, b) = WatchedZone.ends(zone) ?: return false
-    val s = stretchOn(zone) ?: return false
-    val p = pointAt(s.startM)
-    val q = pointAt(s.endM)
+    val parts = stretchesOn(zone)
+    if (parts.isEmpty()) return false
+    val p = pointAt(parts.first().startM)
+    val q = pointAt(parts.last().endM)
     // Along the route the driver comes nearer to the end he drives towards.
     val gainA = WatchedZone.meters(p[0], p[1], a[0], a[1]) - WatchedZone.meters(q[0], q[1], a[0], a[1])
     val gainB = WatchedZone.meters(p[0], p[1], b[0], b[1]) - WatchedZone.meters(q[0], q[1], b[0], b[1])
     return gainA > gainB
   }
 
-  /** [zone] with the stretch of road the route drives as its line (unchanged when it is not on the route). */
-  fun fitted(zone: Hazard): Hazard {
-    val s = stretchOn(zone) ?: return zone
+  /**
+   * [zone] as a driver at [lat], [lon] has it before him: its line runs along the route from the
+   * first part he has not driven yet to the end of the last one. So the warning comes at that part,
+   * and driving on through the gaps between the parts stays one pass of one zone. Unchanged when the
+   * route is not on it.
+   */
+  fun fitted(zone: Hazard, lat: Double, lon: Double): Hazard {
+    val parts = stretchesOn(zone)
+    if (parts.isEmpty()) return zone
+    val here = if (parts.size > 1) project(lat, lon) else null
+    val next = parts.firstOrNull { here == null || it.endM > here } ?: parts.last()
+    return along(zone, Stretch(next.startM, parts.last().endM, next.sure))
+  }
+
+  /** [zone] with [s] of the route as its line. */
+  fun along(zone: Hazard, s: Stretch): Hazard {
     val pts = points(s)
     return if (pts.size < 2) zone else zone.copy(line = pts)
   }
@@ -282,6 +321,7 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
     private const val LINE_CORRIDOR_M = 60.0
     private const val CHORD_CORRIDOR_M = 500.0
     private const val MAX_DETOUR = 3.0
+    /** The least road worth a word; by number, metres that carry the number. */
     private const val MIN_STRETCH_M = 300.0
     /** Share of a stretch that must be progress along the zone; by number the road may wind more. */
     private const val MIN_ADVANCE = 0.6
@@ -289,7 +329,7 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
     private const val SAMPLE_M = 100.0
     /** Progress along the zone too small to count. */
     private const val STANDSTILL_M = 20.0
-    /** Longest piece with another road's number inside a stretch of the zone's road. */
+    /** Longest piece without the zone's road number that is only a junction on it. */
     private const val JUNCTION_M = 500.0
   }
 }

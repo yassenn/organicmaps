@@ -27,7 +27,7 @@ internal object HazardRouteHighlights {
    * drop it; native snaps the line itself onto the route. Point jams come from [shown]. Official
    * radar zones and speed-watch stretches ([WatchedZone]) come from [shown] too, cut to the stretch [route] drives, so a route that starts or
    * ends inside one is painted exactly as far as it goes; a zone that
-   * nothing proves to be on this road ([RoutePath.stretchOn]) is warned about but not painted.
+   * nothing proves to be on this road ([RoutePath.stretchesOn]) is warned about but not painted.
    */
   @JvmStatic
   @JvmOverloads
@@ -37,7 +37,8 @@ internal object HazardRouteHighlights {
     val path by lazy(LazyThreadSafetyMode.NONE) { RoutePath.of(route, roads) }
     for (h in shown) {
       if (!WatchedZone.isZone(h)) byId.putIfAbsent(h.id, h)
-      else if (path.stretchOn(h)?.sure == true) byId.putIfAbsent(h.id, path.fitted(h))
+      // One stretch per part of the route on the zone.
+      else path.stretchesOn(h).forEachIndexed { k, s -> if (s.sure) byId.putIfAbsent("${h.id}#$k", path.along(h, s)) }
     }
     return build(byId.values.toList())
   }

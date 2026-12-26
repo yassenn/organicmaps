@@ -123,10 +123,10 @@ object HazardRouteFilter {
       val h = hazards[k]
       val i = first[k]
       if (WatchedZone.isZone(h)) {
-        // RoutePath.stretchOn alone decides whether the route is on a zone.
+        // RoutePath.stretchesOn alone decides whether the route is on a zone.
         val a = dist[i]
         val b = dist[i + 1]
-        val on = a.isNaN() || b.isNaN() || path.stretchOn(h) != null
+        val on = a.isNaN() || b.isNaN() || path.stretchesOn(h).isNotEmpty()
         // A one-way zone is on the route only when the route drives it the way its line runs.
         if (on && !(WatchedZone.isOneWay(h) && path.runsAgainst(h))) kept.add(h)
         continue

@@ -112,6 +112,9 @@ object WatchedZone {
   // letter (N-340a, N-121C, N-121-C, A-403R3).
   private val REF = Regex("""\b([A-Z]{1,3}|Ma|Me)(-[A-Z])?-?(\d{1,4}(?:\.\d{1,2})?)(?:-?([A-Za-z]\d?)(?![\w-])|(?!\w))""")
 
+  // Kilometre posts, and the European numbers signed beside a road's own: they tell no road from another.
+  private val NOT_A_ROAD = setOf("KM", "PK", "E")
+
   // The old national roads out of Madrid: N-I to N-VI, also written N-1 to N-6.
   private val ROMAN_REF = Regex("""\bN-(VI|IV|V|III|II|I)(?:-?([A-Za-z])(?![\w-])|(?!\w))""")
   private val ROMAN = listOf("I", "II", "III", "IV", "V", "VI")
@@ -126,6 +129,7 @@ object WatchedZone {
     val out = LinkedHashSet<String>()
     for (m in REF.findAll(text)) {
       val (letters, second, number, suffix) = m.destructured
+      if (letters in NOT_A_ROAD && second.isEmpty()) continue
       out.add(letters.uppercase() + second.removePrefix("-") + "-" + number + suffix.lowercase())
     }
     for (m in ROMAN_REF.findAll(text)) out.add("N-${ROMAN.indexOf(m.groupValues[1]) + 1}${m.groupValues[2].lowercase()}")

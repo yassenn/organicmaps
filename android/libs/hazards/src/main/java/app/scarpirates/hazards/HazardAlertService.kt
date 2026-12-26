@@ -146,7 +146,7 @@ object HazardAlertService {
       // enforce our direction of travel (same filter as the map layer, incl. the driver's
       // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
       val candidates = if (route != null && route.size >= 4)
-        onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers, roads = roads), route, roads)
+        onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers, roads = roads), route, roads, fix)
       else nearby
       val alert = synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates, answers) } ?: return null
       // The zone counts as announced either way: once past the camera it does not start talking.
@@ -189,10 +189,10 @@ object HazardAlertService {
   }
 
   /** Watched zones take the stretch of road the route drives: its real entry, exit and length. */
-  private fun onRoute(hazards: List<Hazard>, route: DoubleArray, roads: RouteRoads?): List<Hazard> {
+  private fun onRoute(hazards: List<Hazard>, route: DoubleArray, roads: RouteRoads?, fix: HazardFix): List<Hazard> {
     if (hazards.none(WatchedZone::isZone)) return hazards
     val path = RoutePath.of(route, roads)
-    return hazards.map { if (WatchedZone.isZone(it)) path.fitted(it) else it }
+    return hazards.map { if (WatchedZone.isZone(it)) path.fitted(it, fix.lat, fix.lon) else it }
   }
 
   /** Drops dedup state (settings change, route restart). */

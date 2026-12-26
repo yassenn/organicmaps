@@ -8,6 +8,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
+/** The first part of the route on [zone] (most tests here have one part). */
+internal fun RoutePath.stretchOn(zone: Hazard): RoutePath.Stretch? = stretchesOn(zone).firstOrNull()
+
 /**
  * A zone known by its two ends only, on a road that bends, and other roads that leave at the same
  * end. Two points cannot tell the one from the other; the road's number can.
@@ -218,7 +221,7 @@ class ZoneRoadEvidenceTest {
       "VG-20.1" to "VG-20", "N-121C" to "N-121", "AP-7" to "A-7", "Ma-13A" to "Ma-13")) {
       assertEquals("$a is not $b", emptySet<String>(), WatchedZone.refsIn(a).intersect(WatchedZone.refsIn(b)))
     }
-    assertEquals(2, WatchedZone.refsIn("A-6;E-70").size)
+    assertEquals(setOf("A-6"), WatchedZone.refsIn("A-6;E-70"))
     for (street in listOf("Calle Mayor 5", "PASEO DE LA CASTELLANA, 9", "Avenida Carlos V", "Ma Vlast")) {
       assertEquals(street, emptySet<String>(), WatchedZone.refsIn(street))
     }
@@ -333,9 +336,10 @@ class ZoneRoadEvidenceTest {
       val r = numbers(6.0 to "N-340", 6.0 + gap to "", 11.0 to "N-340")
       assertEquals("gap of $gap km", 9.0, painted(route, r), 0.35)
     }
-    // Another road's number does end it: 4 km, then 2 km on the A-7, then 3 km more.
+    // Another road's number does: 4 km, then 2 km on the A-7, then 3 km more are two parts.
     val left = numbers(6.0 to "N-340", 8.0 to "A-7", 11.0 to "N-340")
-    assertEquals(4.0, painted(route, left), 0.35)
+    assertEquals(listOf(4.0, 3.0), RoutePath(route, left).stretchesOn(zone).map { Math.round(it.lengthM / 500) / 2.0 })
+    assertEquals(2, HazardRouteHighlights.forRoute(listOf(zone), listOf(zone), route, left).kinds.size)
   }
 
   // ---- N7: the numbers are read once per route ----
