@@ -88,6 +88,10 @@ UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_FullResult)
   TEST_EQUAL(GetNames("puerto de Algeciras", "es", MakeResults({"Calle de Algeciras"})), algeciras, ());
   TEST_EQUAL(GetNames("puerto de Algeciras", "es", MakeResults({"Puerto de Algeciras"})), Names(), ());
 
+  // Neither is a street a hotel.
+  TEST_EQUAL(GetNames("hotel en Algeciras", "es", MakeResults({"Calle de Algeciras"})), algeciras, ());
+  TEST_EQUAL(GetNames("restaurante en Tarifa", "es", MakeResults({"Calle Tarifa"})), Names({"tarifa "}), ());
+
   // The last word may be unfinished: "Hotel Victoria".
   auto const victoria = MakeResults({"Hotel Victoria"});
   TEST_EQUAL(GetNames("hotel Vic", "es", victoria), Names(), ());

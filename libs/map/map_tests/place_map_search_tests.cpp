@@ -242,6 +242,33 @@ UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_RealWorld)
   TEST_EQUAL(Find("nice hotel Algeciras", "en"), kSevilla, ());
 }
 
+UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_CountryAndState)
+{
+  TEST_EQUAL(m_dataSource.RegisterMap(platform::LocalCountryFile::MakeForTesting("World")).second,
+             DataSource::RegResult::Success, ());
+
+  // Small towns have these names too.
+  TEST_EQUAL(Find("comida china", "es"), "", ());
+  TEST_EQUAL(Find("restaurant lebanon", "en"), "", ());
+  TEST_EQUAL(Find("restaurante peru", "es"), "", ());
+  TEST_EQUAL(Find("embajada de cuba", "es"), "", ());
+  TEST_EQUAL(Find("hotel california", "en"), "", ());
+
+  // Big cities named like a country or a state.
+  TEST_EQUAL(Find("hotel en Granada", "es"), "Spain_Andalusia_Jaen", ());
+  TEST_EQUAL(Find("puerto de Santander", "es"), "Spain_Cantabria", ());
+  TEST(Find("hotel in New York", "en").starts_with("US_New York"), ());
+}
+
+UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_PrepositionWins)
+{
+  TEST_EQUAL(m_dataSource.RegisterMap(platform::LocalCountryFile::MakeForTesting("World")).second,
+             DataSource::RegResult::Success, ());
+  TEST_EQUAL(Find("hotel in Windsor London", "en"), Find("hotel in Windsor", "en"), ());
+  TEST_NOT_EQUAL(Find("hotel in Windsor", "en"), "", ());
+  TEST_EQUAL(Find("museo del prado madrid", "es"), "Spain_Community of Madrid", ());
+}
+
 UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_OrdinaryResults)
 {
   TEST_EQUAL(m_dataSource.RegisterMap(platform::LocalCountryFile::MakeForTesting("World")).second,
