@@ -426,13 +426,21 @@ class RadarHereTest {
       put(moroccan)
       val label = "speed $speed, across $across, way $way, $hours h"
       val parked = (0 until hours * 400).mapNotNull { i ->
-        val drift = way * if (speed == null) (if (i % 20 < 2) 0.07 else 0.0) else (if (i % 20 <= 9) i % 20 else 19 - i % 20) * 0.01
+        val drift = way * if (speed == null) (if (i % 20 in 10..11) 0.07 else 0.0) else (if (i % 20 <= 9) i % 20 else 19 - i % 20) * 0.01
         bare(if (across) at(-0.3, drift) else at(-0.3 + drift), speed)
       }
       assertEquals("$label: parked", 0, parked.size)
       val off = (1..60).mapNotNull { bare(at(-0.3 + it * 0.02), speed?.let { 20.0 }, 1_000) }
       assertEquals("$label: driving", 1, off.size)
     }
+  }
+
+  @Test
+  fun afterAChangeOfSettingsAPhoneWithoutSpeedStillWarns() {
+    put(moroccan)
+    (0..20).forEach { bare(at(-2.0 + it * 0.02), null, 1_000) }
+    HazardAlertService.reset()
+    assertEquals(1, (0..100).mapNotNull { bare(at(-1.5 + it * 0.02), null, 1_000) }.size)
   }
 
   @Test

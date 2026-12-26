@@ -171,7 +171,7 @@ class HazardAlertEngine(
     lastFixAtMs = nowMs
     val bearing = deriveBearing(fix)
     // Without a way it may still be GPS drift, and the place he sets off from has to stay.
-    if (drives(fix) || (bearing != null && hasMoved(fix))) {
+    if (movedFrom == null || drives(fix) || (bearing != null && hasMoved(fix))) {
       movedFrom = fix
       movedAtMs = nowMs
       isParkingOver = false
