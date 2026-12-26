@@ -21,6 +21,9 @@ interface HazardStoreReader {
   /** True when an active (non-expired) hazard with this id exists. */
   fun hasActiveHazard(id: String, nowUtc: String): Boolean
 
+  /** The driver's own radar marks ([RadarHere]) that still hold at [nowUtc]. */
+  fun marks(nowUtc: String): List<Hazard> = emptyList()
+
   /** All queued (not yet uploaded) reports, oldest first. */
   fun pendingReports(): List<QueuedReport>
 }
@@ -298,6 +301,17 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
       db.endTransaction()
     }
   }
+
+  /** The driver's own radar marks ([RadarHere]) that still hold at [nowUtc]. */
+  override fun marks(nowUtc: String): List<Hazard> =
+    helper.readableDatabase.rawQuery(
+      "SELECT $HAZARD_COLUMNS FROM hazards WHERE id LIKE ? AND (expires_at IS NULL OR expires_at > ?)",
+      arrayOf(RadarHere.MARK_PREFIX + "%", nowUtc),
+    ).use { collectHazards(it) }
+
+  /** Deletes one mark of the driver's; any other row is left alone. */
+  fun deleteMark(id: String): Boolean =
+    RadarHere.isMark(id) && helper.writableDatabase.delete("hazards", "id = ?", arrayOf(id)) > 0
 
   /** Queue one report for the next LAN sync. */
   override fun queueReport(report: QueuedReport) {

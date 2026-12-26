@@ -44,6 +44,12 @@ public:
 
   inline bool IsValid() const { return m_begin <= m_end; }
 
+  // Returns true if |rhs| is not empty and is a part of this range, but not the whole one.
+  inline bool IsStrictlyContains(TokenRange const & rhs) const
+  {
+    return !rhs.Empty() && m_begin <= rhs.m_begin && rhs.m_end <= m_end && rhs.Size() < Size();
+  }
+
   inline bool operator<(TokenRange const & rhs) const
   {
     if (m_begin != rhs.m_begin)

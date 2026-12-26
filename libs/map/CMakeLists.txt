@@ -66,6 +66,8 @@ set(SRC
   routing_mark.hpp
   hazard_mark.cpp
   hazard_mark.hpp
+  hazard_tap.cpp
+  hazard_tap.hpp
   parking_mark.cpp
   parking_mark.hpp
   nearby_mark.cpp

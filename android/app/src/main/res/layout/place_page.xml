@@ -11,6 +11,18 @@
         layout="@layout/place_page_preview"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
+  <!-- Only on the card of a radar the driver marked himself. -->
+  <com.google.android.material.button.MaterialButton
+    android:id="@+id/scar_radar_mark_remove"
+    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/margin_base"
+    android:layout_marginEnd="@dimen/margin_base"
+    android:minHeight="56dp"
+    android:text="@string/scar_radar_mark_remove"
+    android:textAllCaps="false"
+    android:visibility="gone" />
   <include
     android:id="@+id/pp__details_frame"
     layout="@layout/place_page_details"

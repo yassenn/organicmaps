@@ -49,11 +49,11 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
     // Live DGT/SCT incidents: pull now (throttled) and every LIVE_POLL_MS while showing.
     mMainHandler.removeCallbacks(mLivePoll);
     mMainHandler.post(mLivePoll);
-    // In the minimized (route-only) mode the launch view must stay clean: nothing is
-    // drawn until a route exists. Otherwise pin the whole Spain region once the engine
+    // In the minimized (route-only) mode the launch view must stay clean: nothing but the
+    // driver's own marks is drawn until a route exists. Otherwise pin the whole Spain region once the engine
     // is ready (the bundled snapshot is Spain-wide) so radars show before the user pans.
     if (mSettings.isRouteOnlyDisplay())
-      mController.clearMarks();
+      mController.renderMarksOnly();
     else
     {
       final double[] spain = HazardRegions.INSTANCE.getSPAIN();
@@ -120,12 +120,13 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
                                  RouteRoads.parse(Framework.nativeGetRouteRoadRefs(), route.length / 2 - 1));
       return;
     }
-    // Minimized (route-only) display mode with NO active route: hide every hazard icon.
+    // Minimized (route-only) display mode with NO active route: hide every hazard icon
+    // but the driver's own marks.
     // The proximity voice warning still runs (it lives in HazardAlertService, independent
     // of what the mark layer draws), so cameras are still announced as you approach them.
     if (mSettings.isRouteOnlyDisplay())
     {
-      mController.clearMarks();
+      mController.renderMarksOnly();
       return;
     }
     // No route: everything in view PLUS every camera around the user's position, even when the

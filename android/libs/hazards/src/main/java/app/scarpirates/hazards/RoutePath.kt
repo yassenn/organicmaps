@@ -395,6 +395,22 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
     return out
   }
 
+  /** Whether the route's own filter leaves [mark] to warn: on a road driven both ways it may keep one way only. */
+  fun warnsOf(mark: Hazard, answers: Map<String, UserDirection>): Boolean =
+    HazardRouteFilter.filter(listOf(mark), route, overrides = answers).isNotEmpty()
+
+  /** Whether [mark] stands on the [pass]th pass over [zone], for a driver going the way the route goes there. */
+  fun isOnPass(zone: Hazard, pass: Int, mark: Hazard): Boolean {
+    val parts = passesOver(zone).getOrNull(pass) ?: return false
+    val heading = mark.heading?.toDouble() ?: return false
+    val from = parts.first().startM - MARK_SLACK_M
+    val to = parts.last().endM + MARK_SLACK_M
+    return placesNear(mark.lat, mark.lon).any {
+      it.distanceM <= HazardRouteFilter.CAMERA_CORRIDOR_METERS && it.alongM in from..to &&
+        HazardRouteFilter.headingDeltaDeg(heading, it.bearingDeg) <= 90.0
+    }
+  }
+
   private inline fun eachPlaceNear(lat: Double, lon: Double, action: (Int, WatchedZone.Projection) -> Unit) {
     val r = WatchedZone.END_CORRIDOR_METERS
     for (i in index.segmentsNear(lat, lon, lat, lon, r)) {
@@ -447,9 +463,6 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
     return out
   }
 
-  private fun inEllipse(lat: Double, lon: Double, a: List<Double>, b: List<Double>, zoneM: Double) =
-    WatchedZone.meters(lat, lon, a[0], a[1]) + WatchedZone.meters(lat, lon, b[0], b[1]) <= ELLIPSE_SLACK * zoneM
-
   companion object {
     /** How many paths were built since the app started (tests: one per route, not one per fix). */
     val builds = java.util.concurrent.atomic.AtomicInteger()
@@ -471,6 +484,11 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
 
     /** Same room for bends as kSectionSlack in libs/map/route_highlights.cpp. */
     private const val ELLIPSE_SLACK = 1.15
+
+    /** Whether a road from [a] to [b], [zoneM] apart, may come by a position: a zone known by its two ends only. */
+    fun inEllipse(lat: Double, lon: Double, a: List<Double>, b: List<Double>, zoneM: Double) =
+      WatchedZone.meters(lat, lon, a[0], a[1]) + WatchedZone.meters(lat, lon, b[0], b[1]) <= ELLIPSE_SLACK * zoneM
+
     private const val LINE_CORRIDOR_M = 60.0
     private const val CHORD_CORRIDOR_M = 500.0
     private const val MAX_DETOUR = 3.0
@@ -487,6 +505,8 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
     private const val MIN_ADVANCE = 0.6
     private const val MIN_ADVANCE_NUMBERED = 0.3
     private const val SAMPLE_M = 100.0
+    /** GPS error along the road at the ends of a pass. */
+    private const val MARK_SLACK_M = 60.0
     /** Progress along the zone too small to count. */
     private const val STANDSTILL_M = 20.0
     /** Longest piece without the zone's road number that is only a junction on it. */

@@ -228,11 +228,11 @@ class ZoneRoadEvidenceTest {
   }
 
   @Test
-  fun everyShippedZoneHasAReadableNumberExceptThreeMoroccanSections() {
+  fun everyShippedZoneHasAReadableNumberExceptOneMoroccanSection() {
     val zones = packRows().filter { WatchedZone.isZone(it) }
     assertEquals(1_348, zones.size)
     val unread = zones.filter { (if (WatchedZone.isRadarStretch(it)) WatchedZone.moroccanRefsIn(it.road) else WatchedZone.refsIn(it.road)).isEmpty() }
-    val sections = listOf("asilah-tanger", "moulaybousselham-larache", "tangermed-tanger").flatMap { listOf("ma-bo7052-$it-0", "ma-bo7052-$it-1") }
+    val sections = listOf("ma-bo7052-asilah-tanger-0", "ma-bo7052-asilah-tanger-1")
     assertEquals(sections, unread.map { it.id }.sorted())
   }
 
@@ -288,18 +288,19 @@ class ZoneRoadEvidenceTest {
   // ---- N3: "some motorway" is no proof ----
 
   @Test
-  fun aSectionWithoutANumberIsSpokenOnAMotorwayButNotPainted() {
+  fun aSectionKnownByItsTwoEndsIsSpokenOnAnyMotorwayAndOneWithItsRoadsLineIsPaintedToo() {
     val rows = packRows().filter { it.type == HazardType.DANGER_ZONE && WatchedZone.isZone(it) }
     for (row in rows) {
-      val (a, b) = WatchedZone.ends(row)!!
-      val route = routeThrough(listOf(a, b))
+      val route = routeThrough(row.line!!)
+      val traced = row.line!!.size > 2
       val own = WatchedZone.moroccanRefsIn(row.road).firstOrNull()
       fun paints(ref: String): Pair<Int, Int> {
         val r = roads(route, 1000.0, ref, "")
         val shown = HazardRouteFilter.filter(listOf(row), route, roads = r)
         return shown.size to HazardRouteHighlights.forRoute(listOf(row), shown, route, r).kinds.size
       }
-      assertEquals(row.id, 1 to 0, paints("A9"))
+      // Another motorway number proves nothing; the line of the very road does.
+      assertEquals(row.id, 1 to (if (traced) 1 else 0), paints("A9"))
       assertEquals(row.id, 0 to 0, paints("N1"))
       if (own != null) assertEquals(row.id, 1 to 1, paints(own))
     }

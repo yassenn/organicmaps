@@ -901,10 +901,10 @@ public class RoutingController
     return pick.isReplacement() && point.mIntermediateIndex == pick.replaceStopIndex();
   }
 
-  // The core keeps a single my-position mark, so adding it to a second slot pulls it out of the one it
-  // already holds (in AddRoutePoint and ContinueRouteToPoint), silently emptying that one. Offer the shortcut only
-  // where the route has no such point, or where the pick replaces the one it has. Cache this per pick
-  // because the search UI asks on every location update; arming or clearing the pick invalidates the cache.
+  // The core keeps a single my-position mark, so with a second one only one of them follows the user, and the other
+  // becomes an ordinary point where the user is now. Offer the shortcut only where the route has no such point, or
+  // where the pick replaces the one it has. Cache this per pick because the search UI asks on every location update;
+  // arming or clearing the pick invalidates the cache.
   private static boolean computeCanPickMyPosition(@NonNull PendingPoiPick pick)
   {
     for (RouteMarkData point : Framework.nativeGetRoutePoints())

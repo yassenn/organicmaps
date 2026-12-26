@@ -3,6 +3,7 @@ package app.organicmaps.car.screens;
 import android.content.Context;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.car.app.CarContext;
 import androidx.car.app.Screen;
@@ -35,6 +36,8 @@ public class MapScreen extends BaseMapScreen
   private final AfterMapShown mAfterMapShown = new AfterMapShown();
   @NonNull
   private final HazardWarningCard mHazardWarning = new HazardWarningCard(this);
+  @NonNull
+  private final RadarHereCarButton mRadarHere = new RadarHereCarButton(this);
 
   public MapScreen(@NonNull CarContext carContext, @NonNull OrganicMaps organicMapsContext,
                    @NonNull Renderer surfaceRenderer)
@@ -49,8 +52,9 @@ public class MapScreen extends BaseMapScreen
     final NavigationTemplate.Builder builder = new NavigationTemplate.Builder();
     builder.setMapActionStrip(
         UiHelpers.createMapActionStrip(getCarContext(), getSurfaceRenderer(), getLocationHelper()));
-    builder.setActionStrip(createActionStrip(getCarContext(), this::openSearch, this::openFreeDrive,
-                                             this::openBookmarks, this::openMenu));
+    builder.setActionStrip(createActionStrip(
+        getCarContext(), mRadarHere.isOffered() ? UiHelpers.createRadarHereAction(getCarContext()) : null,
+        this::openSearch, this::openFreeDrive, this::openBookmarks, this::openMenu));
     mHazardWarning.addTo(builder);
     if (getScreenManager().getTop() == this)
       mAfterMapShown.onMapTemplate(UiThread::runLater);
@@ -72,16 +76,23 @@ public class MapScreen extends BaseMapScreen
     mAfterMapShown.clear();
   }
 
-  /** Four buttons is the template's maximum. */
+  /**
+   * Four buttons is the template's maximum: on a radar zone [radarHere] comes first, in place of the
+   * free driving button (this very map warns of radars too).
+   */
   @VisibleForTesting
   @NonNull
-  static ActionStrip createActionStrip(@NonNull Context context, @NonNull Runnable openSearch,
-                                       @NonNull Runnable openFreeDrive, @NonNull Runnable openBookmarks,
+  static ActionStrip createActionStrip(@NonNull Context context, @Nullable Action radarHere,
+                                       @NonNull Runnable openSearch, @NonNull Runnable openFreeDrive, @NonNull Runnable openBookmarks,
                                        @NonNull Runnable openMenu)
   {
-    return new ActionStrip.Builder()
-        .addAction(createAction(context, R.drawable.ic_search, openSearch).build())
-        .addAction(createAction(context, R.drawable.ic_steering_wheel, openFreeDrive).build())
+    final ActionStrip.Builder builder = new ActionStrip.Builder();
+    if (radarHere != null)
+      builder.addAction(radarHere);
+    builder.addAction(createAction(context, R.drawable.ic_search, openSearch).build());
+    if (radarHere == null)
+      builder.addAction(createAction(context, R.drawable.ic_steering_wheel, openFreeDrive).build());
+    return builder
         .addAction(createAction(context, R.drawable.ic_bookmarks_and_tracks, openBookmarks).build())
         // The host hides the buttons after some seconds without a touch; the menu button stays.
         .addAction(

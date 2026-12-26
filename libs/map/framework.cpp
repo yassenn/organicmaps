@@ -3,6 +3,7 @@
 #include "map/benchmark_tools.hpp"
 #include "map/gps_tracker.hpp"
 #include "map/hazard_mark.hpp"
+#include "map/hazard_tap.hpp"
 #include "map/night3d_look.hpp"
 #include "map/place_page_info.hpp"
 #include "map/position_marker.hpp"
@@ -783,7 +784,8 @@ share::Result Framework::GetShareData(place_page::Info const & info) const
     if (name == m_stringsBundle.GetString("core_placepage_unknown_place"))
       name.clear();
     place.m_name = std::move(name);
-    place.m_typeLabel = info.GetSubtitle();
+    if (!info.IsHazard())
+      place.m_typeLabel = info.GetSubtitle();
   }
 
   place.m_address = info.GetAddress();
@@ -950,7 +952,19 @@ void Framework::FillHazardMarkInfo(HazardMark const & hazardMark, place_page::In
   // GetLocalizedString resolves through the Android shell's Utils.getStringValueByKey,
   // so the app supplies the localized hazard title; the client id stays in the
   // subtitle for debugging and future report actions.
-  info.SetCustomNames(platform::GetLocalizedString("hazard"), hazardMark.GetHazardId());
+  char const * title = "hazard";
+  if (!hazardMark.IsDriversOwn())
+  {
+    switch (hazardMark.GetHazardType())
+    {
+    case HazardMark::Type::FixedCamera: title = "scar_camera_fixed"; break;
+    case HazardMark::Type::MobileCamera: title = "scar_camera_mobile"; break;
+    case HazardMark::Type::RedLightCamera: title = "scar_camera_red_light"; break;
+    default: break;
+    }
+  }
+  info.SetIsHazard();
+  info.SetCustomNames(platform::GetLocalizedString(title), hazardMark.GetHazardId());
 }
 
 void Framework::FillTransitMarkInfo(TransitMark const & transitMark, place_page::Info & info) const
@@ -2837,7 +2851,65 @@ UserMark const * Framework::FindUserMarkInTapPosition(place_page::BuildInfo cons
 
     return df::TapInfo::GetDefaultTapRect(buildInfo.m_mercator, m_currentModelView);
   }, [](UserMark::Type type) { return type == UserMark::Type::TRACK_INFO || type == UserMark::Type::TRACK_SELECTION; });
+  if (mark == nullptr && buildInfo.m_source == place_page::BuildInfo::Source::User)
+    mark = FindDriversHazardMark(buildInfo.m_mercator);
+  if (mark == nullptr && buildInfo.m_source == place_page::BuildInfo::Source::User)
+    mark = FindCameraMark(buildInfo);
   return mark;
+}
+
+UserMark const * Framework::FindDriversHazardMark(m2::PointD const & mercator) const
+{
+  auto const rect = df::TapInfo::GetDefaultTapRect(mercator, m_currentModelView);
+  auto const & bm = GetBookmarkManager();
+  UserMark const * best = nullptr;
+  double bestSquaredDist = std::numeric_limits<double>::max();
+  for (auto const id : bm.GetUserMarkIds(UserMark::Type::HAZARD))
+  {
+    auto const * mark = bm.GetMark<HazardMark>(id);
+    if (!mark->IsDriversOwn() || !rect.IsPointInside(mark->GetPivot()))
+      continue;
+    double const d = mercator.SquaredLength(mark->GetPivot());
+    if (d < bestSquaredDist)
+    {
+      best = mark;
+      bestSquaredDist = d;
+    }
+  }
+  return best;
+}
+
+UserMark const * Framework::FindCameraMark(place_page::BuildInfo const & buildInfo) const
+{
+  if (!hazard_tap::DoCamerasTakeTaps(
+          {.m_hasCameraCards = m_hasCameraCards,
+           .m_isNavigating = m_routingManager.IsRoutingFollowing(),
+           .m_isRuler = m_routingManager.IsRoutingActive() &&
+                        m_routingManager.GetCurrentRouterType() == routing::RouterType::Ruler,
+           .m_isMyPositionTapped = buildInfo.m_isMyPosition}))
+  {
+    return nullptr;
+  }
+
+  auto const & tap = buildInfo.m_mercator;
+  std::optional<m2::PointD> place;
+  if (buildInfo.m_featureId.IsValid())
+  {
+    auto const readCenter = [&place](FeatureType & ft) { place = feature::GetCenter(ft); };
+    m_featuresFetcher.ReadFeatures(readCenter, {buildInfo.m_featureId});
+    if (!place)
+      return nullptr;
+  }
+
+  double const tile =
+      hazard_tap::kCameraTileHalfSize * df::VisualParams::Instance().GetVisualScale() * m_currentModelView.GetScale();
+  hazard_tap::CameraFinder finder(
+      tap, df::TapInfo::GetDefaultTapRect(tap, m_currentModelView),
+      m2::AnyRectD(tap, m_currentModelView.GetAngleD(), m2::RectD(-tile, -tile, tile, tile)), place);
+  auto const & bm = GetBookmarkManager();
+  for (auto const id : bm.GetUserMarkIds(UserMark::Type::HAZARD))
+    finder(*bm.GetMark<HazardMark>(id));
+  return finder.GetBest();
 }
 
 void Framework::PredictLocation(double & lat, double & lon, double accuracy, double bearing, double speed,

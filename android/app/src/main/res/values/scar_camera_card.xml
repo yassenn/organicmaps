@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- The selected choice on a camera's card, and "Clear answer". -->
+  <color name="scar_camera_choice_checked">#FF0077CC</color>
+  <color name="scar_camera_choice_on_checked">#FFFFFFFF</color>
+
+  <style name="ScarCameraChoice" parent="Widget.MaterialComponents.Button.OutlinedButton">
+    <item name="android:layout_width">0dp</item>
+    <item name="android:layout_height">match_parent</item>
+    <item name="android:layout_weight">1</item>
+    <item name="android:minHeight">56dp</item>
+    <item name="android:maxLines">2</item>
+    <item name="android:paddingLeft">4dp</item>
+    <item name="android:paddingRight">4dp</item>
+    <item name="android:textAllCaps">false</item>
+    <item name="android:textColor">@color/scar_camera_choice_text</item>
+    <item name="backgroundTint">@color/scar_camera_choice_bg</item>
+  </style>
+</resources>

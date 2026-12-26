@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Part of the place page of a camera on the map (CameraCardView): what the driver said about the
+     side it watches, and the way to change it. Not used for the radars he marked himself. -->
+<LinearLayout
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:id="@+id/scar_camera_card"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:orientation="vertical"
+  android:paddingStart="@dimen/margin_base"
+  android:paddingEnd="@dimen/margin_base"
+  android:paddingBottom="@dimen/margin_half"
+  android:visibility="gone"
+  tools:visibility="visible">
+
+  <TextView
+    android:id="@+id/scar_camera_heading"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textAlignment="viewStart"
+    android:textAppearance="@style/MwmTextAppearance.Body3"
+    tools:text="@string/scar_camera_heading" />
+
+  <TextView
+    android:id="@+id/scar_camera_answer"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/margin_quarter"
+    android:accessibilityLiveRegion="polite"
+    android:textAlignment="viewStart"
+    android:textAppearance="@style/MwmTextAppearance.Body2.Primary"
+    tools:text="@string/scar_camera_answer_ours" />
+
+  <com.google.android.material.button.MaterialButtonToggleGroup
+    android:id="@+id/scar_camera_choices"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/margin_half"
+    android:orientation="horizontal"
+    app:selectionRequired="true"
+    app:singleSelection="true">
+
+    <com.google.android.material.button.MaterialButton
+      android:id="@+id/scar_camera_ours"
+      style="@style/ScarCameraChoice"
+      android:text="@string/scar_direction_ours" />
+
+    <com.google.android.material.button.MaterialButton
+      android:id="@+id/scar_camera_opposite"
+      style="@style/ScarCameraChoice"
+      android:text="@string/scar_direction_opposite" />
+
+    <com.google.android.material.button.MaterialButton
+      android:id="@+id/scar_camera_unsure"
+      style="@style/ScarCameraChoice"
+      android:text="@string/scar_direction_unsure" />
+  </com.google.android.material.button.MaterialButtonToggleGroup>
+
+  <com.google.android.material.button.MaterialButton
+    android:id="@+id/scar_camera_clear"
+    style="@style/Widget.MaterialComponents.Button.TextButton"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:minHeight="48dp"
+    android:text="@string/scar_camera_clear"
+    android:textAllCaps="false"
+    android:textColor="@color/scar_camera_choice_checked" />
+</LinearLayout>

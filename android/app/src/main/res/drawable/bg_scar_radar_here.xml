@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Radar here" button: the radar zones' purple, dark enough for white letters, inside a white edge: it stands
+     out on the light and on the dark map alike. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+  android:color="#80FFFFFF">
+  <item>
+    <shape android:shape="rectangle">
+      <solid android:color="@color/scar_radar_here_fill" />
+      <stroke android:width="3dp" android:color="#FFFFFFFF" />
+      <corners android:radius="24dp" />
+    </shape>
+  </item>
+</ripple>

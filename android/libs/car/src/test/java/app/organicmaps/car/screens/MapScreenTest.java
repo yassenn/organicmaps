@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.ActionStrip;
 import androidx.car.app.navigation.model.NavigationTemplate;
+import app.organicmaps.car.util.UiHelpers;
 import java.util.List;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -22,8 +23,13 @@ public class MapScreenTest
 {
   private static ActionStrip strip()
   {
+    return strip(null);
+  }
+
+  private static ActionStrip strip(Action radarHere)
+  {
     final Runnable nothing = () -> {};
-    return MapScreen.createActionStrip(RuntimeEnvironment.getApplication(), nothing, nothing, nothing, nothing);
+    return MapScreen.createActionStrip(RuntimeEnvironment.getApplication(), radarHere, nothing, nothing, nothing, nothing);
   }
 
   @Test
@@ -49,6 +55,17 @@ public class MapScreenTest
     for (int i = 0; i < 3; i++)
       assertFalse(isPersistent(actions.get(i)));
     assertTrue(isPersistent(actions.get(3)));
+  }
+
+  @Test
+  public void onARadarZoneTheFirstButtonIsRadarHere()
+  {
+    final Action radarHere = UiHelpers.createRadarHereAction(RuntimeEnvironment.getApplication(), () -> {});
+    final ActionStrip strip = strip(radarHere);
+    new NavigationTemplate.Builder().setActionStrip(strip).build();
+    assertEquals(4, strip.getActions().size());
+    assertEquals(radarHere, strip.getActions().get(0));
+    assertTrue(isPersistent(strip.getActions().get(3)));
   }
 
   private static boolean isPersistent(Action action)

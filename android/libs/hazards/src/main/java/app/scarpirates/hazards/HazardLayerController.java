@@ -100,6 +100,9 @@ public final class HazardLayerController {
             if (seen.add(h.getId()))
               hazards.add(h);
         }
+        for (final Hazard h : mStore.marks(nowUtc))
+          if (seen.add(h.getId()))
+            hazards.add(h);
       } catch (final Exception e) {
         android.util.Log.w("ScarHazard", "store read failed", e);
         // A locked/corrupt store must never take the process down; retry shortly instead of
@@ -117,6 +120,7 @@ public final class HazardLayerController {
           hazards, route, HazardRouteFilter.DEFAULT_CORRIDOR_METERS,
           HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG, overrides, roads);
       final List<Hazard> enabled = enabledOnly(shown);
+      final List<Hazard> drawn = withOwnMarks(enabled, hazards);
       // Tramo sections (red), jams (red/yellow), roadworks (orange) and radar zones (purple) recolour
       // the route line itself; native snaps them onto the route and only redraws it when the set
       // changes. Route-only. Measured here: a long route must not hold the main thread.
@@ -125,7 +129,7 @@ public final class HazardLayerController {
           : HazardRouteHighlights.empty();
       mMainHandler.post(() -> {
         if (mGeneration.get() == generation)
-          pushToNative(enabled, highlights, overrides);
+          pushToNative(drawn, highlights, overrides);
       });
       } catch (final Throwable t) {
         android.util.Log.e("ScarHazard", "map repaint failed, marks left as they were", t);
@@ -134,23 +138,32 @@ public final class HazardLayerController {
   }
 
   /**
-   * Clears the native hazard mark layer (no marks, no route highlights). Used by the "minimized /
-   * route only" display mode while there is no active route, where nothing must be drawn.
-   * Async; safe to call from any thread. Bumps the generation so a stale in-flight query
-   * cannot repaint marks afterwards.
+   * [shown] and all the driver's own marks among [all], also those off the route or of a type he has
+   * switched off: a mark's card on the map is the only place where a wrong one can be removed.
    */
-  public void clearMarks() {
-    final long generation = mGeneration.incrementAndGet();
-    mMainHandler.post(() -> {
-      if (mGeneration.get() == generation)
-        pushToNative(java.util.Collections.<Hazard>emptyList(), HazardRouteHighlights.empty(),
-                     java.util.Collections.<String, UserDirection>emptyMap());
-    });
+  static List<Hazard> withOwnMarks(List<Hazard> shown, List<Hazard> all) {
+    final List<Hazard> out = new ArrayList<>(shown);
+    final java.util.HashSet<String> ids = new java.util.HashSet<>();
+    for (final Hazard h : shown)
+      ids.add(h.getId());
+    for (final Hazard h : all)
+      if (RadarHere.isMark(h.getId()) && ids.add(h.getId()))
+        out.add(h);
+    return out;
+  }
+
+  /**
+   * Draws the driver's own radar marks and nothing else. Used by the "minimized / route only"
+   * display mode while there is no active route: his marks stay in reach there, because their card
+   * is where a wrong one is removed. Async; safe to call from any thread.
+   */
+  public void renderMarksOnly() {
+    renderBoxes(new double[0][], null);
   }
 
   /**
    * [shown]: the hazards that passed the route filter and the per-type switches (SCA-54 wave 5), so
-   * hidden types never reach the native mark layer; [highlights]: what to paint on the route.
+   * hidden types never reach the native mark layer, and the driver's own marks; [highlights]: what to paint on the route.
    */
   private void pushToNative(List<Hazard> shown, HazardRouteHighlights.Result highlights,
                             Map<String, UserDirection> overrides) {

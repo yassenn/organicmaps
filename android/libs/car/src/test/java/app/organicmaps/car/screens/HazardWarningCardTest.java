@@ -41,7 +41,7 @@ public class HazardWarningCardTest
   {
     final Runnable nothing = () -> {};
     final NavigationTemplate.Builder builder = new NavigationTemplate.Builder().setActionStrip(
-        MapScreen.createActionStrip(mContext, nothing, nothing, nothing, nothing));
+        MapScreen.createActionStrip(mContext, null, nothing, nothing, nothing, nothing));
     card.addTo(builder);
     return builder.build();
   }
@@ -77,6 +77,10 @@ public class HazardWarningCardTest
 
     final MessageInfo zone = HazardWarningCard.createMessage(
         mContext, new HazardWarning(HazardType.POSSIBLE_RADAR, 0, 7, null), null);
+    final MessageInfo approximate = HazardWarningCard.createMessage(
+        mContext, new HazardWarning(HazardType.POSSIBLE_RADAR, 0, 7, null, true), null);
+    assertEquals("Upcoming: possible radar, approximate, next 7 km",
+                 Objects.requireNonNull(approximate.getTitle()).toString());
     assertEquals("Upcoming: possible radar, next 7 km", Objects.requireNonNull(zone.getTitle()).toString());
     assertNull(zone.getText());
   }

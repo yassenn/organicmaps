@@ -53,10 +53,11 @@ class ZoneDriveTest {
 
   /** The warnings of a drive along [route], as metres along it, with a minute's stop at [stopM] and [turnSpeed] around it. */
   private fun drive(route: DoubleArray, roads: RouteRoads?, z: Hazard, stopM: Double, turnSpeed: Double, seed: Long,
-    stopS: Int = 60, reset: Boolean = true, planned: (Double) -> DoubleArray? = { route }): List<Double> {
+    stopS: Int = 60, reset: Boolean = true, noiseM: Double? = null,
+    planned: (Double, Int) -> DoubleArray? = { _, _ -> route }): List<Double> {
     if (reset) HazardAlertService.reset()
     val random = Random(seed)
-    val sigma = 5.0 + random.nextDouble()
+    val sigma = noiseM ?: (5.0 + random.nextDouble())
     val segments = route.size / 2 - 1
     var i = 0
     var before = 0.0
@@ -84,7 +85,7 @@ class ZoneDriveTest {
         lat + sigma * random.nextGaussian() / 111_132.0, lon + sigma * random.nextGaussian() / (111_320.0 * Math.cos(Math.toRadians(lat))),
         if (stands) null else (heading + 5 * random.nextGaussian() + 360.0) % 360.0, if (stands) 0.0 else if (Math.abs(m - stopM) < 1_500) turnSpeed else 25.0,
       )
-      if (HazardAlertService.warningFor(listOf(z), fix, planned(m), t, roads = roads?.let { planned(m)?.let(::numbered) }) != null) said.add(m)
+      if (HazardAlertService.warningFor(listOf(z), fix, planned(m, standing), t, roads = roads?.let { planned(m, standing)?.let(::numbered) }) != null) said.add(m)
       t += 1_000L
       if (stands) standing++ else m += if (Math.abs(m - stopM) < 1_500) turnSpeed else 25.0
     }
@@ -145,10 +146,26 @@ class ZoneDriveTest {
       for (againM in listOf(1_300.0, 2_000.0, 4_500.0, 7_500.0, turnM - 200, turnM + 400)) {
         val then = rest(trip, againM)
         assertOncePerWay("turn $turn, $apart apart, planned again at $againM", turnM,
-          (0L until 6L).map { seed -> drive(trip, numbered(trip), zone, turnM, 14.0, seed) { m -> if (m < againM) trip else then } })
+          (0L until 6L).map { seed -> drive(trip, numbered(trip), zone, turnM, 14.0, seed) { m, _ -> if (m < againM) trip else then } })
         assertOncePerWay("turn $turn, $apart apart, first planned at $againM", turnM,
-          (0L until 6L).map { seed -> drive(trip, numbered(trip), zone, turnM, 14.0, seed) { m -> if (m < againM) null else then } })
+          (0L until 6L).map { seed -> drive(trip, numbered(trip), zone, turnM, 14.0, seed) { m, _ -> if (m < againM) null else then } })
       }
+    }
+  }
+
+  @Test
+  fun standingInAZoneWhileTheRouteIsPlannedAgainIsNotTheWayBack() {
+    // Stands 30 s on the way out; the route is planned anew after 10. The GPS then jumps by more
+    // than 5 m between two fixes, any way it likes: that is no way of travel.
+    val turnM = 10_500.0
+    for (apart in listOf(0.0, 0.02)) for (stopM in listOf(2_000.0, 4_500.0, 7_500.0)) for (hasNumbers in listOf(true, false)) {
+      val trip = route(listOf(at(-1.5), at(9.0), at(9.0, apart), at(-1.0, apart)))
+      val again = rest(trip, stopM)
+      assertOncePerWay("stands at $stopM, $apart apart, numbers $hasNumbers", turnM, (0L until 20L).map { seed ->
+        drive(trip, if (hasNumbers) numbered(trip) else null, zone, stopM, 14.0, seed, stopS = 30, noiseM = 3.0) { _, standing ->
+          if (standing < 10) trip else again
+        }
+      })
     }
   }
 

@@ -104,6 +104,17 @@ class HazardAlertEngine(
   var rearmS: Double = 600.0
 
   private var lastFix: HazardFix? = null
+  private var lastBearing: Double? = null
+
+  /**
+   * Where the car was when it last clearly moved, and when: it is parked while it stays around there.
+   * On a new trip: the place it sets off from.
+   */
+  private var movedFrom: HazardFix? = null
+  private var movedAtMs = 0L
+
+  /** This parking has made a new trip already: it does so once. */
+  private var isParkingOver = false
   private var lastFixAtMs = 0L
   private val lastAlertedAtMs = HashMap<String, Long>()
 
@@ -141,13 +152,25 @@ class HazardAlertEngine(
     /** With a route: which of its passes over each zone (out and back are two) the driver has before him, by id. */
     passes: Map<String, Int> = emptyMap(),
   ): HazardAlert? {
-    val bearing = deriveBearing(fix, nowMs)
-    lastFix = fix
-    if (nowMs - lastFixAtMs > NEW_TRIP_MS) {
+    val absent = nowMs - lastFixAtMs > NEW_TRIP_MS
+    // No position for hours, or parked for hours with the app open. A queue that creeps on is no parking.
+    if (absent || (!isParkingOver && movedFrom != null && nowMs - movedAtMs > NEW_TRIP_MS && !hasMoved(fix) && !drives(fix))) {
       warnedZones.clear()
       passesDone.clear()
+      lastBearing = null
+      if (absent) lastFix = null
+      movedFrom = fix
+      movedAtMs = nowMs
+      isParkingOver = !absent
     }
     lastFixAtMs = nowMs
+    val bearing = deriveBearing(fix)
+    if (hasMoved(fix) || drives(fix)) {
+      movedFrom = fix
+      movedAtMs = nowMs
+      isParkingOver = false
+    }
+    lastFix = fix
     warnedZones.values.removeAll { isClearOf(fix, it.zone) }
     if (nearestToEnds.isNotEmpty()) {
       val around = hazards.mapTo(HashSet(hazards.size)) { it.id }
@@ -178,7 +201,7 @@ class HazardAlertEngine(
         }
         continue
       }
-      if (isBehind(fix, hazard, bearing)) continue
+      if (isBehind(fix, hazard, bearing, answers)) continue
       val alertedAt = lastAlertedAtMs[hazard.id]
       // One warning per hazard until the driver leaves its radius by > exitSlackM
       // or rearmS elapses (issue spec: never repeat for the same hazard).
@@ -196,7 +219,7 @@ class HazardAlertEngine(
         // Not when the driver said one of the two watches the other side and not the other: then
         // they are two cameras, and the one for this side must still warn.
         val sameSide = (answers[best.hazard.id] == UserDirection.OPPOSITE) == (answers[other.id] == UserDirection.OPPOSITE)
-        if (other.id != best.hazard.id && sameSide && isSameCamera(best.hazard, other) && !isBehind(fix, other, bearing)) {
+        if (other.id != best.hazard.id && sameSide && isSameCamera(best.hazard, other) && !isBehind(fix, other, bearing, answers)) {
           lastAlertedAtMs[other.id] = nowMs
         }
       }
@@ -207,7 +230,7 @@ class HazardAlertEngine(
   }
 
   /**
-   * Two rows of one camera for this driver: published camera rows (never a user's report) of the
+   * Two rows of one camera for this driver: published camera rows and the driver's own marks (never a report) of the
    * same type, both points (a section with a line is its own thing), at most 50 m apart, with
    * headings that do not tell them apart (one unknown, or at most 30 degrees between them). Two
    * cabins for the two directions, or a speed camera beside a red-light camera, stay two warnings.
@@ -229,6 +252,8 @@ class HazardAlertEngine(
   private fun zoneAlert(fix: HazardFix, zone: Hazard, bearing: Double?, pass: Int?): HazardAlert? {
     val (a, b) = WatchedZone.ends(zone) ?: return null
     val line = zone.line ?: return null
+    // Parked, and which way he will set off is not known: nothing to say until the car moves.
+    if (bearing == null && !drives(fix)) return null
     val toEnds = doubleArrayOf(distanceMeters(fix.lat, fix.lon, a[0], a[1]), distanceMeters(fix.lat, fix.lon, b[0], b[1]))
     val nearestSoFar = nearestToEnds.getOrPut(zone.id) { toEnds.copyOf() }
     for (k in 0..1) nearestSoFar[k] = minOf(nearestSoFar[k], toEnds[k])
@@ -291,6 +316,17 @@ class HazardAlertEngine(
     return HazardAlert(zone, nearest, zoneLengthM = length, zoneForward = entry == 0)
   }
 
+  /** [id] counts as warned about at [nowMs]: it warns again once the driver has been away from it. */
+  fun countAsWarned(id: String, nowMs: Long) {
+    lastAlertedAtMs[id] = nowMs
+  }
+
+  /** The zone [id] was taken as warned about but never spoken: it may speak on this pass. */
+  fun forget(id: String) {
+    warnedZones.remove(id)
+    passesDone.remove(id)
+  }
+
   /** True when [pass], a zone cut to the route, leads the way the driver was going when he was warned [before]. */
   private fun runsLike(pass: Hazard, before: Warned): Boolean {
     val (from, to) = WatchedZone.ends(pass) ?: return true
@@ -338,13 +374,41 @@ class HazardAlertEngine(
     passesDone.clear()
     nearestToEnds.clear()
     lastFix = null
+    lastBearing = null
+    movedFrom = null
+    isParkingOver = false
   }
 
   /**
    * Travel bearing in degrees 0..359 (true), or null when it cannot be derived
-   * yet: prefers the device heading, else consecutive fixes.
+   * yet: prefers the device heading, else consecutive fixes. A car that stands still faces the way
+   * it last drove: there the step between two fixes is GPS error and points anywhere. Not for ever:
+   * on a new trip ([NEW_TRIP_MS]) he may set off either way, and unless the fix says that he drives,
+   * only the way from where he stood tells ([SET_OFF_M]), in a queue too.
    */
-  private fun deriveBearing(fix: HazardFix, nowMs: Long): Double? {
+  private fun deriveBearing(fix: HazardFix): Double? {
+    val bearing = when {
+      fix.headingDeg != null || drives(fix) -> bearingOf(fix)
+      lastBearing == null -> movedFrom?.takeIf { distanceMeters(it.lat, it.lon, fix.lat, fix.lon) > SET_OFF_M }
+        ?.let { normalize(initialBearingDeg(it.lat, it.lon, fix.lat, fix.lon)) }
+      stands(fix) -> null
+      else -> bearingOf(fix)
+    } ?: return if (drives(fix)) null else lastBearing
+    lastBearing = bearing
+    return bearing
+  }
+
+  /** The fix itself says that the car drives; one with neither speed nor heading says nothing. */
+  private fun drives(fix: HazardFix) =
+    fix.headingDeg != null || (fix.speedMps != null && fix.speedMps >= RouteProgress.MIN_BEARING_MPS)
+
+  private fun hasMoved(fix: HazardFix) =
+    movedFrom?.let { distanceMeters(it.lat, it.lon, fix.lat, fix.lon) > PARKED_M } ?: true
+
+  private fun stands(fix: HazardFix) =
+    fix.headingDeg == null && fix.speedMps != null && fix.speedMps < RouteProgress.MIN_BEARING_MPS
+
+  private fun bearingOf(fix: HazardFix): Double? {
     fix.headingDeg?.let { return normalize(it) }
     val prev = lastFix ?: return null
     val d = distanceMeters(prev.lat, prev.lon, fix.lat, fix.lon)
@@ -355,15 +419,17 @@ class HazardAlertEngine(
   /**
    * True when the hazard is behind the driver: its direction from the current
    * position disagrees with the travel bearing by more than 90°. Directionless
-   * rows (most DGT/OSM cameras) only check the ahead/behind half-plane.
+   * rows (most DGT/OSM cameras) only check the ahead/behind half-plane, and so do cameras the
+   * driver said watch his side: as in [HazardRouteFilter], his answer wins over the row's heading.
    */
-  private fun isBehind(fix: HazardFix, hazard: Hazard, bearing: Double?): Boolean {
+  private fun isBehind(fix: HazardFix, hazard: Hazard, bearing: Double?, answers: Map<String, UserDirection>): Boolean {
     if (bearing == null) return false // No bearing yet: never suppress, avoid missed warnings.
     val hazardBearing = normalize(initialBearingDeg(fix.lat, fix.lon, hazard.lat, hazard.lon))
     val delta = abs(hazardBearing - bearing)
     val halfPlane = minOf(delta, 360.0 - delta) // 0..180
     if (halfPlane > 90.0) return true
     val h = hazard.heading ?: return false
+    if (HazardRouteFilter.isCamera(hazard.type) && answers[hazard.id] == UserDirection.OURS) return false
     // Directional hazard: suppress only when the driver travels clearly AGAINST the direction
     // the camera enforces (> [HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG] off). The old ±90° window dropped real warnings on
     // curves, roundabouts and rows whose heading is only approximate.
@@ -407,9 +473,13 @@ class HazardAlertEngine(
     /** This close to the start of a pass, a driver heading the other way is on another pass. */
     const val WAY_TELLS_M = 300.0
     const val CAME_FROM_INSIDE_M = 1_000.0
-    /** No position for this long: a new trip, zones warn again. */
+    /** A car that stays this close to one place is parked: more than a GPS error. */
+    const val PARKED_M = 100.0
+    /** On a new trip this far from where he stood is a way, not a GPS error. */
+    const val SET_OFF_M = 40.0
+    /** No position, or no move, for this long: a new trip, zones warn again. */
     const val NEW_TRIP_MS = 2 * 3_600_000L
-    /** Rows that come from a publisher's data (pack, bundles, the app's own fetch), by id. */
-    val PUBLISHED_PREFIXES = listOf("osm-", "dgt-", "sct-", "madrid-", "lufop-")
+    /** Rows that come from a publisher's data (pack, bundles, the app's own fetch), and the driver's marks, by id. */
+    val PUBLISHED_PREFIXES = listOf("osm-", "dgt-", "sct-", "madrid-", "lufop-", RadarHere.MARK_PREFIX)
   }
 }

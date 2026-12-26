@@ -12,8 +12,9 @@ import java.io.File
  * The official Moroccan motorway radar sections: 16 danger-zone rows in the shipped pack, two per
  * section (one per direction, the line reversed). Each is a stretch like the other zones: painted,
  * warned at its entry with its length, once per pass, and only for the carriageway it is for.
- * The routes here are straight lines between the rows' own two ends (the motorway itself is not in
- * the test data), and a line 3 km beside them for the parallel road.
+ * 14 rows come with the line of their own carriageway, two with their ends only. Every rule is
+ * checked twice: on [chords], the 16 rows cut down to their two ends, along straight lines between
+ * them, and on the rows as shipped along their own lines; a line 3 km beside is the parallel road.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [34])
@@ -23,14 +24,19 @@ class DangerZoneStretchTest {
     asset.inputStream().use { TripPack.read(it) }!!.rows.filter { it.type == HazardType.DANGER_ZONE && it.id.startsWith("ma-bo7052-") }
   }
 
-  /** The decree names towns only; the number is OpenStreetMap's, where both ends lie on one motorway. */
+  private val chords by lazy { rows.map { it.copy(line = listOf(it.line!!.first(), it.line!!.last())) } }
+
+  private fun twinOf(row: Hazard, all: List<Hazard>) =
+    all.first { it.id != row.id && it.id.substringBeforeLast("-") == row.id.substringBeforeLast("-") }
+
+  /** The decree names towns only; the number is OpenStreetMap's, where the section is one motorway. */
   @Test
-  fun fiveSectionsKnowTheirMotorwayAndTheOthersNone() {
+  fun sevenSectionsKnowTheirMotorwayAndTheOneOverTwoMotorwaysNone() {
     assertEquals(16, rows.size)
     val refs = rows.associate { it.id.removePrefix("ma-bo7052-") to WatchedZone.moroccanRefsIn(it.road!!).toSet() }
     val known = mapOf(
       "kenitra-moulaybousselham" to "A5", "larache-asilah" to "A5", "sidibouknadel-kenitra" to "A5",
-      "skhirat-rabat" to "A1", "tetouan-fnideq" to "A7",
+      "skhirat-rabat" to "A1", "tetouan-fnideq" to "A7", "moulaybousselham-larache" to "A5", "tangermed-tanger" to "A5",
     )
     for ((id, found) in refs) assertEquals(id, setOfNotNull(known[id.dropLast(2)]), found)
     // Its own number proves the road; another motorway's does not (they have been renumbered), the shape decides then.
@@ -66,8 +72,13 @@ class DangerZoneStretchTest {
     assertEquals(8, pairs.size)
     for ((section, two) in pairs) {
       assertEquals(section, 2, two.size)
-      assertEquals(section, two[0].line!!.first(), two[1].line!!.last())
-      assertEquals(section, two[0].line!!.last(), two[1].line!!.first())
+      // One begins where the other ends: beside it, on the other carriageway.
+      for ((from, to) in listOf(two[0] to two[1], two[1] to two[0])) {
+        val (a, b) = from.line!!.first() to to.line!!.last()
+        assertTrue(section, WatchedZone.meters(a[0], a[1], b[0], b[1]) <= if (from.line!!.size == 2) 0.0 else 100.0)
+      }
+      // The two directions keep apart: neither is the other one's line turned round.
+      if (two[0].line!!.size > 2) assertTrue(section, two[0].line != two[1].line!!.reversed())
     }
     // A danger zone without a line stays a point.
     val point = rows[0].copy(id = "osm-n1", line = null)
@@ -77,9 +88,9 @@ class DangerZoneStretchTest {
 
   @Test
   fun aRouteAlongASectionPaintsAndKeepsTheRowOfItsDirectionOnly() {
-    for (row in rows) {
+    for (row in chords) {
       val (a, b) = WatchedZone.ends(row)!!
-      val twin = rows.first { it.id != row.id && it.id.substringBeforeLast("-") == row.id.substringBeforeLast("-") }
+      val twin = twinOf(row, chords)
       val along = route(line(a, b, 3_000.0, 3_000.0))
       val number = WatchedZone.moroccanRefsIn(row.road).firstOrNull()
       val roads = RouteRoads.parse("${along.size / 2 - 1}\t${number ?: "A5"}\n", along.size / 2 - 1)
@@ -87,7 +98,7 @@ class DangerZoneStretchTest {
       assertEquals(row.id, listOf(row.id), shown.map { it.id })
       val painted = HazardRouteHighlights.forRoute(listOf(row, twin), shown, along, roads)
       if (number == null) {
-        // Six rows do not know their motorway's number: kept for the voice, not painted.
+        // Two rows do not know their motorway's number: kept for the voice, not painted.
         assertEquals(row.id, 0, painted.kinds.size)
       } else {
         assertEquals(row.id, listOf(HazardRouteHighlights.KIND_POSSIBLE_RADAR), painted.kinds.toList())
@@ -110,9 +121,9 @@ class DangerZoneStretchTest {
 
   @Test
   fun aDriveAlongASectionWarnsOnceAtItsEntryForItsDirection() {
-    for (row in rows) {
+    for (row in chords) {
       val (a, b) = WatchedZone.ends(row)!!
-      val twin = rows.first { it.id != row.id && it.id.substringBeforeLast("-") == row.id.substringBeforeLast("-") }
+      val twin = twinOf(row, chords)
       val engine = HazardAlertEngine(HazardAlertThresholds())
       val alerts = ArrayList<HazardAlert>()
       val pts = line(a, b, 3_000.0, 3_000.0)
@@ -127,6 +138,74 @@ class DangerZoneStretchTest {
       assertEquals(row.id, WatchedZone.lengthM(row), alerts[0].zoneLengthM!!, 1.0)
       assertTrue(row.id, alerts[0].distanceM > 0)
       assertTrue(row.id, HazardAlertService.speech(alerts[0]).startsWith("Possible radar zone, next "))
+    }
+  }
+
+  /** The way along [line], a point every 50 m at least, from 3 km before it to 3 km after, straight on. */
+  private fun wayAlong(line: List<List<Double>>, northM: Double = 0.0, eastM: Double = 0.0): List<List<Double>> {
+    fun on(from: List<Double>, to: List<Double>, m: Double): List<Double> {
+      val t = m / WatchedZone.meters(from[0], from[1], to[0], to[1])
+      return listOf(from[0] + t * (to[0] - from[0]), from[1] + t * (to[1] - from[1]))
+    }
+    val corners = listOf(on(line[1], line[0], WatchedZone.meters(line[0][0], line[0][1], line[1][0], line[1][1]) + 3_000.0)) + line +
+      listOf(line[line.size - 2].let { on(it, line.last(), WatchedZone.meters(it[0], it[1], line.last()[0], line.last()[1]) + 3_000.0) })
+    val out = ArrayList<List<Double>>()
+    for (k in 1 until corners.size) {
+      val len = WatchedZone.meters(corners[k - 1][0], corners[k - 1][1], corners[k][0], corners[k][1])
+      val steps = maxOf(1, Math.ceil(len / 50.0).toInt())
+      for (i in 0 until steps) out.add(on(corners[k - 1], corners[k], len * i / steps))
+    }
+    out.add(corners.last())
+    return out.map { listOf(it[0] + northM / 111_132.0, it[1] + eastM / (111_320.0 * Math.cos(Math.toRadians(it[0])))) }
+  }
+
+  private fun bearing(a: List<Double>, b: List<Double>) = WatchedZone.project(a[0], a[1], b[0], b[1], a[0], a[1]).bearingDeg
+
+  @Test
+  fun aRouteAlongTheRealCarriagewayPaintsAndKeepsTheRowOfItsDirectionOnly() {
+    val traced = rows.filter { it.line!!.size > 2 }
+    assertEquals(14, traced.size)
+    for (row in traced) {
+      val twin = twinOf(row, rows)
+      val way = wayAlong(row.line!!)
+      val along = route(way)
+      val own = WatchedZone.moroccanRefsIn(row.road).single()
+      // Its own number, no number at all, another motorway's: the line of the very road tells.
+      for (ref in listOf(own, "", "A9")) {
+        val roads = RouteRoads.parse("${along.size / 2 - 1}\t$ref\n", along.size / 2 - 1)
+        val shown = HazardRouteFilter.filter(listOf(row, twin), along, roads = roads)
+        assertEquals("${row.id} '$ref'", listOf(row.id), shown.map { it.id })
+        val painted = HazardRouteHighlights.forRoute(listOf(row, twin), shown, along, roads)
+        assertEquals("${row.id} '$ref'", listOf(HazardRouteHighlights.KIND_POSSIBLE_RADAR), painted.kinds.toList())
+        val s = RoutePath(along, roads).passesOver(row).single()
+        assertEquals("${row.id} '$ref'", 3_000.0, s.first().startM, 100.0)
+        assertEquals("${row.id} '$ref'", WatchedZone.lengthM(row), s.last().endM - s.first().startM, 200.0)
+      }
+      // The national road on the same ground is another road; so is any road that keeps 3 km away.
+      val national = RouteRoads.parse("${along.size / 2 - 1}\tRN1\n", along.size / 2 - 1)
+      assertEquals(row.id, emptyList<String>(), HazardRouteFilter.filter(listOf(row, twin), along, roads = national).map { it.id })
+      val across = Math.toRadians(bearing(row.line!!.first(), row.line!!.last()) + 90)
+      val beside = route(wayAlong(row.line!!, 3_000 * Math.cos(across), 3_000 * Math.sin(across)))
+      assertEquals(row.id + " beside", emptyList<String>(), HazardRouteFilter.filter(listOf(row, twin), beside).map { it.id })
+    }
+  }
+
+  @Test
+  fun aDriveAlongTheRealCarriagewayWarnsOnceAtItsEntryForItsDirection() {
+    for (row in rows.filter { it.line!!.size > 2 }) {
+      val engine = HazardAlertEngine(HazardAlertThresholds())
+      val alerts = ArrayList<HazardAlert>()
+      val way = wayAlong(row.line!!)
+      var t = 1_798_200_000_000L
+      for (k in 1 until way.size) {
+        t += 1_700L
+        engine.onLocation(HazardFix(way[k][0], way[k][1], bearing(way[k - 1], way[k]), 30.0), t, rows)?.let { alerts.add(it) }
+      }
+      // The next section may begin where this one ends.
+      val mine = alerts.filter { it.hazard.id.substringBeforeLast("-") == row.id.substringBeforeLast("-") }
+      assertEquals(row.id + ": " + alerts.map { it.hazard.id }, listOf(row.id), mine.map { it.hazard.id })
+      assertEquals(row.id, WatchedZone.lengthM(row), mine[0].zoneLengthM!!, 1.0)
+      assertTrue(row.id, mine[0].distanceM > 0)
     }
   }
 
@@ -196,7 +275,7 @@ class DangerZoneStretchTest {
 
   @Test
   fun aRoadBesideASectionsEndThatIsNoMotorwayIsAnotherRoad() {
-    for (row in rows) {
+    for (row in chords) {
       val (a, b) = WatchedZone.ends(row)!!
       // The national road passes 100 m from the section's start and then runs along it, 300 m to the side.
       val pts = line(a, b, 3_000.0, 0.0, side = 100.0).take(16) + line(a, b, -1_000.0, 3_000.0, side = 300.0)

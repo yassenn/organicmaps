@@ -26,6 +26,7 @@ import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
@@ -81,6 +82,7 @@ import app.organicmaps.widget.placepage.sections.PlacePageProductsFragment;
 import app.organicmaps.widget.placepage.sections.PlacePageTrackFragment;
 import app.organicmaps.widget.placepage.sections.PlacePageTrackRecordingFragment;
 import app.organicmaps.widget.placepage.sections.PlacePageWikipediaFragment;
+import app.scarpirates.hazards.RadarHere;
 import com.google.android.material.button.MaterialButton;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -114,6 +116,7 @@ public class PlacePageView extends Fragment implements View.OnClickListener, Vie
   private ArrowView mAvDirection;
   private TextView mTvDistance;
   private TextView mTvAddress;
+  private CameraCardView mCameraCard;
   // Details.
   private TextView mTvLatlon;
   private View mWifi;
@@ -282,6 +285,8 @@ public class PlacePageView extends Fragment implements View.OnClickListener, Vie
     mTvSecondaryTitle.setOnClickListener(this);
     mToolbar = mFrame.findViewById(R.id.toolbar);
     mTvSubtitle = mPreview.findViewById(R.id.tv__subtitle);
+
+    mCameraCard = new CameraCardView(mFrame, mTvSubtitle, this::setTitle);
 
     View directionFrame = mPreview.findViewById(R.id.direction_frame);
     mTvDistance = mPreview.findViewById(R.id.tv__straight_distance);
@@ -531,6 +536,8 @@ public class PlacePageView extends Fragment implements View.OnClickListener, Vie
     UiUtils.setTextAndHideIfEmpty(mTvAddress, mMapObject.getAddress());
 
     refreshCategoryPreview();
+    refreshRadarMark();
+    mCameraCard.refresh(mMapObject);
 
     final String osmDescription = mMapObject.getOsmDescription();
     if (osmDescription.isEmpty())
@@ -560,6 +567,43 @@ public class PlacePageView extends Fragment implements View.OnClickListener, Vie
       liveData.observe(getViewLifecycleOwner(), mTrackRecordingObserver);
       UiUtils.hide(mAvDirection, mTvDistance);
     }
+  }
+
+  private void setTitle(@NonNull String title)
+  {
+    UiUtils.setTextAndHideIfEmpty(mTvTitle, title);
+    if (mToolbar != null)
+      mToolbar.setTitle(title);
+  }
+
+  /** The card of a radar the driver marked with "Radar here": what it is, and the way to remove it. */
+  private void refreshRadarMark()
+  {
+    // Other cameras have their own card (CameraCardView).
+    final String id = mMapObject.getMarkId();
+    final boolean isMark = RadarHere.isMark(id);
+    final View remove = mFrame.findViewById(R.id.scar_radar_mark_remove);
+    UiUtils.showIf(isMark, remove);
+    if (!isMark)
+      return;
+    final String title = getString(R.string.scar_radar_mark_title);
+    UiUtils.setTextAndHideIfEmpty(mTvTitle, title);
+    if (mToolbar != null)
+      mToolbar.setTitle(title);
+    UiUtils.setTextAndHideIfEmpty(mTvSubtitle, getString(RadarHere.isFixedMark(requireContext(), id)
+                                                             ? R.string.scar_radar_mark_fixed
+                                                             : R.string.scar_radar_mark_mobile));
+    remove.setOnClickListener(v -> {
+      final Context app = requireContext().getApplicationContext();
+      RadarHere.remove(app, id, removed -> {
+        Toast.makeText(app, removed ? R.string.scar_radar_here_removed : R.string.scar_radar_mark_remove_failed,
+                       Toast.LENGTH_SHORT)
+            .show();
+        // Another place may have been opened meanwhile.
+        if (removed && isAdded() && mMapObject != null && id.equals(mMapObject.getMarkId()))
+          mPlacePageViewListener.onPlacePageRequestClose();
+      });
+    });
   }
 
   void refreshCategoryPreview()

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One tap declares the radar of the zone being driven (RadarHereButton). Made for a glance and a thumb while
+     driving: one size whatever it says, and touches around it count too. After the tap "Radar saved" stands on the
+     very same spot, and Undo well apart from it, so a double tap never undoes. -->
+<LinearLayout
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:id="@+id/scar_radar_here"
+  android:layout_width="wrap_content"
+  android:layout_height="wrap_content"
+  android:clipChildren="false"
+  android:clipToPadding="false"
+  android:orientation="vertical"
+  android:visibility="gone"
+  tools:visibility="visible">
+  <TextView
+    android:id="@+id/scar_radar_here_undo"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="center"
+    android:layout_margin="@dimen/scar_space_3"
+    android:minWidth="112dp"
+    android:minHeight="56dp"
+    android:background="@drawable/bg_scar_radar_here_undo"
+    android:contentDescription="@string/scar_radar_here_undo_cd"
+    android:elevation="@dimen/scar_space_1"
+    android:fontFamily="@string/robotoMedium"
+    android:gravity="center"
+    android:maxLines="1"
+    android:paddingStart="@dimen/scar_space_4"
+    android:paddingEnd="@dimen/scar_space_4"
+    android:text="@string/scar_radar_here_undo"
+    android:textColor="@color/white_primary"
+    android:textSize="18sp"
+    android:visibility="gone"
+    tools:visibility="visible" />
+  <FrameLayout
+    android:id="@+id/scar_radar_here_touch"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:clickable="true"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:focusable="true"
+    android:padding="@dimen/scar_space_3">
+    <TextView
+      android:id="@+id/scar_radar_here_main"
+      android:layout_width="@dimen/scar_radar_here_width"
+      android:layout_height="wrap_content"
+      android:minHeight="@dimen/scar_radar_here_height"
+      android:background="@drawable/bg_scar_radar_here"
+      android:drawablePadding="@dimen/scar_space_2"
+      android:duplicateParentState="true"
+      android:elevation="@dimen/scar_space_2"
+      android:fontFamily="@string/robotoMedium"
+      android:gravity="center_vertical"
+      android:importantForAccessibility="no"
+      android:maxLines="2"
+      android:paddingStart="@dimen/scar_space_4"
+      android:paddingEnd="@dimen/scar_space_2"
+      android:textColor="@color/white_primary"
+      android:textSize="22sp"
+      android:textStyle="bold"
+      tools:text="@string/scar_radar_here" />
+  </FrameLayout>
+</LinearLayout>

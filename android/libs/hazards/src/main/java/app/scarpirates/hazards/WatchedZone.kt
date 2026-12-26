@@ -103,6 +103,25 @@ object WatchedZone {
     return Projection(hypot(ax + t * dx, ay + t * dy), t * hypot(dx, dy), (Math.toDegrees(atan2(dx, dy)) + 360.0) % 360.0)
   }
 
+  /**
+   * Whether a position lies on [zone], from one end to the other. A zone known by its two ends only
+   * has a road that bends away from the straight line between them: [bend] metres off it are allowed
+   * for each metre to the nearer end, up to 2 km. A drawn line follows the road and allows none.
+   */
+  internal fun holds(zone: Hazard, lat: Double, lon: Double, bend: Double = 0.0): Boolean =
+    ends(zone) != null && isOnLine(zone.line!!, lat, lon, bend)
+
+  internal fun isOnLine(line: List<List<Double>>, lat: Double, lon: Double, bend: Double): Boolean {
+    val off = project(line, lat, lon).distanceM
+    val toEnd = minOf(meters(lat, lon, line.first()[0], line.first()[1]), meters(lat, lon, line.last()[0], line.last()[1]))
+    if (toEnd <= off + 1.0) return off <= PAST_END_M // nothing of the line is nearer than its end: beyond it
+    return off <= END_CORRIDOR_METERS || (line.size == 2 && off <= minOf(END_CORRIDOR_METERS + bend * toEnd, MAX_BEND_M))
+  }
+
+  /** GPS slack at a zone's ends. */
+  private const val PAST_END_M = 30.0
+  private const val MAX_BEND_M = 2_000.0
+
   /** Metres from a position to the row: to the nearest point of its line, or to its point. */
   @JvmStatic
   fun distanceM(h: Hazard, lat: Double, lon: Double): Double =

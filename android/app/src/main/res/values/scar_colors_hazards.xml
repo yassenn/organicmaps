@@ -11,6 +11,8 @@
   <color name="scar_marker_camera">#FF2E7D32</color>
   <color name="scar_marker_red_light">#FFAD1457</color>
   <!-- Official radar zones; same purple as route_highlights::kPossibleRadarColor (native). -->
+  <!-- The "Radar here" button: that purple, darker, for white letters on it. -->
+  <color name="scar_radar_here_fill">#FF7A1FC2</color>
   <color name="scar_marker_possible_radar">#FFAB47FF</color>
   <color name="scar_hazard_glyph">#FFFFFFFF</color>
   <color name="scar_donation_action">#FF0B5D2E</color>

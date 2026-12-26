@@ -38,6 +38,7 @@ import app.organicmaps.sdk.routing.RoutingInfo;
 import app.organicmaps.sdk.sound.TtsPlayer;
 import app.organicmaps.sdk.util.StringUtils;
 import app.organicmaps.sdk.util.log.Logger;
+import app.scarpirates.hazards.RadarHere;
 import java.util.List;
 import java.util.Objects;
 
@@ -199,7 +200,10 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
     });
 
     final ActionStrip.Builder builder = new ActionStrip.Builder();
-    if (mIsDebug)
+    // The host takes four actions at most. The strip is built anew on every location update.
+    if (RadarHere.isOffered(System.currentTimeMillis()))
+      builder.addAction(UiHelpers.createRadarHereAction(getCarContext()));
+    else if (mIsDebug)
       builder.addAction(createSimulateRouteAction());
     builder.addAction(createTtsAction());
     builder.addAction(UiHelpers.createSettingsActionForResult(this, getSurfaceRenderer(), this::onSettingsResult));

@@ -278,6 +278,8 @@
 
   </LinearLayout>
 
+  <include layout="@layout/scar_camera_card" />
+
   <LinearLayout
     android:id="@+id/osm_description_container"
     android:layout_width="match_parent"

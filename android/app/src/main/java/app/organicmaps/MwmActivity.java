@@ -86,6 +86,7 @@ import app.scarpirates.drive.DriveStyle;
 import app.scarpirates.drive.LatLon;
 import app.scarpirates.drive.RandomDrive;
 import app.scarpirates.drive.RoundTripPlan;
+import app.scarpirates.hazards.CameraCard;
 import app.scarpirates.hazards.HazardMapLayer;
 import app.scarpirates.hazards.HazardReporter;
 import app.scarpirates.hazards.HazardSettings;
@@ -1165,6 +1166,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     super.onStart();
 
     Framework.nativePlacePageActivationListener(this);
+    Framework.nativeSetHasCameraCards(true);
     BookmarkManager.INSTANCE.addLoadingListener(this);
     MwmApplication.from(getApplicationContext()).getIsolinesManager().attach(this::onIsolinesStateChanged);
     updateDrivingOptionCount();
@@ -1181,6 +1183,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     super.onStop();
 
     Framework.nativeRemovePlacePageActivationListener(this);
+    Framework.nativeSetHasCameraCards(false);
     BookmarkManager.INSTANCE.removeLoadingListener(this);
     MwmApplication.from(this).getLocationHelper().removeListener(this);
     if (mDisplayManager.isDeviceDisplayUsed() && !RoutingController.get().isNavigating())
@@ -1249,6 +1252,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     // This will open the place page
     final MapObject mapObject = (MapObject) data;
+    CameraCard.separateId(mapObject);
     // A pending "Search an address" / "Pick on map" for Home, Work or Favourite takes this place.
     maybeSavePickedPlace(mapObject);
     mPlacePageViewModel.setMapObject(mapObject);

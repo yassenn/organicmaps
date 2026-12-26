@@ -715,6 +715,174 @@ UNIT_TEST(RoutingManager_MyPositionAtBothEndsBuildsOnlyWithStops)
   }
 }
 
+enum class MyPositionPick
+{
+  AddStop,
+  ReplaceSecondStop,
+  Append,
+  Start,
+  Finish
+};
+
+struct MyPositionPickCase
+{
+  MyPositionPick m_pick;
+  // Index of the point of the plan {0, 10, 20, 100} that is the current position already.
+  size_t m_oldIndex;
+  std::vector<double> m_expected;
+  // Index of the only point that follows the current position after the pick.
+  size_t m_followingIndex;
+};
+
+// Picks the current position once more, like RoutingController does on Android, and checks that no point is lost.
+void TestMyPositionPick(MyPositionPickCase const & c, bool hasPosition)
+{
+  double constexpr kPickedBefore = 1.0;
+  double constexpr kCurrent = 2.0;
+  std::vector<double> plan = {0, 10, 20, 100};
+  plan[c.m_oldIndex] = kPickedBefore;
+
+  Framework framework(FrameworkParams(false /* m_enableDiffs */));
+  auto & manager = framework.GetRoutingManager();
+  if (hasPosition)
+    framework.GetBookmarkManager().MyPositionMark().SetUserPosition({kCurrent, kCurrent}, true /* hasPosition */);
+
+  for (size_t const i : {0, 3, 1, 2})
+  {
+    auto const type = i == 0 ? RouteMarkType::Start : i == 3 ? RouteMarkType::Finish : RouteMarkType::Intermediate;
+    auto point = MakeRoutePoint(type, 0 /* intermediateIndex */, plan[i]);
+    point.m_isMyPosition = i == c.m_oldIndex;
+    TEST(manager.AddRoutePoint(std::move(point), false /* optimize */), ());
+  }
+
+  auto myPosition = MakeRoutePoint(RouteMarkType::Intermediate, 0 /* intermediateIndex */, kCurrent);
+  myPosition.m_isMyPosition = true;
+  myPosition.m_title = "Current position";
+  switch (c.m_pick)
+  {
+  case MyPositionPick::AddStop: TEST(manager.AddRoutePoint(std::move(myPosition), true /* optimize */), ()); break;
+  case MyPositionPick::ReplaceSecondStop:
+    manager.ReplaceRoutePoint(RouteMarkType::Intermediate, 1 /* intermediateIndex */, std::move(myPosition));
+    break;
+  case MyPositionPick::Append:
+    myPosition.m_pointType = RouteMarkType::Finish;
+    TEST(manager.ContinueRouteToPoint(std::move(myPosition)), ());
+    break;
+  case MyPositionPick::Start:
+    myPosition.m_pointType = RouteMarkType::Start;
+    PickStart(manager, myPosition);
+    break;
+  case MyPositionPick::Finish:
+    myPosition.m_pointType = RouteMarkType::Finish;
+    PickFinish(manager, myPosition);
+    break;
+  }
+
+  auto const points = manager.GetRoutePoints();
+  std::vector<double> coordinates;
+  for (auto const & point : points)
+    coordinates.push_back(point.m_position.x);
+  TEST_EQUAL(coordinates, c.m_expected, (static_cast<int>(c.m_pick), c.m_oldIndex, hasPosition));
+
+  for (size_t i = 0; i < points.size(); ++i)
+  {
+    bool const isFollowing = i == c.m_followingIndex;
+    TEST_EQUAL(points[i].m_isMyPosition, isFollowing, (static_cast<int>(c.m_pick), c.m_oldIndex, i));
+    TEST_EQUAL(points[i].m_isVisible, !isFollowing, (static_cast<int>(c.m_pick), c.m_oldIndex, i));
+    if (points[i].m_position.x == kCurrent)
+      TEST_EQUAL(points[i].m_title, "Current position", (static_cast<int>(c.m_pick), c.m_oldIndex, i));
+    if (i == 0)
+      TEST(points[i].m_pointType == RouteMarkType::Start, ());
+    else if (i + 1 == points.size())
+      TEST(points[i].m_pointType == RouteMarkType::Finish, ());
+    else
+      TEST(points[i].m_pointType == RouteMarkType::Intermediate && points[i].m_intermediateIndex == i - 1, (i));
+  }
+}
+
+UNIT_TEST(RoutingManager_MyPositionPickedAsStopKeepsAllPoints)
+{
+  for (auto const & c : {
+           MyPositionPickCase{MyPositionPick::AddStop, 0, {1, 2, 10, 20, 100}, 0},
+           MyPositionPickCase{MyPositionPick::AddStop, 1, {0, 2, 2, 20, 100}, 1},
+           MyPositionPickCase{MyPositionPick::AddStop, 3, {0, 10, 20, 2, 2}, 3},
+           MyPositionPickCase{MyPositionPick::ReplaceSecondStop, 0, {1, 10, 2, 100}, 0},
+           MyPositionPickCase{MyPositionPick::ReplaceSecondStop, 1, {0, 2, 2, 100}, 2},
+           MyPositionPickCase{MyPositionPick::ReplaceSecondStop, 2, {0, 10, 2, 100}, 2},
+           MyPositionPickCase{MyPositionPick::ReplaceSecondStop, 3, {0, 10, 2, 2}, 2},
+       })
+    for (bool const hasPosition : {true, false})
+      TestMyPositionPick(c, hasPosition);
+}
+
+UNIT_TEST(RoutingManager_MyPositionPickedAsEndKeepsStops)
+{
+  for (auto const & c : {
+           MyPositionPickCase{MyPositionPick::Start, 1, {2, 2, 20, 100}, 0},
+           MyPositionPickCase{MyPositionPick::Start, 2, {2, 10, 2, 100}, 0},
+           MyPositionPickCase{MyPositionPick::Finish, 1, {0, 2, 20, 2}, 3},
+           MyPositionPickCase{MyPositionPick::Finish, 2, {0, 10, 2, 2}, 3},
+           MyPositionPickCase{MyPositionPick::Append, 0, {1, 10, 20, 100, 2}, 0},
+           MyPositionPickCase{MyPositionPick::Append, 1, {0, 2, 20, 100, 2}, 4},
+           MyPositionPickCase{MyPositionPick::Append, 3, {0, 10, 20, 2, 2}, 4},
+       })
+    for (bool const hasPosition : {true, false})
+      TestMyPositionPick(c, hasPosition);
+}
+
+UNIT_TEST(RoutingManager_FixedMyPositionStopWorksWhenRebuilding)
+{
+  RulerRouteBuilder builder;
+  auto & manager = builder.GetManager();
+  auto & bookmarks = builder.GetFramework().GetBookmarkManager();
+  auto const moveTo = [&bookmarks](double coord)
+  { bookmarks.MyPositionMark().SetUserPosition({coord, coord}, true /* hasPosition */); };
+  auto const pass = [&bookmarks](RouteMarkType type)
+  { RoutePointsLayout(bookmarks).PassRoutePoint(type, 0 /* intermediateIndex */); };
+  auto const makeMyPosition = [](RouteMarkType type)
+  {
+    auto point = MakeRoutePoint(type, 0 /* intermediateIndex */, 2.0);
+    point.m_isMyPosition = true;
+    return point;
+  };
+
+  moveTo(2.0);
+  manager.AddRoutePoint(makeMyPosition(RouteMarkType::Start), false /* optimize */);
+  builder.Add(RouteMarkType::Finish, {50.0, 50.0});
+  builder.Add(RouteMarkType::Intermediate, {10.0, 10.0});
+  builder.Add(RouteMarkType::Intermediate, {20.0, 20.0});
+  manager.ReplaceRoutePoint(RouteMarkType::Intermediate, 1, makeMyPosition(RouteMarkType::Intermediate));
+  TEST_EQUAL(builder.Build(), routing::RouterResultCode::NoError, ());
+  TEST_EQUAL(GetStopCoordinates(manager), (std::vector<double>{10, 2}), ());
+
+  // Rebuild on the way, after passing the start.
+  moveTo(5.0);
+  pass(RouteMarkType::Start);
+  TEST_EQUAL(builder.Build(), routing::RouterResultCode::NoError, ());
+  TEST_EQUAL(GetStopCoordinates(manager), (std::vector<double>{10, 2}), ());
+
+  // Pass the first stop, and then the fixed one.
+  moveTo(10.0);
+  pass(RouteMarkType::Intermediate);
+  TEST_EQUAL(builder.Build(), routing::RouterResultCode::NoError, ());
+  TEST_EQUAL(GetStopCoordinates(manager), (std::vector<double>{2}), ());
+  moveTo(3.0);
+  pass(RouteMarkType::Intermediate);
+  TEST_EQUAL(builder.Build(), routing::RouterResultCode::NoError, ());
+  TEST_EQUAL(manager.GetRoutePointsCount(), 2, ());
+  TEST(manager.GetRoutePoints().front().m_isMyPosition, ());
+
+  // A stop right after the start is the same place twice in a row, and the points stay in the plan.
+  moveTo(2.0);
+  manager.AddRoutePoint(makeMyPosition(RouteMarkType::Intermediate), true /* optimize */);
+  TEST_EQUAL(builder.Build(), routing::RouterResultCode::Cancelled, ());
+  TEST_EQUAL(manager.GetRoutePointsCount(), 3, ());
+
+  bookmarks.MyPositionMark().SetUserPosition({2.0, 2.0}, false /* hasPosition */);
+  TEST_EQUAL(builder.Build(), routing::RouterResultCode::NoCurrentPosition, ());
+  TEST_EQUAL(manager.GetRoutePointsCount(), 3, ());
+}
+
 UNIT_TEST(RoutingManager_MoveSingleRoutePointBetweenEndpoints)
 {
   Framework framework(FrameworkParams(false /* m_enableDiffs */));
@@ -920,16 +1088,16 @@ UNIT_TEST(RoutingManager_UpdatingMyPositionKeepsAppendOrder)
   auto moved = MakeRoutePointOnXAxis(RouteMarkType::Intermediate, 0, 6.0);
   moved.m_isMyPosition = true;
   manager.AddRoutePoint(std::move(moved), false /* optimize */);
-  TEST_EQUAL(manager.GetRoutePoints().front().m_position.x, 4.0, ());
-  TEST_EQUAL(GetStopCoordinates(manager), (std::vector<double>{3, 2, 6}), ());
+  TEST_EQUAL(manager.GetRoutePoints().front().m_position.x, -1.0, ());
+  TEST_EQUAL(GetStopCoordinates(manager), (std::vector<double>{4, 3, 2, 6}), ());
   auto next = MakeRoutePointOnXAxis(RouteMarkType::Intermediate, 0, 7.0);
   manager.AddRoutePoint(std::move(next), false /* optimize */);
-  TEST_EQUAL(GetStopCoordinates(manager), (std::vector<double>{3, 2, 6, 7}), ());
+  TEST_EQUAL(GetStopCoordinates(manager), (std::vector<double>{4, 3, 2, 6, 7}), ());
 }
 
 UNIT_TEST(RoutingManager_ReplaceStopWithMyPositionKeepsSlot)
 {
-  // Only one My Position mark may exist, and dropping the stale one can re-type or renumber the replaced slot.
+  // Only one My Position mark may exist, and the other one stays in its slot as an ordinary point.
   struct Case
   {
     RouteMarkType m_myPositionType;
@@ -938,8 +1106,9 @@ UNIT_TEST(RoutingManager_ReplaceStopWithMyPositionKeepsSlot)
     double m_start;
     double m_finish;
   };
-  for (auto const & c : {Case{RouteMarkType::Start, 1, {5, 3}, 1, 10}, Case{RouteMarkType::Start, 0, {2, 3}, 5, 10},
-                         Case{RouteMarkType::Finish, 2, {1, 2}, -1, 5}})
+  for (auto const & c : {Case{RouteMarkType::Start, 1, {1, 5, 3}, -1, 10},
+                         Case{RouteMarkType::Start, 0, {5, 2, 3}, -1, 10},
+                         Case{RouteMarkType::Finish, 2, {1, 2, 5}, -1, 5}})
   {
     Framework framework(FrameworkParams(false /* m_enableDiffs */));
     auto & manager = framework.GetRoutingManager();

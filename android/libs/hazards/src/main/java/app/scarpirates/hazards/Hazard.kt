@@ -9,7 +9,7 @@ import com.google.gson.annotations.SerializedName
  * strings on purpose: parsing them into epoch millis on every row load would be
  * wasted work for rows the UI never compares; [HazardTimes] converts on demand.
  */
-data class Hazard(
+data class Hazard @JvmOverloads constructor(
   @SerializedName("id") val id: String,
   @SerializedName("type") val type: HazardType,
   @SerializedName("lat") val lat: Double,
@@ -32,7 +32,12 @@ data class Hazard(
   @SerializedName("line") val line: List<List<Double>>? = null,
   /** Traffic-jam severity: "heavy" (stopped/queuing) or "moderate"; null otherwise. */
   @SerializedName("severity") val severity: String? = null,
+  /** Set on a zone whose place is an estimate: how far off it may be, metres. Null: the place is confirmed. */
+  @SerializedName("approx_m") val approxM: Int? = null,
 ) {
+  /** A zone the driver is told is approximate. */
+  val isApproximate: Boolean get() = approxM != null
+
   /** True when this row can expire (user report whose `expires_at` has passed at [nowUtc]). */
   fun isExpired(nowUtc: String): Boolean =
     expiresAt != null && HazardTimes.isExpired(expiresAt, nowUtc)

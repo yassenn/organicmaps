@@ -1,9 +1,12 @@
 package app.organicmaps.car.util;
 
+import android.content.Context;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.car.app.CarContext;
+import androidx.car.app.CarToast;
 import androidx.car.app.OnScreenResultListener;
 import androidx.car.app.Screen;
 import androidx.car.app.model.Action;
@@ -27,6 +30,7 @@ import app.organicmaps.sdk.location.LocationState;
 import app.organicmaps.sdk.location.LocationUtils;
 import app.organicmaps.utils.Utils;
 import java.util.Calendar;
+import app.scarpirates.hazards.RadarHere;
 
 public final class UiHelpers
 {
@@ -108,6 +112,41 @@ public final class UiHelpers
           else
             mapScreen.getScreenManager().push(settingsScreen);
         })
+        .build();
+  }
+
+  /**
+   * "Radar here" for the driver on a radar zone (see {@link RadarHere}); offer it only while
+   * {@link RadarHere#isOffered}. A mark made by mistake is removed on the phone, from its card.
+   */
+  @NonNull
+  public static Action createRadarHereAction(@NonNull CarContext context)
+  {
+    return createRadarHereAction(
+        context, () -> RadarHere.tap(context, System.currentTimeMillis(), result -> {
+          final int text = switch (result)
+          {
+            case SAVED -> R.string.hazards_radar_here_saved;
+            case ALREADY_MARKED -> R.string.hazards_radar_here_already;
+            case NO_POSITION, NO_DIRECTION -> R.string.hazards_radar_here_no_position;
+            case NOT_IN_ZONE -> R.string.hazards_radar_here_left_zone;
+            case FAILED -> R.string.hazards_radar_here_failed;
+          };
+          CarToast.makeText(context, text, CarToast.LENGTH_SHORT).show();
+        }));
+  }
+
+  /** The button alone: a small icon and its short name. */
+  @VisibleForTesting
+  @NonNull
+  public static Action createRadarHereAction(@NonNull Context context, @NonNull Runnable onClick)
+  {
+    return new Action.Builder()
+        .setIcon(new CarIcon.Builder(IconCompat.createWithResource(
+                                         context, R.drawable.ic_radar_here))
+                     .build())
+        .setTitle(context.getString(R.string.hazards_radar_here))
+        .setOnClickListener(onClick::run)
         .build();
   }
 
