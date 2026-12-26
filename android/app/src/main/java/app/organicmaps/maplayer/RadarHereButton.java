@@ -32,8 +32,8 @@ import app.scarpirates.hazards.RadarHere;
  * The "Radar here" button over the map, in navigation and in free driving: shown while
  * {@link RadarHere} offers it, and for the seconds in which the radar just saved can be undone.
  *
- * Its place near the bottom is fixed, within reach of a thumb: at the start side above the room of
- * the speed box in free driving, in the middle above the menu in navigation (in landscape beside the
+ * Its place near the bottom is fixed, within reach of a thumb: at the start side above the speed box
+ * (in landscape beside it) in free driving, in the middle above the menu in navigation (in landscape beside the
  * buttons of the end side). It never moves while shown: a warning card goes above it instead.
  */
 final class RadarHereButton
@@ -69,9 +69,16 @@ final class RadarHereButton
     mTouch = mView.findViewById(R.id.scar_radar_here_touch);
     mMain = mView.findViewById(R.id.scar_radar_here_main);
     mUndo = mView.findViewById(R.id.scar_radar_here_undo);
-    // Beside the button where the screen is low; before it in the row, so that the button stays where it is.
-    if (frame instanceof ConstraintLayout && isLandscape(frame))
+    // Undo goes beside the button where the screen is low, on its open side: the button stays where it is.
+    if (isLandscape(frame))
+    {
       ((LinearLayout) mView).setOrientation(LinearLayout.HORIZONTAL);
+      if (frame instanceof RelativeLayout)
+      {
+        ((ViewGroup) mView).removeView(mUndo);
+        ((ViewGroup) mView).addView(mUndo);
+      }
+    }
     final Drawable icon = AppCompatResources.getDrawable(mContext, R.drawable.ic_scar_type_possible_radar);
     if (icon != null)
     {
@@ -106,9 +113,12 @@ final class RadarHereButton
       final RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(wrap, wrap);
       lp.addRule(RelativeLayout.ALIGN_PARENT_START);
       lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
-      // Always above the room of the speed box, which comes and goes with the speed.
-      lp.bottomMargin = res.getDimensionPixelSize(R.dimen.scar_dock_height) + margin
-                        + (int) (60 * res.getDisplayMetrics().density);
+      lp.bottomMargin = res.getDimensionPixelSize(R.dimen.scar_dock_height) + margin;
+      // Always clear of the room of the speed and its limit, which come and go: above, on a low screen beside it.
+      if (isLandscape(frame))
+        lp.setMarginStart(res.getDimensionPixelSize(R.dimen.scar_radar_here_speed_width));
+      else
+        lp.bottomMargin += res.getDimensionPixelSize(R.dimen.scar_radar_here_speed_room);
       return lp;
     }
     if (frame instanceof ConstraintLayout)

@@ -94,6 +94,8 @@ class RadarHereButtonTest {
     val activity = Robolectric.buildActivity(Activity::class.java).get()
     val context = ContextThemeWrapper(activity, R.style.MwmTheme_MainActivity)
     root = FrameLayout(context)
+    // Without a window nothing settles it, and start/end icons stay out.
+    root.layoutDirection = context.resources.configuration.layoutDirection
     val inflater = LayoutInflater.from(context)
     if (navigation) {
       inflater.inflate(R.layout.layout_nav, root, true)
@@ -134,6 +136,9 @@ class RadarHereButtonTest {
     it.offset(v.translationX.toInt(), v.translationY.toInt())
   }
 
+  /** View.isShown is always false without a window. */
+  private fun isUp(v: View): Boolean = v.visibility == View.VISIBLE && (v === root || isUp(v.parent as View))
+
   private fun dp(v: Int) = (v * root.resources.displayMetrics.density).toInt()
   private val main get() = frame.findViewById<TextView>(R.id.scar_radar_here_main)
   private val touch get() = frame.findViewById<View>(R.id.scar_radar_here_touch)
@@ -149,7 +154,7 @@ class RadarHereButtonTest {
     )
     return ids.mapNotNull { id ->
       val v = root.findViewById<View>(id) ?: return@mapNotNull null
-      if (!v.isShown || v.width == 0) null else root.resources.getResourceEntryName(id) to rect(v)
+      if (!isUp(v) || v.width == 0) null else root.resources.getResourceEntryName(id) to rect(v)
     }
   }
 
@@ -177,16 +182,18 @@ class RadarHereButtonTest {
 
   private val screens = listOf(
     "portrait" to "w360dp-h780dp-port", "landscape" to "w780dp-h360dp-land",
-    "small-portrait" to "w360dp-h640dp-port", "small-landscape" to "w640dp-h360dp-land", "large-portrait" to "w412dp-h915dp-port",
+    "small-portrait" to "w360dp-h640dp-port", "small-landscape" to "w640dp-h360dp-land", "large-portrait" to "w412dp-h915dp-port", "big-font" to "w412dp-h915dp-port",
   )
 
   private fun onEveryScreen(check: (name: String) -> Unit) {
-    for (navigation in listOf(false, true)) for ((name, size) in screens) for (night in listOf(false, true)) for (lang in listOf("en", "es")) {
+    for (navigation in listOf(false, true)) for ((name, size) in screens) for (night in listOf(false, true)) for (lang in listOf("en", "es", "ar")) {
       clean()
       inZone()
-      val label = "${if (navigation) "navigation" else "free"}-$name-${if (night) "night" else "day"}${if (lang == "es") "-es" else ""}"
-      show(navigation, "$lang-$size-${if (night) "night" else "notnight"}-xhdpi")
+      val label = "${if (navigation) "navigation" else "free"}-$name-${if (night) "night" else "day"}${if (lang == "en") "" else "-$lang"}"
+      if (name == "big-font") RuntimeEnvironment.setFontScale(1.3f)
+      show(navigation, "$lang-${if (lang == "ar") "ldrtl" else "ldltr"}-$size-${if (night) "night" else "notnight"}-xhdpi")
       check(label)
+      RuntimeEnvironment.setFontScale(1f)
       button!!.stop()
       awaitWrites()
       root.context.deleteDatabase("hazards.db")
@@ -197,7 +204,8 @@ class RadarHereButtonTest {
   fun bigLowAndClearOfEverythingElseOnEveryScreen() = onEveryScreen { label ->
     val screen = Rect(0, 0, root.width, root.height)
     picture(label)
-    assertTrue(label, whole.isShown)
+    assertTrue(label, isUp(whole))
+    assertTrue("$label: icon", main.compoundDrawables.any { it != null && it.bounds.width() >= dp(36) })
     assertTrue("$label: size ${main.width}x${main.height}", main.width >= dp(72) && main.height >= dp(72))
     assertTrue("$label: touch area", touch.width >= main.width + dp(24) && touch.height >= main.height + dp(24))
     assertTrue("$label: on screen", screen.contains(rect(touch)))
@@ -210,7 +218,7 @@ class RadarHereButtonTest {
     layout()
     picture("$label-saved")
     assertEquals("$label: it stays where it is", before, rect(touch))
-    assertTrue("$label: undo", undo.isShown && undo.height >= dp(48) && screen.contains(rect(undo)))
+    assertTrue("$label: undo", isUp(undo) && undo.height >= dp(48) && screen.contains(rect(undo)))
     assertFalse("$label: undo apart from the button", Rect.intersects(rect(undo), Rect(before).apply { inset(-dp(12), -dp(12)) }))
     for ((name, r) in others()) assertFalse("$label: undo ${rect(undo)} on $name $r", Rect.intersects(rect(undo), r))
   }
@@ -274,6 +282,10 @@ class RadarHereButtonTest {
   fun awayFromAZoneThereIsNoButton() {
     inZone(offered = false)
     show(false, "en-w360dp-h780dp-port-xhdpi")
-    assertFalse(whole.isShown)
+    assertFalse(isUp(whole))
+    inZone()
+    button!!.stop()
+    button!!.start()
+    assertTrue("back in one it is there", isUp(whole))
   }
 }
