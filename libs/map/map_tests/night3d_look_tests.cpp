@@ -50,8 +50,9 @@ UNIT_TEST(Night3dLook_OffByDefaultKeepsOriginals)
     TEST_EQUAL(GetStyleReader().GetCurrentStyle(), style, ());
     TEST_EQUAL(framework.GetMapStyle(), style, ());
     TEST(!night3d_look::IsShowing(), (style));
-    // No decl means the usual arrow.
-    TEST(!night3d_look::GetArrow3dDecl().has_value(), (style));
+    // The flat arrow, not the car.
+    TEST_EQUAL(night3d_look::GetArrow3dDecl()->m_arrowMeshPath, "arrow2d.obj", (style));
+    TEST(night3d_look::GetArrow3dDecl()->m_arrowMeshTexturePath.empty(), (style));
 
     bool allow3d = false, buildings = false;
     night3d_look::Override3dMode(allow3d, buildings);
@@ -208,5 +209,23 @@ UNIT_TEST(Night3dLook_CarMeshIsValid)
     TEST_LESS_OR_EQUAL(maxZ, 1e-3f, (name));
     TEST_GREATER(minZ, -1.5f, (name));
   }
+}
+UNIT_TEST(Night3dLook_FlatArrowMeshIsValid)
+{
+  ResetSettings();
+  SCOPE_GUARD(reset, &ResetSettings);
+
+  GetStyleReader().SetCurrentStyle(MapStyleDefaultLight);
+  auto const decl = night3d_look::GetArrow3dDecl();
+  TEST(decl.has_value(), ());
+  TEST(!decl->m_enableShadow && decl->m_enableOutline, ());
+  auto const mesh = LoadBundledMesh(decl->m_arrowMeshPath);
+  TEST(mesh != nullptr, ());
+  TEST_EQUAL(mesh->face_count, 4, ());
+  TEST_GREATER(mesh->normal_count, 1, ("The engine refuses a mesh without normals"));
+  // Flat: every point lies on the map plane.
+  for (uint32_t i = 1; i < mesh->position_count; ++i)
+    TEST_EQUAL(mesh->positions[i * 3 + 2], 0.0f, (i));
+  TEST(LoadBundledMesh(decl->m_shadowMeshPath) != nullptr, ());
 }
 }  // namespace night3d_look_tests

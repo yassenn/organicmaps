@@ -24,6 +24,6 @@ bool IsShowing();
 /// changed here, and the power manager is applied afterwards and can still turn them off.
 void Override3dMode(bool & allow3d, bool & allow3dBuildings);
 
-/// Our car while the look is showing, nullopt (the usual arrow) otherwise.
+/// The position marker: our car while the look is showing, the flat 2D arrow otherwise.
 std::optional<df::Arrow3dCustomDecl> GetArrow3dDecl();
 }  // namespace night3d_look
