@@ -139,7 +139,7 @@ class RebuildStyleTest : public RouteStyleTest
 {
 public:
   // Builds the route, waits for all the choices and returns them.
-  Choices Build(Checkpoints const & checkpoints, RouteStyle style = RouteStyle::Main)
+  Choices Build(Checkpoints const & checkpoints, RouteStyle style = RouteStyle::Main, size_t count = kChoices)
   {
     size_t found = 0;
     OnGui([&]
@@ -150,7 +150,7 @@ public:
     WaitFor([&]
     {
       m_session->RouteCall([&](RoutesResult const & result) { found = result.m_routes.size(); });
-      return m_ready == 1 && found == kChoices;
+      return m_ready == 1 && found == count;
     });
 
     Choices choices;
@@ -163,7 +163,7 @@ public:
           choices[route.GetStyle()] = GetRealSegments(route);
       });
     });
-    TEST_EQUAL(choices.size(), kChoices, ());
+    TEST_EQUAL(choices.size(), count, ());
     return choices;
   }
 
@@ -287,7 +287,8 @@ UNIT_CLASS_TEST(RebuildStyleTest, RouteStyle_AdjustedToFollowedRoute)
   });
 }
 
-// Whichever style comes first, the offered routes are the same.
+// Whichever style comes first, the offered routes are the same, except that the main and the alternative ones
+// are not offered if they repeat the first one.
 UNIT_CLASS_TEST(RebuildStyleTest, RouteStyle_AddedStop)
 {
   auto const & trip = kTrips[0];
@@ -301,7 +302,11 @@ UNIT_CLASS_TEST(RebuildStyleTest, RouteStyle_AddedStop)
       Pick(style);
       TEST_EQUAL(m_session->GetStyleFor(withStop.GetFinish()), style, ());
     });
-    TEST(Build(withStop, style) == expected, (style));
+    auto offered = expected;
+    for (auto const other : {RouteStyle::Main, RouteStyle::Alternative})
+      if (other != style && expected.at(other) == expected.at(style))
+        offered.erase(other);
+    TEST(Build(withStop, style, offered.size()) == offered, (style));
   });
 }
 }  // namespace route_style_tests
