@@ -80,6 +80,8 @@ public final class HazardLayerController {
     // older query (old viewport / old route) can never overwrite a newer result.
     final long generation = mGeneration.incrementAndGet();
     new Thread(() -> {
+      // Nothing thrown while working out the repaint may end the app: an uncaught exception on this thread would.
+      try {
       final List<Hazard> hazards = new ArrayList<>();
       final java.util.HashSet<String> seen = new java.util.HashSet<>();
       try {
@@ -115,6 +117,9 @@ public final class HazardLayerController {
         if (mGeneration.get() == generation)
           pushToNative(enabled, highlights, overrides);
       });
+      } catch (final Throwable t) {
+        android.util.Log.e("ScarHazard", "map repaint failed, marks left as they were", t);
+      }
     }).start();
   }
 
