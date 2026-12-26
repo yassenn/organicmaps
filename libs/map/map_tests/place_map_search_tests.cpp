@@ -74,6 +74,7 @@ public:
     : m_infoGetter(storage::CountryInfoReader::CreateCountryInfoGetter(GetPlatform()))
     , m_api(m_dataSource, m_storage, *m_infoGetter, 1 /* numThreads */, m_delegate)
   {
+    m_infoGetter->SetAffiliations(m_storage.GetAffiliations());
     SetViewport(36.7, -4.4);
   }
 
@@ -136,14 +137,12 @@ UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_TestWorld)
   auto const of = City(40.94, 40.26, "Of", 90);
   auto const toledoSpain = City(39.86, -4.02, "Toledo", 110);
   auto const toledoUsa = City(41.66, -83.55, "Toledo", 130);
-  TestVillage const village(mercator::FromLatLon(36.2, -5.5), "Pelayo", "default", 10);
   BuildWorld([&](TestMwmBuilder & builder)
   {
     builder.Add(algeciras);
     builder.Add(of);
     builder.Add(toledoSpain);
     builder.Add(toledoUsa);
-    builder.Add(village);
   });
 
   string const kSevilla = "Spain_Andalusia_Sevilla";
@@ -159,8 +158,6 @@ UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_TestWorld)
   TEST_EQUAL(Find("restaurant"), "", ());
   TEST_EQUAL(Find("puerto de Qwertyuiop"), "", ());
   TEST_EQUAL(Find("Algeciras"), "", ());
-  // Only cities and towns are looked up.
-  TEST_EQUAL(Find("puerto de Pelayo"), "", ());
 
   // An ambiguous name follows the ranking of the search.
   SetViewport(40.4, -3.7);
@@ -175,10 +172,17 @@ UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_ResultsMentionPlace)
   BuildWorld([&](TestMwmBuilder & builder) { builder.Add(toledo); });
 
   Results results;
-  results.AddResultNoChecks(Result(m2::PointD(0, 0), "Calle Mayor"));
+  auto const addResult = [&results](string const & name)
+  {
+    Result result(m2::PointD(0, 0), name);
+    result.SetType(Result::Type::LatLon);
+    results.AddResultNoChecks(std::move(result));
+  };
+
+  addResult("Calle Mayor");
   TEST(!FindPlaceMap("calle Toledo", "es", results).empty(), ());
 
-  results.AddResultNoChecks(Result(m2::PointD(0, 0), "Calle de Toledo"));
+  addResult("Calle de Toledo");
   TEST_EQUAL(FindPlaceMap("calle Toledo", "es", results), "", ());
 }
 

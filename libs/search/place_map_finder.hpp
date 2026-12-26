@@ -37,7 +37,7 @@ struct PlaceMap
   uint8_t m_rank = 0;
 };
 
-// Names to look up, longest first. Words of categories ("port", "restaurant") are not places on their own.
+// Names to look up, longest first. Words of categories ("station", "restaurant") are not places on their own.
 // The whole query is skipped: a place with this name is an ordinary search result.
 std::vector<PlaceName> GetPlaceNames(std::string_view query, std::string_view inputLocale,
                                      CategoriesHolder const & categories);

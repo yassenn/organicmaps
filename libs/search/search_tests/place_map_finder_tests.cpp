@@ -38,8 +38,9 @@ Names GetNames(std::string_view query, std::string_view locale)
 UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_Names)
 {
   // Category words and stop words are not looked up on their own.
-  TEST_EQUAL(GetNames("puerto de Algeciras", "es"), Names({"algeciras "}), ());
-  TEST_EQUAL(GetNames("Algeciras puerto", "es"), Names({"algeciras "}), ());
+  TEST_EQUAL(GetNames("estación de Algeciras", "es"), Names({"algeciras "}), ());
+  TEST_EQUAL(GetNames("Algeciras gasolinera", "es"), Names({"algeciras "}), ());
+  TEST_EQUAL(GetNames("puerto de Algeciras", "es"), Names({"puerto ", "algeciras "}), ());
 
   // The longest names go first.
   TEST_EQUAL(GetNames("San Roque xyz", "es"), Names({"san roque ", "roque xyz ", "san ", "roque ", "xyz "}), ());
@@ -83,7 +84,9 @@ UNIT_TEST(PlaceMapFinder_ResultWithPlace)
   Results results;
   TEST(!HasResultWithPlace(results, place), ());
 
-  results.AddResultNoChecks(Result(m2::PointD(0, 0), "Calle San Juan"));
+  Result street(m2::PointD(0, 0), "Calle San Juan");
+  street.SetType(Result::Type::LatLon);
+  results.AddResultNoChecks(std::move(street));
   TEST(!HasResultWithPlace(results, place), ());
 
   // Suggests complete the query and don't show that the place is found.
@@ -91,6 +94,7 @@ UNIT_TEST(PlaceMapFinder_ResultWithPlace)
   TEST(!HasResultWithPlace(results, place), ());
 
   Result withAddress(m2::PointD(0, 0), "Bar");
+  withAddress.SetType(Result::Type::LatLon);
   withAddress.SetAddress("San Roque, Cádiz");
   results.AddResultNoChecks(std::move(withAddress));
   TEST(HasResultWithPlace(results, place), ());
