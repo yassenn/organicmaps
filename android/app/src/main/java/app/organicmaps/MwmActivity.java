@@ -2584,6 +2584,11 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   private void onSearchQuickCellPlace(@NonNull PlaceKind kind)
   {
+    // The cells stay clickable while the search sheet slides away. The first tap has already filled the route slot,
+    // so a second one would replace the plan with a route from the current position.
+    if (!Boolean.TRUE.equals(mSearchPageViewModel.getSearchEnabled().getValue()))
+      return;
+
     // While the route plan waits for a start, destination or stop, a saved place fills that slot
     // instead of starting a new route from the current position.
     final RoutingController controller = RoutingController.get();
