@@ -26,8 +26,10 @@ internal class RouteProgress {
     val before = last
     last = fix
     val moved = if (before == null) 0.0 else WatchedZone.meters(before.lat, before.lon, fix.lat, fix.lon)
+    // Standing still, the step from one fix to the next is GPS error and points anywhere.
+    val stands = fix.speedMps != null && fix.speedMps < MIN_BEARING_MPS
     val bearing = fix.headingDeg
-      ?: if (before != null && moved >= MIN_BEARING_M) WatchedZone.project(before.lat, before.lon, fix.lat, fix.lon, fix.lat, fix.lon).bearingDeg else null
+      ?: if (!stands && before != null && moved >= MIN_BEARING_M) WatchedZone.project(before.lat, before.lon, fix.lat, fix.lon, fix.lat, fix.lon).bearingDeg else null
     val places = route.placesNear(fix.lat, fix.lon)
     if (places.isEmpty()) return atM
     fun against(p: WatchedZone.Projection) = bearing != null && HazardRouteFilter.headingDeltaDeg(bearing, p.bearingDeg) > 90.0
@@ -58,6 +60,8 @@ internal class RouteProgress {
 
   private companion object {
     const val MIN_BEARING_M = 5.0
+    /** Below it [HazardAlertService] does not trust the GPS's own heading either. */
+    const val MIN_BEARING_MPS = 2.0
     const val SLIP_M = 300.0
     /** Two carriageways' distance and a GPS error. */
     const val BESIDE_M = 60.0
