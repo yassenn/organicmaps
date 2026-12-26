@@ -67,6 +67,8 @@ public class RoutingController
     default void onPoiPickCompleted() {}
     default void onResetToPlanningState() {}
     default void onBuiltRoute() {}
+    /** One more variant can be chosen. The selected route is the same, so its data must not be calculated again. */
+    default void onExtraRouteAdded() {}
     default void onDrivingOptionsWarning() {}
 
     default void onCommonBuildError(int lastResultCode, @NonNull String[] lastMissingMaps) {}
@@ -162,6 +164,14 @@ public class RoutingController
     if (mContainer != null)
       mContainer.onBuiltRoute();
   }
+
+  @SuppressWarnings("FieldCanBeLocal")
+  private final ExtraRouteListener mExtraRouteListener = () ->
+  {
+    mCachedRouteAlternatives = Framework.nativeGetRouteAlternatives();
+    if (mContainer != null)
+      mContainer.onExtraRouteAdded();
+  };
 
   private final RoutingProgressListener mRoutingProgressListener = progress ->
   {
@@ -301,6 +311,7 @@ public class RoutingController
     mRemovingIntermediatePointsTransactionId = mInvalidRoutePointsTransactionId;
 
     Framework.nativeSetRoutingListener(mRoutingListener);
+    Framework.nativeSetExtraRouteListener(mExtraRouteListener);
     Framework.nativeSetRouteProgressListener(mRoutingProgressListener);
     Framework.nativeSetRoutingRecommendationListener(recommendation -> UiThread.run(() -> {
       if (recommendation == RouteRecommendationType.RebuildAfterPointsLoading)

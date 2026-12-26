@@ -11,13 +11,16 @@
 #include "geometry/point2d.hpp"
 #include "geometry/point_with_altitude.hpp"
 
+#include "base/exception.hpp"
 #include "base/logging.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <initializer_list>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace routing_session_test
@@ -734,5 +737,321 @@ UNIT_CLASS_TEST(AsyncGuiThreadTestWithRoutingSession, TestSwapActiveAlternative)
     swappedSignal.Signal();
   });
   TEST(swappedSignal.WaitUntil(steady_clock::now() + kRouteBuildingMaxDuration), ("Alternative was not swapped."));
+}
+
+// State of StepRouter shared with the test.
+struct RouterSteps
+{
+  enum class End
+  {
+    Ok,
+    ErrorCode,
+    Exception
+  };
+
+  // Lets the router find |count| more variants or finish.
+  void Allow(int count) { m_allowed += count; }
+
+  atomic<int> m_allowed{0};
+  atomic<int> m_started{0};
+  atomic<int> m_cancelled{0};
+  atomic<int> m_finished{0};
+  atomic<int> m_swaps{0};
+  End m_end = End::Ok;
+};
+
+// Router which returns the main route at once and |extraCount| variants one by one, when the test allows.
+class StepRouter : public IRouter
+{
+public:
+  StepRouter(shared_ptr<RouterSteps> steps, int extraCount) : m_steps(std::move(steps)), m_extraCount(extraCount) {}
+
+  string GetName() const override { return "steps"; }
+  void ClearState() override {}
+  void SetGuides(GuidesTracks && /* guides */) override {}
+  void SwapAltRouteToActive() override
+  {
+    TEST(!m_isCalculating, ("The router must not be changed while it is calculating."));
+    ++m_steps->m_swaps;
+  }
+
+  RouterResultCode CalculateRoute(Checkpoints const & /* checkpoints */, m2::PointD const & /* startDirection */,
+                                  bool /* adjust */, bool /* needAlternatives */, RouterDelegate const & delegate,
+                                  RoutesResult & result) override
+  {
+    m_isCalculating = true;
+    ++m_steps->m_started;
+    auto const code = Calculate(delegate, result);
+    m_isCalculating = false;
+    ++m_steps->m_finished;
+    if (code == RouterResultCode::InternalError && m_steps->m_end == RouterSteps::End::Exception)
+      MYTHROW(RootException, ("Test failure"));
+    return code;
+  }
+
+  bool FindClosestProjectionToRoad(m2::PointD const &, m2::PointD const &, double, EdgeProj &) override
+  {
+    TEST(!m_isCalculating, ("The road graph must not be used while the router is calculating."));
+    return false;
+  }
+
+private:
+  RouterResultCode Calculate(RouterDelegate const & delegate, RoutesResult & result)
+  {
+    result.MakeFrom(GetName(), MakeRoute(kTestRoute));
+    delegate.OnRouteAdded(result);
+
+    for (int i = 0; i <= m_extraCount; ++i)
+    {
+      while (m_steps->m_allowed == 0)
+      {
+        if (delegate.IsCancelled())
+        {
+          ++m_steps->m_cancelled;
+          return RouterResultCode::NoError;
+        }
+        this_thread::sleep_for(chrono::milliseconds(1));
+      }
+      --m_steps->m_allowed;
+
+      if (i == m_extraCount)
+        break;
+      result.m_routes.emplace_back(MakeRoute(kTestAltRoute));
+      delegate.OnRouteAdded(result);
+    }
+    return m_steps->m_end == RouterSteps::End::Ok ? RouterResultCode::NoError : RouterResultCode::InternalError;
+  }
+
+  static Route MakeRoute(vector<m2::PointD> const & points)
+  {
+    Route route;
+    route.SetGeometry(points.begin(), points.end());
+    FillSubroutesInfo(route);
+    return route;
+  }
+
+  shared_ptr<RouterSteps> m_steps;
+  int const m_extraCount;
+  atomic<bool> m_isCalculating{false};
+};
+
+class ExtraRoutesTest : public AsyncGuiThreadTestWithRoutingSession
+{
+public:
+  // The router waits for a permission or a cancellation, so let it go before the session is destroyed.
+  ~ExtraRoutesTest()
+  {
+    OnGui([this] { m_session->Reset(); });
+  }
+
+  void Init(int extraCount, RouterSteps::End end = RouterSteps::End::Ok)
+  {
+    m_steps->m_end = end;
+    OnGui([&]
+    {
+      InitRoutingSession();
+      m_session->SetRouter(make_unique<StepRouter>(m_steps, extraCount), nullptr);
+      m_session->SetRoutingCallbacks(
+          [this](RoutesResult const & result, RouterResultCode code)
+      {
+        TEST_EQUAL(code, RouterResultCode::NoError, ());
+        TEST_EQUAL(result.m_routes.size(), 1, ("The main route comes alone."));
+        ++m_ready;
+      }, nullptr /* rebuildReadyCallback */, nullptr /* needMoreMapsCallback */,
+          [this](RouterResultCode) { ++m_removed; });
+      m_session->SetExtraRouteCallback([this](RoutesResult const & result)
+      {
+        ++m_extra;
+        m_routesCount = result.m_routes.size();
+        m_activeIdx = result.m_activeIdx;
+      });
+    });
+    Build();
+    WaitFor([this] { return m_ready == 1; });
+  }
+
+  void Build()
+  {
+    OnGui([this]
+    { m_session->BuildRoute(Checkpoints(kTestRoute.front(), kTestRoute.back()), RouterDelegate::kNoTimeout); });
+  }
+
+  template <class Fn>
+  void OnGui(Fn && fn)
+  {
+    TimedSignal signal;
+    GetPlatform().RunTask(Platform::Thread::Gui, [&]
+    {
+      fn();
+      signal.Signal();
+    });
+    TEST(signal.WaitUntil(steady_clock::now() + kRouteBuildingMaxDuration), ("Gui thread timeout."));
+  }
+
+  // |pred| is called on the gui thread.
+  template <class Fn>
+  void WaitFor(Fn && pred)
+  {
+    auto const deadline = steady_clock::now() + kRouteBuildingMaxDuration;
+    for (bool done = false; !done;)
+    {
+      TEST(steady_clock::now() < deadline, ("Timeout."));
+      OnGui([&] { done = pred(); });
+      if (!done)
+        this_thread::sleep_for(chrono::milliseconds(1));
+    }
+  }
+
+  shared_ptr<RouterSteps> m_steps = make_shared<RouterSteps>();
+  // Used on the gui thread.
+  int m_ready = 0;
+  int m_extra = 0;
+  int m_removed = 0;
+  size_t m_routesCount = 0;
+  size_t m_activeIdx = 0;
+};
+
+UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_ArriveAfterMainRoute)
+{
+  Init(2 /* extraCount */);
+
+  Route const * route = nullptr;
+  OnGui([&]
+  {
+    TEST_EQUAL(m_extra, 0, ());
+    TEST(m_session->IsNavigable(), ("Navigation can be started without waiting for other variants."));
+    route = m_session->GetRoute();
+  });
+
+  for (int i = 1; i <= 2; ++i)
+  {
+    m_steps->Allow(1);
+    WaitFor([&] { return m_extra == i; });
+    OnGui([&]
+    {
+      TEST_EQUAL(m_routesCount, static_cast<size_t>(i + 1), ());
+      TEST_EQUAL(m_activeIdx, 0, ());
+      TEST_EQUAL(m_session->GetRoute(), route, ("The followed route is not replaced."));
+      TEST_EQUAL(m_ready, 1, ("A late variant is not a new build."));
+      TEST(m_session->IsNavigable(), ());
+    });
+  }
+
+  m_steps->Allow(1);
+  WaitFor([&] { return m_steps->m_finished == 1; });
+  OnGui([&]
+  {
+    TEST_EQUAL(m_ready, 1, ());
+    TEST_EQUAL(m_removed, 0, ());
+  });
+}
+
+UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_KeepSelection)
+{
+  Init(2 /* extraCount */);
+  m_steps->Allow(1);
+  WaitFor([&] { return m_extra == 1; });
+
+  Route const * route = nullptr;
+  OnGui([&]
+  {
+    TEST(m_session->SwapActiveAlternative(1), ());
+    TEST_EQUAL(m_steps->m_swaps, 0, ("The router is still calculating."));
+    route = m_session->GetRoute();
+    location::GpsInfo info;
+    // Two points about 55 m apart give a direction, which is needed to look for a road.
+    m_session->PushPositionAccumulator({0., 1.});
+    m_session->PushPositionAccumulator({0., 1.0005});
+    m_session->MatchLocationToRoadGraph(info);
+  });
+
+  m_steps->Allow(1);
+  WaitFor([&] { return m_extra == 2; });
+  OnGui([&]
+  {
+    TEST_EQUAL(m_routesCount, 3, ());
+    TEST_EQUAL(m_activeIdx, 1, ());
+    TEST_EQUAL(m_session->GetRoute(), route, ());
+  });
+
+  // The router learns about the choice when it is free.
+  m_steps->Allow(1);
+  WaitFor([&] { return m_steps->m_swaps == 1; });
+}
+
+UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_CancelledByNavigation)
+{
+  Init(2 /* extraCount */);
+  OnGui([&] { TEST(m_session->EnableFollowMode(), ()); });
+  WaitFor([&] { return m_steps->m_cancelled == 1; });
+  OnGui([&]
+  {
+    TEST_EQUAL(m_extra, 0, ());
+    TEST_EQUAL(m_removed, 0, ());
+    TEST(m_session->IsFollowing(), ());
+    TEST(m_session->IsRouteValid(), ());
+  });
+}
+
+UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_StaleRequestDropped)
+{
+  Init(2 /* extraCount */);
+
+  // A variant is found, but a new request comes before the gui thread takes it.
+  OnGui([&]
+  {
+    m_steps->Allow(1);
+    while (m_steps->m_allowed != 0)
+      this_thread::sleep_for(chrono::milliseconds(1));
+    m_session->BuildRoute(Checkpoints(kTestRoute.front(), kTestRoute.back()), RouterDelegate::kNoTimeout);
+  });
+  WaitFor([&] { return m_ready == 2; });
+  OnGui([&] { TEST_EQUAL(m_extra, 0, ()); });
+  TEST_EQUAL(m_steps->m_cancelled, 1, ());
+
+  m_steps->Allow(1);
+  WaitFor([&] { return m_extra == 1; });
+  OnGui([&] { TEST_EQUAL(m_routesCount, 2, ("Only the variant of the new request is added.")); });
+}
+
+UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_CancelledByReset)
+{
+  Init(2 /* extraCount */);
+  OnGui([&] { m_session->Reset(); });
+  WaitFor([&] { return m_steps->m_cancelled == 1; });
+  OnGui([&]
+  {
+    TEST_EQUAL(m_extra, 0, ());
+    TEST(!m_session->IsRouteValid(), ());
+  });
+}
+
+UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_LateErrorKeepsMainRoute)
+{
+  Init(0 /* extraCount */, RouterSteps::End::ErrorCode);
+  m_steps->Allow(1);
+  WaitFor([&] { return m_steps->m_finished == 1; });
+  // The next build runs only after everything of the first one is handled by the router thread.
+  Build();
+  WaitFor([&] { return m_ready == 2; });
+  OnGui([&]
+  {
+    TEST_EQUAL(m_removed, 0, ("No error is reported."));
+    TEST(m_session->IsRouteValid(), ());
+  });
+}
+
+UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_LateExceptionKeepsMainRoute)
+{
+  Init(0 /* extraCount */, RouterSteps::End::Exception);
+  m_steps->Allow(1);
+  WaitFor([&] { return m_steps->m_finished == 1; });
+  Build();
+  WaitFor([&] { return m_ready == 2; });
+  OnGui([&]
+  {
+    TEST_EQUAL(m_removed, 0, ("No error is reported."));
+    TEST(m_session->IsRouteValid(), ());
+  });
 }
 }  // namespace routing_session_test

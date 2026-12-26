@@ -92,9 +92,12 @@ void RoutingSession::RebuildRoute(m2::PointD const & startPoint, ReadyCallback c
   // Use old-style callback construction, because lambda constructs buggy function on Android
   // (callback param isn't captured by value).
   // RoutingManager::InsertRoute draws alternatives only outside navigation, don't pay for them.
-  m_router->CalculateRoute(checkpoints, direction, adjustToPrevRoute, !m_isFollowing /* needAlternatives */,
-                           DoReadyCallback(*this, readyCallback), needMoreMapsCallback, removeRouteCallback,
-                           m_progressCallback, timeoutSec);
+  m_router->CalculateRoute(
+      checkpoints, direction, adjustToPrevRoute, !m_isFollowing /* needAlternatives */,
+      DoReadyCallback(*this, readyCallback), needMoreMapsCallback, removeRouteCallback, m_progressCallback,
+      [this](uint64_t routesId, std::shared_ptr<RouteBase const> const & route,
+             std::optional<m2::PointD> const & mainDiffMidpoint) { AddExtraRoute(routesId, *route, mainDiffMidpoint); },
+      timeoutSec);
 }
 
 m2::PointD RoutingSession::GetEndPoint() const
@@ -564,6 +567,24 @@ void RoutingSession::AssignRoute(std::shared_ptr<RoutesResult> const & result, R
   m_speedCameraManager.SetRoute(m_route);
 }
 
+void RoutingSession::AddExtraRoute(uint64_t routesId, RouteBase const & route,
+                                   std::optional<m2::PointD> const & mainDiffMidpoint)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+
+  // Variants are offered only while planning and only for the result they were calculated with.
+  if (m_isFollowing || !IsRouteValid() || !m_lastResult || m_lastResult->m_routesId != routesId)
+    return;
+
+  // The routes already there keep their indices, so the selected one stays selected.
+  if (mainDiffMidpoint)
+    m_lastResult->m_routes.front().SetDiffMidpoint(*mainDiffMidpoint);
+  m_lastResult->m_routes.push_back(route);
+
+  if (m_extraRouteCallback)
+    m_extraRouteCallback(*m_lastResult);
+}
+
 bool RoutingSession::SwapActiveAlternative(size_t idx)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
@@ -701,6 +722,8 @@ bool RoutingSession::EnableFollowMode()
   {
     SetState(SessionState::OnRoute);
     m_isFollowing = true;
+    if (m_router)
+      m_router->CancelExtraRoutes();
   }
   return m_isFollowing;
 }
@@ -733,6 +756,12 @@ void RoutingSession::SetSpeedCamClearCallback(SpeedCameraClearCallback && callba
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
   m_speedCameraManager.SetSpeedCamClearCallback(std::move(callback));
+}
+
+void RoutingSession::SetExtraRouteCallback(RouteCallback const & extraRouteCallback)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  m_extraRouteCallback = extraRouteCallback;
 }
 
 void RoutingSession::SetProgressCallback(ProgressCallback const & progressCallback)

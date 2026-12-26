@@ -22,6 +22,7 @@
 #include "base/thread_checker.hpp"
 
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace location
@@ -114,6 +115,9 @@ public:
                            NeedMoreMapsCallback const & needMoreMapsCallback,
                            RemoveRouteCallback const & removeRouteCallback);
   void SetProgressCallback(ProgressCallback const & progressCallback);
+  /// \brief Sets a callback which is called when one more variant is added to the end of the shown result.
+  /// The active route is still the same then.
+  void SetExtraRouteCallback(RouteCallback const & extraRouteCallback);
   void SetCheckpointCallback(CheckpointCallback const & checkpointCallback);
   /// \brief Sets a callback which is called every time when RoutingSession::m_state is changed.
   void SetChangeSessionStateCallback(ChangeSessionStateCallback const & changeSessionStateCallback);
@@ -178,6 +182,7 @@ private:
   };
 
   void AssignRoute(std::shared_ptr<RoutesResult> const & result, RouterResultCode e);
+  void AddExtraRoute(uint64_t routesId, RouteBase const & route, std::optional<m2::PointD> const & mainDiffMidpoint);
   /// RemoveRoute() removes m_route and resets route attributes (m_lastDistance, m_moveAwayCounter).
   void RemoveRoute();
   void RebuildRouteOnTrafficUpdate();
@@ -218,6 +223,7 @@ private:
   NeedMoreMapsCallback m_needMoreMapsCallback;
   RemoveRouteCallback m_removeRouteCallback;
   ProgressCallback m_progressCallback;
+  RouteCallback m_extraRouteCallback;
   CheckpointCallback m_checkpointCallback;
   ChangeSessionStateCallback m_changeSessionStateCallback;
   OnNewTurn m_onNewTurn;

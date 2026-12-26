@@ -398,6 +398,16 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
     updateProgressLabels();
   }
 
+  /** One more route variant can be chosen: only the variants row changes. */
+  public void onExtraRouteAdded()
+  {
+    final RoutingController controller = RoutingController.get();
+    if (mRoutingBottomMenuController == null || getView() == null || controller.isTransitType()
+        || controller.isRulerRouterType() || !controller.isBuilt())
+      return;
+    mRoutingBottomMenuController.onExtraRouteAdded();
+  }
+
   @Override
   public void onSaveInstanceState(@NonNull Bundle outState)
   {

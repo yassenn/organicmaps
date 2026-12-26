@@ -119,6 +119,10 @@ private:
                                                   std::shared_ptr<AStarProgress> const & progress,
                                                   std::vector<Segment> & subroute);
 
+  /// Adds the alternative and, for cars, the display-only variants to |result|, which holds the main route.
+  /// Every one is reported to |delegate| as soon as it is found.
+  void CalculateExtraRoutes(Checkpoints const & checkpoints, m2::PointD const & startDirection,
+                            RouterDelegate const & delegate, RoutesResult & result);
   RouterResultCode DoCalculateRoute(Checkpoints const & checkpoints, m2::PointD const & startDirection,
                                     RouterDelegate const & delegate, Route & route);
   RouterResultCode CalculateSubroute(Checkpoints const & checkpoints, size_t subrouteIdx,

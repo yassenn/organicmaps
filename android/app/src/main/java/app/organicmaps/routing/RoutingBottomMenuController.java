@@ -321,6 +321,12 @@ final class RoutingBottomMenuController
     UiUtils.show(mRouteAlternatives);
   }
 
+  void onExtraRouteAdded()
+  {
+    refreshRouteAlternatives();
+    notifyVisibilityChanged();
+  }
+
   void hideAltitudeChartAndRoutingDetails()
   {
     UiUtils.hide(mAltitudeChart, mTimeVehicle, mTimeElevationLine, mTransitTime, mTimeRuler, mTransitRecyclerView);

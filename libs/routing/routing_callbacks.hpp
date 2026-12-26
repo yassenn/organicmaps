@@ -11,12 +11,14 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 
 namespace routing
 {
 class Route;
+class RouteBase;
 class RoutesResult;
 
 /// Routing possible statuses enumeration.
@@ -78,6 +80,10 @@ using PointCheckCallback = std::function<void(ms::LatLon const &)>;
 using ProgressCallback = std::function<void(float)>;
 using ReadyCallback = std::function<void(RoutesResult const &, RouterResultCode)>;
 using ReadyCallbackOwnership = std::function<void(std::shared_ptr<RoutesResult>, RouterResultCode)>;
+/// Another route variant of the already delivered result |routesId|. |mainDiffMidpoint| is set when the
+/// main route got its divergence midpoint together with this variant.
+using ExtraRouteCallback = std::function<void(uint64_t routesId, std::shared_ptr<RouteBase const> const & route,
+                                              std::optional<m2::PointD> const & mainDiffMidpoint)>;
 using RemoveRouteCallback = std::function<void(RouterResultCode)>;
 using RouteCallback = std::function<void(RoutesResult const &)>;
 using ChangeSessionStateCallback = std::function<void(SessionState previous, SessionState current)>;

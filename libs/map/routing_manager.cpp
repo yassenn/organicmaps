@@ -349,6 +349,8 @@ RoutingManager::RoutingManager(Callbacks && callbacks, Delegate & delegate)
   { OnRebuildRouteReady(result, code); }, [this](uint64_t routeId, storage::CountriesSet const & absentCountries)
   { OnNeedMoreMaps(routeId, absentCountries); }, [this](RouterResultCode code) { OnRemoveRoute(code); });
 
+  m_routingSession.SetExtraRouteCallback([this](RoutesResult const & result) { OnExtraRouteReady(result); });
+
   m_routingSession.SetCheckpointCallback([this](size_t passedCheckpointIdx)
   {
     GetPlatform().RunTask(Platform::Thread::Gui, [this, passedCheckpointIdx]()
@@ -447,6 +449,32 @@ void RoutingManager::OnRebuildRouteReady(RoutesResult const & result, RouterResu
 
   auto const hasWarnings = InsertRoute(result);
   CallRouteBuilded(hasWarnings ? RouterResultCode::HasWarnings : code, storage::CountriesSet());
+}
+
+void RoutingManager::OnExtraRouteReady(RoutesResult const & result)
+{
+  // The shown routes, the camera and everything calculated for the selected route stay as they are.
+  if (m_drapeEngine && m_currentRouterType != RouterType::Ruler)
+  {
+    auto const transitDisplay =
+        m_currentRouterType == RouterType::Transit ? MakeTransitRouteDisplay() : std::shared_ptr<TransitRouteDisplay>();
+    auto const countWarnings = [this]
+    {
+      size_t count = 0;
+      for (auto const & [_, warnings] : m_roadWarnings)
+        count += warnings.size();
+      return count;
+    };
+    size_t const oldWarnings = countWarnings();
+    InsertSingleRoute(result.m_routes.back(), false /* isActive */, 0.0 /* depthOffset */, transitDisplay,
+                      m_roadWarnings);
+    CreateRouteAltMarks(result);
+    if (countWarnings() != oldWarnings)
+      CreateRoadWarningMarks(m_roadWarnings, true /* onlyPlanning */);
+  }
+
+  if (m_extraRouteCallback)
+    m_extraRouteCallback();
 }
 
 void RoutingManager::OnNeedMoreMaps(uint64_t routeId, storage::CountriesSet const & absentCountries)
@@ -713,14 +741,19 @@ void RoutingManager::CollectRoadPointWarnings(RouteBase const & route, RoadWarni
   }
 }
 
-void RoutingManager::CreateRoadWarningMarks(RoadWarningsCollection && roadWarnings)
+void RoutingManager::CreateRoadWarningMarks(RoadWarningsCollection roadWarnings, bool onlyPlanning)
 {
   if (roadWarnings.empty())
     return;
 
-  GetPlatform().RunTask(Platform::Thread::Gui, [this, roadWarnings = std::move(roadWarnings)]()
+  GetPlatform().RunTask(Platform::Thread::Gui, [this, roadWarnings = std::move(roadWarnings), onlyPlanning]()
   {
+    // Navigation could start before this task.
+    if (onlyPlanning && (m_routingSession.IsFollowing() || !m_routingSession.IsRouteValid()))
+      return;
+
     auto es = m_bmManager->GetEditSession();
+    es.ClearGroup(UserMark::Type::ROAD_WARNING);
     for (auto const & typeInfo : roadWarnings)
     {
       auto const type = typeInfo.first;
@@ -788,7 +821,12 @@ void RoutingManager::CreateRouteAltMarks(routing::RoutesResult const & result)
       avgY += info.m_pt.y;
     avgY /= static_cast<double>(infos.size());
 
+    // Navigation could start before this task.
+    if (m_routingSession.IsFollowing() || !m_routingSession.IsRouteValid())
+      return;
+
     auto es = m_bmManager->GetEditSession();
+    es.ClearGroup(UserMark::Type::ROUTE_ALT);
     for (auto const & info : infos)
     {
       auto mark = es.CreateUserMark<RouteAltMark>(info.m_pt);
@@ -806,6 +844,15 @@ MwmSet::MwmId RoutingManager::GetMwmId(routing::NumMwmId numMwmId) const
   return m_callbacks.m_dataSourceGetter().GetMwmIdByCountryFile(m_numMwmIDs->GetFile(numMwmId));
 }
 
+std::shared_ptr<TransitRouteDisplay> RoutingManager::MakeTransitRouteDisplay()
+{
+  // clang-format off
+  return std::make_shared<TransitRouteDisplay>(*m_transitReadManager,
+        [this](routing::NumMwmId numMwmId) { return GetMwmId(numMwmId); },
+        m_callbacks.m_stringsBundleGetter, m_bmManager, m_transitSymbolSizes);
+  // clang-format on
+}
+
 bool RoutingManager::InsertRoute(RoutesResult const & result)
 {
   if (!m_drapeEngine || result.m_routes.empty())
@@ -817,18 +864,9 @@ bool RoutingManager::InsertRoute(RoutesResult const & result)
   RoadWarningsCollection roadWarnings;
 
   bool const isTransitRoute = (m_currentRouterType == RouterType::Transit);
-  auto const makeTransitRouteDisplay = [this]()
-  {
-    // clang-format off
-    return std::make_shared<TransitRouteDisplay>(*m_transitReadManager,
-          [this](routing::NumMwmId numMwmId) { return GetMwmId(numMwmId); },
-          m_callbacks.m_stringsBundleGetter, m_bmManager, m_transitSymbolSizes);
-    // clang-format on
-  };
-
   std::shared_ptr<TransitRouteDisplay> transitRouteDisplay;
   if (isTransitRoute)
-    transitRouteDisplay = makeTransitRouteDisplay();
+    transitRouteDisplay = MakeTransitRouteDisplay();
 
   // In follow (navigation) mode only the active route is drawn — alternatives and ETA balloons
   // would clutter the moving map and the ETA is shown in the navigation UI instead.
@@ -843,7 +881,7 @@ bool RoutingManager::InsertRoute(RoutesResult const & result)
       // alternative route must use its own throwaway display: it draws just its (muted) polyline,
       // without corrupting the active route's distance/steps or duplicating its stop marks (the
       // alt's display is never asked for route info or marks).
-      auto const altDisplay = isTransitRoute ? makeTransitRouteDisplay() : transitRouteDisplay;
+      auto const altDisplay = isTransitRoute ? MakeTransitRouteDisplay() : transitRouteDisplay;
       InsertSingleRoute(result.m_routes[i], false /* isActive */, 0.0 /* depthOffset */, altDisplay, roadWarnings);
     }
   }
@@ -872,8 +910,8 @@ bool RoutingManager::InsertRoute(RoutesResult const & result)
       m_currentRouterType == RouterType::Vehicle &&
       base::AnyOf(roadWarnings, [](auto const & w) { return IsAvoidableRoadWarning(w.first); });
 
-  if (!roadWarnings.empty())
-    CreateRoadWarningMarks(std::move(roadWarnings));
+  m_roadWarnings = std::move(roadWarnings);
+  CreateRoadWarningMarks(m_roadWarnings, false /* onlyPlanning */);
 
   return hasDrivingOptionsWarning;
 }
