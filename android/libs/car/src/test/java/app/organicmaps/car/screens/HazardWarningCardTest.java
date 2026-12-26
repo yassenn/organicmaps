@@ -41,7 +41,7 @@ public class HazardWarningCardTest
   {
     final Runnable nothing = () -> {};
     final NavigationTemplate.Builder builder = new NavigationTemplate.Builder().setActionStrip(
-        MapScreen.createActionStrip(mContext, nothing, nothing, nothing, nothing));
+        MapScreen.createActionStrip(mContext, null, nothing, nothing, nothing, nothing));
     card.addTo(builder);
     return builder.build();
   }
