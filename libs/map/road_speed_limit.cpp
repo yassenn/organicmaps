@@ -3,7 +3,11 @@
 #include "geometry/mercator.hpp"
 #include "geometry/parametrized_segment.hpp"
 
+#include "base/string_utils.hpp"
+
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 
 namespace road_speed_limit
@@ -25,6 +29,53 @@ double CourseDiffDeg(double a, double b)
 {
   double const d = std::fmod(std::fabs(a - b), 360.0);
   return d > 180.0 ? 360.0 - d : d;
+}
+
+// Farther from its axis than this, a driver is not known to be on a road.
+double constexpr kOnRoadM = 20.0;
+// A road whose axis is this far off the travel direction is another road than the driver's.
+double constexpr kAlongDeg = 45.0;
+
+struct Near
+{
+  double m_distanceM = 0.0;       // To the road.
+  double m_alongDistanceM = 0.0;  // To its nearest part that runs along the travel direction.
+};
+
+Near MeasureRoad(Road const & road, m2::PointD const & pt, double bearingDeg)
+{
+  double constexpr kFar = std::numeric_limits<double>::max();
+  Near near{kFar, kFar};
+  auto const & points = road.m_points;
+  for (size_t j = 1; j < points.size(); ++j)
+  {
+    if (points[j - 1].EqualDxDy(points[j], 1e-12))
+      continue;
+    m2::ParametrizedSegment<m2::PointD> const segment(points[j - 1], points[j]);
+    double const distanceM = mercator::DistanceOnEarth(pt, segment.ClosestPointTo(pt));
+    near.m_distanceM = std::min(near.m_distanceM, distanceM);
+    double const diff = CourseDiffDeg(SegmentCourseDeg(points[j - 1], points[j]), bearingDeg);
+    if (diff <= kAlongDeg || diff >= 180.0 - kAlongDeg)
+      near.m_alongDistanceM = std::min(near.m_alongDistanceM, distanceM);
+  }
+  return near;
+}
+
+// The numbers in a road's ref; European ones (E-15) are signed beside a road's own and tell nothing.
+std::vector<std::string> ReadRefs(std::string const & ref)
+{
+  std::vector<std::string> res;
+  strings::Tokenize(ref, ";", [&res](std::string_view token)
+  {
+    std::string number;
+    for (char const c : token)
+      if (c != ' ' && c != '-')
+        number.push_back(c);
+    if (number.empty() || (number.size() > 1 && number[0] == 'E' && number[1] >= '0' && number[1] <= '9'))
+      return;
+    res.push_back(std::move(number));
+  });
+  return res;
 }
 }  // namespace
 
@@ -61,5 +112,40 @@ std::optional<Match> PickNearestRoad(std::vector<Road> const & roads, m2::PointD
     }
   }
   return best;
+}
+
+std::string SureRoadNumber(std::vector<NumberedRoad> const & roads, m2::PointD const & pt, double bearingDeg)
+{
+  if (!(bearingDeg >= 0.0))
+    return {};
+
+  std::vector<Near> near;
+  near.reserve(roads.size());
+  for (auto const & road : roads)
+    near.push_back(MeasureRoad(road, pt, bearingDeg));
+
+  // The road he is on: the nearest one that runs his way.
+  auto const it = std::min_element(near.begin(), near.end(),
+                                   [](Near const & a, Near const & b) { return a.m_alongDistanceM < b.m_alongDistanceM; });
+  if (it == near.end() || it->m_alongDistanceM > kOnRoadM)
+    return {};
+  auto const & mine = roads[std::distance(near.begin(), it)];
+  auto const refs = ReadRefs(mine.m_ref);
+  if (refs.empty() || mine.m_isUnsure)
+    return {};
+
+  for (size_t i = 0; i < roads.size(); ++i)
+  {
+    if (near[i].m_distanceM > kRoadNumberRadiusM)
+      continue;
+    auto const others = ReadRefs(roads[i].m_ref);
+    // A street that only crosses says nothing; one alongside may be the road he is really on.
+    if (others.empty() ? near[i].m_alongDistanceM <= kRoadNumberRadiusM
+                       : std::find_first_of(refs.begin(), refs.end(), others.begin(), others.end()) == refs.end())
+    {
+      return {};
+    }
+  }
+  return mine.m_ref;
 }
 }  // namespace road_speed_limit

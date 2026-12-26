@@ -68,6 +68,11 @@ data class HazardFix(
   val speedMps: Double?,
   /** Name or reference of the road being driven (route following info), null when unknown. */
   val road: String? = null,
+  /**
+   * Without a route: the number(s) of the road under the car, when beyond doubt ([DrivenRoad]). Only ever
+   * keeps quiet about a stretch of another road ([WatchedZone.isElsewhere]); null when not known.
+   */
+  val drivenNumber: String? = null,
 )
 
 /** One spoken/visual warning to raise. */
@@ -145,6 +150,9 @@ class HazardAlertEngine(
    */
   private val passesDone = HashMap<String, Int>()
 
+  /** Zones kept quiet about near their way in, because the driver was on another road ([WatchedZone.isElsewhere]). */
+  private val heldBack = HashSet<String>()
+
   /** Nearest the driver has been to each end of the zones around: tells a way out from a way in. */
   private val nearestToEnds = HashMap<String, DoubleArray>()
 
@@ -186,6 +194,7 @@ class HazardAlertEngine(
     if (nearestToEnds.isNotEmpty()) {
       val around = hazards.mapTo(HashSet(hazards.size)) { it.id }
       nearestToEnds.keys.retainAll(around)
+      heldBack.retainAll(around)
     }
     val nowUtc = HazardTimes.nowUtc(nowMs)
 
@@ -353,6 +362,11 @@ class HazardAlertEngine(
     // The line runs the way it is driven: a one-way zone's, and a zone's cut to the route.
     val oneWay = pass != null || WatchedZone.isOneWay(zone)
     if (WatchedZone.onOtherRoad(zone, fix.road)) return null
+    if (pass == null && WatchedZone.isElsewhere(zone, fix)) {
+      // Not used up: on its road it speaks at once.
+      if (toEnds.min() <= thresholds.forType(zone.type, null)) heldBack.add(zone.id)
+      return null
+    }
     val length = WatchedZone.lengthM(zone)
 
     val here = WatchedZone.project(line, fix.lat, fix.lon)
@@ -394,8 +408,23 @@ class HazardAlertEngine(
       nearest = toEnds[k]
       entry = k
     }
-    if (nearest == Double.MAX_VALUE) return null
+    if (nearest == Double.MAX_VALUE) return if (zone.id in heldBack) lateEntry(fix, zone, bearing, toEnds, nearestSoFar) else null
     return HazardAlert(zone, nearest, zoneLengthM = length, zoneForward = entry == 0)
+  }
+
+  /**
+   * [zone] was kept quiet about until the driver was past its way in, and now he is on its road after all: his
+   * road's number changed there, or he turned onto it. What he has not been told he is told now.
+   */
+  private fun lateEntry(fix: HazardFix, zone: Hazard, bearing: Double?, toEnds: DoubleArray, nearestSoFar: DoubleArray): HazardAlert? {
+    val ends = WatchedZone.ends(zone)?.toList() ?: return null
+    if (bearing == null) return null
+    val k = (0..if (WatchedZone.isOneWay(zone)) 0 else 1).firstOrNull { k ->
+      val (way, out) = ends[k] to ends[1 - k]
+      toEnds[k] <= LATE_ENTRY_M && nearestSoFar[k] <= INSIDE_CORRIDOR_M &&
+        isBehindPoint(fix, way[0], way[1], bearing) && !isBehindPoint(fix, out[0], out[1], bearing)
+    } ?: return null
+    return HazardAlert(zone, 0.0, zoneLengthM = maxOf(MIN_LEFT_M, WatchedZone.lengthM(zone) - toEnds[k]), zoneForward = k == 0)
   }
 
   /**
@@ -476,6 +505,7 @@ class HazardAlertEngine(
     warnedZones.clear()
     passesDone.clear()
     nearestToEnds.clear()
+    heldBack.clear()
     lastFix = null
     lastBearing = null
     movedFrom = null
@@ -579,6 +609,8 @@ class HazardAlertEngine(
   private companion object {
     /** Stretches of one road that begin this near to each other are one warning. */
     const val JOIN_M = 300.0
+    /** How far past the way in a zone that was kept quiet about still speaks. */
+    const val LATE_ENTRY_M = 600.0
     /** From this length on, stretches that lead this far apart are two arms of a fork. */
     const val MIN_FORK_M = 500.0
     const val FORK_DEG = 30.0

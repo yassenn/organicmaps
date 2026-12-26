@@ -90,6 +90,15 @@ object HazardAlertService {
     Framework.nativeGetRoadSpeedLimitMps(fix.lat, fix.lon, fix.headingDeg!!)
   }
 
+  /** The road under the car when there is no route; used on [checks] only. */
+  private val drivenRoad = DrivenRoad()
+
+  /** Reads the map, on [checks]. */
+  @VisibleForTesting
+  internal var roadNumberLookup: (HazardFix) -> String? = { fix ->
+    Framework.nativeGetRoadNumber(fix.lat, fix.lon, fix.headingDeg!!)
+  }
+
   /**
    * The warning that applies now, for screens that show it for as long as it does; null when there
    * is none or the location is lost. Main thread.
@@ -190,14 +199,15 @@ object HazardAlertService {
       else maxOf(0L, (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000)
     RadarHere.onFix(fix, if (location.hasAccuracy()) location.accuracy else null, atMillis - ageMs)
     onLocationFound()
-    checks.submit { checkFix(context, fix, route, roads, atMillis) }
+    val accuracyM = if (location.hasAccuracy()) location.accuracy else null
+    checks.submit { checkFix(context, fix, route, roads, atMillis, accuracyM) }
   }
 
-  private fun checkFix(context: Context, fix: HazardFix, route: DoubleArray?, roads: RouteRoads?, atMillis: Long) {
+  private fun checkFix(context: Context, fix: HazardFix, route: DoubleArray?, roads: RouteRoads?, atMillis: Long, accuracyM: Float?) {
     var raised: HazardAlert? = null
     try {
       val answers = HazardDirectionStore(context).all()
-      val alert = nextAlert(context, fix, route, atMillis, answers, roads)
+      val alert = nextAlert(context, fix, route, atMillis, answers, roads, accuracyM)
       mainHandler.post { RadarHere.listeners.forEach { it.onRadarHere(RadarHere.isOffered(System.currentTimeMillis())) } }
       if (alert == null) return
       raised = alert
@@ -306,19 +316,21 @@ object HazardAlertService {
   @VisibleForTesting
   internal fun nextAlert(
     context: Context,
-    fix: HazardFix,
+    located: HazardFix,
     route: DoubleArray?,
     atMillis: Long,
     answers: Map<String, UserDirection> = emptyMap(),
     roads: RouteRoads? = null,
+    accuracyM: Float? = null,
   ): HazardAlert? {
     val settings = HazardSettings(context)
     val store = HazardStore(context)
     try {
       val around = store.activeHazardsInBox(
-        HazardTimes.nowUtc(atMillis), fix.lat - BOX_DEG, fix.lon - BOX_DEG, fix.lat + BOX_DEG, fix.lon + BOX_DEG,
+        HazardTimes.nowUtc(atMillis), located.lat - BOX_DEG, located.lon - BOX_DEG, located.lat + BOX_DEG, located.lon + BOX_DEG,
       )
       val nearby = around.filter { settings.isAlertEnabled(WatchedZone.shownType(it)) }
+      val fix = withDrivenNumber(located, around, route, atMillis, accuracyM)
       val alert = warningFor(nearby, fix, route, atMillis, answers, roads)
       val path = if (route != null && route.size >= 4) RoutePath.of(route, roads) else null
       RadarHere.update(zonesNow, around, fix, atMillis, hasRoute = path != null) { zone, travel ->
@@ -338,6 +350,16 @@ object HazardAlertService {
     } finally {
       store.close()
     }
+  }
+
+  /** [fix] with the number of the road under the car, when there is no route to tell it and a stretch around that asks for it. */
+  private fun withDrivenNumber(fix: HazardFix, around: List<Hazard>, route: DoubleArray?, atMillis: Long, accuracyM: Float?): HazardFix {
+    if ((route != null && route.size >= 4) || fix.road != null) {
+      drivenRoad.reset()
+      return fix
+    }
+    val number = drivenRoad.numberAt(fix, accuracyM, atMillis, around.any(WatchedZone::hasNumberedRoad), roadNumberLookup)
+    return if (number == null) fix else fix.copy(drivenNumber = number)
   }
 
   /** The warning due now among [nearby] hazards, if any. */
@@ -449,6 +471,7 @@ object HazardAlertService {
       progress.reset()
       silenced.clear()
     }
+    drivenRoad.reset()
     tracker.clear()
   }
 

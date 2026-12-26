@@ -104,6 +104,15 @@ public class Framework
   public static native double nativeGetRoadSpeedLimitMps(double lat, double lon, double bearing);
 
   /**
+   * Number(s) of the road at the position for a driver going {@code bearing}, without a route (free
+   * drive), as written in the map ("N-340", "A-7;E-15"). Any thread, after the map engine has started.
+   *
+   * @return empty when the road has no number or there is any doubt which road it is.
+   */
+  @NonNull
+  public static native String nativeGetRoadNumber(double lat, double lon, double bearing);
+
+  /**
    * Closes for the car router the road segment nearest to each point of {@code latLons}
    * ({@code [lat0, lon0, lat1, lon1, …]}), so routes go around them. Call on the UI thread.
    *
