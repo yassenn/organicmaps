@@ -379,6 +379,8 @@ class HazardAlertEngine(
         if (oneWay && off > ALONG_DEG) return null
         val left = if (off <= ALONG_DEG) length - here.alongM else here.alongM
         if (left >= MIN_LEFT_M) return HazardAlert(zone, 0.0, zoneLengthM = left, zoneForward = off <= ALONG_DEG)
+        // Kept quiet about until now, he may be in the bend that leads onto its road: wait for the way he takes.
+        if (zone.id in heldBack) return null
         // Joined with almost nothing left: say nothing, and say nothing at the way out either
         // (it would otherwise be taken for a way in a few fixes later).
         warned(zone, off <= ALONG_DEG, pass)
