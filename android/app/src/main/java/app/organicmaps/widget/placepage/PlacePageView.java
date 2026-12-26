@@ -116,6 +116,7 @@ public class PlacePageView extends Fragment implements View.OnClickListener, Vie
   private ArrowView mAvDirection;
   private TextView mTvDistance;
   private TextView mTvAddress;
+  private CameraCardView mCameraCard;
   // Details.
   private TextView mTvLatlon;
   private View mWifi;
@@ -284,6 +285,8 @@ public class PlacePageView extends Fragment implements View.OnClickListener, Vie
     mTvSecondaryTitle.setOnClickListener(this);
     mToolbar = mFrame.findViewById(R.id.toolbar);
     mTvSubtitle = mPreview.findViewById(R.id.tv__subtitle);
+
+    mCameraCard = new CameraCardView(mFrame, mTvSubtitle, this::setTitle);
 
     View directionFrame = mPreview.findViewById(R.id.direction_frame);
     mTvDistance = mPreview.findViewById(R.id.tv__straight_distance);
@@ -534,6 +537,7 @@ public class PlacePageView extends Fragment implements View.OnClickListener, Vie
 
     refreshCategoryPreview();
     refreshRadarMark();
+    mCameraCard.refresh(mMapObject);
 
     final String osmDescription = mMapObject.getOsmDescription();
     if (osmDescription.isEmpty())
@@ -565,10 +569,17 @@ public class PlacePageView extends Fragment implements View.OnClickListener, Vie
     }
   }
 
+  private void setTitle(@NonNull String title)
+  {
+    UiUtils.setTextAndHideIfEmpty(mTvTitle, title);
+    if (mToolbar != null)
+      mToolbar.setTitle(title);
+  }
+
   /** The card of a radar the driver marked with "Radar here": what it is, and the way to remove it. */
   private void refreshRadarMark()
   {
-    // The core gives a hazard's id as its subtitle, and opens a card for the driver's own marks only.
+    // The core gives a hazard's id as its subtitle. Other cameras have their own card (CameraCardView).
     final String id = mMapObject.getSubtitle();
     final boolean isMark = RadarHere.isMark(id);
     final View remove = mFrame.findViewById(R.id.scar_radar_mark_remove);

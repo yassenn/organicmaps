@@ -1164,6 +1164,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     super.onStart();
 
     Framework.nativePlacePageActivationListener(this);
+    Framework.nativeSetHasCameraCards(true);
     BookmarkManager.INSTANCE.addLoadingListener(this);
     MwmApplication.from(getApplicationContext()).getIsolinesManager().attach(this::onIsolinesStateChanged);
     updateDrivingOptionCount();
@@ -1180,6 +1181,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     super.onStop();
 
     Framework.nativeRemovePlacePageActivationListener(this);
+    Framework.nativeSetHasCameraCards(false);
     BookmarkManager.INSTANCE.removeLoadingListener(this);
     MwmApplication.from(this).getLocationHelper().removeListener(this);
     if (mDisplayManager.isDeviceDisplayUsed() && !RoutingController.get().isNavigating())

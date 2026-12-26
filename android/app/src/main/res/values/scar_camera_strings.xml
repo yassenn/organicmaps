@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The card of a camera tapped on the map (CameraCardView). Its choices are the approach card's
+     scar_direction_* texts. -->
+<resources>
+  <!-- Titles. The core asks for the first three by name (Framework::FillHazardMarkInfo). -->
+  <string name="scar_camera_fixed">Fixed speed camera</string>
+  <string name="scar_camera_mobile">Mobile speed camera</string>
+  <string name="scar_camera_red_light">Red-light camera</string>
+  <string name="scar_camera_zone">Zone with mobile speed checks</string>
+  <!-- Where the camera comes from, e.g. "N-340 · Source: OpenStreetMap" -->
+  <string name="scar_camera_source">Source: %1$s</string>
+  <string name="scar_camera_source_madrid">Madrid City Council</string>
+  <string name="scar_camera_source_driver">Reported by you</string>
+  <string name="scar_camera_source_report">Reported by drivers</string>
+  <!-- %1$s is one of scar_camera_compass -->
+  <string name="scar_camera_heading">Its data says it checks traffic heading %1$s.</string>
+  <string-array name="scar_camera_compass">
+    <item>north</item>
+    <item>north-east</item>
+    <item>east</item>
+    <item>south-east</item>
+    <item>south</item>
+    <item>south-west</item>
+    <item>west</item>
+    <item>north-west</item>
+  </string-array>
+  <string name="scar_camera_answer_none">You haven\'t said which side it checks.</string>
+  <string name="scar_camera_answer_ours">You said it checks your side.</string>
+  <string name="scar_camera_answer_opposite">You said it checks the other side. No voice warning.</string>
+  <string name="scar_camera_answer_unsure">You said you\'re not sure which side it checks.</string>
+  <string name="scar_camera_both_ways">It is checked in both directions.</string>
+  <string name="scar_camera_clear">Clear answer</string>
+  <string name="scar_camera_gone">This camera\'s data can\'t be found. It may have been removed.</string>
+</resources>

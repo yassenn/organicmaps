@@ -191,7 +191,7 @@ class HazardAlertEngine(
         }
         continue
       }
-      if (isBehind(fix, hazard, bearing)) continue
+      if (isBehind(fix, hazard, bearing, answers)) continue
       val alertedAt = lastAlertedAtMs[hazard.id]
       // One warning per hazard until the driver leaves its radius by > exitSlackM
       // or rearmS elapses (issue spec: never repeat for the same hazard).
@@ -209,7 +209,7 @@ class HazardAlertEngine(
         // Not when the driver said one of the two watches the other side and not the other: then
         // they are two cameras, and the one for this side must still warn.
         val sameSide = (answers[best.hazard.id] == UserDirection.OPPOSITE) == (answers[other.id] == UserDirection.OPPOSITE)
-        if (other.id != best.hazard.id && sameSide && isSameCamera(best.hazard, other) && !isBehind(fix, other, bearing)) {
+        if (other.id != best.hazard.id && sameSide && isSameCamera(best.hazard, other) && !isBehind(fix, other, bearing, answers)) {
           lastAlertedAtMs[other.id] = nowMs
         }
       }
@@ -394,15 +394,17 @@ class HazardAlertEngine(
   /**
    * True when the hazard is behind the driver: its direction from the current
    * position disagrees with the travel bearing by more than 90°. Directionless
-   * rows (most DGT/OSM cameras) only check the ahead/behind half-plane.
+   * rows (most DGT/OSM cameras) only check the ahead/behind half-plane, and so do cameras the
+   * driver said watch his side: as in [HazardRouteFilter], his answer wins over the row's heading.
    */
-  private fun isBehind(fix: HazardFix, hazard: Hazard, bearing: Double?): Boolean {
+  private fun isBehind(fix: HazardFix, hazard: Hazard, bearing: Double?, answers: Map<String, UserDirection>): Boolean {
     if (bearing == null) return false // No bearing yet: never suppress, avoid missed warnings.
     val hazardBearing = normalize(initialBearingDeg(fix.lat, fix.lon, hazard.lat, hazard.lon))
     val delta = abs(hazardBearing - bearing)
     val halfPlane = minOf(delta, 360.0 - delta) // 0..180
     if (halfPlane > 90.0) return true
     val h = hazard.heading ?: return false
+    if (HazardRouteFilter.isCamera(hazard.type) && answers[hazard.id] == UserDirection.OURS) return false
     // Directional hazard: suppress only when the driver travels clearly AGAINST the direction
     // the camera enforces (> [HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG] off). The old ±90° window dropped real warnings on
     // curves, roundabouts and rows whose heading is only approximate.

@@ -1635,6 +1635,11 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetHazardArrows(JNIEnv *
   hazard_marks_jni::SetHazardArrows(env, latlons, linePointCounts);
 }
 
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetHasCameraCards(JNIEnv *, jclass, jboolean hasCards)
+{
+  frm()->SetHasCameraCards(hasCards);
+}
+
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetRouteHighlights(JNIEnv * env, jclass, jdoubleArray latlons,
                                                                            jintArray kinds)
 {

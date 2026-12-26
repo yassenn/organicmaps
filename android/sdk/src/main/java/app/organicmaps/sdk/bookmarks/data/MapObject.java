@@ -294,6 +294,12 @@ public class MapObject implements PlacePageData
     return mRawTypes.contains("amenity-atm");
   }
 
+  /** False for a mark drawn by the app and for an empty place: only things on the map have types. */
+  public boolean hasRawTypes()
+  {
+    return mRawTypes != null && !mRawTypes.isEmpty();
+  }
+
   public boolean isTramStop()
   {
     if (mRawTypes == null)

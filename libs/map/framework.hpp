@@ -356,6 +356,8 @@ public:
 
   void SetPlacePageListeners(PlacePageEvent::OnOpen onOpen, PlacePageEvent::OnClose onClose,
                              PlacePageEvent::OnUpdate onUpdate, PlacePageEvent::OnSwitchFullScreen onSwitchFullScreen);
+  /// The UI has a card for a camera mark, so tapping one opens it (hazard_tap.hpp). Off by default.
+  void SetHasCameraCards(bool hasCards) { m_hasCameraCards = hasCards; }
   bool HasPlacePageInfo() const { return m_currentPlacePageInfo.has_value(); }
   place_page::Info const & GetCurrentPlacePageInfo() const;
   place_page::Info & GetCurrentPlacePageInfo();
@@ -378,6 +380,7 @@ public:
 
 private:
   std::optional<place_page::Info> m_currentPlacePageInfo;
+  bool m_hasCameraCards = false;
 
   void OnTapEvent(place_page::BuildInfo const & buildInfo);
   place_page::Info BuildPlacePageInfo(place_page::BuildInfo const & buildInfo);
@@ -389,6 +392,7 @@ private:
       std::vector<std::pair<double, FeatureID>> const & lineCandidates, m2::PointD const & mercator);
   UserMark const * FindUserMarkInTapPosition(place_page::BuildInfo const & buildInfo) const;
   UserMark const * FindDriversHazardMark(m2::PointD const & mercator) const;
+  UserMark const * FindCameraMark(place_page::BuildInfo const & buildInfo) const;
   FeatureID FindBuildingAtPoint(m2::PointD const & mercator) const;
 
   void UpdateMinBuildingsTapZoom();

@@ -338,6 +338,10 @@ public class Framework
   /// arrays clear them. Call from main thread.
   public static native void nativeSetHazardArrows(@NonNull double[] latlons, @NonNull int[] linePointCounts);
 
+  /// Whether tapping a camera mark opens a place page (hazard id as the subtitle, no raw types).
+  /// On only while the phone's map, which has a card for it, is on screen. Call from the main thread.
+  public static native void nativeSetHasCameraCards(boolean hasCards);
+
   /// Stretches painted over the active car route (route line recoloured). `latlons` holds 4
   /// values per stretch: fromLat, fromLon, toLat, toLon in the direction of travel (from == to:
   /// the 400 m before that point). `kinds`: 0 tramo camera section (red), 1 heavy jam (red),
