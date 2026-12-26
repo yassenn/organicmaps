@@ -69,6 +69,17 @@ UNIT_TEST(HazardTap_NearestCameraInReach)
   TEST(finder.GetBest() == &nearest, ());
 }
 
+// Marks are looped over newest first: the oldest is the first one the app sent.
+UNIT_TEST(HazardTap_OfCamerasAtOnePointTheFirstOneSent)
+{
+  auto const second = Mark({5.0, 0.0}, Type::FixedCamera, "osm-test-2");
+  auto const first = Mark({5.0, 0.0}, Type::FixedCamera, "osm-test-1");
+  auto finder = Tap();
+  finder(second);
+  finder(first);
+  TEST(finder.GetBest() == &first, ());
+}
+
 UNIT_TEST(HazardTap_APlaceKeepsItsTap)
 {
   auto const beside = Mark({15.0, 0.0});

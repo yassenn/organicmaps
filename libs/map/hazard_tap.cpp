@@ -23,8 +23,9 @@ void CameraFinder::operator()(HazardMark const & mark)
   if (mark.IsDriversOwn() || !HazardMark::IsCamera(mark.GetHazardType()) || !m_rect.IsPointInside(mark.GetPivot()))
     return;
   double const d = m_tap.SquaredLength(mark.GetPivot());
-  // A camera and a place at one point: the camera is the one on top.
-  if (m_best == nullptr ? d <= m_bestSquaredDist : d < m_bestSquaredDist)
+  // A camera at the very point of a place is the one on top. Of several cameras at one point the last
+  // one wins: marks come newest first, so it is the first the app sent, which its warning names too.
+  if (d <= m_bestSquaredDist)
   {
     m_best = &mark;
     m_bestSquaredDist = d;
