@@ -122,11 +122,17 @@ bool IsStopWord(UniString const & s)
   return swChecker.Has(s);
 }
 
-TokensVector::TokensVector(std::string_view name)
+bool IsLinkWord(UniString const & s)
 {
-  ForEachNormalizedToken(name, [this](strings::UniString && token)
+  static UniString const kOf = MakeUniString("of");
+  return s == kOf;
+}
+
+TokensVector::TokensVector(std::string_view name, bool skipLinkWords)
+{
+  ForEachNormalizedToken(name, [&](strings::UniString && token)
   {
-    if (!IsStopWord(token))
+    if (!IsStopWord(token) && !(skipLinkWords && IsLinkWord(token)))
       m_tokens.push_back(std::move(token));
   });
 
