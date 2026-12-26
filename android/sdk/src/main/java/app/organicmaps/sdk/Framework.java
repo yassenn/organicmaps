@@ -14,6 +14,7 @@ import app.organicmaps.sdk.products.ProductsConfig;
 import app.organicmaps.sdk.routing.ExtraRouteListener;
 import app.organicmaps.sdk.routing.JunctionInfo;
 import app.organicmaps.sdk.routing.RouteAlt;
+import app.organicmaps.sdk.routing.RouteHeightsListener;
 import app.organicmaps.sdk.routing.RouteMarkData;
 import app.organicmaps.sdk.routing.RouteMarkType;
 import app.organicmaps.sdk.routing.RoutingInfo;
@@ -286,6 +287,7 @@ public class Framework
   public static native JunctionInfo[] nativeGetRouteJunctionPoints(double maxDistM);
 
   @Nullable
+  /** Null if there are no heights. For a car route they come later, see {@link RouteHeightsListener}. */
   public static native app.organicmaps.sdk.routing.RouteAltitudeData nativeGetRouteAltitudeData();
 
   public static native void nativeRouteSetElevationActivePoint(double distanceMeters);
@@ -310,6 +312,8 @@ public class Framework
   public static native void nativeSetRoutingRecommendationListener(@NonNull RoutingRecommendationListener listener);
 
   public static native void nativeSetExtraRouteListener(@NonNull ExtraRouteListener listener);
+
+  public static native void nativeSetRouteHeightsListener(@NonNull RouteHeightsListener listener);
 
   public static native void nativeSetRoutingLoadPointsListener(@NonNull RoutingLoadPointsListener listener);
 

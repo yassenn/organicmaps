@@ -412,6 +412,16 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
     mRoutingBottomMenuController.onExtraRouteAdded();
   }
 
+  /** The elevation chart of a car route can be shown now. */
+  public void onRouteHeightsReady()
+  {
+    final RoutingController controller = RoutingController.get();
+    if (mRoutingBottomMenuController == null || getView() == null || !controller.isVehicleRouterType()
+        || !controller.isBuilt())
+      return;
+    mRoutingBottomMenuController.showAltitudeChartAndRoutingDetails();
+  }
+
   @Override
   public void onSaveInstanceState(@NonNull Bundle outState)
   {

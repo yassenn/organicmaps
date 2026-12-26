@@ -45,6 +45,22 @@ public class RoutingControllerBuildStateTest
     verify(container, never()).updateMenu();
   }
 
+  @Test
+  public void routeHeightsOnlyRefreshTheChart()
+  {
+    final RoutingController controller = new RoutingController();
+    // They may come when no screen is there.
+    controller.onRouteHeightsReady();
+
+    final RoutingController.Container container = mock(RoutingController.Container.class);
+    controller.attach(container);
+    controller.onRouteHeightsReady();
+
+    verify(container).onRouteHeightsReady();
+    verify(container, never()).onBuiltRoute();
+    verify(container, never()).updateMenu();
+  }
+
   private static RoutingController.BuildState onNeedMoreMaps(RoutingController.BuildState state)
       throws ReflectiveOperationException
   {

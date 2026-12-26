@@ -1610,6 +1610,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
   }
 
   @Override
+  public void onRouteHeightsReady()
+  {
+    if (getSupportFragmentManager().findFragmentByTag(RoutingPlanFragment.TAG) instanceof RoutingPlanFragment plan)
+      plan.onRouteHeightsReady();
+  }
+
+  @Override
   public void onCommonBuildError(int lastResultCode, @NonNull String[] lastMissingMaps)
   {
     RoutingErrorDialogFragment fragment = RoutingErrorDialogFragment.create(

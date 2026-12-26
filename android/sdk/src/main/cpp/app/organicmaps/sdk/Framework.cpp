@@ -1455,10 +1455,7 @@ JNIEXPORT jobject Java_app_organicmaps_sdk_Framework_nativeGetRouteAltitudeData(
 {
   ElevationInfo ei;
   if (!frm()->GetRoutingManager().GetRouteElevationInfo(ei))
-  {
-    LOG(LWARNING, ("Can't get distance to route points and altitude."));
     return nullptr;
-  }
 
   auto const altInfo = ei.CalculateAltitudesInfo(ElevationInfo::kDefThresholdMWM);
 
@@ -1591,6 +1588,15 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetExtraRouteListener(JN
   {
     JNIEnv * env = jni::GetEnv();
     env->CallVoidMethod(*rf, jni::GetMethodID(env, *rf, "onExtraRouteAdded", "()V"));
+  });
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetRouteHeightsListener(JNIEnv * env, jclass, jobject listener)
+{
+  frm()->GetRoutingManager().SetRouteHeightsListener([rf = jni::make_global_ref(listener)]()
+  {
+    JNIEnv * env = jni::GetEnv();
+    env->CallVoidMethod(*rf, jni::GetMethodID(env, *rf, "onRouteHeightsReady", "()V"));
   });
 }
 
