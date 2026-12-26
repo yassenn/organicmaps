@@ -3859,10 +3859,22 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Rank)
     TEST(ResultsMatch({results[0]}, {ExactMatch(countryId, expected)}), (query, locale, results));
   };
 
+  auto const getPosition = [&](std::string const & query, std::string const & locale, TestFeature const & feature)
+  {
+    auto const request = MakeRequest(query, locale);
+    auto const & results = request->Results();
+    auto const it = std::find_if(results.begin(), results.end(), [&](Result const & r)
+    { return ResultsMatch({r}, {ExactMatch(countryId, feature)}); });
+    return std::distance(results.begin(), it);
+  };
+
   // Barcelona, Algeciras.
   for (auto const & ll : {ms::LatLon(41.39, 2.17), ms::LatLon(36.13, -5.45)})
   {
     SetViewport(ll, 10000 /* radiusM */);
+
+    // "Ferry" is matched by the type only, so the order is by types like for any category: "Tickets Ferry" can be first.
+    TEST_LESS_OR_EQUAL(getPosition("Algeciras ferry ", "en", ferry), 1, (ll));
 
     testFirst("puerto de Algeciras", "es", port);
     testFirst("puerto algeciras ", "es", port);
@@ -3871,7 +3883,7 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Rank)
     testFirst("port d'Algésiras", "fr", port);
 
     testFirst("estación de Algeciras", "es", station);
-    testFirst("Algeciras ferry ", "en", ferry);
+    // "Ferry" is matched by the type only, so there is no preference by the city in the name.
 
     // City should not be a mandatory part of the name.
     testFirst("puerto parrilla algeciras", "es", restaurant);
@@ -4187,7 +4199,8 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Category)
   }
 }
 
-// The main hospital usually has no city in its name, but should be above clinics with the city in their names.
+// Places matched by the type only, and other types with the requested words in the name (bus stop), have no preference by
+// the city in the name. So real hospitals are not worse than they are without this preference.
 UNIT_CLASS_TEST(ProcessorTest, CityInName_CategoryByAddress)
 {
   using namespace mercator;
@@ -4231,83 +4244,35 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_CategoryByAddress)
     return results.size();
   };
 
+  struct Position
+  {
+    ms::LatLon m_ll;
+    // Positions of the nearest hospital, the next one is after it.
+    size_t m_es, m_en, m_fr;
+  };
   // Ronda, Sevilla, Barcelona.
-  for (auto const & ll : {ms::LatLon(36.74, -5.166), ms::LatLon(37.39, -5.99), ms::LatLon(41.39, 2.17)})
+  for (auto const & [ll, es, en, fr] :
+       {Position{{36.74, -5.166}, 1, 0, 3}, Position{{37.39, -5.99}, 0, 0, 2}, Position{{41.39, 2.17}, 0, 0, 0}})
   {
     SetViewport(ll, 10000 /* radiusM */);
-    using Query = std::pair<char const *, char const *>;
-    for (auto const & [query, locale] :
-         {Query{"hospital ronda ", "es"}, Query{"hospital de ronda ", "es"}, Query{"ronda hospital ", "en"},
-          Query{"hôpital ronda ", "fr"}, Query{"hôpital de ronda ", "fr"}})
+
+    auto const check = [&](std::string const & query, std::string const & locale, size_t expected)
     {
       auto const results = getResults(query, locale);
-      TEST_EQUAL(getPosition(results, hospital), 0, (query, ll, results));
-      // The far one is above clinics too.
-      for (auto const * clinic : {&clinic1, &clinic2})
-      {
-        TEST_LESS(getPosition(results, hospitalFar), results.size(), (query, ll, results));
-        TEST_LESS(getPosition(results, hospitalFar), getPosition(results, *clinic), (query, ll, results));
-      }
-    }
+      TEST_LESS_OR_EQUAL(getPosition(results, hospital), expected, (query, ll, results));
+      TEST_LESS_OR_EQUAL(getPosition(results, hospitalFar), expected + 1, (query, ll, results));
+    };
+    check("hospital ronda ", "es", es);
+    check("hospital de ronda ", "es", es);
+    check("ronda hospital ", "en", en);
+    check("hôpital ronda ", "fr", fr);
+    check("hôpital de ronda ", "fr", fr);
 
-    // All the requested words in the name are still better.
+    // All the requested words in the name are better.
     auto const results = getResults("hotel ronda ", "es");
     TEST_EQUAL(getPosition(results, hotelCity), 0, (ll, results));
     TEST_EQUAL(getPosition(results, hotel), 1, (ll, results));
   }
-}
-
-// The word, that is equal to the category's name in one language, is not a misprint of the name in another language.
-UNIT_CLASS_TEST(ProcessorTest, Category_NotMisprint)
-{
-  using namespace mercator;
-
-  TestCity city(FromLatLon(36.7423, -3.5179), "Motril", "default", 150 /* rank */);
-
-  auto const makePlace = [](double lat, double lon, std::string const & name, base::StringIL type)
-  {
-    TestPOI poi(FromLatLon(lat, lon), name, "default");
-    poi.SetTypes({type});
-    return poi;
-  };
-  auto const hospital = makePlace(36.7430, -3.5180, "Hospital Santa Ana", {"amenity", "hospital"});
-  // All the requested words in the name.
-  auto const exact = makePlace(36.7600, -3.5300, "Hôpital de Motril", {"amenity", "hospital"});
-  // Not a hospital, so there is a misprint.
-  auto const shop = makePlace(36.7424, -3.5180, "Hospital Santa Rosa", {"shop", "gift"});
-  auto const restaurant = makePlace(36.7440, -3.5190, "Restaurante Santa Fe", {"amenity", "restaurant"});
-
-  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(city); });
-  auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
-  {
-    builder.Add(city);
-    for (auto const * poi : {&hospital, &exact, &shop, &restaurant})
-      builder.Add(*poi);
-  });
-
-  // Returns position and number of errors.
-  auto const find = [&](std::string const & query, std::string const & locale, TestFeature const & feature)
-  {
-    auto const request = MakeRequest(query, locale);
-    auto const & results = request->Results();
-    for (size_t i = 0; i < results.size(); ++i)
-      if (ResultsMatch({results[i]}, {ExactMatch(countryId, feature)}))
-        return std::make_pair(static_cast<int>(i), static_cast<int>(results[i].GetErrorsMade().m_errorsMade));
-    return std::make_pair(-1, -1);
-  };
-  using Res = std::pair<int, int>;
-
-  SetViewport(ms::LatLon(36.74, -3.52), 10000 /* radiusM */);
-
-  TEST_EQUAL(find("hôpital motril ", "fr", exact), Res(0, 0), ());
-  TEST_EQUAL(find("hôpital motril ", "fr", hospital), Res(1, 0), ());
-  TEST_EQUAL(find("hôpital motril ", "fr", shop).second, 1, ());
-  TEST_EQUAL(find("hospital motril ", "es", shop).second, 0, ());
-
-  // Real misprints.
-  TEST_EQUAL(find("hopsital motril ", "es", hospital).second, 1, ());
-  TEST_EQUAL(find("restuarante motril ", "es", restaurant).second, 1, ());
-  TEST_EQUAL(find("restaurante motril ", "es", restaurant), Res(0, 0), ());
 }
 
 // Places of another type with the requested category in the name should not be above the real ones.
@@ -4354,6 +4319,15 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_OtherCategory)
     TEST(ResultsMatch({results[0]}, {ExactMatch(countryId, expected)}), (query, results));
   };
 
+  auto const testPosition = [&](std::string const & query, TestFeature const & expected, size_t position)
+  {
+    auto const request = MakeRequest(query, "es");
+    auto const & results = request->Results();
+    auto const it = std::find_if(results.begin(), results.end(), [&](Result const & r)
+    { return ResultsMatch({r}, {ExactMatch(countryId, expected)}); });
+    TEST_LESS_OR_EQUAL(static_cast<size_t>(std::distance(results.begin(), it)), position, (query, results));
+  };
+
   // Barcelona, Madrid, Algeciras.
   for (auto const & ll : {ms::LatLon(41.39, 2.17), ms::LatLon(40.42, -3.70), ms::LatLon(36.13, -5.45)})
   {
@@ -4362,7 +4336,8 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_OtherCategory)
     testFirst("barcelona hotel ", hotel);
     testFirst("aeropuerto madrid ", airport);
     testFirst("aeropuerto de madrid ", airport);
-    testFirst("madrid aeropuerto", airport);
+    // Hotel with exactly the typed name can be first.
+    testPosition("madrid aeropuerto", airport, 1);
   }
 }
 

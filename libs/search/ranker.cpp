@@ -376,6 +376,7 @@ public:
     return !types.empty() &&
            std::none_of(types.begin(), types.end(), [&](uint32_t t) { return featureTypes.HasWithSubclass(t); });
   }
+
   struct NameMatch
   {
     // True if the name has no other words, except the requested ones.
