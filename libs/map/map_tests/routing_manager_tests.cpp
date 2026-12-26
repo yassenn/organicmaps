@@ -227,35 +227,61 @@ double GetRouteLengthMeters(RoutingManager const & manager)
 }
 
 // Builds a ruler route, which needs no maps, through |positions| and returns the result reported to the UI.
-routing::RouterResultCode BuildRouteThrough(std::vector<m2::PointD> const & positions)
+// Then adds each of |laterStops| before the finish and builds again, returning one result per build.
+std::vector<routing::RouterResultCode> BuildRoutes(std::vector<m2::PointD> const & positions,
+                                                   std::vector<m2::PointD> const & laterStops)
 {
+  auto & platform = GetPlatform();
+  auto testGuiThread = std::make_unique<TestGuiThread>();
+  auto * guiThread = testGuiThread.get();
+  platform.SetGuiThread(std::move(testGuiThread));
+  SCOPE_GUARD(restoreGuiThread, [&platform] { platform.SetGuiThread(std::make_unique<platform::GuiThread>()); });
+
   std::optional<routing::RouterResultCode> result;
-  WithSavedRoute([&](RoutingManager & manager, BookmarkManager &, TestGuiThread & guiThread)
+  Framework framework(FrameworkParams(false /* m_enableDiffs */));
+  auto & manager = framework.GetRoutingManager();
+  manager.Init(routing::CreateNumMwmIds(framework.GetStorage()));
+  auto const originalRouter = manager.GetLastUsedRouter();
+  SCOPE_GUARD(restoreRouter, [&] { manager.SetLastUsedRouter(originalRouter); });
+  manager.SetRouter(routing::RouterType::Ruler);
+  manager.SetRouteBuildingListener([&result](routing::RouterResultCode code, storage::CountriesSet const &)
+  { result = code; });
+
+  auto const add = [&manager](RouteMarkType type, m2::PointD const & position)
   {
-    auto const originalRouter = manager.GetLastUsedRouter();
-    SCOPE_GUARD(restoreRouter, [&] { manager.SetLastUsedRouter(originalRouter); });
-    manager.Init(std::make_shared<routing::NumMwmIds>());
-    manager.SetRouter(routing::RouterType::Ruler);
-    manager.SetRouteBuildingListener([&result](routing::RouterResultCode code, storage::CountriesSet const &)
-    { result = code; });
+    // The manager appends stops in the order they are added.
+    auto point = MakeRoutePoint(type, 0 /* intermediateIndex */, 0.0);
+    point.m_position = position;
+    TEST(manager.AddRoutePoint(std::move(point), false /* optimize */), (position));
+  };
 
-    for (size_t i = 0; i < positions.size(); ++i)
-    {
-      bool const isStart = i == 0;
-      bool const isFinish = i + 1 == positions.size();
-      auto const type = isStart    ? RouteMarkType::Start
-                        : isFinish ? RouteMarkType::Finish
-                                   : RouteMarkType::Intermediate;
-      auto point = MakeRoutePoint(type, isStart || isFinish ? 0 : i - 1, 0.0);
-      point.m_position = positions[i];
-      TEST(manager.AddRoutePoint(std::move(point), false /* optimize */), (i));
-    }
-
+  std::vector<routing::RouterResultCode> results;
+  auto const build = [&]
+  {
+    result.reset();
     manager.BuildRoute();
     while (!result)
-      guiThread.RunNext();
-  });
-  return *result;
+      guiThread->RunNext();
+    results.push_back(*result);
+  };
+
+  add(RouteMarkType::Start, positions.front());
+  add(RouteMarkType::Finish, positions.back());
+  for (size_t i = 1; i + 1 < positions.size(); ++i)
+    add(RouteMarkType::Intermediate, positions[i]);
+  build();
+
+  for (auto const & stop : laterStops)
+  {
+    add(RouteMarkType::Intermediate, stop);
+    build();
+  }
+  return results;
+}
+
+routing::RouterResultCode BuildRouteThrough(std::vector<m2::PointD> const & positions)
+{
+  return BuildRoutes(positions, {} /* laterStops */).front();
 }
 }  // namespace
 
@@ -931,6 +957,15 @@ UNIT_TEST(RoutingManager_BuildsRoundTripWithStops)
   m2::PointD const home(1.0, 1.0);
   TEST_EQUAL(BuildRouteThrough({home, {2.0, 1.0}, home}), routing::RouterResultCode::NoError, ());
   TEST_EQUAL(BuildRouteThrough({home, {2.0, 1.0}, {2.0, 2.0}, home}), routing::RouterResultCode::NoError, ());
+}
+
+// Random drive sets both ends first and then adds its stops one by one, building every time.
+UNIT_TEST(RoutingManager_BuildsRoundTripOnceStopsAreAdded)
+{
+  m2::PointD const home(1.0, 1.0);
+  std::vector<routing::RouterResultCode> const expected = {
+      routing::RouterResultCode::Cancelled, routing::RouterResultCode::NoError, routing::RouterResultCode::NoError};
+  TEST_EQUAL(BuildRoutes({home, home}, {{2.0, 1.0}, {2.0, 2.0}}), expected, ());
 }
 
 UNIT_TEST(RoutingManager_RefusesSameNeighbouringPoints)

@@ -37,6 +37,7 @@ import app.organicmaps.hazards.HazardLegendBottomSheetFragment;
 import app.organicmaps.routing.RoutingPlanViewModel;
 import app.organicmaps.settings.SettingsActivity;
 import app.organicmaps.sdk.Framework;
+import app.organicmaps.sdk.bookmarks.data.MapObject;
 import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.downloader.UpdateInfo;
 import app.organicmaps.sdk.location.TrackRecorder;
@@ -46,6 +47,7 @@ import app.organicmaps.sdk.maplayer.traffic.TrafficManager;
 import app.organicmaps.sdk.routing.RoutingController;
 import app.organicmaps.sdk.util.Config;
 import app.organicmaps.search.SearchPageViewModel;
+import app.organicmaps.util.BuildVersion;
 import app.organicmaps.util.ThemeUtils;
 import app.organicmaps.util.UiUtils;
 import app.organicmaps.util.Utils;
@@ -82,6 +84,10 @@ public class MapButtonsController extends Fragment
   private View mInnerRightButtonsFrame;
   @Nullable
   private View mBottomButtonsFrame;
+  // The build version, in the regular layout only: the navigation panel has no room for it.
+  @Nullable
+  private TextView mBuildVersion;
+  private boolean mBottomButtonsHidden;
   @Nullable
   private LayersButton mToggleMapLayerButton;
   @Nullable
@@ -141,6 +147,8 @@ public class MapButtonsController extends Fragment
   private final Observer<Integer> mRoutingBottomDistanceToTopObserver = translationY -> move(translationY, false);
   private final Observer<Boolean> mBottomButtonHiddenObserver = this::setBottomButtonsHidden;
   private final Observer<Integer> mSearchPageDistanceToTopObserver = this::moveForSearch;
+  private final Observer<MapObject> mMapObjectObserver = mapObject -> updateBuildVersion();
+  private final Observer<Boolean> mSearchEnabledObserver = enabled -> updateBuildVersion();
   private final Observer<Boolean> mButtonHiddenObserver = this::setButtonsHidden;
   private final Observer<Integer> mMyPositionModeObserver = this::updateNavMyPositionButton;
   private final Observer<SearchWheel.SearchOption> mSearchOptionObserver = this::onSearchOptionChange;
@@ -170,6 +178,9 @@ public class MapButtonsController extends Fragment
     mInnerLeftButtonsFrame = mFrame.findViewById(R.id.map_buttons_inner_left);
     mInnerRightButtonsFrame = mFrame.findViewById(R.id.map_buttons_inner_right);
     mBottomButtonsFrame = mFrame.findViewById(R.id.map_buttons_bottom);
+    mBuildVersion = mFrame.findViewById(R.id.build_version);
+    if (mBuildVersion != null)
+      mBuildVersion.setText(BuildVersion.label());
 
     final FloatingActionButton helpButton = mFrame.findViewById(R.id.help_button);
     // Portrait dock: the first slot is Directions (route planning), not the upstream Help button.
@@ -411,6 +422,7 @@ public class MapButtonsController extends Fragment
     if (text != null)
       text.setText(alertText(alert));
     card.setVisibility(View.VISIBLE);
+    updateBuildVersion();
     mAlerterHandler.removeCallbacksAndMessages(null);
     mAlerterHandler.postDelayed(this::hideHazardAlerter, ALERTER_ACTIVE_MS);
   }
@@ -445,6 +457,7 @@ public class MapButtonsController extends Fragment
   {
     if (mAlertCard != null)
       mAlertCard.setVisibility(View.GONE);
+    updateBuildVersion();
     mAlertCardHazard = null;
     mAlerterHandler.removeCallbacksAndMessages(null);
   }
@@ -486,6 +499,7 @@ public class MapButtonsController extends Fragment
     if (text != null)
       text.setText(alertText(alert));
     card.setVisibility(View.VISIBLE);
+    updateBuildVersion();
     mDirectionHandler.removeCallbacksAndMessages(null);
     mDirectionHandler.postDelayed(this::hideDirectionCard, DIRECTION_ACTIVE_MS);
   }
@@ -553,6 +567,7 @@ public class MapButtonsController extends Fragment
   {
     if (mDirectionCard != null)
       mDirectionCard.setVisibility(View.GONE);
+    updateBuildVersion();
     mDirectionCardHazard = null;
     mDirectionHandler.removeCallbacksAndMessages(null);
   }
@@ -657,6 +672,20 @@ public class MapButtonsController extends Fragment
   {
     if (mBottomButtonsFrame != null)
       UiUtils.showIf(!hide, mBottomButtonsFrame);
+    mBottomButtonsHidden = hide;
+    updateBuildVersion();
+  }
+
+  /** The build version gives way to the route plan, the place page, the search and the hazard cards. */
+  private void updateBuildVersion()
+  {
+    if (mBuildVersion == null)
+      return;
+    final boolean sheetOpen = mPlacePageViewModel.getMapObject().getValue() != null
+                           || Boolean.TRUE.equals(mSearchPageViewModel.getSearchEnabled().getValue());
+    final boolean cardShown = (mAlertCard != null && UiUtils.isVisible(mAlertCard))
+                           || (mDirectionCard != null && UiUtils.isVisible(mDirectionCard));
+    UiUtils.showIf(!mBottomButtonsHidden && !sheetOpen && !cardShown, mBuildVersion);
   }
 
   public void showButton(boolean show, MapButtonsController.MapButtons button)
@@ -949,6 +978,8 @@ public class MapButtonsController extends Fragment
     mMapButtonsViewModel.getBottomButtonsHidden().observe(viewLifecycleOwner, mBottomButtonHiddenObserver);
     mMapButtonsViewModel.getButtonsHidden().observe(viewLifecycleOwner, mButtonHiddenObserver);
     mSearchPageViewModel.getSearchPageDistanceToTop().observe(viewLifecycleOwner, mSearchPageDistanceToTopObserver);
+    mPlacePageViewModel.getMapObject().observe(viewLifecycleOwner, mMapObjectObserver);
+    mSearchPageViewModel.getSearchEnabled().observe(viewLifecycleOwner, mSearchEnabledObserver);
     mMapButtonsViewModel.getMyPositionMode().observe(viewLifecycleOwner, mMyPositionModeObserver);
     mMapButtonsViewModel.getSearchOption().observe(viewLifecycleOwner, mSearchOptionObserver);
     mMapButtonsViewModel.getTrackRecorderState().observe(viewLifecycleOwner, mTrackRecorderObserver);

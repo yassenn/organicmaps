@@ -23,7 +23,7 @@
       android:orientation="vertical"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:paddingBottom="@dimen/margin_double"
+      android:paddingBottom="@dimen/margin_half"
       app:layout_constraintBottom_toBottomOf="parent"
       app:layout_constraintStart_toStartOf="parent"
       app:layout_constraintEnd_toEndOf="parent" >
@@ -44,5 +44,12 @@
         android:layout_marginEnd="@dimen/margin_double"
         android:gravity="center_horizontal"
         android:textAppearance="@style/MwmTextAppearance.Toolbar" />
+
+    <TextView
+        android:id="@+id/build_version"
+        style="@style/MwmWidget.ScarBuildVersion"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/margin_half" />
   </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>
