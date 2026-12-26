@@ -41,9 +41,9 @@ public:
   bool InAction() const;
 
   void SetAutoPerspective(bool enable);
-  void Enable3dMode();
+  /// The map stays in place at |pxAnchor|. \returns true if the view changed.
+  bool SetAutoTilt(ScreenBase::TiltShares const & tilt, m2::PointD const & pxAnchor);
   void SetRotationIn3dMode(double rotationAngle);
-  void Disable3dMode();
 
   /// Tilts the map by hand, see ScreenBase::SetManualTilt. The map point under |pxAnchor| (viewport pixels) stays there.
   /// @return true if the map has to be redrawn.

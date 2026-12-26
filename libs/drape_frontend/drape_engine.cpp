@@ -646,13 +646,13 @@ void DrapeEngine::AllowAutoZoom(bool allowAutoZoom)
                                   MessagePriority::Normal);
 }
 
-void DrapeEngine::Allow3dMode(bool allowPerspectiveInNavigation, bool allow3dBuildings)
+void DrapeEngine::Allow3dMode(bool allowPerspectiveInNavigation, bool allow3dBuildings, bool tiltInFreeDrive)
 {
   m_threadCommutator->PostMessage(ThreadsCommutator::ResourceUploadThread,
                                   make_unique_dp<Allow3dBuildingsMessage>(allow3dBuildings), MessagePriority::Normal);
 
   m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread,
-                                  make_unique_dp<Allow3dModeMessage>(allowPerspectiveInNavigation, allow3dBuildings),
+                                  make_unique_dp<Allow3dModeMessage>(allowPerspectiveInNavigation, allow3dBuildings, tiltInFreeDrive),
                                   MessagePriority::Normal);
 }
 
@@ -662,12 +662,6 @@ void DrapeEngine::SetMapLangIndex(int8_t mapLangIndex)
                                   make_unique_dp<SetMapLangIndexMessage>(mapLangIndex), MessagePriority::Normal);
 
   m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread, make_unique_dp<SetMapLangIndexMessage>(mapLangIndex),
-                                  MessagePriority::Normal);
-}
-
-void DrapeEngine::EnablePerspective()
-{
-  m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread, make_unique_dp<EnablePerspectiveMessage>(),
                                   MessagePriority::Normal);
 }
 

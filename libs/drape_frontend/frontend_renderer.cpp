@@ -593,8 +593,6 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
       ResetManualTiltInRouting();
       m_myPositionController->DeactivateRouting();
       m_postprocessRenderer->OnChangedRouteFollowingMode(m_context, false /* active */);
-      if (m_enablePerspectiveInNavigation)
-        DisablePerspective();
     }
     else
     {
@@ -634,8 +632,6 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     m_myPositionController->DeactivateRouting();
     CHECK(m_context != nullptr, ());
     m_postprocessRenderer->OnChangedRouteFollowingMode(m_context, false /* active */);
-    if (m_enablePerspectiveInNavigation)
-      DisablePerspective();
     break;
   }
 
@@ -697,12 +693,6 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     break;
   }
 
-  case Message::Type::EnablePerspective:
-  {
-    AddUserEvent(make_unique_dp<SetAutoPerspectiveEvent>(true /* isAutoPerspective */));
-    break;
-  }
-
   case Message::Type::Allow3dMode:
   {
     ref_ptr<Allow3dModeMessage> const msg = message;
@@ -712,7 +702,7 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     if (m_enablePerspectiveInNavigation == msg->AllowPerspective() &&
         m_enablePerspectiveInNavigation != screen.isPerspective())
     {
-      AddUserEvent(make_unique_dp<SetAutoPerspectiveEvent>(m_enablePerspectiveInNavigation));
+      m_isTiltedOutOfNavigation = m_enablePerspectiveInNavigation;
     }
 #endif
 
@@ -727,9 +717,8 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     {
       m_enablePerspectiveInNavigation = msg->AllowPerspective();
       m_myPositionController->EnablePerspectiveInRouting(m_enablePerspectiveInNavigation);
-      if (m_myPositionController->IsInRouting())
-        AddUserEvent(make_unique_dp<SetAutoPerspectiveEvent>(m_enablePerspectiveInNavigation));
     }
+    m_myPositionController->EnableTiltInFreeDrive(msg->TiltInFreeDrive());
     break;
   }
   case Message::Type::SetMapLangIndex:
@@ -1186,9 +1175,6 @@ void FrontendRenderer::FollowRoute(int preferredZoomLevel, int preferredZoomLeve
 
   m_myPositionController->ActivateRouting(
       !m_enablePerspectiveInNavigation ? preferredZoomLevel : preferredZoomLevelIn3d, enableAutoZoom, isArrowGlued);
-
-  if (m_enablePerspectiveInNavigation)
-    AddUserEvent(make_unique_dp<SetAutoPerspectiveEvent>(true /* isAutoPerspective */));
 
   m_routeRenderer->SetFollowingEnabled(true);
   CHECK(m_context != nullptr, ());
@@ -1851,7 +1837,9 @@ void FrontendRenderer::RenderFrame()
   m_frameData.m_timer.Reset();
 
   bool modelViewChanged, viewportChanged, needActiveFrame;
+  UpdateAutoTilt();
   ScreenBase const & modelView = ProcessEvents(modelViewChanged, viewportChanged, needActiveFrame);
+  m_myPositionController->SetTiltChanging(m_userEventStream.IsAutoTiltChanging());
   if (viewportChanged || m_needRestoreSize)
     OnResize(modelView);
 
@@ -1974,6 +1962,7 @@ void FrontendRenderer::RenderFrame()
 
   InterpolationHolder::Instance().Advance(m_frameData.m_frameTime);
   AnimationSystem::Instance().Advance(m_frameData.m_frameTime);
+  m_userEventStream.AdvanceAutoTilt(m_frameData.m_frameTime);
 
   // On the first inactive frame we invalidate overlay tree.
   if (!isActiveFrame)
@@ -2171,9 +2160,21 @@ void FrontendRenderer::RefreshBgColor()
   m_context->SetClearColor(c);
 }
 
-void FrontendRenderer::DisablePerspective()
+void FrontendRenderer::UpdateAutoTilt()
 {
-  AddUserEvent(make_unique_dp<SetAutoPerspectiveEvent>(false /* isAutoPerspective */));
+  AutoTilt tilt = m_myPositionController->GetAutoTilt();
+#ifdef OMIM_OS_DESKTOP
+  if (tilt == AutoTilt::Flat && m_isTiltedOutOfNavigation && m_enablePerspectiveInNavigation)
+    tilt = AutoTilt::Overview;
+#endif
+  // A position is chosen on the flat map.
+  if (m_choosePositionMode)
+    tilt = AutoTilt::Flat;
+
+  if (tilt == m_autoTilt)
+    return;
+  m_autoTilt = tilt;
+  AddUserEvent(make_unique_dp<SetAutoPerspectiveEvent>(tilt));
 }
 
 void FrontendRenderer::ResetManualTiltInRouting()

@@ -209,6 +209,45 @@ UNIT_TEST(ScreenBase_ManualTiltOverAutoPerspective)
   TEST_ALMOST_EQUAL_ABS(screen.GetRotationAngle(), automatic, 1e-9, ());
 }
 
+UNIT_TEST(ScreenBase_AutoTilt)
+{
+  auto screen = MakePhoneScreen(kTownScale);
+  m2::RectD const flatRect = screen.PixelRect();
+  double previous = screen.GetRotationAngle();
+  TEST_EQUAL(previous, 0.0, ());
+
+  // Every scale: no jumps on the way from one look to another, and no flat map for driving.
+  for (double scale = 1.0e-6; scale < 1.0e-4; scale *= 1.05)
+  {
+    screen.SetAutoTilt({});
+    screen.SetScale(scale);
+    TEST(!screen.isPerspective(), (scale));
+    previous = 0.0;
+    for (int i = 1; i <= 100; ++i)
+    {
+      screen.SetAutoTilt({.m_driving = i / 100.0});
+      TEST_GREATER_OR_EQUAL(screen.GetRotationAngle(), previous, (scale, i));
+      TEST_LESS(screen.GetRotationAngle() - previous, math::DegToRad(0.6), (scale, i));
+      previous = screen.GetRotationAngle();
+    }
+    TEST_ALMOST_EQUAL_ABS(previous, ScreenBase::CalculateManualTiltLimit(scale), 1e-9, (scale));
+    if (scale <= 0.8e-4)
+      TEST_GREATER_OR_EQUAL(previous, math::DegToRad(40.0) - 1e-9, (scale));
+
+    screen.SetAutoTilt({.m_close = 1.0});
+    double const close = ScreenBase::CalculateAutoPerspectiveAngle(scale);
+    TEST_ALMOST_EQUAL_ABS(screen.GetRotationAngle(), close < 1.0e-3 ? 0.0 : close, 1e-9, (scale));
+  }
+
+  screen.SetAutoTilt({.m_driving = 1.0});
+  screen.SetManualTilt(math::DegToRad(20.0));
+  screen.SetAutoTilt({});
+  TEST_ALMOST_EQUAL_ABS(screen.GetRotationAngle(), math::DegToRad(20.0), 1e-9, ());
+  screen.ResetManualTilt();
+  TEST(!screen.isPerspective() && !screen.isAutoPerspective(), ());
+  TEST_EQUAL(screen.PixelRect(), flatRect, ());
+}
+
 UNIT_TEST(ScreenBase_ManualTiltRoundTrip)
 {
   for (double const scale : {1.0e-6, kStreetScale, kTownScale, kDistrictScale})

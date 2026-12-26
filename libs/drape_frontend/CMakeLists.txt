@@ -41,6 +41,7 @@ set(SRC
   area_shape.hpp
   arrow3d.cpp
   arrow3d.hpp
+  auto_tilt.hpp
   backend_renderer.cpp
   backend_renderer.hpp
   base_renderer.cpp

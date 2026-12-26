@@ -298,26 +298,16 @@ void Navigator::SyncStartScreen()
   m_StartScreen = m_Screen;
 }
 
-void Navigator::Enable3dMode()
-{
-  if (m_Screen.isPerspective())
-    return;
-  double const angle = m_Screen.CalculateAutoPerspectiveAngle(m_Screen.GetScale());
-  if (angle > 0)
-    m_Screen.ApplyPerspective(angle, angle, m_Screen.GetAngleFOV());
-  SyncStartScreen();
-}
-
 void Navigator::SetRotationIn3dMode(double rotationAngle)
 {
   m_Screen.SetRotationAngle(rotationAngle);
 }
 
-void Navigator::Disable3dMode()
+bool Navigator::SetAutoTilt(ScreenBase::TiltShares const & tilt, m2::PointD const & pxAnchor)
 {
-  if (m_Screen.isPerspective())
-    m_Screen.ResetPerspective();
-  SyncStartScreen();
+  ScreenBase tilted = m_Screen;
+  tilted.SetAutoTilt(tilt);
+  return ApplyTilt(tilted, pxAnchor);
 }
 
 bool Navigator::SetManualTilt(double angle, m2::PointD const & pxAnchor)

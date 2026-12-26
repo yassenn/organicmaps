@@ -234,7 +234,7 @@ private:
   void UpdateDisplacementEnabled();
   void CheckIsometryMinScale(ScreenBase const & screen);
 
-  void DisablePerspective();
+  void UpdateAutoTilt();
   /// The tilt made by the user during a navigation ends with it.
   void ResetManualTiltInRouting();
 
@@ -361,6 +361,10 @@ private:
   FrameValues m_frameValues;
 
   bool m_enablePerspectiveInNavigation;
+  AutoTilt m_autoTilt = AutoTilt::Flat;
+#ifdef OMIM_OS_DESKTOP
+  bool m_isTiltedOutOfNavigation = false;
+#endif
   bool m_enable3dBuildings;
   bool m_isIsometry;
 

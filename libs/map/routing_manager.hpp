@@ -285,7 +285,7 @@ public:
   {
     m_routingSession.SetTurnNotificationsUnits(units);
   }
-  void SetDrapeEngine(ref_ptr<df::DrapeEngine> engine, bool is3dAllowed);
+  void SetDrapeEngine(ref_ptr<df::DrapeEngine> engine);
   /// \returns true if altitude information along |m_route| is available and
   /// false otherwise.
   bool HasRouteAltitude() const;

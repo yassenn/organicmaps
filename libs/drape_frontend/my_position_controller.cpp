@@ -417,10 +417,14 @@ void MyPositionController::NextMode(ScreenBase const & screen)
   // From follow-and-rotate mode we can transit to follow mode.
   if (m_mode == location::FollowAndRotate)
   {
-    // Zoom out to where the automatic perspective is flat. A tilt made by the user stays.
-    if (m_isInRouting && screen.isPerspective() && !screen.HasManualTilt())
+    // Zoom out to where the overview is flat. A tilt made by the user stays.
+    if (m_isInRouting && screen.isPerspective() && !screen.HasManualTilt() &&
+        screen.GetScale() < ScreenBase::GetStartPerspectiveScale())
+    {
       preferredZoomLevel = static_cast<int>(GetZoomLevel(ScreenBase::GetStartPerspectiveScale() * 1.1));
+    }
     ChangeMode(location::Follow);
+    m_isRouteOverview = m_isInRouting;
     ChangeModelView(m_position, 0.0, m_visiblePixelRect.Center(), preferredZoomLevel);
   }
 }
@@ -639,7 +643,8 @@ bool MyPositionController::UpdateViewportWithAutoZoom()
 
 void MyPositionController::FollowPosition()
 {
-  if ((m_isDirtyViewport || m_isDirtyAutoZoom) && !m_needBlockAnimation)
+  bool const isBlocked = m_needBlockAnimation || (m_isTiltChanging && m_mode == location::Follow);
+  if ((m_isDirtyViewport || m_isDirtyAutoZoom) && !isBlocked)
   {
     if (!UpdateViewportWithAutoZoom() && m_isDirtyViewport)
       UpdateViewport(kDoNotChangeZoom);
@@ -709,6 +714,9 @@ void MyPositionController::ChangeMode(location::EMyPositionMode newMode)
 {
   if (m_isInRouting && (m_mode != newMode) && (newMode == location::FollowAndRotate))
     ResetBlockAutoZoomTimer();
+
+  if (newMode == location::FollowAndRotate)
+    m_isRouteOverview = false;
 
   m_mode = newMode;
   if (m_modeChangeCallback)
@@ -918,6 +926,15 @@ void MyPositionController::CreateAnim(m2::PointD const & oldPos, double oldAzimu
 void MyPositionController::EnablePerspectiveInRouting(bool enablePerspective)
 {
   m_enablePerspectiveInRouting = enablePerspective;
+}
+
+AutoTilt MyPositionController::GetAutoTilt() const
+{
+  if (!m_enablePerspectiveInRouting)
+    return AutoTilt::Flat;
+  if (m_isInRouting)
+    return m_isRouteOverview ? AutoTilt::Overview : AutoTilt::Driving;
+  return m_enableTiltInFreeDrive && m_mode == location::FollowAndRotate ? AutoTilt::Driving : AutoTilt::Flat;
 }
 
 void MyPositionController::EnableAutoZoomInRouting(bool enableAutoZoom)

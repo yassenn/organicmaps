@@ -1,6 +1,7 @@
 #pragma once
 
 #include "drape_frontend/animation/animation.hpp"
+#include "drape_frontend/auto_tilt.hpp"
 #include "drape_frontend/drape_hints.hpp"
 #include "drape_frontend/frame_values.hpp"
 #include "drape_frontend/my_position.hpp"
@@ -110,6 +111,11 @@ public:
   void DeactivateRouting();
 
   void EnablePerspectiveInRouting(bool enablePerspective);
+  /// Tilts the map also without a route, while it follows the position and turns with it.
+  void EnableTiltInFreeDrive(bool enableTilt) { m_enableTiltInFreeDrive = enableTilt; }
+  AutoTilt GetAutoTilt() const;
+  /// In the Follow mode the map is moved to a center calculated for the tilt of that moment, so it waits.
+  void SetTiltChanging(bool isChanging) { m_isTiltChanging = isChanging; }
   void EnableAutoZoomInRouting(bool enableAutoZoom);
 
   void StopLocationFollow();
@@ -199,6 +205,10 @@ private:
   double m_oldDrawDirection;
 
   bool m_enablePerspectiveInRouting;
+  bool m_enableTiltInFreeDrive = false;
+  bool m_isTiltChanging = false;
+  // The user left following a route for a look at the map from above.
+  bool m_isRouteOverview = false;
   bool m_enableAutoZoomInRouting;
   double m_autoScale2d;
   double m_autoScale3d;

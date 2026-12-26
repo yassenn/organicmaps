@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #ifdef DEBUG
 #define TEST_CALL(action) \
@@ -39,6 +40,8 @@ uint64_t constexpr kKineticDelayMs = 500;
 
 float constexpr kForceTapThreshold = 0.75;
 
+// How long the map goes from one automatic tilt to another.
+double constexpr kAutoTiltDurationSec = 0.6;
 // The whole range of the tilt takes this part of the screen height.
 double constexpr kTiltRangeInScreenHeights = 0.45;
 // A smaller tilt is made flat at the end of the gesture.
@@ -272,7 +275,7 @@ ScreenBase const & UserEventStream::ProcessEvents(bool & modelViewChanged, bool 
     {
       m_needTrackCenter = false;
       ref_ptr<SetAutoPerspectiveEvent> perspectiveEvent = make_ref(e);
-      SetAutoPerspective(perspectiveEvent->IsAutoPerspective());
+      SetAutoPerspective(perspectiveEvent->GetTilt());
     }
     break;
     case UserEvent::EventType::ManualTilt:
@@ -306,6 +309,11 @@ ScreenBase const & UserEventStream::ProcessEvents(bool & modelViewChanged, bool 
       m_modelViewChanged = true;
   }
 
+  if (IsAutoTiltChanging())
+  {
+    ApplyAutoTilt();
+    activeFrame = true;
+  }
   ApplyAnimations();
 
   if (GetValidTouchesCount(m_touches) == 1)
@@ -722,17 +730,54 @@ bool UserEventStream::SetFollowAndRotate(m2::PointD const & userPos, m2::PointD 
   return true;
 }
 
-void UserEventStream::SetAutoPerspective(bool isAutoPerspective)
+void UserEventStream::SetAutoPerspective(AutoTilt tilt)
 {
-  // The manual tilt stays, the new mode is used after it.
-  if (!GetCurrentScreen().HasManualTilt())
+  ScreenBase const & screen = GetCurrentScreen();
+  // The manual tilt stays, the new mode is used after it. But a map flattened by hand is flat without the automatic tilt
+  // anyway, and must not stay flat when it is on again.
+  if (tilt == AutoTilt::Flat && screen.HasManualTilt() && screen.GetManualTilt() == 0.0 && m_state != STATE_TILT)
   {
-    if (isAutoPerspective)
-      m_navigator.Enable3dMode();
-    else
-      m_navigator.Disable3dMode();
+    m_navigator.SetAutoTilt({}, GetTiltAnchor());
+    m_navigator.ResetManualTilt(GetTiltAnchor());
   }
-  m_navigator.SetAutoPerspective(isAutoPerspective);
+
+  m_autoTiltFrom = screen.GetAutoTilt();
+  m_autoTiltTo = {.m_close = tilt == AutoTilt::Overview ? 1.0 : 0.0,
+                  .m_driving = tilt == AutoTilt::Driving ? 1.0 : 0.0};
+  m_autoTiltProgress = m_autoTiltFrom == m_autoTiltTo ? 1.0 : 0.0;
+  m_autoTiltElapsed = 0.0;
+}
+
+void UserEventStream::AdvanceAutoTilt(double elapsedSeconds)
+{
+  if (IsAutoTiltChanging())
+    m_autoTiltElapsed += elapsedSeconds;
+}
+
+void UserEventStream::ApplyAutoTilt()
+{
+  double const elapsed = std::exchange(m_autoTiltElapsed, 0.0);
+
+  // The map must not slip from under the fingers. Animations go to a center calculated for the tilt of their beginning,
+  // apart from those that follow the position.
+  if (IsInUserAction() ||
+      (m_animationSystem.AnimationExists(Animation::Object::MapPlane) &&
+       !m_animationSystem.FindAnimation<MapFollowAnimation>(Animation::Type::MapFollow) &&
+       !m_animationSystem.FindAnimation<ParallelAnimation>(Animation::Type::Parallel, kParallelFollowAnim.c_str())))
+  {
+    return;
+  }
+
+  m_autoTiltProgress = std::min(m_autoTiltProgress + elapsed / kAutoTiltDurationSec, 1.0);
+  ScreenBase::TiltShares tilt = m_autoTiltTo;
+  if (IsAutoTiltChanging())
+  {
+    double const t = m_autoTiltProgress * m_autoTiltProgress * (3.0 - 2.0 * m_autoTiltProgress);
+    tilt.m_close = std::lerp(m_autoTiltFrom.m_close, m_autoTiltTo.m_close, t);
+    tilt.m_driving = std::lerp(m_autoTiltFrom.m_driving, m_autoTiltTo.m_driving, t);
+  }
+  if (m_navigator.SetAutoTilt(tilt, GetTiltAnchor()))
+    m_modelViewChanged = true;
 }
 
 bool UserEventStream::OnManualTilt(ref_ptr<ManualTiltEvent> tiltEvent)

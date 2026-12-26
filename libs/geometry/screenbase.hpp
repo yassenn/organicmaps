@@ -90,6 +90,20 @@ public:
   bool isAutoPerspective() const { return m_isAutoPerspective; }
   void SetAutoPerspective(bool isAutoPerspective);
 
+  /// The automatic angle is a mix of two angles that depend on the scale: CalculateAutoPerspectiveAngle(), which is flat
+  /// from GetStartPerspectiveScale() on, and the one for driving, CalculateManualTiltLimit(), which is not. Both shares
+  /// are 0 on the flat map, and a gradual change of them gives a smooth way from one look to another.
+  /// Like the methods below it keeps GetOrg().
+  struct TiltShares
+  {
+    double m_close = 0.0;
+    double m_driving = 0.0;
+
+    bool operator==(TiltShares const &) const = default;
+  };
+  void SetAutoTilt(TiltShares const & tilt);
+  TiltShares GetAutoTilt() const { return m_isAutoPerspective ? m_autoTilt : TiltShares(); }
+
   /// @name Manual tilt.
   /// The angle the user asked for. While it is set, it wins over the automatic perspective. The angle in use is never
   /// above CalculateManualTiltLimit(), so the map flattens when zooming out and tilts again when zooming in.
@@ -188,5 +202,6 @@ private:
   double m_3dScale;
   bool m_isPerspective;
   bool m_isAutoPerspective;
+  TiltShares m_autoTilt;
   double m_manualTilt = kNoManualTilt;
 };

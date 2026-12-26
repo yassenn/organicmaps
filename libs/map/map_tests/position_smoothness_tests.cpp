@@ -165,7 +165,7 @@ public:
     m_stream.AddEvent(make_unique_dp<df::SetCenterEvent>(ToMercator({0, 0}), 17, false /* isAnim */,
                                                          false /* trackVisibleViewport */, nullptr));
     if (m_params.m_navigation)
-      m_stream.AddEvent(make_unique_dp<df::SetAutoPerspectiveEvent>(true));
+      m_stream.AddEvent(make_unique_dp<df::SetAutoPerspectiveEvent>(df::AutoTilt::Driving));
 
     std::mt19937 rng(20261226);
     std::uniform_real_distribution<double> taskDelay(0.002, 0.030);
@@ -236,6 +236,7 @@ public:
       }
 
       df::AnimationSystem::Instance().Advance(frameTime);
+      m_stream.AdvanceAutoTilt(frameTime);
 
       // Messages that came in during the frame: the fix itself, then its repeats every 200 ms.
       double const now = t + frameTime;

@@ -192,8 +192,7 @@ public:
 
   void AllowAutoZoom(bool allowAutoZoom);
 
-  void Allow3dMode(bool allowPerspectiveInNavigation, bool allow3dBuildings);
-  void EnablePerspective();
+  void Allow3dMode(bool allowPerspectiveInNavigation, bool allow3dBuildings, bool tiltInFreeDrive);
 
   void UpdateGpsTrackPoints(std::vector<df::GpsTrackPoint> && toAdd, std::vector<uint32_t> && toRemove);
   void ClearGpsTrackPoints();
