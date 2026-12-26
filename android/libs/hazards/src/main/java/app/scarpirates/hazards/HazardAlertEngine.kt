@@ -115,6 +115,10 @@ class HazardAlertEngine(
 
   /** This parking has made a new trip already: it does so once. */
   private var isParkingOver = false
+
+  /** On a new trip: fixes in a row that were far enough from where he stood, and no nearer than the one before. */
+  private var awayFixes = 0
+  private var awayM = 0.0
   private var lastFixAtMs = 0L
   private val lastAlertedAtMs = HashMap<String, Long>()
 
@@ -162,10 +166,12 @@ class HazardAlertEngine(
       movedFrom = fix
       movedAtMs = nowMs
       isParkingOver = !absent
+      awayFixes = 0
     }
     lastFixAtMs = nowMs
     val bearing = deriveBearing(fix)
-    if (hasMoved(fix) || drives(fix)) {
+    // Without a way it may still be GPS drift, and the place he sets off from has to stay.
+    if (movedFrom == null || drives(fix) || (bearing != null && hasMoved(fix))) {
       movedFrom = fix
       movedAtMs = nowMs
       isParkingOver = false
@@ -189,6 +195,8 @@ class HazardAlertEngine(
         } catch (_: RuntimeException) {
           null
         }) ?: continue
+        // One warning at one spot: the zone speaks once he is past the camera, with what is left of it.
+        if (hazard.isApproximate && hazards.any { speaksFirst(it, hazard, fix, bearing, answers, nowUtc) }) continue
         if (bestZone == null || alert.distanceM < bestZone!!.distanceM) bestZone = alert
         continue
       }
@@ -316,6 +324,25 @@ class HazardAlertEngine(
     return HazardAlert(zone, nearest, zoneLengthM = length, zoneForward = entry == 0)
   }
 
+  /**
+   * Whether [camera] is just ahead on the road of [zone], an approximate one, and warns for itself. A
+   * proven zone is silent then ([HazardAlertService]); this one only waits, as the camera need not be its radar.
+   */
+  private fun speaksFirst(
+    camera: Hazard, zone: Hazard, fix: HazardFix, bearing: Double?, answers: Map<String, UserDirection>, nowUtc: String,
+  ): Boolean {
+    val line = zone.line ?: return false
+    if (camera.type != HazardType.FIXED_CAMERA || camera.line != null || camera.isExpired(nowUtc)) return false
+    val ahead = distanceMeters(fix.lat, fix.lon, camera.lat, camera.lon)
+    if (ahead > SAME_SPOT_M || answers[camera.id] == UserDirection.OPPOSITE || WatchedZone.onOtherRoad(zone, camera.road)) return false
+    if (bearing == null || isBehind(fix, camera, bearing, answers)) return false
+    val offLine = WatchedZone.project(line, camera.lat, camera.lon).distanceM
+    if (offLine <= HazardRouteFilter.CAMERA_CORRIDOR_METERS) return true
+    // Just before the way in, on the road he is on.
+    val toCamera = initialBearingDeg(fix.lat, fix.lon, camera.lat, camera.lon)
+    return offLine <= BEFORE_ZONE_M && HazardRouteFilter.headingDeltaDeg(normalize(toCamera), bearing) <= STRAIGHT_AHEAD_DEG
+  }
+
   /** [id] counts as warned about at [nowMs]: it warns again once the driver has been away from it. */
   fun countAsWarned(id: String, nowMs: Long) {
     lastAlertedAtMs[id] = nowMs
@@ -377,6 +404,7 @@ class HazardAlertEngine(
     lastBearing = null
     movedFrom = null
     isParkingOver = false
+    awayFixes = 0
   }
 
   /**
@@ -384,18 +412,30 @@ class HazardAlertEngine(
    * yet: prefers the device heading, else consecutive fixes. A car that stands still faces the way
    * it last drove: there the step between two fixes is GPS error and points anywhere. Not for ever:
    * on a new trip ([NEW_TRIP_MS]) he may set off either way, and unless the fix says that he drives,
-   * only the way from where he stood tells ([SET_OFF_M]), in a queue too.
+   * only the way from where he stood tells ([setOffBearing]), in a queue too.
    */
   private fun deriveBearing(fix: HazardFix): Double? {
     val bearing = when {
       fix.headingDeg != null || drives(fix) -> bearingOf(fix)
-      lastBearing == null -> movedFrom?.takeIf { distanceMeters(it.lat, it.lon, fix.lat, fix.lon) > SET_OFF_M }
-        ?.let { normalize(initialBearingDeg(it.lat, it.lon, fix.lat, fix.lon)) }
+      lastBearing == null -> setOffBearing(fix)
       stands(fix) -> null
       else -> bearingOf(fix)
     } ?: return if (drives(fix)) null else lastBearing
     lastBearing = bearing
     return bearing
+  }
+
+  /**
+   * The way from where he stood, once several fixes in a row lie clear of it: GPS drift comes back. One
+   * that says the car stands has to be farther out still.
+   */
+  private fun setOffBearing(fix: HazardFix): Double? {
+    val from = movedFrom ?: return null
+    val away = distanceMeters(from.lat, from.lon, fix.lat, fix.lon)
+    val enough = if (fix.speedMps != null && fix.speedMps < STILL_MPS) PARKED_M else SET_OFF_M
+    awayFixes = if (away <= enough) 0 else if (away >= awayM) awayFixes + 1 else 1
+    awayM = away
+    return if (awayFixes >= SET_OFF_FIXES) normalize(initialBearingDeg(from.lat, from.lon, fix.lat, fix.lon)) else null
   }
 
   /** The fix itself says that the car drives; one with neither speed nor heading says nothing. */
@@ -477,6 +517,13 @@ class HazardAlertEngine(
     const val PARKED_M = 100.0
     /** On a new trip this far from where he stood is a way, not a GPS error. */
     const val SET_OFF_M = 40.0
+    const val SET_OFF_FIXES = 3
+    /** A slower fix says that the car stands; a queue creeps faster. */
+    const val STILL_MPS = 0.5
+    /** A camera this near ahead and a zone's way in are one spot: the two warnings would come together. */
+    const val SAME_SPOT_M = 1_000.0
+    const val BEFORE_ZONE_M = 500.0
+    const val STRAIGHT_AHEAD_DEG = 30.0
     /** No position, or no move, for this long: a new trip, zones warn again. */
     const val NEW_TRIP_MS = 2 * 3_600_000L
     /** Rows that come from a publisher's data (pack, bundles, the app's own fetch), and the driver's marks, by id. */

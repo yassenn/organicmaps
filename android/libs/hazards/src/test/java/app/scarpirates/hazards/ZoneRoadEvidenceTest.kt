@@ -228,12 +228,11 @@ class ZoneRoadEvidenceTest {
   }
 
   @Test
-  fun everyShippedZoneHasAReadableNumberExceptOneMoroccanSection() {
+  fun everyShippedZoneHasAReadableNumber() {
     val zones = packRows().filter { WatchedZone.isZone(it) }
-    assertEquals(1_348, zones.size)
+    assertEquals(1_384, zones.size)
     val unread = zones.filter { (if (WatchedZone.isRadarStretch(it)) WatchedZone.moroccanRefsIn(it.road) else WatchedZone.refsIn(it.road)).isEmpty() }
-    val sections = listOf("ma-bo7052-asilah-tanger-0", "ma-bo7052-asilah-tanger-1")
-    assertEquals(sections, unread.map { it.id }.sorted())
+    assertEquals(emptyList<String>(), unread.map { it.id })
   }
 
   @Test

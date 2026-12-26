@@ -86,16 +86,16 @@ class TripPackTest {
     // One device, one row: no Lufop point within 60 m of another camera in the pack.
     val cams = rows().filter { it.type == HazardType.FIXED_CAMERA && it.line == null && !it.id.startsWith("lufop-") }
     for (l in lufop) assertTrue(l.id, cams.none { metres(it.lat, it.lon, l.lat, l.lon) < 60.0 })
-    // The decree's 16 motorway stretches, and the 5 stretches on numbered roads that could be placed.
+    // The decree's 16 motorway stretches, and the 41 stretches on numbered roads: 5 placed, 36 approximately.
     val decree = ma.filter { it.id.startsWith("ma-bo7052-") }
-    assertEquals(21, decree.size)
+    assertEquals(57, decree.size)
     assertTrue(decree.all { it.line != null && it.road != null })
     val motorways = decree.filter { it.type == HazardType.DANGER_ZONE }
     assertEquals(16, motorways.size)
-    // Each along its own carriageway, from where it starts; the two over two motorways know their ends only.
-    assertEquals(setOf("ma-bo7052-asilah-tanger-0", "ma-bo7052-asilah-tanger-1"), motorways.filter { it.line!!.size == 2 }.map { it.id }.toSet())
+    // Each along its own carriageway, from where it starts.
+    assertTrue(motorways.all { it.line!!.size > 20 })
     for (m in motorways) assertEquals(m.id, listOf(m.lat, m.lon), m.line!![0])
-    assertEquals(5, decree.count { it.type == HazardType.POSSIBLE_RADAR && it.id.startsWith("ma-bo7052-row-") })
+    assertEquals(41, decree.count { it.type == HazardType.POSSIBLE_RADAR && it.id.startsWith("ma-bo7052-row-") })
   }
 
   @Test
@@ -145,8 +145,14 @@ class TripPackTest {
   @Test
   fun theShippedPackHoldsTheZones() {
     val zones = rows().filter { it.type == HazardType.POSSIBLE_RADAR }
-    assertEquals(5, zones.size)
-    assertEquals(zoneData().filter { it.type == HazardType.POSSIBLE_RADAR }.sortedBy { it.id }, zones.sortedBy { it.id })
+    assertEquals(41, zones.size)
+    val placed = zoneData().filter { it.type == HazardType.POSSIBLE_RADAR }.sortedBy { it.id }
+    val ids = placed.map { it.id }.toSet()
+    assertEquals(placed, zones.filter { it.id in ids }.sortedBy { it.id }.map { it.copy(approxM = null) })
+    // Three of them, and every one of the others, say that they are approximate.
+    assertEquals(setOf(243, 319).map { "ma-bo7052-row-$it" }.toSet(), zones.filter { !it.isApproximate }.map { it.id }.toSet())
+    assertTrue(zones.filter { it.isApproximate }.all { it.approxM!! in 60..14_000 })
+    assertTrue(rows().none { it.isApproximate && it.type != HazardType.POSSIBLE_RADAR })
   }
 
   @Test

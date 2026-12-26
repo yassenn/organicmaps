@@ -418,6 +418,38 @@ class RadarHereTest {
   }
 
   @Test
+  fun gpsDriftWhileParkedIsNoSettingOff() {
+    // Out to the peak and back, 10 m a fix, along the road and across it; without a speed: jumps of two fixes.
+    for (speed in listOf(0.0, 0.3, null)) for (across in listOf(false, true)) for (way in listOf(1, -1)) for (hours in listOf(1, 3)) {
+      fresh()
+      clock += 24 * 3_600_000L
+      put(moroccan)
+      val label = "speed $speed, across $across, way $way, $hours h"
+      val parked = (0 until hours * 400).mapNotNull { i ->
+        val drift = way * if (speed == null) (if (i % 20 in 10..11) 0.07 else 0.0) else (if (i % 20 <= 9) i % 20 else 19 - i % 20) * 0.01
+        bare(if (across) at(-0.3, drift) else at(-0.3 + drift), speed)
+      }
+      assertEquals("$label: parked", 0, parked.size)
+      val off = (1..60).mapNotNull { bare(at(-0.3 + it * 0.02), speed?.let { 20.0 }, 1_000) }
+      assertEquals("$label: driving", 1, off.size)
+    }
+  }
+
+  @Test
+  fun afterAChangeOfSettingsAPhoneWithoutSpeedStillWarns() {
+    put(moroccan)
+    (0..20).forEach { bare(at(-2.0 + it * 0.02), null, 1_000) }
+    HazardAlertService.reset()
+    assertEquals(1, (0..100).mapNotNull { bare(at(-1.5 + it * 0.02), null, 1_000) }.size)
+  }
+
+  @Test
+  fun aPhoneThatAlwaysSaysSpeedZeroStillWarns() {
+    put(moroccan)
+    assertEquals(1, (0..100).mapNotNull { bare(at(-1.0 + it * 0.02), 0.0, 1_000) }.size)
+  }
+
+  @Test
   fun parkedTwiceForHoursIsTwoNewTrips() {
     put(moroccan)
     assertEquals(1, drive(-3.0, -0.3).size)
