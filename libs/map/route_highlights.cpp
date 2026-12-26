@@ -5,8 +5,10 @@
 #include "geometry/rect2d.hpp"
 
 #include "base/assert.hpp"
+#include "base/math.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <optional>
 
@@ -37,14 +39,28 @@ int Priority(std::string const & color)
   return color.empty() ? 0 : 1;
 }
 
+// Half the side of a mercator box around |p| that holds everything within kMatchRadiusM of it.
+// A metre grows with 1/cos(lat) in mercator; the 10% is slack for rounding.
+double MatchMarginMerc(m2::PointD const & p)
+{
+  return 1.1 * mercator::MetersToMercator(kMatchRadiusM) / std::cos(math::DegToRad(mercator::YToLat(p.y)));
+}
+
 // Distance in metres along |polyline| of |p|'s projection, or nullopt when |p| is off the route.
 std::optional<double> Project(std::vector<m2::PointD> const & polyline, std::vector<double> const & cumulativeM,
                               m2::PointD const & p)
 {
   double bestM = std::numeric_limits<double>::max();
   double along = 0.0;
+  double const margin = MatchMarginMerc(p);
   for (size_t i = 0; i + 1 < polyline.size(); ++i)
   {
+    // Nearly every segment of a long route is far from |p|: skip it before any trigonometry.
+    auto const & a = polyline[i];
+    auto const & b = polyline[i + 1];
+    if (std::max(a.x, b.x) < p.x - margin || std::min(a.x, b.x) > p.x + margin || std::max(a.y, b.y) < p.y - margin ||
+        std::min(a.y, b.y) > p.y + margin)
+      continue;
     m2::ParametrizedSegment<m2::PointD> const segment(polyline[i], polyline[i + 1]);
     m2::PointD const closest = segment.ClosestPointTo(p);
     double const d = mercator::DistanceOnEarth(closest, p);
@@ -116,9 +132,12 @@ std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & po
     cumulativeM[i] = cumulativeM[i - 1] + mercator::DistanceOnEarth(polyline[i - 1], polyline[i]);
     bounds.Add(polyline[i]);
   }
-  // MetersToMercator() is exact at the equator only; x2 keeps the margin safe up to 60 deg.
-  double const marginMerc = 2.0 * mercator::MetersToMercator(kMatchRadiusM);
-  bounds.Inflate(marginMerc, marginMerc);
+  auto const nearBounds = [&bounds](m2::PointD const & p)
+  {
+    double const margin = MatchMarginMerc(p);
+    return p.x >= bounds.minX() - margin && p.x <= bounds.maxX() + margin && p.y >= bounds.minY() - margin &&
+           p.y <= bounds.maxY() + margin;
+  };
 
   std::vector<std::string> colors(polyline.size() - 1);
   bool any = false;
@@ -126,7 +145,7 @@ std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & po
   {
     m2::PointD const to = mercator::FromLatLon(h.m_to);
     m2::PointD const from = mercator::FromLatLon(h.m_from);
-    if (!bounds.IsPointInside(to) && !bounds.IsPointInside(from))
+    if (!nearBounds(to) && !nearBounds(from))
       continue;
 
     auto const toM = Project(polyline, cumulativeM, to);

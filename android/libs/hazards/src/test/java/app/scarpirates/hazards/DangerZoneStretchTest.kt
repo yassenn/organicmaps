@@ -23,6 +23,22 @@ class DangerZoneStretchTest {
     asset.inputStream().use { TripPack.read(it) }!!.rows.filter { it.type == HazardType.DANGER_ZONE && it.id.startsWith("ma-bo7052-") }
   }
 
+  /** The decree names towns only; the number is OpenStreetMap's, where both ends lie on one motorway. */
+  @Test
+  fun fiveSectionsKnowTheirMotorwayAndTheOthersNone() {
+    assertEquals(16, rows.size)
+    val refs = rows.associate { it.id.removePrefix("ma-bo7052-") to WatchedZone.moroccanRefsIn(it.road!!).toSet() }
+    val known = mapOf(
+      "kenitra-moulaybousselham" to "A5", "larache-asilah" to "A5", "sidibouknadel-kenitra" to "A5",
+      "skhirat-rabat" to "A1", "tetouan-fnideq" to "A7",
+    )
+    for ((id, found) in refs) assertEquals(id, setOfNotNull(known[id.dropLast(2)]), found)
+    // Its own number proves the road; another motorway's does not (they have been renumbered), the shape decides then.
+    val numbered = rows.first { it.id == "ma-bo7052-skhirat-rabat-0" }
+    assertEquals(WatchedZone.RoadMatch.SAME, WatchedZone.roadMatch(numbered, "A1"))
+    assertEquals(WatchedZone.RoadMatch.UNKNOWN, WatchedZone.roadMatch(numbered, "A5"))
+  }
+
   /** Points every 200 m from [before] metres ahead of [a] to [after] metres past [b], moved [side] metres to the right. */
   private fun line(a: List<Double>, b: List<Double>, before: Double, after: Double, side: Double = 0.0): List<List<Double>> {
     val len = WatchedZone.meters(a[0], a[1], b[0], b[1])
