@@ -4175,16 +4175,25 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
   // Has all the words, except "of".
   TestPOI port(FromLatLon(41.35, 2.16), "Port Spain", "en");
   port.SetTypes({{"leisure", "marina"}});
+  // "Port" is a translation of "Puerto".
+  TestCity puertoReal(FromLatLon(36.53, -6.19), "Puerto Real", "en", 50 /* rank */);
+  TestPOI portReal(FromLatLon(41.36, 2.16), "Port Real", "en");
+  portReal.SetTypes({{"leisure", "marina"}});
 
   auto const worldId = BuildWorld([&](TestMwmBuilder & builder)
   {
     builder.Add(city);
+    builder.Add(puertoReal);
     builder.Add(london);
     builder.Add(cityOfLondon);
     builder.Add(spain);
   });
   RegisterCountry("Spain", RectByCenterXYAndSizeInMeters(FromLatLon(40, -4), 1.0E6));
-  BuildCountry("Spain", [&](TestMwmBuilder & builder) { builder.Add(port); });
+  BuildCountry("Spain", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(port);
+    builder.Add(portReal);
+  });
 
   SetViewport(ms::LatLon(41.39, 2.17), 10000 /* radiusM */);
 
@@ -4198,6 +4207,9 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
   testFirst("port of sp", city);
   testFirst("port of spain", city);
   testFirst("port of spain ", city);
+  testFirst("puerto real", puertoReal);
+  testFirst("puerto real ", puertoReal);
+  testFirst("city of lo", cityOfLondon);
   testFirst("city of lond", cityOfLondon);
   testFirst("city of london ", cityOfLondon);
 }

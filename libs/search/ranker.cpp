@@ -200,12 +200,13 @@ public:
       if (IsLinkWord(m_params.GetToken(i).GetOriginal()))
         m_skipLinkWords = false;
 
-    // Processor removes "of" from the query like "port of algeciras", but it can be a name of the locality.
-    if (m_skipLinkWords)
+    // Processor removes "of" from the query like "port of algeciras" and QueryParams translates "puerto" to "port",
+    // but they can be a part of the locality's name: "Port of Spain", "Puerto Real".
+    auto tokens = TokensVector(m_ranker.m_params.m_query.m_query).GetTokens();
+    if (tokens.size() > 1 && std::any_of(tokens.begin(), tokens.end(), [this](strings::UniString const & s)
+    { return (m_skipLinkWords && IsLinkWord(s)) || IsTranslatedGenericWord(s); }))
     {
-      auto tokens = TokensVector(m_ranker.m_params.m_query.m_query).GetTokens();
-      if (std::any_of(tokens.begin(), tokens.end(), &IsLinkWord))
-        m_tokensWithLinkWords = std::move(tokens);
+      m_typedTokens = std::move(tokens);
     }
   }
 
@@ -486,7 +487,7 @@ public:
   // Returns true if the name is equal to the typed query, or starts with it when the last word is not finished.
   bool IsRequestedName(Tokens const & name) const
   {
-    auto const & query = m_tokensWithLinkWords;
+    auto const & query = m_typedTokens;
     if (m_ranker.m_params.m_query.m_prefix.empty())
       return name == query;
     return name.size() >= query.size() && std::equal(query.begin(), query.end() - 1, name.begin()) &&
@@ -518,7 +519,7 @@ public:
 
     if (Model::IsLocalityType(info.m_type))
     {
-      if (!m_tokensWithLinkWords.empty())
+      if (!m_typedTokens.empty())
       {
         ft.ForEachName([&](int8_t lang, std::string_view name)
         {
@@ -1018,8 +1019,8 @@ private:
   // Skip "of" in features' names if there is no one in the query.
   bool m_skipLinkWords = true;
 
-  // All tokens of the query if some link words were removed from it, empty otherwise.
-  Tokens m_tokensWithLinkWords;
+  // Tokens of the query as they were typed, if some of them were removed or translated, empty otherwise.
+  Tokens m_typedTokens;
 
   std::map<std::pair<FeatureID, TokenRange>, CityNames> m_cityNames;
   // Category types for each token of the query, filled on demand.
@@ -1324,7 +1325,7 @@ void Ranker::PreferExactNames()
   // "pizzeria napoli": the one next to the user is better than the same one in Napoli.
   prefer([](RankerResult const & r) { return r.m_isNearFullMatch; },
          [](RankerResult const & r) { return r.m_isFarCityInName; });
-  // "port of spain": the city is better than any port in Spain.
+  // "port of spain": the city is better than any port in Spain. "puerto real": better than "Real ..." in "el Port".
   prefer([](RankerResult const & r) { return r.m_isRequestedLocality; }, [](RankerResult const &) { return true; });
 }
 
