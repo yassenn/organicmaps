@@ -45,8 +45,8 @@ public:
   void SetHazardId(std::string const & hazardId);
   std::string const & GetHazardId() const;
 
-  // A radar the driver marked himself (RadarHere.MARK_PREFIX on the Android side). Only these open
-  // a place page when tapped: it is where he removes them.
+  // A radar the driver marked himself (RadarHere.MARK_PREFIX on the Android side). Tapped, it opens
+  // the place page where he removes it. The other cameras open theirs by the rules of hazard_tap.hpp.
   bool IsDriversOwn() const { return m_hazardId.starts_with("local-here-"); }
 
   void SetHazardType(Type type);

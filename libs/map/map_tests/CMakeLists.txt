@@ -16,6 +16,7 @@ set(SRC
   gps_track_storage_test.cpp
   gps_track_test.cpp
   hazard_mark_tests.cpp
+  hazard_tap_tests.cpp
   kmz_unarchive_test.cpp
   mwm_url_tests.cpp
   night3d_look_tests.cpp

@@ -142,6 +142,8 @@ public:
   bool IsRelationTrack() const { return m_trackId == kml::kTempRelationTrackId; }
   bool IsMyPosition() const { return m_selectedObject == df::SelectionShape::ESelectedObject::OBJECT_MY_POSITION; }
   bool IsRoutePoint() const { return m_isRoutePoint; }
+  /// A hazard mark: the subtitle is its id, for the app and never for people.
+  bool IsHazard() const { return m_isHazard; }
   bool IsRoadType() const { return m_roadType != RoadWarningMarkType::Count; }
   bool HasMetadata() const { return m_hasMetadata; }
 
@@ -229,6 +231,7 @@ public:
   void SetIntermediateIndex(size_t index) { m_intermediateIndex = index; }
   size_t GetIntermediateIndex() const { return m_intermediateIndex; }
   void SetIsRoutePoint() { m_isRoutePoint = true; }
+  void SetIsHazard() { m_isHazard = true; }
 
   /// Road type
   void SetRoadType(FeatureType & ft, RoadWarningMarkType type, std::string const & localizedType,
@@ -336,6 +339,8 @@ private:
   RouteMarkType m_routeMarkType = RouteMarkType::Start;
   size_t m_intermediateIndex = 0;
   bool m_isRoutePoint = false;
+
+  bool m_isHazard = false;
 
   /// Road type
   RoadWarningMarkType m_roadType = RoadWarningMarkType::Count;

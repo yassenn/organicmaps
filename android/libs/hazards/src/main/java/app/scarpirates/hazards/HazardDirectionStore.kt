@@ -16,7 +16,7 @@ enum class UserDirection {
   /** Monitors the opposite carriageway -> the driver's side is not enforced. */
   OPPOSITE,
 
-  /** Driver declined ("Not sure") -> don't ask again; keep the row visible. */
+  /** "Not sure": counts like no answer. The row stays visible and the next approach asks again. */
   UNSURE;
 
   companion object {
@@ -25,7 +25,7 @@ enum class UserDirection {
 }
 
 /**
- * Per-camera direction overrides set from the approach card, persisted as one JSON map
+ * Per-camera direction overrides set from the approach card and the camera's card on the map, persisted as one JSON map
  * (hazard id -> [UserDirection]) in SharedPreferences so no DB migration is needed.
  */
 class HazardDirectionStore(context: Context) {

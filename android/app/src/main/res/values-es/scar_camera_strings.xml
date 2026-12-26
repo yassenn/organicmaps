@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="scar_camera_fixed">Radar fijo</string>
+  <string name="scar_camera_mobile">Radar móvil</string>
+  <string name="scar_camera_red_light">Cámara de semáforo</string>
+  <string name="scar_camera_zone">Zona con controles de radar móvil</string>
+  <string name="scar_camera_source">Fuente: %1$s</string>
+  <string name="scar_camera_source_madrid">Ayuntamiento de Madrid</string>
+  <string name="scar_camera_source_driver">Avisado por ti</string>
+  <string name="scar_camera_source_report">Avisado por conductores</string>
+  <string name="scar_camera_heading">Según sus datos, controla el tráfico hacia el %1$s.</string>
+  <string-array name="scar_camera_compass">
+    <item>norte</item>
+    <item>noreste</item>
+    <item>este</item>
+    <item>sureste</item>
+    <item>sur</item>
+    <item>suroeste</item>
+    <item>oeste</item>
+    <item>noroeste</item>
+  </string-array>
+  <string name="scar_camera_answer_none">No has dicho qué lado controla.</string>
+  <string name="scar_camera_answer_ours">Has dicho que controla tu lado. Te avisa vayas en el sentido que vayas.</string>
+  <string name="scar_camera_answer_opposite">Has dicho que controla el otro lado. Sin aviso de voz, vayas en el sentido que vayas.</string>
+  <string name="scar_camera_answer_unsure">Has dicho que no sabes qué lado controla.</string>
+  <string name="scar_camera_both_ways">Se controla en los dos sentidos.</string>
+  <string name="scar_camera_clear">Borrar respuesta</string>
+  <string name="scar_camera_gone">No se encuentran los datos de este radar. Puede que se haya eliminado.</string>
+  <!-- The approach card, which offers the same choices -->
+  <string name="scar_direction_question">Radar más adelante, sentido desconocido. ¿Controla tu lado?</string>
+  <string name="scar_direction_ours">Mi lado</string>
+  <string name="scar_direction_opposite">El otro lado</string>
+  <string name="scar_direction_unsure">No lo sé</string>
+  <string name="scar_direction_question_recheck">Marcaste que este radar controla el otro lado. ¿Sigue siendo así?</string>
+  <string name="scar_direction_thanks">Gracias. Anotado para la próxima vez.</string>
+</resources>
