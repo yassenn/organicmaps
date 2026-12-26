@@ -301,20 +301,6 @@ RoutesBuilder::Result RoutesBuilder::Processor::operator()(Params const & params
 
     if (resultCode != RouterResultCode::NoError)
       break;
-    for (auto const & r : routesResult.m_routes)
-    {
-      // Measuring only: prints a fingerprint of each returned route.
-      routing::Route rr(r);
-      size_t h = 1469598103934665603ULL, n = 0;
-      for (auto const & seg : rr.GetRouteSegments())
-      {
-        auto const & g = seg.GetSegment();
-        for (uint64_t v : {uint64_t(g.GetMwmId()), uint64_t(g.GetFeatureId()), uint64_t(g.GetSegmentIdx()), uint64_t(g.IsForward())})
-          h = (h ^ v) * 1099511628211ULL;
-        ++n;
-      }
-      LOG(LINFO, ("RS ROUTE dist", rr.GetTotalDistanceMeters(), "eta", rr.GetTotalTimeSec(), "segs", n, "hash", h));
-    }
 
     timeSum += timer.ElapsedSeconds();
   }
