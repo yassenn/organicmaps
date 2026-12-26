@@ -18,6 +18,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import app.organicmaps.R
 import app.scarpirates.hazards.Hazard
+import app.scarpirates.hazards.HazardAlert
 import app.scarpirates.hazards.HazardFix
 import app.scarpirates.hazards.HazardType
 import app.scarpirates.hazards.RadarHere
@@ -229,7 +230,8 @@ class RadarHereButtonTest {
   @Test
   fun aWarningCardGoesAboveTheButtonWhichStays() = onEveryScreen { label ->
     val card = LayoutInflater.from(frame.context).inflate(R.layout.scar_hazard_alerter_card, frame, false)
-    card.findViewById<TextView>(R.id.scar_alerter_text).text = "Possible radar · approximate · next 9 km"
+    card.findViewById<TextView>(R.id.scar_alerter_text).text =
+      MapButtonsController.alertText(frame.context, HazardAlert(zone.copy(approxM = 2000), 500.0, 9_000.0))
     // Bottom centre, where MapButtonsController puts it.
     val lp = whole.layoutParams.let {
       if (it is android.widget.RelativeLayout.LayoutParams) android.widget.RelativeLayout.LayoutParams(-2, -2).apply {
@@ -292,5 +294,14 @@ class RadarHereButtonTest {
     button!!.start()
     assertTrue("back in one it is there", isUp(whole))
     assertFalse("and the label is gone", isUp(frame.findViewById(R.id.build_version)))
+  }
+
+  @Test
+  fun theWarningSaysThatAZoneIsApproximate() {
+    show(false, "en-w360dp-h780dp-port-xhdpi")
+    fun text(h: Hazard) = MapButtonsController.alertText(frame.context, HazardAlert(h, 500.0, 9_000.0))
+    assertEquals("Possible radar · approximate · next 9 km", text(zone.copy(approxM = 2000)))
+    assertEquals("Possible radar · next 9 km", text(zone))
+    assertTrue(frame.context.getString(R.string.hazard_legend_meaning_possible_radar).contains("approximate"))
   }
 }
