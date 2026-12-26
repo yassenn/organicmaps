@@ -24,13 +24,16 @@ hazard_tap::CameraFinder Tap(std::optional<m2::PointD> const & place = {})
   return {tap, Around(tap, 20.0), Around(tap, 12.0), place};
 }
 
-HazardMark Mark(m2::PointD const & pt, Type type = Type::FixedCamera, std::string const & id = "osm-test-1")
+// Marks can be neither copied nor moved, so this is a class and not a function.
+struct Mark : HazardMark
 {
-  HazardMark mark(pt);
-  mark.SetHazardId(id);
-  mark.SetHazardType(type);
-  return mark;
-}
+  explicit Mark(m2::PointD const & pt, Type type = Type::FixedCamera, std::string const & id = "osm-test-1")
+    : HazardMark(pt)
+  {
+    SetHazardId(id);
+    SetHazardType(type);
+  }
+};
 
 UNIT_TEST(HazardTap_OnlyCamerasOpenACard)
 {
