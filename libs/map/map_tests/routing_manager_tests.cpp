@@ -462,6 +462,101 @@ UNIT_TEST(RoutingManager_SwapStartAndFinishRequiresBothEndpoints)
   }
 }
 
+// The calls that RoutingController.setStartPoint() makes on Android.
+void PickStart(RoutingManager & manager, RouteMarkData const & point)
+{
+  auto const points = manager.GetRoutePoints();
+  for (int i = 0; i < 2; ++i)
+    manager.AddRoutePoint(RouteMarkData(point), true /* optimize */);
+  if (!points.empty() && points.back().m_pointType == RouteMarkType::Finish)
+    manager.AddRoutePoint(RouteMarkData(points.back()), true /* optimize */);
+}
+
+// The calls that RoutingController.setEndPoint() makes on Android.
+void PickFinish(RoutingManager & manager, RouteMarkData const & point)
+{
+  auto const points = manager.GetRoutePoints();
+  manager.AddRoutePoint(RouteMarkData(point), true /* optimize */);
+  if (!points.empty() && points.front().m_pointType == RouteMarkType::Start)
+    manager.AddRoutePoint(RouteMarkData(points.front()), true /* optimize */);
+  manager.AddRoutePoint(RouteMarkData(point), true /* optimize */);
+}
+
+enum class PickWay
+{
+  Start,
+  Finish,
+  ReplaceStart,
+  ReplaceFinish,
+  Append
+};
+
+UNIT_TEST(RoutingManager_MyPositionAtBothEndsKeepsAllPoints)
+{
+  double constexpr kPickedBefore = 1.0;
+  double constexpr kCurrent = 2.0;
+  double constexpr kOtherEnd = 100.0;
+
+  for (auto const way :
+       {PickWay::Start, PickWay::Finish, PickWay::ReplaceStart, PickWay::ReplaceFinish, PickWay::Append})
+  {
+    bool const pickStart = way == PickWay::Start || way == PickWay::ReplaceStart;
+    for (size_t stopsCount : {0, 1, 3})
+    {
+      Framework framework(FrameworkParams(false /* m_enableDiffs */));
+      auto & manager = framework.GetRoutingManager();
+      framework.GetBookmarkManager().MyPositionMark().SetUserPosition({kCurrent, kCurrent}, true /* hasPosition */);
+
+      // The current position is the end that is not going to be picked.
+      auto start = MakeRoutePoint(RouteMarkType::Start, 0, pickStart ? kOtherEnd : kPickedBefore);
+      start.m_isMyPosition = !pickStart;
+      manager.AddRoutePoint(std::move(start), false /* optimize */);
+      std::vector<double> expectedStops;
+      for (size_t i = 0; i < stopsCount; ++i)
+      {
+        double const coord = 10.0 * (i + 1);
+        manager.AddRoutePoint(MakeRoutePoint(RouteMarkType::Intermediate, i, coord), false /* optimize */);
+        expectedStops.push_back(coord);
+      }
+      auto finish = MakeRoutePoint(RouteMarkType::Finish, 0, pickStart ? kPickedBefore : kOtherEnd);
+      finish.m_isMyPosition = pickStart;
+      manager.AddRoutePoint(std::move(finish), false /* optimize */);
+
+      auto myPosition = MakeRoutePoint(pickStart ? RouteMarkType::Start : RouteMarkType::Finish, 0, kCurrent);
+      myPosition.m_isMyPosition = true;
+      myPosition.m_title = "Current position";
+      switch (way)
+      {
+      case PickWay::Start: PickStart(manager, myPosition); break;
+      case PickWay::Finish: PickFinish(manager, myPosition); break;
+      case PickWay::ReplaceStart:
+      case PickWay::ReplaceFinish:
+      {
+        auto const type = myPosition.m_pointType;
+        manager.ReplaceRoutePoint(type, 0 /* intermediateIndex */, std::move(myPosition));
+        break;
+      }
+      case PickWay::Append:
+        TEST(manager.ContinueRouteToPoint(std::move(myPosition)), ());
+        expectedStops.push_back(kOtherEnd);
+        break;
+      }
+
+      auto const points = manager.GetRoutePoints();
+      TEST_EQUAL(GetStopCoordinates(manager), expectedStops, (static_cast<int>(way), stopsCount));
+      TEST_EQUAL(points.size(), expectedStops.size() + 2, (static_cast<int>(way), stopsCount));
+      // The start follows the current position, the finish stays where the current position was when it was picked.
+      TEST(points.front().m_pointType == RouteMarkType::Start, ());
+      TEST(points.front().m_isMyPosition, ());
+      TEST(points.back().m_pointType == RouteMarkType::Finish, ());
+      TEST(!points.back().m_isMyPosition, ());
+      TEST(points.back().m_isVisible, ());
+      TEST_EQUAL(points.back().m_position, m2::PointD(kCurrent, kCurrent), ());
+      TEST_EQUAL(points.back().m_title, "Current position", ());
+    }
+  }
+}
+
 UNIT_TEST(RoutingManager_MoveSingleRoutePointBetweenEndpoints)
 {
   Framework framework(FrameworkParams(false /* m_enableDiffs */));
