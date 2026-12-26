@@ -31,4 +31,8 @@
   <!-- Free-drive speed box: opaque, so the map scale and labels never show through the speed.
        Same hue as bg_menu without its transparency. -->
   <color name="scar_speed_box_surface">#FFFFFFFF</color>
+
+  <!-- Build version label: plain see-through text, dark on the day map and light on the night map. The map style
+       follows the same light or dark theme (ThemeSwitcher.synchronizeMapStyle). -->
+  <color name="scar_build_version">#99000000</color>
 </resources>

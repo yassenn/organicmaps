@@ -305,9 +305,6 @@
 
     <!-- SCA-54 Rev 3 "quiet cockpit" map home (dock, rail, capsule, report, legend). -->
     <string name="scar_dock_directions">Directions</string>
-    <string name="scar_dock_search">Search</string>
-    <string name="scar_dock_saved">Saved</string>
-    <string name="scar_dock_menu">Menu</string>
     <string name="scar_report_hazard">Report hazard</string>
     <string name="scar_report_title">Report a hazard</string>
     <string name="scar_report_queued">Report queued · sent on next sync</string>

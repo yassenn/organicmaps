@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SCA-54 Rev 3 §3.1 — bottom dock: one pill container holding exactly four
-     labelled controls (Directions · Search · Saved · Menu). The four control ids
-     are unchanged, so MapButtonsController handlers keep working untouched. -->
+     icon controls (Directions · Search · Saved · Menu). Their names are the content
+     descriptions, which MapButtonsController also shows as long-press tooltips. -->
 <RelativeLayout
   xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -11,88 +11,38 @@
   <LinearLayout
     android:id="@+id/scar_dock"
     android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
+    android:layout_height="@dimen/scar_dock_height"
     android:layout_centerInParent="true"
     android:layout_marginStart="@dimen/scar_dock_margin"
     android:layout_marginEnd="@dimen/scar_dock_margin"
     android:background="@drawable/bg_scar_dock"
-    android:baselineAligned="false"
+    android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="@dimen/scar_space_2"
-    android:paddingEnd="@dimen/scar_space_2"
-    android:paddingTop="@dimen/scar_space_1"
-    android:paddingBottom="@dimen/scar_space_1">
+    android:paddingEnd="@dimen/scar_space_2">
 
-    <LinearLayout
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:minWidth="@dimen/scar_dock_control_min"
-      android:gravity="center_horizontal"
-      android:orientation="vertical">
-      <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/btn_directions"
-        style="@style/MwmWidget.MapButton.Dock"
-        android:contentDescription="@string/scar_dock_directions"
-        app:srcCompat="@drawable/ic_route_to" />
-      <TextView
-        style="@style/MwmWidget.ScarDockLabel"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/scar_dock_directions" />
-    </LinearLayout>
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+      android:id="@+id/btn_directions"
+      style="@style/MwmWidget.MapButton.Dock"
+      android:contentDescription="@string/scar_dock_directions"
+      app:srcCompat="@drawable/ic_route_to" />
 
-    <LinearLayout
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:minWidth="@dimen/scar_dock_control_min"
-      android:gravity="center_horizontal"
-      android:orientation="vertical">
-      <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/btn_search"
-        style="@style/MwmWidget.MapButton.Dock"
-        android:contentDescription="@string/search"
-        app:srcCompat="@drawable/ic_search" />
-      <TextView
-        style="@style/MwmWidget.ScarDockLabel"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/scar_dock_search" />
-    </LinearLayout>
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+      android:id="@+id/btn_search"
+      style="@style/MwmWidget.MapButton.Dock"
+      android:contentDescription="@string/search"
+      app:srcCompat="@drawable/ic_search" />
 
-    <LinearLayout
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:minWidth="@dimen/scar_dock_control_min"
-      android:gravity="center_horizontal"
-      android:orientation="vertical">
-      <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/btn_bookmarks"
-        style="@style/MwmWidget.MapButton.Dock"
-        android:contentDescription="@string/bookmarks"
-        app:srcCompat="@drawable/ic_bookmarks_and_tracks" />
-      <TextView
-        style="@style/MwmWidget.ScarDockLabel"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/scar_dock_saved" />
-    </LinearLayout>
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+      android:id="@+id/btn_bookmarks"
+      style="@style/MwmWidget.MapButton.Dock"
+      android:contentDescription="@string/bookmarks"
+      app:srcCompat="@drawable/ic_bookmarks_and_tracks" />
 
-    <LinearLayout
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:minWidth="@dimen/scar_dock_control_min"
-      android:gravity="center_horizontal"
-      android:orientation="vertical">
-      <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/menu_button"
-        style="@style/MwmWidget.MapButton.Dock"
-        android:contentDescription="@string/menu"
-        app:srcCompat="@drawable/ic_menu_open" />
-      <TextView
-        style="@style/MwmWidget.ScarDockLabel"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/scar_dock_menu" />
-    </LinearLayout>
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+      android:id="@+id/menu_button"
+      style="@style/MwmWidget.MapButton.Dock"
+      android:contentDescription="@string/menu"
+      app:srcCompat="@drawable/ic_menu_open" />
   </LinearLayout>
 </RelativeLayout>

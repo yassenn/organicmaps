@@ -26,4 +26,5 @@
   <!-- Free-drive speed box: opaque, so the map scale and labels never show through the speed.
        Same hue as bg_menu (night) without its transparency. -->
   <color name="scar_speed_box_surface">#FF2D3237</color>
+  <color name="scar_build_version">#99FFFFFF</color>
 </resources>
