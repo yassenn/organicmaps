@@ -115,24 +115,28 @@ class CloseCamerasTest {
 
   @Test
   fun theSecondRowWarnsAgainOnTheNextPassLikeTheFirst() {
-    // Both rows come free together once the driver is far away: the next pass is one warning again.
+    // Both rows come free together once the driver is far away. The next pass is offered the second
+    // row only: had it stayed marked as warned, that pass would be silent.
     val a = cam("dgt-a", HazardType.FIXED_CAMERA, 40.0, -3.7)
     val b = cam("dgt-b", HazardType.FIXED_CAMERA, 40.0, -3.7)
     val engine = HazardAlertEngine(HazardAlertThresholds())
     var t = t0
-    var count = 0
-    repeat(2) {
+    fun pass(rows: List<Hazard>): List<String> {
+      val out = ArrayList<String>()
       var m = -1500.0
       while (m <= 1500.0) {
-        engine.onLocation(HazardFix(north(m), -3.7, 0.0, 14.0), t, listOf(a, b))?.let { count++ }
+        engine.onLocation(HazardFix(north(m), -3.7, 0.0, 14.0), t, rows)?.let { out.add(it.hazard.id) }
         m += 14.0
         t += 1000L
       }
-      // Back to the start by another road, out of range.
-      engine.onLocation(HazardFix(north(-1500.0), -3.8, 0.0, 14.0), t, listOf(a, b))
+      // Back to the start by another road, out of range; well within the timed re-arm.
+      engine.onLocation(HazardFix(north(-1500.0), -3.8, 0.0, 14.0), t, rows)
       t += 60_000L
+      return out
     }
-    assertEquals(2, count)
+    assertEquals(listOf("dgt-a"), pass(listOf(a, b)))
+    assertEquals(listOf("dgt-b"), pass(listOf(b)))
+    assertEquals(1, pass(listOf(a, b)).size)
   }
 
   @Test

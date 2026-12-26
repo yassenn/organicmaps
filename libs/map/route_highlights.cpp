@@ -5,8 +5,10 @@
 #include "geometry/rect2d.hpp"
 
 #include "base/assert.hpp"
+#include "base/math.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <optional>
 
@@ -37,26 +39,69 @@ int Priority(std::string const & color)
   return color.empty() ? 0 : 1;
 }
 
+// Half the side of a mercator box around |p| that holds everything within kMatchRadiusM of it.
+// A metre grows with 1/cos(lat) in mercator; the 10% is slack for rounding.
+double MatchMarginMerc(m2::PointD const & p)
+{
+  return 1.1 * mercator::MetersToMercator(kMatchRadiusM) / std::cos(math::DegToRad(mercator::YToLat(p.y)));
+}
+
+struct Projection
+{
+  double m_distanceM;
+  double m_alongM;
+};
+
+// Projections of |p| on every segment of |polyline| within the match radius, in route order.
+std::vector<Projection> ProjectOnSegments(std::vector<m2::PointD> const & polyline,
+                                          std::vector<double> const & cumulativeM, m2::PointD const & p)
+{
+  std::vector<Projection> result;
+  double const margin = MatchMarginMerc(p);
+  for (size_t i = 0; i + 1 < polyline.size(); ++i)
+  {
+    // Nearly every segment of a long route is far from |p|: skip it before any trigonometry.
+    auto const & a = polyline[i];
+    auto const & b = polyline[i + 1];
+    if (std::max(a.x, b.x) < p.x - margin || std::min(a.x, b.x) > p.x + margin || std::max(a.y, b.y) < p.y - margin ||
+        std::min(a.y, b.y) > p.y + margin)
+      continue;
+    m2::ParametrizedSegment<m2::PointD> const segment(polyline[i], polyline[i + 1]);
+    m2::PointD const closest = segment.ClosestPointTo(p);
+    double const d = mercator::DistanceOnEarth(closest, p);
+    if (d <= kMatchRadiusM)
+      result.push_back({d, cumulativeM[i] + mercator::DistanceOnEarth(polyline[i], closest)});
+  }
+  return result;
+}
+
 // Distance in metres along |polyline| of |p|'s projection, or nullopt when |p| is off the route.
 std::optional<double> Project(std::vector<m2::PointD> const & polyline, std::vector<double> const & cumulativeM,
                               m2::PointD const & p)
 {
-  double bestM = std::numeric_limits<double>::max();
-  double along = 0.0;
-  for (size_t i = 0; i + 1 < polyline.size(); ++i)
-  {
-    m2::ParametrizedSegment<m2::PointD> const segment(polyline[i], polyline[i + 1]);
-    m2::PointD const closest = segment.ClosestPointTo(p);
-    double const d = mercator::DistanceOnEarth(closest, p);
-    if (d < bestM)
-    {
-      bestM = d;
-      along = cumulativeM[i] + mercator::DistanceOnEarth(polyline[i], closest);
-    }
-  }
-  if (bestM > kMatchRadiusM)
+  auto const all = ProjectOnSegments(polyline, cumulativeM, p);
+  auto const best = std::min_element(all.begin(), all.end(), [](Projection const & l, Projection const & r)
+  { return l.m_distanceM < r.m_distanceM; });
+  if (best == all.end())
     return std::nullopt;
-  return along;
+  return best->m_alongM;
+}
+
+// Every place where the route passes |p| as near as it ever does: two on a trip out and back over
+// the same road, whose two ways cannot be told apart by position.
+std::vector<double> ProjectOnEveryPass(std::vector<m2::PointD> const & polyline,
+                                       std::vector<double> const & cumulativeM, m2::PointD const & p)
+{
+  double constexpr kSamePlaceM = 1.0;
+  auto const all = ProjectOnSegments(polyline, cumulativeM, p);
+  double nearestM = kMatchRadiusM;
+  for (auto const & one : all)
+    nearestM = std::min(nearestM, one.m_distanceM);
+  std::vector<double> result;
+  for (auto const & one : all)
+    if (one.m_distanceM <= nearestM + kSamePlaceM && (result.empty() || one.m_alongM - result.back() > 2 * kSamePlaceM))
+      result.push_back(one.m_alongM);
+  return result;
 }
 
 // Route points count as inside a section when they lie in this ellipse around its two ends:
@@ -116,9 +161,12 @@ std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & po
     cumulativeM[i] = cumulativeM[i - 1] + mercator::DistanceOnEarth(polyline[i - 1], polyline[i]);
     bounds.Add(polyline[i]);
   }
-  // MetersToMercator() is exact at the equator only; x2 keeps the margin safe up to 60 deg.
-  double const marginMerc = 2.0 * mercator::MetersToMercator(kMatchRadiusM);
-  bounds.Inflate(marginMerc, marginMerc);
+  auto const nearBounds = [&bounds](m2::PointD const & p)
+  {
+    double const margin = MatchMarginMerc(p);
+    return p.x >= bounds.minX() - margin && p.x <= bounds.maxX() + margin && p.y >= bounds.minY() - margin &&
+           p.y <= bounds.maxY() + margin;
+  };
 
   std::vector<std::string> colors(polyline.size() - 1);
   bool any = false;
@@ -126,8 +174,50 @@ std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & po
   {
     m2::PointD const to = mercator::FromLatLon(h.m_to);
     m2::PointD const from = mercator::FromLatLon(h.m_from);
-    if (!bounds.IsPointInside(to) && !bounds.IsPointInside(from))
+    if (!nearBounds(to) && !nearBounds(from))
       continue;
+
+    auto const paint = [&](double startM, double endM)
+    {
+      std::string const & color = GetColor(h.m_kind);
+      for (size_t i = 0; i + 1 < polyline.size(); ++i)
+      {
+        if (cumulativeM[i + 1] <= startM || cumulativeM[i] >= endM)
+          continue;
+        if (Priority(color) > Priority(colors[i]))
+          colors[i] = color;
+        any = true;
+      }
+    };
+
+    if (h.m_kind == RouteHighlight::Kind::PossibleRadar && !(h.m_from == h.m_to))
+    {
+      auto const froms = ProjectOnEveryPass(polyline, cumulativeM, from);
+      auto const tos = ProjectOnEveryPass(polyline, cumulativeM, to);
+      if (!froms.empty() && !tos.empty())
+      {
+        // The ends come in the order they are driven: a shortcut back to the first one is no zone.
+        // A zone is watched either way, so ends listed against the route count when there is no other
+        // way. The two ends of one drive over a zone are the nearest to each other; from one way to
+        // the other is the whole trip.
+        auto const paintShortest = [&](std::vector<double> const & starts, std::vector<double> const & ends)
+        {
+          double shortestM = std::numeric_limits<double>::max();
+          for (double const s : starts)
+            for (double const e : ends)
+              if (s < e)
+                shortestM = std::min(shortestM, e - s);
+          for (double const s : starts)
+            for (double const e : ends)
+              if (s < e && e - s <= shortestM + 2 * kMatchRadiusM)
+                paint(s, e);
+          return shortestM < std::numeric_limits<double>::max();
+        };
+        if (!paintShortest(froms, tos))
+          paintShortest(tos, froms);
+        continue;
+      }
+    }
 
     auto const toM = Project(polyline, cumulativeM, to);
     double startM = 0.0;
@@ -148,10 +238,9 @@ std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & po
         startM = std::max(0.0, endM - kPointHighlightLengthM);
       }
     }
-    else if (auto const fromM = Project(polyline, cumulativeM, from);
-             (isRoadworks || h.m_kind == RouteHighlight::Kind::PossibleRadar) && fromM && toM)
+    else if (auto const fromM = Project(polyline, cumulativeM, from); isRoadworks && fromM && toM)
     {
-      // Works close the road, and radar zones watch it, whichever way the source lists their ends.
+      // Works close the road whichever way the source lists their ends.
       startM = std::min(*fromM, *toM);
       endM = std::max(*fromM, *toM);
     }
@@ -208,15 +297,7 @@ std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & po
       }
     }
 
-    std::string const & color = GetColor(h.m_kind);
-    for (size_t i = 0; i + 1 < polyline.size(); ++i)
-    {
-      if (cumulativeM[i + 1] <= startM || cumulativeM[i] >= endM)
-        continue;
-      if (Priority(color) > Priority(colors[i]))
-        colors[i] = color;
-      any = true;
-    }
+    paint(startM, endM);
   }
   if (!any)
     return {};

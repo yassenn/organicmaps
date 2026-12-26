@@ -19,6 +19,7 @@
 #include "map/hazard_mark.hpp"
 #include "map/place_page_info.hpp"
 #include "map/route_highlights.hpp"
+#include "map/route_roads.hpp"
 #include "map/routing_mark.hpp"
 #include "map/user_mark.hpp"
 
@@ -1250,6 +1251,19 @@ JNIEXPORT jdoubleArray Java_app_organicmaps_sdk_Framework_nativeGetRoutePolyline
   if (result != nullptr && !coords.empty())
     env->SetDoubleArrayRegion(result, 0, static_cast<jsize>(coords.size()), coords.data());
   return result;
+}
+
+JNIEXPORT jstring Java_app_organicmaps_sdk_Framework_nativeGetRouteRoadRefs(JNIEnv * env, jclass)
+{
+  auto const & rm = frm()->GetRoutingManager();
+  // Same guard as nativeGetRoutePolyline().
+  if (!rm.IsRouteValid())
+    return jni::ToJavaString(env, std::string());
+
+  // Segment i runs from point i to point i + 1 of the polyline.
+  auto const & segments = rm.RoutingSession().GetRoute()->GetRouteSegments();
+  return jni::ToJavaString(env, route_roads::EncodeRefs(segments.size(), [&segments](size_t i) -> std::string const &
+  { return segments[i].GetRoadNameInfo().m_ref; }));
 }
 
 JNIEXPORT jint Java_app_organicmaps_sdk_Framework_nativeGetRoutePointCount(JNIEnv *, jclass)

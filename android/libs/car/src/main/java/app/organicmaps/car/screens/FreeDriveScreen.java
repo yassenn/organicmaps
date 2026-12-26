@@ -18,6 +18,7 @@ import app.organicmaps.sdk.car.renderer.Renderer;
 import app.organicmaps.sdk.car.screens.BaseMapScreen;
 import app.scarpirates.hazards.HazardAlert;
 import app.scarpirates.hazards.HazardAlertService;
+import app.scarpirates.hazards.WatchedZone;
 import app.scarpirates.hazards.HazardTypeKt;
 
 /**
@@ -74,7 +75,7 @@ public class FreeDriveScreen extends BaseMapScreen implements DefaultLifecycleOb
     {
       final MessageInfo.Builder message = new MessageInfo.Builder(
           getCarContext().getString(R.string.hazards_row_title_prefix) + " "
-              + HazardTypeKt.wireName(alert.getHazard().getType()).replace('_', ' ')
+              + HazardTypeKt.wireName(WatchedZone.shownType(alert.getHazard())).replace('_', ' ')
               + ", " + (alert.getZoneKm() != null ? "next " + alert.getZoneKm() + " km"
                                                   : (int) alert.getDistanceM() + " m"));
       builder.setNavigationInfo(message.build());
