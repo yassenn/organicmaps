@@ -502,16 +502,15 @@ public:
   // Matches the whole query with the beginning of the name, so the "Sevilla" metro stop is not a match for "sevilla
   // station". "Pizzeria Napoli Gràcia" is a match for "pizzeria napoli", but other words before the requested ones mean
   // another object: "Bar Puerto de Algeciras".
-  std::optional<size_t> GetNameBeginningMismatch(FeatureType & ft)
+  void SetNearNameMismatch(FeatureType & ft, RankerResult & res)
   {
     size_t const count = m_params.GetNumTokens();
     if (count < 2)
-      return {};
+      return;
 
     std::vector<size_t> tokens(count);
     std::iota(tokens.begin(), tokens.end(), 0);
 
-    std::optional<size_t> best;
     for (auto const lang : m_params.GetLangs())
     {
       if (StringUtf8Multilang::IsAltOrOldName(lang))
@@ -519,11 +518,20 @@ public:
       auto name = TokensVector(ft.GetName(lang), m_skipLinkWords).GetTokens();
       if (name.size() < count)
         continue;
+      bool const isLonger = name.size() > count;
       name.resize(count);
-      if (auto const match = MatchName(tokens, TokensVector(std::move(name)), nullptr /* featureTypes */))
-        best = std::min(best.value_or(match->GetMismatch()), match->GetMismatch());
+      auto const match = MatchName(tokens, TokensVector(std::move(name)), nullptr /* featureTypes */);
+      if (!match)
+        continue;
+
+      auto const mismatch = match->GetMismatch();
+      if (!res.m_nearNameMismatch ||
+          std::tie(mismatch, isLonger) < std::tie(*res.m_nearNameMismatch, res.m_isNearNameLonger))
+      {
+        res.m_nearNameMismatch = mismatch;
+        res.m_isNearNameLonger = isLonger;
+      }
     }
-    return best;
   }
 
   void SetExactNameFlags(FeatureType & ft, m2::PointD const & center, RankingInfo const & info, RankerResult & res)
@@ -548,7 +556,7 @@ public:
 
     double constexpr kNearDistanceM = 50.0E3;
     if (mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot) <= kNearDistanceM)
-      res.m_nearNameMismatch = GetNameBeginningMismatch(ft);
+      SetNearNameMismatch(ft, res);
     else if (info.m_cityInName)
       res.m_farNameMismatch = m_cityInNameMismatch;
   }
@@ -1335,8 +1343,11 @@ void Ranker::PreferExactNames()
       farMismatch = std::min(farMismatch.value_or(*r.m_farNameMismatch), *r.m_farNameMismatch);
   if (farMismatch)
   {
-    prefer([&](RankerResult const & r) { return r.m_nearNameMismatch && *r.m_nearNameMismatch <= *farMismatch; },
-           [](RankerResult const & r) { return r.m_farNameMismatch.has_value(); });
+    auto const isNear = [&](RankerResult const & r)
+    { return r.m_nearNameMismatch && *r.m_nearNameMismatch <= *farMismatch; };
+    prefer(isNear, [](RankerResult const & r) { return r.m_farNameMismatch.has_value(); });
+    // And "Pizzeria Napoli" is better than "Pizzeria Napoli Gràcia".
+    prefer([&](RankerResult const & r) { return isNear(r) && !r.m_isNearNameLonger; }, isNear);
   }
 
   // "port of spain": the city is better than any port in Spain. "puerto real": better than "Real ..." in "el Port".
