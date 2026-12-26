@@ -56,7 +56,14 @@ class DrivenRoadTest {
       Hazard(id = id, type = type, lat = line[0][0], lon = line[0][1], createdAt = "2026-12-22T00:00:00Z", road = road, line = line)
     }
 
-  private fun store(rows: List<Hazard>) = HazardStore(context).use { it.upsert(rows) }
+  private fun store(rows: List<Hazard>) {
+    val store = HazardStore(context)
+    try {
+      store.upsert(rows)
+    } finally {
+      store.close()
+    }
+  }
 
   /** One position a second at 90 km/h along [path] (metres north, east); [map] is what the map answers there. */
   private fun drive(path: List<Pair<Double, Double>>, accuracyM: Float? = 5f, map: (Double, Double) -> String?): List<Said> {
@@ -211,7 +218,7 @@ class DrivenRoadTest {
       zone("french", "CV-13", 0.0 to 0.0, 1_000.0 to 0.0, type = HazardType.DANGER_ZONE),
     )
     for (row in rows) {
-      HazardStore(context).use { s -> s.upsert(listOf(row)) }
+      store(listOf(row))
       val spoken = listOf<(Double, Double) -> String?>({ _, _ -> null }, { _, _ -> "N-340" }).map { map ->
         HazardAlertService.reset()
         drive(straightOn, map = map).map { it.alert.hazard.id to it.north }
