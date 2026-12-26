@@ -21,6 +21,7 @@ set(SRC
   road_graph_tests.cpp
   roundabouts_tests.cpp
   route_test.cpp
+  route_style_tests.cpp
   routing_test_tools.cpp
   routing_test_tools.hpp
   samples_route_tests.cpp
