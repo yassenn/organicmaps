@@ -119,8 +119,9 @@ UNIT_TEST(RouteHeights_BridgeAndTunnel)
     TEST_GREATER(GetMaxGrade(road.Get(), 900.0, 1700.0), 0.1, ());
 
     road.ForEachPoint(1000.0, 1580.0, [&road](size_t i) { road.m_isAboveGround[i] = true; });
-    TEST_LESS(GetMaxGrade(road.Get(), 0.0, 3000.0), 1e-6, ());
-    for (auto const altitude : road.Get().GetAltitudes())
+    auto const heights = road.Get();
+    TEST_LESS(GetMaxGrade(heights, 0.0, 3000.0), 1e-6, ());
+    for (auto const altitude : heights.GetAltitudes())
       TEST_EQUAL(altitude, 100, ());
   }
 
