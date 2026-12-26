@@ -81,7 +81,7 @@ android {
 
   productFlavors {
     // 01 is a historical artefact, sorry.
-    final int HUAWEI_VERSION_CODE_BASE = 01_00_00_00_00
+    final int HUAWEI_VERSION_CODE_BASE = 1_00_00_00_000
 
     google {
       dimension 'default'

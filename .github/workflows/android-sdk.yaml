@@ -26,7 +26,7 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v6
         with:
-          fetch-depth: 100 # enough to get all commits for the current day
+          fetch-depth: 1000 # enough to get all commits for the current day
           ref: 'refs/tags/${{ inputs.tag }}'
 
       - name: Check tag

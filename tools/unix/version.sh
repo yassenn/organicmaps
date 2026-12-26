@@ -17,7 +17,9 @@ function init {
     # instead of author's commit date, to avoid conflicts when old PRs are merged, but the
     # number of a day's commits stays the same.
     # Force git with TZ variable and local dates to print the UTC date.
-    local COUNT_AND_DATE=( $(TZ=UTC0 git log --max-count=128 --pretty=format:%cd --date=iso-local \
+    # The newest date is looked up in the latest commits, then all commits of that day are counted.
+    local DAY=$(TZ=UTC0 git log --max-count=128 --pretty=format:%cd --date=iso-local | cut -d' ' -f 1 | sort | tail -1)
+    local COUNT_AND_DATE=( $(TZ=UTC0 git log --since="${DAY}T00:00:00Z" --pretty=format:%cd --date=iso-local \
                                        | cut -d' ' -f 1 | sed 's/-/./g' | sort | uniq -c | tail -1) )
     GIT_HASH=$(git describe --match="" --always --abbrev=8 --dirty)
   fi
@@ -43,16 +45,26 @@ function  android_name {
 }
 
 function android_code {
-  # RR_yy_MM_dd_CC
-  # RR - reserved to identify special markets, max value is 21.
+  # R_yy_MM_dd_CCC
+  # R  - reserved to identify special markets, 0 or 1.
   # yy - year
   # MM - month
   # dd - day
-  # CC - the number of commits from the current day
-  # 21_00_00_00_00 is the the greatest value Google Play allows for versionCode.
+  # CCC - the number of commits from the current day, always 3 digits: with fewer digits on
+  #       some days, a code could be lower than one from the day before, and Android refuses
+  #       to install a lower code as an update.
+  # 2_100_000_000 is the greatest value Google Play allows for versionCode.
   # See https://developer.android.com/studio/publish/versioning for details.
+  if (( COUNT > 999 )); then
+    echo "version.sh: $COUNT commits on $DATE do not fit into the 3 digits of android_code" >&2
+    exit 1
+  fi
+  if [[ "$(git rev-parse --is-shallow-repository 2>/dev/null)" == true ]] && (( COUNT >= $(git rev-list --count HEAD) )); then
+    echo "version.sh: this shallow clone does not reach back to the day before $DATE, fetch more commits" >&2
+    exit 1
+  fi
   local cutYear=${DATE:2}
-  echo "${cutYear//./}$(printf %02d "$COUNT")"
+  echo "${cutYear//./}$(printf %03d "$COUNT")"
 }
 
 function git_hash {
