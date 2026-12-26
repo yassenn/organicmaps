@@ -46,7 +46,8 @@ function  android_name {
 
 function android_code {
   # R_yy_MM_dd_CCC
-  # R  - reserved to identify special markets, 0 or 1.
+  # R  - reserved to identify special variants, 0 or 1: 1 is added by the Huawei flavour
+  #      (android/app/build.gradle) and by the Wear app (android/wear/build.gradle).
   # yy - year
   # MM - month
   # dd - day
