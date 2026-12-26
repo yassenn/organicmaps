@@ -228,11 +228,15 @@ UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_RealWorld)
   TEST_EQUAL(Find("puerto de Algecir"), "", ());
 
   // Ordinary words that are names of towns too.
-  for (string const query :
-       {"best pizza", "nice restaurant", "nice hotel", "best hotel", "hotel con piscina", "bar restaurant",
-        "restaurant bar", "farmacia hoy", "restaurant near me", "hotel in the center", "restaurante en el pueblo",
-        "hotel en la isla", "hotel central", "estacion sur", "casa azul", "hotel blanco", "pizza open now"})
+  for (string const query : {"best pizza", "nice restaurant", "nice hotel", "best hotel", "bar restaurant",
+                             "restaurant near me", "hotel in the center", "best tea near me", "pizza open now"})
     TEST_EQUAL(Find(query, "en"), "", (query));
+  for (string const query : {"hotel con piscina", "restaurante bar", "farmacia hoy", "restaurante en el pueblo",
+                             "hotel en la isla", "hotel central", "estacion sur", "casa azul", "hotel blanco"})
+    TEST_EQUAL(Find(query, "es"), "", (query));
+  for (string const query : {"hotel pas cher", "hotel du centre", "restaurant sur la plage", "gare du nord"})
+    TEST_EQUAL(Find(query, "fr"), "", (query));
+  TEST_EQUAL(Find("port du Havre", "fr"), "France_Upper Normandy", ());
   // The place is where the query points at, and not the biggest town.
   TEST_EQUAL(Find("best hotel Tarifa", "en"), kSevilla, ());
   TEST_EQUAL(Find("nice hotel Algeciras", "en"), kSevilla, ());
@@ -259,6 +263,7 @@ UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_OrdinaryResults)
   auto const results = makeResults({"Pizzeria Napoli", "Hotel Central", "Calle de Algeciras", "Hotel Algeciras"});
   TEST_EQUAL(FindPlaceMap("best pizza", "en", results), "", ());
   TEST_EQUAL(FindPlaceMap("nice restaurant", "en", results), "", ());
+  TEST_EQUAL(FindPlaceMap("nice view", "en", results), "", ());
   TEST_EQUAL(FindPlaceMap("hotel con piscina", "es", results), "", ());
   TEST_EQUAL(FindPlaceMap("best hotel Tarifa", "en", results), kSevilla, ());
   // Never the bigger Nice: the app doesn't offer the map if this one is downloaded.
