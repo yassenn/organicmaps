@@ -8,7 +8,7 @@
 #include "indexer/categories_holder.hpp"
 #include "indexer/data_source.hpp"
 #include "indexer/feature.hpp"
-#include "indexer/feature_utils.hpp"
+#include "indexer/feature_impl.hpp"
 #include "indexer/ftypes_matcher.hpp"
 #include "indexer/search_string_utils.hpp"
 

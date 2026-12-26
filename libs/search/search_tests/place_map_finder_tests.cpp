@@ -5,7 +5,7 @@
 #include "search/place_map_finder.hpp"
 #include "search/result.hpp"
 
-#include "indexer/feature_utils.hpp"
+#include "indexer/feature_impl.hpp"
 
 #include "base/string_utils.hpp"
 
