@@ -81,6 +81,8 @@ public:
   void Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
               bool routingMode);
 
+  bool IsFlat() const { return m_isFlat; }
+
 private:
   // Returns transform matrix and normal transform matrix.
   std::pair<glsl::mat4, glsl::mat4> CalculateTransform(ScreenBase const & screen, float dz, float scaleFactor,
@@ -96,6 +98,8 @@ private:
   drape_ptr<dp::MeshObject> m_shadowMesh;
 
   bool m_isValid = false;
+  // All points of the mesh lie on the map plane: a 2D marker.
+  bool m_isFlat = false;
 
   m2::PointD m_position;
   double m_azimuth = 0.0;

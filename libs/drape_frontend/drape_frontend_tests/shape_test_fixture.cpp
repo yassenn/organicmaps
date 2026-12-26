@@ -62,6 +62,7 @@ void ShapeTestFixture::Render(char const * title, uint32_t width, uint32_t heigh
 void ShapeTestFixture::ReleaseGLResources()
 {
   m_buckets.clear();
+  m_drawings.clear();
   m_batcher.reset();
   m_texMng.reset();
   m_progMng.reset();
@@ -176,6 +177,9 @@ void ShapeTestFixture::Render()
     m_progMng->GetParamsSetter()->Apply(contextRef, program, params);
     entry.m_bucket->Render(contextRef, entry.m_state.GetDrawAsLine());
   }
+
+  for (auto const & draw : m_drawings)
+    draw(contextRef, make_ref(m_progMng));
 
   m_context->Flush();
 

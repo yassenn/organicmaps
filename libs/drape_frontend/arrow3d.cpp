@@ -32,6 +32,9 @@ double constexpr kArrowSize = 12.0;
 double constexpr kArrow3dScaleMin = 1.0;
 double constexpr kArrow3dScaleMax = 2.2;
 int constexpr kArrow3dMinZoom = 16;
+// A flat marker keeps one size at every zoom level. On the tilted map it is drawn a little larger, because lying
+// on the map plane it is seen at an angle there.
+double constexpr kFlatArrowPerspectiveScale = 1.5;
 }  // namespace arrow3d
 
 namespace
@@ -302,7 +305,18 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
   if (m_isValid)
   {
     // Positions.
-    CHECK(!preloadedData.m_meshData->m_positions.empty(), ());
+    auto const & positions = preloadedData.m_meshData->m_positions;
+    CHECK(!positions.empty(), ());
+    m_isFlat = true;
+    for (size_t i = kComponentsInVertex - 1; i < positions.size(); i += kComponentsInVertex)
+      m_isFlat = m_isFlat && positions[i] == 0.0f;
+    if (m_isFlat)
+    {
+      // The marker and its outline are on the same plane: with the depth test they would flicker through each other.
+      // Drawn in order instead, the marker over its outline.
+      m_state.SetDepthTestEnabled(false);
+      m_shadowState.SetDepthTestEnabled(false);
+    }
     m_arrowMesh.SetBuffer(kVerticesBufferInd, std::move(preloadedData.m_meshData->m_positions),
                           sizeof(float) * kComponentsInVertex);
     m_arrowMesh.SetAttribute("a_pos", kVerticesBufferInd, 0 /* offset */, kComponentsInVertex);
@@ -408,8 +422,8 @@ void Arrow3d::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramM
                 routingMode ? kOutlineScale : 1.0f /* scaleFactor */);
   }
 
-  // Render outline.
-  if (m_shadowMesh && m_enableOutline && routingMode)
+  // Render outline. A flat marker has no shading that sets it apart from the map, so it always has its outline.
+  if (m_shadowMesh && m_enableOutline && (routingMode || m_isFlat))
   {
     dp::Color const outlineColor = df::GetColorConstant(df::kArrow3DOutlineColor);
     RenderArrow(context, mng, *m_shadowMesh, screen, gpu::Program::Arrow3dOutline, outlineColor, 0.0f /* dz */,
@@ -430,7 +444,11 @@ void Arrow3d::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramM
   else
   {
     dp::Color const color = df::GetColorConstant(m_obsoletePosition ? df::kArrow3DObsoleteColor : df::kArrow3DColor);
-    RenderArrow(context, mng, m_arrowMesh, screen, gpu::Program::Arrow3d, color, 0.0f /* dz */, 1.0f /* scaleFactor */);
+    // The shadow mesh is the same outline with a soft rim, so a flat marker gets smooth edges and its plain colour.
+    if (m_isFlat && m_shadowMesh)
+      RenderArrow(context, mng, *m_shadowMesh, screen, gpu::Program::Arrow3dOutline, color, 0.0f, 1.0f);
+    else
+      RenderArrow(context, mng, m_arrowMesh, screen, gpu::Program::Arrow3d, color, 0.0f /* dz */, 1.0f /* scale */);
   }
 }
 
@@ -456,8 +474,15 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   double arrowScale = VisualParams::Instance().GetVisualScale() * arrow3d::kArrowSize * scaleFactor;
   if (screen.isPerspective())
   {
-    double const t = GetNormalizedZoomLevel(screen.GetScale(), arrow3d::kArrow3dMinZoom);
-    arrowScale *= (arrow3d::kArrow3dScaleMin * (1.0 - t) + arrow3d::kArrow3dScaleMax * t);
+    if (m_isFlat)
+    {
+      arrowScale *= arrow3d::kFlatArrowPerspectiveScale;
+    }
+    else
+    {
+      double const t = GetNormalizedZoomLevel(screen.GetScale(), arrow3d::kArrow3dMinZoom);
+      arrowScale *= (arrow3d::kArrow3dScaleMin * (1.0 - t) + arrow3d::kArrow3dScaleMax * t);
+    }
   }
 
   glm::quat const qx = glm::angleAxis(m_meshEulerAngles.x, glm::vec3{1.0f, 0.0f, 0.0f});

@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -86,7 +87,7 @@ UNIT_TEST(Night3dLook_ShowsOnlyOverDarkStylesAndSwitchesLive)
     TEST_EQUAL(framework.GetMapStyle(), dark, ("The UI must keep seeing the plain dark style"));
     TEST(MapStyleIsDark(night3d), ());
     TEST(classificator::IsStyleLoaded(night3d), ());
-    TEST(night3d_look::GetArrow3dDecl().has_value(), ());
+    TEST_EQUAL(night3d_look::GetArrow3dDecl()->m_arrowMeshPath, "arrow2d.obj", ("No car in the night look either"));
 
     // Off and on again without a restart.
     framework.SetNight3dLook(false);
@@ -167,8 +168,7 @@ UNIT_TEST(Night3dLook_CarMeshIsValid)
 
   settings::Set(kLookKey, true);
   GetStyleReader().SetCurrentStyle(MapStyleVehicleNight3d);
-  auto const decl = night3d_look::GetArrow3dDecl();
-  TEST(decl.has_value(), ());
+  std::optional<df::Arrow3dCustomDecl> const decl = night3d_look::GetCarDecl();
   TEST(decl->m_loadFromDefaultResourceFolder, ());
   TEST_GREATER(GetStyleReader().GetDefaultResourceReader(decl->m_arrowMeshTexturePath).Size(), 0, ());
 
@@ -210,6 +210,7 @@ UNIT_TEST(Night3dLook_CarMeshIsValid)
     TEST_GREATER(minZ, -1.5f, (name));
   }
 }
+
 UNIT_TEST(Night3dLook_FlatArrowMeshIsValid)
 {
   ResetSettings();
