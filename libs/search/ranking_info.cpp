@@ -43,10 +43,6 @@ double constexpr kAltOldName = -0.3;  // Some reasonable penalty like kErrorsMad
 // - Prefix ("Puerto de Algeciras Norte") is a weaker match, should not compensate PoiType difference with FullMatch.
 double constexpr kCityInNameFullMatch = 0.04;
 double constexpr kCityInNamePrefix = 0.02;
-// "Aeropuerto Barcelona-El Prat" is a real airport, and should be better than the "Barcelona Aeropuerto" hotel.
-// But "Hotel Barcelona" should be better than "Hotel Barcelona Centro".
-double constexpr kCityInNameCategory = 0.03;
-static_assert(kCityInNamePrefix < kCityInNameCategory && kCityInNameCategory < kCityInNameFullMatch);
 
 // Some thoughts about reasonable diff here:
 // - should be a bit less than fabs(kAltOldName) to filter non-obvious matching
@@ -131,8 +127,6 @@ static_assert(kPopularity >= 0, "");
 static_assert(kErrorsMade <= 0, "");
 static_assert(kCityInNameFullMatch >
               kPoiType[base::E2I(PoiType::TransportMajor)] - kPoiType[base::E2I(PoiType::General)]);
-static_assert(kCityInNameCategory + kPoiType[base::E2I(PoiType::TransportMajor)] >
-              kCityInNameFullMatch + kPoiType[base::E2I(PoiType::Hotel)]);
 
 double TransformDistance(double distance)
 {
@@ -280,11 +274,7 @@ std::string DebugPrint(RankingInfo const & info)
      << ", m_matchedFraction: " << info.m_matchedFraction << ", m_pureCats: " << info.m_pureCats
      << ", m_falseCats: " << info.m_falseCats << ", m_allTokensUsed: " << info.m_allTokensUsed
      << ", m_categorialRequest: " << info.m_categorialRequest << ", m_hasName: " << info.m_hasName
-     << ", m_nearbyMatch: " << info.m_nearbyMatch << ", m_cityInName: " << info.m_cityInName
-     << ", m_isCityWithCategory: " << info.m_isCityWithCategory
-     << ", m_isCityWithOtherCategory: " << info.m_isCityWithOtherCategory
-     << ", m_isCategoryNotInName: " << info.m_isCategoryNotInName
-     << ", m_isCategoryInCity: " << info.m_isCategoryInCity << ", m_isLooseCategory: " << info.m_isLooseCategory << " }";
+     << ", m_nearbyMatch: " << info.m_nearbyMatch << ", m_cityInName: " << info.m_cityInName << " }";
 
   return os.str();
 }
@@ -362,24 +352,11 @@ double RankingInfo::GetLinearModelRank(bool viewportMode /* = false */) const
     // Other words in the beginning of the name mean another object: "Parking Puerto de Algeciras".
     if (m_cityInName)
     {
-      bool const isFull = m_nameScore == NameScore::FULL_MATCH;
-      if (m_isLooseCategory)
-        result += 0;  // Real hospitals are better than clinics for the "hospital motril".
-      else if (m_isCategoryNotInName || m_isCityWithOtherCategory)
-      {
-        // Not better than the real one with all the requested words.
-        if (isFull || (m_isCityWithCategory && m_isCategoryNotInName))
-          result += kCityInNamePrefix;
-      }
-      else if (isFull)
+      if (m_nameScore == NameScore::FULL_MATCH)
         result += kCityInNameFullMatch;
-      else if (m_isCityWithCategory)
-        result += kCityInNameCategory;  // In any order: "Aeropuerto Adolfo Suárez Madrid-Barajas".
       else if (m_nameScore == NameScore::FULL_PREFIX || m_nameScore == NameScore::FIRST_MATCH)
         result += kCityInNamePrefix;
     }
-    else if (m_isCategoryInCity)
-      result += kCityInNamePrefix;  // Less than for the same category with all the requested words in the name.
   }
   else
   {
@@ -437,8 +414,7 @@ NameScore RankingInfo::GetNameScore() const
       return NameScore::FULL_MATCH;
     }
 
-    // Not the requested category is not equal: "Centro de Salud Ronda" for the "hospital ronda".
-    if (m_nameScore != NameScore::ZERO && !m_isLooseCategory && m_distanceToPivot < kWalkingDistanceM)
+    if (m_nameScore != NameScore::ZERO && m_distanceToPivot < kWalkingDistanceM)
     {
       // query = "rimi", pois = ["Rimi", "Mini Rimi"]
 

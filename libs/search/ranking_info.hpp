@@ -83,11 +83,6 @@ struct RankingInfo : public StoredRankingInfo
     , m_hasName(false)
     , m_nearbyMatch(false)
     , m_cityInName(false)
-    , m_isCityWithCategory(false)
-    , m_isCityWithOtherCategory(false)
-    , m_isCategoryNotInName(false)
-    , m_isCategoryInCity(false)
-    , m_isLooseCategory(false)
   {
     m_classifType.street = StreetType::Default;
   }
@@ -164,21 +159,6 @@ struct RankingInfo : public StoredRankingInfo
 
   // Feature is inside the requested city and has this city in its own name, like "Puerto de Algeciras".
   bool m_cityInName : 1;
-
-  // These flags are valid for m_cityInName only.
-  // Feature's type is the requested category: airport for the "aeropuerto barcelona".
-  bool m_isCityWithCategory : 1;
-  // The category is requested, but the feature has another type: hotel or parking for the "aeropuerto barcelona".
-  bool m_isCityWithOtherCategory : 1;
-  // Some words are matched by the category, but not by the name: "Barcelona-El Clot" for the "barcelona station".
-  bool m_isCategoryNotInName : 1;
-  // Main name of the feature's type is requested, and the city is in the address: "Hospital Santa Ana" for the
-  // "hospital motril".
-  bool m_isCategoryInCity : 1;
-  // Requested category is only a synonym for the feature's type: clinic for the "hospital motril".
-  // Note that hospitals and clinics have the same main name in Arabic, Czech, Greek, Hungarian and Swedish, so they are
-  // not distinguished there.
-  bool m_isLooseCategory : 1;
 };
 
 std::string DebugPrint(StoredRankingInfo const & info);

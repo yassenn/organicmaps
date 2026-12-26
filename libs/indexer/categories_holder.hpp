@@ -27,8 +27,6 @@ public:
       /// in categories.txt file
       int8_t m_locale;
       uint8_t m_prefixLengthToSuggest;
-      /// The first name of the type itself in this language, but not of its group.
-      bool m_isMain = false;
     };
 
     std::vector<Name> m_synonyms;
@@ -55,9 +53,6 @@ private:
   Trie m_name2type;
 
   GroupTranslations m_groupTranslations;
-
-  // Normalized tokens of the types' main names in all languages.
-  std::unordered_map<uint32_t, std::vector<strings::UniString>> m_mainTokens;
 
 public:
   // Should match codes in the array below.
@@ -184,16 +179,10 @@ public:
   Trie const & GetNameToTypesTrie() const { return m_name2type; }
   bool IsTypeExist(uint32_t type) const;
 
-  /// "Hospital" is a synonym for clinics and hospitals, but it is the main name for hospitals only.
-  /// @param[in] token Normalized word.
-  /// @return true if the |token| is a word of the |type|'s main name in any language.
-  bool IsMainNameToken(uint32_t type, strings::UniString const & token) const;
-
   void Swap(CategoriesHolder & r)
   {
     m_type2cat.swap(r.m_type2cat);
     std::swap(m_name2type, r.m_name2type);
-    m_mainTokens.swap(r.m_mainTokens);
   }
 
   // Converts any language |locale| from UI to the corresponding

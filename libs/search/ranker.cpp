@@ -359,7 +359,8 @@ public:
     return m_params.GetToken(idx).AnyOfOriginalOrSynonyms([&text](strings::UniString const & s) { return s == text; });
   }
 
-  bool IsCategoryToken(size_t idx, feature::TypesHolder const & featureTypes)
+  // True if the token is a name of some categories, but the feature has no one of them.
+  bool IsOtherCategoryToken(size_t idx, feature::TypesHolder const & featureTypes)
   {
     if (m_categoryTypes.empty())
     {
@@ -372,28 +373,9 @@ public:
     }
 
     auto const & types = m_categoryTypes[idx];
-    return std::any_of(types.begin(), types.end(), [&](uint32_t type) { return featureTypes.HasWithSubclass(type); });
+    return !types.empty() &&
+           std::none_of(types.begin(), types.end(), [&](uint32_t t) { return featureTypes.HasWithSubclass(t); });
   }
-
-  // True if the main name of the feature's type is requested, but not some synonym.
-  bool IsMainCategory(TokenRange const & range, TokenRange const & cityRange, feature::TypesHolder const & featureTypes)
-  {
-    for (size_t const i : range)
-    {
-      if ((i >= cityRange.Begin() && i < cityRange.End()) || !IsCategoryToken(i, featureTypes))
-        continue;
-      for (uint32_t const type : m_categoryTypes[i])
-      {
-        if (featureTypes.HasWithSubclass(type) &&
-            m_ranker.m_categories.IsMainNameToken(type, m_params.GetToken(i).GetOriginal()))
-        {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
   struct NameMatch
   {
     // True if the name has no other words, except the requested ones.
@@ -406,14 +388,10 @@ public:
     bool m_isAltOrOldName = false;
     bool m_isPrefixUsed = false;
     bool m_isAllNameUsed = false;
-    // Some tokens are matched by the feature's category only.
-    bool m_isCategoryUsed = false;
   };
 
-  // Checks that all |queryTokens| are matched by the different words of the |name| in any order,
-  // or by the feature's category if |featureTypes| is set.
-  std::optional<NameMatch> MatchName(std::vector<size_t> const & queryTokens, TokensVector name,
-                                     feature::TypesHolder const * featureTypes)
+  // Checks that all |queryTokens| are matched by the different words of the |name| in any order.
+  std::optional<NameMatch> MatchName(std::vector<size_t> const & queryTokens, TokensVector name)
   {
     NameMatch match;
     std::vector<bool> isUsed(name.Size(), false);
@@ -440,13 +418,6 @@ public:
 
       if (!errors.IsValid())
       {
-        // Category is better than the name with misprints.
-        if (featureTypes && IsCategoryToken(idx, *featureTypes))
-        {
-          match.m_isCategoryUsed = true;
-          continue;
-        }
-
         auto const & token = m_params.GetToken(idx);
         for (size_t i = 0; i < name.Size(); ++i)
         {
@@ -472,8 +443,7 @@ public:
   // Checks that the feature's name has the city's name inside and that other tokens from |range| are matched by the
   // rest of the name or by the feature's category.
   // City's name in the feature may be in another language: "Puerto de Algeciras" for the "port d'Algésiras" query.
-  std::optional<NameMatch> MatchCityInName(FeatureType & ft, feature::TypesHolder const & featureTypes,
-                                           CityNames const & city, TokenRange const & range,
+  std::optional<NameMatch> MatchCityInName(FeatureType & ft, CityNames const & city, TokenRange const & range,
                                            TokenRange const & cityRange)
   {
     std::vector<size_t> otherTokens;
@@ -498,13 +468,13 @@ public:
       if (!isCityCut)
         return;
 
-      auto match = MatchName(otherTokens, TokensVector(std::move(rest)), &featureTypes);
+      auto match = MatchName(otherTokens, TokensVector(std::move(rest)));
       if (!match)
         return;
       match->m_isAltOrOldName = isAltOrOldName;
 
       auto const getKey = [](NameMatch const & m)
-      { return std::make_tuple(m.m_isAltOrOldName, m.m_errorsMade.m_errorsMade, m.m_isCategoryUsed, !m.IsFull()); };
+      { return std::make_tuple(m.m_isAltOrOldName, m.m_errorsMade.m_errorsMade, !m.IsFull()); };
       if (!best || getKey(*match) < getKey(*best))
         best = match;
     };
@@ -544,7 +514,7 @@ public:
         continue;
       bool const isLonger = name.size() > count;
       name.resize(count);
-      auto const match = MatchName(tokens, TokensVector(std::move(name)), nullptr /* featureTypes */);
+      auto const match = MatchName(tokens, TokensVector(std::move(name)));
       if (!match)
         continue;
 
@@ -616,31 +586,19 @@ public:
       return;
 
     auto const & range = preInfo.InnermostTokenRange();
-    auto const match = MatchCityInName(ft, featureTypes, cityNames, range, cityRange);
-    bool const isMainCategory = IsMainCategory(range, cityRange, featureTypes);
-    // Pure category results are equal, except the ones with all the requested words in the name.
-    if (!match || (info.m_pureCats && match->m_isCategoryUsed))
-    {
-      info.m_isCategoryInCity = isSeparateCity && info.m_pureCats && isMainCategory;
+    auto const match = MatchCityInName(ft, cityNames, range, cityRange);
+    if (!match)
       return;
-    }
+
+    // The word is a category's name, but the feature has another type: car park or bus stop for the "hotel barcelona".
+    for (size_t const i : range)
+      if ((i < cityRange.Begin() || i >= cityRange.End()) && IsOtherCategoryToken(i, featureTypes))
+        return;
 
     RankingInfo updated = info;
     updated.m_pureCats = false;
 
     updated.m_cityInName = true;
-    updated.m_isCategoryNotInName = match->m_isCategoryUsed;
-    updated.m_isCityWithCategory = true;
-    for (size_t const i : range)
-    {
-      if ((i < cityRange.Begin() || i >= cityRange.End()) && !IsCategoryToken(i, featureTypes))
-      {
-        updated.m_isCityWithCategory = false;
-        if (!m_categoryTypes[i].empty())
-          updated.m_isCityWithOtherCategory = true;
-      }
-    }
-    updated.m_isLooseCategory = updated.m_isCityWithCategory && !isMainCategory;
     updated.m_distanceToPivot = std::min(mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot),
                                          mercator::DistanceOnEarth(center, cityNames.m_center));
 
@@ -880,8 +838,6 @@ private:
     if (totalLength == 0)
       totalLength = 1;
 
-    // Errors for the case when all innermost tokens are matched by the category.
-    ErrorsMade categoryErrorsMade(0);
     if (m_params.IsCategorialRequest())
     {
       info.m_hasName = ft.HasName();
@@ -897,8 +853,6 @@ private:
 
       auto nameScore = scores.m_nameScore;
       auto errorsMade = scores.m_errorsMade;
-      // Without the feature's own name.
-      ErrorsMade otherErrorsMade(0);
       bool isAltOrOldName = scores.m_isAltOrOldName;
       auto matchedLength = scores.m_matchedLength;
 
@@ -922,7 +876,6 @@ private:
             /// @todo Still not sure, put min (like for matched Streets/Cities below) or max (like LLM advises) here :)
             // nameScore = std::max(pcScores.m_nameScore, nameScore);
             errorsMade += pcScores.m_errorsMade;
-            otherErrorsMade += pcScores.m_errorsMade;
             matchedLength += pcScores.m_matchedLength;
           }
         }
@@ -940,7 +893,6 @@ private:
 
         nameScore = std::min(nameScore, scores.m_nameScore);
         errorsMade += scores.m_errorsMade;
-        otherErrorsMade += scores.m_errorsMade;
         if (scores.m_isAltOrOldName)
           isAltOrOldName = true;
         matchedLength += scores.m_matchedLength;
@@ -1002,7 +954,6 @@ private:
 
       info.m_nameScore = nameScore;
       info.m_errorsMade = errorsMade;
-      categoryErrorsMade = otherErrorsMade;
       info.m_isAltOrOldName = isAltOrOldName;
       info.m_matchedFraction = matchedLength / static_cast<float>(totalLength);
 
@@ -1025,8 +976,8 @@ private:
       ASSERT_LESS_OR_EQUAL(categoriesInfo.GetMatchedLength(), totalLength, (featureTypes));
       info.m_matchedFraction =
           std::max(info.m_matchedFraction, categoriesInfo.GetMatchedLength() / static_cast<float>(totalLength));
-      // Categories are matched without misprints, so "Hospital Santa Ana" is not a misprint for the "hôpital motril".
-      info.m_errorsMade = categoryErrorsMade;
+      if (!info.m_errorsMade.IsValid())
+        info.m_errorsMade = ErrorsMade(0);
     }
     info.m_falseCats = categoriesInfo.IsFalseCategories();
 
