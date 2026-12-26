@@ -139,10 +139,11 @@ class TripPackTest {
   }
 
   @Test
-  fun theShippedPackHoldsTheZones() {
+  fun theShippedPackHoldsTheTwoZonesThatPassTheStrictMeasurement() {
     val zones = rows().filter { it.type == HazardType.POSSIBLE_RADAR }
-    assertEquals(5, zones.size)
-    assertEquals(zoneData().filter { it.type == HazardType.POSSIBLE_RADAR }.sortedBy { it.id }, zones.sortedBy { it.id })
+    // Rows 282, 297 and 404 are held back (hazard-service research/ma-bo7052/held-back-2026-12-26.json).
+    assertEquals(listOf("ma-bo7052-row-243", "ma-bo7052-row-319"), zones.map { it.id }.sorted())
+    assertEquals(zoneData().filter { z -> zones.any { it.id == z.id } }.sortedBy { it.id }, zones.sortedBy { it.id })
   }
 
   @Test
