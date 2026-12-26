@@ -192,7 +192,7 @@ object HazardAlertService {
   /** Keeps [currentWarning] up to date with one fix and the warning raised for it, if any. Off the main thread. */
   @VisibleForTesting
   internal fun trackWarning(context: Context, fix: HazardFix, alert: HazardAlert?, atMillis: Long) {
-    if (alert == null && tracker.current == null && currentWarning == null) return
+    if (alert == null && tracker.isEmpty && currentWarning == null) return
     try {
       val settings = HazardSettings(context)
       val answers = HazardDirectionStore(context).all()

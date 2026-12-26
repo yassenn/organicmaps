@@ -14,6 +14,9 @@ internal class HazardWarningTracker {
     var closestOffM = Double.MAX_VALUE
     var entered = false
     var fixesOffZone = 0
+    var isAstray = false
+    /** A zone the driver seems to have left, for now. */
+    var isHidden = false
     /** Metres driven since the alert, and how they went along the line of a zone. */
     var drivenM = 0.0
     val way = ArrayList<Along>()
@@ -30,7 +33,11 @@ internal class HazardWarningTracker {
   /** The warning to show, with its distance at the last fix: the nearest exact place, else the nearest zone. */
   @get:Synchronized
   val current: HazardAlert?
-    get() = tracked.values.map { it.alert }.minWithOrNull(compareBy({ it.zoneLengthM != null }, { it.distanceM }))
+    get() = tracked.values.filterNot { it.isHidden }.map { it.alert }.minWithOrNull(compareBy({ it.zoneLengthM != null }, { it.distanceM }))
+
+  @get:Synchronized
+  val isEmpty: Boolean
+    get() = tracked.isEmpty()
 
   /**
    * One location fix, with the warning the engine raised for it, if any. Hazards for which [applies]
@@ -125,6 +132,13 @@ internal class HazardWarningTracker {
     // Only two ends known: the road bends somewhere between them.
     val isChord = line.size == 2
 
+    // As wide as the engine's own: until then it will not warn about this zone again, so the zone is
+    // hidden while the driver seems to be off its road, and shown again when they are back on it.
+    val clearOf = if (isChord) {
+      WatchedZone.meters(fix.lat, fix.lon, (ends.first[0] + ends.second[0]) / 2, (ends.first[1] + ends.second[1]) / 2) - length / 2
+    } else here.distanceM
+    if (clearOf > CLEAR_OF_ZONE_M) return true
+
     var forward = t.alert.zoneForward
     var left = if (forward) length - here.alongM else here.alongM
     if (!t.entered) t.entered = if (isChord) left < length - AT_POINT_M else here.distanceM <= ZONE_CORRIDOR_M
@@ -132,22 +146,29 @@ internal class HazardWarningTracker {
       val (entry, toEntry) = if (forward) ends.first to toFirst else ends.second to toLast
       t.alert = t.alert.copy(distanceM = toEntry, zoneLengthM = left)
       // The road may start off across the line between the two ends.
-      return isLeftBehind(t, fix, here.distanceM, entry[0], entry[1], minAwayM = if (isChord) 300.0 else 100.0)
+      t.isHidden = isLeftBehind(t, fix, here.distanceM, entry[0], entry[1], minAwayM = if (isChord) 300.0 else 100.0)
+      return false
     }
 
-    var isAstray = false
-    t.way.add(Along(t.drivenM, here.alongM))
-    if (isGoing(t.way, forward = !forward)) {
+    val now = Along(t.drivenM, here.alongM)
+    val recent = t.way.lastOrNull { now.drivenM - it.drivenM >= TURNED_M }
+    if (recent != null && progress(recent, now, !forward) >= MIN_ADVANCE) {
       forward = !forward // turned round
       left = length - left
+      t.isAstray = false
       t.way.clear()
+    } else if (isChord && t.isAstray) {
+      if (recent != null && progress(recent, now, forward) >= MIN_ADVANCE) {
+        t.isAstray = false
+        t.way.clear()
+      }
     } else if (isChord) {
-      while (t.way.size > 1 && t.drivenM - t.way[1].drivenM >= PROGRESS_M) t.way.removeAt(0)
-      val from = t.way.first()
-      val driven = t.drivenM - from.drivenM
-      isAstray = driven >= PROGRESS_M && Math.abs(here.alongM - from.alongM) < MIN_ADVANCE * driven
-    } else {
-      while (t.way.size > 1 && t.drivenM - t.way[1].drivenM >= TURNED_M) t.way.removeAt(0)
+      val from = t.way.lastOrNull { now.drivenM - it.drivenM >= PROGRESS_M }
+      t.isAstray = from != null && Math.abs(progress(from, now, forward)) < ASTRAY_ADVANCE
+    }
+    if (t.way.isEmpty() || now.drivenM - t.way.last().drivenM >= WAY_STEP_M) {
+      t.way.add(now)
+      if (now.drivenM - t.way.first().drivenM > PROGRESS_M + 2 * WAY_STEP_M) t.way.removeAt(0)
     }
     t.alert = t.alert.copy(distanceM = 0.0, zoneLengthM = left, zoneForward = forward)
 
@@ -155,16 +176,13 @@ internal class HazardWarningTracker {
     if (left <= AT_POINT_M && (toExit <= ZONE_CORRIDOR_M || isBehind(fix, exit[0], exit[1]))) return true
     val isOff = if (isChord) toFirst + toLast > CHORD_SLACK * length + 2 * LEFT_M else here.distanceM > LEFT_M
     t.fixesOffZone = if (isOff) t.fixesOffZone + 1 else 0
-    return isAstray || t.fixesOffZone > 1 // one bad position does not end a zone
+    t.isHidden = t.isAstray || t.fixesOffZone > 1 // one bad position does not hide a zone
+    return false
   }
 
-  /** The last [TURNED_M] driven went along the zone's line in the given direction. */
-  private fun isGoing(way: List<Along>, forward: Boolean): Boolean {
-    val now = way.last()
-    val from = way.lastOrNull { now.drivenM - it.drivenM >= TURNED_M } ?: return false
-    val advance = if (forward) now.alongM - from.alongM else from.alongM - now.alongM
-    return advance >= MIN_ADVANCE * (now.drivenM - from.drivenM)
-  }
+  /** Share of the metres driven that went along the zone's line in the given direction. */
+  private fun progress(from: Along, to: Along, forward: Boolean): Double =
+    (if (forward) to.alongM - from.alongM else from.alongM - to.alongM) / (to.drivenM - from.drivenM)
 
   /** The driver turned off before reaching the hazard, or passed it at some distance. */
   private fun isLeftBehind(
@@ -199,11 +217,16 @@ internal class HazardWarningTracker {
     const val NEAR_POINT_M = 150.0
     const val LEFT_M = 200.0
     const val ZONE_CORRIDOR_M = 150.0
-    /** Room for the bends of a road known by its two ends, and share of the way that must be progress: as in [RoutePath]. */
+    const val CLEAR_OF_ZONE_M = 1_500.0
+    /** Room for the bends of a road known by its two ends, and progress along it: as in [RoutePath]. */
     const val CHORD_SLACK = 1.15
     const val MIN_ADVANCE = 0.6
+    /** Bends can take real roads across the line for a while: much less than [MIN_ADVANCE]. */
+    const val ASTRAY_ADVANCE = 0.4
     const val PROGRESS_M = 2_000.0
     const val TURNED_M = 400.0
-    const val NEW_TRIP_MS = 10 * 60_000L
+    const val WAY_STEP_M = 25.0
+    /** As in the engine. */
+    const val NEW_TRIP_MS = 2 * 3_600_000L
   }
 }

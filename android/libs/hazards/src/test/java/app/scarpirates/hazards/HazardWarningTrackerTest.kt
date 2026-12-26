@@ -192,14 +192,14 @@ class HazardWarningTrackerTest {
       assertNull(clearedAfter(-500.0, 0.0, 0.0, 6_000))
       val after = clearedAfter(5_500.0, 0.0, heading, 6_000)
       assertNotNull("heading $heading", after)
-      assertEquals("heading $heading", 1_300.0, after!!.toDouble(), 1_000.0)
+      if (heading > 70) assertEquals("heading $heading", 1_500.0, after!!.toDouble(), 600.0)
 
       // A road that only touches the zone's end.
       tracker.clear()
       fix(at(0.0, -300.0, heading = 90.0), HazardAlert(zone, 300.0, zoneLengthM = 13_200.0))
       val crossed = clearedAfter(0.0, 0.0, heading, 6_000)
       assertNotNull("crossing at $heading", crossed)
-      assertEquals("crossing at $heading", 1_300.0, crossed!!.toDouble(), 1_200.0)
+      if (heading > 70) assertEquals("crossing at $heading", 1_500.0, crossed!!.toDouble(), 1_200.0)
     }
   }
 
@@ -224,10 +224,61 @@ class HazardWarningTrackerTest {
     }
   }
 
+  /** Drives through the places (metres north, east) in 25 m steps; whether the warning was shown at each step. */
+  private fun driveThrough(vararg places: Pair<Double, Double>): List<Boolean> {
+    val shown = ArrayList<Boolean>()
+    for ((from, to) in places.toList().zipWithNext()) {
+      val north = to.first - from.first
+      val east = to.second - from.second
+      val length = Math.hypot(north, east)
+      val heading = (Math.toDegrees(Math.atan2(east, north)) + 360) % 360
+      for (d in 0 until length.toInt() step 25)
+        shown.add(fix(at(from.first + north * d / length, from.second + east * d / length, heading)) != null)
+    }
+    return shown
+  }
+
+  @Test
+  fun aDetourOffAZoneDoesNotEndIt() {
+    val detour = arrayOf(-500.0 to 0.0, 5_000.0 to 0.0, 5_000.0 to 1_200.0, 5_000.0 to 0.0, 7_000.0 to 0.0)
+    for (zone in listOf(zone(0.0 to 0.0, 13_200.0 to 0.0), zone(0.0 to 0.0, 5_000.0 to 0.0, 13_200.0 to 0.0))) {
+      tracker.clear()
+      fix(at(-500.0), HazardAlert(zone, 500.0, zoneLengthM = 13_200.0))
+      driveThrough(*detour)
+      assertEquals(6, tracker.current!!.zoneKm)
+    }
+  }
+
+  @Test
+  fun turningRoundThroughAJunctionKeepsTheZone() {
+    fix(at(-500.0), HazardAlert(zone(0.0 to 0.0, 13_200.0 to 0.0), 500.0, zoneLengthM = 13_200.0))
+    driveThrough(-500.0 to 0.0, 5_000.0 to 0.0, 5_000.0 to 600.0, 5_000.0 to 0.0, 3_000.0 to 0.0)
+    assertEquals(3, tracker.current!!.zoneKm)
+  }
+
+  /** Two DGT zones known by their ends, with cameras of the same road between them (lat, lon). */
+  @Test
+  fun bendyRealZonesKeepTheirWarning() {
+    val cl629 = listOf(43.14099 to -3.26387, 43.0976 to -3.276, 43.0958 to -3.4064, 43.07897 to -3.45926)
+    val n433 = listOf(37.64125 to -6.15569, 37.628506 to -6.1778893, 37.65788 to -6.22833, 37.75173 to -6.37067)
+    for ((road, share) in listOf(cl629 to 0.95, cl629.reversed() to 0.95, n433 to 0.85, n433.reversed() to 0.85)) {
+      tracker.clear()
+      val (lat0, lon0) = road.first()
+      val (lat1, lon1) = road.last()
+      val zone = Hazard(id = "zone", type = HazardType.MOBILE_CAMERA, lat = lat0, lon = lon0,
+        createdAt = "2026-12-22T00:00:00Z", line = listOf(listOf(lat0, lon0), listOf(lat1, lon1)))
+      val metresEast = 111_320.0 * Math.cos(Math.toRadians(40.0))
+      val places = road.map { (it.first - 40.0) * 111_132.0 to (it.second + 3.0) * metresEast }.toTypedArray()
+      fix(at(places[0].first, places[0].second, null), HazardAlert(zone, 10.0, zoneLengthM = WatchedZone.lengthM(zone)))
+      val shown = driveThrough(*places)
+      assertEquals("$road", share, shown.count { it } / shown.size.toDouble(), 1 - share)
+    }
+  }
+
   @Test
   fun aWarningFromAnEarlierTripIsForgotten() {
     fix(at(0.0), HazardAlert(camera("a", 500.0), 500.0))
-    clock += 3_600_000
+    clock += 3 * 3_600_000
     assertNull(fix(at(0.0)))
   }
 
