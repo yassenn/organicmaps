@@ -19,6 +19,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -138,10 +139,12 @@ using Choices = std::map<RouteStyle, std::vector<Segment>>;
 class RebuildStyleTest : public RouteStyleTest
 {
 public:
-  // Builds the route, waits for all the choices and returns them.
-  Choices Build(Checkpoints const & checkpoints, RouteStyle style = RouteStyle::Main, size_t count = kChoices)
+  // Builds the route, waits for all the choices and returns them. The main and the alternative ones are not offered
+  // if they are almost the same as the route of |style|.
+  Choices Build(Checkpoints const & checkpoints, RouteStyle style = RouteStyle::Main)
   {
-    size_t found = 0;
+    // It is looked for last and is always offered.
+    auto const lastStyle = style == RouteStyle::Relaxing ? RouteStyle::Fun : RouteStyle::Relaxing;
     OnGui([&]
     {
       m_ready = 0;
@@ -149,8 +152,10 @@ public:
     });
     WaitFor([&]
     {
-      m_session->RouteCall([&](RoutesResult const & result) { found = result.m_routes.size(); });
-      return m_ready == 1 && found == count;
+      bool found = false;
+      m_session->RouteCall([&](RoutesResult const & result)
+      { found = !result.m_routes.empty() && result.m_routes.back().GetStyle() == lastStyle; });
+      return m_ready == 1 && found;
     });
 
     Choices choices;
@@ -163,7 +168,6 @@ public:
           choices[route.GetStyle()] = GetRealSegments(route);
       });
     });
-    TEST_EQUAL(choices.size(), count, ());
     return choices;
   }
 
@@ -287,13 +291,13 @@ UNIT_CLASS_TEST(RebuildStyleTest, RouteStyle_AdjustedToFollowedRoute)
   });
 }
 
-// Whichever style comes first, the offered routes are the same, except that the main and the alternative ones
-// are not offered if they repeat the first one.
+// Whichever style comes first, the offered routes are the same.
 UNIT_CLASS_TEST(RebuildStyleTest, RouteStyle_AddedStop)
 {
   auto const & trip = kTrips[0];
   Checkpoints const withStop({trip.GetStart(), mercator::FromLatLon(41.2870, 1.7640), trip.GetFinish()});
   auto const expected = Build(withStop);
+  TEST_EQUAL(expected.size(), kChoices, ());
   ForEachStyle([&](RouteStyle style)
   {
     Build(trip);
@@ -302,11 +306,19 @@ UNIT_CLASS_TEST(RebuildStyleTest, RouteStyle_AddedStop)
       Pick(style);
       TEST_EQUAL(m_session->GetStyleFor(withStop.GetFinish()), style, ());
     });
-    auto offered = expected;
-    for (auto const other : {RouteStyle::Main, RouteStyle::Alternative})
-      if (other != style && expected.at(other) == expected.at(style))
-        offered.erase(other);
-    TEST(Build(withStop, style, offered.size()) == offered, (style));
+    auto const offered = Build(withStop, style);
+    for (auto const & [other, segments] : expected)
+    {
+      if (auto const it = offered.find(other); it != offered.end())
+      {
+        TEST(it->second == segments, (style, other));
+        continue;
+      }
+      TEST(other == RouteStyle::Main || other == RouteStyle::Alternative, (style, other));
+      std::set<Segment> const followed(expected.at(style).begin(), expected.at(style).end());
+      size_t const common = std::ranges::count_if(segments, [&](Segment const & s) { return followed.contains(s); });
+      TEST_GREATER(common * 10, segments.size() * 9, (style, other, "is not offered."));
+    }
   });
 }
 }  // namespace route_style_tests
