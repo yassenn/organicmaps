@@ -9,7 +9,7 @@ import com.google.gson.annotations.SerializedName
  * strings on purpose: parsing them into epoch millis on every row load would be
  * wasted work for rows the UI never compares; [HazardTimes] converts on demand.
  */
-data class Hazard(
+data class Hazard @JvmOverloads constructor(
   @SerializedName("id") val id: String,
   @SerializedName("type") val type: HazardType,
   @SerializedName("lat") val lat: Double,

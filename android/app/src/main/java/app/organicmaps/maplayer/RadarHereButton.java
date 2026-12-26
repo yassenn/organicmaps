@@ -42,6 +42,8 @@ final class RadarHereButton
   static final long UNDO_DEAF_MS = 800;
 
   private final Context mContext;
+  /** Told when it appears or goes: what lies under it makes room. */
+  private final Runnable mOnShownChanged;
   private final View mView;
   private final View mTouch;
   private final TextView mMain;
@@ -56,15 +58,17 @@ final class RadarHereButton
 
   /** Adds the button to the map's button frame; null when the frame is of a kind it does not know. */
   @Nullable
-  static RadarHereButton create(@NonNull View frame)
+  static RadarHereButton create(@NonNull View frame, @NonNull Runnable onShownChanged)
   {
     final ViewGroup.MarginLayoutParams params = placeIn(frame);
-    return params == null ? null : new RadarHereButton((ViewGroup) frame, params);
+    return params == null ? null : new RadarHereButton((ViewGroup) frame, params, onShownChanged);
   }
 
-  private RadarHereButton(@NonNull ViewGroup frame, @NonNull ViewGroup.MarginLayoutParams params)
+  private RadarHereButton(@NonNull ViewGroup frame, @NonNull ViewGroup.MarginLayoutParams params,
+                          @NonNull Runnable onShownChanged)
   {
     mContext = frame.getContext();
+    mOnShownChanged = onShownChanged;
     mView = LayoutInflater.from(mContext).inflate(R.layout.scar_radar_here, frame, false);
     mTouch = mView.findViewById(R.id.scar_radar_here_touch);
     mMain = mView.findViewById(R.id.scar_radar_here_main);
@@ -175,7 +179,10 @@ final class RadarHereButton
     final long now = System.currentTimeMillis();
     final RadarHere.Saved saved = RadarHere.undoable(now);
     final boolean offered = RadarHere.isOffered(now);
+    final boolean wasShown = isShown();
     UiUtils.showIf(saved != null || offered, mView);
+    if (wasShown != isShown())
+      mOnShownChanged.run();
     UiUtils.showIf(saved != null, mUndo);
     // Only on a change: setting the text again would make a screen reader say it again.
     final String text = mContext.getString(saved == null       ? R.string.scar_radar_here
@@ -191,6 +198,11 @@ final class RadarHereButton
       mHandler.postDelayed(this::refresh, Math.max(1, saved.untilMs - now));
     else if (offered)
       mHandler.postDelayed(this::refresh, RadarHere.LOST_MS);
+  }
+
+  boolean isShown()
+  {
+    return UiUtils.isVisible(mView);
   }
 
   private void onTap()

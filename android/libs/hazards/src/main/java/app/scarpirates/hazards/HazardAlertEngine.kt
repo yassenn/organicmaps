@@ -106,9 +106,15 @@ class HazardAlertEngine(
   private var lastFix: HazardFix? = null
   private var lastBearing: Double? = null
 
-  /** Where the car was when it last clearly moved, and when: it is parked while it stays around there. */
+  /**
+   * Where the car was when it last clearly moved, and when: it is parked while it stays around there.
+   * On a new trip: the place it sets off from.
+   */
   private var movedFrom: HazardFix? = null
   private var movedAtMs = 0L
+
+  /** This parking has made a new trip already: it does so once. */
+  private var isParkingOver = false
   private var lastFixAtMs = 0L
   private val lastAlertedAtMs = HashMap<String, Long>()
 
@@ -148,17 +154,21 @@ class HazardAlertEngine(
   ): HazardAlert? {
     val absent = nowMs - lastFixAtMs > NEW_TRIP_MS
     // No position for hours, or parked for hours with the app open. A queue that creeps on is no parking.
-    if (absent || (movedFrom != null && nowMs - movedAtMs > NEW_TRIP_MS && !hasMoved(fix))) {
+    if (absent || (!isParkingOver && movedFrom != null && nowMs - movedAtMs > NEW_TRIP_MS && !hasMoved(fix) && !drives(fix))) {
       warnedZones.clear()
       passesDone.clear()
       lastBearing = null
       if (absent) lastFix = null
+      movedFrom = fix
+      movedAtMs = nowMs
+      isParkingOver = !absent
     }
     lastFixAtMs = nowMs
     val bearing = deriveBearing(fix)
-    if (absent || hasMoved(fix) || (bearing != null && !stands(fix))) {
+    if (hasMoved(fix) || drives(fix)) {
       movedFrom = fix
       movedAtMs = nowMs
+      isParkingOver = false
     }
     lastFix = fix
     warnedZones.values.removeAll { isClearOf(fix, it.zone) }
@@ -243,7 +253,7 @@ class HazardAlertEngine(
     val (a, b) = WatchedZone.ends(zone) ?: return null
     val line = zone.line ?: return null
     // Parked, and which way he will set off is not known: nothing to say until the car moves.
-    if (bearing == null && stands(fix)) return null
+    if (bearing == null && !drives(fix)) return null
     val toEnds = doubleArrayOf(distanceMeters(fix.lat, fix.lon, a[0], a[1]), distanceMeters(fix.lat, fix.lon, b[0], b[1]))
     val nearestSoFar = nearestToEnds.getOrPut(zone.id) { toEnds.copyOf() }
     for (k in 0..1) nearestSoFar[k] = minOf(nearestSoFar[k], toEnds[k])
@@ -366,16 +376,31 @@ class HazardAlertEngine(
     lastFix = null
     lastBearing = null
     movedFrom = null
+    isParkingOver = false
   }
 
   /**
    * Travel bearing in degrees 0..359 (true), or null when it cannot be derived
    * yet: prefers the device heading, else consecutive fixes. A car that stands still faces the way
    * it last drove: there the step between two fixes is GPS error and points anywhere. Not for ever:
-   * on a new trip ([NEW_TRIP_MS]) he may set off either way.
+   * on a new trip ([NEW_TRIP_MS]) he may set off either way, and unless the fix says that he drives,
+   * only the way from where he stood tells ([SET_OFF_M]), in a queue too.
    */
-  private fun deriveBearing(fix: HazardFix): Double? =
-    if (stands(fix)) lastBearing else bearingOf(fix).also { if (it != null) lastBearing = it }
+  private fun deriveBearing(fix: HazardFix): Double? {
+    val bearing = when {
+      fix.headingDeg != null || drives(fix) -> bearingOf(fix)
+      lastBearing == null -> movedFrom?.takeIf { distanceMeters(it.lat, it.lon, fix.lat, fix.lon) > SET_OFF_M }
+        ?.let { normalize(initialBearingDeg(it.lat, it.lon, fix.lat, fix.lon)) }
+      stands(fix) -> null
+      else -> bearingOf(fix)
+    } ?: return if (drives(fix)) null else lastBearing
+    lastBearing = bearing
+    return bearing
+  }
+
+  /** The fix itself says that the car drives; one with neither speed nor heading says nothing. */
+  private fun drives(fix: HazardFix) =
+    fix.headingDeg != null || (fix.speedMps != null && fix.speedMps >= RouteProgress.MIN_BEARING_MPS)
 
   private fun hasMoved(fix: HazardFix) =
     movedFrom?.let { distanceMeters(it.lat, it.lon, fix.lat, fix.lon) > PARKED_M } ?: true
@@ -450,6 +475,8 @@ class HazardAlertEngine(
     const val CAME_FROM_INSIDE_M = 1_000.0
     /** A car that stays this close to one place is parked: more than a GPS error. */
     const val PARKED_M = 100.0
+    /** On a new trip this far from where he stood is a way, not a GPS error. */
+    const val SET_OFF_M = 40.0
     /** No position, or no move, for this long: a new trip, zones warn again. */
     const val NEW_TRIP_MS = 2 * 3_600_000L
     /** Rows that come from a publisher's data (pack, bundles, the app's own fetch), and the driver's marks, by id. */

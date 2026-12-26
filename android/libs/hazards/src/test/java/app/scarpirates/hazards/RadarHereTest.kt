@@ -392,6 +392,54 @@ class RadarHereTest {
     }
   }
 
+  /** One fix with neither heading nor, for null, speed: what a phone without satellites sends. */
+  private fun bare(p: List<Double>, speed: Double? = null, everyMs: Long = 9_000): HazardAlert? {
+    clock += everyMs
+    val fix = HazardFix(p[0], p[1], null, speed)
+    RadarHere.onFix(fix, 5f, clock)
+    return HazardAlertService.nextAlert(context, fix, null, clock)
+  }
+
+  @Test
+  fun parkedForHoursBeforeAZoneItSaysNothingAndWarnsOnceWhenHeSetsOff() {
+    for (speed in listOf(null, 0.0)) for (beforeKm in listOf(0.3, 0.05)) for (errorKm in listOf(0.003, 0.012)) for (arrives in listOf(true, false)) {
+      fresh()
+      clock += 24 * 3_600_000L
+      put(moroccan)
+      val label = "speed $speed, $beforeKm km before, GPS error $errorKm km, drove there $arrives"
+      if (arrives) assertEquals(label, 1, drive(-3.0, -beforeKm).size)
+      // Three hours, all of them past the two after which a trip is a new one.
+      val parked = (0..2_000).mapNotNull { bare(at(-beforeKm + errorKm * (it % 2), errorKm * (it % 3 - 1)), speed) }
+      assertEquals("$label: parked", 0, parked.size)
+      // Off, 20 m a fix, the phone still telling no heading.
+      val off = (1..300).mapNotNull { bare(at(-beforeKm + it * 0.02), speed?.let { 20.0 }, 1_000) }
+      assertEquals("$label: driving", 1, off.size)
+    }
+  }
+
+  @Test
+  fun parkedTwiceForHoursIsTwoNewTrips() {
+    put(moroccan)
+    assertEquals(1, drive(-3.0, -0.3).size)
+    repeat(2) {
+      assertEquals(0, (0..1_000).mapNotNull { bare(at(-0.3)) }.size)
+      assertEquals(1, (1..40).mapNotNull { bare(at(-0.3 + it * 0.02), 20.0, 1_000) }.size)
+      assertEquals(0, (1..40).mapNotNull { bare(at(0.5 - it * 0.02), 20.0, 1_000) }.size)
+    }
+  }
+
+  @Test
+  fun startedInAQueueJustBeforeAZoneItWarnsBeforeTheZoneBegins() {
+    for (speed in listOf(1.5, null)) {
+      fresh()
+      clock += 24 * 3_600_000L
+      put(moroccan)
+      val at = (0..400).mapNotNull { i -> bare(at(-0.1 + i * 0.0015), speed, 1_000)?.let { -0.1 + i * 0.0015 } }
+      assertEquals("speed $speed", 1, at.size)
+      assertTrue("speed $speed: at ${at[0]} km", at[0] < 0.0)
+    }
+  }
+
   @Test
   fun hoursOfCreepingThroughAZoneAreOnePass() {
     put(moroccan)

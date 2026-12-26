@@ -186,7 +186,7 @@ public class MapButtonsController extends Fragment
 
     mAlertCard = null;
     mDirectionCard = null;
-    mRadarHere = RadarHereButton.create(mFrame);
+    mRadarHere = RadarHereButton.create(mFrame, this::updateBuildVersion);
 
     mInnerLeftButtonsFrame = mFrame.findViewById(R.id.map_buttons_inner_left);
     mInnerRightButtonsFrame = mFrame.findViewById(R.id.map_buttons_inner_right);
@@ -738,7 +738,9 @@ public class MapButtonsController extends Fragment
                            || Boolean.TRUE.equals(mSearchPageViewModel.getSearchEnabled().getValue());
     final boolean cardShown = (mAlertCard != null && UiUtils.isVisible(mAlertCard))
                            || (mDirectionCard != null && UiUtils.isVisible(mDirectionCard));
-    UiUtils.showIf(!mBottomButtonsHidden && !sheetOpen && !cardShown, mBuildVersion);
+    // "Radar here" takes the label's corner.
+    final boolean radarHereShown = mRadarHere != null && mRadarHere.isShown();
+    UiUtils.showIf(!mBottomButtonsHidden && !sheetOpen && !cardShown && !radarHereShown, mBuildVersion);
   }
 
   public void showButton(boolean show, MapButtonsController.MapButtons button)

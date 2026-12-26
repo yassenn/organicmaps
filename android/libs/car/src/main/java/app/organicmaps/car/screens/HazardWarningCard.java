@@ -81,7 +81,9 @@ final class HazardWarningCard implements DefaultLifecycleObserver
                                    @Nullable String speedLimit)
   {
     final String place = warning.getZoneKm() != null
-                           ? context.getString(R.string.hazards_warning_zone, warning.getZoneKm())
+                           ? context.getString(warning.isApproximate() ? R.string.hazards_warning_zone_approximate
+                                                                     : R.string.hazards_warning_zone,
+                                             warning.getZoneKm())
                            : warning.getDistanceM() + " m";
     final MessageInfo.Builder builder =
         new MessageInfo.Builder(context.getString(R.string.hazards_row_title_prefix) + " "

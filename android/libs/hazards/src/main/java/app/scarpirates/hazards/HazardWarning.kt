@@ -1,7 +1,7 @@
 package app.scarpirates.hazards
 
 /** What a screen shows about the warning that applies now. Equal values look the same on screen. */
-data class HazardWarning(
+data class HazardWarning @JvmOverloads constructor(
   val type: HazardType,
   /** Rounded, so the text does not change on every fix; 0 for a zone, which shows [zoneKm] instead. */
   val distanceM: Int,
@@ -9,6 +9,8 @@ data class HazardWarning(
   val zoneKm: Int?,
   /** Limit of the road being driven, m/s; null when it is unknown or there is none. */
   val speedLimitMps: Double?,
+  /** A zone whose own place is a best estimate only ([Hazard.approxM]). */
+  val isApproximate: Boolean = false,
 ) {
   companion object {
     private const val STEP_M = 50
@@ -26,7 +28,7 @@ data class HazardWarning(
         shown != null && shown.zoneKm == null && Math.abs(alert.distanceM - shown.distanceM) < KEEP_M -> shown.distanceM
         else -> maxOf(1, Math.round(alert.distanceM / STEP_M).toInt()) * STEP_M
       }
-      return HazardWarning(WatchedZone.shownType(alert.hazard), distanceM, zoneKm, speedLimitMps)
+      return HazardWarning(WatchedZone.shownType(alert.hazard), distanceM, zoneKm, speedLimitMps, alert.hazard.isApproximate)
     }
   }
 }

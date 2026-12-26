@@ -1,8 +1,12 @@
 package app.organicmaps.car.screens;
 
+import android.os.Handler;
+import android.os.Looper;
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import androidx.car.app.Screen;
 import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import app.scarpirates.hazards.RadarHere;
 
@@ -14,6 +18,8 @@ final class RadarHereCarButton implements DefaultLifecycleObserver
 {
   @NonNull
   private final Runnable mRefresh;
+  @NonNull
+  private final Handler mHandler = new Handler(Looper.getMainLooper());
   // One instance: a fresh method reference in onStop would not remove the one added in onStart.
   @NonNull
   private final RadarHere.Listener mListener = this::onRadarHere;
@@ -22,8 +28,14 @@ final class RadarHereCarButton implements DefaultLifecycleObserver
 
   RadarHereCarButton(@NonNull Screen screen)
   {
-    mRefresh = screen::invalidate;
-    screen.getLifecycle().addObserver(this);
+    this(screen.getLifecycle(), screen::invalidate);
+  }
+
+  @VisibleForTesting
+  RadarHereCarButton(@NonNull Lifecycle lifecycle, @NonNull Runnable refresh)
+  {
+    mRefresh = refresh;
+    lifecycle.addObserver(this);
   }
 
   boolean isOffered()
@@ -44,10 +56,16 @@ final class RadarHereCarButton implements DefaultLifecycleObserver
   public void onStop(@NonNull LifecycleOwner owner)
   {
     RadarHere.removeListener(mListener);
+    mHandler.removeCallbacksAndMessages(null);
   }
 
   private void onRadarHere(boolean offered)
   {
+    // No fix may come to take it away: a tunnel, or no GPS any more.
+    mHandler.removeCallbacksAndMessages(null);
+    if (offered)
+      mHandler.postDelayed(
+          () -> onRadarHere(RadarHere.isOffered(System.currentTimeMillis())), RadarHere.LOST_MS + 1_000);
     if (offered != mShown)
       mRefresh.run();
   }

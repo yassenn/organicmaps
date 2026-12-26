@@ -118,7 +118,10 @@ class RadarHereButtonTest {
     listOf(R.id.track_recording_status, R.id.search_button_frame).forEach { frame.findViewById<View>(it)?.visibility = View.GONE }
     root.findViewById<app.organicmaps.sdk.widgets.speedlimit.SpeedLimitView>(if (navigation) R.id.nav_speed_limit else R.id.free_drive_speed_limit)
       ?.setSpeedLimit(80, true)
-    button = RadarHereButton.create(frame)!!.also { it.start() }
+    button = RadarHereButton.create(frame) {
+      // As MapButtonsController does.
+      frame.findViewById<View>(R.id.build_version)?.visibility = if (button?.isShown == false) View.VISIBLE else View.GONE
+    }!!.also { it.start() }
     layout()
   }
 
@@ -150,7 +153,7 @@ class RadarHereButtonTest {
     val ids = listOf(
       R.id.free_drive_speed, R.id.scar_dock, R.id.report_hazard_fab, R.id.nearby_fab, R.id.places_fab, R.id.parking_fab, R.id.my_position,
       R.id.nav_zoom_in, R.id.nav_zoom_out, R.id.scar_hazard_capsule, R.id.scar_hazard_mode_chip, R.id.btn_search, R.id.btn_bookmarks, R.id.street_frame,
-      R.id.nav_next_turn_frame, R.id.nav_speed_limit, R.id.nav_bottom_sheet, R.id.lanes,
+      R.id.nav_next_turn_frame, R.id.nav_speed_limit, R.id.nav_bottom_sheet, R.id.lanes, R.id.build_version,
     )
     return ids.mapNotNull { id ->
       val v = root.findViewById<View>(id) ?: return@mapNotNull null
@@ -283,9 +286,11 @@ class RadarHereButtonTest {
     inZone(offered = false)
     show(false, "en-w360dp-h780dp-port-xhdpi")
     assertFalse(isUp(whole))
+    assertTrue("the version label has its corner", isUp(frame.findViewById(R.id.build_version)))
     inZone()
     button!!.stop()
     button!!.start()
     assertTrue("back in one it is there", isUp(whole))
+    assertFalse("and the label is gone", isUp(frame.findViewById(R.id.build_version)))
   }
 }

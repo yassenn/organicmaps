@@ -123,6 +123,7 @@
     <string name="hazards_radar_here_failed">Couldn\'t save the radar. Tap again.</string>
     <!-- Length of a radar zone still to drive. -->
     <string name="hazards_warning_zone">next %1$d km</string>
+    <string name="hazards_warning_zone_approximate">approximate, next %1$d km</string>
     <!-- Speed limit of the road, with its unit: Speed limit: 90 km/h -->
     <string name="hazards_warning_speed_limit">Speed limit: %1$s</string>
 </resources>
