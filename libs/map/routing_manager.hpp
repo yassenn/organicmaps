@@ -110,6 +110,7 @@ public:
     RebuildAfterPointsLoading = 0,
   };
   using RouteRecommendCallback = std::function<void(Recommendation)>;
+  using ExtraRouteCallback = std::function<void()>;
 
   RoutingManager(Callbacks && callbacks, Delegate & delegate);
   void Init(std::shared_ptr<routing::NumMwmIds> ptr);
@@ -162,6 +163,8 @@ public:
   {
     m_routingSession.SetProgressCallback(progressCallback);
   }
+  /// |callback| is called when one more variant is added to GetRoutesResult(). The selected route is the same.
+  void SetExtraRouteListener(ExtraRouteCallback const & callback) { m_extraRouteCallback = callback; }
   void SetRouteRecommendationListener(RouteRecommendCallback const & recommendCallback)
   {
     m_routeRecommendCallback = recommendCallback;
@@ -265,6 +268,8 @@ public:
   void CallRouteBuilded(routing::RouterResultCode code, storage::CountriesSet const & absentCountries);
   void OnBuildRouteReady(routing::RoutesResult const & result, routing::RouterResultCode code);
   void OnRebuildRouteReady(routing::RoutesResult const & result, routing::RouterResultCode code);
+  /// The last route of |result| is found after the others were shown, see OnBuildRouteReady().
+  void OnExtraRouteReady(routing::RoutesResult const & result);
   void OnNeedMoreMaps(uint64_t routeId, storage::CountriesSet const & absentCountries);
   void OnRemoveRoute(routing::RouterResultCode code);
   void OnRoutePointPassed(RouteMarkType type, size_t intermediateIndex);
@@ -333,6 +338,7 @@ private:
   /// \returns true if the active route has an avoidable warning (toll/ferry/dirty) on a car route,
   /// i.e. one that should surface the "driving options" affordance (RouterResultCode::HasWarnings).
   bool InsertRoute(routing::RoutesResult const & result);
+  std::shared_ptr<TransitRouteDisplay> MakeTransitRouteDisplay();
 
   // Helper: build drape subroutes for a single route. |isActive| controls styling
   // (alternatives are dimmed). |roadWarnings| is appended for every route (active and alternatives)
@@ -347,7 +353,8 @@ private:
   // Point warnings (gate/lift_gate): barrier nodes precomputed on the routing thread and stored in
   // the route (see routing::RouteBase::GetWarnings); here we just map them to mark types.
   void CollectRoadPointWarnings(routing::RouteBase const & route, RoadWarningsCollection & roadWarnings);
-  void CreateRoadWarningMarks(RoadWarningsCollection && roadWarnings);
+  /// Replaces the shown warning marks. |onlyPlanning| skips it if navigation has started meanwhile.
+  void CreateRoadWarningMarks(RoadWarningsCollection roadWarnings, bool onlyPlanning);
 
   // Creates an ETA balloon (RouteAltMark) at the midpoint of each route variant in |result|.
   // Active variant uses the route palette; alternatives use a dimmer palette.
@@ -385,6 +392,7 @@ private:
   RouteSpeedCamShowCallback m_routeSpeedCamShowCallback;
   RouteSpeedCamsClearCallback m_routeSpeedCamsClearCallback;
   RouteRecommendCallback m_routeRecommendCallback;
+  ExtraRouteCallback m_extraRouteCallback;
   Callbacks m_callbacks;
   df::DrapeEngineSafePtr m_drapeEngine;
   routing::RouterType m_currentRouterType = routing::RouterType::Count;
@@ -404,6 +412,8 @@ private:
   std::unique_ptr<location::GpsInfo> m_gpsInfoCache;
 
   TransitRouteInfo m_transitRouteInfo;
+  // Warnings of all shown routes. Used on the gui thread.
+  RoadWarningsCollection m_roadWarnings;
 
   struct RoutePointsTransaction
   {

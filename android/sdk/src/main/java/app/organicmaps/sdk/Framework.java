@@ -11,6 +11,7 @@ import app.organicmaps.sdk.api.RequestType;
 import app.organicmaps.sdk.bookmarks.data.DistanceAndAzimut;
 import app.organicmaps.sdk.bookmarks.data.MapObject;
 import app.organicmaps.sdk.products.ProductsConfig;
+import app.organicmaps.sdk.routing.ExtraRouteListener;
 import app.organicmaps.sdk.routing.JunctionInfo;
 import app.organicmaps.sdk.routing.RouteAlt;
 import app.organicmaps.sdk.routing.RouteMarkData;
@@ -307,6 +308,8 @@ public class Framework
   public static native void nativeSetRouteProgressListener(@NonNull RoutingProgressListener listener);
 
   public static native void nativeSetRoutingRecommendationListener(@NonNull RoutingRecommendationListener listener);
+
+  public static native void nativeSetExtraRouteListener(@NonNull ExtraRouteListener listener);
 
   public static native void nativeSetRoutingLoadPointsListener(@NonNull RoutingLoadPointsListener listener);
 

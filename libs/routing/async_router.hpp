@@ -9,9 +9,11 @@
 
 #include "base/thread.hpp"
 
+#include <atomic>
 #include <condition_variable>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 
@@ -40,6 +42,7 @@ public:
   /// @param needAlternatives compute alternative routes; false while navigating, they aren't drawn
   /// @param readyCallback function to return routing result
   /// @param progressCallback function to update the router progress
+  /// @param extraRouteCallback function to return route variants found after the main route was returned
   /// @param timeoutSec timeout to cancel routing. 0 is infinity.
   // @TODO(bykoianko) Gather |readyCallback|, |needMoreMapsCallback| and |removeRouteCallback|
   // to one delegate. No need to add |progressCallback| to the delegate.
@@ -47,7 +50,12 @@ public:
                       bool needAlternatives, ReadyCallbackOwnership const & readyCallback,
                       NeedMoreMapsCallback const & needMoreMapsCallback,
                       RemoveRouteCallback const & removeRouteCallback, ProgressCallback const & progressCallback,
-                      uint32_t timeoutSec = RouterDelegate::kNoTimeout);
+                      ExtraRouteCallback const & extraRouteCallback, uint32_t timeoutSec = RouterDelegate::kNoTimeout);
+  /// Stops searching for more variants and drops the found ones which are not returned yet.
+  /// Does nothing until the main route is returned.
+  void CancelExtraRoutes();
+  /// Drops the last request, whatever is already found for it.
+  void CancelRequest();
 
   void SetGuidesTracks(GuidesTracks && guides);
   /// Interrupt routing and clear buffers
@@ -64,6 +72,8 @@ private:
 
   /// This function is called in worker thread
   void CalculateRoute();
+  /// Forwards |count| calls to |m_router|. |m_guard| must be locked and the router must not be calculating.
+  void SwapRouterRoutes(size_t count);
   void ResetDelegate();
   static void LogCode(RouterResultCode code, double const elapsedSec);
 
@@ -73,12 +83,26 @@ private:
   public:
     RouterDelegateProxy(ReadyCallbackOwnership const & onReady, NeedMoreMapsCallback const & onNeedMoreMaps,
                         RemoveRouteCallback const & onRemoveRoute, PointCheckCallback const & onPointCheck,
-                        ProgressCallback const & onProgress, uint32_t timeoutSec);
+                        ProgressCallback const & onProgress, ExtraRouteCallback const & onExtraRoute,
+                        uint32_t timeoutSec);
 
     void OnReady(std::shared_ptr<RoutesResult> result, RouterResultCode resultCode);
     void OnNeedMoreMaps(uint64_t routeId, std::set<std::string> const & absentCounties);
     void OnRemoveRoute(RouterResultCode resultCode);
+    void OnExtraRoute(uint64_t routesId, std::shared_ptr<RouteBase const> const & route,
+                      std::optional<m2::PointD> const & mainDiffMidpoint);
+    void SetRouteAddedCallback(RouteCallback const & callback) { m_delegate.SetRouteAddedCallback(callback); }
+    /// The progress belongs to the main route, the searches after it are not reported.
+    void StopProgress();
     void Cancel();
+
+    /// Stops the search after the main route. The notice about absent regions is still delivered.
+    void CancelExtraRoutes();
+    /// The absent regions are found, so the search for them can't be broken by CancelExtraRoutes() any more.
+    void OnAbsentRegionsReturned();
+
+    /// The ui thread has got the route of this request or knows that there is none.
+    bool IsAnswered() const { return m_isAnswered; }
 
     RouterDelegate const & GetDelegate() const { return m_delegate; }
 
@@ -94,8 +118,12 @@ private:
     NeedMoreMapsCallback const m_onNeedMoreMaps;
     RemoveRouteCallback const m_onRemoveRoute;
     PointCheckCallback const m_onPointCheck;
-    ProgressCallback const m_onProgress;
+    ProgressCallback m_onProgress;
+    ExtraRouteCallback const m_onExtraRoute;
     RouterDelegate m_delegate;
+    std::atomic<bool> m_isAnswered = false;
+    bool m_isExtraCancelled = false;
+    bool m_isAbsentReturned = false;
   };
 
 private:
@@ -118,6 +146,19 @@ private:
   std::shared_ptr<RouterDelegateProxy> m_delegateProxy;
   std::shared_ptr<AbsentRegionsFinder> m_absentRegionsFinder;
   std::shared_ptr<IRouter> m_router;
+
+  // The router's state may be touched only when the worker thread is not inside IRouter::CalculateRoute().
+  bool m_isCalculating = false;
+  // The last started calculation returns other variants after the main route.
+  bool m_hasExtraRoutes = false;
+  // The last finished calculation has found a route.
+  bool m_isRouteFound = false;
+  // SwapAltRouteToActive() calls to forward when the running calculation ends.
+  size_t m_pendingSwaps = 0;
+  // The same, but made for the result which the next finished calculation replaces if it finds a route.
+  size_t m_replacedResultSwaps = 0;
+  // The router has got an odd number of SwapAltRouteToActive() calls since its last ClearState().
+  bool m_isRouterSwapped = false;
 
   PointCheckCallback const m_pointCheckCallback;
   uint64_t m_routeCounter = 0;

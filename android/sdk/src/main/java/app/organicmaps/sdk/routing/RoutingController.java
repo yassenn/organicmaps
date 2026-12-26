@@ -5,6 +5,7 @@ import androidx.annotation.IntRange;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.util.Pair;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.Router;
@@ -70,6 +71,8 @@ public class RoutingController
     default void onSameStartAndEndPicked() {}
     default void onResetToPlanningState() {}
     default void onBuiltRoute() {}
+    /** One more variant can be chosen. The selected route is the same, so its data must not be calculated again. */
+    default void onExtraRouteAdded() {}
     default void onDrivingOptionsWarning() {}
 
     default void onCommonBuildError(int lastResultCode, @NonNull String[] lastMissingMaps) {}
@@ -164,6 +167,18 @@ public class RoutingController
     mLastBuildProgress = 100;
     if (mContainer != null)
       mContainer.onBuiltRoute();
+  }
+
+  @SuppressWarnings("FieldCanBeLocal")
+  private final ExtraRouteListener mExtraRouteListener =
+      () -> onExtraRouteAdded(Framework.nativeGetRouteAlternatives());
+
+  @VisibleForTesting
+  void onExtraRouteAdded(@Nullable RouteAlt[] alternatives)
+  {
+    mCachedRouteAlternatives = alternatives;
+    if (mContainer != null)
+      mContainer.onExtraRouteAdded();
   }
 
   private final RoutingProgressListener mRoutingProgressListener = progress ->
@@ -304,6 +319,7 @@ public class RoutingController
     mRemovingIntermediatePointsTransactionId = mInvalidRoutePointsTransactionId;
 
     Framework.nativeSetRoutingListener(mRoutingListener);
+    Framework.nativeSetExtraRouteListener(mExtraRouteListener);
     Framework.nativeSetRouteProgressListener(mRoutingProgressListener);
     Framework.nativeSetRoutingRecommendationListener(recommendation -> UiThread.run(() -> {
       if (recommendation == RouteRecommendationType.RebuildAfterPointsLoading)
