@@ -227,9 +227,11 @@ double GetRouteLengthMeters(RoutingManager const & manager)
 }
 
 // Builds a ruler route, which needs no maps, through |positions| and returns the result reported to the UI.
-// Then adds each of |laterStops| before the finish and builds again, returning one result per build.
+// Then adds each of |laterStops| before the finish and builds again, and finally removes as many first stops as
+// |stopsToRemove|, building after each one. Returns one result per build.
 std::vector<routing::RouterResultCode> BuildRoutes(std::vector<m2::PointD> const & positions,
-                                                   std::vector<m2::PointD> const & laterStops)
+                                                   std::vector<m2::PointD> const & laterStops,
+                                                   size_t stopsToRemove = 0)
 {
   auto & platform = GetPlatform();
   auto testGuiThread = std::make_unique<TestGuiThread>();
@@ -274,6 +276,11 @@ std::vector<routing::RouterResultCode> BuildRoutes(std::vector<m2::PointD> const
   for (auto const & stop : laterStops)
   {
     add(RouteMarkType::Intermediate, stop);
+    build();
+  }
+  for (size_t i = 0; i < stopsToRemove; ++i)
+  {
+    manager.RemoveRoutePoint(RouteMarkType::Intermediate, 0 /* intermediateIndex */);
     build();
   }
   return results;
@@ -966,6 +973,14 @@ UNIT_TEST(RoutingManager_BuildsRoundTripOnceStopsAreAdded)
   std::vector<routing::RouterResultCode> const expected = {
       routing::RouterResultCode::Cancelled, routing::RouterResultCode::NoError, routing::RouterResultCode::NoError};
   TEST_EQUAL(BuildRoutes({home, home}, {{2.0, 1.0}, {2.0, 2.0}}), expected, ());
+}
+
+UNIT_TEST(RoutingManager_RefusesRoundTripOnceItsOnlyStopIsRemoved)
+{
+  m2::PointD const home(1.0, 1.0);
+  std::vector<routing::RouterResultCode> const expected = {routing::RouterResultCode::NoError,
+                                                           routing::RouterResultCode::Cancelled};
+  TEST_EQUAL(BuildRoutes({home, {2.0, 1.0}, home}, {} /* laterStops */, 1 /* stopsToRemove */), expected, ());
 }
 
 UNIT_TEST(RoutingManager_RefusesSameNeighbouringPoints)

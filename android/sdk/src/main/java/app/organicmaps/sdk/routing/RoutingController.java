@@ -18,7 +18,6 @@ import org.chromium.base.ObserverList;
 public class RoutingController
 {
   private static final String TAG = RoutingController.class.getSimpleName();
-  private static final double SAME_PLACE_EPS_DEG = 1e-7;
 
   private enum State
   {
@@ -129,6 +128,9 @@ public class RoutingController
   private RouteAlt[] mCachedRouteAlternatives;
 
   private boolean mRouteSaved;
+  // The core reports a refused plan while nativeBuildRoute() still runs, and all other results later.
+  private boolean mIsBuildCancelled;
+  private boolean mIsPlanRefused;
   private int mInvalidRoutePointsTransactionId;
   private int mRemovingIntermediatePointsTransactionId;
 
@@ -142,6 +144,7 @@ public class RoutingController
       mLastResultCode = resultCode;
       mLastMissingMaps = missingMaps;
       mContainsCachedResult = true;
+      mIsBuildCancelled = resultCode == ResultCodes.CANCELLED;
 
       if (mLastResultCode == ResultCodes.NO_ERROR)
       {
@@ -358,7 +361,9 @@ public class RoutingController
 
     // This build uses the current settings and route marks, so it consumes any deferred options change.
     mPendingOptionsRebuild = false;
+    mIsBuildCancelled = false;
     Framework.nativeBuildRoute();
+    mIsPlanRefused = mIsBuildCancelled;
   }
 
   public void restoreRoute()
@@ -431,7 +436,11 @@ public class RoutingController
     // A rebuild would exit navigation, so nothing is applied while navigating: the optimization switch then
     // affects only the stops added afterwards, and changed road types only the next route.
     if (isPlanning())
+    {
       rebuildLastRoute();
+      // Switching the optimization on may have reordered the stops.
+      notifyIfSamePlaceTwiceInARow();
+    }
   }
 
   public void rebuildLastRoute()
@@ -538,24 +547,22 @@ public class RoutingController
    */
   public void notifyIfSamePlaceTwiceInARow()
   {
-    if (mContainer == null)
+    if (mContainer == null || !mIsPlanRefused)
       return;
 
+    // The core refuses a plan of two or more points only when two neighbours are equal, see
+    // RoutingManager::BuildRoute(). A round trip with another place in between is fine.
     final RouteMarkData[] points = Framework.nativeGetRoutePoints();
-    if (hasSamePlaceTwiceInARow(points))
-      mContainer.onSamePlaceTwiceInARow(points.length > 2 /* hasStops */);
+    if (points.length >= 2)
+      mContainer.onSamePlaceTwiceInARow(hasStops(points));
   }
 
-  // Mirrors the check in the core's RoutingManager::BuildRoute(). Only neighbours count: a round trip comes back to
-  // its start. Coordinates only, as the same place has another title when it is picked in another way.
-  static boolean hasSamePlaceTwiceInARow(@NonNull RouteMarkData[] points)
+  // A plan without a start or a destination may still have stops, so counting the points is not enough.
+  static boolean hasStops(@NonNull RouteMarkData[] points)
   {
-    for (int i = 1; i < points.length; i++)
-    {
-      if (Math.abs(points[i - 1].mLat - points[i].mLat) < SAME_PLACE_EPS_DEG
-          && Math.abs(points[i - 1].mLon - points[i].mLon) < SAME_PLACE_EPS_DEG)
+    for (RouteMarkData point : points)
+      if (point.mPointType == RouteMarkType.Intermediate)
         return true;
-    }
     return false;
   }
 
@@ -1175,6 +1182,7 @@ public class RoutingController
     checkAndBuildRoute();
     if (mContainer != null)
       mContainer.updateMenu();
+    notifyIfSamePlaceTwiceInARow();
   }
 
   public void reverseRoute()
