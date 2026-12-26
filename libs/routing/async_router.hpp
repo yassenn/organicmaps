@@ -9,6 +9,7 @@
 
 #include "base/thread.hpp"
 
+#include <atomic>
 #include <condition_variable>
 #include <memory>
 #include <mutex>
@@ -53,6 +54,8 @@ public:
   /// Stops searching for more variants and drops the found ones which are not returned yet.
   /// Does nothing until the main route is returned.
   void CancelExtraRoutes();
+  /// Drops the last request, whatever is already found for it.
+  void CancelRequest();
 
   void SetGuidesTracks(GuidesTracks && guides);
   /// Interrupt routing and clear buffers
@@ -91,7 +94,12 @@ private:
     void StopProgress();
     void Cancel();
 
-    /// The ui thread has got the route of this request or knows that there is none. Used on the ui thread only.
+    /// Stops the search after the main route. The notice about absent regions is still delivered.
+    void CancelExtraRoutes();
+    /// The absent regions are found, so the search for them can't be broken by CancelExtraRoutes() any more.
+    void OnAbsentRegionsReturned();
+
+    /// The ui thread has got the route of this request or knows that there is none.
     bool IsAnswered() const { return m_isAnswered; }
 
     RouterDelegate const & GetDelegate() const { return m_delegate; }
@@ -111,7 +119,9 @@ private:
     ProgressCallback m_onProgress;
     ExtraRouteCallback const m_onExtraRoute;
     RouterDelegate m_delegate;
-    bool m_isAnswered = false;
+    std::atomic<bool> m_isAnswered = false;
+    bool m_isExtraCancelled = false;
+    bool m_isAbsentReturned = false;
   };
 
 private:
@@ -139,8 +149,12 @@ private:
   bool m_isCalculating = false;
   // The last started calculation returns other variants after the main route.
   bool m_hasExtraRoutes = false;
+  // The last finished calculation has found a route.
+  bool m_isRouteFound = false;
   // SwapAltRouteToActive() calls to forward when the running calculation ends.
   size_t m_pendingSwaps = 0;
+  // The same, but made for the result which the running calculation replaces if it finds a route.
+  size_t m_replacedResultSwaps = 0;
 
   PointCheckCallback const m_pointCheckCallback;
   uint64_t m_routeCounter = 0;

@@ -721,6 +721,16 @@ void RoutingSession::CancelExtraRoutes()
     m_router->CancelExtraRoutes();
 }
 
+void RoutingSession::CancelBuilding()
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  if (m_router)
+    m_router->CancelRequest();
+  // The same states as after a failed build, see AssignRoute().
+  if (IsBuilding())
+    SetState(IsRouteValid() ? SessionState::OnRoute : SessionState::NoValidRoute);
+}
+
 bool RoutingSession::EnableFollowMode()
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());

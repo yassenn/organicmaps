@@ -108,6 +108,8 @@ public:
 
   /// Stops searching for more variants of the shown route. The variants found but not shown yet are dropped.
   void CancelExtraRoutes();
+  /// Drops the route which is being built. The former valid route stays.
+  void CancelBuilding();
 
   /// Now indicates only that user pushed start button. Route follows by default.
   /// Returns true if following was enabled, false if a route is not ready for the following yet.

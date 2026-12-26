@@ -35,14 +35,14 @@ AsyncRouter::RouterDelegateProxy::RouterDelegateProxy(ReadyCallbackOwnership con
 
 void AsyncRouter::RouterDelegateProxy::OnReady(std::shared_ptr<RoutesResult> result, RouterResultCode resultCode)
 {
-  m_isAnswered = true;
-  if (!m_onReadyOwnership)
-    return;
   {
     lock_guard l(m_guard);
     if (m_delegate.IsCancelled())
       return;
+    m_isAnswered = true;
   }
+  if (!m_onReadyOwnership)
+    return;
   m_onReadyOwnership(std::move(result), resultCode);
 }
 
@@ -53,7 +53,7 @@ void AsyncRouter::RouterDelegateProxy::OnNeedMoreMaps(uint64_t routeId, std::set
     return;
   {
     lock_guard l(m_guard);
-    if (m_delegate.IsCancelled())
+    if (m_delegate.IsCancelled() && !m_isExtraCancelled)
       return;
   }
   m_onNeedMoreMaps(routeId, absentCounties);
@@ -79,7 +79,7 @@ void AsyncRouter::RouterDelegateProxy::OnExtraRoute(uint64_t routesId, std::shar
     return;
   {
     lock_guard l(m_guard);
-    if (m_delegate.IsCancelled())
+    if (m_isExtraCancelled || m_delegate.IsCancelled())
       return;
   }
   m_onExtraRoute(routesId, route, mainDiffMidpoint);
@@ -94,7 +94,24 @@ void AsyncRouter::RouterDelegateProxy::StopProgress()
 void AsyncRouter::RouterDelegateProxy::Cancel()
 {
   lock_guard l(m_guard);
+  m_isExtraCancelled = false;
   m_delegate.Cancel();
+}
+
+void AsyncRouter::RouterDelegateProxy::CancelExtraRoutes()
+{
+  lock_guard l(m_guard);
+  m_isExtraCancelled = true;
+  if (m_isAbsentReturned)
+    m_delegate.Cancel();
+}
+
+void AsyncRouter::RouterDelegateProxy::OnAbsentRegionsReturned()
+{
+  lock_guard l(m_guard);
+  m_isAbsentReturned = true;
+  if (m_isExtraCancelled)
+    m_delegate.Cancel();
 }
 
 bool AsyncRouter::FindClosestProjectionToRoad(m2::PointD const & point, m2::PointD const & direction, double radius,
@@ -182,6 +199,7 @@ void AsyncRouter::SetRouter(std::unique_ptr<IRouter> && router, std::unique_ptr<
 
   m_router = std::move(router);
   m_pendingSwaps = 0;
+  m_replacedResultSwaps = 0;
   m_absentRegionsFinder = std::move(finder);
 }
 
@@ -215,7 +233,14 @@ void AsyncRouter::CancelExtraRoutes()
   // |m_delegateProxy| belongs to the last request. If that one is not answered, there is nothing to cancel: its
   // main route is still needed, and the variants of the former request are cancelled already.
   if (m_hasExtraRoutes && m_delegateProxy && m_delegateProxy->IsAnswered())
-    ResetDelegate();
+    m_delegateProxy->CancelExtraRoutes();
+}
+
+void AsyncRouter::CancelRequest()
+{
+  lock_guard ul(m_guard);
+  m_hasRequest = false;
+  ResetDelegate();
 }
 
 void AsyncRouter::SetGuidesTracks(GuidesTracks && guides)
@@ -230,6 +255,7 @@ void AsyncRouter::ClearState()
 
   m_clearState = true;
   m_pendingSwaps = 0;
+  m_replacedResultSwaps = 0;
   m_threadCondVar.notify_one();
 
   ResetDelegate();
@@ -241,13 +267,12 @@ void AsyncRouter::SwapAltRouteToActive()
   if (!m_router)
     return;
 
-  // The result the user has picked from is about to be replaced by the one of the last request.
-  if (m_delegateProxy && !m_delegateProxy->IsAnswered())
-    return;
-
+  // The started request may replace the result the user has picked from. If it is not started yet, it just
+  // follows the new choice.
+  bool const canBeReplaced = !m_hasRequest && m_delegateProxy && !m_delegateProxy->IsAnswered();
   if (m_isCalculating)
-    ++m_pendingSwaps;
-  else
+    ++(canBeReplaced ? m_replacedResultSwaps : m_pendingSwaps);
+  else if (!canBeReplaced || !m_isRouteFound)
     m_router->SwapAltRouteToActive();
 }
 
@@ -357,13 +382,18 @@ void AsyncRouter::CalculateRoute()
   }
 
   // Must be called when |router| is not used by this thread any more.
-  auto const finishCalculation = [&]
+  auto const finishCalculation = [&](bool isRouteFound)
   {
     delegateProxy->SetRouteAddedCallback(nullptr);
 
     lock_guard ul(m_guard);
     m_isCalculating = false;
-    size_t const swaps = std::exchange(m_pendingSwaps, 0);
+    m_isRouteFound = isRouteFound;
+    size_t swaps = std::exchange(m_pendingSwaps, 0);
+    // The former result stays if there is no new one, or if nobody is going to take it.
+    size_t const replacedResultSwaps = std::exchange(m_replacedResultSwaps, 0);
+    if (!isRouteFound || (delegateProxy->GetDelegate().IsCancelled() && !delegateProxy->IsAnswered()))
+      swaps += replacedResultSwaps;
     if (m_router != router)
       return;
     for (size_t i = 0; i < swaps; ++i)
@@ -409,6 +439,7 @@ void AsyncRouter::CalculateRoute()
       GetPlatform().RunTask(Platform::Thread::Gui, [delegateProxy, copy = std::make_shared<RoutesResult>(added)]()
       { delegateProxy->OnReady(copy, RouterResultCode::NoError); });
       returnAbsentRegions();
+      delegateProxy->OnAbsentRegionsReturned();
       return;
     }
 
@@ -434,7 +465,7 @@ void AsyncRouter::CalculateRoute()
     }
 
     router->SetGuides({});
-    finishCalculation();
+    finishCalculation(isMainRouteReturned || code == RouterResultCode::NoError);
     elapsedSec = timer.ElapsedSeconds();  // routing build time
     LogCode(code, elapsedSec);
     if (result->IsValid())
@@ -442,7 +473,7 @@ void AsyncRouter::CalculateRoute()
   }
   catch (RootException const & e)
   {
-    finishCalculation();
+    finishCalculation(isMainRouteReturned);
     if (isMainRouteReturned)
     {
       LOG(LWARNING, ("Exception happened while calculating extra routes:", e.Msg()));

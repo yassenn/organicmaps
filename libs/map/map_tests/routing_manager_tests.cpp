@@ -278,7 +278,8 @@ private:
     segments.back().SetDistancesAndTime(1.0 /* distFromBeginningMeters */, 1.0 /* distFromBeginningMerc */,
                                         1.0 /* timeFromBeginningS */);
     route.SetRouteSegments(std::move(segments));
-    route.SetSubroutes({routing::Route::SubrouteAttrs(start, finish, 0, 1)});
+    route.SetSubroutes(
+        std::vector<routing::Route::SubrouteAttrs>({routing::Route::SubrouteAttrs(start, finish, 0, 1)}));
     return route;
   }
 

@@ -759,6 +759,8 @@ struct RouterSteps
   atomic<int> m_finished{0};
   atomic<int> m_swaps{0};
   End m_end = End::Ok;
+  // Fail to find even the main route. Waits for one Allow().
+  atomic<bool> m_noRoute{false};
 };
 
 // Router which returns the main route at once and |extraCount| variants one by one, when the test allows.
@@ -798,6 +800,15 @@ public:
 private:
   RouterResultCode Calculate(RouterDelegate const & delegate, RoutesResult & result)
   {
+    if (m_steps->m_noRoute)
+    {
+      while (m_steps->m_allowed == 0 && !delegate.IsCancelled())
+        this_thread::sleep_for(chrono::milliseconds(1));
+      if (!delegate.IsCancelled())
+        --m_steps->m_allowed;
+      return RouterResultCode::RouteNotFound;
+    }
+
     result.MakeFrom(GetName(), MakeRoute(kTestRoute));
     delegate.OnRouteAdded(result);
 
@@ -877,6 +888,14 @@ public:
     { m_session->BuildRoute(Checkpoints(kTestRoute.front(), kTestRoute.back()), RouterDelegate::kNoTimeout); });
   }
 
+  // Call it on the gui thread.
+  void Rebuild()
+  {
+    m_session->RebuildRoute(kTestRoute.front(), [this](RoutesResult const &, RouterResultCode) { ++m_rebuilt; },
+                            nullptr /* needMoreMapsCallback */, nullptr /* removeRouteCallback */,
+                            RouterDelegate::kNoTimeout, SessionState::RouteRebuilding, true /* adjustToPrevRoute */);
+  }
+
   // Call it on the gui thread: the variant waits there until the current task ends.
   void QueueVariant()
   {
@@ -919,6 +938,7 @@ public:
   shared_ptr<RouterSteps> m_steps = make_shared<RouterSteps>();
   // Used on the gui thread.
   int m_ready = 0;
+  int m_rebuilt = 0;
   int m_extra = 0;
   int m_removed = 0;
   size_t m_routesCount = 0;
@@ -1053,8 +1073,12 @@ UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_CancelDropsQueued)
     QueueVariant();
     // The router has nothing more to search for.
     m_steps->Allow(1);
+    auto const deadline = steady_clock::now() + kRouteBuildingMaxDuration;
     while (m_steps->m_finished == 0)
+    {
+      TEST(steady_clock::now() < deadline, ("Timeout."));
       this_thread::sleep_for(chrono::milliseconds(1));
+    }
     m_session->CancelExtraRoutes();
   });
   OnGui([&]
@@ -1071,24 +1095,65 @@ UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_PickFromReplacedResultDropped)
   m_steps->Allow(2);
   WaitFor([&] { return m_extra == 1 && m_steps->m_finished == 1; });
 
-  int rebuilt = 0;
   OnGui([&]
   {
-    m_session->RebuildRoute(kTestRoute.front(), [&rebuilt](RoutesResult const &, RouterResultCode) { ++rebuilt; },
-                            nullptr /* needMoreMapsCallback */, nullptr /* removeRouteCallback */,
-                            RouterDelegate::kNoTimeout, SessionState::RouteRebuilding, true /* adjustToPrevRoute */);
+    Rebuild();
     // The main route is queued before the variant.
     QueueVariant();
-    TEST_EQUAL(rebuilt, 0, ());
+    TEST_EQUAL(m_rebuilt, 0, ());
     TEST(m_session->SwapActiveAlternative(1), ());
   });
   m_steps->Allow(1);
-  WaitFor([&] { return rebuilt == 1 && m_steps->m_finished == 2; });
+  WaitFor([&] { return m_rebuilt == 1 && m_steps->m_finished == 2; });
 
-  // This build starts after everything of the rebuild is handled by the router thread.
-  Build();
-  WaitFor([&] { return m_ready == 2; });
+  // Starts after everything of the first rebuild is handled by the router thread. Unlike a build, it doesn't clear
+  // the router's state, which would hide a wrong swap.
+  OnGui([&] { Rebuild(); });
+  WaitFor([&] { return m_rebuilt == 2; });
   TEST_EQUAL(m_steps->m_swaps, 0, ("The new result has its main route selected."));
+}
+
+// The same tap, but there is no new route: the picked variant stays, and the router must know about it.
+UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_PickKeptIfReplacementFails)
+{
+  Init(1 /* extraCount */);
+  m_steps->Allow(2);
+  WaitFor([&] { return m_extra == 1 && m_steps->m_finished == 1; });
+
+  m_steps->m_noRoute = true;
+  OnGui([&]
+  {
+    Rebuild();
+    TEST(m_session->SwapActiveAlternative(1), ());
+  });
+  m_steps->Allow(1);
+  WaitFor([&] { return m_steps->m_swaps == 1; });
+  OnGui([&]
+  {
+    TEST_EQUAL(m_rebuilt, 0, ());
+    TEST(m_session->IsRouteValid(), ());
+    m_session->RouteCall([](RoutesResult const & result) { TEST_EQUAL(result.m_activeIdx, 1, ()); });
+  });
+}
+
+// The main route is queued for the busy gui thread when the whole request is dropped.
+UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_CancelBuildingDropsMainRoute)
+{
+  Init(1 /* extraCount */);
+  m_steps->Allow(2);
+  WaitFor([&] { return m_extra == 1 && m_steps->m_finished == 1; });
+  OnGui([&]
+  {
+    m_session->BuildRoute(Checkpoints(kTestRoute.front(), kTestRoute.back()), RouterDelegate::kNoTimeout);
+    QueueVariant();
+    m_session->CancelBuilding();
+    TEST(!m_session->IsBuilding(), ());
+  });
+  OnGui([&]
+  {
+    TEST_EQUAL(m_ready, 1, ());
+    TEST_EQUAL(m_extra, 1, ());
+  });
 }
 
 UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_CancelledByReset)
