@@ -1,30 +1,19 @@
 package app.organicmaps.util
 
+import app.organicmaps.BuildConfig
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BuildVersionTest {
     @Test
-    fun nameAloneWhenItCarriesTheBuildNumber() {
-        assertEquals("2026.12.26-15", BuildVersion.format("2026.12.26-15", 26122615))
-        assertEquals("2026.12.26-15-Google", BuildVersion.format("2026.12.26-15-Google", 26122615))
-        assertEquals("2026.12.26-5-FDroid", BuildVersion.format("2026.12.26-5-FDroid", 26122605))
+    fun labelHasTheNameAndTheCommit() {
+        assertEquals("2026.12.26-16-FDroid · 8dfb2e5b", BuildVersion.format("2026.12.26-16-FDroid", "8dfb2e5b"))
     }
 
     @Test
-    fun codeIsAddedWhenTheNameDoesNotCarryIt() {
-        assertEquals("2026.12.26-15-Web (26122616)", BuildVersion.format("2026.12.26-15-Web", 26122616))
-        assertEquals("2026.12.26-15-Huawei (1026122615)", BuildVersion.format("2026.12.26-15-Huawei", 1026122615))
-        assertEquals("1.0 (7)", BuildVersion.format("1.0", 7))
-    }
-
-    @Test
-    fun twoBuildsNeverReadTheSame() {
-        assertNotEquals(BuildVersion.format("1.0", 7), BuildVersion.format("1.0", 8))
-        assertNotEquals(
-            BuildVersion.format("2026.12.26-15", 26122615),
-            BuildVersion.format("2026.12.26-15", 26122616),
-        )
+    fun labelIsTakenFromThisBuild() {
+        assertEquals(BuildVersion.format(BuildConfig.VERSION_NAME, BuildConfig.GIT_HASH), BuildVersion.label())
+        assertTrue(BuildConfig.GIT_HASH, Regex("[0-9a-f]{8,}(-dirty)?").matches(BuildConfig.GIT_HASH))
     }
 }

@@ -67,10 +67,12 @@
     <item name="android:background">@drawable/bg_scar_build_version</item>
     <item name="android:paddingStart">@dimen/scar_space_1</item>
     <item name="android:paddingEnd">@dimen/scar_space_1</item>
-    <item name="android:textSize">10sp</item>
+    <item name="android:textSize">@dimen/scar_type_label_size</item>
     <item name="android:textColor">@color/white_primary</item>
     <item name="android:fontFamily">@string/robotoRegular</item>
-    <item name="android:maxLines">1</item>
+    <item name="android:maxLines">2</item>
+    <!-- Stays clear of the buttons on the other side when the text is large: it wraps instead. -->
+    <item name="android:maxWidth">260dp</item>
     <item name="android:clickable">false</item>
     <item name="android:focusable">false</item>
     <item name="android:importantForAccessibility">no</item>
