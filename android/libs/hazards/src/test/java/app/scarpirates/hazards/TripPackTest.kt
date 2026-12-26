@@ -86,12 +86,12 @@ class TripPackTest {
     // One device, one row: no Lufop point within 60 m of another camera in the pack.
     val cams = rows().filter { it.type == HazardType.FIXED_CAMERA && it.line == null && !it.id.startsWith("lufop-") }
     for (l in lufop) assertTrue(l.id, cams.none { metres(it.lat, it.lon, l.lat, l.lon) < 60.0 })
-    // The decree's 16 motorway stretches, and the 5 stretches on numbered roads that could be placed.
+    // The decree's 16 motorway stretches, and the 2 of its stretches on numbered roads that are not held back.
     val decree = ma.filter { it.id.startsWith("ma-bo7052-") }
-    assertEquals(21, decree.size)
+    assertEquals(18, decree.size)
     assertTrue(decree.all { it.line != null && it.road != null })
     assertEquals(16, decree.count { it.type == HazardType.DANGER_ZONE })
-    assertEquals(5, decree.count { it.type == HazardType.POSSIBLE_RADAR && it.id.startsWith("ma-bo7052-row-") })
+    assertEquals(2, decree.count { it.type == HazardType.POSSIBLE_RADAR && it.id.startsWith("ma-bo7052-row-") })
   }
 
   @Test
