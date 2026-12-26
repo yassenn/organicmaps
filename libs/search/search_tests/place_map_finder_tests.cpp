@@ -5,7 +5,7 @@
 #include "search/place_map_finder.hpp"
 #include "search/result.hpp"
 
-#include "indexer/categories_holder.hpp"
+#include "indexer/feature_utils.hpp"
 
 #include "base/string_utils.hpp"
 
@@ -27,30 +27,43 @@ PlaceName MakePlace(std::vector<std::string> const & words)
   return place;
 }
 
-Names GetNames(std::string_view query, std::string_view locale)
+Results MakeResults(Names const & names)
+{
+  Results results;
+  for (auto const & name : names)
+  {
+    Result result(m2::PointD(0, 0), name);
+    result.SetType(Result::Type::LatLon);
+    results.AddResultNoChecks(std::move(result));
+  }
+  return results;
+}
+
+// Guesses are marked with '?'.
+Names GetNames(std::string_view query, std::string_view locale, Results const & results = {})
 {
   Names names;
-  for (auto const & place : GetPlaceNames(query, locale, GetDefaultCategories()))
-    names.push_back(ToSearchQuery(place));
+  for (auto const & candidate : GetPlaceCandidates(query, locale, results))
+    names.push_back((candidate.m_isGuess ? "?" : "") + ToSearchQuery(candidate.m_name));
   return names;
 }
 
-UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_Names)
+UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_Candidates)
 {
-  // Category words and stop words are not looked up on their own.
+  // The last place or the place after a preposition.
   TEST_EQUAL(GetNames("estación de Algeciras", "es"), Names({"algeciras "}), ());
-  TEST_EQUAL(GetNames("Algeciras gasolinera", "es"), Names({"algeciras "}), ());
-  TEST_EQUAL(GetNames("puerto de Algeciras", "es"), Names({"puerto ", "algeciras "}), ());
+  TEST_EQUAL(GetNames("best hotel Tarifa", "en"), Names({"hotel tarifa ", "tarifa "}), ());
+  TEST_EQUAL(GetNames("station in Algeciras tomorrow", "en"),
+             Names({"in algeciras tomorrow ", "algeciras tomorrow ", "algeciras ", "tomorrow "}), ());
 
-  // The longest names go first.
-  TEST_EQUAL(GetNames("San Roque xyz", "es"), Names({"san roque ", "roque xyz ", "san ", "roque ", "xyz "}), ());
+  // Guesses go last.
+  TEST_EQUAL(GetNames("Tanger Med port", "en"), Names({"med port ", "port ", "?tanger med ", "?tanger "}), ());
+  // No guesses if there are results or words of categories.
+  TEST_EQUAL(GetNames("Tanger Med port", "en", MakeResults({"Port"})), Names({"med port ", "port "}), ());
+  TEST_EQUAL(GetNames("best pizza", "en"), Names(), ());
+  TEST_EQUAL(GetNames("nice restaurant", "en"), Names(), ());
+  TEST_EQUAL(GetNames("hotel con piscina", "es"), Names({"con piscina "}), ());
 
-  // The same name is looked up once, numbers are not places.
-  TEST_EQUAL(GetNames("Tarifa 12 Tarifa", "es"), Names({"tarifa 12 ", "12 tarifa ", "tarifa "}), ());
-}
-
-UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_NoNames)
-{
   // The whole query is an ordinary search.
   TEST_EQUAL(GetNames("Algeciras", "es"), Names(), ());
   TEST_EQUAL(GetNames("restaurant", "en"), Names(), ());
@@ -59,6 +72,41 @@ UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_NoNames)
   TEST_EQUAL(GetNames("36.13, -5.45", "en"), Names(), ());
   TEST_EQUAL(GetNames("", "en"), Names(), ());
   TEST_EQUAL(GetNames("a b c d e f g h i j k l m n", "en"), Names(), ());
+}
+
+UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_FullResult)
+{
+  TEST_EQUAL(GetNames("calle Toledo", "es", MakeResults({"Calle de Toledo"})), Names(), ());
+  // A street is not the port, and a part of the name is not the whole one.
+  Names const algeciras = {"algeciras "};
+  TEST_EQUAL(GetNames("puerto de Algeciras", "es", MakeResults({"Calle de Algeciras"})), algeciras, ());
+  TEST_EQUAL(GetNames("puerto de Algeciras", "es", MakeResults({"Puerto de Algeciras"})), Names(), ());
+
+  // The last word may be unfinished: "Hotel Victoria".
+  auto const victoria = MakeResults({"Hotel Victoria"});
+  TEST_EQUAL(GetNames("hotel Vic", "es", victoria), Names(), ());
+  TEST_EQUAL(GetNames("hotel Vic ", "es", victoria), Names({"vic "}), ());
+
+  // The address counts, suggests don't.
+  Results results;
+  results.AddResultNoChecks(Result("San Roque", "san roque "));
+  TEST(!GetNames("hotel San Roque", "es", results).empty(), ());
+  Result withAddress(m2::PointD(0, 0), "Hotel");
+  withAddress.SetType(Result::Type::LatLon);
+  withAddress.SetAddress("San Roque, Cádiz");
+  results.AddResultNoChecks(std::move(withAddress));
+  TEST_EQUAL(GetNames("hotel San Roque", "es", results), Names(), ());
+}
+
+UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_SmallGuess)
+{
+  PlaceCandidate const pointed{MakePlace({"best"}), false /* m_isGuess */};
+  PlaceCandidate const guess{MakePlace({"best"}), true /* m_isGuess */};
+  PlaceMap const town{"Town", feature::PopulationToRank(30000)};
+  PlaceMap const city{"City", feature::PopulationToRank(900000)};
+  TEST(IsGoodPlace(pointed, town), ());
+  TEST(!IsGoodPlace(guess, town), ());
+  TEST(IsGoodPlace(guess, city), ());
 }
 
 UNIT_TEST(PlaceMapFinder_SameName)
@@ -77,26 +125,4 @@ UNIT_TEST(PlaceMapFinder_SameName)
   TEST(IsSamePlaceName("La Línea de la Concepción", MakePlace({"linea", "concepcion"})), ());
 }
 
-UNIT_TEST(PlaceMapFinder_ResultWithPlace)
-{
-  auto const place = MakePlace({"san", "roque"});
-
-  Results results;
-  TEST(!HasResultWithPlace(results, place), ());
-
-  Result street(m2::PointD(0, 0), "Calle San Juan");
-  street.SetType(Result::Type::LatLon);
-  results.AddResultNoChecks(std::move(street));
-  TEST(!HasResultWithPlace(results, place), ());
-
-  // Suggests complete the query and don't show that the place is found.
-  results.AddResultNoChecks(Result("San Roque", "san roque "));
-  TEST(!HasResultWithPlace(results, place), ());
-
-  Result withAddress(m2::PointD(0, 0), "Bar");
-  withAddress.SetType(Result::Type::LatLon);
-  withAddress.SetAddress("San Roque, Cádiz");
-  results.AddResultNoChecks(std::move(withAddress));
-  TEST(HasResultWithPlace(results, place), ());
-}
 }  // namespace place_map_finder_tests

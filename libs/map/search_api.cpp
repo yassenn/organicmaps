@@ -8,7 +8,6 @@
 
 #include "storage/downloader_search_params.hpp"
 
-#include "indexer/categories_holder.hpp"
 #include "indexer/feature_data.hpp"
 #include "indexer/feature_utils.hpp"
 #include "indexer/scales.hpp"
@@ -256,21 +255,20 @@ void SearchAPI::FindPlaceMap(std::string const & query, std::string const & inpu
 {
   CancelSearch(Mode::Downloader);
 
-  auto places = GetPlaceNames(query, inputLocale, GetDefaultCategories());
-  std::erase_if(places, [&results](PlaceName const & place) { return HasResultWithPlace(results, place); });
-  if (places.empty())
+  auto candidates = GetPlaceCandidates(query, inputLocale, results);
+  if (candidates.empty())
     return;
 
   m_placeMapSearch = std::make_shared<PlaceMapSearch>();
   m_placeMapSearch->m_inputLocale = inputLocale;
-  m_placeMapSearch->m_places = std::move(places);
+  m_placeMapSearch->m_candidates = std::move(candidates);
   m_placeMapSearch->m_onFound = std::move(onFound);
   SearchCurrentPlace();
 }
 
 void SearchAPI::SearchCurrentPlace()
 {
-  auto const & place = m_placeMapSearch->m_places[m_placeMapSearch->m_current];
+  auto const & place = m_placeMapSearch->m_candidates[m_placeMapSearch->m_current].m_name;
 
   SearchParams p;
   p.m_query = ToSearchQuery(place);
@@ -296,14 +294,14 @@ void SearchAPI::SearchCurrentPlace()
 void SearchAPI::OnPlaceSearched(std::optional<PlaceMap> const & placeMap)
 {
   auto & search = *m_placeMapSearch;
-  // The biggest place wins among the names of the same length: "Algeciras" and not "Of" in "port of Algeciras".
-  if (placeMap && (!search.m_best || search.m_best->m_rank < placeMap->m_rank))
+  auto const & candidates = search.m_candidates;
+  auto const & current = candidates[search.m_current];
+  // The biggest place wins among the names of the same level.
+  if (placeMap && IsGoodPlace(current, *placeMap) && (!search.m_best || search.m_best->m_rank < placeMap->m_rank))
     search.m_best = placeMap;
 
-  auto const & places = search.m_places;
   size_t const next = ++search.m_current;
-  // Shorter names are parts of the found one or are less specific.
-  if (next < places.size() && (!search.m_best || places[next].size() == places[next - 1].size()))
+  if (next < candidates.size() && (!search.m_best || candidates[next].IsSameLevel(current)))
   {
     SearchCurrentPlace();
     return;

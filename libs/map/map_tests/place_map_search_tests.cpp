@@ -147,7 +147,7 @@ UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_TestWorld)
 
   string const kSevilla = "Spain_Andalusia_Sevilla";
   TEST_EQUAL(Find("puerto de Algeciras"), kSevilla, ());
-  // "Of" is a town too, but it is smaller.
+  // "Of" is a town too, but a preposition is not looked up.
   TEST_EQUAL(Find("port of Algeciras", "en"), kSevilla, ());
   TEST_EQUAL(Find("Algeciras qwerty"), kSevilla, ());
 
@@ -259,8 +259,8 @@ UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_OrdinaryResults)
   TEST_EQUAL(FindPlaceMap("nice restaurant", "en", results), "", ());
   TEST_EQUAL(FindPlaceMap("hotel con piscina", "es", results), "", ());
   TEST_EQUAL(FindPlaceMap("best hotel Tarifa", "en", results), kSevilla, ());
-  // The results have the place, so don't take another word for it.
-  TEST_EQUAL(FindPlaceMap("nice hotel Algeciras", "en", results).substr(0, 6), "", ());
+  // Never the bigger Nice: the app doesn't offer the map if this one is downloaded.
+  TEST_EQUAL(FindPlaceMap("nice hotel Algeciras", "en", results), kSevilla, ());
   // A street with the name of the town is not the port.
   TEST_EQUAL(FindPlaceMap("puerto de Algeciras", "es", makeResults({"Calle de Algeciras"})), kSevilla, ());
 }

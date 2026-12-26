@@ -80,7 +80,7 @@ public:
 
   // Finds the map with the city or the town named in |query|, see search/place_map_finder.hpp.
   // |results| are the final results of the usual search of the same query. |onFound| is called on the UI thread
-  // and only if they don't mention the place. The map may be already downloaded.
+  // and only if they don't have what is searched. The map may be already downloaded.
   using OnPlaceMapFound = std::function<void(storage::CountryId const &)>;
   void FindPlaceMap(std::string const & query, std::string const & inputLocale, search::Results const & results,
                     OnPlaceMapFound onFound);
@@ -143,7 +143,7 @@ private:
   struct PlaceMapSearch
   {
     std::string m_inputLocale;
-    std::vector<search::PlaceName> m_places;
+    std::vector<search::PlaceCandidate> m_candidates;
     size_t m_current = 0;
     std::optional<search::PlaceMap> m_best;
     OnPlaceMapFound m_onFound;
