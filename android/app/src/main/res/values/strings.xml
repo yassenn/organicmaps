@@ -269,7 +269,7 @@
     <string name="hazard_legend_subtitle">Every hazard icon and route colour, and what you will hear</string>
     <string name="hazard_legend_footer">Voice alerts use the same words.</string>
     <string name="hazard_legend_meaning_fixed_camera">Permanent camera, from open data</string>
-    <string name="hazard_legend_meaning_mobile_camera">Reported by drivers, expires. In Spain also official watched zones for mobile radar, helicopter or drone.</string>
+    <string name="hazard_legend_meaning_mobile_camera">Reported by drivers, expires. In Spain also official watched zones for mobile radar, helicopter or drone: purple on the route.</string>
     <string name="hazard_legend_meaning_police">Reported nearby police</string>
     <string name="hazard_legend_meaning_accident">Crash reported ahead</string>
     <string name="hazard_legend_meaning_hazard">Anything dangerous on the road</string>
@@ -279,7 +279,7 @@
     <string name="hazard_legend_meaning_closure">Road or lane closed — live from DGT/SCT</string>
     <string name="hazard_legend_meaning_weather">Adverse weather affecting the road — live</string>
     <string name="hazard_legend_meaning_obstacle">Obstacle on the road — live from DGT/SCT</string>
-    <string name="hazard_legend_meaning_danger_zone">France: a zone where speed checks are common. French law forbids showing camera positions. Morocco: official motorway radar sections, with a radar somewhere on the section.</string>
+    <string name="hazard_legend_meaning_danger_zone">France: a zone where speed checks are common. French law forbids showing camera positions. Morocco: official motorway radar sections, purple on the route and announced as a possible radar zone.</string>
     <string name="hazard_legend_meaning_surveillance_camera">Traffic CCTV or number-plate reader: watches the road, does not check speed</string>
     <string name="hazard_legend_meaning_possible_radar">Official zone where radar checks are allowed. The radar can be anywhere in it, or not there at all.</string>
     <string name="hazard_legend_says_possible_radar">Possible radar zone, next 5 kilometers</string>
@@ -313,7 +313,7 @@
     <string name="hazard_legend_route_yellow">Yellow</string>
     <string name="hazard_legend_route_yellow_meaning">Moderate traffic jam</string>
     <string name="hazard_legend_route_purple">Purple</string>
-    <string name="hazard_legend_route_purple_meaning">Possible radar: an official stretch where a radar exists but its exact place is unknown</string>
+    <string name="hazard_legend_route_purple_meaning">A radar is known on this stretch but not its exact place: official radar zones and motorway radar sections in Morocco, and watched zones for mobile radar, helicopter or drone in Spain</string>
     <string name="hazard_legend_route_footer">Where stretches overlap, red wins over orange, orange over yellow, yellow over purple. Coloured stretches appear only on car routes.</string>
     <string name="pref_hazards_lan_title">LAN sync (same Wi-Fi only)</string>
     <string name="pref_hazards_lan_summary">Refresh hazards from the local backend over plain HTTP. Off by default.</string>
