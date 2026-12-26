@@ -1145,7 +1145,12 @@ void Framework::PrepareToShutdown()
 void Framework::SaveViewport()
 {
   m2::AnyRectD rect;
-  if (m_currentModelView.isPerspective())
+  if (m_currentModelView.HasManualTilt())
+  {
+    // It is not restored, so save the place in the center of the screen.
+    rect = m_currentModelView.GetFlatGlobalRect();
+  }
+  else if (m_currentModelView.isPerspective())
   {
     ScreenBase modelView = m_currentModelView;
     modelView.ResetPerspective();

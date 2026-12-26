@@ -590,6 +590,7 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
       m_routeRenderer->SetFollowingEnabled(false);
       m_routeRenderer->Clear();
       ++m_lastRecacheRouteId;
+      ResetManualTiltInRouting();
       m_myPositionController->DeactivateRouting();
       m_postprocessRenderer->OnChangedRouteFollowingMode(m_context, false /* active */);
       if (m_enablePerspectiveInNavigation)
@@ -629,6 +630,7 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
 
   case Message::Type::DeactivateRouteFollowing:
   {
+    ResetManualTiltInRouting();
     m_myPositionController->DeactivateRouting();
     CHECK(m_context != nullptr, ());
     m_postprocessRenderer->OnChangedRouteFollowingMode(m_context, false /* active */);
@@ -802,6 +804,9 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     ref_ptr<SetAddNewPlaceModeMessage> msg = message;
     m_userEventStream.SetKineticScrollEnabled(msg->IsKineticScrollEnabled());
     m_dragBoundArea = msg->AcceptBoundArea();
+    // A position is chosen on the flat map.
+    AddUserEvent(make_unique_dp<ManualTiltEvent>(msg->IsEnabled() ? ManualTiltEvent::Action::Suspend
+                                                                  : ManualTiltEvent::Action::Resume));
     if (msg->IsEnabled() && msg->ShouldChangeViewport())
     {
       auto const pt = msg->GetOptionalPosition();
@@ -810,8 +815,11 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
         int zoom = kDoNotChangeZoom;
         if (GetCurrentZoom() < scales::GetAddNewPlaceScale())
           zoom = scales::GetAddNewPlaceScale();
+        // The center of the plane is not in the center of the viewport if the map is tilted.
+        ScreenBase const & screen = m_userEventStream.GetCurrentScreen();
+        m2::PointD const center = screen.PtoG(screen.P3dtoP(screen.PixelRectIn3d().Center()));
         AddUserEvent(make_unique_dp<SetCenterEvent>(
-            pt ? *pt : m_userEventStream.GetCurrentScreen().GlobalRect().Center(), zoom, true /* isAnim */,
+            pt ? *pt : center, zoom, true /* isAnim */,
             true /* trackVisibleViewport */, nullptr /* parallelAnimCreator */));
       }
       else
@@ -1173,6 +1181,10 @@ void FrontendRenderer::UpdateContextDependentResources()
 void FrontendRenderer::FollowRoute(int preferredZoomLevel, int preferredZoomLevelIn3d, bool enableAutoZoom,
                                    bool isArrowGlued)
 {
+  // A navigation begins with the automatic tilt. It may be also a repeated message of the current one.
+  if (!m_myPositionController->IsInRouting())
+    AddUserEvent(make_unique_dp<ManualTiltEvent>(ManualTiltEvent::Action::Reset));
+
   m_myPositionController->ActivateRouting(
       !m_enablePerspectiveInNavigation ? preferredZoomLevel : preferredZoomLevelIn3d, enableAutoZoom, isArrowGlued);
 
@@ -1397,7 +1409,8 @@ void FrontendRenderer::ProcessSelection(ref_ptr<SelectObjectMessage> msg)
     if (msg->ShouldRestoreViewport() && !m_myPositionController->IsModeChangeViewport() && m_selectionTrackInfo)
     {
       AddUserEvent(make_unique_dp<SetAnyRectEvent>(m_selectionTrackInfo->m_startRect, true /* isAnim */,
-                                                   false /* fitInViewport */, false /* useVisibleViewport */));
+                                                   m_selectionTrackInfo->m_isFlatRect /* fitInViewport */,
+                                                   false /* useVisibleViewport */));
     }
     m_selectionTrackInfo.reset();
   }
@@ -1426,7 +1439,7 @@ void FrontendRenderer::ProcessSelection(ref_ptr<SelectObjectMessage> msg)
     if (!m_myPositionController->IsModeChangeViewport())
     {
       if (auto const startPosition = m_selectionShape->GetPixelPosition(modelView, GetCurrentZoom()))
-        m_selectionTrackInfo = SelectionTrackInfo(modelView.GlobalRect(), *startPosition);
+        m_selectionTrackInfo = SelectionTrackInfo(modelView, *startPosition);
     }
 
     if (msg->IsGeometrySelectionAllowed())
@@ -2164,6 +2177,12 @@ void FrontendRenderer::DisablePerspective()
   AddUserEvent(make_unique_dp<SetAutoPerspectiveEvent>(false /* isAutoPerspective */));
 }
 
+void FrontendRenderer::ResetManualTiltInRouting()
+{
+  if (m_myPositionController->IsInRouting())
+    AddUserEvent(make_unique_dp<ManualTiltEvent>(ManualTiltEvent::Action::Reset));
+}
+
 void FrontendRenderer::CheckIsometryMinScale(ScreenBase const & screen)
 {
   bool const isScaleAllowableIn3d = IsScaleAllowableIn3d(GetCurrentZoom());
@@ -2252,7 +2271,7 @@ void FrontendRenderer::OnTwoFingersTap()
 {
   ScreenBase const & screen = m_userEventStream.GetCurrentScreen();
   m_userEventStream.AddEvent(
-      make_unique_dp<ScaleEvent>(0.5 /* scale factor */, screen.PixelRect().Center(), true /* animated */));
+      make_unique_dp<ScaleEvent>(0.5 /* scale factor */, screen.PixelRectIn3d().Center(), true /* animated */));
 }
 
 bool FrontendRenderer::OnSingleTouchFiltrate(m2::PointD const & pt, TouchEvent::ETouchType type)
@@ -2333,6 +2352,17 @@ void FrontendRenderer::OnAnimatedScaleEnded()
   // PullToBoundArea(false /* randomPlace */, false /* applyZoom */);
   m_firstLaunchAnimationInterrupted = true;
   m_selectionTrackInfo.reset();
+}
+
+void FrontendRenderer::OnTiltStarted()
+{
+  m_myPositionController->TiltStarted();
+}
+
+void FrontendRenderer::OnTiltEnded()
+{
+  m_myPositionController->TiltEnded();
+  m_firstLaunchAnimationInterrupted = true;
 }
 
 void FrontendRenderer::OnTouchMapAction(TouchEvent::ETouchType touchType, bool isMapTouch)

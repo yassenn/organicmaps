@@ -45,7 +45,14 @@ public:
   void SetRotationIn3dMode(double rotationAngle);
   void Disable3dMode();
 
+  /// Tilts the map by hand, see ScreenBase::SetManualTilt. The map point under |pxAnchor| (viewport pixels) stays there.
+  /// @return true if the map has to be redrawn.
+  bool SetManualTilt(double angle, m2::PointD const & pxAnchor);
+  bool ResetManualTilt(m2::PointD const & pxAnchor);
+
 private:
+  bool ApplyTilt(ScreenBase tilted, m2::PointD const & pxAnchor);
+
   // Internal screen corresponding to the state when navigation began with StartDrag or StartScale.
   ScreenBase m_StartScreen;
   // Internal screen to do GtoP() and PtoG() calculations. It is always up to date with navigation.

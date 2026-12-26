@@ -271,6 +271,22 @@ void MyPositionController::ScaleEnded()
   UpdateViewport(kDoNotChangeZoom);
 }
 
+void MyPositionController::TiltStarted()
+{
+  // Following with rotation goes on under any tilt. In the other mode the map is moved to a center calculated for the
+  // tilt of that moment, so wait for the end of the gesture.
+  m_needBlockAnimation = m_mode == location::Follow;
+}
+
+void MyPositionController::TiltEnded()
+{
+  if (!m_needBlockAnimation)
+    return;
+
+  m_needBlockAnimation = false;
+  UpdateViewport(kDoNotChangeZoom);
+}
+
 void MyPositionController::Rotated()
 {
   if (m_mode == location::FollowAndRotate)
@@ -401,7 +417,8 @@ void MyPositionController::NextMode(ScreenBase const & screen)
   // From follow-and-rotate mode we can transit to follow mode.
   if (m_mode == location::FollowAndRotate)
   {
-    if (m_isInRouting && screen.isPerspective())
+    // Zoom out to where the automatic perspective is flat. A tilt made by the user stays.
+    if (m_isInRouting && screen.isPerspective() && !screen.HasManualTilt())
       preferredZoomLevel = static_cast<int>(GetZoomLevel(ScreenBase::GetStartPerspectiveScale() * 1.1));
     ChangeMode(location::Follow);
     ChangeModelView(m_position, 0.0, m_visiblePixelRect.Center(), preferredZoomLevel);

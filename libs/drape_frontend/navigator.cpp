@@ -72,11 +72,19 @@ void Navigator::OnSize(int w, int h)
 {
   m2::RectD const & worldR = df::GetWorldRect();
 
-  m_Screen.OnSize(0, 0, w, h);
-  ShrinkAndScaleInto(m_Screen, worldR);
+  auto const resize = [&](ScreenBase & screen)
+  {
+    // The center of a tilted plane is not in the center of the viewport, keep there what the user sees.
+    bool const keepCenter = screen.HasManualTilt() && screen.isPerspective();
+    m2::PointD const center = screen.PtoG(screen.P3dtoP(screen.PixelRectIn3d().Center()));
+    screen.OnSize(0, 0, w, h);
+    if (keepCenter)
+      screen.MatchGandP3d(center, screen.PixelRectIn3d().Center());
+    ShrinkAndScaleInto(screen, worldR);
+  };
 
-  m_StartScreen.OnSize(0, 0, w, h);
-  ShrinkAndScaleInto(m_StartScreen, worldR);
+  resize(m_Screen);
+  resize(m_StartScreen);
 }
 
 m2::PointD Navigator::GtoP(m2::PointD const & pt) const
@@ -300,6 +308,43 @@ void Navigator::Disable3dMode()
 {
   if (m_Screen.isPerspective())
     m_Screen.ResetPerspective();
+}
+
+bool Navigator::SetManualTilt(double angle, m2::PointD const & pxAnchor)
+{
+  ScreenBase tilted = m_Screen;
+  tilted.SetManualTilt(angle);
+  return ApplyTilt(tilted, pxAnchor);
+}
+
+bool Navigator::ResetManualTilt(m2::PointD const & pxAnchor)
+{
+  ScreenBase tilted = m_Screen;
+  tilted.ResetManualTilt();
+  return ApplyTilt(tilted, pxAnchor);
+}
+
+bool Navigator::ApplyTilt(ScreenBase tilted, m2::PointD const & pxAnchor)
+{
+  bool const isChanged = tilted.GetRotationAngle() != m_Screen.GetRotationAngle();
+  if (isChanged)
+  {
+    tilted.MatchGandP3d(m_Screen.PtoG(m_Screen.P3dtoP(pxAnchor)), pxAnchor);
+
+    // The plane grows with the tilt and may cross a pole.
+    m2::RectD const & worldR = df::GetWorldRect();
+    if (!CheckBorders(tilted))
+    {
+      if (!CanShrinkInto(tilted, worldR))
+        return false;
+      ShrinkInto(tilted, worldR);
+    }
+  }
+
+  m_Screen = tilted;
+  if (!m_InAction)
+    m_StartScreen = tilted;
+  return isChanged;
 }
 
 m2::AnyRectD ToRotated(Navigator const & navigator, m2::RectD const & rect)
