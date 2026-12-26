@@ -12,6 +12,12 @@
   <dimen name="scar_shape_sheet">28dp</dimen>
   <dimen name="scar_shape_panel">12dp</dimen>
 
+  <!-- "Radar here", tapped while driving. -->
+  <dimen name="scar_radar_here_width">192dp</dimen>
+  <dimen name="scar_radar_here_height">80dp</dimen>
+  <!-- The speed box and the limit, under it or beside it; they grow with the font size. -->
+  <dimen name="scar_radar_here_speed_width">136sp</dimen>
+  <dimen name="scar_radar_here_speed_room">72sp</dimen>
   <dimen name="scar_dock_height">64dp</dimen>
   <dimen name="scar_dock_radius">32dp</dimen>
   <dimen name="scar_dock_margin">16dp</dimen>

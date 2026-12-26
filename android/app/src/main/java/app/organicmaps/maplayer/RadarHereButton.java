@@ -3,12 +3,17 @@ package app.organicmaps.maplayer;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -26,21 +31,28 @@ import app.scarpirates.hazards.RadarHere;
 /**
  * The "Radar here" button over the map, in navigation and in free driving: shown while
  * {@link RadarHere} offers it, and for the seconds in which the radar just saved can be undone.
- * It stands at the start side, above the speed box or the buttons there (in landscape navigation
- * beside the buttons of the end side), and moves up for the warning cards.
+ *
+ * Its place near the bottom is fixed, within reach of a thumb: at the start side above the speed box
+ * (in landscape beside it) in free driving, in the middle above the menu in navigation (in landscape beside the
+ * buttons of the end side). It never moves while shown: a warning card goes above it instead.
  */
 final class RadarHereButton
 {
+  /** Undo does not hear a second tap that belongs to the first. */
+  static final long UNDO_DEAF_MS = 800;
+
   private final Context mContext;
   private final View mView;
+  private final View mTouch;
   private final TextView mMain;
   private final TextView mUndo;
   private final Handler mHandler = new Handler(Looper.getMainLooper());
   private final RadarHere.Listener mListener = this::onRadarHere;
-  /** A warning card is on screen: the button stands above it. */
+  /** The warning card on screen: it stands above the button. */
   @Nullable
   private View mCard;
   private boolean mStarted;
+  private long mTappedAtMs = -UNDO_DEAF_MS;
 
   /** Adds the button to the map's button frame; null when the frame is of a kind it does not know. */
   @Nullable
@@ -54,55 +66,75 @@ final class RadarHereButton
   {
     mContext = frame.getContext();
     mView = LayoutInflater.from(mContext).inflate(R.layout.scar_radar_here, frame, false);
+    mTouch = mView.findViewById(R.id.scar_radar_here_touch);
     mMain = mView.findViewById(R.id.scar_radar_here_main);
     mUndo = mView.findViewById(R.id.scar_radar_here_undo);
+    // Undo goes beside the button where the screen is low, on its open side: the button stays where it is.
+    if (isLandscape(frame))
+    {
+      ((LinearLayout) mView).setOrientation(LinearLayout.HORIZONTAL);
+      if (frame instanceof RelativeLayout)
+      {
+        ((ViewGroup) mView).removeView(mUndo);
+        ((ViewGroup) mView).addView(mUndo);
+      }
+    }
     final Drawable icon = AppCompatResources.getDrawable(mContext, R.drawable.ic_scar_type_possible_radar);
     if (icon != null)
     {
       final Drawable tinted = icon.mutate();
       tinted.setTintList(ColorStateList.valueOf(ContextCompat.getColor(mContext, R.color.white_primary)));
-      mMain.setCompoundDrawablesRelativeWithIntrinsicBounds(tinted, null, null, null);
+      final int size = (int) (40 * mContext.getResources().getDisplayMetrics().density);
+      tinted.setBounds(0, 0, size, size);
+      mMain.setCompoundDrawablesRelative(tinted, null, null, null);
     }
-    ViewCompat.setAccessibilityLiveRegion(mMain, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
-    mMain.setOnClickListener(v -> onTap());
+    ViewCompat.setAccessibilityLiveRegion(mTouch, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
+    mTouch.setOnClickListener(v -> onTap());
     mUndo.setOnClickListener(v -> onUndo());
     frame.addView(mView, params);
-    // A card appearing, growing or going away changes the room there is.
-    frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> keepClearOfCard());
-    mView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> keepClearOfCard());
+    // A card appearing, growing or going away, and the button itself.
+    frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> keepCardClear());
+    mView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> keepCardClear());
+  }
+
+  private static boolean isLandscape(@NonNull View frame)
+  {
+    return frame.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
   }
 
   @Nullable
   private static ViewGroup.MarginLayoutParams placeIn(@NonNull View frame)
   {
     final int wrap = ViewGroup.LayoutParams.WRAP_CONTENT;
-    final int margin = frame.getResources().getDimensionPixelSize(R.dimen.nav_frame_padding);
+    final Resources res = frame.getResources();
+    final int margin = res.getDimensionPixelSize(R.dimen.nav_frame_padding);
     if (frame instanceof RelativeLayout)
     {
       final RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(wrap, wrap);
       lp.addRule(RelativeLayout.ALIGN_PARENT_START);
-      lp.addRule(RelativeLayout.ABOVE, R.id.free_drive_speed);
-      lp.setMarginStart(margin);
-      lp.bottomMargin = margin;
+      lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+      lp.bottomMargin = res.getDimensionPixelSize(R.dimen.scar_dock_height) + margin;
+      // Always clear of the room of the speed and its limit, which come and go: above, on a low screen beside it.
+      if (isLandscape(frame))
+        lp.setMarginStart(res.getDimensionPixelSize(R.dimen.scar_radar_here_speed_width));
+      else
+        lp.bottomMargin += res.getDimensionPixelSize(R.dimen.scar_radar_here_speed_room);
       return lp;
     }
     if (frame instanceof ConstraintLayout)
     {
       final ConstraintLayout.LayoutParams lp = new ConstraintLayout.LayoutParams(wrap, wrap);
       lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
-      if (frame.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE)
+      lp.bottomMargin = res.getDimensionPixelSize(R.dimen.nav_menu_height);
+      if (isLandscape(frame))
       {
         // The start side is full there: the turn and the speed limit above, the menu below.
         lp.endToStart = R.id.map_buttons_inner_right;
-        lp.setMarginEnd(margin);
-        lp.bottomMargin = frame.getResources().getDimensionPixelSize(R.dimen.nav_menu_height) + margin;
         return lp;
       }
+      // Between the round buttons of the two sides.
       lp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
-      lp.setMarginStart(margin);
-      // Above the menu and the row of round buttons on it.
-      lp.bottomMargin = frame.getResources().getDimensionPixelSize(R.dimen.nav_menu_height) + 2 * margin
-                        + (int) (56 * frame.getResources().getDisplayMetrics().density);
+      lp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;
       return lp;
     }
     return null;
@@ -126,7 +158,7 @@ final class RadarHereButton
   void setCard(@Nullable View card)
   {
     mCard = card;
-    mView.post(this::keepClearOfCard);
+    mView.post(this::keepCardClear);
   }
 
   private void onRadarHere(boolean offered)
@@ -152,7 +184,7 @@ final class RadarHereButton
     if (!text.contentEquals(mMain.getText()))
     {
       mMain.setText(text);
-      mMain.setContentDescription(saved != null ? text : mContext.getString(R.string.scar_radar_here_cd));
+      mTouch.setContentDescription(saved != null ? text : mContext.getString(R.string.scar_radar_here_cd));
     }
     // No fix may come to end these: a tunnel, or the car standing still.
     if (saved != null)
@@ -163,6 +195,10 @@ final class RadarHereButton
 
   private void onTap()
   {
+    // Felt at once, like the change on screen; the driver need not look.
+    mTouch.performHapticFeedback(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? HapticFeedbackConstants.CONFIRM
+                                                                                : HapticFeedbackConstants.LONG_PRESS);
+    mTappedAtMs = SystemClock.elapsedRealtime();
     RadarHere.tap(mContext, System.currentTimeMillis(), this::onTapDone);
     // "Saving" and Undo at once: the answer comes when the mark is really stored.
     refresh();
@@ -189,6 +225,8 @@ final class RadarHereButton
 
   private void onUndo()
   {
+    if (SystemClock.elapsedRealtime() - mTappedAtMs < UNDO_DEAF_MS)
+      return;
     final RadarHere.Saved saved = RadarHere.undoable(System.currentTimeMillis());
     if (saved != null)
       RadarHere.remove(mContext, saved.mark.getId(), removed -> {
@@ -203,12 +241,15 @@ final class RadarHereButton
     Toast.makeText(mContext.getApplicationContext(), text, Toast.LENGTH_SHORT).show();
   }
 
-  private void keepClearOfCard()
+  /** The card on screen moves above the button, as far as the screen allows, and never the button itself. */
+  private void keepCardClear()
   {
+    if (mCard == null)
+      return;
     float up = 0;
-    if (mCard != null && mCard.getVisibility() == View.VISIBLE && mCard.getTop() < mView.getBottom()
-        && mCard.getBottom() > mView.getTop())
-      up = mCard.getTop() - mView.getBottom() - mContext.getResources().getDimension(R.dimen.margin_half);
-    mView.setTranslationY(up);
+    if (mView.getVisibility() == View.VISIBLE && mCard.getTop() < mView.getBottom() && mCard.getBottom() > mView.getTop()
+        && mCard.getLeft() < mView.getRight() && mCard.getRight() > mView.getLeft())
+      up = Math.max(mView.getTop() - mCard.getBottom(), -mCard.getTop());
+    mCard.setTranslationY(up);
   }
 }

@@ -499,7 +499,7 @@ public class MapButtonsController extends Fragment
     mAlerterHandler.removeCallbacksAndMessages(null);
   }
 
-  /** The "Radar here" button never covers a warning card: it moves above the one on screen. */
+  /** The "Radar here" button never covers a warning card: the one on screen stands above it. */
   private void keepRadarHereClear()
   {
     if (mRadarHere == null)
@@ -691,6 +691,7 @@ public class MapButtonsController extends Fragment
   {
     final Integer zoneKm = alert.getZoneKm();
     return shortLabel(WatchedZone.shownType(alert.getHazard())) + " · "
+           + (alert.getHazard().isApproximate() ? getString(R.string.hazard_zone_approximate) + " · " : "")
            + (zoneKm != null ? getString(R.string.hazard_zone_next_km, zoneKm) : distanceText(alert.getDistanceM()));
   }
 

@@ -66,6 +66,8 @@ android {
     println('Version: ' + versionName)
     println('VersionCode: ' + versionCode)
     applicationId rootProject.ext.appId
+    // For the unit tests' manifest only: androidComponents below sets every variant's own.
+    manifestPlaceholders.FILE_PROVIDER_PLACEHOLDER = rootProject.ext.appId + '.provider'
     buildConfigField 'String', 'SUPPORT_MAIL', '"android@organicmaps.app"'
     buildConfigField 'String', 'GIT_HASH', "\"${rootProject.ext.gitHash}\""
     // Should be customized in flavors.
@@ -199,6 +201,10 @@ android {
     noCompress = ['png', 'mwm', 'ttf', 'packed_polygons.bin']
   }
 
+  testOptions {
+    unitTests.includeAndroidResources = true // RadarHereButtonTest draws the real layouts
+  }
+
   compileOptions {
     coreLibraryDesugaringEnabled = true
   }
@@ -276,6 +282,7 @@ dependencies {
 
   // Test Dependencies
   testImplementation libs.androidx.junit
+  testImplementation libs.robolectric // RadarHereButtonTest lays out and draws the real screens
   testImplementation libs.mockito.core
   testImplementation libs.mockito.inline
 }

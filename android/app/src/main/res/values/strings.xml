@@ -252,6 +252,8 @@
     <string name="pref_hazards_possible_radar">Possible radar (official radar zones)</string>
     <string name="hazard_possible_radar">Possible radar</string>
     <!-- After a zone's name on the alert card: length of the zone, or what is left of it, e.g. "Possible radar · next 7 km" -->
+    <!-- In a warning, for a zone whose place is an estimate: Possible radar · approximate · next 9 km -->
+    <string name="hazard_zone_approximate">approximate</string>
     <string name="hazard_zone_next_km">next %1$d km</string>
     <string name="pref_hazards_surveillance_alerts_title">Warn about surveillance cameras</string>
     <string name="pref_hazards_surveillance_alerts_summary">They watch the road but do not check speed. Off: shown on the map only.</string>
@@ -281,7 +283,7 @@
     <string name="hazard_legend_meaning_obstacle">Obstacle on the road — live from DGT/SCT</string>
     <string name="hazard_legend_meaning_danger_zone">France: a zone where speed checks are common. French law forbids showing camera positions.</string>
     <string name="hazard_legend_meaning_surveillance_camera">Traffic CCTV or number-plate reader: watches the road, does not check speed</string>
-    <string name="hazard_legend_meaning_possible_radar">Morocco: an official radar zone or motorway radar section. The radar can be anywhere in it, or not there at all.</string>
+    <string name="hazard_legend_meaning_possible_radar">Morocco: an official radar zone or motorway radar section. The radar can be anywhere in it, or not there at all. If the warning says “approximate”, the zone itself may start or end a few kilometers away.</string>
     <string name="hazard_legend_says_possible_radar">Possible radar zone, next 5 kilometers</string>
     <string name="hazard_legend_says_fixed_camera">Speed camera 500 meters ahead</string>
     <string name="hazard_legend_says_mobile_camera">Mobile speed camera 300 meters ahead</string>
