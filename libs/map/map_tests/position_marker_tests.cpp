@@ -30,8 +30,8 @@ std::string const kFord = "car-ford-kuga-iii";
 
 void ResetSettings()
 {
-  for (auto const key :
-       {"PositionMarker", "PositionMarkerCar", "PositionMarkerConnectedCar", "Night3dLook", "Allow3d", "Buildings3d"})
+  for (auto const key : {"PositionMarker", "PositionMarkerCar", "PositionMarkerConnectedCar",
+                         "PositionMarkerUseConnectedCar", "Night3dLook", "Allow3d", "Buildings3d"})
     settings::Delete(key);
   GetStyleReader().SetCurrentStyle(kDefaultMapStyle);
 }
@@ -105,16 +105,23 @@ UNIT_TEST(PositionMarker_PickedCarWins)
   TEST(position_marker::SetConnectedCarId(kPeugeot), ());
   TEST_EQUAL(CarId(), kRenault, ("Also over a car connected later"));
 
-  TEST(position_marker::SetPickedCarId({}), ());
-  TEST_EQUAL(CarId(), kPeugeot, ("The connected car again"));
+  TEST(!position_marker::IsConnectedCarUsed(), ());
 
+  position_marker::UseConnectedCar(true);
+  TEST_EQUAL(CarId(), kPeugeot, ("The connected car again"));
   TEST(position_marker::SetConnectedCarId(kFord), ());
+  TEST_EQUAL(CarId(), kFord, ());
+
   TEST(position_marker::SetConnectedCarId({}), ("Connected to a car we do not have"));
-  TEST_EQUAL(CarId(), kPeugeot, ());
+  TEST_EQUAL(CarId(), kRenault, ("The user's pick is still known"));
+
+  position_marker::UseConnectedCar(false);
+  TEST_EQUAL(CarId(), kRenault, ());
 
   TEST(!position_marker::SetPickedCarId("car-unknown"), ());
+  TEST(!position_marker::SetPickedCarId({}), ());
   TEST(!position_marker::SetConnectedCarId("car-unknown"), ());
-  TEST(position_marker::GetPickedCarId().empty(), ());
+  TEST_EQUAL(position_marker::GetPickedCarId(), kRenault, ());
 
   // A car that was taken out of the app does not stay picked.
   settings::Set("PositionMarkerCar", std::string("car-unknown"));

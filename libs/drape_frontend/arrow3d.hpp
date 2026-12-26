@@ -101,6 +101,9 @@ public:
   bool IsFlat() const { return m_isFlat; }
   /// \returns how much larger a flat marker is drawn on a map tilted by |tilt| radians: 1 on the flat map.
   static double GetFlatScale(double tilt);
+  /// \returns the same for a marker with a height, like a car. It also grows with the zoom level, |zoom| is from 0
+  /// to 1.
+  static double GetVolumeScale(double tilt, double zoom);
 
   /// What Render() draws, in this order, and the state each of them is drawn with. Vulkan aborts if a state has
   /// a texture its program does not know, so the two must always fit.

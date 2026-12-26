@@ -11,6 +11,7 @@ namespace
 std::string_view constexpr kKindKey = "PositionMarker";
 std::string_view constexpr kPickedCarKey = "PositionMarkerCar";
 std::string_view constexpr kConnectedCarKey = "PositionMarkerConnectedCar";
+std::string_view constexpr kUseConnectedCarKey = "PositionMarkerUseConnectedCar";
 
 std::string_view constexpr kKindCar = "Car";
 
@@ -28,19 +29,6 @@ std::string LoadCarId(std::string_view key)
 {
   std::string id;
   return settings::Get(key, id) && FindCar(id) ? id : std::string();
-}
-
-bool SaveCarId(std::string_view key, std::string const & id)
-{
-  if (id.empty())
-  {
-    settings::Delete(key);
-    return true;
-  }
-  if (!FindCar(id))
-    return false;
-  settings::Set(key, id);
-  return true;
 }
 }  // namespace
 
@@ -63,10 +51,11 @@ void SetKind(Kind kind)
 
 Car const & GetCar()
 {
-  for (auto const key : {kPickedCarKey, kConnectedCarKey})
-    if (auto const * car = FindCar(LoadCarId(key)))
+  if (IsConnectedCarUsed())
+    if (auto const * car = FindCar(GetConnectedCarId()))
       return *car;
-  return kCars.front();
+  auto const * picked = FindCar(GetPickedCarId());
+  return picked ? *picked : kCars.front();
 }
 
 std::string GetPickedCarId()
@@ -76,7 +65,22 @@ std::string GetPickedCarId()
 
 bool SetPickedCarId(std::string const & id)
 {
-  return SaveCarId(kPickedCarKey, id);
+  if (!FindCar(id))
+    return false;
+  settings::Set(kPickedCarKey, id);
+  UseConnectedCar(false);
+  return true;
+}
+
+bool IsConnectedCarUsed()
+{
+  bool use = true;
+  return !settings::Get(kUseConnectedCarKey, use) || use;
+}
+
+void UseConnectedCar(bool use)
+{
+  settings::Set(kUseConnectedCarKey, use);
 }
 
 std::string GetConnectedCarId()
@@ -86,7 +90,13 @@ std::string GetConnectedCarId()
 
 bool SetConnectedCarId(std::string const & id)
 {
-  return SaveCarId(kConnectedCarKey, id);
+  if (!id.empty() && !FindCar(id))
+    return false;
+  if (id.empty())
+    settings::Delete(kConnectedCarKey);
+  else
+    settings::Set(kConnectedCarKey, id);
+  return true;
 }
 
 df::Arrow3dCustomDecl GetArrowDecl()

@@ -22,6 +22,7 @@
 #include "base/logging.hpp"
 #include "base/math.hpp"
 #include "base/scope_guard.hpp"
+#include "base/visitor.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -167,11 +168,11 @@ void ResetAfterTest()
 std::vector<MapStyle> const kStyles = {MapStyleVehicleLight, MapStyleVehicleDay3d, MapStyleVehicleDark,
                                        MapStyleVehicleNight3d};
 
-ScreenBase MakeScreen(m2::PointD const & pos, double tilt)
+ScreenBase MakeScreen(m2::PointD const & pos, double tilt, double zoom = 17.0)
 {
   ScreenBase screen;
   screen.OnSize(0, 0, kSize, kSize);
-  screen.SetFromParams(pos, 0.0 /* angle */, df::GetScreenScale(17.0));
+  screen.SetFromParams(pos, 0.0 /* angle */, df::GetScreenScale(zoom));
   if (tilt > 0.0)
     screen.ApplyPerspective(math::DegToRad(tilt), math::DegToRad(tilt), math::pi / 3.0);
   screen.MatchGandP3d(pos, {kSize * 0.5, kSize * 0.6});
@@ -359,5 +360,93 @@ UNIT_TEST(PositionMarkerGpu_StandsOut_Night)
 UNIT_TEST(PositionMarkerGpu_StandsOut_Night3d)
 {
   CheckStandsOut(MapStyleVehicleNight3d);
+}
+
+// Width in pixels on a plain ground, without the soft shadow. 0 without GL.
+int GetWidth(Marker const & marker, double tilt, double zoom)
+{
+  dp::Color const ground = dp::Color::White();
+  m2::PointD const pos(1.0, 1.0);
+  auto const screen = MakeScreen(pos, tilt, zoom);
+  df::test_support::ShapeTestFixture fixture;
+  fixture.Render("marker-size", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+  {
+    f.SetBackground(ground);
+    auto const shape = TakeOverOnRender(f, LoadOnBackend(f, marker.m_decl));
+    shape->SetPosition(pos);
+    shape->SetAzimuth(0.0);
+    f.AddDrawing([shape, screen](auto context, auto programs)
+    { shape->Render(context, programs, screen, false /* routingMode */); });
+  });
+  QImage const & img = fixture.GetLastImage();
+  int left = img.width();
+  int right = -1;
+  for (int y = 0; y < img.height(); ++y)
+  {
+    for (int x = 0; x < img.width(); ++x)
+    {
+      QColor const c = img.pixelColor(x, y);
+      if (Contrast(dp::Color(c.red(), c.green(), c.blue(), 255), ground) < 2.0)
+        continue;
+      left = std::min(left, x);
+      right = std::max(right, x);
+    }
+  }
+  return std::max(0, right - left + 1);
+}
+
+// The larger size of the tilted flat arrow is not for the cars.
+UNIT_TEST(PositionMarkerGpu_OnlyTheArrowHasTheFlatScale)
+{
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+  SetStyle(MapStyleVehicleLight);
+
+  double constexpr kZoom = 16.0;  // A car begins to grow from here.
+  for (double const degrees : {0.0, 1.0, 10.0, 45.0})
+    TEST_ALMOST_EQUAL_ABS(df::Arrow3d::GetVolumeScale(math::DegToRad(degrees), 0.0), 1.0, 1e-9, (degrees));
+
+  for (auto const & marker : GetMarkers())
+  {
+    int const flat = GetWidth(marker, 0.0, kZoom);
+    if (flat == 0)
+      return;  // No usable GL here.
+    double const growth = static_cast<double>(GetWidth(marker, 45.0, kZoom)) / flat;
+    LOG(LINFO, (marker.m_name, "is wider when tilted by", growth));
+    if (marker.m_name == "arrow")
+      TEST_GREATER(growth, 1.1, ());
+    else
+      TEST_LESS(growth, 1.1, (marker.m_name));
+  }
+}
+
+UNIT_TEST(PositionMarkerGpu_CarHasNoSizeStepWhenTiltingByHand)
+{
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+  SetStyle(MapStyleVehicleLight);
+
+  // Navigation keeps the size it had.
+  TEST_ALMOST_EQUAL_ABS(df::Arrow3d::GetVolumeScale(math::DegToRad(15.0), 1.0), 2.2, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(df::Arrow3d::GetVolumeScale(math::DegToRad(45.0), 0.5), 1.6, 1e-9, ());
+
+  auto const car = GetMarkers().back();
+  double constexpr kZoom = 19.0;
+  int const flat = GetWidth(car, 0.0, kZoom);
+  if (flat == 0)
+    return;
+  int previous = flat;
+  // The first angle is the smallest one that makes the map perspective.
+  for (double const tilt : {0.1, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 15.0})
+  {
+    int const width = GetWidth(car, tilt, kZoom);
+    TEST_LESS(std::abs(width - previous), flat * 0.2, (tilt, previous, width));
+    if (tilt == 0.1)
+      TEST_LESS(std::abs(width - flat), flat * 0.1, ("Only the perspective of its upper parts", flat, width));
+    previous = width;
+  }
+  TEST_GREATER(previous, flat * 1.3, ("It does grow", flat, previous));
 }
 }  // namespace position_marker_gpu_tests

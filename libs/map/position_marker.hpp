@@ -32,13 +32,18 @@ extern std::array<Car, 3> const kCars;
 Kind GetKind();
 void SetKind(Kind kind);
 
-/// The car to draw: the one picked by the user, else the connected one, else the first.
+/// The car to draw: the connected one if it is used and known, else the one picked by the user, else the first.
 Car const & GetCar();
 
 /// Empty when the user has not picked a car.
 std::string GetPickedCarId();
-/// Returns false and changes nothing if there is no such car. Empty |id| drops the pick.
+/// The pick wins over the connected car from now on. Returns false and changes nothing if there is no such car.
 bool SetPickedCarId(std::string const & id);
+
+/// Whether the connected car is drawn when it is known. On until the user picks a car or turns it off.
+bool IsConnectedCarUsed();
+/// Keeps the user's pick, it is drawn when the connected car is not known.
+void UseConnectedCar(bool use);
 
 /// The last car told by Android Auto that is one of ours; it is remembered after the car is disconnected.
 std::string GetConnectedCarId();

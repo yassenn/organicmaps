@@ -36,9 +36,14 @@ JNIEXPORT jstring Java_app_organicmaps_sdk_PositionMarker_nativeGetCarId(JNIEnv 
   return jni::ToJavaString(env, std::string(position_marker::GetCar().m_id));
 }
 
-JNIEXPORT jboolean Java_app_organicmaps_sdk_PositionMarker_nativeIsCarPicked(JNIEnv *, jclass)
+JNIEXPORT jboolean Java_app_organicmaps_sdk_PositionMarker_nativeIsConnectedCarUsed(JNIEnv *, jclass)
 {
-  return !position_marker::GetPickedCarId().empty();
+  return position_marker::IsConnectedCarUsed();
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_PositionMarker_nativeUseConnectedCar(JNIEnv *, jclass, jboolean use)
+{
+  Change([use] { position_marker::UseConnectedCar(use); });
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_PositionMarker_nativePickCar(JNIEnv * env, jclass, jstring id)

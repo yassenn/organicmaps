@@ -35,10 +35,17 @@ double constexpr kArrow3dScaleMin = 1.0;
 double constexpr kArrow3dScaleMax = 2.2;
 int constexpr kArrow3dMinZoom = 16;
 // A flat marker keeps one size at every zoom level. On the tilted map it is drawn a little larger, because lying
-// on the map plane it is seen at an angle there. It grows with the tilt up to this angle: the map can be tilted by hand
-// from 0 degrees, and the marker must not jump to another size at the first one.
+// on the map plane it is seen at an angle there.
 double constexpr kFlatArrowPerspectiveScale = 1.5;
-double constexpr kFlatArrowFullScaleAngle = math::DegToRad(15.0);
+// Every marker grows with the tilt up to this angle: the map can be tilted by hand from 0 degrees, and the marker must
+// not jump to another size at the first one.
+double constexpr kFullScaleAngle = math::DegToRad(15.0);
+
+double GetScaleForTilt(double tilt, double fullScale)
+{
+  double const t = math::Clamp(tilt / kFullScaleAngle, 0.0, 1.0);
+  return 1.0 + (fullScale - 1.0) * t * t * (3.0 - 2.0 * t);
+}
 }  // namespace arrow3d
 
 namespace
@@ -439,8 +446,13 @@ void Arrow3d::SetOutlineEnabled(bool enabled)
 // static
 double Arrow3d::GetFlatScale(double tilt)
 {
-  double const t = math::Clamp(tilt / arrow3d::kFlatArrowFullScaleAngle, 0.0, 1.0);
-  return 1.0 + (arrow3d::kFlatArrowPerspectiveScale - 1.0) * t * t * (3.0 - 2.0 * t);
+  return arrow3d::GetScaleForTilt(tilt, arrow3d::kFlatArrowPerspectiveScale);
+}
+
+// static
+double Arrow3d::GetVolumeScale(double tilt, double zoom)
+{
+  return arrow3d::GetScaleForTilt(tilt, arrow3d::kArrow3dScaleMin * (1.0 - zoom) + arrow3d::kArrow3dScaleMax * zoom);
 }
 
 Arrow3d::Passes Arrow3d::GetPasses(bool isPerspective, bool routingMode) const
@@ -529,8 +541,8 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
     }
     else
     {
-      double const t = GetNormalizedZoomLevel(screen.GetScale(), arrow3d::kArrow3dMinZoom);
-      arrowScale *= (arrow3d::kArrow3dScaleMin * (1.0 - t) + arrow3d::kArrow3dScaleMax * t);
+      double const zoom = GetNormalizedZoomLevel(screen.GetScale(), arrow3d::kArrow3dMinZoom);
+      arrowScale *= GetVolumeScale(screen.GetRotationAngle(), zoom);
     }
   }
 

@@ -370,6 +370,8 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     pref.setChecked(Night3dLook.isEnabled());
     pref.setOnPreferenceChangeListener((preference, newValue) -> {
       Night3dLook.setEnabled((Boolean) newValue);
+      disableOrEnable3DBuildingsForPowerMode(PowerManagment.getScheme());
+      updatePerspectivePref();
       return true;
     });
   }
@@ -392,8 +394,10 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
 
     final TwoStatePreference auto = getPreference(getString(R.string.pref_marker_car_auto));
     auto.setOnPreferenceChangeListener((preference, newValue) -> {
-      // Turned off, the car that is shown now stays as the user's own pick.
-      PositionMarker.pickCar((Boolean) newValue ? "" : PositionMarker.getCarId());
+      if ((Boolean) newValue)
+        PositionMarker.useConnectedCar(true);
+      else // The car that is shown now stays.
+        PositionMarker.pickCar(PositionMarker.getCarId());
       updatePositionMarkerPrefs();
       return true;
     });
@@ -413,7 +417,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
 
     final TwoStatePreference auto = getPreference(getString(R.string.pref_marker_car_auto));
     auto.setVisible(isCar);
-    auto.setChecked(!PositionMarker.isCarPicked());
+    auto.setChecked(PositionMarker.isConnectedCarUsed());
   }
 
   // Argument `powerManagementValue` could be null on the first app run.
@@ -427,6 +431,13 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
       pref.setEnabled(false);
       pref.setSummary(getString(R.string.pref_map_3d_buildings_disabled_summary));
       pref.setChecked(false);
+    }
+    else if (Night3dLook.isEnabled())
+    {
+      pref.setShouldDisableView(true);
+      pref.setEnabled(false);
+      pref.setSummary(getString(R.string.pref_3d_by_look_summary));
+      pref.setChecked(true);
     }
     else
     {
@@ -442,19 +453,30 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
 
   private void initPerspectivePrefsCallbacks()
   {
+    updatePerspectivePref();
+
     final TwoStatePreference pref = getPreference(getString(R.string.pref_3d));
-
-    final Framework.Params3dMode _3d = new Framework.Params3dMode();
-    Framework.nativeGet3dMode(_3d);
-
-    pref.setChecked(_3d.enabled);
-
     pref.setOnPreferenceChangeListener((preference, newValue) -> {
       Framework.Params3dMode current = new Framework.Params3dMode();
       Framework.nativeGet3dMode(current);
       Framework.nativeSet3dMode((Boolean) newValue, current.buildings);
       return true;
     });
+  }
+
+  // The 3D driving look has the perspective always on, the user's own choice is back when the look is off.
+  private void updatePerspectivePref()
+  {
+    final TwoStatePreference pref = getPreference(getString(R.string.pref_3d));
+    final boolean isLookOn = Night3dLook.isEnabled();
+
+    final Framework.Params3dMode _3d = new Framework.Params3dMode();
+    Framework.nativeGet3dMode(_3d);
+
+    pref.setShouldDisableView(isLookOn);
+    pref.setEnabled(!isLookOn);
+    pref.setSummary(isLookOn ? getString(R.string.pref_3d_by_look_summary) : "");
+    pref.setChecked(isLookOn || _3d.enabled);
   }
 
   private void initAutoDownloadPrefsCallbacks()

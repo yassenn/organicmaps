@@ -23,20 +23,26 @@ public final class PositionMarker
     nativeSetCar(isCar);
   }
 
-  /** The car to draw: the one picked by the user, else the connected one, else the first of the picker. */
+  /** The car to draw: the connected one if it is used and known, else the picked one, else the first. */
   @NonNull
   public static String getCarId()
   {
     return nativeGetCarId();
   }
 
-  /** Whether the user picked a car, which then wins over the connected one. */
-  public static boolean isCarPicked()
+  /** Whether the connected car is drawn when it is known. On until the user picks a car or turns it off. */
+  public static boolean isConnectedCarUsed()
   {
-    return nativeIsCarPicked();
+    return nativeIsConnectedCarUsed();
   }
 
-  /** @param id empty to follow the connected car again. */
+  /** Keeps the user's pick, it is drawn when the connected car is not known. */
+  public static void useConnectedCar(boolean use)
+  {
+    nativeUseConnectedCar(use);
+  }
+
+  /** The user's pick, it wins over the connected car from now on. */
   public static void pickCar(@NonNull String id)
   {
     nativePickCar(id);
@@ -55,7 +61,9 @@ public final class PositionMarker
   @NonNull
   private static native String nativeGetCarId();
 
-  private static native boolean nativeIsCarPicked();
+  private static native boolean nativeIsConnectedCarUsed();
+
+  private static native void nativeUseConnectedCar(boolean use);
 
   private static native void nativePickCar(@NonNull String id);
 

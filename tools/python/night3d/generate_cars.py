@@ -7,7 +7,7 @@ dimensions and from what each car looks like. No third-party mesh is read or tra
   car-ford-kuga-iii    Ford Kuga, third generation (2019 on, the 2021 car), black
 
 For each it writes to data/symbols/default: <name>.obj, <name>-shadow.obj and <name>.png, in the same
-conventions as generate_car.py (the generic night3d car): x right, y forward, -z up, ground at z = 0, the
+conventions as the other markers: x right, y forward, -z up, ground at z = 0, the
 origin is the GPS position, a 4x4 swatch texture, a flat shadow mesh whose u is the intensity.
 
 Scale: 0.727 marker units per metre, which is what makes a 4.4 m car as long as the generic one (3.2 units).

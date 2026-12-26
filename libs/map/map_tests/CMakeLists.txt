@@ -19,7 +19,6 @@ set(SRC
   kmz_unarchive_test.cpp
   mwm_url_tests.cpp
   night3d_look_tests.cpp
-  position_marker_gpu_tests.cpp
   position_marker_tests.cpp
   position_smoothness_tests.cpp
   power_manager_tests.cpp
@@ -35,9 +34,6 @@ set(SRC
   route_roads_tests.cpp
   routing_manager_tests.cpp
   track_tests.cpp
-  # Draws through the real GL pipeline.
-  ../../drape_frontend/drape_frontend_tests/shape_test_fixture.cpp
-  ../../drape_frontend/drape_frontend_tests/shape_test_fixture.hpp
 )
 
 omim_add_test(${PROJECT_NAME} ${SRC} REQUIRE_QT REQUIRE_SERVER)
@@ -48,5 +44,4 @@ target_link_libraries(${PROJECT_NAME}
     generator_tests_support
     platform_tests_support
     map
-    qt_tstfrm
 )
