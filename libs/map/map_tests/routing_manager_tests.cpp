@@ -950,4 +950,48 @@ UNIT_TEST(RoutingManager_RefusesSameStartAndFinishWithoutStops)
   m2::PointD const a(1.0, 1.0);
   TEST_EQUAL(BuildRouteThrough({a, a}), routing::RouterResultCode::Cancelled, ());
 }
+
+UNIT_TEST(TmpRealRandomDrive)
+{
+  auto & platform = GetPlatform();
+  auto testGuiThread = std::make_unique<TestGuiThread>();
+  auto * guiThread = testGuiThread.get();
+  platform.SetGuiThread(std::move(testGuiThread));
+  SCOPE_GUARD(restoreGuiThread, [&platform] { platform.SetGuiThread(std::make_unique<platform::GuiThread>()); });
+  std::optional<routing::RouterResultCode> result;
+  Framework framework(FrameworkParams(false));
+  framework.LoadMapsSync();
+  auto & manager = framework.GetRoutingManager();
+  manager.SetRouter(routing::RouterType::Vehicle);
+  manager.SetRouteBuildingListener([&result](routing::RouterResultCode code, storage::CountriesSet const & absent)
+  { LOG(LINFO, ("TMP result", code, "absent", absent)); result = code; });
+  auto const add = [&](RouteMarkType type, double lat, double lon)
+  {
+    RouteMarkData d;
+    d.m_pointType = type;
+    d.m_position = mercator::FromLatLon(lat, lon);
+    manager.AddRoutePoint(std::move(d), true);
+  };
+  auto const build = [&](char const * name)
+  {
+    result.reset();
+    manager.BuildRoute();
+    while (!result)
+      guiThread->RunNext();
+    auto const * route = manager.RoutingSession().GetRoute();
+    LOG(LINFO, ("TMP", name, *result, "meters", route && route->IsValid() ? route->GetTotalDistanceMeters() : -1.0,
+                "points", manager.GetRoutePointsCount()));
+  };
+  // The same calls as startRandomDrive(): prepare(start, finish), then one addStop() per via point.
+  add(RouteMarkType::Start, 34.0209, -6.8416);
+  add(RouteMarkType::Finish, 34.0209, -6.8416);
+  build("A-A");
+  add(RouteMarkType::Intermediate, 33.9911, -6.8471);
+  build("A-B-A");
+  add(RouteMarkType::Intermediate, 33.9600, -6.8700);
+  build("A-B-C-A");
+  add(RouteMarkType::Intermediate, 34.0000, -6.8900);
+  build("A-B-C-D-A");
+  WaitForFileThread();
+}
 }  // namespace routing_manager_tests
