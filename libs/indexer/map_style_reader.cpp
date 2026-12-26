@@ -30,6 +30,9 @@ std::string GetStyleRulesFamily(MapStyle mapStyle)
   case MapStyleDefaultNight3d: return "default_night3d";
   case MapStyleVehicleNight3d: return "vehicle_night3d";
   case MapStyleOutdoorsNight3d: return "outdoors_night3d";
+  case MapStyleDefaultDay3d: return "default_day3d";
+  case MapStyleVehicleDay3d: return "vehicle_day3d";
+  case MapStyleOutdoorsDay3d: return "outdoors_day3d";
   case MapStyleMerged: return "merged";
 
   case MapStyleCount: break;
@@ -65,7 +68,10 @@ std::string GetStyleResourcesSuffix(MapStyle mapStyle)
   case MapStyleOutdoorsNight3d: return kSuffixDark;
   case MapStyleDefaultLight:
   case MapStyleVehicleLight:
-  case MapStyleOutdoorsLight: return kSuffixLight;
+  case MapStyleOutdoorsLight:
+  case MapStyleDefaultDay3d:
+  case MapStyleVehicleDay3d:
+  case MapStyleOutdoorsDay3d: return kSuffixLight;
   case MapStyleMerged: return {};
 
   case MapStyleCount: break;
@@ -130,7 +136,7 @@ size_t StyleReader::GetDrawingRulesVariant(MapStyle mapStyle) const
   return 0;
 #else
   // Family files store the light variant at index 0 and dark at index 1 (see merge_variants.py);
-  // the single-variant merged and night3d files only have index 0.
+  // the single-variant merged, night3d and day3d files only have index 0.
   return (mapStyle != MapStyleMerged && !MapStyleIsNight3d(mapStyle) && MapStyleIsDark(mapStyle)) ? 1 : 0;
 #endif
 }

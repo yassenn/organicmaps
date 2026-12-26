@@ -38,6 +38,12 @@ double constexpr kAllTokensUsed = 0.3;
 double constexpr kCommonTokens = -0.05;
 double constexpr kAltOldName = -0.3;  // Some reasonable penalty like kErrorsMade.
 
+// "Puerto de Algeciras" should be better than any other "Puerto ..." in the Algeciras city for the "puerto algeciras".
+// - FullMatch should be greater than max(kPoiType) - min(kPoiType except Service).
+// - Prefix ("Puerto de Algeciras Norte") is a weaker match, should not compensate PoiType difference with FullMatch.
+double constexpr kCityInNameFullMatch = 0.04;
+double constexpr kCityInNamePrefix = 0.02;
+
 // Some thoughts about reasonable diff here:
 // - should be a bit less than fabs(kAltOldName) to filter non-obvious matching
 // - should be greater than fabs(kErrorsMade) / 2
@@ -119,6 +125,8 @@ static_assert(kDistanceToPivot <= 0, "");
 static_assert(kRank >= 0, "");
 static_assert(kPopularity >= 0, "");
 static_assert(kErrorsMade <= 0, "");
+static_assert(kCityInNameFullMatch >
+              kPoiType[base::E2I(PoiType::TransportMajor)] - kPoiType[base::E2I(PoiType::General)]);
 
 double TransformDistance(double distance)
 {
@@ -266,7 +274,7 @@ std::string DebugPrint(RankingInfo const & info)
      << ", m_matchedFraction: " << info.m_matchedFraction << ", m_pureCats: " << info.m_pureCats
      << ", m_falseCats: " << info.m_falseCats << ", m_allTokensUsed: " << info.m_allTokensUsed
      << ", m_categorialRequest: " << info.m_categorialRequest << ", m_hasName: " << info.m_hasName
-     << ", m_nearbyMatch: " << info.m_nearbyMatch << " }";
+     << ", m_nearbyMatch: " << info.m_nearbyMatch << ", m_cityInName: " << info.m_cityInName << " }";
 
   return os.str();
 }
@@ -340,6 +348,15 @@ double RankingInfo::GetLinearModelRank(bool viewportMode /* = false */) const
 
     if (m_isAltOrOldName)
       result += kAltOldName;
+
+    // Other words in the beginning of the name mean another object: "Parking Puerto de Algeciras".
+    if (m_cityInName)
+    {
+      if (m_nameScore == NameScore::FULL_MATCH)
+        result += kCityInNameFullMatch;
+      else if (m_nameScore == NameScore::FULL_PREFIX)
+        result += kCityInNamePrefix;
+    }
   }
   else
   {

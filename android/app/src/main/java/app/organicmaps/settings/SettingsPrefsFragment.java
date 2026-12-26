@@ -19,6 +19,7 @@ import app.organicmaps.editor.ProfileActivity;
 import app.organicmaps.help.HelpActivity;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.Night3dLook;
+import app.organicmaps.sdk.PositionMarker;
 import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.editor.OsmOAuth;
 import app.organicmaps.sdk.editor.data.Language;
@@ -63,6 +64,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     initTransliterationPrefsCallbacks();
     init3dModePrefsCallbacks();
     initNight3dLookPrefsCallbacks();
+    initPositionMarkerPrefsCallbacks();
     initPerspectivePrefsCallbacks();
     initAutoZoomPrefsCallbacks();
     initLoggingEnabledPrefsCallbacks();
@@ -126,6 +128,8 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     super.onResume();
 
     updateProfileSettingsPrefsSummary();
+    // A car may have been connected in the meantime.
+    updatePositionMarkerPrefs();
     updateVoiceInstructionsPrefsSummary();
     updateRoutingSettingsPrefsSummary();
     updateMapLanguageCodeSummary();
@@ -237,6 +241,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
       PowerManagment.setScheme(scheme);
 
       disableOrEnable3DBuildingsForPowerMode(scheme);
+      updatePerspectivePref();
 
       return true;
     });
@@ -366,8 +371,51 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     pref.setChecked(Night3dLook.isEnabled());
     pref.setOnPreferenceChangeListener((preference, newValue) -> {
       Night3dLook.setEnabled((Boolean) newValue);
+      disableOrEnable3DBuildingsForPowerMode(PowerManagment.getScheme());
+      updatePerspectivePref();
       return true;
     });
+  }
+
+  private void initPositionMarkerPrefsCallbacks()
+  {
+    final ListPreference marker = getPreference(getString(R.string.pref_position_marker));
+    marker.setOnPreferenceChangeListener((preference, newValue) -> {
+      PositionMarker.setCar(getResources().getStringArray(R.array.position_marker_values)[1].equals(newValue));
+      updatePositionMarkerPrefs();
+      return true;
+    });
+
+    final ListPreference car = getPreference(getString(R.string.pref_marker_car));
+    car.setOnPreferenceChangeListener((preference, newValue) -> {
+      PositionMarker.pickCar((String) newValue);
+      updatePositionMarkerPrefs();
+      return true;
+    });
+
+    final TwoStatePreference auto = getPreference(getString(R.string.pref_marker_car_auto));
+    auto.setOnPreferenceChangeListener((preference, newValue) -> {
+      PositionMarker.useConnectedCar((Boolean) newValue);
+      updatePositionMarkerPrefs();
+      return true;
+    });
+
+    updatePositionMarkerPrefs();
+  }
+
+  private void updatePositionMarkerPrefs()
+  {
+    final boolean isCar = PositionMarker.isCar();
+    final ListPreference marker = getPreference(getString(R.string.pref_position_marker));
+    marker.setValueIndex(isCar ? 1 : 0);
+
+    final ListPreference car = getPreference(getString(R.string.pref_marker_car));
+    car.setVisible(isCar);
+    car.setValue(PositionMarker.getCarId());
+
+    final TwoStatePreference auto = getPreference(getString(R.string.pref_marker_car_auto));
+    auto.setVisible(isCar);
+    auto.setChecked(PositionMarker.isConnectedCarUsed());
   }
 
   // Argument `powerManagementValue` could be null on the first app run.
@@ -381,6 +429,13 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
       pref.setEnabled(false);
       pref.setSummary(getString(R.string.pref_map_3d_buildings_disabled_summary));
       pref.setChecked(false);
+    }
+    else if (Night3dLook.isEnabled())
+    {
+      pref.setShouldDisableView(true);
+      pref.setEnabled(false);
+      pref.setSummary(getString(R.string.pref_3d_by_look_summary));
+      pref.setChecked(true);
     }
     else
     {
@@ -396,19 +451,36 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
 
   private void initPerspectivePrefsCallbacks()
   {
+    updatePerspectivePref();
+
     final TwoStatePreference pref = getPreference(getString(R.string.pref_3d));
-
-    final Framework.Params3dMode _3d = new Framework.Params3dMode();
-    Framework.nativeGet3dMode(_3d);
-
-    pref.setChecked(_3d.enabled);
-
     pref.setOnPreferenceChangeListener((preference, newValue) -> {
       Framework.Params3dMode current = new Framework.Params3dMode();
       Framework.nativeGet3dMode(current);
       Framework.nativeSet3dMode((Boolean) newValue, current.buildings);
       return true;
     });
+  }
+
+  // The 3D driving look has the perspective always on, unless the battery is saved. The user's own choice is back when
+  // the look is off.
+  private void updatePerspectivePref()
+  {
+    final TwoStatePreference pref = getPreference(getString(R.string.pref_3d));
+    final boolean isLookOn = Night3dLook.isEnabled();
+    final int scheme = PowerManagment.getScheme();
+    final boolean isSavingPower = scheme == PowerManagment.MEDIUM || scheme == PowerManagment.HIGH;
+
+    final Framework.Params3dMode _3d = new Framework.Params3dMode();
+    Framework.nativeGet3dMode(_3d);
+
+    pref.setShouldDisableView(isLookOn);
+    pref.setEnabled(!isLookOn);
+    if (isLookOn)
+      pref.setSummary(isSavingPower ? R.string.pref_3d_power_saving_summary : R.string.pref_3d_by_look_summary);
+    else
+      pref.setSummary("");
+    pref.setChecked(isLookOn ? !isSavingPower : _3d.enabled);
   }
 
   private void initAutoDownloadPrefsCallbacks()

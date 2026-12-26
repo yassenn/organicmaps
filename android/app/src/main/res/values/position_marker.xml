@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The position marker: arrow or car, see app.organicmaps.sdk.PositionMarker. -->
+<resources>
+  <string name="pref_position_marker" translatable="false">PositionMarker</string>
+  <string name="pref_position_marker_title">Position marker</string>
+  <string-array name="position_marker_entries">
+    <item>Arrow</item>
+    <item>Car</item>
+  </string-array>
+  <string-array name="position_marker_values" translatable="false">
+    <item>arrow</item>
+    <item>car</item>
+  </string-array>
+
+  <string name="pref_marker_car" translatable="false">PositionMarkerCar</string>
+  <string name="pref_marker_car_title">Car on the map</string>
+  <string-array name="marker_car_entries">
+    <item>Peugeot 208 2021, white</item>
+    <item>Renault Mégane 2018, white</item>
+    <item>Ford Kuga 2021, black</item>
+  </string-array>
+  <!-- The ids of libs/map/position_marker.cpp, in the same order. -->
+  <string-array name="marker_car_values" translatable="false">
+    <item>car-peugeot-208-ii</item>
+    <item>car-renault-megane-iv</item>
+    <item>car-ford-kuga-iii</item>
+  </string-array>
+
+  <string name="pref_marker_car_auto" translatable="false">PositionMarkerCarAuto</string>
+  <string name="pref_marker_car_auto_title">Use the connected car</string>
+  <string name="pref_marker_car_auto_summary">Shows the car your phone is connected to, if Android Auto tells its model and it is one of these. Picking a car yourself turns this off.</string>
+</resources>

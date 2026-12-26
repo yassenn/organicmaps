@@ -40,7 +40,7 @@ size_t constexpr kReservedColors = 1024;
 float constexpr kGlyphAreaMultiplier = 1.2f;
 float constexpr kGlyphAreaCoverage = 0.9f;
 
-// "night3d-symbols" is a tiny extra skin with the icons used only by the "3D night driving look" styles.
+// "night3d-symbols" is a tiny extra skin with the icons used only by the "3D driving look" styles.
 std::string const kSymbolTextures[] = {"symbols", "night3d-symbols"};
 uint32_t constexpr kDefaultSymbolsIndex = 0;
 
@@ -321,7 +321,12 @@ void TextureManager::Release()
   m_stipplePenTexture.reset();
   m_colorTexture.reset();
   m_trafficArrowTexture.reset();
-  m_arrowTexture.reset();
+  {
+    std::lock_guard<std::mutex> const lock(m_arrowTextureMutex);
+    m_arrowTexture.reset();
+    // One that was not applied yet belongs to the old context.
+    m_newArrowTexture.reset();
+  }
   m_smaaAreaTexture.reset();
   m_smaaSearchTexture.reset();
 
@@ -615,11 +620,15 @@ void TextureManager::InvalidateArrowTexture(ref_ptr<dp::GraphicsContext> context
                                             bool useDefaultResourceFolder /* = false */)
 {
   CHECK(m_isInitialized, ());
-  m_newArrowTexture = CreateArrowTexture(context, make_ref(m_textureAllocator), texturePath, useDefaultResourceFolder);
+  auto texture = CreateArrowTexture(context, make_ref(m_textureAllocator), texturePath, useDefaultResourceFolder);
+  std::lock_guard<std::mutex> const lock(m_arrowTextureMutex);
+  // One that was not applied yet is dropped here: only GetArrowTexture() gave it out, to this same thread.
+  m_newArrowTexture = std::move(texture);
 }
 
 void TextureManager::ApplyInvalidatedStaticTextures()
 {
+  std::lock_guard<std::mutex> const lock(m_arrowTextureMutex);
   if (m_newArrowTexture)
   {
     std::swap(m_arrowTexture, m_newArrowTexture);
@@ -781,9 +790,17 @@ ref_ptr<Texture> TextureManager::GetTrafficArrowTexture() const
 ref_ptr<Texture> TextureManager::GetArrowTexture() const
 {
   CHECK(m_isInitialized, ());
+  std::lock_guard<std::mutex> const lock(m_arrowTextureMutex);
   if (m_newArrowTexture)
     return make_ref(m_newArrowTexture);
 
+  return make_ref(m_arrowTexture);
+}
+
+ref_ptr<Texture> TextureManager::GetAppliedArrowTexture() const
+{
+  CHECK(m_isInitialized, ());
+  std::lock_guard<std::mutex> const lock(m_arrowTextureMutex);
   return make_ref(m_arrowTexture);
 }
 

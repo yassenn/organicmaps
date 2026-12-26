@@ -376,6 +376,11 @@ private:
 
   void SetPointsFollowingMode(bool enabled);
 
+  /// A route may have only one point that follows the current position. If there is one already, keeps the start
+  /// following, or |added| if the start does not follow, and turns the other of the two into an ordinary point at the
+  /// current position. |added| must have its final type.
+  void KeepSingleMyPosition(RoutePointsLayout & layout, RouteMarkData & added) const;
+
   /// Places |added| among the unpassed stops, keeping their relative order, or re-inserts all of them if it is null.
   /// Returns whether any stop index changed.
   bool ReorderIntermediatePoints(RoutePointsLayout & layout, RouteMarkPoint const * added);

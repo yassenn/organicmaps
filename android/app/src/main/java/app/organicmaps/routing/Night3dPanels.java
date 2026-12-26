@@ -12,7 +12,7 @@ import app.organicmaps.util.ThemeUtils;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Paints the phone's navigation panels navy while the "3D night driving look" shows, and puts them back after it. */
+/** Paints the phone's navigation panels navy while the "3D driving look" shows, and puts them back after it. */
 final class Night3dPanels
 {
   private static final class Panel
@@ -54,7 +54,7 @@ final class Night3dPanels
   /** Cheap when nothing changed, so it can be called on every navigation update. */
   void update()
   {
-    final boolean navy = mIsDarkTheme && Night3dLook.isShowing();
+    final boolean navy = mIsDarkTheme && Night3dLook.isNightShowing();
     if (navy == mIsNavy)
       return;
     mIsNavy = navy;

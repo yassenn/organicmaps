@@ -44,6 +44,8 @@ public:
 
   /// Draw something that is not a MapShape, after the shapes. Only valid inside the Render() callback.
   using DrawFn = std::function<void(ref_ptr<dp::GraphicsContext>, ref_ptr<gpu::ProgramManager>)>;
+  /// White by default. Only valid inside the Render() callback.
+  void SetBackground(dp::Color const & color) { m_background = color; }
   void AddDrawing(DrawFn && fn) { m_drawings.push_back(std::move(fn)); }
   ref_ptr<dp::GraphicsContext> GetContext() { return make_ref(m_context); }
   ref_ptr<dp::TextureManager> GetTextureManager() { return make_ref(m_texMng); }
@@ -75,5 +77,6 @@ private:
   std::vector<BucketEntry> m_buckets;
   std::vector<DrawFn> m_drawings;
   QImage m_lastImage;
+  dp::Color m_background = dp::Color::White();
 };
 }  // namespace df::test_support

@@ -11,11 +11,14 @@ enum MapStyle
   MapStyleVehicleDark = 4,
   MapStyleOutdoorsLight = 5,
   MapStyleOutdoorsDark = 6,
-  // "3D night driving look" variants of the dark styles. Internal: picked by the engine over the saved dark style,
-  // never saved to settings or passed to the UI (see map/night3d_look.hpp).
+  // "3D driving look" variants: night3d of the dark styles, day3d of the light ones. Internal: picked by the engine
+  // over the saved style, never saved to settings or passed to the UI (see map/night3d_look.hpp).
   MapStyleDefaultNight3d = 7,
   MapStyleVehicleNight3d = 8,
   MapStyleOutdoorsNight3d = 9,
+  MapStyleDefaultDay3d = 10,
+  MapStyleVehicleDay3d = 11,
+  MapStyleOutdoorsDay3d = 12,
   // Add new map style here
 
   // Specifies number of MapStyle enum values, must be last
@@ -31,7 +34,8 @@ extern bool MapStyleIsDark(MapStyle mapStyle);
 extern MapStyle GetDarkMapStyleVariant(MapStyle mapStyle);
 extern MapStyle GetLightMapStyleVariant(MapStyle mapStyle);
 extern bool MapStyleIsNight3d(MapStyle mapStyle);
-/// Dark style -> its night3d variant, any other style is returned as is.
-extern MapStyle GetNight3dMapStyleVariant(MapStyle mapStyle);
-/// Night3d variant -> the dark style it stands for, any other style is returned as is.
+extern bool MapStyleIsDay3d(MapStyle mapStyle);
+/// Dark style -> its night3d variant, light style -> its day3d variant, any other style is returned as is.
+extern MapStyle Get3dLookMapStyleVariant(MapStyle mapStyle);
+/// Night3d or day3d variant -> the style it stands for, any other style is returned as is.
 extern MapStyle GetBaseMapStyle(MapStyle mapStyle);

@@ -35,15 +35,24 @@ double constexpr kArrow3dScaleMin = 1.0;
 double constexpr kArrow3dScaleMax = 2.2;
 int constexpr kArrow3dMinZoom = 16;
 // A flat marker keeps one size at every zoom level. On the tilted map it is drawn a little larger, because lying
-// on the map plane it is seen at an angle there. It grows with the tilt up to this angle: the map can be tilted by hand
-// from 0 degrees, and the marker must not jump to another size at the first one.
+// on the map plane it is seen at an angle there.
 double constexpr kFlatArrowPerspectiveScale = 1.5;
-double constexpr kFlatArrowFullScaleAngle = math::DegToRad(15.0);
+// Every marker grows with the tilt up to this angle: the map can be tilted by hand from 0 degrees, and the marker must
+// not jump to another size at the first one.
+double constexpr kFullScaleAngle = math::DegToRad(15.0);
+
+double GetScaleForTilt(double tilt, double fullScale)
+{
+  double const t = math::Clamp(tilt / kFullScaleAngle, 0.0, 1.0);
+  return 1.0 + (fullScale - 1.0) * t * t * (3.0 - 2.0 * t);
+}
 }  // namespace arrow3d
 
 namespace
 {
 float constexpr kOutlineScale = 1.2f;
+// Parts of the height of a marker, up to about the bonnet of a car.
+float constexpr kOutlineLifts[] = {0.3f, 0.6f};
 
 int constexpr kComponentsInVertex = 3;
 int constexpr kComponentsInNormal = 3;
@@ -189,6 +198,15 @@ bool LoadMesh(std::string const & pathToMesh, bool isDefaultResource, TLoadingCo
 
   return true;
 }
+
+// The mesh and the texture come from the backend thread one after the other. When the marker is switched twice in
+// a row the texture here may already be that of the next marker, or none at all if that one is not textured. Then
+// this one is drawn in the plain arrow colour until the next one arrives, a frame or two later.
+bool HasArrowTexture(ref_ptr<dp::TextureManager> texMng)
+{
+  ref_ptr<dp::StaticTexture> const texture = texMng->GetAppliedArrowTexture();
+  return texture != nullptr && texture->IsLoadingCorrect();
+}
 }  // namespace
 
 // static
@@ -275,6 +293,7 @@ Arrow3d::PreloadedData Arrow3d::PreloadMesh(std::optional<Arrow3dCustomDecl> con
     data.m_meshScale = glsl::vec3{customDecl->m_scale.x, customDecl->m_scale.y, customDecl->m_scale.z};
     data.m_enableShadow = customDecl->m_enableShadow;
     data.m_enableOutline = customDecl->m_enableOutline;
+    data.m_outlineColor = customDecl->m_outlineColor;
   }
 
   return data;
@@ -283,7 +302,7 @@ Arrow3d::PreloadedData Arrow3d::PreloadMesh(std::optional<Arrow3dCustomDecl> con
 Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManager> texMng,
                  PreloadedData && preloadedData)
   : m_arrowMesh(context, dp::MeshObject::DrawPrimitive::Triangles, "Arrow3d")
-  , m_arrowMeshTexturingEnabled(preloadedData.m_arrowMeshTexturingEnabled)
+  , m_arrowMeshTexturingEnabled(preloadedData.m_arrowMeshTexturingEnabled && HasArrowTexture(texMng))
   , m_texCoordFlipping(std::move(preloadedData.m_texCoordFlipping))
   , m_shadowMesh(
         preloadedData.m_shadowMeshData.has_value()
@@ -291,14 +310,19 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
             : nullptr)
   , m_state(CreateRenderState(gpu::Program::Arrow3d, DepthLayer::OverlayLayer))
   , m_shadowState(CreateRenderState(gpu::Program::Arrow3d, DepthLayer::OverlayLayer))
+  , m_outlineState(CreateRenderState(gpu::Program::Arrow3d, DepthLayer::OverlayLayer))
   , m_meshOffset(std::move(preloadedData.m_meshOffset))
   , m_meshEulerAngles(std::move(preloadedData.m_meshEulerAngles))
   , m_meshScale(std::move(preloadedData.m_meshScale))
   , m_enableShadow(preloadedData.m_enableShadow)
   , m_enableOutline(preloadedData.m_enableOutline)
+  , m_outlineColor(preloadedData.m_outlineColor)
 {
   m_state.SetDepthTestEnabled(true);
   m_shadowState.SetDepthTestEnabled(true);
+  // An outline of its own colour goes around the whole marker, also where it is above the map plane. It is drawn before
+  // the marker and without the depth test, so it never covers a part of it.
+  m_outlineState.SetDepthTestEnabled(!m_outlineColor);
 
   m_isValid = preloadedData.m_meshData.has_value();
 
@@ -313,13 +337,17 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
     CHECK(!positions.empty(), ());
     m_isFlat = true;
     for (size_t i = kComponentsInVertex - 1; i < positions.size(); i += kComponentsInVertex)
+    {
       m_isFlat = m_isFlat && positions[i] == 0.0f;
+      m_height = std::max(m_height, -positions[i]);
+    }
     if (m_isFlat)
     {
       // The marker and its outline are on the same plane: with the depth test they would flicker through each other.
       // Drawn in order instead, the marker over its outline.
       m_state.SetDepthTestEnabled(false);
       m_shadowState.SetDepthTestEnabled(false);
+      m_outlineState.SetDepthTestEnabled(false);
     }
     m_arrowMesh.SetBuffer(kVerticesBufferInd, std::move(preloadedData.m_meshData->m_positions),
                           sizeof(float) * kComponentsInVertex);
@@ -335,7 +363,7 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
     if (m_arrowMeshTexturingEnabled)
     {
       CHECK(!preloadedData.m_meshData->m_texCoords.empty(), ());
-      m_state.SetColorTexture(texMng->GetArrowTexture());
+      m_state.SetColorTexture(texMng->GetAppliedArrowTexture());
 
       m_arrowMesh.SetBuffer(kTexCoordBufferInd, std::move(preloadedData.m_meshData->m_texCoords),
                             sizeof(float) * kComponentsInTexCoord);
@@ -418,71 +446,93 @@ void Arrow3d::SetOutlineEnabled(bool enabled)
 // static
 double Arrow3d::GetFlatScale(double tilt)
 {
-  double const t = math::Clamp(tilt / arrow3d::kFlatArrowFullScaleAngle, 0.0, 1.0);
-  return 1.0 + (arrow3d::kFlatArrowPerspectiveScale - 1.0) * t * t * (3.0 - 2.0 * t);
+  return arrow3d::GetScaleForTilt(tilt, arrow3d::kFlatArrowPerspectiveScale);
 }
 
-void Arrow3d::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
-                     bool routingMode)
+// static
+double Arrow3d::GetVolumeScale(double tilt, double zoom)
 {
-  // Render shadow.
-  if (m_shadowMesh && m_enableShadow && screen.isPerspective())
+  return arrow3d::GetScaleForTilt(tilt, arrow3d::kArrow3dScaleMin * (1.0 - zoom) + arrow3d::kArrow3dScaleMax * zoom);
+}
+
+Arrow3d::Passes Arrow3d::GetPasses(bool isPerspective, bool routingMode) const
+{
+  Passes passes;
+
+  // Shadow.
+  if (m_shadowMesh && m_enableShadow && isPerspective)
   {
-    RenderArrow(context, mng, *m_shadowMesh, screen, gpu::Program::Arrow3dShadow,
-                df::GetColorConstant(df::kArrow3DShadowColor), 0.05f /* dz */,
-                routingMode ? kOutlineScale : 1.0f /* scaleFactor */);
+    passes.push_back({gpu::Program::Arrow3dShadow, true /* m_isShadowMesh */,
+                      df::GetColorConstant(df::kArrow3DShadowColor), 0.05f /* m_dz */,
+                      routingMode ? kOutlineScale : 1.0f /* m_scaleFactor */});
   }
 
-  // Render outline. A flat marker has no shading that sets it apart from the map, so it always has its outline.
-  if (m_shadowMesh && m_enableOutline && (routingMode || m_isFlat))
+  // Outline. A flat marker has no shading that sets it apart from the map, so it always has its outline. So does
+  // a marker with an outline colour of its own.
+  if (m_shadowMesh && m_enableOutline && (routingMode || m_isFlat || m_outlineColor))
   {
-    dp::Color const outlineColor = df::GetColorConstant(df::kArrow3DOutlineColor);
-    RenderArrow(context, mng, *m_shadowMesh, screen, gpu::Program::Arrow3dOutline, outlineColor, 0.0f /* dz */,
-                kOutlineScale /* scaleFactor */);
+    passes.push_back({gpu::Program::Arrow3dOutline, true /* m_isShadowMesh */,
+                      m_outlineColor ? *m_outlineColor : df::GetColorConstant(df::kArrow3DOutlineColor),
+                      0.0f /* m_dz */, kOutlineScale /* m_scaleFactor */});
+    // Tilted, the outline on the map plane is hidden behind the front of the marker: repeat it higher up.
+    if (isPerspective && m_outlineColor && !m_isFlat)
+    {
+      for (float const part : kOutlineLifts)
+      {
+        auto pass = passes.back();
+        pass.m_lift = part * m_height / kOutlineScale;
+        passes.push_back(pass);
+      }
+    }
   }
 
-  // Render arrow.
+  // The marker.
   if (m_arrowMeshTexturingEnabled)
   {
     // Use only alpha channel from arrow color for textured meshes, but grey them out when the position is obsolete.
     auto const color = m_obsoletePosition
                          ? df::GetColorConstant(df::kArrow3DObsoleteColor)
                          : dp::Color(255, 255, 255, df::GetColorConstant(df::kArrow3DColor).GetAlpha());
-
-    RenderArrow(context, mng, m_arrowMesh, screen, gpu::Program::Arrow3dTextured, color, 0.0f /* dz */,
-                1.0f /* scaleFactor */);
+    passes.push_back({gpu::Program::Arrow3dTextured, false /* m_isShadowMesh */, color, 0.0f, 1.0f});
   }
   else
   {
     dp::Color const color = df::GetColorConstant(m_obsoletePosition ? df::kArrow3DObsoleteColor : df::kArrow3DColor);
     // The shadow mesh is the same outline with a soft rim, so a flat marker gets smooth edges and its plain colour.
     if (m_isFlat && m_shadowMesh)
-      RenderArrow(context, mng, *m_shadowMesh, screen, gpu::Program::Arrow3dOutline, color, 0.0f, 1.0f);
+      passes.push_back({gpu::Program::Arrow3dOutline, true /* m_isShadowMesh */, color, 0.0f, 1.0f});
     else
-      RenderArrow(context, mng, m_arrowMesh, screen, gpu::Program::Arrow3d, color, 0.0f /* dz */, 1.0f /* scale */);
+      passes.push_back({gpu::Program::Arrow3d, false /* m_isShadowMesh */, color, 0.0f, 1.0f});
   }
+  return passes;
 }
 
-void Arrow3d::RenderArrow(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, dp::MeshObject & mesh,
-                          ScreenBase const & screen, gpu::Program program, dp::Color const & color, float dz,
-                          float scaleFactor)
+void Arrow3d::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
+                     bool routingMode)
+{
+  for (auto const & pass : GetPasses(screen.isPerspective(), routingMode))
+    RenderPass(context, mng, screen, pass);
+}
+
+void Arrow3d::RenderPass(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
+                         ScreenBase const & screen, Pass const & pass)
 {
   gpu::Arrow3dProgramParams params;
-  auto [transform, normalTransform] = CalculateTransform(screen, dz, scaleFactor, context->GetApiVersion());
+  auto [transform, normalTransform] = CalculateTransform(screen, pass, context->GetApiVersion());
   params.m_transform = std::move(transform);
   params.m_normalTransform = std::move(normalTransform);
-  params.m_color = glsl::ToVec4(color);
+  params.m_color = glsl::ToVec4(pass.m_color);
   params.m_texCoordFlipping = m_texCoordFlipping;
 
-  auto gpuProgram = mng->GetProgram(program);
-  auto const & state = (&mesh == m_shadowMesh.get()) ? m_shadowState : m_state;
-  mesh.Render(context, gpuProgram, state, mng->GetParamsSetter(), params);
+  auto gpuProgram = mng->GetProgram(pass.m_program);
+  dp::MeshObject & mesh = pass.m_isShadowMesh ? *m_shadowMesh : m_arrowMesh;
+  mesh.Render(context, gpuProgram, GetState(pass), mng->GetParamsSetter(), params);
 }
 
-std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const & screen, float dz, float scaleFactor,
+std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const & screen, Pass const & pass,
                                                               dp::ApiVersion apiVersion) const
 {
-  double arrowScale = VisualParams::Instance().GetVisualScale() * arrow3d::kArrowSize * scaleFactor;
+  double arrowScale = VisualParams::Instance().GetVisualScale() * arrow3d::kArrowSize * pass.m_scaleFactor;
   if (screen.isPerspective())
   {
     if (m_isFlat)
@@ -491,8 +541,8 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
     }
     else
     {
-      double const t = GetNormalizedZoomLevel(screen.GetScale(), arrow3d::kArrow3dMinZoom);
-      arrowScale *= (arrow3d::kArrow3dScaleMin * (1.0 - t) + arrow3d::kArrow3dScaleMax * t);
+      double const zoom = GetNormalizedZoomLevel(screen.GetScale(), arrow3d::kArrow3dMinZoom);
+      arrowScale *= GetVolumeScale(screen.GetRotationAngle(), zoom);
     }
   }
 
@@ -509,6 +559,7 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
       glm::mat4(1.0f), glm::vec3{arrowScale, arrowScale, screen.isPerspective() ? arrowScale : 1.0} * m_meshScale);
 
   auto const translationMatrix = glm::translate(glm::mat4(1.0f), m_meshOffset);
+  auto const liftMatrix = glm::translate(glm::mat4(1.0f), glm::vec3{0.0f, 0.0f, -pass.m_lift});
 
   auto postProjectionScale = glm::vec3{2.0f / screen.PixelRect().SizeX(), 2.0f / screen.PixelRect().SizeY(), 1.0f};
   postProjectionScale.z =
@@ -518,10 +569,10 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   m2::PointD const pos = screen.GtoP(m_position);
   auto const dX = static_cast<float>(2.0 * pos.x / screen.PixelRect().SizeX() - 1.0);
   auto const dY = static_cast<float>(2.0 * pos.y / screen.PixelRect().SizeY() - 1.0);
-  auto const postProjectionTranslationMatrix = glm::translate(glm::mat4(1.0f), glm::vec3{dX, -dY, dz});
+  auto const postProjectionTranslationMatrix = glm::translate(glm::mat4(1.0f), glm::vec3{dX, -dY, pass.m_dz});
 
-  auto modelTransform =
-      postProjectionTranslationMatrix * postProjectionScaleMatrix * scaleMatrix * translationMatrix * rotationMatrix;
+  auto modelTransform = postProjectionTranslationMatrix * postProjectionScaleMatrix * scaleMatrix * translationMatrix *
+                        rotationMatrix * liftMatrix;
 
   if (screen.isPerspective())
   {

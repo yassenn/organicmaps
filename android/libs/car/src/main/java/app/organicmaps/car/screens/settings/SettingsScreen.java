@@ -16,6 +16,7 @@ import app.organicmaps.car.R;
 import app.organicmaps.car.util.ThemeUtils;
 import app.organicmaps.car.util.UiHelpers;
 import app.organicmaps.sdk.Framework;
+import app.organicmaps.sdk.Night3dLook;
 import app.organicmaps.sdk.OrganicMaps;
 import app.organicmaps.sdk.car.renderer.Renderer;
 import app.organicmaps.sdk.car.screens.BaseMapScreen;
@@ -64,7 +65,8 @@ public class SettingsScreen extends BaseMapScreen
     final ItemList.Builder builder = new ItemList.Builder();
     builder.addItem(createThemeItem());
     builder.addItem(createRoutingOptionsItem());
-    builder.addItem(create3dBuildingsItem());
+    if (!Night3dLook.isEnabled()) // It has the buildings always on.
+      builder.addItem(create3dBuildingsItem());
     builder.addItem(createSharedPrefsToggle(R.string.big_font, Config::isLargeFontsSize, Config::setLargeFontsSize));
     builder.addItem(
         createSharedPrefsToggle(R.string.transliteration_title, Config::isTransliteration, Config::setTransliteration));

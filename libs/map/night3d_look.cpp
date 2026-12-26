@@ -10,6 +10,7 @@ namespace night3d_look
 {
 namespace
 {
+// The look was only for the night at first, and so its key: people who turned it on keep it.
 std::string_view constexpr kEnabledKey = "Night3dLook";
 }  // namespace
 
@@ -26,44 +27,19 @@ void SetEnabled(bool enabled)
 MapStyle ResolveStyle(MapStyle style)
 {
   auto const base = GetBaseMapStyle(style);
-  return IsEnabled() ? GetNight3dMapStyleVariant(base) : base;
+  return IsEnabled() ? Get3dLookMapStyleVariant(base) : base;
 }
 
-bool IsShowing()
+bool IsNightShowing()
 {
   return MapStyleIsNight3d(GetStyleReader().GetCurrentStyle());
 }
 
 void Override3dMode(bool & allow3d, bool & allow3dBuildings)
 {
-  if (!IsShowing())
+  if (!IsEnabled())
     return;
   allow3d = true;
   allow3dBuildings = true;
-}
-
-std::optional<df::Arrow3dCustomDecl> GetArrow3dDecl()
-{
-  // The same flat arrow in every look: the stock mesh is a low pyramid, this is its outline on the map plane.
-  df::Arrow3dCustomDecl decl;
-  decl.m_arrowMeshPath = "arrow2d.obj";
-  decl.m_shadowMeshPath = "arrow_shadow.obj";
-  decl.m_loadFromDefaultResourceFolder = true;
-  decl.m_enableShadow = false;
-  decl.m_enableOutline = true;
-  return decl;
-}
-
-df::Arrow3dCustomDecl GetCarDecl()
-{
-  // Made by tools/python/night3d/generate_car.py.
-  df::Arrow3dCustomDecl decl;
-  decl.m_arrowMeshPath = "night3d-car.obj";
-  decl.m_arrowMeshTexturePath = "night3d-car.png";
-  decl.m_shadowMeshPath = "night3d-car-shadow.obj";
-  decl.m_loadFromDefaultResourceFolder = true;
-  decl.m_enableShadow = true;
-  decl.m_enableOutline = true;
-  return decl;
 }
 }  // namespace night3d_look

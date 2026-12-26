@@ -1,7 +1,10 @@
 #pragma once
 
+#include "drape/color.hpp"
+
 #include "geometry/point3d.hpp"
 
+#include <optional>
 #include <string>
 
 namespace df
@@ -43,5 +46,7 @@ struct Arrow3dCustomDecl
   // Enabled outline rendering (only in routing mode).
   // Shadow mesh must exist, otherwise standard one will be used.
   bool m_enableOutline = false;
+  // Colour of the outline instead of that of the map style. Such an outline is drawn in every mode.
+  std::optional<dp::Color> m_outlineColor;
 };
 }  // namespace df

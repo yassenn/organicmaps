@@ -1,8 +1,8 @@
 package app.organicmaps.sdk;
 
 /**
- * Opt-in "3D night driving look". The map engine decides when to draw it: whenever the look is enabled and the map is
- * in a dark style, on the phone and on Android Auto alike. {@link MapStyle} keeps reporting the plain dark style.
+ * Opt-in "3D driving look": 3D buildings and a tilted map while navigating, on the normal map by day and on a navy one
+ * by night, on the phone and on Android Auto alike. {@link MapStyle} keeps reporting the plain light or dark style.
  */
 public final class Night3dLook
 {
@@ -18,17 +18,17 @@ public final class Night3dLook
     nativeSetEnabled(enabled);
   }
 
-  /** Whether the look is on the map now, i.e. it is enabled and the map is in night mode. */
-  public static boolean isShowing()
+  /** Whether the navy theme is on the map now, i.e. the look is enabled and the map is in night mode. */
+  public static boolean isNightShowing()
   {
-    return nativeIsShowing();
+    return nativeIsNightShowing();
   }
 
   private static native boolean nativeIsEnabled();
 
   private static native void nativeSetEnabled(boolean enabled);
 
-  private static native boolean nativeIsShowing();
+  private static native boolean nativeIsNightShowing();
 
   private Night3dLook() {}
 }

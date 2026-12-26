@@ -16,8 +16,8 @@ JNIEXPORT void Java_app_organicmaps_sdk_Night3dLook_nativeSetEnabled(JNIEnv *, j
   frm()->SetNight3dLook(enabled);
 }
 
-JNIEXPORT jboolean Java_app_organicmaps_sdk_Night3dLook_nativeIsShowing(JNIEnv *, jclass)
+JNIEXPORT jboolean Java_app_organicmaps_sdk_Night3dLook_nativeIsNightShowing(JNIEnv *, jclass)
 {
-  return night3d_look::IsShowing();
+  return night3d_look::IsNightShowing();
 }
 }

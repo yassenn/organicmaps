@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.SystemClock
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.OrganicMaps
+import app.organicmaps.sdk.PositionMarker
 import app.organicmaps.sdk.downloader.MapManager
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.LocationListener
@@ -75,6 +76,9 @@ object FuelCenter {
   private var manualMonitor: LowFuelMonitor? = null
   private val lastAnnouncedElapsedMs = HashMap<FuelLevel, Long>()
   private var lastSeenCarReading: FuelReading? = null
+
+  @Volatile
+  private var lastToldCar: ConnectedCar.Told? = null
   private var manualKm = Double.NaN
   private var manualKmSaved = 0.0
   private var lastCheckElapsedMs = 0L
@@ -224,6 +228,7 @@ object FuelCenter {
     try {
       val settings = settings() ?: return
       if (settings.isManualEnabled) countDistance(settings, location)
+      passOnConnectedCar()
       check(force = false)
       prefetch(settings, location)
     } catch (_: RuntimeException) {
@@ -246,6 +251,7 @@ object FuelCenter {
 
   /** Car values arrive many times a second (sensors); only a change in the fuel values matters here. */
   private fun onCarDataChanged() {
+    passOnConnectedCar()
     val reading = hub.liveFuelReading()
     if (reading == lastSeenCarReading) return
     lastSeenCarReading = reading
@@ -253,6 +259,21 @@ object FuelCenter {
       try {
         check(force = true)
       } catch (_: RuntimeException) {
+      }
+    }
+  }
+
+  /** Tells the map which car it is, for the car marker: once per car, as soon as the map engine is up. */
+  private fun passOnConnectedCar() {
+    val told = ConnectedCar.told(hub) ?: return
+    if (told == lastToldCar) return
+    main.post {
+      if (told == lastToldCar || !isCoreReady()) return@post
+      try {
+        PositionMarker.setConnectedCar(ConnectedCar.markerFor(told).orEmpty())
+        lastToldCar = told
+      } catch (_: RuntimeException) {
+        // The marker is an extra: it stays as it was.
       }
     }
   }

@@ -1,0 +1,452 @@
+#include "testing/testing.hpp"
+
+#include "map/position_marker.hpp"
+
+#include "drape_frontend/arrow3d.hpp"
+#include "drape_frontend/drape_frontend_tests/shape_test_fixture.hpp"
+#include "drape_frontend/visual_params.hpp"
+
+#include "drape/static_texture.hpp"
+
+#include "indexer/classificator_loader.hpp"
+#include "indexer/drawing_rules.hpp"
+#include "indexer/map_style_reader.hpp"
+
+#include "platform/platform.hpp"
+
+#include "coding/reader.hpp"
+#include "coding/serdes_json.hpp"
+
+#include "geometry/screenbase.hpp"
+
+#include "base/logging.hpp"
+#include "base/math.hpp"
+#include "base/scope_guard.hpp"
+#include "base/visitor.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+// Draws the arrow and the cars through the real GL pipeline. The app runs on Vulkan, which aborts when a render state
+// has a texture its program does not know (TextureState::ApplyTextures); GL does not mind. So that rule is checked here
+// against the list of textures of the Vulkan shaders, the same file the app reads it from.
+namespace position_marker_gpu_tests
+{
+uint32_t constexpr kSize = 600;
+
+struct TextureReflection
+{
+  std::string m_name;
+  DECLARE_VISITOR(visitor(m_name, "name"))
+};
+
+struct InfoReflection
+{
+  std::vector<TextureReflection> m_textures;
+  DECLARE_VISITOR(visitor(m_textures, "tex"))
+};
+
+struct ProgramReflection
+{
+  int32_t m_program = -1;
+  InfoReflection m_info;
+  DECLARE_VISITOR(visitor(m_program, "prg"), visitor(m_info, "info"))
+};
+
+struct Reflection
+{
+  std::vector<ProgramReflection> m_programs;
+  DECLARE_VISITOR(visitor(m_programs))
+};
+
+using ProgramTextures = std::map<gpu::Program, std::set<std::string>>;
+
+ProgramTextures ReadVulkanProgramTextures()
+{
+  std::string json;
+  ReaderPtr<Reader>(GetPlatform().GetReader("vulkan_shaders/reflection.json")).ReadAsString(json);
+  Reflection reflection;
+  coding::DeserializerJson des(json);
+  des(reflection);
+
+  ProgramTextures res;
+  for (auto const & program : reflection.m_programs)
+  {
+    auto & names = res[static_cast<gpu::Program>(program.m_program)];
+    for (auto const & texture : program.m_info.m_textures)
+      names.insert(texture.m_name);
+  }
+  return res;
+}
+
+struct Marker
+{
+  std::string m_name;
+  df::Arrow3dCustomDecl m_decl;
+};
+
+std::vector<Marker> GetMarkers()
+{
+  std::vector<Marker> res = {{"arrow", position_marker::GetArrowDecl()}};
+  for (auto const & car : position_marker::kCars)
+    res.push_back({std::string(car.m_id), position_marker::GetCarDecl(car)});
+  return res;
+}
+
+// Both steps of the app, see BackendRenderer (Arrow3dRecache) and FrontendRenderer (MapShapes).
+df::Arrow3d::PreloadedData LoadOnBackend(df::test_support::ShapeTestFixture & f, df::Arrow3dCustomDecl const & decl)
+{
+  f.GetTextureManager()->InvalidateArrowTexture(f.GetContext(), decl.m_arrowMeshTexturePath,
+                                                decl.m_loadFromDefaultResourceFolder);
+  return df::Arrow3d::PreloadMesh(decl, f.GetTextureManager());
+}
+
+std::shared_ptr<df::Arrow3d> TakeOverOnRender(df::test_support::ShapeTestFixture & f,
+                                              df::Arrow3d::PreloadedData && data)
+{
+  f.GetTextureManager()->ApplyInvalidatedStaticTextures();
+  return std::make_shared<df::Arrow3d>(f.GetContext(), f.GetTextureManager(), std::move(data));
+}
+
+std::string ProgramName(df::Arrow3d::Pass const & pass)
+{
+  return std::string(DebugPrint(pass.m_program));
+}
+
+size_t CheckPasses(df::Arrow3d & marker, ProgramTextures const & programs, std::string const & what)
+{
+  size_t count = 0;
+  for (bool const obsolete : {false, true})
+  {
+    marker.SetPositionObsolete(obsolete);
+    for (bool const perspective : {false, true})
+    {
+      // Navigation starts: the same marker, the next frame.
+      for (bool const routing : {false, true})
+      {
+        auto const passes = marker.GetPasses(perspective, routing);
+        TEST(!passes.empty(), (what));
+        for (auto const & pass : passes)
+        {
+          auto const & known = programs.at(pass.m_program);
+          auto const & given = marker.GetState(pass).GetTextures();
+          for (auto const & [name, texture] : given)
+          {
+            TEST(known.contains(name), (what, name, "is not in the program", ProgramName(pass), perspective, routing));
+            ref_ptr<dp::StaticTexture> const t = texture;
+            TEST(t != nullptr && t->IsLoadingCorrect(), (what, "Vulkan also aborts on a texture without an image"));
+          }
+          for (auto const & name : known)
+            TEST(given.contains(name), (what, name, "is missing for the program", ProgramName(pass)));
+          ++count;
+        }
+      }
+    }
+  }
+  marker.SetPositionObsolete(false);
+  return count;
+}
+
+void SetStyle(MapStyle style)
+{
+  classificator::EnsureStyleLoaded(style);
+  GetStyleReader().SetCurrentStyle(style);
+}
+
+void ResetAfterTest()
+{
+  GetStyleReader().SetCurrentStyle(kDefaultMapStyle);
+  df::VisualParams::Init(1.0, 1024);
+}
+
+std::vector<MapStyle> const kStyles = {MapStyleVehicleLight, MapStyleVehicleDay3d, MapStyleVehicleDark,
+                                       MapStyleVehicleNight3d};
+
+ScreenBase MakeScreen(m2::PointD const & pos, double tilt, double zoom = 17.0)
+{
+  ScreenBase screen;
+  screen.OnSize(0, 0, kSize, kSize);
+  screen.SetFromParams(pos, 0.0 /* angle */, df::GetScreenScale(zoom));
+  if (tilt > 0.0)
+    screen.ApplyPerspective(math::DegToRad(tilt), math::DegToRad(tilt), math::pi / 3.0);
+  screen.MatchGandP3d(pos, {kSize * 0.5, kSize * 0.6});
+  return screen;
+}
+
+UNIT_TEST(PositionMarkerGpu_StatesFitTheVulkanPrograms)
+{
+  auto const programs = ReadVulkanProgramTextures();
+  // The very pairing that aborted the app when navigation started.
+  TEST(programs.at(gpu::Program::Arrow3dShadow).empty(), ());
+  TEST(programs.at(gpu::Program::Arrow3dOutline).empty(), ());
+  TEST(programs.at(gpu::Program::Arrow3d).empty(), ());
+  TEST_EQUAL(programs.at(gpu::Program::Arrow3dTextured).size(), 1, ());
+
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+
+  bool drawn = false;
+  df::test_support::ShapeTestFixture fixture;
+  fixture.Render("marker-states", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+  {
+    drawn = true;
+    // From every marker to every other one, as the setting does.
+    for (auto const & from : GetMarkers())
+    {
+      for (auto const & to : GetMarkers())
+      {
+        for (auto const & marker : {from, to})
+        {
+          auto const shape = TakeOverOnRender(f, LoadOnBackend(f, marker.m_decl));
+          TEST(shape->IsValid(), (marker.m_name));
+          bool const isCar = marker.m_name != "arrow";
+          TEST_EQUAL(shape->IsFlat(), !isCar, (marker.m_name));
+          // The look or day and night change under a marker which stays.
+          for (auto const style : kStyles)
+          {
+            SetStyle(style);
+            CheckPasses(*shape, programs, marker.m_name + " " + DebugPrint(style));
+            // A car: shadow, outline at three heights and body; the outline also outside navigation. The arrow:
+            // outline and fill.
+            TEST_EQUAL(shape->GetPasses(true /* isPerspective */, true /* routingMode */).size(), isCar ? 5 : 2, ());
+            TEST_EQUAL(shape->GetPasses(false, false).size(), 2, (marker.m_name));
+            auto const last = shape->GetPasses(false, false).back();
+            TEST(last.m_program == (isCar ? gpu::Program::Arrow3dTextured : gpu::Program::Arrow3dOutline), ());
+          }
+        }
+      }
+    }
+  });
+  if (!drawn)
+    LOG(LWARNING, ("No GL here, the render states were not checked"));
+}
+
+UNIT_TEST(PositionMarkerGpu_SwitchedTwiceBeforeTheRenderThreadCatchesUp)
+{
+  auto const programs = ReadVulkanProgramTextures();
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+
+  df::test_support::ShapeTestFixture fixture;
+  fixture.Render("marker-switch", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+  {
+    for (auto const & first : GetMarkers())
+    {
+      for (auto const & second : GetMarkers())
+      {
+        auto const what = first.m_name + ", then at once " + second.m_name;
+        auto firstData = LoadOnBackend(f, first.m_decl);
+        auto secondData = LoadOnBackend(f, second.m_decl);
+        // The texture is already that of the second one, and the arrow has none.
+        auto const firstShape = TakeOverOnRender(f, std::move(firstData));
+        CheckPasses(*firstShape, programs, what);
+        auto const secondShape = TakeOverOnRender(f, std::move(secondData));
+        CheckPasses(*secondShape, programs, what);
+        if (second.m_name != "arrow")
+          TEST(secondShape->GetPasses(false, false).back().m_program == gpu::Program::Arrow3dTextured, (what));
+      }
+    }
+  });
+}
+
+double Contrast(dp::Color const & a, dp::Color const & b)
+{
+  auto const luminance = [](dp::Color const & c)
+  {
+    auto const linear = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * linear(c.GetRedF()) + 0.7152 * linear(c.GetGreenF()) + 0.0722 * linear(c.GetBlueF());
+  };
+  double const la = luminance(a);
+  double const lb = luminance(b);
+  return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+}
+
+// The rim of a marker is what tells it from the map: walks from every side to the first pixel that is not the ground,
+// skips the soft edge and compares.
+double RimContrast(QImage const & img, dp::Color const & ground)
+{
+  auto const color = [&img](int x, int y)
+  {
+    QColor const c = img.pixelColor(x, y);
+    return dp::Color(c.red(), c.green(), c.blue(), 255);
+  };
+  std::vector<double> best;
+  int const cy = static_cast<int>(kSize * 0.6);
+  for (int y = cy - 30; y <= cy + 20; y += 5)
+  {
+    for (int const dir : {1, -1})
+    {
+      int x = dir > 0 ? 0 : img.width() - 1;
+      while (x >= 0 && x < img.width() && Contrast(color(x, y), ground) < 1.05)
+        x += dir;
+      double c = 0.0;
+      for (int i = 0; i < 12 && x >= 0 && x < img.width(); ++i, x += dir)
+        c = std::max(c, Contrast(color(x, y), ground));
+      best.push_back(c);
+    }
+  }
+  std::ranges::sort(best);
+  return best[best.size() / 4];  // Not the few lucky places.
+}
+
+void CheckStandsOut(MapStyle style)
+{
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+
+  SetStyle(style);
+  dp::Color const ground(drule::GetCurrentRules().GetBgColor(17), 255);
+  for (auto const & marker : GetMarkers())
+  {
+    for (double const tilt : {0.0, 45.0})
+    {
+      for (bool const routing : {false, true})
+      {
+        auto const name =
+            marker.m_name + "-" + DebugPrint(style) + (tilt > 0 ? "-3d" : "-2d") + (routing ? "-navigation" : "");
+        m2::PointD const pos(1.0, 1.0);
+        auto const screen = MakeScreen(pos, tilt);
+        df::test_support::ShapeTestFixture fixture;
+        fixture.Render(name.c_str(), kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+        {
+          f.SetBackground(ground);
+          auto const shape = TakeOverOnRender(f, LoadOnBackend(f, marker.m_decl));
+          shape->SetPosition(pos);
+          shape->SetAzimuth(0.0);
+          f.AddDrawing([shape, screen, routing](auto context, auto programs)
+          { shape->Render(context, programs, screen, routing); });
+        });
+        QImage const & img = fixture.GetLastImage();
+        if (img.isNull())
+          return;  // No usable GL here.
+        if (char const * dir = std::getenv("ARROW_TEST_IMAGES"))
+          img.convertToFormat(QImage::Format_RGB32)
+              .save(QString::fromStdString(std::string(dir) + "/" + name + ".png"));
+
+        double const contrast = RimContrast(img, ground);
+        LOG(LINFO, (name, "contrast with the ground", contrast));
+        // 3 is the WCAG minimum for graphics. The arrow is as it was, blue with its white outline.
+        TEST_GREATER(contrast, marker.m_name == "arrow" ? 1.5 : 3.0, (name));
+      }
+    }
+  }
+}
+
+// One test a style: each picture sets up GL anew, so this lets them run side by side.
+UNIT_TEST(PositionMarkerGpu_StandsOut_Day)
+{
+  CheckStandsOut(MapStyleVehicleLight);
+}
+
+UNIT_TEST(PositionMarkerGpu_StandsOut_Day3d)
+{
+  CheckStandsOut(MapStyleVehicleDay3d);
+}
+
+UNIT_TEST(PositionMarkerGpu_StandsOut_Night)
+{
+  CheckStandsOut(MapStyleVehicleDark);
+}
+
+UNIT_TEST(PositionMarkerGpu_StandsOut_Night3d)
+{
+  CheckStandsOut(MapStyleVehicleNight3d);
+}
+
+// Width in pixels on a plain ground, without the soft shadow. 0 without GL.
+int GetWidth(Marker const & marker, double tilt, double zoom)
+{
+  dp::Color const ground = dp::Color::White();
+  m2::PointD const pos(1.0, 1.0);
+  auto const screen = MakeScreen(pos, tilt, zoom);
+  df::test_support::ShapeTestFixture fixture;
+  fixture.Render("marker-size", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+  {
+    f.SetBackground(ground);
+    auto const shape = TakeOverOnRender(f, LoadOnBackend(f, marker.m_decl));
+    shape->SetPosition(pos);
+    shape->SetAzimuth(0.0);
+    f.AddDrawing([shape, screen](auto context, auto programs)
+    { shape->Render(context, programs, screen, false /* routingMode */); });
+  });
+  QImage const & img = fixture.GetLastImage();
+  int left = img.width();
+  int right = -1;
+  for (int y = 0; y < img.height(); ++y)
+  {
+    for (int x = 0; x < img.width(); ++x)
+    {
+      QColor const c = img.pixelColor(x, y);
+      if (Contrast(dp::Color(c.red(), c.green(), c.blue(), 255), ground) < 2.0)
+        continue;
+      left = std::min(left, x);
+      right = std::max(right, x);
+    }
+  }
+  return std::max(0, right - left + 1);
+}
+
+// The larger size of the tilted flat arrow is not for the cars.
+UNIT_TEST(PositionMarkerGpu_OnlyTheArrowHasTheFlatScale)
+{
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+  SetStyle(MapStyleVehicleLight);
+
+  double constexpr kZoom = 16.0;  // A car begins to grow from here.
+  for (double const degrees : {0.0, 1.0, 10.0, 45.0})
+    TEST_ALMOST_EQUAL_ABS(df::Arrow3d::GetVolumeScale(math::DegToRad(degrees), 0.0), 1.0, 1e-9, (degrees));
+
+  for (auto const & marker : GetMarkers())
+  {
+    int const flat = GetWidth(marker, 0.0, kZoom);
+    if (flat == 0)
+      return;  // No usable GL here.
+    double const growth = static_cast<double>(GetWidth(marker, 45.0, kZoom)) / flat;
+    LOG(LINFO, (marker.m_name, "is wider when tilted by", growth));
+    if (marker.m_name == "arrow")
+      TEST_GREATER(growth, 1.1, ());
+    else
+      TEST_LESS(growth, 1.1, (marker.m_name));
+  }
+}
+
+UNIT_TEST(PositionMarkerGpu_CarHasNoSizeStepWhenTiltingByHand)
+{
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+  SetStyle(MapStyleVehicleLight);
+
+  // Navigation keeps the size it had.
+  TEST_ALMOST_EQUAL_ABS(df::Arrow3d::GetVolumeScale(math::DegToRad(15.0), 1.0), 2.2, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(df::Arrow3d::GetVolumeScale(math::DegToRad(45.0), 0.5), 1.6, 1e-9, ());
+
+  auto const car = GetMarkers().back();
+  double constexpr kZoom = 19.0;
+  int const flat = GetWidth(car, 0.0, kZoom);
+  if (flat == 0)
+    return;
+  int previous = flat;
+  // The first angle is the smallest one that makes the map perspective.
+  for (double const tilt : {0.1, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 15.0})
+  {
+    int const width = GetWidth(car, tilt, kZoom);
+    TEST_LESS(std::abs(width - previous), flat * 0.2, (tilt, previous, width));
+    if (tilt == 0.1)
+      TEST_LESS(std::abs(width - flat), flat * 0.1, ("Only the perspective of its upper parts", flat, width));
+    previous = width;
+  }
+  TEST_GREATER(previous, flat * 1.3, ("It does grow", flat, previous));
+}
+}  // namespace position_marker_gpu_tests

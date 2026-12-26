@@ -1179,6 +1179,35 @@ bool RoutingManager::CouldAddIntermediatePoint() const
   return m_bmManager->GetUserMarkIds(UserMark::Type::ROUTING).size() < RoutePointsLayout::kMaxRoutePointsCount;
 }
 
+void RoutingManager::KeepSingleMyPosition(RoutePointsLayout & layout, RouteMarkData & added) const
+{
+  ASSERT(added.m_isMyPosition, ());
+  auto const * existing = layout.GetMyPositionPoint();
+  if (existing == nullptr)
+    return;
+
+  // BuildRoute() moves the following point to the same position, so it refuses these two as neighbours.
+  auto const & myPosition = m_bmManager->MyPositionMark();
+  auto const position = myPosition.HasPosition() ? myPosition.GetPivot() : added.m_position;
+
+  // When a start is added, |existing| may be a stop that is the start only until then.
+  auto const existingType = existing->GetRoutePointType();
+  if (added.m_pointType != RouteMarkType::Start && existingType == RouteMarkType::Start)
+  {
+    added.m_isMyPosition = false;
+    added.m_position = position;
+    return;
+  }
+
+  auto fixed = existing->GetMarkData();
+  fixed.m_isMyPosition = false;
+  fixed.m_isVisible = !fixed.m_isPassed;
+  fixed.m_position = position;
+  fixed.m_title = added.m_title;
+  fixed.m_subTitle = added.m_subTitle;
+  layout.GetRoutePointForEdit(existingType, existing->GetIntermediateIndex())->SetMarkData(std::move(fixed));
+}
+
 bool RoutingManager::AddRoutePoint(RouteMarkData && markData, bool optimize)
 {
   ASSERT(m_bmManager != nullptr, ());
@@ -1189,10 +1218,7 @@ bool RoutingManager::AddRoutePoint(RouteMarkData && markData, bool optimize)
     routePoints.RemoveRoutePoint(markData.m_pointType);
 
   if (markData.m_isMyPosition)
-  {
-    if (auto const * staleMyPosition = routePoints.GetMyPositionPoint())
-      routePoints.RemoveRoutePoint(staleMyPosition->GetRoutePointType(), staleMyPosition->GetIntermediateIndex());
-  }
+    KeepSingleMyPosition(routePoints, markData);
 
   bool const hasStart = routePoints.GetRoutePoint(RouteMarkType::Start) != nullptr;
   bool const hasFinish = routePoints.GetRoutePoint(RouteMarkType::Finish) != nullptr;
@@ -1222,18 +1248,11 @@ void RoutingManager::ReplaceRoutePoint(RouteMarkType type, size_t intermediateIn
     return;
   }
 
-  if (markData.m_isMyPosition)
-  {
-    if (auto const * staleMyPosition = routePoints.GetMyPositionPoint();
-        staleMyPosition != nullptr && staleMyPosition != target)
-    {
-      routePoints.RemoveRoutePoint(staleMyPosition->GetRoutePointType(), staleMyPosition->GetIntermediateIndex());
-    }
-  }
-
-  // Removing another My Position mark may have changed the target's type or index.
-  markData.m_pointType = target->GetRoutePointType();
+  markData.m_pointType = type;
   markData.m_intermediateIndex = target->GetIntermediateIndex();
+  if (markData.m_isMyPosition && !target->IsMyPosition())
+    KeepSingleMyPosition(routePoints, markData);
+
   markData.m_isVisible = !markData.m_isMyPosition;
   target->SetMarkData(std::move(markData));
 }
@@ -1273,11 +1292,7 @@ bool RoutingManager::ContinueRouteToPoint(RouteMarkData && markData)
   finishMarkData->SetIntermediateIndex(routePoints.GetRoutePointsCount() - 2);
 
   if (markData.m_isMyPosition)
-  {
-    RouteMarkPoint const * mark = routePoints.GetMyPositionPoint();
-    if (mark)
-      routePoints.RemoveRoutePoint(mark->GetRoutePointType(), mark->GetIntermediateIndex());
-  }
+    KeepSingleMyPosition(routePoints, markData);
 
   markData.m_intermediateIndex = routePoints.GetRoutePointsCount() - 1;
   markData.m_isVisible = !markData.m_isMyPosition;
