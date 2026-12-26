@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 
 namespace df
 {
@@ -153,6 +154,9 @@ private:
 
   void CreateAnim(m2::PointD const & oldPos, double oldAzimut, ScreenBase const & screen, double minDuration);
 
+  static bool IsStanding(location::GpsInfo const & info);
+  /// \returns where to draw the marker for |m_fixPosition|: there, or where it already is while the device stands.
+  m2::PointD HoldWhileStanding(location::GpsInfo const & info, bool isNavigable);
   bool AlmostCurrentPosition(m2::PointD const & pos) const;
   bool AlmostCurrentAzimut(double azimut) const;
 
@@ -179,6 +183,14 @@ private:
   double m_errorRadius;  // error radius in mercator.
   double m_horizontalAccuracy;
   m2::PointD m_position;  // position in mercator.
+  m2::PointD m_fixPosition;  // Of the last update. |m_position| is where the marker is drawn, or on its way to.
+
+  // Since when the updates say that the device stands, by their own time, and where the marker is held meanwhile.
+  static double constexpr kNotStanding = -1.0;
+  double m_standingSince = kNotStanding;
+  std::optional<m2::PointD> m_heldPosition;
+  bool m_isHeld = false;  // Otherwise |m_heldPosition| is where it was held last.
+  bool m_isStandingNavigable = false;
   double m_drawDirection;
   m2::PointD m_oldPosition;  // position in mercator.
   double m_oldDrawDirection;
