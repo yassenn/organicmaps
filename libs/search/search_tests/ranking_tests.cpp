@@ -309,11 +309,13 @@ UNIT_TEST(QueryParams_GenericWordTranslations)
 
   TEST(hasSynonym("port algeciras", 0, "puerto"), ());
   TEST(hasSynonym("algeciras port", 1, "puerto"), ());
-  TEST(hasSynonym("puerto genova", 0, "porto"), ());
+  TEST(hasSynonym("puerto barcelona", 0, "port"), ());
   // Single word shouldn't be translated.
   TEST(!hasSynonym("port", 0, "puerto"), ());
-  // "Porto" is a city.
+  // "Porto" is a city, "puerto barcelona" should not be parsed like "Barcelona (street) in Porto".
   TEST(!hasSynonym("porto portugal", 0, "port"), ());
+  TEST(!hasSynonym("puerto barcelona", 0, "porto"), ());
+  TEST(!hasSynonym("port barcelona", 0, "porto"), ());
 }
 
 UNIT_TEST(RankingInfo_CityInName)
@@ -332,6 +334,9 @@ UNIT_TEST(RankingInfo_CityInName)
   other.m_classifType.poi = PoiType::TransportMajor;
   other.m_nameScore = NameScore::FULL_PREFIX;
   other.m_distanceToPivot = 0;
+
+  // Distance for the feature with the city in its name, when the user is far away.
+  port.m_distanceToPivot += RankingInfo::kCityInNameDistM;
 
   TEST_LESS(port.GetLinearModelRank(), other.GetLinearModelRank(), ());
   port.m_cityInName = true;

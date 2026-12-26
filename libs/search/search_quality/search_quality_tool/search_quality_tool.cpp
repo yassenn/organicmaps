@@ -163,7 +163,8 @@ void PrintTopResults(std::string const & query, std::vector<Result> const & resu
           std::cout << " | " << ll.m_lat << "," << ll.m_lon;
         }
         std::cout << " | addr=" << r.GetAddress();
-        if (r.GetResultType() != Result::Type::PureSuggest && r.GetResultType() != Result::Type::SuggestFromFeature)
+        // Coordinates, postcodes and suggests have no ranking info.
+        if (r.GetResultType() == Result::Type::Feature)
         {
           auto const & ri = r.GetRankingInfo();
           std::ostringstream parse;
@@ -176,7 +177,8 @@ void PrintTopResults(std::string const & query, std::vector<Result> const & resu
                     << " err=" << ri.m_errorsMade.m_errorsMade << " allUsed=" << ri.m_allTokensUsed
                     << " frac=" << ri.m_matchedFraction << " pureCats=" << ri.m_pureCats
                     << " falseCats=" << ri.m_falseCats << " rank=" << ri.m_rank << " pop=" << int(ri.m_popularity)
-                    << " common=" << ri.m_commonTokensFactor << " alt=" << ri.m_isAltOrOldName << " cityInName=" << ri.m_cityInName
+                    << " common=" << ri.m_commonTokensFactor << " alt=" << ri.m_isAltOrOldName
+                    << " cityInName=" << ri.m_cityInName
                     << " parse=" << parse.str();
         }
       }

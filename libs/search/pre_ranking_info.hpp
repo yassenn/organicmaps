@@ -53,11 +53,18 @@ struct PreRankingInfo
   // Id of the matched city, if any.
   FeatureID m_cityId;
 
-  // City (village) and its tokens, matched for the same feature by another parse of the query, when tokens of
-  // the city are also a part of the feature's own name: "Puerto de Algeciras" for the "puerto algeciras" query.
-  // Invalid, if there is no such parse.
-  FeatureID m_cityInNameId;
-  TokenRange m_cityInNameRange;
+  // City (village), whose tokens in the query are also a part of the tokens matched with the feature's own name:
+  // "Puerto de Algeciras" for the "puerto algeciras" query.
+  struct CityInName
+  {
+    // Invalid, if there is no such city.
+    FeatureID m_id;
+    TokenRange m_range;
+    Model::Type m_type = Model::TYPE_COUNT;
+    // True if the feature was also found inside this city.
+    bool m_isInside = false;
+  };
+  CityInName m_cityInName;
 
   // Rank of the feature.
   uint8_t m_rank = 0;

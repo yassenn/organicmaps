@@ -87,15 +87,22 @@ void RemoveStopWordsIfNeeded(QueryTokens & tokens, strings::UniString & prefix)
 }
 
 // "port of algeciras" -> "port algeciras".
+// Removes all link words or none of them, because features' names are compared either with all link words or without.
 template <class IsGenericWordFn>
-void RemoveLinkWords(QueryTokens & tokens, strings::UniString const & prefix, IsGenericWordFn && isGenericWord)
+void RemoveLinkWords(QueryTokens & tokens, strings::UniString & prefix, IsGenericWordFn && isGenericWord)
 {
-  for (size_t i = 1; i < tokens.size(); ++i)
+  bool isLinkFound = false;
+  for (size_t i = 1; i < tokens.size() && !isLinkFound; ++i)
   {
     bool const isLast = i + 1 == tokens.size() && prefix.empty();
-    if (!isLast && IsLinkWord(tokens[i]) && isGenericWord(tokens[i - 1]))
-      tokens.erase(tokens.begin() + i);
+    isLinkFound = !isLast && IsLinkWord(tokens[i]) && isGenericWord(tokens[i - 1]);
   }
+  if (!isLinkFound)
+    return;
+
+  tokens.erase_if(&IsLinkWord);
+  if (IsLinkWord(prefix))
+    prefix.clear();
 }
 
 void TrimLeadingSpaces(std::string & s)

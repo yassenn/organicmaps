@@ -41,8 +41,9 @@ double constexpr kAltOldName = -0.3;  // Some reasonable penalty like kErrorsMad
 // "Puerto de Algeciras" should be better than any other "Puerto ..." in the Algeciras city for the "puerto algeciras".
 // - FullMatch should be greater than max(kPoiType) - min(kPoiType except Service).
 // - Prefix ("Puerto de Algeciras Norte") is a weaker match, should not compensate PoiType difference with FullMatch.
-double constexpr kCityInNameFullMatch = 0.04;
-double constexpr kCityInNamePrefix = 0.02;
+// - Both should be greater than the penalty for RankingInfo::kCityInNameDistM.
+double constexpr kCityInNameFullMatch = 0.05;
+double constexpr kCityInNamePrefix = 0.03;
 
 // Some thoughts about reasonable diff here:
 // - should be a bit less than fabs(kAltOldName) to filter non-obvious matching
@@ -125,8 +126,11 @@ static_assert(kDistanceToPivot <= 0, "");
 static_assert(kRank >= 0, "");
 static_assert(kPopularity >= 0, "");
 static_assert(kErrorsMade <= 0, "");
-static_assert(kCityInNameFullMatch >
+double constexpr kCityInNameDistPenalty =
+    -kDistanceToPivot * RankingInfo::kCityInNameDistM / RankingInfo::kMaxDistMeters;
+static_assert(kCityInNameFullMatch - kCityInNameDistPenalty >
               kPoiType[base::E2I(PoiType::TransportMajor)] - kPoiType[base::E2I(PoiType::General)]);
+static_assert(kCityInNamePrefix > kCityInNameDistPenalty);
 
 double TransformDistance(double distance)
 {

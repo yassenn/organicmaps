@@ -174,19 +174,15 @@ void KeepCityFromWorseMatch(PreRankingInfo & best, PreRankingInfo const & worse)
   if (best.m_cityId.IsValid() || !worse.m_cityId.IsValid())
     return;
 
-  auto const & city = worse.m_tokenRanges[Model::TYPE_CITY];
-  auto const & range = city.Empty() ? worse.m_tokenRanges[Model::TYPE_VILLAGE] : city;
-  auto const & name = best.InnermostTokenRange();
+  auto const type = worse.m_tokenRanges[Model::TYPE_CITY].Empty() ? Model::TYPE_VILLAGE : Model::TYPE_CITY;
+  auto const & range = worse.m_tokenRanges[type];
+  if (!best.InnermostTokenRange().IsStrictlyContains(range))
+    return;
 
   // Prefer the longest city name.
-  if (range.Size() <= best.m_cityInNameRange.Size() || range.Size() >= name.Size() || range.Begin() < name.Begin() ||
-      range.End() > name.End())
-  {
-    return;
-  }
-
-  best.m_cityInNameId = worse.m_cityId;
-  best.m_cityInNameRange = range;
+  auto & city = best.m_cityInName;
+  if (!city.m_isInside || range.Size() > city.m_range.Size())
+    city = {worse.m_cityId, range, type, true /* m_isInside */};
 }
 }  // namespace
 

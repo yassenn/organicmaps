@@ -69,11 +69,12 @@ std::map<std::string, std::vector<std::string>> const kSynonyms = {
 };
 
 // Translations of generic words that are a part of the local name, while OSM has no type to match them by category:
-// "Puerto de Algeciras", "Port de Barcelona", "Porto di Genova" are mapped as industrial areas.
+// "Puerto de Algeciras", "Port de Barcelona" are mapped as industrial areas.
 // Used only together with other words, otherwise "port" will be flooded with all the "Puerto ..." places.
+// Do not add "porto", because it is a big city.
 std::map<std::string, std::vector<std::string>> const kGenericWordTranslations = {
-    {"port", {"puerto", "porto"}},
-    {"puerto", {"port", "porto"}},
+    {"port", {"puerto"}},
+    {"puerto", {"port"}},
 };
 }  // namespace
 
