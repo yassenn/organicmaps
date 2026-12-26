@@ -3,6 +3,7 @@
 #include "indexer/categories_holder.hpp"
 #include "indexer/categories_index.hpp"
 #include "indexer/classificator.hpp"
+#include "indexer/search_string_utils.hpp"
 
 #include "generator/generator_tests_support/test_with_classificator.hpp"
 
@@ -103,6 +104,60 @@ UNIT_CLASS_TEST(TestWithClassificator, LoadCategories)
   Checker f(count);
   h.ForEachCategory(f);
   TEST_EQUAL(count, 3, ());
+}
+
+UNIT_CLASS_TEST(TestWithClassificator, CategoriesHolder_MainNames)
+{
+  char const categoriesTxt[] =
+      "@category_hospital\n"
+      "en:Hospital\n"
+      "ca:Hospital\n"
+      "\n"
+      "@airport\n"
+      "en:Airport\n"
+      "es:3Aeropuerto|avión\n"
+      "de:Flughafen\n"
+      "\n"
+      "amenity-hospital|@category_hospital\n"
+      "en:Hospital|clinic\n"
+      "fr:Hôpital|clinique\n"
+      "\n"
+      "amenity-clinic|@category_hospital\n"
+      "en:U+1F3E5|4Clinic|hospital\n"
+      "es:Centro de salud|hospital\n"
+      "fr:Clinique|hôpital\n"
+      "\n"
+      "aeroway-aerodrome|@airport\n"
+      "en:Airport\n";
+
+  CategoriesHolder const h(make_unique<MemReader>(categoriesTxt, sizeof(categoriesTxt) - 1));
+
+  auto const isMain = [&h](base::StringIL path, char const * name)
+  { return h.IsMainNameToken(classif().GetTypeByPath(path), search::NormalizeAndSimplifyString(name)); };
+
+  TEST(isMain({"amenity", "hospital"}, "hospital"), ());
+  TEST(isMain({"amenity", "hospital"}, "Hôpital"), ());
+  TEST(!isMain({"amenity", "hospital"}, "clinic"), ());
+
+  TEST(isMain({"amenity", "clinic"}, "clinic"), ());
+  TEST(isMain({"amenity", "clinic"}, "clinique"), ());
+  TEST(isMain({"amenity", "clinic"}, "salud"), ());
+  // From the group (including languages without the own name) and not the first own name.
+  TEST(!isMain({"amenity", "clinic"}, "hospital"), ());
+  TEST(!isMain({"amenity", "clinic"}, "hôpital"), ());
+
+  // No own Spanish name.
+  TEST(isMain({"aeroway", "aerodrome"}, "airport"), ());
+  TEST(isMain({"aeroway", "aerodrome"}, "aeropuerto"), ());
+  TEST(!isMain({"aeroway", "aerodrome"}, "avión"), ());
+  TEST(!isMain({"aeroway", "aerodrome"}, "flughafen"), ());
+  TEST(!isMain({"highway", "bus_stop"}, "airport"), ());
+
+  // Synonyms are the same.
+  size_t count = 0;
+  h.ForEachTypeByName(CategoriesHolder::MapLocaleToInteger("en"), search::NormalizeAndSimplifyString("hospital"),
+                      [&count](uint32_t) { ++count; });
+  TEST_EQUAL(count, 4, ("Group's name and own name for the each of 2 types"));
 }
 
 UNIT_TEST(CategoriesHolder_Smoke)

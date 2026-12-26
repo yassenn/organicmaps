@@ -284,7 +284,7 @@ std::string DebugPrint(RankingInfo const & info)
      << ", m_isCityWithCategory: " << info.m_isCityWithCategory
      << ", m_isCityWithOtherCategory: " << info.m_isCityWithOtherCategory
      << ", m_isCategoryNotInName: " << info.m_isCategoryNotInName
-     << ", m_isCategoryInCity: " << info.m_isCategoryInCity << " }";
+     << ", m_isCategoryInCity: " << info.m_isCategoryInCity << ", m_isLooseCategory: " << info.m_isLooseCategory << " }";
 
   return os.str();
 }
@@ -363,8 +363,14 @@ double RankingInfo::GetLinearModelRank(bool viewportMode /* = false */) const
     if (m_cityInName)
     {
       bool const isFull = m_nameScore == NameScore::FULL_MATCH;
-      if (m_isCategoryNotInName || m_isCityWithOtherCategory)
-        result += isFull ? kCityInNamePrefix : 0;  // Not better than the real one with all the requested words.
+      if (m_isLooseCategory)
+        result += 0;  // Real hospitals are better than clinics for the "hospital motril".
+      else if (m_isCategoryNotInName || m_isCityWithOtherCategory)
+      {
+        // Not better than the real one with all the requested words.
+        if (isFull || (m_isCityWithCategory && m_isCategoryNotInName))
+          result += kCityInNamePrefix;
+      }
       else if (isFull)
         result += kCityInNameFullMatch;
       else if (m_isCityWithCategory)
@@ -373,7 +379,7 @@ double RankingInfo::GetLinearModelRank(bool viewportMode /* = false */) const
         result += kCityInNamePrefix;
     }
     else if (m_isCategoryInCity)
-      result += kCityInNamePrefix;  // Less than for the same category with the city in the name.
+      result += kCityInNamePrefix;  // Less than for the same category with all the requested words in the name.
   }
   else
   {
@@ -431,8 +437,8 @@ NameScore RankingInfo::GetNameScore() const
       return NameScore::FULL_MATCH;
     }
 
-    // Name without the requested category is not equal: "Centro de Salud Ronda" for the "hospital ronda".
-    if (m_nameScore != NameScore::ZERO && !m_isCategoryNotInName && m_distanceToPivot < kWalkingDistanceM)
+    // Not the requested category is not equal: "Centro de Salud Ronda" for the "hospital ronda".
+    if (m_nameScore != NameScore::ZERO && !m_isLooseCategory && m_distanceToPivot < kWalkingDistanceM)
     {
       // query = "rimi", pois = ["Rimi", "Mini Rimi"]
 

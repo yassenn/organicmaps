@@ -7,7 +7,9 @@
 #include "coding/reader.hpp"
 #include "coding/reader_streambuf.hpp"
 
+#include "base/assert.hpp"
 #include "base/logging.hpp"
+#include "base/stl_helpers.hpp"
 
 namespace
 {
@@ -93,6 +95,40 @@ void ProcessName(CategoriesHolder::Category::Name name, std::vector<std::string>
   }
 }
 
+// May return true for one hieroglyph also.
+bool IsEmoji(std::string const & name)
+{
+  return strings::MakeUniString(name).size() == 1 && !strings::IsASCIIString(name);
+}
+
+// Marks the first name in each language. Names from groups are the first |groupNamesCount| ones in |synonyms|.
+void SetMainNames(std::vector<CategoriesHolder::Category::Name> & synonyms, size_t groupNamesCount)
+{
+  ASSERT_LESS_OR_EQUAL(groupNamesCount, synonyms.size(), ());
+
+  std::set<int8_t> langs;
+  auto const setMain = [&langs](CategoriesHolder::Category::Name & name)
+  {
+    if (!IsEmoji(name.m_name) && langs.insert(name.m_locale).second)
+      name.m_isMain = true;
+  };
+
+  for (size_t i = groupNamesCount; i < synonyms.size(); ++i)
+    setMain(synonyms[i]);
+
+  // Some types have only the group's name: "Aeropuerto" for airports. Do not check all languages, because there are a lot
+  // of missing translations, and all types in the group will have the same main name.
+  for (auto const * locale : {"en", "es", "fr"})
+  {
+    auto const code = CategoriesHolder::MapLocaleToInteger(locale);
+    if (langs.contains(code))
+      continue;
+    for (size_t i = 0; i < groupNamesCount; ++i)
+      if (synonyms[i].m_locale == code)
+        setMain(synonyms[i]);
+  }
+}
+
 void ProcessCategory(std::string_view line, std::vector<std::string> & groups, std::vector<uint32_t> & types)
 {
   // Check if category is a group reference.
@@ -147,8 +183,14 @@ void CategoriesHolder::AddCategory(Category & cat, std::vector<uint32_t> & types
       search::ForEachNormalizedToken(synonym.m_name, [&](strings::UniString const & token)
       {
         if (ValidKeyToken(token))
+        {
           for (uint32_t const t : types)
+          {
             m_name2type.Add(localePrefix + token, t);
+            if (synonym.m_isMain)
+              m_mainTokens[t].push_back(token);
+          }
+        }
       });
     }
   }
@@ -175,6 +217,7 @@ void CategoriesHolder::LoadFromStream(std::istream & s)
   m_type2cat.clear();
   m_name2type.Clear();
   m_groupTranslations.clear();
+  m_mainTokens.clear();
 
   ParseState state = EParseTypes;
   std::string line;
@@ -182,6 +225,7 @@ void CategoriesHolder::LoadFromStream(std::istream & s)
   std::vector<uint32_t> types;
   std::vector<std::string> currentGroups;
   std::set<int8_t> langs;
+  size_t groupNamesCount = 0;
 
   int lineNumber = 0;
   while (s.good())
@@ -197,8 +241,10 @@ void CategoriesHolder::LoadFromStream(std::istream & s)
 
     if (state == EParseTypes)
     {
+      SetMainNames(cat.m_synonyms, groupNamesCount);
       AddCategory(cat, types);
       currentGroups.clear();
+      groupNamesCount = 0;
 
       while (iter)
       {
@@ -211,6 +257,7 @@ void CategoriesHolder::LoadFromStream(std::istream & s)
         state = EParseLanguages;
         langs.clear();
         AddGroupTranslationsToSynonyms(currentGroups, m_groupTranslations, cat.m_synonyms);
+        groupNamesCount = cat.m_synonyms.size();
       }
     }
     else if (state == EParseLanguages)
@@ -236,7 +283,17 @@ void CategoriesHolder::LoadFromStream(std::istream & s)
     }
   }
   // Add the last category.
+  SetMainNames(cat.m_synonyms, groupNamesCount);
   AddCategory(cat, types);
+
+  for (auto & [type, tokens] : m_mainTokens)
+    base::SortUnique(tokens);
+}
+
+bool CategoriesHolder::IsMainNameToken(uint32_t type, strings::UniString const & token) const
+{
+  auto const it = m_mainTokens.find(type);
+  return it != m_mainTokens.end() && std::binary_search(it->second.begin(), it->second.end(), token);
 }
 
 bool CategoriesHolder::GetNameByType(uint32_t type, int8_t locale, std::string & name) const

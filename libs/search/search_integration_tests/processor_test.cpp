@@ -4218,9 +4218,9 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_CategoryByAddress)
       builder.Add(*poi);
   });
 
-  auto const getResults = [&](std::string const & query)
+  auto const getResults = [&](std::string const & query, std::string const & locale)
   {
-    auto const request = MakeRequest(query, "es");
+    auto const request = MakeRequest(query, locale);
     return request->Results();
   };
   auto const getPosition = [&](std::vector<Result> const & results, TestFeature const & feature)
@@ -4235,9 +4235,12 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_CategoryByAddress)
   for (auto const & ll : {ms::LatLon(36.74, -5.166), ms::LatLon(37.39, -5.99), ms::LatLon(41.39, 2.17)})
   {
     SetViewport(ll, 10000 /* radiusM */);
-    for (auto const * query : {"hospital ronda ", "hospital de ronda ", "ronda hospital "})
+    using Query = std::pair<char const *, char const *>;
+    for (auto const & [query, locale] :
+         {Query{"hospital ronda ", "es"}, Query{"hospital de ronda ", "es"}, Query{"ronda hospital ", "en"},
+          Query{"hôpital ronda ", "fr"}, Query{"hôpital de ronda ", "fr"}})
     {
-      auto const results = getResults(query);
+      auto const results = getResults(query, locale);
       TEST_EQUAL(getPosition(results, hospital), 0, (query, ll, results));
       // The far one is above clinics too.
       for (auto const * clinic : {&clinic1, &clinic2})
@@ -4248,10 +4251,63 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_CategoryByAddress)
     }
 
     // All the requested words in the name are still better.
-    auto const results = getResults("hotel ronda ");
+    auto const results = getResults("hotel ronda ", "es");
     TEST_EQUAL(getPosition(results, hotelCity), 0, (ll, results));
     TEST_EQUAL(getPosition(results, hotel), 1, (ll, results));
   }
+}
+
+// The word, that is equal to the category's name in one language, is not a misprint of the name in another language.
+UNIT_CLASS_TEST(ProcessorTest, Category_NotMisprint)
+{
+  using namespace mercator;
+
+  TestCity city(FromLatLon(36.7423, -3.5179), "Motril", "default", 150 /* rank */);
+
+  auto const makePlace = [](double lat, double lon, std::string const & name, base::StringIL type)
+  {
+    TestPOI poi(FromLatLon(lat, lon), name, "default");
+    poi.SetTypes({type});
+    return poi;
+  };
+  auto const hospital = makePlace(36.7430, -3.5180, "Hospital Santa Ana", {"amenity", "hospital"});
+  // All the requested words in the name.
+  auto const exact = makePlace(36.7600, -3.5300, "Hôpital de Motril", {"amenity", "hospital"});
+  // Not a hospital, so there is a misprint.
+  auto const shop = makePlace(36.7424, -3.5180, "Hospital Santa Rosa", {"shop", "gift"});
+  auto const restaurant = makePlace(36.7440, -3.5190, "Restaurante Santa Fe", {"amenity", "restaurant"});
+
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(city); });
+  auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(city);
+    for (auto const * poi : {&hospital, &exact, &shop, &restaurant})
+      builder.Add(*poi);
+  });
+
+  // Returns position and number of errors.
+  auto const find = [&](std::string const & query, std::string const & locale, TestFeature const & feature)
+  {
+    auto const request = MakeRequest(query, locale);
+    auto const & results = request->Results();
+    for (size_t i = 0; i < results.size(); ++i)
+      if (ResultsMatch({results[i]}, {ExactMatch(countryId, feature)}))
+        return std::make_pair(static_cast<int>(i), static_cast<int>(results[i].GetErrorsMade().m_errorsMade));
+    return std::make_pair(-1, -1);
+  };
+  using Res = std::pair<int, int>;
+
+  SetViewport(ms::LatLon(36.74, -3.52), 10000 /* radiusM */);
+
+  TEST_EQUAL(find("hôpital motril ", "fr", exact), Res(0, 0), ());
+  TEST_EQUAL(find("hôpital motril ", "fr", hospital), Res(1, 0), ());
+  TEST_EQUAL(find("hôpital motril ", "fr", shop).second, 1, ());
+  TEST_EQUAL(find("hospital motril ", "es", shop).second, 0, ());
+
+  // Real misprints.
+  TEST_EQUAL(find("hopsital motril ", "es", hospital).second, 1, ());
+  TEST_EQUAL(find("restuarante motril ", "es", restaurant).second, 1, ());
+  TEST_EQUAL(find("restaurante motril ", "es", restaurant), Res(0, 0), ());
 }
 
 // Places of another type with the requested category in the name should not be above the real ones.

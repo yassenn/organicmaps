@@ -375,6 +375,25 @@ public:
     return std::any_of(types.begin(), types.end(), [&](uint32_t type) { return featureTypes.HasWithSubclass(type); });
   }
 
+  // True if the main name of the feature's type is requested, but not some synonym.
+  bool IsMainCategory(TokenRange const & range, TokenRange const & cityRange, feature::TypesHolder const & featureTypes)
+  {
+    for (size_t const i : range)
+    {
+      if ((i >= cityRange.Begin() && i < cityRange.End()) || !IsCategoryToken(i, featureTypes))
+        continue;
+      for (uint32_t const type : m_categoryTypes[i])
+      {
+        if (featureTypes.HasWithSubclass(type) &&
+            m_ranker.m_categories.IsMainNameToken(type, m_params.GetToken(i).GetOriginal()))
+        {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   struct NameMatch
   {
     // True if the name has no other words, except the requested ones.
@@ -504,23 +523,6 @@ public:
     return best;
   }
 
-  // Checks that all tokens from |range| are in one of the names, without misprints.
-  bool HasTokensInName(FeatureType & ft, TokenRange const & range)
-  {
-    for (auto const lang : m_params.GetLangs())
-    {
-      if (StringUtf8Multilang::IsAltOrOldName(lang))
-        continue;
-      auto const name = TokensVector(ft.GetName(lang), m_skipLinkWords).GetTokens();
-      if (std::all_of(range.begin(), range.end(), [&](size_t i)
-      { return std::any_of(name.begin(), name.end(), [&](auto const & token) { return IsEqualToken(i, token); }); }))
-      {
-        return true;
-      }
-    }
-    return false;
-  }
-
   // Matches the whole query with the beginning of the name, so the "Sevilla" metro stop is not a match for "sevilla
   // station". "Pizzeria Napoli Gràcia" is a match for "pizzeria napoli", but other words before the requested ones mean
   // another object: "Bar Puerto de Algeciras".
@@ -615,11 +617,13 @@ public:
 
     auto const & range = preInfo.InnermostTokenRange();
     auto const match = MatchCityInName(ft, featureTypes, cityNames, range, cityRange);
-    if (!match && isSeparateCity && info.m_pureCats)
-      info.m_isCategoryInCity = HasTokensInName(ft, range);
+    bool const isMainCategory = IsMainCategory(range, cityRange, featureTypes);
     // Pure category results are equal, except the ones with all the requested words in the name.
     if (!match || (info.m_pureCats && match->m_isCategoryUsed))
+    {
+      info.m_isCategoryInCity = isSeparateCity && info.m_pureCats && isMainCategory;
       return;
+    }
 
     RankingInfo updated = info;
     updated.m_pureCats = false;
@@ -636,6 +640,7 @@ public:
           updated.m_isCityWithOtherCategory = true;
       }
     }
+    updated.m_isLooseCategory = updated.m_isCityWithCategory && !isMainCategory;
     updated.m_distanceToPivot = std::min(mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot),
                                          mercator::DistanceOnEarth(center, cityNames.m_center));
 
@@ -875,6 +880,8 @@ private:
     if (totalLength == 0)
       totalLength = 1;
 
+    // Errors for the case when all innermost tokens are matched by the category.
+    ErrorsMade categoryErrorsMade(0);
     if (m_params.IsCategorialRequest())
     {
       info.m_hasName = ft.HasName();
@@ -890,6 +897,8 @@ private:
 
       auto nameScore = scores.m_nameScore;
       auto errorsMade = scores.m_errorsMade;
+      // Without the feature's own name.
+      ErrorsMade otherErrorsMade(0);
       bool isAltOrOldName = scores.m_isAltOrOldName;
       auto matchedLength = scores.m_matchedLength;
 
@@ -913,6 +922,7 @@ private:
             /// @todo Still not sure, put min (like for matched Streets/Cities below) or max (like LLM advises) here :)
             // nameScore = std::max(pcScores.m_nameScore, nameScore);
             errorsMade += pcScores.m_errorsMade;
+            otherErrorsMade += pcScores.m_errorsMade;
             matchedLength += pcScores.m_matchedLength;
           }
         }
@@ -930,6 +940,7 @@ private:
 
         nameScore = std::min(nameScore, scores.m_nameScore);
         errorsMade += scores.m_errorsMade;
+        otherErrorsMade += scores.m_errorsMade;
         if (scores.m_isAltOrOldName)
           isAltOrOldName = true;
         matchedLength += scores.m_matchedLength;
@@ -991,6 +1002,7 @@ private:
 
       info.m_nameScore = nameScore;
       info.m_errorsMade = errorsMade;
+      categoryErrorsMade = otherErrorsMade;
       info.m_isAltOrOldName = isAltOrOldName;
       info.m_matchedFraction = matchedLength / static_cast<float>(totalLength);
 
@@ -1013,8 +1025,8 @@ private:
       ASSERT_LESS_OR_EQUAL(categoriesInfo.GetMatchedLength(), totalLength, (featureTypes));
       info.m_matchedFraction =
           std::max(info.m_matchedFraction, categoriesInfo.GetMatchedLength() / static_cast<float>(totalLength));
-      if (!info.m_errorsMade.IsValid())
-        info.m_errorsMade = ErrorsMade(0);
+      // Categories are matched without misprints, so "Hospital Santa Ana" is not a misprint for the "hôpital motril".
+      info.m_errorsMade = categoryErrorsMade;
     }
     info.m_falseCats = categoriesInfo.IsFalseCategories();
 
