@@ -76,7 +76,11 @@ private class HubRefresher(private val screen: Screen) : DefaultLifecycleObserve
   }
 }
 
-/** "Car & fuel" on the car screen: the fuel level, the stations list and the car data. */
+/**
+ * "Car & fuel" on the car screen: the fuel level, the stations list and the car data by group. The groups are
+ * listed here and not on a screen of their own: this screen is the third one from the map, a group is the
+ * fourth, and hosts do not accept a list as the fifth.
+ */
 class CarFuelScreen(carContext: CarContext, private val placeOpener: PlaceOpener?) : Screen(carContext) {
   init {
     lifecycle.addObserver(HubRefresher(this))
@@ -93,13 +97,15 @@ class CarFuelScreen(carContext: CarContext, private val placeOpener: PlaceOpener
         .setOnClickListener { screenManager.push(CarStationsScreen(carContext, placeOpener)) }
         .build(),
     )
-    items.addItem(
-      Row.Builder()
-        .setTitle(carContext.getString(R.string.fuel_title_car))
-        .setBrowsable(true)
-        .setOnClickListener { screenManager.push(CarDataScreen(carContext)) }
-        .build(),
-    )
+    for (section in CarDataSection.ALL) {
+      items.addItem(
+        Row.Builder()
+          .setTitle(carContext.getString(section.title))
+          .setBrowsable(true)
+          .setOnClickListener { screenManager.push(CarDataSectionScreen(carContext, section)) }
+          .build(),
+      )
+    }
     if (CarPermissions.missing(carContext).isNotEmpty()) {
       items.addItem(
         Row.Builder()
@@ -109,28 +115,8 @@ class CarFuelScreen(carContext: CarContext, private val placeOpener: PlaceOpener
           .build(),
       )
     }
-    return ListTemplate.Builder()
-      .setHeader(header(carContext, R.string.fuel_car_and_fuel))
-      .setSingleList(items.build())
-      .build()
-  }
-}
-
-/** Car data by group; each group opens its values. Groups keep every list inside the host's limit. */
-class CarDataScreen(carContext: CarContext) : Screen(carContext) {
-  override fun onGetTemplate(): Template {
-    val items = ItemList.Builder()
-    for (section in SECTIONS) {
-      items.addItem(
-        Row.Builder()
-          .setTitle(carContext.getString(section.title))
-          .setBrowsable(true)
-          .setOnClickListener { screenManager.push(CarDataSectionScreen(carContext, section)) }
-          .build(),
-      )
-    }
     val hub = FuelCenter.hub
-    val template = ListTemplate.Builder().setHeader(header(carContext, R.string.fuel_title_car))
+    val template = ListTemplate.Builder().setHeader(header(carContext, R.string.fuel_car_and_fuel))
     if (hub.isConnected && !hub.isHostSupported) {
       template.addSectionedList(SectionedItemList.create(items.build(), carContext.getString(R.string.fuel_car_old_host)))
     } else {
@@ -138,24 +124,25 @@ class CarDataScreen(carContext: CarContext) : Screen(carContext) {
     }
     return template.build()
   }
+}
 
-  class Section(val title: Int, val items: List<CarItem>)
-
+/** A group of car data. Groups keep every list inside the host's limit. */
+class CarDataSection(val title: Int, val items: List<CarItem>) {
   companion object {
-    val SECTIONS = listOf(
-      Section(R.string.fuel_car_section_energy, listOf(CarItem.FUEL_PERCENT, CarItem.BATTERY_PERCENT, CarItem.ENERGY_LOW, CarItem.RANGE)),
-      Section(R.string.fuel_car_section_car, listOf(CarItem.MAKE, CarItem.MODEL, CarItem.YEAR, CarItem.FUEL_TYPES, CarItem.EV_CONNECTORS)),
-      Section(
+    val ALL = listOf(
+      CarDataSection(R.string.fuel_car_section_energy, listOf(CarItem.FUEL_PERCENT, CarItem.BATTERY_PERCENT, CarItem.ENERGY_LOW, CarItem.RANGE)),
+      CarDataSection(R.string.fuel_car_section_car, listOf(CarItem.MAKE, CarItem.MODEL, CarItem.YEAR, CarItem.FUEL_TYPES, CarItem.EV_CONNECTORS)),
+      CarDataSection(
         R.string.fuel_car_section_driving,
         listOf(CarItem.SPEED_RAW, CarItem.SPEED_DISPLAY, CarItem.ODOMETER, CarItem.TOLL_CARD, CarItem.EV_PORT_OPEN, CarItem.EV_PORT_CONNECTED),
       ),
-      Section(R.string.fuel_car_section_sensors, listOf(CarItem.COMPASS, CarItem.ACCELEROMETER, CarItem.GYROSCOPE, CarItem.CAR_LOCATION)),
+      CarDataSection(R.string.fuel_car_section_sensors, listOf(CarItem.COMPASS, CarItem.ACCELEROMETER, CarItem.GYROSCOPE, CarItem.CAR_LOCATION)),
     )
   }
 }
 
 /** The values of one group: the value, or why there is none; last-known values with their age. */
-class CarDataSectionScreen(carContext: CarContext, private val section: CarDataScreen.Section) : Screen(carContext) {
+class CarDataSectionScreen(carContext: CarContext, private val section: CarDataSection) : Screen(carContext) {
   init {
     lifecycle.addObserver(HubRefresher(this))
   }
