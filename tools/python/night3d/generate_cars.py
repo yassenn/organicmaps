@@ -41,9 +41,7 @@ SCALE = 0.727  # Marker units per metre.
 ORIGIN = 1.30 / 3.20  # The GPS point sits this far from the tail, as on the generic car.
 GRID, CELL = 4, 16
 STEP = 0.22  # Longest body panel along the car, metres.
-DECAL_EDGE = 0.18  # Longest decal edge, metres.
 LIFT = 0.03  # How far a decal layer stands off the body, metres.
-GLASS_LIFT = 1.7  # The raked front and rear glass needs more, or the coarse body pokes through it.
 
 WHITE = {"body": (0xF6, 0xF7, 0xF8), "clad": (0x1C, 0x1F, 0x24)}
 BLACK = {"body": (0x34, 0x38, 0x40), "clad": (0x12, 0x14, 0x18)}
@@ -71,14 +69,18 @@ CARS = {
         pillars=[(2.36, 2.44)],
         windscreen=[(1.13, 0.69), (1.87, 0.535)], rear_glass=[(1.05, 0.63), (1.30, 0.50)],
         mirror=(1.27, 0.99),
-        # Rear: the gloss band from lamp to lamp with three slanted "claws" a side, plate below it.
-        rear=[("gloss", 1, [(-0.74, 0.885), (0.74, 0.885), (0.74, 1.005), (-0.74, 1.005)]),
-              ("tail", 2, [(0.43, 0.90), (0.49, 0.90), (0.53, 0.99), (0.47, 0.99)]),
+        # Rear: the gloss band from lamp to lamp with three slanted "claws" a side, the outer one running round the
+        # corner, plate below it.
+        rear_lamps=[("gloss", 1, [((4.055, 0.0, 0.885), (4.055, 0.0, 1.005)), ((4.02, 0.62, 0.885), (4.02, 0.62, 1.005)),
+                                  ((3.97, 0.74, 0.885), (3.97, 0.74, 1.005)),
+                                  ((3.925, 0.82, 0.885), (3.868, 0.82, 1.005))]),
+                    ("tail", 2, [((4.02, 0.66, 0.90), (4.02, 0.70, 0.99)), ((3.97, 0.74, 0.90), (3.95, 0.75, 0.99)),
+                                 ((3.947, 0.82, 0.90), (3.893, 0.82, 0.99))])],
+        rear=[("tail", 2, [(0.43, 0.90), (0.49, 0.90), (0.53, 0.99), (0.47, 0.99)]),
               ("tail", 2, [(0.54, 0.90), (0.60, 0.90), (0.64, 0.99), (0.58, 0.99)]),
-              ("tail", 2, [(0.65, 0.90), (0.71, 0.90), (0.735, 0.99), (0.69, 0.99)]),
               ("plate", 1, [(-0.26, 0.64), (0.26, 0.64), (0.26, 0.75), (-0.26, 0.75)]),
               ("clad", 1, [(-0.62, 0.30), (0.62, 0.30), (0.56, 0.44), (-0.56, 0.44)])],
-        rear_mirror=[1, 2, 3],
+        rear_mirror=[0, 1],
         # Front: slim lamps, the vertical "fang" light under each, wide grille, lower intake.
         front=[("grille", 1, [(-0.44, 0.43), (0.44, 0.43), (0.47, 0.655), (-0.47, 0.655)]),
                ("lamp", 1, [(0.49, 0.665), (0.82, 0.70), (0.84, 0.775), (0.50, 0.735)]),
@@ -86,8 +88,7 @@ CARS = {
                ("clad", 1, [(-0.52, 0.25), (0.52, 0.25), (0.48, 0.37), (-0.48, 0.37)]),
                ("plate", 2, [(-0.26, 0.46), (0.26, 0.46), (0.26, 0.57), (-0.26, 0.57)])],
         front_mirror=[1, 2],
-        side=[("tail", 1, [(3.90, 0.90), (4.03, 0.90), (4.03, 0.99), (3.84, 0.99)]),
-              ("lamp", 1, [(0.05, 0.70), (0.42, 0.74), (0.50, 0.79), (0.08, 0.76)])],
+        side=[("lamp", 1, [(0.05, 0.70), (0.42, 0.74), (0.50, 0.79), (0.08, 0.76)])],
     ),
     "car-renault-megane-iv": dict(
         paint=WHITE, length=4.359, half=0.907, front_axle=0.919, wheelbase=2.669, track=1.589, wheel_r=0.316,
@@ -106,11 +107,12 @@ CARS = {
         windscreen=[(1.31, 0.72), (2.07, 0.555)], rear_glass=[(1.07, 0.66), (1.32, 0.52)],
         mirror=(1.45, 1.02),
         # Rear: long horizontal lamps that almost meet in the middle, plate down in the bumper.
-        rear=[("tail", 1, [(0.12, 0.915), (0.86, 0.865), (0.87, 1.005), (0.12, 0.955)]),
-              ("drl", 2, [(0.16, 0.930), (0.80, 0.915), (0.80, 0.940), (0.16, 0.942)]),
-              ("plate", 1, [(-0.26, 0.43), (0.26, 0.43), (0.26, 0.54), (-0.26, 0.54)]),
+        rear_lamps=[("tail", 1, [((4.359, 0.12, 0.915), (4.359, 0.12, 0.955)), ((4.33, 0.70, 0.875), (4.33, 0.70, 0.994)),
+                                 ((4.14, 0.86, 0.875), (4.06, 0.86, 0.990))]),
+                    ("drl", 2, [((4.359, 0.16, 0.930), (4.359, 0.16, 0.942)), ((4.33, 0.70, 0.917), (4.33, 0.70, 0.940))])],
+        rear=[("plate", 1, [(-0.26, 0.43), (0.26, 0.43), (0.26, 0.54), (-0.26, 0.54)]),
               ("clad", 1, [(-0.66, 0.26), (0.66, 0.26), (0.60, 0.39), (-0.60, 0.39)])],
-        rear_mirror=[0, 1],
+        rear_mirror=[],
         # Front: lamps joined by the grille, the C-shaped light running down from each lamp, lower intake.
         front=[("grille", 1, [(-0.50, 0.57), (0.50, 0.57), (0.50, 0.71), (-0.50, 0.71)]),
                ("lamp", 1, [(0.50, 0.675), (0.83, 0.70), (0.85, 0.785), (0.50, 0.745)]),
@@ -120,8 +122,7 @@ CARS = {
                ("clad", 1, [(-0.56, 0.26), (0.56, 0.26), (0.52, 0.40), (-0.52, 0.40)]),
                ("plate", 2, [(-0.26, 0.42), (0.26, 0.42), (0.26, 0.53), (-0.26, 0.53)])],
         front_mirror=[1, 2, 3, 4],
-        side=[("tail", 1, [(4.14, 0.875), (4.33, 0.87), (4.33, 1.00), (4.06, 0.99)]),
-              ("lamp", 1, [(0.05, 0.71), (0.44, 0.75), (0.54, 0.80), (0.08, 0.77)])],
+        side=[("lamp", 1, [(0.05, 0.71), (0.44, 0.75), (0.54, 0.80), (0.08, 0.77)])],
     ),
     "car-ford-kuga-iii": dict(
         paint=BLACK, length=4.614, half=0.9415, front_axle=0.940, wheelbase=2.710, track=1.593, wheel_r=0.362,
@@ -140,12 +141,13 @@ CARS = {
         windscreen=[(1.33, 0.75), (2.12, 0.585)], rear_glass=[(1.24, 0.70), (1.56, 0.57)],
         mirror=(1.52, 1.18),
         # Rear: lamps that taper to a point towards the middle, plate on the tailgate, silver skid plate.
-        rear=[("tail", 1, [(0.30, 1.075), (0.90, 1.02), (0.91, 1.15), (0.30, 1.10)]),
-              ("drl", 2, [(0.50, 1.085), (0.86, 1.065), (0.86, 1.09), (0.50, 1.10)]),
-              ("plate", 1, [(-0.26, 0.80), (0.26, 0.80), (0.26, 0.91), (-0.26, 0.91)]),
+        rear_lamps=[("tail", 1, [((4.614, 0.30, 1.075), (4.614, 0.30, 1.100)), ((4.58, 0.74, 1.035), (4.58, 0.74, 1.136)),
+                                 ((4.42, 0.89, 1.030), (4.34, 0.89, 1.140))]),
+                    ("drl", 2, [((4.614, 0.50, 1.085), (4.614, 0.50, 1.100)), ((4.58, 0.74, 1.071), (4.58, 0.74, 1.094))])],
+        rear=[("plate", 1, [(-0.26, 0.80), (0.26, 0.80), (0.26, 0.91), (-0.26, 0.91)]),
               ("clad", 1, [(-0.86, 0.32), (0.86, 0.32), (0.84, 0.56), (-0.84, 0.56)]),
               ("chrome", 2, [(-0.45, 0.34), (0.45, 0.34), (0.40, 0.42), (-0.40, 0.42)])],
-        rear_mirror=[0, 1],
+        rear_mirror=[],
         # Front: tall trapezoid grille, swept lamps on top of the wings, lower intake with corner lights.
         front=[("grille", 1, [(-0.37, 0.62), (0.37, 0.62), (0.45, 0.90), (-0.45, 0.90)]),
                ("lamp", 1, [(0.48, 0.865), (0.86, 0.93), (0.88, 1.01), (0.50, 0.935)]),
@@ -154,8 +156,7 @@ CARS = {
                ("chrome", 2, [(-0.42, 0.34), (0.42, 0.34), (0.38, 0.40), (-0.38, 0.40)]),
                ("plate", 2, [(-0.26, 0.50), (0.26, 0.50), (0.26, 0.61), (-0.26, 0.61)])],
         front_mirror=[1, 3],
-        side=[("tail", 1, [(4.42, 1.03), (4.59, 1.03), (4.59, 1.15), (4.34, 1.14)]),
-              ("lamp", 1, [(0.05, 0.94), (0.46, 0.98), (0.58, 1.02), (0.08, 1.00)]),
+        side=[("lamp", 1, [(0.05, 0.94), (0.46, 0.98), (0.58, 1.02), (0.08, 1.00)]),
               # Black cladding along the sill, and a thin bright strip under the glass.
               ("clad", 1, [(1.36, 0.20), (3.22, 0.20), (3.22, 0.40), (1.36, 0.40)])],
         arch_extra=0.05, rails=(2.35, 4.05, 0.60),
@@ -288,64 +289,108 @@ VIEWS = {  # name: (index of the depth axis, +1 when the viewer sits on its posi
 }
 
 
-class Projector:
-    """Drops flat outlines onto the body along one axis, so lamps and glass follow the body's shape."""
+def cut(corners, normal, offset):
+    """The part of a convex polygon with dot(point, normal) >= offset. Corners are (point, normal, normal)."""
+    out = []
+    for c, d in zip(corners, corners[1:] + corners[:1]):
+        dp, dq = dot(c[0], normal) - offset, dot(d[0], normal) - offset
+        if dp >= 0:
+            out.append(c)
+        if (dp > 0 and dq < 0) or (dp < 0 and dq > 0):
+            t = dp / (dp - dq)
+            out.append(tuple(tuple(a + (b - a) * t for a, b in zip(u, v)) for u, v in zip(c, d)))
+    return out
+
+
+class Decals:
+    """Cuts lamps, glass and trim out of the body's own triangles and lifts them off it.
+
+    Every piece is parallel to the body facet below it, so the body cannot poke through, the outline is
+    exactly the one asked for, and neighbouring pieces shade evenly. Each facet corner carries the normal that is
+    smooth over the whole body, flat tail included, and the one the body itself is drawn with."""
 
     def __init__(self, body):
-        self.body = body.tris
-        self.cache = {}
+        near = {}
+        for _, pts, _ in body.tris:
+            n = cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))  # Weighted by area.
+            for p in pts:
+                key = self.key(p)
+                near[key] = tuple(a + b for a, b in zip(near.get(key, (0, 0, 0)), n))
+        near = {key: unit(n) for key, n in near.items()}
+        self.facets = []
+        for _, pts, own in body.tris:
+            flat = unit(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])))
+            self.facets.append((flat, [(p, near[self.key(p)], n) for p, n in zip(pts, own)]))
 
-    def depth(self, view, u, v):
-        key = (view, round(u, 5), round(v, 5))
-        if key in self.cache:
-            return self.cache[key]
-        axis, side = VIEWS[view]
-        a, b = [i for i in range(3) if i != axis]
-        best = None
-        for _, pts, _ in self.body:
-            (u0, v0), (u1, v1), (u2, v2) = ((p[a], p[b]) for p in pts)
-            den = (v1 - v2) * (u0 - u2) + (u2 - u1) * (v0 - v2)
-            if abs(den) < 1e-12:
-                continue
-            w0 = ((v1 - v2) * (u - u2) + (u2 - u1) * (v - v2)) / den
-            w1 = ((v2 - v0) * (u - u2) + (u0 - u2) * (v - v2)) / den
-            w2 = 1 - w0 - w1
-            if w0 < -1e-9 or w1 < -1e-9 or w2 < -1e-9:
-                continue
-            d = w0 * pts[0][axis] + w1 * pts[1][axis] + w2 * pts[2][axis]
-            if best is None or d * side > best * side:
-                best = d
-        self.cache[key] = best
-        return best
+    @staticmethod
+    def key(p):
+        return tuple(round(c, 6) for c in p)
+
+    def cut_out(self, mesh, colour, layer, planes, towards, least, lift=None):
+        """lift: the direction to lift in; without one each corner goes along its smooth normal."""
+        for flat, corners in self.facets:
+            if dot(flat, towards) < least:
+                continue  # Faces away, or is seen so edge-on that it would be a sliver.
+            for normal, offset in planes:
+                corners = cut(corners, normal, offset)
+                if len(corners) < 3:
+                    break
+            else:
+                smoothed = [unit(n) for _, n, _ in corners]
+                # Glass and wrapped lamps run over the edge of the flat tail, where the body's own normals jump.
+                normals = smoothed if colour == "glass" or lift is None else [unit(n) for _, _, n in corners]
+                pts = [tuple(c + d * LIFT * layer for c, d in zip(p, lift or n))
+                       for (p, _, _), n in zip(corners, smoothed)]
+                for i in range(1, len(pts) - 1):
+                    mesh.add(colour, [pts[0], pts[i], pts[i + 1]], flat, [normals[0], normals[i], normals[i + 1]])
 
     def drop(self, mesh, view, colour, layer, outline):
+        """Drops a flat convex outline onto the body along one axis."""
         axis, side = VIEWS[view]
         a, b = [i for i in range(3) if i != axis]
-        stack = [[outline[0], outline[i], outline[i + 1]] for i in range(1, len(outline) - 1)]
-        while stack:
-            tri = stack.pop()
-            edges = [(math.dist(tri[i], tri[(i + 1) % 3]), i) for i in range(3)]
-            longest, i = max(edges)
-            if longest > DECAL_EDGE:
-                p, q, r = tri[i], tri[(i + 1) % 3], tri[(i + 2) % 3]
-                m = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-                stack += [[p, m, r], [m, q, r]]
+        area = sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(outline, outline[1:] + outline[:1]))
+        turn = 1 if area > 0 else -1
+        planes = []
+        for p, q in zip(outline, outline[1:] + outline[:1]):
+            normal = [0.0, 0.0, 0.0]
+            normal[a], normal[b] = (p[1] - q[1]) * turn, (q[0] - p[0]) * turn
+            planes.append((normal, normal[a] * p[0] + normal[b] * p[1]))
+        towards = [0.0, 0.0, 0.0]
+        towards[axis] = side
+        # From above, the steep flank under the windscreen's corners is left out as well.
+        self.cut_out(mesh, colour, layer, planes, towards, 0.3 if view == "top" else 0.12, towards)
+
+    def hit(self, center, s, x, h):
+        """Where the level ray from the upright axis at (center, 0) through (s, x) leaves the body at height h."""
+        origin, ray = (center, 0.0, h), unit((s - center, x, 0.0))
+        best = 0.0
+        for flat, corners in self.facets:
+            slope = dot(flat, ray)
+            if slope < 1e-9:
                 continue
-            pts = []
-            for u, v in tri:
-                d = self.depth(view, u, v)
-                if d is None:
-                    break
-                point = [0.0, 0.0, 0.0]
-                point[a], point[b], point[axis] = u, v, d + side * LIFT * layer * (GLASS_LIFT if colour == "glass" and axis == 0 else 1)
-                pts.append(tuple(point))
-            else:
-                outward = [0.0, 0.0, 0.0]
-                outward[axis] = side
-                flat = unit(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])))
-                if abs(flat[axis]) < 0.12:
-                    continue  # Seen edge-on from this side: it would be a sliver.
-                mesh.add(colour, pts, tuple(outward))
+            t = dot(sub(corners[0][0], origin), flat) / slope
+            p = tuple(o + r * t for o, r in zip(origin, ray))
+            if t > best and all(dot(cross(sub(q, c), sub(p, c)), flat) >= -1e-9
+                                for (c, _, _), (q, _, _) in zip(corners, corners[1:] + corners[:1])):
+                best = t
+        return tuple(o + r * best for o, r in zip(origin, ray))
+
+    def wrap(self, mesh, colour, layer, center, ribbon, sign):
+        """Lays one band around a corner of the body. ribbon: (low, high) edges, each (s, x, h), s and x only
+        giving the direction from the upright axis. sign = -1 makes the left-hand one."""
+        ends = [[self.hit(center, s, x * sign, h) for s, x, h in pair] for pair in ribbon]
+        for (l0, h0), (l1, h1) in zip(ends, ends[1:]):
+            quad = [l0, l1, h1, h0]
+            middle = tuple(sum(p[i] for p in quad) / 4 for i in range(3))
+            towards = unit((middle[0] - center, middle[1], 0.0))
+            planes = []
+            for p, q in zip(quad, quad[1:] + quad[:1]):
+                out = unit((p[0] + q[0] - 2 * center, p[1] + q[1], 0.0))
+                normal = unit(cross(sub(q, p), out))
+                if dot(sub(middle, p), normal) < 0:
+                    normal = tuple(-c for c in normal)
+                planes.append((normal, dot(p, normal)))
+            self.cut_out(mesh, colour, layer, planes, towards, 0.0)
 
 
 def mirrored(outline):
@@ -366,7 +411,8 @@ def clip(outline, s, keep):
 
 
 def add_details(car, body, mesh):
-    drop = Projector(body).drop
+    decals = Decals(body)
+    drop = decals.drop
     length = car["length"]
     for view, key in (("rear", "rear"), ("front", "front")):
         for index, (colour, layer, outline) in enumerate(car[key]):
@@ -383,6 +429,9 @@ def add_details(car, body, mesh):
                     drop(mesh, view, "gloss", 2, strip)
         for colour, layer, outline in car["side"]:
             drop(mesh, view, colour, layer, outline)
+    for colour, layer, ribbon in car.get("rear_lamps", []):
+        for sign in (-1, 1):
+            decals.wrap(mesh, colour, layer, length - 0.9, ribbon, sign)
     # Windscreen and rear window are steep enough to be dropped from the front and from the rear.
     (h0, w0), (h1, w1) = car["rear_glass"]
     drop(mesh, "rear", "glass", 1, [(-w0, h0), (w0, h0), (w1, h1), (-w1, h1)])
@@ -451,6 +500,9 @@ def write_obj(path, car, mesh):
     nindex, normals = {}, []
     faces = []
     for colour, pts, ns in mesh.tris:
+        a, b, c = (tuple(round(v, 4) for v in to_marker(car, p)) for p in pts)
+        if dot(cross(sub(b, a), sub(c, a)), cross(sub(b, a), sub(c, a))) < 1e-16:
+            continue  # A sliver that rounding closed up.
         corners = []
         for p, n in zip(pts, ns):
             v = tuple(round(c, 4) + 0.0 for c in to_marker(car, p))
@@ -471,6 +523,7 @@ def write_obj(path, car, mesh):
     lines += ["f " + " ".join("%d/%d/%d" % c for c in face) for face in faces]
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
+    return len(faces)
 
 
 def rounded(half_width, back, front, radius, steps=5):
@@ -543,10 +596,10 @@ def build(name):
 def main():
     for name in CARS:
         car, mesh = build(name)
-        write_obj(os.path.join(OUT, name + ".obj"), car, mesh)
+        count = write_obj(os.path.join(OUT, name + ".obj"), car, mesh)
         write_shadow(os.path.join(OUT, name + "-shadow.obj"), car)
         write_palette(os.path.join(OUT, name + ".png"), car)
-        print(f"{name}: {len(mesh.tris)} triangles")
+        print(f"{name}: {count} triangles")
 
 
 if __name__ == "__main__":
