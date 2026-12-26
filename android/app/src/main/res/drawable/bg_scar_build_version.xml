@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Build version label: a dark see-through plate, so the white text reads on the day and night map alike. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+  android:shape="rectangle">
+  <solid android:color="#99000000" />
+  <corners android:radius="@dimen/scar_space_1" />
+</shape>

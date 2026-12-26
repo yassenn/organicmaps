@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
+import android.widget.TextView;
 import android.window.SplashScreenView;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -28,6 +29,7 @@ import app.organicmaps.sdk.location.LocationUtils;
 import app.organicmaps.sdk.util.Config;
 import app.organicmaps.sdk.util.concurrency.UiThread;
 import app.organicmaps.sdk.util.log.Logger;
+import app.organicmaps.util.BuildVersion;
 import app.organicmaps.util.SharingUtils;
 import app.organicmaps.util.Utils;
 import app.organicmaps.util.WindowInsetUtils.BaselinePaddingInsetsListener;
@@ -62,6 +64,7 @@ public class SplashActivity extends AppCompatActivity
     UiThread.cancelDelayedTasks(mInitCoreDelayedTask);
     setContentView(R.layout.activity_splash);
     adjustBrandingInfoPadding();
+    ((TextView) findViewById(R.id.build_version)).setText(BuildVersion.label());
 
     // https://github.com/organicmaps/organicmaps/issues/11938
     if (Build.VERSION.SDK_INT > Build.VERSION_CODES.S_V2)
