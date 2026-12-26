@@ -1,6 +1,7 @@
 #include "testing/testing.hpp"
 
 #include "routing/drive_style/drive_style.hpp"
+#include "routing/drive_style/extra_routes.hpp"
 #include "routing/drive_style/round_trip_planner.hpp"
 
 #include "geometry/distance_on_sphere.hpp"
@@ -27,6 +28,17 @@ SegmentTraits MakeTraits(HighwayType highwayType, double curviness = 0.0, double
   return t;
 }
 }  // namespace
+
+UNIT_TEST(ExtraRoutes_OnlyWithinTimeBudget)
+{
+  // A short trip keeps its extra routes.
+  TEST(HasTimeForExtraRoute(0.8 /* elapsedSec */, 0.5 /* mainSearchSec */), ());
+  TEST(HasTimeForExtraRoute(kExtraRoutesBudgetSec - 1.0, 1.0), ());
+  // One more search would run over the budget.
+  TEST(!HasTimeForExtraRoute(kExtraRoutesBudgetSec - 1.0, 1.1), ());
+  // A long search leaves no time for extras, whatever the alternative cost.
+  TEST(!HasTimeForExtraRoute(8.0, 8.0), ());
+}
 
 // Normal never changes the weight; the scorer is a no-op baseline.
 UNIT_TEST(DriveStyle_NormalIsNoOp)

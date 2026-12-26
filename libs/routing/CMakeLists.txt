@@ -51,6 +51,7 @@ set(SRC
   dummy_world_graph.hpp
   drive_style/drive_style.cpp
   drive_style/drive_style.hpp
+  drive_style/extra_routes.hpp
   drive_style/round_trip_planner.cpp
   drive_style/round_trip_planner.hpp
   drive_style/scenic_classifier.cpp

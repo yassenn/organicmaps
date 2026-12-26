@@ -4,6 +4,7 @@
 
 #include "routing/car_directions.hpp"
 #include "routing/drive_style/drive_style.hpp"
+#include "routing/drive_style/extra_routes.hpp"
 #include "routing/fake_ending.hpp"
 #include "routing/index_graph.hpp"
 #include "routing/index_graph_loader.hpp"
@@ -48,6 +49,7 @@
 #include "base/logging.hpp"
 #include "base/scope_guard.hpp"
 #include "base/stl_helpers.hpp"
+#include "base/timer.hpp"
 
 #include "defines.hpp"
 
@@ -499,7 +501,11 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
         m_requestCache.emplace();
       SCOPE_GUARD(dropRequestCache, [this] { m_requestCache.reset(); });
 
+      base::Timer requestTimer;
       code = DoCalculateRoute(checkpoints, startDirection, delegate, route);
+      double const mainSearchSec = requestTimer.ElapsedSeconds();
+      auto const hasTimeForExtra = [&]
+      { return !delegate.IsCancelled() && HasTimeForExtraRoute(requestTimer.ElapsedSeconds(), mainSearchSec); };
 
       // Compute an alternative alongside the active route. Only on a full (non-adjust) build and only
       // within a reasonable distance budget — the alternative search costs about 0.5-1x of the
@@ -544,7 +550,7 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
         // promoted to "active" by SwapAltRouteToActive, so unlike the alt above it needs no adjust-
         // cache of its own; save/restore m_lastRoute around it purely to keep the alt's cache (about
         // to be captured by restoreActive on this scope's exit) from being clobbered.
-        if (m_vehicleType == VehicleType::Car)
+        if (m_vehicleType == VehicleType::Car && hasTimeForExtra())
         {
           auto savedLastRouteForFuel = std::move(m_lastRoute);
           auto savedLastFakeEdgesForFuel = std::move(m_lastFakeEdges);
@@ -561,7 +567,7 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
         // motorways) or "relaxing" (scenic) drive, using the drive-style weight bias from
         // routing/drive_style/. Display-only options, never promoted to "active" — the same
         // save/restore of m_lastRoute the fuel route uses keeps the alt's adjust-cache intact.
-        if (m_vehicleType == VehicleType::Car)
+        if (m_vehicleType == VehicleType::Car && hasTimeForExtra())
         {
           auto savedLastRouteForStyle = std::move(m_lastRoute);
           auto savedLastFakeEdgesForStyle = std::move(m_lastFakeEdges);
@@ -576,8 +582,11 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
           m_estimator->SetStrategy(EdgeEstimator::Strategy::Normal, false /* tightHeuristicAllowed */);
           m_estimator->SetDriveStyle(drivestyle::DriveStyle::Fun);
           funCode = DoCalculateRoute(checkpoints, startDirection, delegate, funRoute);
-          m_estimator->SetDriveStyle(drivestyle::DriveStyle::Relaxing);
-          relaxingCode = DoCalculateRoute(checkpoints, startDirection, delegate, relaxingRoute);
+          if (hasTimeForExtra())
+          {
+            m_estimator->SetDriveStyle(drivestyle::DriveStyle::Relaxing);
+            relaxingCode = DoCalculateRoute(checkpoints, startDirection, delegate, relaxingRoute);
+          }
         }
       }
     }
