@@ -82,7 +82,6 @@ struct RankingInfo : public StoredRankingInfo
     , m_categorialRequest(false)
     , m_hasName(false)
     , m_nearbyMatch(false)
-    , m_cityInName(false)
   {
     m_classifType.street = StreetType::Default;
   }
@@ -156,9 +155,6 @@ struct RankingInfo : public StoredRankingInfo
 
   // Nearby match: POI and Complex POI (planning POI and Street/Suburb/City).
   bool m_nearbyMatch : 1;
-
-  // Feature is inside the requested city and has this city in its own name, like "Puerto de Algeciras".
-  bool m_cityInName : 1;
 };
 
 std::string DebugPrint(StoredRankingInfo const & info);
