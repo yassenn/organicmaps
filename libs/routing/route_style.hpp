@@ -1,7 +1,5 @@
 #pragma once
 
-#include "routing/routing_callbacks.hpp"
-
 #include "base/assert.hpp"
 
 #include <cstdint>
@@ -33,15 +31,5 @@ inline std::string DebugPrint(RouteStyle style)
   case RouteStyle::Count: return "Count";
   }
   UNREACHABLE();
-}
-
-/// Calls |calculate(style)| and, if there is no route of |style|, once more for the main one.
-template <class Fn>
-RouterResultCode CalculateOrFallBackToMain(RouteStyle style, Fn && calculate)
-{
-  auto const code = calculate(style);
-  bool const notFound =
-      code == RouterResultCode::RouteNotFound || code == RouterResultCode::RouteNotFoundRedressRouteError;
-  return notFound && style != RouteStyle::Main ? calculate(RouteStyle::Main) : code;
 }
 }  // namespace routing

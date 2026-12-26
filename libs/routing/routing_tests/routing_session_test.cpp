@@ -1330,31 +1330,6 @@ UNIT_CLASS_TEST(RouteStyleSessionTest, RouteStyle_KeptForSameFinishOnly)
   TEST_EQUAL(m_requested.back(), RouteStyle::Main, ());
 }
 
-UNIT_TEST(RouteStyle_FallBackToMain)
-{
-  auto const calculate = [](RouteStyle style, RouterResultCode styleCode)
-  {
-    vector<RouteStyle> calls;
-    auto const code = CalculateOrFallBackToMain(style, [&](RouteStyle s)
-    {
-      calls.push_back(s);
-      return s == style ? styleCode : RouterResultCode::NoError;
-    });
-    return make_pair(code, calls);
-  };
-  using Calls = vector<RouteStyle>;
-
-  for (auto const code : {RouterResultCode::RouteNotFound, RouterResultCode::RouteNotFoundRedressRouteError})
-  {
-    TEST_EQUAL(calculate(RouteStyle::Fun, code),
-               make_pair(RouterResultCode::NoError, Calls({RouteStyle::Fun, RouteStyle::Main})), ());
-    TEST_EQUAL(calculate(RouteStyle::Main, code), make_pair(code, Calls({RouteStyle::Main})), ());
-  }
-  // One search is enough in all other cases.
-  for (auto const code : {RouterResultCode::NoError, RouterResultCode::Cancelled, RouterResultCode::StartPointNotFound})
-    TEST_EQUAL(calculate(RouteStyle::Fun, code), make_pair(code, Calls({RouteStyle::Fun})), ());
-}
-
 UNIT_CLASS_TEST(RouteStyleSessionTest, RouteStyle_FollowsFallback)
 {
   InitStyles();

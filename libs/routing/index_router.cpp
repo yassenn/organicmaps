@@ -515,13 +515,18 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
         m_requestCache.emplace();
       SCOPE_GUARD(dropRequestCache, [this] { m_requestCache.reset(); });
 
-      code = CalculateOrFallBackToMain(m_vehicleType == VehicleType::Transit ? RouteStyle::Main : m_style,
-                                       [&](RouteStyle style)
+      auto const requestedStyle = m_vehicleType == VehicleType::Transit ? RouteStyle::Main : m_style;
+      SetSearchStyle(requestedStyle);
+      code = DoCalculateRoute(checkpoints, startDirection, delegate, route);
+      // A cancelled search may report that there is no route.
+      if ((code == RouterResultCode::RouteNotFound || code == RouterResultCode::RouteNotFoundRedressRouteError) &&
+          requestedStyle != RouteStyle::Main && !delegate.IsCancelled())
       {
-        SetSearchStyle(style);
+        LOG(LWARNING, ("No route of style", requestedStyle, "is found, look for the main one."));
+        SetSearchStyle(RouteStyle::Main);
         route = Route();
-        return DoCalculateRoute(checkpoints, startDirection, delegate, route);
-      });
+        code = DoCalculateRoute(checkpoints, startDirection, delegate, route);
+      }
 
       double const extrasMaxDistanceM = m_vehicleType == VehicleType::Car ? 300'000.0 : 100'000.0;
       if (needAlternatives && (code == RouterResultCode::NoError || code == RouterResultCode::HasWarnings) &&
@@ -532,7 +537,7 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
         if (code == RouterResultCode::NoError)
           delegate.OnRouteAdded(result);
 
-        CalculateExtraRoutes(checkpoints, startDirection, delegate, result);
+        CalculateExtraRoutes(checkpoints, startDirection, requestedStyle, delegate, result);
         return code;
       }
     }
@@ -564,7 +569,8 @@ void IndexRouter::ClearLastRoutesExcept(RouteStyle style)
 }
 
 void IndexRouter::CalculateExtraRoutes(Checkpoints const & checkpoints, m2::PointD const & startDirection,
-                                       RouterDelegate const & delegate, RoutesResult & result)
+                                       RouteStyle requestedStyle, RouterDelegate const & delegate,
+                                       RoutesResult & result)
 {
   auto const activeStyle = result.GetActive().GetStyle();
   ClearLastRoutesExcept(activeStyle);
@@ -585,7 +591,8 @@ void IndexRouter::CalculateExtraRoutes(Checkpoints const & checkpoints, m2::Poin
     for (uint8_t i = 0; i <= base::Underlying(lastStyle); ++i)
     {
       auto const style = static_cast<RouteStyle>(i);
-      if (style == activeStyle)
+      // The requested style differs from the active one if it has no route, don't look for it again.
+      if (style == activeStyle || style == requestedStyle)
         continue;
       if (delegate.IsCancelled())
         return;
@@ -605,8 +612,13 @@ void IndexRouter::CalculateExtraRoutes(Checkpoints const & checkpoints, m2::Poin
                                                        : route.FindMaxDiffMidpoint(other.GetRouteSegments());
         };
 
+        // The main route is listed before the alternative one, which must differ from it even if both differ from
+        // the active route.
+        bool const isRepeated = std::ranges::any_of(result.m_routes, [&](RouteBase const & other)
+        { return other.GetStyle() == RouteStyle::Main && !findDiff(route, other); });
+
         auto & active = result.GetActive();
-        if (auto const midpoint = findDiff(route, active))
+        if (auto const midpoint = findDiff(route, active); midpoint && !isRepeated)
         {
           // Set mid-points for both routes.
           route.SetDiffMidpoint(*midpoint);

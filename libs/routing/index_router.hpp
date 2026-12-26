@@ -105,6 +105,12 @@ public:
     m_currentTimeGetter = std::forward<T>(getter);
   }
 
+protected:
+  /// One full search of a route of GetSearchStyle(). Virtual for tests.
+  virtual RouterResultCode DoCalculateRoute(Checkpoints const & checkpoints, m2::PointD const & startDirection,
+                                            RouterDelegate const & delegate, Route & route);
+  RouteStyle GetSearchStyle() const { return m_searchStyle; }
+
 private:
   // Lightweight cleanup run at the end of every CalculateRoute invocation. Frees the road-graph,
   // directions engine and data-source handles; does NOT touch m_lastRoutes so the
@@ -130,10 +136,9 @@ private:
 
   /// Adds the routes of the other styles to |result|, which holds the main route.
   /// Every one is reported to |delegate| as soon as it is found.
+  /// |requestedStyle| is not looked for again, even if the main route has replaced it.
   void CalculateExtraRoutes(Checkpoints const & checkpoints, m2::PointD const & startDirection,
-                            RouterDelegate const & delegate, RoutesResult & result);
-  RouterResultCode DoCalculateRoute(Checkpoints const & checkpoints, m2::PointD const & startDirection,
-                                    RouterDelegate const & delegate, Route & route);
+                            RouteStyle requestedStyle, RouterDelegate const & delegate, RoutesResult & result);
   RouterResultCode CalculateSubroute(Checkpoints const & checkpoints, size_t subrouteIdx,
                                      RouterDelegate const & delegate, std::shared_ptr<AStarProgress> const & progress,
                                      IndexGraphStarter & graph, std::vector<Segment> & subroute,
