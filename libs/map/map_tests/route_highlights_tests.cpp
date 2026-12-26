@@ -61,4 +61,26 @@ UNIT_TEST(RouteHighlights_RedWinsOverYellow)
     TEST_EQUAL(colors[5], yellow, ());
   }
 }
+
+// Bug audit 2026-12-17 (bug 1): a route that joins a tramo after its entry (or leaves before its
+// exit) still drives under the average-speed camera; the covered part must be painted red.
+UNIT_TEST(RouteHighlights_Audit_RouteStartsInsideSection)
+{
+  // Entry ~111 m before the route starts, exit at ~555 m.
+  RouteHighlight const tramo{{40.999, 2.0}, {41.005, 2.0}, RouteHighlight::Kind::SectionCamera};
+  auto const colors = ComputeSegmentColors(Road(), {tramo});
+  TEST_EQUAL(colors.size(), 10, ());
+  for (size_t i = 0; i < colors.size(); ++i)
+    TEST_EQUAL(colors[i].empty(), !(i < 5), (i));
+}
+
+UNIT_TEST(RouteHighlights_Audit_RouteEndsInsideSection)
+{
+  // Entry at ~555 m, exit ~222 m past the route's end.
+  RouteHighlight const tramo{{41.005, 2.0}, {41.012, 2.0}, RouteHighlight::Kind::SectionCamera};
+  auto const colors = ComputeSegmentColors(Road(), {tramo});
+  TEST_EQUAL(colors.size(), 10, ());
+  for (size_t i = 0; i < colors.size(); ++i)
+    TEST_EQUAL(colors[i].empty(), !(i >= 5), (i));
+}
 }  // namespace route_highlights_tests
