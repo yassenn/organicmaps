@@ -80,6 +80,22 @@ android {
     testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
   }
 
+  buildTypes {
+    debug {
+      // CMake's Debug type sets no -O flag, so the route search, map drawing and search ran unoptimised on
+      // phones: long routes took about 5 times longer. Only the optimiser is switched on; DEBUG, the asserts and
+      // everything that depends on them stay. Use -PnativeNoOpt to step through the C++ code in a debugger.
+      if (!project.hasProperty('nativeNoOpt')) {
+        externalNativeBuild {
+          cmake {
+            cppFlags '-O2'
+            cFlags '-O2'
+          }
+        }
+      }
+    }
+  }
+
   externalNativeBuild {
     cmake {
       version = '3.22.1+'
