@@ -1141,6 +1141,39 @@ bool RoutingManager::CouldAddIntermediatePoint() const
   return m_bmManager->GetUserMarkIds(UserMark::Type::ROUTING).size() < RoutePointsLayout::kMaxRoutePointsCount;
 }
 
+bool RoutingManager::FixFinishAtMyPosition(RoutePointsLayout & layout, RouteMarkData & added) const
+{
+  ASSERT(added.m_isMyPosition, ());
+  auto const * existing = layout.GetMyPositionPoint();
+  if (existing == nullptr)
+    return false;
+
+  // BuildRoute() starts from the same position, so it refuses such a route without stops.
+  auto const & myPosition = m_bmManager->MyPositionMark();
+  auto const position = myPosition.HasPosition() ? myPosition.GetPivot() : added.m_position;
+
+  if (added.m_pointType == RouteMarkType::Finish && existing->GetRoutePointType() == RouteMarkType::Start)
+  {
+    added.m_isMyPosition = false;
+    added.m_position = position;
+    return true;
+  }
+
+  if (added.m_pointType == RouteMarkType::Start && existing->GetRoutePointType() == RouteMarkType::Finish)
+  {
+    auto finish = existing->GetMarkData();
+    finish.m_isMyPosition = false;
+    finish.m_isVisible = true;
+    finish.m_position = position;
+    finish.m_title = added.m_title;
+    finish.m_subTitle = added.m_subTitle;
+    layout.GetRoutePointForEdit(RouteMarkType::Finish)->SetMarkData(std::move(finish));
+    return true;
+  }
+
+  return false;
+}
+
 bool RoutingManager::AddRoutePoint(RouteMarkData && markData, bool optimize)
 {
   ASSERT(m_bmManager != nullptr, ());
@@ -1152,7 +1185,8 @@ bool RoutingManager::AddRoutePoint(RouteMarkData && markData, bool optimize)
 
   if (markData.m_isMyPosition)
   {
-    if (auto const * staleMyPosition = routePoints.GetMyPositionPoint())
+    auto const * staleMyPosition = routePoints.GetMyPositionPoint();
+    if (staleMyPosition != nullptr && !FixFinishAtMyPosition(routePoints, markData))
       routePoints.RemoveRoutePoint(staleMyPosition->GetRoutePointType(), staleMyPosition->GetIntermediateIndex());
   }
 
@@ -1184,10 +1218,11 @@ void RoutingManager::ReplaceRoutePoint(RouteMarkType type, size_t intermediateIn
     return;
   }
 
+  markData.m_pointType = type;
   if (markData.m_isMyPosition)
   {
     if (auto const * staleMyPosition = routePoints.GetMyPositionPoint();
-        staleMyPosition != nullptr && staleMyPosition != target)
+        staleMyPosition != nullptr && staleMyPosition != target && !FixFinishAtMyPosition(routePoints, markData))
     {
       routePoints.RemoveRoutePoint(staleMyPosition->GetRoutePointType(), staleMyPosition->GetIntermediateIndex());
     }
@@ -1237,7 +1272,7 @@ bool RoutingManager::ContinueRouteToPoint(RouteMarkData && markData)
   if (markData.m_isMyPosition)
   {
     RouteMarkPoint const * mark = routePoints.GetMyPositionPoint();
-    if (mark)
+    if (mark && !FixFinishAtMyPosition(routePoints, markData))
       routePoints.RemoveRoutePoint(mark->GetRoutePointType(), mark->GetIntermediateIndex());
   }
 
