@@ -40,7 +40,7 @@ size_t constexpr kReservedColors = 1024;
 float constexpr kGlyphAreaMultiplier = 1.2f;
 float constexpr kGlyphAreaCoverage = 0.9f;
 
-// "night3d-symbols" is a tiny extra skin with the icons used only by the "3D night driving look" styles.
+// "night3d-symbols" is a tiny extra skin with the icons used only by the "3D driving look" styles.
 std::string const kSymbolTextures[] = {"symbols", "night3d-symbols"};
 uint32_t constexpr kDefaultSymbolsIndex = 0;
 
@@ -321,7 +321,12 @@ void TextureManager::Release()
   m_stipplePenTexture.reset();
   m_colorTexture.reset();
   m_trafficArrowTexture.reset();
-  m_arrowTexture.reset();
+  {
+    std::lock_guard<std::mutex> const lock(m_arrowTextureMutex);
+    m_arrowTexture.reset();
+    // One that was not applied yet belongs to the old context.
+    m_newArrowTexture.reset();
+  }
   m_smaaAreaTexture.reset();
   m_smaaSearchTexture.reset();
 

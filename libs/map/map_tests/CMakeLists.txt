@@ -47,4 +47,5 @@ target_link_libraries(${PROJECT_NAME}
     generator_tests_support
     platform_tests_support
     map
+    qt_tstfrm
 )

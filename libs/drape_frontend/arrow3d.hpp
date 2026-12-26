@@ -67,8 +67,10 @@ public:
     dp::Color m_color;
     float m_dz;
     float m_scaleFactor;
+    /// How far above the map plane, in units of the mesh.
+    float m_lift = 0.0f;
   };
-  using Passes = buffer_vector<Pass, 3>;
+  using Passes = buffer_vector<Pass, 5>;
 
   static PreloadedData PreloadMesh(std::optional<Arrow3dCustomDecl> const & customDecl,
                                    ref_ptr<dp::TextureManager> texMng);
@@ -101,11 +103,16 @@ public:
   /// What Render() draws, in this order, and the state each of them is drawn with. Vulkan aborts if a state has
   /// a texture its program does not know, so the two must always fit.
   Passes GetPasses(bool isPerspective, bool routingMode) const;
-  dp::RenderState const & GetState(Pass const & pass) const { return pass.m_isShadowMesh ? m_shadowState : m_state; }
+  dp::RenderState const & GetState(Pass const & pass) const
+  {
+    if (!pass.m_isShadowMesh)
+      return m_state;
+    return pass.m_program == gpu::Program::Arrow3dOutline ? m_outlineState : m_shadowState;
+  }
 
 private:
   // Returns transform matrix and normal transform matrix.
-  std::pair<glsl::mat4, glsl::mat4> CalculateTransform(ScreenBase const & screen, float dz, float scaleFactor,
+  std::pair<glsl::mat4, glsl::mat4> CalculateTransform(ScreenBase const & screen, Pass const & pass,
                                                        dp::ApiVersion apiVersion) const;
   void RenderPass(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
                   Pass const & pass);
@@ -119,15 +126,18 @@ private:
   bool m_isValid = false;
   // All points of the mesh lie on the map plane: a 2D marker.
   bool m_isFlat = false;
+  // How far the mesh rises above the map plane.
+  float m_height = 0.0f;
 
   m2::PointD m_position;
   double m_azimuth = 0.0;
   bool m_obsoletePosition = false;
 
   dp::RenderState m_state;
-  // For the shadow mesh (shadow and outline): never carries the arrow's texture, their programs have no sampler
+  // For the shadow mesh (shadow and outline): never carry the arrow's texture, their programs have no sampler
   // for it and Vulkan aborts on a texture the program does not know.
   dp::RenderState m_shadowState;
+  dp::RenderState m_outlineState;
 
   glsl::vec3 m_meshOffset{0.0f, 0.0f, 0.0f};
   glsl::vec3 m_meshEulerAngles{0.0f, 0.0f, 0.0f};

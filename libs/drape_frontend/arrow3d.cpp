@@ -40,6 +40,8 @@ double constexpr kFlatArrowPerspectiveScale = 1.5;
 namespace
 {
 float constexpr kOutlineScale = 1.2f;
+// Parts of the height of a marker, up to about the bonnet of a car.
+float constexpr kOutlineLifts[] = {0.3f, 0.6f};
 
 int constexpr kComponentsInVertex = 3;
 int constexpr kComponentsInNormal = 3;
@@ -297,6 +299,7 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
             : nullptr)
   , m_state(CreateRenderState(gpu::Program::Arrow3d, DepthLayer::OverlayLayer))
   , m_shadowState(CreateRenderState(gpu::Program::Arrow3d, DepthLayer::OverlayLayer))
+  , m_outlineState(CreateRenderState(gpu::Program::Arrow3d, DepthLayer::OverlayLayer))
   , m_meshOffset(std::move(preloadedData.m_meshOffset))
   , m_meshEulerAngles(std::move(preloadedData.m_meshEulerAngles))
   , m_meshScale(std::move(preloadedData.m_meshScale))
@@ -306,6 +309,9 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
 {
   m_state.SetDepthTestEnabled(true);
   m_shadowState.SetDepthTestEnabled(true);
+  // An outline of its own colour goes around the whole marker, also where it is above the map plane. It is drawn before
+  // the marker and without the depth test, so it never covers a part of it.
+  m_outlineState.SetDepthTestEnabled(!m_outlineColor);
 
   m_isValid = preloadedData.m_meshData.has_value();
 
@@ -320,13 +326,17 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
     CHECK(!positions.empty(), ());
     m_isFlat = true;
     for (size_t i = kComponentsInVertex - 1; i < positions.size(); i += kComponentsInVertex)
+    {
       m_isFlat = m_isFlat && positions[i] == 0.0f;
+      m_height = std::max(m_height, -positions[i]);
+    }
     if (m_isFlat)
     {
       // The marker and its outline are on the same plane: with the depth test they would flicker through each other.
       // Drawn in order instead, the marker over its outline.
       m_state.SetDepthTestEnabled(false);
       m_shadowState.SetDepthTestEnabled(false);
+      m_outlineState.SetDepthTestEnabled(false);
     }
     m_arrowMesh.SetBuffer(kVerticesBufferInd, std::move(preloadedData.m_meshData->m_positions),
                           sizeof(float) * kComponentsInVertex);
@@ -441,6 +451,16 @@ Arrow3d::Passes Arrow3d::GetPasses(bool isPerspective, bool routingMode) const
     passes.push_back({gpu::Program::Arrow3dOutline, true /* m_isShadowMesh */,
                       m_outlineColor ? *m_outlineColor : df::GetColorConstant(df::kArrow3DOutlineColor),
                       0.0f /* m_dz */, kOutlineScale /* m_scaleFactor */});
+    // Tilted, the outline on the map plane is hidden behind the front of the marker: repeat it higher up.
+    if (isPerspective && m_outlineColor && !m_isFlat)
+    {
+      for (float const part : kOutlineLifts)
+      {
+        auto pass = passes.back();
+        pass.m_lift = part * m_height / kOutlineScale;
+        passes.push_back(pass);
+      }
+    }
   }
 
   // The marker.
@@ -475,8 +495,7 @@ void Arrow3d::RenderPass(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::Prog
                          ScreenBase const & screen, Pass const & pass)
 {
   gpu::Arrow3dProgramParams params;
-  auto [transform, normalTransform] =
-      CalculateTransform(screen, pass.m_dz, pass.m_scaleFactor, context->GetApiVersion());
+  auto [transform, normalTransform] = CalculateTransform(screen, pass, context->GetApiVersion());
   params.m_transform = std::move(transform);
   params.m_normalTransform = std::move(normalTransform);
   params.m_color = glsl::ToVec4(pass.m_color);
@@ -487,10 +506,10 @@ void Arrow3d::RenderPass(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::Prog
   mesh.Render(context, gpuProgram, GetState(pass), mng->GetParamsSetter(), params);
 }
 
-std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const & screen, float dz, float scaleFactor,
+std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const & screen, Pass const & pass,
                                                               dp::ApiVersion apiVersion) const
 {
-  double arrowScale = VisualParams::Instance().GetVisualScale() * arrow3d::kArrowSize * scaleFactor;
+  double arrowScale = VisualParams::Instance().GetVisualScale() * arrow3d::kArrowSize * pass.m_scaleFactor;
   if (screen.isPerspective())
   {
     if (m_isFlat)
@@ -517,6 +536,7 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
       glm::mat4(1.0f), glm::vec3{arrowScale, arrowScale, screen.isPerspective() ? arrowScale : 1.0} * m_meshScale);
 
   auto const translationMatrix = glm::translate(glm::mat4(1.0f), m_meshOffset);
+  auto const liftMatrix = glm::translate(glm::mat4(1.0f), glm::vec3{0.0f, 0.0f, -pass.m_lift});
 
   auto postProjectionScale = glm::vec3{2.0f / screen.PixelRect().SizeX(), 2.0f / screen.PixelRect().SizeY(), 1.0f};
   postProjectionScale.z =
@@ -526,10 +546,10 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   m2::PointD const pos = screen.GtoP(m_position);
   auto const dX = static_cast<float>(2.0 * pos.x / screen.PixelRect().SizeX() - 1.0);
   auto const dY = static_cast<float>(2.0 * pos.y / screen.PixelRect().SizeY() - 1.0);
-  auto const postProjectionTranslationMatrix = glm::translate(glm::mat4(1.0f), glm::vec3{dX, -dY, dz});
+  auto const postProjectionTranslationMatrix = glm::translate(glm::mat4(1.0f), glm::vec3{dX, -dY, pass.m_dz});
 
-  auto modelTransform =
-      postProjectionTranslationMatrix * postProjectionScaleMatrix * scaleMatrix * translationMatrix * rotationMatrix;
+  auto modelTransform = postProjectionTranslationMatrix * postProjectionScaleMatrix * scaleMatrix * translationMatrix *
+                        rotationMatrix * liftMatrix;
 
   if (screen.isPerspective())
   {

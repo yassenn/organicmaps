@@ -113,6 +113,11 @@ std::shared_ptr<df::Arrow3d> TakeOverOnRender(df::test_support::ShapeTestFixture
   return std::make_shared<df::Arrow3d>(f.GetContext(), f.GetTextureManager(), std::move(data));
 }
 
+std::string ProgramName(df::Arrow3d::Pass const & pass)
+{
+  return std::string(DebugPrint(pass.m_program));
+}
+
 size_t CheckPasses(df::Arrow3d & marker, ProgramTextures const & programs, std::string const & what)
 {
   size_t count = 0;
@@ -132,12 +137,12 @@ size_t CheckPasses(df::Arrow3d & marker, ProgramTextures const & programs, std::
           auto const & given = marker.GetState(pass).GetTextures();
           for (auto const & [name, texture] : given)
           {
-            TEST(known.contains(name), (what, name, "is not in the program", pass.m_program, perspective, routing));
+            TEST(known.contains(name), (what, name, "is not in the program", ProgramName(pass), perspective, routing));
             ref_ptr<dp::StaticTexture> const t = texture;
             TEST(t != nullptr && t->IsLoadingCorrect(), (what, "Vulkan also aborts on a texture without an image"));
           }
           for (auto const & name : known)
-            TEST(given.contains(name), (what, name, "is missing for the program", pass.m_program));
+            TEST(given.contains(name), (what, name, "is missing for the program", ProgramName(pass)));
           ++count;
         }
       }
@@ -207,8 +212,9 @@ UNIT_TEST(PositionMarkerGpu_StatesFitTheVulkanPrograms)
           {
             SetStyle(style);
             CheckPasses(*shape, programs, marker.m_name + " " + DebugPrint(style));
-            // A car: shadow, outline and body; the outline also outside navigation. The arrow: outline and fill.
-            TEST_EQUAL(shape->GetPasses(true /* isPerspective */, true /* routingMode */).size(), isCar ? 3 : 2, ());
+            // A car: shadow, outline at three heights and body; the outline also outside navigation. The arrow:
+            // outline and fill.
+            TEST_EQUAL(shape->GetPasses(true /* isPerspective */, true /* routingMode */).size(), isCar ? 5 : 2, ());
             TEST_EQUAL(shape->GetPasses(false, false).size(), 2, (marker.m_name));
             auto const last = shape->GetPasses(false, false).back();
             TEST(last.m_program == (isCar ? gpu::Program::Arrow3dTextured : gpu::Program::Arrow3dOutline), ());
@@ -257,8 +263,9 @@ double Contrast(dp::Color const & a, dp::Color const & b)
     auto const linear = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
     return 0.2126 * linear(c.GetRedF()) + 0.7152 * linear(c.GetGreenF()) + 0.0722 * linear(c.GetBlueF());
   };
-  auto const [lo, hi] = std::minmax(luminance(a), luminance(b));
-  return (hi + 0.05) / (lo + 0.05);
+  double const la = luminance(a);
+  double const lb = luminance(b);
+  return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
 }
 
 // The rim of a marker is what tells it from the map: walks from every side to the first pixel that is not the ground,
@@ -289,50 +296,68 @@ double RimContrast(QImage const & img, dp::Color const & ground)
   return best[best.size() / 4];  // Not the few lucky places.
 }
 
-UNIT_TEST(PositionMarkerGpu_StandsOutByDayAndNight)
+void CheckStandsOut(MapStyle style)
 {
   classificator::Load();
   df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
   SCOPE_GUARD(reset, &ResetAfterTest);
 
-  for (auto const style : kStyles)
+  SetStyle(style);
+  dp::Color const ground(drule::GetCurrentRules().GetBgColor(17), 255);
+  for (auto const & marker : GetMarkers())
   {
-    SetStyle(style);
-    dp::Color const ground(drule::GetCurrentRules().GetBgColor(17), 255);
-    for (auto const & marker : GetMarkers())
+    for (double const tilt : {0.0, 45.0})
     {
-      for (double const tilt : {0.0, 45.0})
+      for (bool const routing : {false, true})
       {
-        for (bool const routing : {false, true})
+        auto const name =
+            marker.m_name + "-" + DebugPrint(style) + (tilt > 0 ? "-3d" : "-2d") + (routing ? "-navigation" : "");
+        m2::PointD const pos(1.0, 1.0);
+        auto const screen = MakeScreen(pos, tilt);
+        df::test_support::ShapeTestFixture fixture;
+        fixture.Render(name.c_str(), kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
         {
-          auto const name =
-              marker.m_name + "-" + DebugPrint(style) + (tilt > 0 ? "-3d" : "-2d") + (routing ? "-navigation" : "");
-          m2::PointD const pos(1.0, 1.0);
-          auto const screen = MakeScreen(pos, tilt);
-          df::test_support::ShapeTestFixture fixture;
-          fixture.Render(name.c_str(), kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
-          {
-            f.SetBackground(ground);
-            auto const shape = TakeOverOnRender(f, LoadOnBackend(f, marker.m_decl));
-            shape->SetPosition(pos);
-            shape->SetAzimuth(0.0);
-            f.AddDrawing([shape, screen, routing](auto context, auto programs)
-            { shape->Render(context, programs, screen, routing); });
-          });
-          QImage const & img = fixture.GetLastImage();
-          if (img.isNull())
-            return;  // No usable GL here.
-          if (char const * dir = std::getenv("ARROW_TEST_IMAGES"))
-            img.convertToFormat(QImage::Format_RGB32)
-                .save(QString::fromStdString(std::string(dir) + "/" + name + ".png"));
+          f.SetBackground(ground);
+          auto const shape = TakeOverOnRender(f, LoadOnBackend(f, marker.m_decl));
+          shape->SetPosition(pos);
+          shape->SetAzimuth(0.0);
+          f.AddDrawing([shape, screen, routing](auto context, auto programs)
+          { shape->Render(context, programs, screen, routing); });
+        });
+        QImage const & img = fixture.GetLastImage();
+        if (img.isNull())
+          return;  // No usable GL here.
+        if (char const * dir = std::getenv("ARROW_TEST_IMAGES"))
+          img.convertToFormat(QImage::Format_RGB32)
+              .save(QString::fromStdString(std::string(dir) + "/" + name + ".png"));
 
-          double const contrast = RimContrast(img, ground);
-          LOG(LINFO, (name, "contrast with the ground", contrast));
-          // 3 is the WCAG minimum for graphics. The arrow is as it was, blue with its white outline.
-          TEST_GREATER(contrast, marker.m_name == "arrow" ? 1.5 : 3.0, (name));
-        }
+        double const contrast = RimContrast(img, ground);
+        LOG(LINFO, (name, "contrast with the ground", contrast));
+        // 3 is the WCAG minimum for graphics. The arrow is as it was, blue with its white outline.
+        TEST_GREATER(contrast, marker.m_name == "arrow" ? 1.5 : 3.0, (name));
       }
     }
   }
+}
+
+// One test a style: each picture sets up GL anew, so this lets them run side by side.
+UNIT_TEST(PositionMarkerGpu_StandsOut_Day)
+{
+  CheckStandsOut(MapStyleVehicleLight);
+}
+
+UNIT_TEST(PositionMarkerGpu_StandsOut_Day3d)
+{
+  CheckStandsOut(MapStyleVehicleDay3d);
+}
+
+UNIT_TEST(PositionMarkerGpu_StandsOut_Night)
+{
+  CheckStandsOut(MapStyleVehicleDark);
+}
+
+UNIT_TEST(PositionMarkerGpu_StandsOut_Night3d)
+{
+  CheckStandsOut(MapStyleVehicleNight3d);
 }
 }  // namespace position_marker_gpu_tests
