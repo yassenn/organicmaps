@@ -253,6 +253,8 @@ UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_CountryAndState)
   TEST_EQUAL(Find("restaurante peru", "es"), "", ());
   TEST_EQUAL(Find("embajada de cuba", "es"), "", ());
   TEST_EQUAL(Find("hotel california", "en"), "", ());
+  TEST_EQUAL(Find("restaurante italia", "es"), "", ());
+  TEST_EQUAL(Find("hotel georgia", "en"), "", ());
 
   // Big cities named like a country or a state.
   TEST_EQUAL(Find("hotel en Granada", "es"), "Spain_Andalusia_Granada", ());
