@@ -86,6 +86,7 @@ struct RankingInfo : public StoredRankingInfo
     , m_isCityWithCategory(false)
     , m_isCityWithOtherCategory(false)
     , m_isCategoryNotInName(false)
+    , m_isCategoryInCity(false)
   {
     m_classifType.street = StreetType::Default;
   }
@@ -170,6 +171,8 @@ struct RankingInfo : public StoredRankingInfo
   bool m_isCityWithOtherCategory : 1;
   // Some words are matched by the category, but not by the name: "Barcelona-El Clot" for the "barcelona station".
   bool m_isCategoryNotInName : 1;
+  // The requested category is in the name, and the city is in the address: "Hospital Santa Ana" for the "hospital motril".
+  bool m_isCategoryInCity : 1;
 };
 
 std::string DebugPrint(StoredRankingInfo const & info);

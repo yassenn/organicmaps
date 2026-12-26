@@ -283,7 +283,8 @@ std::string DebugPrint(RankingInfo const & info)
      << ", m_nearbyMatch: " << info.m_nearbyMatch << ", m_cityInName: " << info.m_cityInName
      << ", m_isCityWithCategory: " << info.m_isCityWithCategory
      << ", m_isCityWithOtherCategory: " << info.m_isCityWithOtherCategory
-     << ", m_isCategoryNotInName: " << info.m_isCategoryNotInName << " }";
+     << ", m_isCategoryNotInName: " << info.m_isCategoryNotInName
+     << ", m_isCategoryInCity: " << info.m_isCategoryInCity << " }";
 
   return os.str();
 }
@@ -371,6 +372,8 @@ double RankingInfo::GetLinearModelRank(bool viewportMode /* = false */) const
       else if (m_nameScore == NameScore::FULL_PREFIX || m_nameScore == NameScore::FIRST_MATCH)
         result += kCityInNamePrefix;
     }
+    else if (m_isCategoryInCity)
+      result += kCityInNamePrefix;  // Less than for the same category with the city in the name.
   }
   else
   {
@@ -428,7 +431,8 @@ NameScore RankingInfo::GetNameScore() const
       return NameScore::FULL_MATCH;
     }
 
-    if (m_nameScore != NameScore::ZERO && m_distanceToPivot < kWalkingDistanceM)
+    // Name without the requested category is not equal: "Centro de Salud Ronda" for the "hospital ronda".
+    if (m_nameScore != NameScore::ZERO && !m_isCategoryNotInName && m_distanceToPivot < kWalkingDistanceM)
     {
       // query = "rimi", pois = ["Rimi", "Mini Rimi"]
 

@@ -4187,6 +4187,73 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Category)
   }
 }
 
+// The main hospital usually has no city in its name, but should be above clinics with the city in their names.
+UNIT_CLASS_TEST(ProcessorTest, CityInName_CategoryByAddress)
+{
+  using namespace mercator;
+
+  // Big enough to have all places inside.
+  TestCity city(FromLatLon(36.7423, -5.1671), "Ronda", "default", 150 /* rank */);
+
+  auto const makePlace = [](double lat, double lon, std::string const & name, base::StringIL type)
+  {
+    TestPOI poi(FromLatLon(lat, lon), name, "default");
+    poi.SetTypes({type});
+    return poi;
+  };
+  // 3 and 7 km from the center.
+  auto const hospital = makePlace(36.7690, -5.1610, "Hospital de La Serranía", {"amenity", "hospital"});
+  auto const hospitalFar = makePlace(36.8050, -5.1610, "Hospital Santa Bárbara", {"amenity", "hospital"});
+  auto const clinic1 = makePlace(36.7380, -5.1660, "Centro de Salud Ronda Sur", {"amenity", "clinic"});
+  auto const clinic2 = makePlace(36.7480, -5.1620, "Centro de Salud Ronda Norte", {"amenity", "clinic"});
+  auto const stop = makePlace(36.7688, -5.1612, "Hospital de la Serranía de Ronda", {"highway", "bus_stop"});
+  auto const hotel = makePlace(36.7424, -5.1670, "Hotel Don Miguel", {"tourism", "hotel"});
+  auto const hotelCity = makePlace(36.7520, -5.1650, "Hotel Reina de Ronda", {"tourism", "hotel"});
+
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(city); });
+  auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(city);
+    for (auto const * poi : {&hospital, &hospitalFar, &clinic1, &clinic2, &stop, &hotel, &hotelCity})
+      builder.Add(*poi);
+  });
+
+  auto const getResults = [&](std::string const & query)
+  {
+    auto const request = MakeRequest(query, "es");
+    return request->Results();
+  };
+  auto const getPosition = [&](std::vector<Result> const & results, TestFeature const & feature)
+  {
+    for (size_t i = 0; i < results.size(); ++i)
+      if (ResultsMatch({results[i]}, {ExactMatch(countryId, feature)}))
+        return i;
+    return results.size();
+  };
+
+  // Ronda, Sevilla, Barcelona.
+  for (auto const & ll : {ms::LatLon(36.74, -5.166), ms::LatLon(37.39, -5.99), ms::LatLon(41.39, 2.17)})
+  {
+    SetViewport(ll, 10000 /* radiusM */);
+    for (auto const * query : {"hospital ronda ", "hospital de ronda ", "ronda hospital "})
+    {
+      auto const results = getResults(query);
+      TEST_EQUAL(getPosition(results, hospital), 0, (query, ll, results));
+      // The far one is above clinics too.
+      for (auto const * clinic : {&clinic1, &clinic2})
+      {
+        TEST_LESS(getPosition(results, hospitalFar), results.size(), (query, ll, results));
+        TEST_LESS(getPosition(results, hospitalFar), getPosition(results, *clinic), (query, ll, results));
+      }
+    }
+
+    // All the requested words in the name are still better.
+    auto const results = getResults("hotel ronda ");
+    TEST_EQUAL(getPosition(results, hotelCity), 0, (ll, results));
+    TEST_EQUAL(getPosition(results, hotel), 1, (ll, results));
+  }
+}
+
 // Places of another type with the requested category in the name should not be above the real ones.
 UNIT_CLASS_TEST(ProcessorTest, CityInName_OtherCategory)
 {

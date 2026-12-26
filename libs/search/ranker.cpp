@@ -504,6 +504,23 @@ public:
     return best;
   }
 
+  // Checks that all tokens from |range| are in one of the names, without misprints.
+  bool HasTokensInName(FeatureType & ft, TokenRange const & range)
+  {
+    for (auto const lang : m_params.GetLangs())
+    {
+      if (StringUtf8Multilang::IsAltOrOldName(lang))
+        continue;
+      auto const name = TokensVector(ft.GetName(lang), m_skipLinkWords).GetTokens();
+      if (std::all_of(range.begin(), range.end(), [&](size_t i)
+      { return std::any_of(name.begin(), name.end(), [&](auto const & token) { return IsEqualToken(i, token); }); }))
+      {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // Matches the whole query with the beginning of the name, so the "Sevilla" metro stop is not a match for "sevilla
   // station". "Pizzeria Napoli Gràcia" is a match for "pizzeria napoli", but other words before the requested ones mean
   // another object: "Bar Puerto de Algeciras".
@@ -598,6 +615,8 @@ public:
 
     auto const & range = preInfo.InnermostTokenRange();
     auto const match = MatchCityInName(ft, featureTypes, cityNames, range, cityRange);
+    if (!match && isSeparateCity && info.m_pureCats)
+      info.m_isCategoryInCity = HasTokensInName(ft, range);
     // Pure category results are equal, except the ones with all the requested words in the name.
     if (!match || (info.m_pureCats && match->m_isCategoryUsed))
       return;
