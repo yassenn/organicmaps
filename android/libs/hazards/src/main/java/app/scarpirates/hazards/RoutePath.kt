@@ -99,6 +99,18 @@ internal class RoutePath(private val route: DoubleArray) {
     return (Math.toDegrees(Math.atan2(dx, q[0] - p[0])) + 360.0) % 360.0
   }
 
+  /** True when the route drives [zone] from its line's last point towards its first. Unknown -> false. */
+  fun runsAgainst(zone: Hazard): Boolean {
+    val (a, b) = WatchedZone.ends(zone) ?: return false
+    val s = stretchOn(zone) ?: return false
+    val p = pointAt(s.startM)
+    val q = pointAt(s.endM)
+    // Along the route the driver comes nearer to the end he drives towards.
+    val gainA = WatchedZone.meters(p[0], p[1], a[0], a[1]) - WatchedZone.meters(q[0], q[1], a[0], a[1])
+    val gainB = WatchedZone.meters(p[0], p[1], b[0], b[1]) - WatchedZone.meters(q[0], q[1], b[0], b[1])
+    return gainA > gainB
+  }
+
   /** [zone] with the stretch of road the route drives as its line (unchanged when it is not on the route). */
   fun fitted(zone: Hazard): Hazard {
     val s = stretchOn(zone) ?: return zone

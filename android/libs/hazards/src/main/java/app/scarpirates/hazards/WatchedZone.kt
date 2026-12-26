@@ -24,7 +24,23 @@ object WatchedZone {
   @JvmStatic
   fun isZone(h: Hazard): Boolean = ends(h) != null
 
-  private fun canBeZone(type: HazardType) = type == HazardType.MOBILE_CAMERA || type == HazardType.POSSIBLE_RADAR
+  // A danger zone with a line is a stretch too (the official Moroccan motorway radar sections);
+  // without a line it stays a point.
+  private fun canBeZone(type: HazardType) =
+    type == HazardType.MOBILE_CAMERA || type == HazardType.POSSIBLE_RADAR || type == HazardType.DANGER_ZONE
+
+  /**
+   * A zone that holds for one direction of travel only, the way its line runs. Danger-zone
+   * stretches come as one row per direction (the same two ends, the line reversed), so each
+   * carriageway gets its own row and a pass brings one warning, not two.
+   */
+  @JvmStatic
+  fun isOneWay(h: Hazard): Boolean = h.type == HazardType.DANGER_ZONE
+
+  /** A stretch the official Moroccan list names as holding a radar somewhere: spoken as a possible radar zone. */
+  @JvmStatic
+  fun isRadarStretch(h: Hazard): Boolean =
+    h.type == HazardType.POSSIBLE_RADAR || (h.type == HazardType.DANGER_ZONE && h.id.startsWith("ma-bo") && isZone(h))
 
   /** First and last point of the zone line as [lat, lon], or null when the row has no usable line. */
   @JvmStatic

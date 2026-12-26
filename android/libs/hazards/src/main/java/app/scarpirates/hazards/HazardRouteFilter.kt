@@ -126,9 +126,11 @@ object HazardRouteFilter {
         // starts, ends, joins or leaves inside it); one that merely touches an end is a side road.
         val a = dist[i]
         val b = dist[i + 1]
-        if (a.isNaN() || b.isNaN() ||
+        val on = a.isNaN() || b.isNaN() ||
           (a <= WatchedZone.END_CORRIDOR_METERS && b <= WatchedZone.END_CORRIDOR_METERS) ||
-          path.stretchOn(h) != null) kept.add(h)
+          path.stretchOn(h) != null
+        // A one-way zone is on the route only when the route drives it the way its line runs.
+        if (on && !(WatchedZone.isOneWay(h) && path.runsAgainst(h))) kept.add(h)
         continue
       }
       // NaN: the hazard could not be measured against the route -> never hide it.

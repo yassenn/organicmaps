@@ -215,7 +215,10 @@ object HazardAlertService {
   @VisibleForTesting
   internal fun speech(alert: HazardAlert): String {
     alert.zoneKm?.let { km ->
-      if (alert.hazard.type == HazardType.POSSIBLE_RADAR) return "Possible radar zone, next $km ${if (km == 1) "kilometer" else "kilometers"}"
+      if (WatchedZone.isRadarStretch(alert.hazard)) return "Possible radar zone, next $km ${if (km == 1) "kilometer" else "kilometers"}"
+      if (alert.hazard.type == HazardType.DANGER_ZONE) {
+        return if (alert.distanceM <= 0.0) "Danger zone, next $km kilometers" else "Danger zone ${alert.distanceM.toInt()} meters ahead, $km kilometers"
+      }
       if (alert.distanceM <= 0.0) return "Watched zone for mobile radar, helicopter or drone, next $km kilometers"
       return "Watched zone for mobile radar, helicopter or drone, $km kilometers, " +
         "starting ${alert.distanceM.toInt()} meters ahead"

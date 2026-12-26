@@ -51,8 +51,8 @@ internal object HazardRouteHighlights {
         // A stretch with known ends (DGT/SCT), or a point: native paints ~300 m around it.
         HazardType.ROADWORKS -> KIND_ROADWORKS
         // Every stretch where a radar is known to be but not where: the official possible-radar
-        // zones and the speed-watch stretches (DGT) alike, one colour.
-        HazardType.POSSIBLE_RADAR, HazardType.MOBILE_CAMERA -> if (line != null && WatchedZone.isZone(h)) KIND_POSSIBLE_RADAR else continue
+        // zones, the speed-watch stretches (DGT) and danger zones that come as a stretch, one colour.
+        HazardType.POSSIBLE_RADAR, HazardType.MOBILE_CAMERA, HazardType.DANGER_ZONE -> if (line != null && WatchedZone.isZone(h)) KIND_POSSIBLE_RADAR else continue
         else -> continue
       }
       if (line != null) {
