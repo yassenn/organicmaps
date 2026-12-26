@@ -1577,6 +1577,12 @@ public class MwmActivity extends BaseMwmFragmentActivity
   }
 
   @Override
+  public void onSameStartAndEndPicked()
+  {
+    Toast.makeText(this, R.string.scar_plan_route_same_place, Toast.LENGTH_LONG).show();
+  }
+
+  @Override
   public void onBuiltRoute()
   {
     // Route (re)built, including a swap of the active alternative. Let the plan screen refresh its ETA bar

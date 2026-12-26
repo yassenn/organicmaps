@@ -18,6 +18,7 @@ import org.chromium.base.ObserverList;
 public class RoutingController
 {
   private static final String TAG = RoutingController.class.getSimpleName();
+  private static final double SAME_PLACE_EPS_DEG = 1e-7;
 
   private enum State
   {
@@ -65,6 +66,8 @@ public class RoutingController
     default void onRemovedStop() {}
     default void onStopPointLimitReached() {}
     default void onPoiPickCompleted() {}
+    /** The start and the destination were picked at the same place: the core cancels such a build without a word. */
+    default void onSameStartAndEndPicked() {}
     default void onResetToPlanningState() {}
     default void onBuiltRoute() {}
     default void onDrivingOptionsWarning() {}
@@ -485,6 +488,7 @@ public class RoutingController
       throw new IllegalStateException("A route point replacement was not requested");
     replaceRoutePoint(pick.pointType(), mapObject, pick.replaceStopIndex());
     finalizeStopChange();
+    notifyIfSameStartAndEnd();
   }
 
   public void addStop(@NonNull MapObject mapObject)
@@ -512,6 +516,7 @@ public class RoutingController
     }
 
     finalizeStopChange();
+    notifyIfSameStartAndEnd();
   }
 
   // With no pick armed the mode is SET, which is the plain place page path: insert an intermediate point.
@@ -523,6 +528,20 @@ public class RoutingController
     case APPEND -> appendStop(mapObject);
     case SET -> addStop(mapObject);
     }
+  }
+
+  private void notifyIfSameStartAndEnd()
+  {
+    if (mContainer != null && isSamePlace(getStartPoint(), getEndPoint()))
+      mContainer.onSameStartAndEndPicked();
+  }
+
+  // Compares coordinates only: the same place has another title or type when it is picked in another way.
+  // The tolerance is the one the core uses to refuse equal route points (mercator::kPointEqualityEps).
+  static boolean isSamePlace(@Nullable MapObject one, @Nullable MapObject another)
+  {
+    return one != null && another != null && Math.abs(one.getLat() - another.getLat()) < SAME_PLACE_EPS_DEG
+ && Math.abs(one.getLon() - another.getLon()) < SAME_PLACE_EPS_DEG;
   }
 
   private void finalizeStopChange()
@@ -983,6 +1002,7 @@ public class RoutingController
   {
     final boolean result = setStartPointInternal(point);
     finalizePendingPoiPick();
+    notifyIfSameStartAndEnd();
     return result;
   }
 
@@ -1038,6 +1058,7 @@ public class RoutingController
   {
     final boolean result = setEndPointInternal(point);
     finalizePendingPoiPick();
+    notifyIfSameStartAndEnd();
     return result;
   }
 
