@@ -80,11 +80,11 @@ class ZonePartsTest {
   }
 
   /** Every warning of a drive along [route] from [fromKm], as (km along the route, warning). */
-  private fun drive(route: DoubleArray, roads: RouteRoads?, fromKm: Double = 0.0): List<Pair<Double, HazardAlert>> {
+  private fun drive(route: DoubleArray, roads: RouteRoads?, fromKm: Double = 0.0, rows: List<Hazard> = listOf(zone)): List<Pair<Double, HazardAlert>> {
     HazardAlertService.reset()
     context.deleteDatabase("hazards.db")
     val store = HazardStore(context)
-    try { store.upsert(listOf(zone)) } finally { store.close() }
+    try { store.upsert(rows) } finally { store.close() }
     val c = cumulative(route)
     var t = 1_798_200_000_000L
     return c.indices.filter { c[it] >= fromKm }.mapNotNull { i ->
@@ -225,5 +225,93 @@ class ZonePartsTest {
     }
     assertEquals(setOf("A-7"), WatchedZone.refsIn("A-7;E-15"))
     assertEquals(true, WatchedZone.onOtherRoad(zone, "A-7;E-15"))
+  }
+
+  // ---- passes: out and back is two of them, a gap on the way is not ----
+
+  /** From [fromKm] on the zone's axis to 40 km north and back to 2 km south, the way back [apart] km to the east. */
+  private fun outAndBack(apart: Double, fromKm: Double = -2.0) = route(at(fromKm), at(40.0), at(40.0, apart), at(-2.0, apart))
+
+  private fun assertPasses(label: String, wantKm: List<Double>, got: List<Pair<Double, HazardAlert>>) {
+    val text = "$label: ${got.map { "km ${it.first}: ${it.second.zoneLengthM}" }}"
+    assertEquals(text, wantKm.size, got.size)
+    for ((w, g) in wantKm.zip(got)) assertEquals(text, w * 1000, g.second.zoneLengthM!!, 300.0)
+  }
+
+  @Test
+  fun outAndBackOverAZoneIsTwoPassesEachWithItsOwnWarningAndLength() {
+    for (apart in listOf(0.02, 0.0)) for (numbered in listOf(true, false)) {
+      val trip = outAndBack(apart)
+      val r = if (numbered) roads(trip, 999.0 to "N-340") else null
+      val label = "$apart km apart, numbered $numbered"
+      val said = drive(trip, r)
+      assertPasses(label, listOf(12.0, 12.0), said)
+      assertTrue(label + said.map { it.first }, said[0].first < 2.0 && said[1].first in 68.0..70.5)
+      assertEquals(label, if (numbered) 2 else 0, HazardRouteHighlights.forRoute(listOf(zone), listOf(zone), trip, r).kinds.size)
+    }
+  }
+
+  @Test
+  fun aTripThatStartsInsideAndComesBackIsTwoPasses() {
+    for (apart in listOf(0.02, 0.0)) {
+      val trip = outAndBack(apart, fromKm = 4.0)
+      assertPasses("$apart", listOf(8.0, 12.0), drive(trip, roads(trip, 999.0 to "N-340")))
+    }
+  }
+
+  @Test
+  fun turningBackInsideTheZoneOrAtItsEndStartsANewPass() {
+    for (turn in listOf(7.0, 12.0)) for (apart in listOf(0.02, 0.0)) {
+      val trip = route(at(-2.0), at(turn), at(turn, apart), at(-2.0, apart))
+      val said = drive(trip, roads(trip, 999.0 to "N-340"))
+      assertPasses("turn at $turn, $apart", listOf(turn, turn), said)
+      assertTrue("turn at $turn, $apart: ${said.map { it.first }}", said[1].first in turn + 1.9..turn + 2.6)
+    }
+  }
+
+  @Test
+  fun aZoneWhoseEndsLieOnDifferentCarriagewaysIsStillTwoShortPasses() {
+    val crossed = zone.copy(line = listOf(at(0.0), at(12.0, 0.02)))
+    val trip = outAndBack(0.02)
+    val r = roads(trip, 999.0 to "N-340")
+    assertPasses("crossed", listOf(12.0, 12.0), drive(trip, r, rows = listOf(crossed)))
+    assertParts("crossed", listOf(2.0 to 14.0, 70.0 to 82.0), painted(trip, r, crossed))
+  }
+
+  @Test
+  fun aOneWaySectionSpeaksOnItsOwnCarriagewayOnly() {
+    val there = Hazard(id = "ma-bo7052-test-0", type = HazardType.DANGER_ZONE, lat = at(6.0)[0], lon = -3.0,
+      createdAt = "2026-12-25T00:00:00Z", road = "A1", line = listOf(at(0.0), at(12.0)))
+    val back = there.copy(id = "ma-bo7052-test-1", line = there.line!!.reversed())
+    for (apart in listOf(0.02, 0.0)) {
+      val trip = outAndBack(apart)
+      val said = drive(trip, roads(trip, 999.0 to "A1"), rows = listOf(there, back))
+      assertPasses("$apart", listOf(12.0, 12.0), said)
+      assertEquals(listOf(there.id, back.id), said.map { it.second.hazard.id })
+    }
+  }
+
+  @Test
+  fun aCameraFarAwayOnTheTripDoesNotSilenceTheZone() {
+    val drawn = Hazard(id = "ma-bo7052-row-1", type = HazardType.POSSIBLE_RADAR, lat = at(4.0)[0], lon = -3.0,
+      createdAt = "2026-12-25T00:00:00Z", road = "N8", line = listOf(at(0.0), at(4.0), at(8.0)))
+    val camera = Hazard(id = "osm-n1", type = HazardType.FIXED_CAMERA, lat = at(30.0)[0], lon = -3.0, createdAt = "2026-12-25T00:00:00Z")
+    for (apart in listOf(0.02, 0.0)) {
+      val trip = outAndBack(apart)
+      val said = drive(trip, null, rows = listOf(drawn, camera)).filter { it.second.hazard.id == drawn.id }
+      assertPasses("$apart", listOf(8.0, 8.0), said)
+    }
+  }
+
+  @Test
+  fun aRouteBesideADrawnLineIsSpokenByItsNumberAndNotPainted() {
+    val drawn = Hazard(id = "ma-bo7052-row-1", type = HazardType.POSSIBLE_RADAR, lat = at(4.0)[0], lon = -3.0,
+      createdAt = "2026-12-25T00:00:00Z", road = "N8", line = listOf(at(0.0), at(4.0), at(8.0)))
+    val beside = route(at(-2.0, 0.1), at(10.0, 0.1))
+    val r = roads(beside, 99.0 to "RN 8")
+    assertPasses("100 m beside", listOf(8.0), drive(beside, r, rows = listOf(drawn)))
+    assertEquals(emptyList<Any>(), painted(beside, r, drawn))
+    assertEquals("no number", false, shown(beside, null, drawn))
+    assertEquals("another number", false, shown(beside, roads(beside, 99.0 to "R408"), drawn))
   }
 }

@@ -27,7 +27,7 @@ internal object HazardRouteHighlights {
    * drop it; native snaps the line itself onto the route. Point jams come from [shown]. Official
    * radar zones and speed-watch stretches ([WatchedZone]) come from [shown] too, cut to the stretch [route] drives, so a route that starts or
    * ends inside one is painted exactly as far as it goes; a zone that
-   * nothing proves to be on this road ([RoutePath.stretchesOn]) is warned about but not painted.
+   * nothing proves to be on this road ([RoutePath.passesOver]) is warned about but not painted.
    */
   @JvmStatic
   @JvmOverloads

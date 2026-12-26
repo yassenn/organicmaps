@@ -126,12 +126,18 @@ class HazardAlertEngine(
     hazards: List<Hazard>,
     /** What the driver said about cameras' sides, by hazard id (approach card). */
     answers: Map<String, UserDirection> = emptyMap(),
+    /** Zones the route comes to for another time (out and back): they warn again, clear of them or not. */
+    newPasses: Set<String> = emptySet(),
   ): HazardAlert? {
     val bearing = deriveBearing(fix, nowMs)
     lastFix = fix
     if (nowMs - lastFixAtMs > NEW_TRIP_MS) warnedZones.clear()
     lastFixAtMs = nowMs
     warnedZones.values.removeAll { isClearOf(fix, it) }
+    for (id in newPasses) {
+      warnedZones.remove(id)
+      nearestToEnds.remove(id)
+    }
     if (nearestToEnds.isNotEmpty()) {
       val around = hazards.mapTo(HashSet(hazards.size)) { it.id }
       nearestToEnds.keys.retainAll(around)
@@ -205,7 +211,7 @@ class HazardAlertEngine(
    * A watched zone warns once: on approach to whichever end lies ahead (the entry), or on the first
    * fix inside it when the driver joined midway, with what is left of it. Never at its midpoint and
    * never again at its exit: it re-arms only once the driver is clear of the whole zone
-   * ([isClearOf]). No timed re-arm: crossing a 20 km zone takes longer than [rearmS]. Skipped when
+   * ([isClearOf]) or the route brings him to it for another pass. No timed re-arm: crossing a 20 km zone takes longer than [rearmS]. Skipped when
    * the driver is known to be on another road ([WatchedZone.onOtherRoad]).
    */
   private fun zoneAlert(fix: HazardFix, zone: Hazard, bearing: Double?): HazardAlert? {

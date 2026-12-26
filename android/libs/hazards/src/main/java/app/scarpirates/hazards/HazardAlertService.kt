@@ -43,6 +43,9 @@ object HazardAlertService {
   @VisibleForTesting
   internal var engine: HazardAlertEngine = HazardAlertEngine(HazardAlertThresholds())
 
+  /** Where on the active route the driver is; guarded by [engineLock] too. */
+  private val progress = RouteProgress()
+
   @Volatile
   private var appContext: Context? = null
   private val locationListener = LocationListener { location -> onLocationChanged(location) }
@@ -145,10 +148,11 @@ object HazardAlertService {
       // With an active route, warn ONLY about what the map shows: hazards on the route that
       // enforce our direction of travel (same filter as the map layer, incl. the driver's
       // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
+      val newPasses = HashSet<String>()
       val candidates = if (route != null && route.size >= 4)
-        onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers, roads = roads), route, roads, fix)
+        onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers, roads = roads), route, roads, fix, newPasses)
       else nearby
-      val alert = synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates, answers) } ?: return null
+      val alert = synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates, answers, newPasses) } ?: return null
       // The zone counts as announced either way: once past the camera it does not start talking.
       return if (exactCameraAhead(store, settings, alert, fix, atMillis, answers)) null else alert
     } finally {
@@ -188,17 +192,27 @@ object HazardAlertService {
     }
   }
 
-  /** Watched zones take the stretch of road the route drives: its real entry, exit and length. */
-  private fun onRoute(hazards: List<Hazard>, route: DoubleArray, roads: RouteRoads?, fix: HazardFix): List<Hazard> {
-    if (hazards.none(WatchedZone::isZone)) return hazards
+  /**
+   * Watched zones take the stretch of road the route drives: its real entry, exit and length on this
+   * pass. Ids of the zones the driver comes to for another time on this route go to [newPasses].
+   */
+  private fun onRoute(hazards: List<Hazard>, route: DoubleArray, roads: RouteRoads?, fix: HazardFix, newPasses: MutableSet<String>): List<Hazard> {
     val path = RoutePath.of(route, roads)
-    return hazards.map { if (WatchedZone.isZone(it)) path.fitted(it, fix.lat, fix.lon) else it }
+    val here = synchronized(engineLock) { progress.update(path, fix) }
+    return hazards.map { h ->
+      val ahead = (if (WatchedZone.isZone(h)) path.ahead(h, here) else null) ?: return@map h
+      if (synchronized(engineLock) { progress.startsPass(h.id, ahead.pass) }) newPasses.add(h.id)
+      ahead.zone
+    }
   }
 
   /** Drops dedup state (settings change, route restart). */
   @JvmStatic
   fun reset() {
-    synchronized(engineLock) { engine.reset() }
+    synchronized(engineLock) {
+      engine.reset()
+      progress.reset()
+    }
   }
 
   /** Re-applies the settings distance factor after a settings change. */
