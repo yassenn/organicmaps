@@ -252,6 +252,7 @@ void PlaceMapCallback::operator()(Results const & results) const
 
 std::optional<PlaceMap> PlaceMapCallback::Find(Results const & results) const
 {
+  bool isFirst = true;
   for (auto const & result : results)
   {
     if (result.GetResultType() != Result::Type::Feature)
@@ -263,17 +264,25 @@ std::optional<PlaceMap> PlaceMapCallback::Find(Results const & results) const
     if (!ft)
       continue;
 
-    auto const type = ftypes::IsLocalityChecker::Instance().GetType(*ft);
-    if (type != ftypes::LocalityType::City && type != ftypes::LocalityType::Town)
-      continue;
-
     // The search finds names with misprints and with extra words too.
     bool same = false;
+    bool suitable = false;
     ft->ForEachName([&](int8_t lang, std::string_view name)
     {
-      same = same || (IsSuitableLanguage(m_candidate, lang, m_inputLang) && IsSamePlaceName(name, m_candidate.m_name));
+      if (!IsSamePlaceName(name, m_candidate.m_name))
+        return;
+      same = true;
+      suitable = suitable || IsSuitableLanguage(m_candidate, lang, m_inputLang);
     });
-    if (!same)
+    // An ordinary word is rather a part of other names: "South Korea" is found before the town of South.
+    if (isFirst && !same)
+      return {};
+    isFirst = false;
+    if (!suitable)
+      continue;
+
+    auto const type = ftypes::IsLocalityChecker::Instance().GetType(*ft);
+    if (type != ftypes::LocalityType::City && type != ftypes::LocalityType::Town)
       continue;
 
     auto countryId = m_infoGetter.GetRegionCountryId(result.GetFeatureCenter());

@@ -133,7 +133,7 @@ protected:
 
 UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_TestWorld)
 {
-  auto const algeciras = City(36.13, -5.45, "Algeciras", 120);
+  auto const algeciras = City(36.13, -5.45, "Algeciras", 123);
   auto const of = City(40.94, 40.26, "Of", 90);
   auto const toledoSpain = City(39.86, -4.02, "Toledo", 110);
   auto const toledoUsa = City(41.66, -83.55, "Toledo", 130);
@@ -188,7 +188,7 @@ UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_ResultsMentionPlace)
 
 UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_Cancelled)
 {
-  auto const algeciras = City(36.13, -5.45, "Algeciras", 120);
+  auto const algeciras = City(36.13, -5.45, "Algeciras", 123);
   BuildWorld([&](TestMwmBuilder & builder) { builder.Add(algeciras); });
 
   size_t calls = 0;
@@ -228,8 +228,10 @@ UNIT_CLASS_TEST(PlaceMapSearchTest, PlaceMapSearch_RealWorld)
   TEST_EQUAL(Find("puerto de Algecir"), "", ());
 
   // Ordinary words that are names of towns too.
-  for (string const query : {"best pizza", "nice restaurant", "nice hotel", "best hotel", "hotel con piscina",
-                             "bar restaurant", "restaurant bar"})
+  for (string const query :
+       {"best pizza", "nice restaurant", "nice hotel", "best hotel", "hotel con piscina", "bar restaurant",
+        "restaurant bar", "farmacia hoy", "restaurant near me", "hotel in the center", "restaurante en el pueblo",
+        "hotel en la isla", "hotel central", "estacion sur", "casa azul", "hotel blanco", "pizza open now"})
     TEST_EQUAL(Find(query, "en"), "", (query));
   // The place is where the query points at, and not the biggest town.
   TEST_EQUAL(Find("best hotel Tarifa", "en"), kSevilla, ());
