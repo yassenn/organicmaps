@@ -1,13 +1,16 @@
 #include "map/extrapolation/extrapolator.hpp"
 
 #include "geometry/distance_on_sphere.hpp"
+#include "geometry/mercator.hpp"
 
 #include "platform/platform.hpp"
 
 #include "base/logging.hpp"
 #include "base/math.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <memory>
 
 namespace
@@ -18,6 +21,14 @@ namespace
 double constexpr kMaxExtrapolationSpeedMPS = 75.0;
 double constexpr kMaxExtrapolationDistMeters = 100.0;
 double constexpr kMaxExtrapolationTimeSeconds = 2.1;
+
+// A car does not brake or accelerate harder than this, more is an error of the reported speed.
+double constexpr kMaxAccelerationMPS2 = 8.0;
+// Fixes closer in time than this say nothing about acceleration: they may come from two different providers.
+double constexpr kMinTimeForAccelerationSeconds = 0.4;
+// Nobody accelerates evenly for long; braking is followed until the car stands.
+double constexpr kMaxAccelerationTimeSeconds = 1.0;
+double constexpr kMinDrivingSpeedMPS = 2.5;
 
 class LinearExtrapolator
 {
@@ -115,10 +126,48 @@ bool AreCoordsGoodForExtrapolation(location::GpsInfo const & info1, location::Gp
          timeS <= kMaxExtrapolationTimeSeconds;
 }
 
+location::GpsInfo PredictMotion(location::GpsInfo const & gpsInfo1, location::GpsInfo const & gpsInfo2,
+                                uint64_t timeAfterPoint2Ms)
+{
+  if (!gpsInfo2.HasSpeed() || !gpsInfo2.HasBearing() || gpsInfo2.m_speed > kMaxExtrapolationSpeedMPS)
+  {
+    return AreCoordsGoodForExtrapolation(gpsInfo1, gpsInfo2)
+             ? LinearExtrapolation(gpsInfo1, gpsInfo2, timeAfterPoint2Ms)
+             : gpsInfo2;
+  }
+
+  double const timeS = static_cast<double>(timeAfterPoint2Ms) / 1000.0;
+  double const speed = gpsInfo2.m_speed;
+
+  double acceleration = 0.0;
+  double const betweenS = gpsInfo2.m_timestamp - gpsInfo1.m_timestamp;
+  if (gpsInfo1.IsValid() && gpsInfo1.HasSpeed() && betweenS >= kMinTimeForAccelerationSeconds &&
+      betweenS <= kMaxExtrapolationTimeSeconds)
+  {
+    acceleration = math::Clamp((speed - gpsInfo1.m_speed) / betweenS, -kMaxAccelerationMPS2, kMaxAccelerationMPS2);
+  }
+
+  // The speed changes for |changeS| and then stays.
+  double const changeS =
+      std::min(timeS, acceleration < 0.0 ? speed / -acceleration : kMaxAccelerationTimeSeconds);
+  double const newSpeed = std::max(0.0, speed + acceleration * changeS);
+  double const distM = (speed + newSpeed) * 0.5 * changeS + newSpeed * (timeS - changeS);
+
+  double const bearing = math::DegToRad(gpsInfo2.m_bearing);
+  auto const pt = mercator::GetSmPoint(mercator::FromLatLon(gpsInfo2.m_latitude, gpsInfo2.m_longitude),
+                                       distM * std::sin(bearing), distM * std::cos(bearing));
+
+  location::GpsInfo result = gpsInfo2;
+  result.m_timestamp += timeS;
+  result.m_latitude = mercator::YToLat(pt.y);
+  result.m_longitude = mercator::XToLon(pt.x);
+  result.m_speed = newSpeed;
+  return result;
+}
+
 // Extrapolator ------------------------------------------------------------------------------------
 Extrapolator::Extrapolator(ExtrapolatedLocationUpdateFn const & update)
-  : m_isEnabled(false)
-  , m_extrapolatedLocationUpdate(update)
+  : m_extrapolatedLocationUpdate(update)
 {
   RunTaskOnBackgroundThread(false /* delayed */);
 }
@@ -129,7 +178,7 @@ void Extrapolator::OnLocationUpdate(location::GpsInfo const & gpsInfo)
     std::lock_guard<std::mutex> guard(m_mutex);
     m_beforeLastGpsInfo = m_lastGpsInfo;
     m_lastGpsInfo = gpsInfo;
-    m_consecutiveRuns = 0;
+    m_lastGpsInfoTime = std::chrono::steady_clock::now();
     // Canceling all background tasks which are put to the queue before the task run in this method.
     ++m_locationUpdateCounter;
     m_locationUpdateMinValid = m_locationUpdateCounter;
@@ -137,10 +186,22 @@ void Extrapolator::OnLocationUpdate(location::GpsInfo const & gpsInfo)
   RunTaskOnBackgroundThread(false /* delayed */);
 }
 
-void Extrapolator::Enable(bool enabled)
+void Extrapolator::SetMode(Mode mode)
 {
   std::lock_guard<std::mutex> guard(m_mutex);
-  m_isEnabled = enabled;
+  m_mode = mode;
+}
+
+// static
+bool Extrapolator::IsPredicted(Mode mode, location::GpsInfo const & info)
+{
+  switch (mode)
+  {
+  case Mode::Off: return false;
+  case Mode::Driving: return info.HasSpeed() && info.m_speed >= kMinDrivingSpeedMPS;
+  case Mode::Always: return true;
+  }
+  UNREACHABLE();
 }
 
 void Extrapolator::ExtrapolatedLocationUpdate(uint64_t locationUpdateCounter)
@@ -152,24 +213,20 @@ void Extrapolator::ExtrapolatedLocationUpdate(uint64_t locationUpdateCounter)
     if (locationUpdateCounter < m_locationUpdateMinValid)
       return;
 
-    uint64_t const extrapolationTimeMs = kExtrapolationPeriodMs * m_consecutiveRuns;
-    if (extrapolationTimeMs < kMaxExtrapolationTimeMs && m_lastGpsInfo.IsValid())
+    // The time that has really passed: the tasks come later than every |kExtrapolationPeriodMs|, and counted in periods
+    // the position would fall behind and catch up with every fix.
+    auto const passed = std::chrono::steady_clock::now() - m_lastGpsInfoTime;
+    auto const passedMs =
+        static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(passed).count());
+    if (passedMs < kMaxExtrapolationTimeMs && m_lastGpsInfo.IsValid())
     {
-      if (DoesExtrapolationWork())
-        gpsInfo = LinearExtrapolation(m_beforeLastGpsInfo, m_lastGpsInfo, extrapolationTimeMs);
-      else
-        gpsInfo = m_lastGpsInfo;
+      gpsInfo = IsPredicted(m_mode, m_lastGpsInfo) ? PredictMotion(m_beforeLastGpsInfo, m_lastGpsInfo, passedMs)
+                                                  : m_lastGpsInfo;
     }
   }
 
   if (gpsInfo.IsValid())
     GetPlatform().RunTask(Platform::Thread::Gui, [this, gpsInfo]() { m_extrapolatedLocationUpdate(gpsInfo); });
-
-  {
-    std::lock_guard<std::mutex> guard(m_mutex);
-    if (m_consecutiveRuns != kExtrapolationCounterUndefined)
-      ++m_consecutiveRuns;
-  }
 
   // Calling ExtrapolatedLocationUpdate() in |kExtrapolationPeriodMs| milliseconds.
   RunTaskOnBackgroundThread(true /* delayed */);
@@ -196,11 +253,4 @@ void Extrapolator::RunTaskOnBackgroundThread(bool delayed)
   }
 }
 
-bool Extrapolator::DoesExtrapolationWork() const
-{
-  if (!m_isEnabled || m_consecutiveRuns == kExtrapolationCounterUndefined)
-    return false;
-
-  return AreCoordsGoodForExtrapolation(m_beforeLastGpsInfo, m_lastGpsInfo);
-}
 }  // namespace extrapolation

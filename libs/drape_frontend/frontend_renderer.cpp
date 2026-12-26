@@ -2772,7 +2772,6 @@ void FrontendRenderer::ChangeModelView(m2::PointD const & userPos, double azimut
                                        int preferredZoomLevel, Animation::TAction const & onFinishAction,
                                        TAnimationCreator const & parallelAnimCreator)
 {
-  m_userEventStream.SetFollowGlideDuration(m_myPositionController->TakeGlideDuration());
   AddUserEvent(make_unique_dp<FollowAndRotateEvent>(userPos, pxZero, azimuth, preferredZoomLevel, true, onFinishAction,
                                                     parallelAnimCreator));
 }
@@ -2780,7 +2779,6 @@ void FrontendRenderer::ChangeModelView(m2::PointD const & userPos, double azimut
 void FrontendRenderer::ChangeModelView(double autoScale, m2::PointD const & userPos, double azimuth,
                                        m2::PointD const & pxZero, TAnimationCreator const & parallelAnimCreator)
 {
-  m_userEventStream.SetFollowGlideDuration(m_myPositionController->TakeGlideDuration());
   AddUserEvent(make_unique_dp<FollowAndRotateEvent>(userPos, pxZero, azimuth, autoScale, parallelAnimCreator));
 }
 

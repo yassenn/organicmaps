@@ -208,7 +208,9 @@ void AnimationSystem::CombineAnimation(drape_ptr<Animation> && animation)
       SaveAnimationResult(*anim);
     }
 
-    if (couldBeBlended)
+    // A block that has nothing left in it is taken over. With a block of its own behind the empty one the animation
+    // would start a frame later, and until then what it animates is drawn at its start or already at its end.
+    if (couldBeBlended || lst.empty())
     {
 #ifdef DEBUG_ANIMATIONS
       LOG(LINFO, ("Animation blended"));

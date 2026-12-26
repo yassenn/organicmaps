@@ -4,6 +4,7 @@
 
 #include "drape_frontend/animation_system.hpp"
 #include "drape_frontend/my_position_controller.hpp"
+#include "drape_frontend/screen_operations.hpp"
 #include "drape_frontend/user_event_stream.hpp"
 #include "drape_frontend/visual_params.hpp"
 
@@ -16,6 +17,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <functional>
 #include <random>
 #include <string>
@@ -33,10 +35,13 @@ double constexpr kMetersPerDegree = 111194.9;
 
 struct CarState
 {
-  m2::PointD m_pos;        // Metres east and north of the start.
-  double m_bearing = 0.0;  // Degrees.
-  double m_speed = 0.0;    // Metres per second.
+  m2::PointD m_pos{0.0, 0.0};  // Metres east and north of the start.
+  double m_bearing = 0.0;      // Degrees.
+  double m_speed = 0.0;        // Metres per second.
 };
+
+// To measure an older marker or camera, put its sources back, build and run with POSITION_SMOOTHNESS_MEASURE_ONLY=1 and
+// POSITION_SMOOTHNESS_OLD_PREDICTION=1.
 
 /// The car: speed and turn rate given as functions of time, integrated in 5 ms steps.
 class Drive
@@ -186,7 +191,7 @@ public:
         controller.FollowPosition();
         auto const drawn = controller.GetDrawablePosition();
         auto const pos = ToMeters(drawn);
-        auto const px = screen.PtoP3d(screen.GtoP(drawn));
+        auto const px = screen.PtoP3d(screen.GtoP(df::AdjustPointForViewport(drawn, screen)));
         double const bearing = math::RadToDeg(controller.GetDrawableAzimut());
         auto const car = m_drive.At(t);
         if (hasPrev && t >= m_params.m_measureFrom)
@@ -317,20 +322,28 @@ public:
 private:
   GpsInfo Predict(GpsInfo const & beforeLast, GpsInfo const & last, uint64_t runs, double sinceFix) const
   {
-    // BASELINE
-    uint64_t const ms = runs * 200;
-    if (ms >= 2000)
+    using extrapolation::Extrapolator;
+    if (std::getenv("POSITION_SMOOTHNESS_OLD_PREDICTION"))
+    {
+      uint64_t const ms = runs * 200;
+      if (ms >= 2000)
+        return {};
+      if (m_params.m_navigation && extrapolation::AreCoordsGoodForExtrapolation(beforeLast, last))
+        return extrapolation::LinearExtrapolation(beforeLast, last, ms);
+      return last;
+    }
+    auto const ms = static_cast<uint64_t>(sinceFix * 1000.0);
+    if (ms >= Extrapolator::kMaxExtrapolationTimeMs)
       return {};
-    if (m_params.m_navigation && extrapolation::AreCoordsGoodForExtrapolation(beforeLast, last))
-      return extrapolation::LinearExtrapolation(beforeLast, last, ms);
-    return last;
+    auto const mode = m_params.m_navigation ? Extrapolator::Mode::Always : Extrapolator::Mode::Driving;
+    return Extrapolator::IsPredicted(mode, last) ? extrapolation::PredictMotion(beforeLast, last, ms) : last;
   }
 
   static void ClearAnimations()
   {
     auto & system = df::AnimationSystem::Instance();
-    while (system.HasAnimations())
-      system.FinishAnimations([](std::shared_ptr<df::Animation> const &) { return true; }, false, true);
+    for (auto const object : {df::Animation::Object::MapPlane, df::Animation::Object::MyPositionArrow})
+      system.FinishObjectAnimations(object, false /* rewind */, true /* finishAll */);
     m2::PointD pos;
     double angle;
     system.GetArrowPosition(pos);
@@ -373,7 +386,8 @@ std::vector<Scenario> MakeScenarios()
 {
   std::vector<Scenario> scenarios;
   scenarios.push_back({"steady 1 Hz, 50 km/h", {30, 40, Constant50, Straight}, 30, EverySecond(30)});
-  scenarios.push_back({"steady 1 Hz, 120 km/h", {30, 40, [](double) { return 120.0 / 3.6; }, Straight}, 30, EverySecond(30)});
+  scenarios.push_back(
+      {"steady 1 Hz, 120 km/h", {30, 40, [](double) { return 120.0 / 3.6; }, Straight}, 30, EverySecond(30)});
   scenarios.push_back({"slow, 12 km/h", {30, 40, [](double) { return 12.0 / 3.6; }, Straight}, 30, EverySecond(30)});
 
   std::vector<double> irregular;
@@ -394,19 +408,70 @@ std::vector<Scenario> MakeScenarios()
                        {20, 40, [](double t) { return std::max(0.0, 50.0 / 3.6 - std::max(0.0, t - 8.35) * 3.5); }, Straight},
                        20,
                        EverySecond(20)});
-
-  auto lost = EverySecond(30);
-  std::erase_if(lost, [](double t) { return t > 10.5 && t < 18.5; });
-  scenarios.push_back({"signal lost for 8 s, 50 km/h", {30, 40, Constant50, Straight}, 30, lost});
   return scenarios;
 }
 
-UNIT_TEST(PositionSmoothness_Measure)
+// What a driver may see. The marker must move in every frame, evenly, not backwards and not beyond the car, stay close
+// behind it and keep its place on the screen.
+void Check(Scenario const & s, Simulator::Params const & params)
+{
+  auto const res = Simulator(s.m_drive, params).Run(s.m_name, s.m_duration, s.m_fixes);
+  if (std::getenv("POSITION_SMOOTHNESS_MEASURE_ONLY"))
+    return;
+
+  double topSpeed = 0.0;
+  for (double t = 0.0; t < s.m_duration; t += 0.1)
+    topSpeed = std::max(topSpeed, s.m_drive.At(t).m_speed);
+  double const carStep = topSpeed / (params.m_navigation ? 30.0 : 60.0);
+
+  TEST_LESS(res.m_maxExcess, carStep * 0.35, (s.m_name, params.m_navigation));
+  TEST_LESS(res.m_frozen, 0.01, (s.m_name, params.m_navigation));
+  TEST_LESS(res.m_maxBack, 0.02, (s.m_name, params.m_navigation));
+  TEST_LESS(res.m_maxAhead, 0.3, (s.m_name, params.m_navigation));
+  TEST_LESS(res.m_maxLag, topSpeed * 0.45, (s.m_name, params.m_navigation));
+  TEST_LESS(res.m_maxTurn, params.m_navigation ? 3.0 : 2.0, (s.m_name, params.m_navigation));
+  TEST_LESS(res.m_maxPxStep, 1.0, (s.m_name, params.m_navigation));
+}
+
+UNIT_TEST(PositionSmoothness_Browsing)
+{
+  for (auto const & s : MakeScenarios())
+    Check(s, {false /* navigation */, location::Follow});
+}
+
+UNIT_TEST(PositionSmoothness_BrowsingMapNotFollowing)
 {
   for (auto const & s : MakeScenarios())
   {
-    Simulator(s.m_drive, {false, location::Follow}).Run(s.m_name, s.m_duration, s.m_fixes);
-    Simulator(s.m_drive, {true, location::FollowAndRotate}).Run(s.m_name, s.m_duration, s.m_fixes);
+    auto const res = Simulator(s.m_drive, {false /* navigation */, location::NotFollow})
+                         .Run(s.m_name + " (map held)", s.m_duration, s.m_fixes);
+    if (!std::getenv("POSITION_SMOOTHNESS_MEASURE_ONLY"))
+      TEST_LESS(res.m_frozen, 0.01, (s.m_name));
+  }
+}
+
+UNIT_TEST(PositionSmoothness_Navigation)
+{
+  for (auto const & s : MakeScenarios())
+    Check(s, {true /* navigation */, location::FollowAndRotate});
+}
+
+UNIT_TEST(PositionSmoothness_SignalLostAndBack)
+{
+  auto fixes = EverySecond(30);
+  std::erase_if(fixes, [](double t) { return t > 10.5 && t < 18.5; });
+  Scenario const s{"signal lost for 8 s, 50 km/h", {30, 40, Constant50, Straight}, 30, fixes};
+  for (bool const navigation : {false, true})
+  {
+    auto const res = Simulator(s.m_drive, {navigation, navigation ? location::FollowAndRotate : location::Follow})
+                         .Run(s.m_name, s.m_duration, s.m_fixes);
+    if (std::getenv("POSITION_SMOOTHNESS_MEASURE_ONLY"))
+      continue;
+    // About 100 m to make up for: in 0.3 s, not in one frame, and without passing the car.
+    TEST_LESS(res.m_maxStep, navigation ? 13.0 : 7.0, (navigation));
+    TEST_LESS(res.m_maxBack, 0.02, (navigation));
+    TEST_LESS(res.m_maxAhead, 0.3, (navigation));
+    TEST_LESS(res.m_maxPxStep, 1.0, (navigation));
   }
 }
 }  // namespace position_smoothness_tests

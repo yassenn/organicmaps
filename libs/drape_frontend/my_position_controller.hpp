@@ -20,9 +20,6 @@
 
 namespace df
 {
-/// How long a move to a new position fix should last, given the time since the previous fix; 0 for the usual timing.
-double GlideDuration(double sinceLastFixSec);
-
 using TAnimationCreator = std::function<drape_ptr<Animation>(ref_ptr<Animation>)>;
 
 class DrapeNotifier;
@@ -120,8 +117,6 @@ public:
   void OnEnterBackground();
 
   void OnCompassTapped();
-  /// How long the map should take to follow the newest fix, 0 for the usual timing. Read once per fix.
-  double TakeGlideDuration();
   void OnLocationUpdate(location::GpsInfo const & info, bool isNavigable, ScreenBase const & screen);
   void OnCompassUpdate(location::CompassInfo const & info, ScreenBase const & screen);
 
@@ -156,7 +151,7 @@ private:
   m2::PointD GetRotationPixelCenter() const;
   m2::PointD GetRoutingRotationPixelCenter() const;
 
-  void CreateAnim(m2::PointD const & oldPos, double oldAzimut, ScreenBase const & screen);
+  void CreateAnim(m2::PointD const & oldPos, double oldAzimut, ScreenBase const & screen, double minDuration);
 
   bool AlmostCurrentPosition(m2::PointD const & pos) const;
   bool AlmostCurrentAzimut(double azimut) const;
@@ -198,9 +193,6 @@ private:
   bool m_blockRoutingNotFollowTimer = false;
   base::Timer m_blockAutoZoomTimer;
   base::Timer m_updateLocationTimer;
-  // Time between the last two position fixes while moving, 0 when unknown: how long a glide to a new fix lasts.
-  base::Timer m_fixTimer;
-  double m_glideDurationSec = 0.0;
   double m_lastLocationTimestamp;
 
   m2::RectD m_pixelRect;
@@ -209,7 +201,10 @@ private:
 
   bool m_isDirtyViewport;
   bool m_isDirtyAutoZoom;
-  bool m_isPendingAnimation;
+  // The marker waits for an animation, which starts a frame later, and is drawn where it was. Apart for the position
+  // and the direction: a running animation may have only one of them.
+  bool m_isPendingPosition = false;
+  bool m_isPendingDirection = false;
 
   TAnimationCreator m_animCreator;
 

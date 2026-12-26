@@ -1,6 +1,5 @@
 #include "drape_frontend/my_position_controller.hpp"
 
-#include "drape_frontend/animation_constants.hpp"
 #include "drape_frontend/animation/arrow_animation.hpp"
 #include "drape_frontend/animation_system.hpp"
 #include "drape_frontend/animation_utils.hpp"
@@ -17,7 +16,6 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <utility>
 
 namespace df
 {
@@ -30,6 +28,10 @@ double const kMinSpeedThresholdMps = 0.7;  // for the pedestrian mode 2.5 km/h
 /// @todo Should depend on the _previous_ avg speed (say for the last 5 minutes).
 /// Bigger for cars (up to 30 seconds is ok, IMO) and lower for pedestrians.
 double const kGpsBearingLifetimeSec = 3.0;
+
+// A move to a new position lasts longer than the 0.2 s after which the next one comes (extrapolation::Extrapolator),
+// so the marker is still moving when it gets its next target. With a shorter move it stops and starts every time.
+double const kPositionUpdateDurationSec = 0.3;
 
 double const kMaxTimeInBackgroundSec = 60.0 * 60 * 30;  // 30 hours before starting detecting position again
 double const kMaxNotFollowRoutingTimeSec = 20.0;
@@ -61,22 +63,6 @@ inline double GetVisualScale()
 }
 
 // Calculate zoom value in meters per pixel
-}  // namespace
-
-double GlideDuration(double sinceLastFixSec)
-{
-  // Fixes closer than this are bursts, farther apart the position was lost: both keep the usual timing.
-  double constexpr kMinFixInterval = 0.3;
-  double constexpr kMaxFixInterval = 2.0;
-  // Ends a little before the next fix is due, so the next move starts from rest and not from an interrupted one.
-  double constexpr kShareOfInterval = 0.95;
-  if (sinceLastFixSec < kMinFixInterval || sinceLastFixSec > kMaxFixInterval)
-    return 0.0;
-  return std::min(sinceLastFixSec * kShareOfInterval, kMaxAnimationTimeSec);
-}
-
-namespace
-{
 double CalculateZoomBySpeed(double speedMpS, bool isPerspectiveAllowed)
 {
   using TSpeedScale = std::pair<double, double>;
@@ -159,7 +145,6 @@ MyPositionController::MyPositionController(Params && params, ref_ptr<DrapeNotifi
   , m_positionRoutingOffsetY(kPositionRoutingOffsetY * GetVisualScale())
   , m_isDirtyViewport(false)
   , m_isDirtyAutoZoom(false)
-  , m_isPendingAnimation(false)
   , m_isPositionAssigned(false)
   , m_isDirectionAssigned(false)
   , m_isCompassAvailable(false)
@@ -419,6 +404,8 @@ void MyPositionController::OnLocationUpdate(location::GpsInfo const & info, bool
 {
   m2::PointD const oldPos = GetDrawablePosition();
   double const oldAzimut = GetDrawableAzimut();
+  m2::PointD const oldTargetPos = m_position;
+  double const oldTargetAzimut = m_drawDirection;
 
   m2::RectD const rect = mercator::MetersToXY(info.m_longitude, info.m_latitude, info.m_horizontalAccuracy);
   // Use FromLatLon instead of rect.Center() since in case of large info.m_horizontalAccuracy
@@ -446,22 +433,18 @@ void MyPositionController::OnLocationUpdate(location::GpsInfo const & info, bool
   bool const isMovingFast = info.HasSpeed() && info.m_speed > kMinSpeedThresholdMps;
   bool const glueArrowInRouting = isNavigable && m_isArrowGluedInRouting;
 
-  // A fix arrives about once a second, but a short move is animated in 0.2 s: the marker then stands still for
-  // the rest of the second and driving looks like a row of jumps. While moving, a move lasts until the next fix
-  // is due instead.
-  double const sinceLastFix = m_fixTimer.ElapsedSeconds();
-  m_fixTimer.Reset();
-  m_glideDurationSec = isMovingFast ? GlideDuration(sinceLastFix) : 0.0;
-
   if ((!m_isCompassAvailable || glueArrowInRouting || isMovingFast) && info.HasBearing())
   {
     SetDirection(math::DegToRad(info.m_bearing));
     m_lastGPSBearingTimer.Reset();
   }
 
-  if (m_isPositionAssigned && (!AlmostCurrentPosition(oldPos) || !AlmostCurrentAzimut(oldAzimut)))
+  // The same fix comes again until there is a newer one: the marker is on its way already.
+  bool const isOnTheWay = AlmostCurrentPosition(oldTargetPos) && AlmostCurrentAzimut(oldTargetAzimut) &&
+                          AnimationSystem::Instance().AnimationExists(Animation::Object::MyPositionArrow);
+  if (m_isPositionAssigned && !isOnTheWay && (!AlmostCurrentPosition(oldPos) || !AlmostCurrentAzimut(oldAzimut)))
   {
-    CreateAnim(oldPos, oldAzimut, screen);
+    CreateAnim(oldPos, oldAzimut, screen, kPositionUpdateDurationSec);
     m_isDirtyViewport = true;
   }
 
@@ -571,7 +554,7 @@ void MyPositionController::OnCompassUpdate(location::CompassInfo const & info, S
 
   if (m_isPositionAssigned && m_mode == location::FollowAndRotate && !AlmostCurrentAzimut(oldAzimut))
   {
-    CreateAnim(GetDrawablePosition(), oldAzimut, screen);
+    CreateAnim(GetDrawablePosition(), oldAzimut, screen, 0.0 /* minDuration */);
     m_isDirtyViewport = true;
   }
 }
@@ -599,7 +582,7 @@ void MyPositionController::FollowPosition()
   }
 
   if (!IsModeChangeViewport())
-    m_isPendingAnimation = false;
+    m_isPendingPosition = m_isPendingDirection = false;
 }
 
 void MyPositionController::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
@@ -638,7 +621,9 @@ bool MyPositionController::IsRouteFollowingActive() const
 
 bool MyPositionController::AlmostCurrentPosition(m2::PointD const & pos) const
 {
-  double constexpr kPositionEqualityDelta = 1e-5;
+  // About 1 cm. Up to 20 km/h the position moves less than a metre between two updates, and each of these moves counts:
+  // what is left out here is drawn as a jump, without the map.
+  double constexpr kPositionEqualityDelta = 1e-7;
   return pos.EqualDxDy(m_position, kPositionEqualityDelta);
 }
 
@@ -799,11 +784,11 @@ m2::PointD MyPositionController::GetDrawablePosition()
   m2::PointD position;
   if (AnimationSystem::Instance().GetArrowPosition(position))
   {
-    m_isPendingAnimation = false;
+    m_isPendingPosition = false;
     return position;
   }
 
-  if (m_isPendingAnimation)
+  if (m_isPendingPosition)
     return m_oldPosition;
 
   return m_position;
@@ -814,50 +799,52 @@ double MyPositionController::GetDrawableAzimut()
   double angle;
   if (AnimationSystem::Instance().GetArrowAngle(angle))
   {
-    m_isPendingAnimation = false;
+    m_isPendingDirection = false;
     return angle;
   }
 
-  if (m_isPendingAnimation)
+  if (m_isPendingDirection)
     return m_oldDrawDirection;
 
   return m_drawDirection;
 }
 
-double MyPositionController::TakeGlideDuration()
-{
-  return std::exchange(m_glideDurationSec, 0.0);
-}
-
-void MyPositionController::CreateAnim(m2::PointD const & oldPos, double oldAzimut, ScreenBase const & screen)
+void MyPositionController::CreateAnim(m2::PointD const & oldPos, double oldAzimut, ScreenBase const & screen,
+                                      double minDuration)
 {
   double moveDuration = PositionInterpolator::GetMoveDuration(oldPos, m_position, screen);
   double const rotateDuration = AngleInterpolator::GetRotateDuration(oldAzimut, m_drawDirection);
   if (df::IsAnimationAllowed(std::max(moveDuration, rotateDuration), screen))
   {
-    moveDuration = std::max(moveDuration, m_glideDurationSec);
+    moveDuration = std::max(moveDuration, minDuration);
     if (IsModeChangeViewport())
     {
-      m_animCreator = [this, moveDuration](ref_ptr<Animation> syncAnim) -> drape_ptr<Animation>
+      m_animCreator = [this, moveDuration, minDuration](ref_ptr<Animation> syncAnim) -> drape_ptr<Animation>
       {
+        if (syncAnim != nullptr && minDuration > 0.0)
+          syncAnim->SetMinDuration(minDuration);
         drape_ptr<Animation> anim = make_unique_dp<ArrowAnimation>(
             GetDrawablePosition(), m_position, syncAnim == nullptr ? moveDuration : syncAnim->GetDuration(),
             GetDrawableAzimut(), m_drawDirection);
         if (syncAnim != nullptr)
         {
           anim->SetMaxDuration(syncAnim->GetMaxDuration());
-          anim->SetMinDuration(syncAnim->GetMinDuration());
+          anim->SetMinDuration(minDuration > 0.0 ? minDuration : syncAnim->GetMinDuration());
         }
+        // The animation starts from what was drawn last and takes over from here.
+        m_isPendingPosition = m_isPendingDirection = false;
         return anim;
       };
       m_oldPosition = oldPos;
       m_oldDrawDirection = oldAzimut;
-      m_isPendingAnimation = true;
+      m_isPendingPosition = m_isPendingDirection = true;
     }
     else
     {
-      AnimationSystem::Instance().CombineAnimation(
-          make_unique_dp<ArrowAnimation>(oldPos, m_position, moveDuration, oldAzimut, m_drawDirection));
+      auto anim = make_unique_dp<ArrowAnimation>(oldPos, m_position, moveDuration, oldAzimut, m_drawDirection);
+      if (minDuration > 0.0)
+        anim->SetMinDuration(minDuration);
+      AnimationSystem::Instance().CombineAnimation(std::move(anim));
     }
   }
 }
