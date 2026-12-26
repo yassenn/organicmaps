@@ -369,7 +369,7 @@ object HazardRouteFilter {
   }
 
   /** Initial great-circle bearing from point 1 to point 2, degrees true 0..359. */
-  private fun initialBearingDeg(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+  internal fun initialBearingDeg(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val p1 = Math.toRadians(lat1)
     val p2 = Math.toRadians(lat2)
     val dl = Math.toRadians(lon2 - lon1)
