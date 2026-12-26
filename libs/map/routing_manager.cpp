@@ -977,8 +977,10 @@ void RoutingManager::FollowRoute()
 
   m_transitReadManager->BlockTransitSchemeMode(true /* isBlocked */);
 
-  // Switching on the extrapolator only for following mode in car and bicycle navigation.
-  m_extrapolator.Enable(m_currentRouterType == RouterType::Vehicle || m_currentRouterType == RouterType::Bicycle);
+  // On a route positions are predicted for cars and bicycles only.
+  m_extrapolator.SetMode(m_currentRouterType == RouterType::Vehicle || m_currentRouterType == RouterType::Bicycle
+                             ? extrapolation::Extrapolator::Mode::Always
+                             : extrapolation::Extrapolator::Mode::Off);
   m_delegate.OnRouteFollow(m_currentRouterType);
 
   m_bmManager->GetEditSession().ClearGroup(UserMark::Type::ROAD_WARNING);
@@ -1080,7 +1082,7 @@ bool RoutingManager::TryTapOnAlternativeRoute(m2::PointD const & mercator, doubl
 
 void RoutingManager::CloseRouting(bool removeRoutePoints)
 {
-  m_extrapolator.Enable(false);
+  m_extrapolator.SetMode(extrapolation::Extrapolator::Mode::Driving);
   // Hide preview.
   HidePreviewSegments();
 

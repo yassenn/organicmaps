@@ -2,9 +2,9 @@
 
 #include "platform/location.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
-#include <limits>
 #include <mutex>
 
 namespace extrapolation
@@ -13,6 +13,12 @@ namespace extrapolation
 /// \note |timeAfterPoint2Ms| should be reasonably small (several seconds maximum).
 location::GpsInfo LinearExtrapolation(location::GpsInfo const & gpsInfo1, location::GpsInfo const & gpsInfo2,
                                       uint64_t timeAfterPoint2Ms);
+
+/// \brief Where the car is |timeAfterPoint2Ms| after |gpsInfo2|, from its speed, direction and braking or acceleration.
+/// \note A braking car ends where it stops, it is not carried on. Falls back to LinearExtrapolation() if the speed or the
+/// direction is not known, and to |gpsInfo2| if |gpsInfo1| is not good for that.
+location::GpsInfo PredictMotion(location::GpsInfo const & gpsInfo1, location::GpsInfo const & gpsInfo2,
+                                uint64_t timeAfterPoint2Ms);
 
 /// \returns true if linear extrapolation based on |info1| and |info2| should be done.
 /// \param info1 location information about point gotten before last one.
@@ -29,8 +35,6 @@ bool AreCoordsGoodForExtrapolation(location::GpsInfo const & info1, location::Gp
 /// - Several new extrapolations based on two previous locations will be generated.
 class Extrapolator
 {
-  static uint64_t constexpr kExtrapolationCounterUndefined = std::numeric_limits<uint64_t>::max();
-
 public:
   using ExtrapolatedLocationUpdateFn = std::function<void(location::GpsInfo const &)>;
 
@@ -51,22 +55,29 @@ public:
   // @TODO(bykoianko) Gyroscope information should be taken into account as well for calculation
   // extrapolated position.
 
-  void Enable(bool enabled);
+  enum class Mode
+  {
+    Off,      // Positions are passed on as they are.
+    Driving,  // Predicted when faster than a pedestrian.
+    Always
+  };
+  void SetMode(Mode mode);
+
+  /// \returns true if positions after |info| are predicted in this |mode|.
+  static bool IsPredicted(Mode mode, location::GpsInfo const & info);
 
 private:
-  /// \returns true if there's enough information for extrapolation and extrapolation is enabled.
-  /// \note This method should be called only when |m_mutex| is locked.
-  bool DoesExtrapolationWork() const;
   void ExtrapolatedLocationUpdate(uint64_t locationUpdateCounter);
   void RunTaskOnBackgroundThread(bool delayed);
 
-  bool m_isEnabled;
+  Mode m_mode = Mode::Driving;
 
   std::mutex m_mutex;
   ExtrapolatedLocationUpdateFn m_extrapolatedLocationUpdate;
   location::GpsInfo m_lastGpsInfo;
   location::GpsInfo m_beforeLastGpsInfo;
-  uint64_t m_consecutiveRuns = kExtrapolationCounterUndefined;
+  // When |m_lastGpsInfo| came.
+  std::chrono::steady_clock::time_point m_lastGpsInfoTime;
   // Number of calls Extrapolator::OnLocationUpdate() method. This way |m_locationUpdateCounter|
   // reflects generation of extrapolations. That mean the next gps location is
   // the next generation.

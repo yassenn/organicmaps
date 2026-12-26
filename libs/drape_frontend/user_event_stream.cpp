@@ -581,7 +581,9 @@ bool UserEventStream::SetScreen(ScreenBase const & endScreen, bool isAnim,
       {
         drape_ptr<ParallelAnimation> parallelAnim = make_unique_dp<ParallelAnimation>();
         parallelAnim->SetCustomType(kParallelLinearAnim);
-        parallelAnim->AddAnimation(parallelAnimCreator(nullptr /* syncAnim */));
+        // The marker and the map move together, otherwise the marker sways on the screen.
+        parallelAnim->AddAnimation(
+            parallelAnimCreator(anim->GetType() == Animation::Type::MapLinear ? make_ref(anim) : nullptr));
         parallelAnim->AddAnimation(std::move(anim));
         m_animationSystem.CombineAnimation(std::move(parallelAnim));
       }

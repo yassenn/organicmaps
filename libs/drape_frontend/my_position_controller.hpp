@@ -120,6 +120,8 @@ public:
   void OnLocationUpdate(location::GpsInfo const & info, bool isNavigable, ScreenBase const & screen);
   void OnCompassUpdate(location::CompassInfo const & info, ScreenBase const & screen);
 
+  /// Asks the map to follow the newest position, if it changed. The part of Render() that needs no graphics context.
+  void FollowPosition();
   void Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
               int zoomLevel, FrameValues const & frameValues);
 
@@ -130,6 +132,7 @@ public:
 
   bool IsWaitingForLocation() const;
   m2::PointD GetDrawablePosition();
+  double GetDrawableAzimut();
   void UpdateRoutingOffsetY(bool useDefault, int offsetY);
 
 private:
@@ -148,8 +151,7 @@ private:
   m2::PointD GetRotationPixelCenter() const;
   m2::PointD GetRoutingRotationPixelCenter() const;
 
-  double GetDrawableAzimut();
-  void CreateAnim(m2::PointD const & oldPos, double oldAzimut, ScreenBase const & screen);
+  void CreateAnim(m2::PointD const & oldPos, double oldAzimut, ScreenBase const & screen, double minDuration);
 
   bool AlmostCurrentPosition(m2::PointD const & pos) const;
   bool AlmostCurrentAzimut(double azimut) const;
@@ -199,7 +201,10 @@ private:
 
   bool m_isDirtyViewport;
   bool m_isDirtyAutoZoom;
-  bool m_isPendingAnimation;
+  // The marker waits for an animation, which starts a frame later, and is drawn where it was. Apart for the position
+  // and the direction: a running animation may have only one of them.
+  bool m_isPendingPosition = false;
+  bool m_isPendingDirection = false;
 
   TAnimationCreator m_animCreator;
 
