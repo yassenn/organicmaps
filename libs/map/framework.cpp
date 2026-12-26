@@ -1145,7 +1145,12 @@ void Framework::PrepareToShutdown()
 void Framework::SaveViewport()
 {
   m2::AnyRectD rect;
-  if (m_currentModelView.isPerspective())
+  if (m_currentModelView.HasManualTilt())
+  {
+    // It is not restored, so save the place in the center of the screen.
+    rect = m_currentModelView.GetFlatGlobalRect();
+  }
+  else if (m_currentModelView.isPerspective())
   {
     ScreenBase modelView = m_currentModelView;
     modelView.ResetPerspective();
@@ -1189,6 +1194,12 @@ m2::PointD Framework::GetViewportCenter() const
 {
   ASSERT(m_visibleViewport.IsValid(), ("Set by OnSize() from CreateDrapeEngine()"));
   return P3dtoG(GetVisiblePixelCenter());
+}
+
+m2::AnyRectD Framework::GetVisibleGlobalRect() const
+{
+  return m_currentModelView.GetTouchRect(m_currentModelView.P3dtoP(m_visibleViewport.Center()),
+                                         m_visibleViewport.SizeX() / 2, m_visibleViewport.SizeY() / 2);
 }
 
 void Framework::SetViewportCenter(m2::PointD const & pt, int zoomLevel /* = -1 */, bool isAnim /* = true */,
@@ -1668,8 +1679,7 @@ void Framework::HideRouteTransitIfNeeded()
 void Framework::UpdateViewport(search::Results const & results)
 {
   // Fit into the part of the screen that is not covered by UI (e.g. the search bottom sheet).
-  auto viewport = m_currentModelView.GetTouchRect(m_visibleViewport.Center(), m_visibleViewport.SizeX() / 2,
-                                                  m_visibleViewport.SizeY() / 2);
+  auto viewport = GetVisibleGlobalRect();
   if (search::AdjustViewportToSearchResults(results, viewport))
   {
     StopLocationFollow();

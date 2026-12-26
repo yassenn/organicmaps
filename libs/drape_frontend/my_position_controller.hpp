@@ -88,6 +88,9 @@ public:
   void ScaleStarted();
   void ScaleEnded();
 
+  void TiltStarted();
+  void TiltEnded();
+
   void Rotated();
 
   void Scrolled(m2::PointD const & distance);

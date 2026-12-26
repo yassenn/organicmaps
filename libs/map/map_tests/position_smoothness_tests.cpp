@@ -330,6 +330,8 @@ public:
   void CorrectScalePoint(m2::PointD &, m2::PointD &) const override {}
   void OnScaleEnded() override {}
   void OnAnimatedScaleEnded() override {}
+  void OnTiltStarted() override {}
+  void OnTiltEnded() override {}
   void OnTouchMapAction(df::TouchEvent::ETouchType, bool) override {}
   bool OnNewVisibleViewport(m2::RectD const &, m2::RectD const &, bool, m2::PointD &) override { return false; }
 
