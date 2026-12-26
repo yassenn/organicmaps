@@ -72,6 +72,8 @@ private:
 
   /// This function is called in worker thread
   void CalculateRoute();
+  /// Forwards |count| calls to |m_router|. |m_guard| must be locked and the router must not be calculating.
+  void SwapRouterRoutes(size_t count);
   void ResetDelegate();
   static void LogCode(RouterResultCode code, double const elapsedSec);
 
@@ -153,8 +155,10 @@ private:
   bool m_isRouteFound = false;
   // SwapAltRouteToActive() calls to forward when the running calculation ends.
   size_t m_pendingSwaps = 0;
-  // The same, but made for the result which the running calculation replaces if it finds a route.
+  // The same, but made for the result which the next finished calculation replaces if it finds a route.
   size_t m_replacedResultSwaps = 0;
+  // The router has got an odd number of SwapAltRouteToActive() calls since its last ClearState().
+  bool m_isRouterSwapped = false;
 
   PointCheckCallback const m_pointCheckCallback;
   uint64_t m_routeCounter = 0;

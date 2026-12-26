@@ -758,6 +758,10 @@ struct RouterSteps
   atomic<int> m_cancelled{0};
   atomic<int> m_finished{0};
   atomic<int> m_swaps{0};
+  atomic<int> m_started{0};
+  atomic<int> m_clears{0};
+  // The router follows the picked variant, like IndexRouter::m_activeStrategy.
+  atomic<bool> m_isAlt{false};
   End m_end = End::Ok;
   // Fail to find even the main route. Waits for one Allow().
   atomic<bool> m_noRoute{false};
@@ -770,12 +774,17 @@ public:
   StepRouter(shared_ptr<RouterSteps> steps, int extraCount) : m_steps(std::move(steps)), m_extraCount(extraCount) {}
 
   string GetName() const override { return "steps"; }
-  void ClearState() override {}
+  void ClearState() override
+  {
+    ++m_steps->m_clears;
+    m_steps->m_isAlt = false;
+  }
   void SetGuides(GuidesTracks && /* guides */) override {}
   void SwapAltRouteToActive() override
   {
     TEST(!m_isCalculating, ("The router must not be changed while it is calculating."));
     ++m_steps->m_swaps;
+    m_steps->m_isAlt = !m_steps->m_isAlt;
   }
 
   RouterResultCode CalculateRoute(Checkpoints const & /* checkpoints */, m2::PointD const & /* startDirection */,
@@ -783,6 +792,7 @@ public:
                                   RoutesResult & result) override
   {
     m_isCalculating = true;
+    ++m_steps->m_started;
     auto const code = Calculate(delegate, result);
     m_isCalculating = false;
     ++m_steps->m_finished;
@@ -869,7 +879,7 @@ public:
         TEST_EQUAL(code, RouterResultCode::NoError, ());
         TEST_EQUAL(result.m_routes.size(), 1, ("The main route comes alone."));
         ++m_ready;
-      }, nullptr /* rebuildReadyCallback */, nullptr /* needMoreMapsCallback */,
+      }, [this](RoutesResult const &, RouterResultCode) { ++m_rebuilt; }, nullptr /* needMoreMapsCallback */,
           [this](RouterResultCode) { ++m_removed; });
       m_session->SetExtraRouteCallback([this](RoutesResult const & result)
       {
@@ -1124,7 +1134,14 @@ UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_PickKeptIfReplacementFails)
   OnGui([&]
   {
     Rebuild();
+    auto const deadline = steady_clock::now() + kRouteBuildingMaxDuration;
+    while (m_steps->m_started != 2)
+    {
+      TEST(steady_clock::now() < deadline, ("Timeout."));
+      this_thread::sleep_for(chrono::milliseconds(1));
+    }
     TEST(m_session->SwapActiveAlternative(1), ());
+    TEST_EQUAL(m_steps->m_swaps, 0, ("The router is calculating."));
   });
   m_steps->Allow(1);
   WaitFor([&] { return m_steps->m_swaps == 1; });
@@ -1134,6 +1151,45 @@ UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_PickKeptIfReplacementFails)
     TEST(m_session->IsRouteValid(), ());
     m_session->RouteCall([](RoutesResult const & result) { TEST_EQUAL(result.m_activeIdx, 1, ()); });
   });
+}
+
+// A rebuild because of closed roads clears the router's state, so it must be told about the shown variant again.
+UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_PickKeptIfRoadBlockRebuildFails)
+{
+  Init(1 /* extraCount */);
+  m_steps->Allow(2);
+  WaitFor([&] { return m_extra == 1 && m_steps->m_finished == 1; });
+
+  int const clears = m_steps->m_clears;
+  m_steps->m_noRoute = true;
+  OnGui([&]
+  {
+    TEST(m_session->SwapActiveAlternative(1), ());
+    m_session->SetRoadBlocks({}, true /* rebuild */);
+  });
+  m_steps->Allow(1);
+  WaitFor([&] { return m_steps->m_finished == 2 && m_steps->m_isAlt; });
+  TEST_EQUAL(m_steps->m_clears, clears + 1, ());
+  OnGui([&] { m_session->RouteCall([](RoutesResult const & result) { TEST_EQUAL(result.m_activeIdx, 1, ()); }); });
+}
+
+UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_PickDroppedByRoadBlockRebuild)
+{
+  Init(1 /* extraCount */);
+  m_steps->Allow(2);
+  WaitFor([&] { return m_extra == 1 && m_steps->m_finished == 1; });
+
+  OnGui([&]
+  {
+    TEST(m_session->SwapActiveAlternative(1), ());
+    m_session->SetRoadBlocks({}, true /* rebuild */);
+  });
+  m_steps->Allow(2);
+  WaitFor([&] { return m_rebuilt == 1 && m_steps->m_finished == 2; });
+  // Starts after everything of the first rebuild is handled by the router thread.
+  OnGui([&] { Rebuild(); });
+  WaitFor([&] { return m_rebuilt == 2; });
+  TEST(!m_steps->m_isAlt, ("The new result has its main route selected."));
 }
 
 // The main route is queued for the busy gui thread when the whole request is dropped.

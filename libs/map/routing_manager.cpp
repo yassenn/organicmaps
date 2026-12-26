@@ -1511,6 +1511,7 @@ void RoutingManager::BuildRoute(uint32_t timeoutSec)
     {
       // Whatever is being searched for doesn't fit the changed points any more.
       m_routingSession.CancelBuilding();
+      HidePreviewSegments();
       CallRouteBuilded(RouterResultCode::NoCurrentPosition, storage::CountriesSet());
       return;
     }

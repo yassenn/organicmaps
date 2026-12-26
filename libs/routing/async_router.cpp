@@ -200,6 +200,7 @@ void AsyncRouter::SetRouter(std::unique_ptr<IRouter> && router, std::unique_ptr<
   m_router = std::move(router);
   m_pendingSwaps = 0;
   m_replacedResultSwaps = 0;
+  m_isRouterSwapped = false;
   m_absentRegionsFinder = std::move(finder);
 }
 
@@ -254,8 +255,6 @@ void AsyncRouter::ClearState()
   lock_guard ul(m_guard);
 
   m_clearState = true;
-  m_pendingSwaps = 0;
-  m_replacedResultSwaps = 0;
   m_threadCondVar.notify_one();
 
   ResetDelegate();
@@ -267,13 +266,22 @@ void AsyncRouter::SwapAltRouteToActive()
   if (!m_router)
     return;
 
-  // The started request may replace the result the user has picked from. If it is not started yet, it just
-  // follows the new choice.
+  // The started request may replace the result the user has picked from: the choice matters only if it finds no
+  // route. A request which isn't started yet follows the choice, unless the router's state is cleared for it; then
+  // the choice is kept for the case of a failure too, see ThreadFunc().
   bool const canBeReplaced = !m_hasRequest && m_delegateProxy && !m_delegateProxy->IsAnswered();
   if (m_isCalculating)
     ++(canBeReplaced ? m_replacedResultSwaps : m_pendingSwaps);
   else if (!canBeReplaced || !m_isRouteFound)
+    SwapRouterRoutes(1);
+}
+
+void AsyncRouter::SwapRouterRoutes(size_t count)
+{
+  for (size_t i = 0; i < count; ++i)
     m_router->SwapAltRouteToActive();
+  if (count % 2 != 0)
+    m_isRouterSwapped = !m_isRouterSwapped;
 }
 
 // static
@@ -329,6 +337,9 @@ void AsyncRouter::ThreadFunc()
       {
         m_router->ClearState();
         m_clearState = false;
+        // The router has forgotten the picked variant, but it's still shown until there is a new route.
+        m_replacedResultSwaps += m_isRouterSwapped;
+        m_isRouterSwapped = false;
       }
 
       if (m_threadExit)
@@ -394,10 +405,8 @@ void AsyncRouter::CalculateRoute()
     size_t const replacedResultSwaps = std::exchange(m_replacedResultSwaps, 0);
     if (!isRouteFound || (delegateProxy->GetDelegate().IsCancelled() && !delegateProxy->IsAnswered()))
       swaps += replacedResultSwaps;
-    if (m_router != router)
-      return;
-    for (size_t i = 0; i < swaps; ++i)
-      router->SwapAltRouteToActive();
+    if (m_router == router)
+      SwapRouterRoutes(swaps);
   };
 
   auto result = std::make_shared<RoutesResult>(router->GetName(), routeId);
