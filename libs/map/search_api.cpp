@@ -268,17 +268,18 @@ void SearchAPI::FindPlaceMap(std::string const & query, std::string const & inpu
 
 void SearchAPI::SearchCurrentPlace()
 {
-  auto const & place = m_placeMapSearch->m_candidates[m_placeMapSearch->m_current].m_name;
+  auto const & candidate = m_placeMapSearch->m_candidates[m_placeMapSearch->m_current];
 
   SearchParams p;
-  p.m_query = ToSearchQuery(place);
+  p.m_query = ToSearchQuery(candidate.m_name);
   p.m_inputLocale = m_placeMapSearch->m_inputLocale;
   p.m_position = m_delegate.GetCurrentPosition();
   SetViewportIfPossible(p);  // Search request will be delayed if viewport is not available.
   p.m_mode = Mode::Downloader;
 
   std::weak_ptr<PlaceMapSearch> const search = m_placeMapSearch;
-  p.m_onResults = PlaceMapCallback(m_dataSource, m_infoGetter, place, [this, search](std::optional<PlaceMap> placeMap)
+  p.m_onResults = PlaceMapCallback(m_dataSource, m_infoGetter, candidate, p.m_inputLocale,
+                                   [this, search](std::optional<PlaceMap> placeMap)
   {
     RunUITask([this, search, placeMap = std::move(placeMap)]()
     {

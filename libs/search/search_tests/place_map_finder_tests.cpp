@@ -7,6 +7,8 @@
 
 #include "indexer/feature_impl.hpp"
 
+#include "coding/string_utf8_multilang.hpp"
+
 #include "base/string_utils.hpp"
 
 #include <string>
@@ -19,11 +21,12 @@ using namespace search;
 using generator::tests_support::TestWithClassificator;
 using Names = std::vector<std::string>;
 
-PlaceName MakePlace(std::vector<std::string> const & words)
+PlaceName MakePlace(std::vector<std::string> const & words, std::string const & article = {})
 {
   PlaceName place;
+  place.m_article = strings::MakeUniString(article);
   for (auto const & word : words)
-    place.push_back(strings::MakeUniString(word));
+    place.m_words.push_back(strings::MakeUniString(word));
   return place;
 }
 
@@ -55,6 +58,9 @@ UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_Candidates)
   TEST_EQUAL(GetNames("best hotel Tarifa", "en"), Names({"hotel tarifa ", "tarifa "}), ());
   TEST_EQUAL(GetNames("station in Algeciras tomorrow", "en"),
              Names({"in algeciras tomorrow ", "algeciras tomorrow ", "algeciras ", "tomorrow "}), ());
+
+  TEST_EQUAL(GetNames("port du Havre", "fr"), Names({"le havre "}), ());
+  TEST_EQUAL(GetNames("hotel in the Hague", "en"), Names({"the hague "}), ());
 
   // Guesses go last.
   TEST_EQUAL(GetNames("Tanger Med port", "en"), Names({"med port ", "port ", "?tanger med ", "?tanger "}), ());
@@ -100,8 +106,8 @@ UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_FullResult)
 
 UNIT_CLASS_TEST(TestWithClassificator, PlaceMapFinder_SmallGuess)
 {
-  PlaceCandidate const pointed{MakePlace({"best"}), false /* m_isGuess */};
-  PlaceCandidate const guess{MakePlace({"best"}), true /* m_isGuess */};
+  PlaceCandidate const pointed{MakePlace({"best"}), false /* m_isAfterPreposition */, false /* m_isGuess */};
+  PlaceCandidate const guess{MakePlace({"best"}), false /* m_isAfterPreposition */, true /* m_isGuess */};
   PlaceMap const town{"Town", feature::PopulationToRank(30000)};
   PlaceMap const city{"City", feature::PopulationToRank(900000)};
   TEST(IsGoodPlace(pointed, town), ());
@@ -122,7 +128,26 @@ UNIT_TEST(PlaceMapFinder_SameName)
   TEST(!IsSamePlaceName("Algeciras", MakePlace({"algesiras"})), ());
 
   // Diacritics and stop words don't matter.
-  TEST(IsSamePlaceName("La Línea de la Concepción", MakePlace({"linea", "concepcion"})), ());
+  TEST(IsSamePlaceName("La Línea de la Concepción", MakePlace({"linea", "concepcion"}, "la")), ());
+
+  // "the center", "en el pueblo" and "port" are not towns.
+  TEST(!IsSamePlaceName("Center", MakePlace({"center"}, "the")), ());
+  TEST(!IsSamePlaceName("Le Port", MakePlace({"port"})), ());
+  TEST(IsSamePlaceName("The Hague", MakePlace({"hague"}, "the")), ());
+  TEST(IsSamePlaceName("Le Havre", MakePlace({"havre"}, "le")), ());
+}
+
+UNIT_TEST(PlaceMapFinder_Language)
+{
+  PlaceCandidate const last{MakePlace({"hoy"}), false /* m_isAfterPreposition */, false /* m_isGuess */};
+  PlaceCandidate const pointed{MakePlace({"hoy"}), true /* m_isAfterPreposition */, false /* m_isGuess */};
+  auto const es = StringUtf8Multilang::GetLangIndex("es");
+  auto const lt = StringUtf8Multilang::GetLangIndex("lt");
+  TEST(IsSuitableLanguage(last, StringUtf8Multilang::kDefaultCode, es), ());
+  TEST(IsSuitableLanguage(last, es, es), ());
+  TEST(!IsSuitableLanguage(last, lt, es), ());
+  TEST(!IsSuitableLanguage(last, StringUtf8Multilang::kAltNameCode, es), ());
+  TEST(IsSuitableLanguage(pointed, lt, es), ());
 }
 
 }  // namespace place_map_finder_tests

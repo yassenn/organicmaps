@@ -14,10 +14,14 @@
 
 #include "platform/preferred_languages.hpp"
 
+#include "coding/string_utf8_multilang.hpp"
+
 #include "base/stl_helpers.hpp"
 
 #include <algorithm>
+#include <initializer_list>
 #include <iterator>
+#include <map>
 #include <set>
 #include <utility>
 
@@ -33,12 +37,39 @@ uint64_t constexpr kMinGuessPopulation = 100000;
 struct Word
 {
   strings::UniString m_text;
+  strings::UniString m_article;
   bool m_isPreposition = false;
   bool m_isAfterPreposition = false;
   bool m_isCategory = false;
   // Doesn't name a place on its own.
   bool m_isCommon = false;
 };
+
+strings::UniString GetArticle(strings::UniString const & word)
+{
+  // Prepositions joined with an article: "port du Havre" is the port of Le Havre.
+  static std::map<strings::UniString, strings::UniString> const kArticles = []
+  {
+    std::map<strings::UniString, strings::UniString> res;
+    for (auto const & [from, to] : std::initializer_list<std::pair<char const *, char const *>>{{"the", "the"},
+                                                                                                {"el", "el"},
+                                                                                                {"los", "los"},
+                                                                                                {"las", "las"},
+                                                                                                {"la", "la"},
+                                                                                                {"le", "le"},
+                                                                                                {"les", "les"},
+                                                                                                {"l", "l"},
+                                                                                                {"del", "el"},
+                                                                                                {"du", "le"},
+                                                                                                {"au", "le"},
+                                                                                                {"des", "les"},
+                                                                                                {"aux", "les"}})
+      res.emplace(strings::MakeUniString(from), strings::MakeUniString(to));
+    return res;
+  }();
+  auto const it = kArticles.find(word);
+  return it == kArticles.end() ? strings::UniString() : it->second;
+}
 
 // Prepositions of place in the languages with translated names of places in most of the queries.
 bool IsPreposition(strings::UniString const & word)
@@ -75,13 +106,15 @@ std::vector<Word> GetWords(std::string_view query, std::string_view inputLocale)
 {
   std::vector<Word> words;
   bool isAfterPreposition = false;
+  strings::UniString article;
   for (auto & text : NormalizeAndTokenizeString(query))
   {
     bool const isPreposition = IsPreposition(text);
-    // Names are compared without stop words, see IsSamePlaceName().
-    if (!IsStopWord(text))
+    auto newArticle = GetArticle(text);
+    if (newArticle.empty() && !IsStopWord(text))
     {
       Word word;
+      word.m_article = std::move(article);
       word.m_isPreposition = isPreposition;
       word.m_isAfterPreposition = isAfterPreposition;
       word.m_isCategory = !isPreposition && IsCategoryWord(text, inputLocale);
@@ -91,6 +124,7 @@ std::vector<Word> GetWords(std::string_view query, std::string_view inputLocale)
       isAfterPreposition = false;
     }
     isAfterPreposition = isAfterPreposition || isPreposition;
+    article = std::move(newArticle);
   }
   return words;
 }
@@ -146,8 +180,10 @@ std::vector<PlaceCandidate> GetPlaceCandidates(std::string_view query, std::stri
 
         PlaceCandidate candidate;
         candidate.m_isGuess = isGuess;
+        candidate.m_isAfterPreposition = begin->m_isAfterPreposition;
+        candidate.m_name.m_article = begin->m_article;
         for (auto it = begin; it != end; ++it)
-          candidate.m_name.push_back(it->m_text);
+          candidate.m_name.m_words.push_back(it->m_text);
         if (!base::IsExistIf(candidates, [&](auto const & c) { return c.m_name == candidate.m_name; }))
           candidates.push_back(std::move(candidate));
       }
@@ -159,7 +195,9 @@ std::vector<PlaceCandidate> GetPlaceCandidates(std::string_view query, std::stri
 std::string ToSearchQuery(PlaceName const & place)
 {
   std::string query;
-  for (auto const & word : place)
+  if (!place.m_article.empty())
+    query = strings::ToUtf8(place.m_article) + ' ';
+  for (auto const & word : place.m_words)
     query += strings::ToUtf8(word) + ' ';
   return query;
 }
@@ -167,8 +205,29 @@ std::string ToSearchQuery(PlaceName const & place)
 bool IsSamePlaceName(std::string_view name, PlaceName const & place)
 {
   bool same = false;
-  strings::Tokenize(name, ";", [&](std::string_view n) { same = same || TokensVector(n).GetTokens() == place; });
+  strings::Tokenize(name, ";", [&](std::string_view n)
+  {
+    PlaceName other;
+    bool isFirst = true;
+    for (auto & text : NormalizeAndTokenizeString(n))
+    {
+      auto article = GetArticle(text);
+      if (isFirst)
+        other.m_article = article;
+      if (article.empty() && !IsStopWord(text))
+        other.m_words.push_back(std::move(text));
+      isFirst = false;
+    }
+    same = same || other == place;
+  });
   return same;
+}
+
+bool IsSuitableLanguage(PlaceCandidate const & candidate, int8_t lang, int8_t inputLang)
+{
+  return candidate.m_isAfterPreposition || candidate.m_isGuess || lang == inputLang ||
+         lang == StringUtf8Multilang::kDefaultCode || lang == StringUtf8Multilang::kInternationalCode ||
+         lang == StringUtf8Multilang::kEnglishCode;
 }
 
 bool IsGoodPlace(PlaceCandidate const & candidate, PlaceMap const & placeMap)
@@ -177,10 +236,11 @@ bool IsGoodPlace(PlaceCandidate const & candidate, PlaceMap const & placeMap)
 }
 
 PlaceMapCallback::PlaceMapCallback(DataSource const & dataSource, storage::CountryInfoGetter const & infoGetter,
-                                   PlaceName place, OnEnd onEnd)
+                                   PlaceCandidate candidate, std::string_view inputLocale, OnEnd onEnd)
   : m_dataSource(dataSource)
   , m_infoGetter(infoGetter)
-  , m_place(std::move(place))
+  , m_candidate(std::move(candidate))
+  , m_inputLang(StringUtf8Multilang::GetLangIndex(languages::Normalize(inputLocale)))
   , m_onEnd(std::move(onEnd))
 {}
 
@@ -209,7 +269,10 @@ std::optional<PlaceMap> PlaceMapCallback::Find(Results const & results) const
 
     // The search finds names with misprints and with extra words too.
     bool same = false;
-    ft->ForEachName([&](int8_t, std::string_view name) { same = same || IsSamePlaceName(name, m_place); });
+    ft->ForEachName([&](int8_t lang, std::string_view name)
+    {
+      same = same || (IsSuitableLanguage(m_candidate, lang, m_inputLang) && IsSamePlaceName(name, m_candidate.m_name));
+    });
     if (!same)
       continue;
 

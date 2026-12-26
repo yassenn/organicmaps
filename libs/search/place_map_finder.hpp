@@ -27,19 +27,28 @@ namespace search
 {
 class Results;
 
-// Consecutive words of the query without stop words, normalized.
-using PlaceName = std::vector<strings::UniString>;
+// Normalized words of a name without articles and stop words.
+struct PlaceName
+{
+  bool operator==(PlaceName const &) const = default;
+
+  // The article before the name. It should be the same, because "the center" and "el pueblo" are not the towns of
+  // Center and Pueblo, but The Hague and El Puerto are towns.
+  strings::UniString m_article;
+  std::vector<strings::UniString> m_words;
+};
 
 struct PlaceCandidate
 {
-  // The place is the last one in the query or goes after a preposition: "hotel Tarifa", "port of Algeciras ferry".
-  // Otherwise it is only a guess: "Tanger Med port".
   bool IsSameLevel(PlaceCandidate const & rhs) const
   {
-    return m_isGuess == rhs.m_isGuess && m_name.size() == rhs.m_name.size();
+    return m_isGuess == rhs.m_isGuess && m_name.m_words.size() == rhs.m_name.m_words.size();
   }
 
   PlaceName m_name;
+  // "port of Algeciras ferry".
+  bool m_isAfterPreposition = false;
+  // The place is not after a preposition and is not the last one in the query: "Tanger Med port".
   bool m_isGuess = false;
 };
 
@@ -64,6 +73,10 @@ std::string ToSearchQuery(PlaceName const & place);
 // |name| may have several names separated by ';'.
 bool IsSamePlaceName(std::string_view name, PlaceName const & place);
 
+// An ordinary last word ("open today") is often a name of some town in a foreign language, so without a preposition
+// only the local, international, English and |inputLang| names count.
+bool IsSuitableLanguage(PlaceCandidate const & candidate, int8_t lang, int8_t inputLang);
+
 // Small towns are not guessed.
 bool IsGoodPlace(PlaceCandidate const & candidate, PlaceMap const & placeMap);
 
@@ -74,8 +87,8 @@ class PlaceMapCallback
 public:
   using OnEnd = std::function<void(std::optional<PlaceMap>)>;
 
-  PlaceMapCallback(DataSource const & dataSource, storage::CountryInfoGetter const & infoGetter, PlaceName place,
-                   OnEnd onEnd);
+  PlaceMapCallback(DataSource const & dataSource, storage::CountryInfoGetter const & infoGetter,
+                   PlaceCandidate candidate, std::string_view inputLocale, OnEnd onEnd);
 
   void operator()(Results const & results) const;
 
@@ -84,7 +97,8 @@ private:
 
   DataSource const & m_dataSource;
   storage::CountryInfoGetter const & m_infoGetter;
-  PlaceName m_place;
+  PlaceCandidate m_candidate;
+  int8_t m_inputLang;
   OnEnd m_onEnd;
 };
 }  // namespace search
