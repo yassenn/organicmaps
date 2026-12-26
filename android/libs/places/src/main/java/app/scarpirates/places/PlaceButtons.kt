@@ -7,12 +7,23 @@ package app.scarpirates.places
 object PlaceButtons {
     enum class TapAction { ROUTE, SET_UP }
 
+    /** A tap on a saved place in the search screen; FILL_ROUTE_SLOT while the route plan waits for a point. */
+    enum class SearchCellAction { FILL_ROUTE_SLOT, ROUTE, SET_UP }
+
     enum class Option { SEARCH_ADDRESS, CURRENT_LOCATION, PICK_ON_MAP, REMOVE }
 
     private const val MAX_LABEL = 40
 
     @JvmStatic
     fun onTap(place: SavedPlace?): TapAction = if (place != null) TapAction.ROUTE else TapAction.SET_UP
+
+    /** An unset place cannot fill a route slot: it opens its set-up, as it does outside route planning. */
+    @JvmStatic
+    fun onSearchCellTap(place: SavedPlace?, isWaitingRoutePoint: Boolean): SearchCellAction = when {
+        place == null -> SearchCellAction.SET_UP
+        isWaitingRoutePoint -> SearchCellAction.FILL_ROUTE_SLOT
+        else -> SearchCellAction.ROUTE
+    }
 
     /** Choices in the set-up (unset) or long-press (set) sheet, in display order. */
     @JvmStatic

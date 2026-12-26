@@ -56,6 +56,7 @@ public class NavigationController implements TrafficManager.TrafficCallback, Nav
   private final View mNextTurnContainer;
 
   private final NavMenu mNavMenu;
+  private final Night3dPanels mNight3dPanels;
   View.OnClickListener mOnSettingsClickListener;
   View.OnClickListener mOnVoiceSettingsClickListener;
 
@@ -66,6 +67,7 @@ public class NavigationController implements TrafficManager.TrafficCallback, Nav
     mMapButtonsViewModel = new ViewModelProvider(activity).get(MapButtonsViewModel.class);
 
     mFrame = activity.findViewById(R.id.navigation_frame);
+    mNight3dPanels = new Night3dPanels(mFrame);
     mNavMenu = new NavMenu(activity, this, onMenuSizeChangedListener);
     mOnSettingsClickListener = onSettingsClickListener;
     mOnVoiceSettingsClickListener = onVoiceSettingsClickListener;
@@ -167,6 +169,8 @@ public class NavigationController implements TrafficManager.TrafficCallback, Nav
 
   public void update(@Nullable RoutingInfo info)
   {
+    mNight3dPanels.update();
+
     if (info == null)
       return;
 
@@ -225,6 +229,7 @@ public class NavigationController implements TrafficManager.TrafficCallback, Nav
   public void refresh()
   {
     mNavMenu.refreshTts();
+    mNight3dPanels.update();
   }
 
   @Override

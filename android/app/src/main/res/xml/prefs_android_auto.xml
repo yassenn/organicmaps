@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto">
+  <Preference
+    android:key="@string/pref_android_auto_status"
+    android:persistent="false"
+    android:selectable="false"
+    app:singleLineTitle="false" />
+  <Preference
+    android:key="@string/pref_android_auto_installer"
+    android:title="@string/auto_self_install_installer_title"
+    android:persistent="false"
+    android:selectable="false"
+    app:singleLineTitle="false" />
+  <Preference
+    android:key="@string/pref_android_auto_initiator"
+    android:title="@string/auto_self_install_initiator_title"
+    android:persistent="false"
+    android:selectable="false"
+    app:singleLineTitle="false" />
+  <Preference
+    android:key="@string/pref_android_auto_reinstall"
+    android:title="@string/auto_self_install_action"
+    android:summary="@string/auto_self_install_action_summary"
+    android:persistent="false"
+    app:singleLineTitle="false" />
+  <Preference
+    android:title="@string/auto_self_install_hint_title"
+    android:summary="@string/auto_self_install_hint"
+    android:persistent="false"
+    android:selectable="false"
+    app:singleLineTitle="false" />
+</androidx.preference.PreferenceScreen>

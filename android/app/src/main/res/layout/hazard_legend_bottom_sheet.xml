@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Hazard legend bottom sheet (SCA-54 Rev 10 §6): reuses the menu-sheet chrome
-     (handle + title + RecyclerView) with an added subtitle and footer. -->
+     (handle + title + RecyclerView) with an added subtitle. The closing notes are rows of
+     the list, so they are always reachable by scrolling. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:tools="http://schemas.android.com/tools"
   android:layout_width="match_parent"
@@ -29,7 +30,7 @@
     android:layout_marginEnd="@dimen/margin_base"
     android:layout_marginTop="4dp"
     android:textAppearance="@style/MwmTextAppearance.Body2"
-    tools:text="Every hazard icon on the map, and what you will hear" />
+    tools:text="Every hazard icon and route colour, and what you will hear" />
 
   <androidx.recyclerview.widget.RecyclerView
     android:id="@+id/hazardLegendList"
@@ -38,16 +39,5 @@
     android:layout_marginTop="8dp"
     android:clipToPadding="false"
     android:paddingBottom="8dp" />
-
-  <TextView
-    android:id="@+id/hazardLegendFooter"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:paddingStart="@dimen/margin_base"
-    android:paddingEnd="@dimen/margin_base"
-    android:paddingTop="8dp"
-    android:paddingBottom="@dimen/margin_base"
-    android:textAppearance="@style/MwmTextAppearance.Body2"
-    tools:text="Voice alerts use the same words." />
 
 </LinearLayout>

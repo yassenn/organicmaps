@@ -21,8 +21,12 @@ public:
   /// Set routing progress. Waits current progress status from 0 to 100.
   void OnProgress(float progress) const;
   void OnPointCheck(ms::LatLon const & point) const;
+  /// Called by a router on its thread when |result| has got one more route and the router goes on searching
+  /// for others. The first call brings the main route. |result| must be copied, the router keeps changing it.
+  void OnRouteAdded(RoutesResult const & result) const;
 
   void SetProgressCallback(ProgressCallback const & progressCallback);
+  void SetRouteAddedCallback(RouteCallback const & routeAddedCallback);
   void SetPointCheckCallback(PointCheckCallback const & pointCallback);
 
   void SetTimeout(uint32_t timeoutSec);
@@ -35,6 +39,7 @@ public:
 private:
   ProgressCallback m_progressCallback;
   PointCheckCallback m_pointCallback;
+  RouteCallback m_routeAddedCallback;
 
   base::Cancellable m_cancellable;
 };

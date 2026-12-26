@@ -1,8 +1,10 @@
 package app.organicmaps.car.util;
 
+import android.content.Context;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.car.app.CarContext;
 import androidx.car.app.CarToast;
 import androidx.car.app.OnScreenResultListener;
@@ -120,9 +122,8 @@ public final class UiHelpers
   @NonNull
   public static Action createRadarHereAction(@NonNull CarContext context)
   {
-    return new Action.Builder()
-        .setTitle(context.getString(R.string.hazards_radar_here))
-        .setOnClickListener(() -> RadarHere.tap(context, System.currentTimeMillis(), result -> {
+    return createRadarHereAction(
+        context, () -> RadarHere.tap(context, System.currentTimeMillis(), result -> {
           final int text = switch (result)
           {
             case SAVED -> R.string.hazards_radar_here_saved;
@@ -132,7 +133,20 @@ public final class UiHelpers
             case FAILED -> R.string.hazards_radar_here_failed;
           };
           CarToast.makeText(context, text, CarToast.LENGTH_SHORT).show();
-        }))
+        }));
+  }
+
+  /** The button alone: a small icon and its short name. */
+  @VisibleForTesting
+  @NonNull
+  public static Action createRadarHereAction(@NonNull Context context, @NonNull Runnable onClick)
+  {
+    return new Action.Builder()
+        .setIcon(new CarIcon.Builder(IconCompat.createWithResource(
+                                         context, R.drawable.ic_radar_here))
+                     .build())
+        .setTitle(context.getString(R.string.hazards_radar_here))
+        .setOnClickListener(onClick::run)
         .build();
   }
 

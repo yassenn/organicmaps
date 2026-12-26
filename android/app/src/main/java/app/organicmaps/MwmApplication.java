@@ -23,7 +23,8 @@ import app.organicmaps.background.OsmUploadWork;
 import app.scarpirates.hazards.HazardAlertService;
 import app.scarpirates.hazards.HazardBootstrap;
 import app.scarpirates.hazards.RegionBundleWatcher;
-import app.scarpirates.nearby.NearbyBootstrap;
+import app.scarpirates.fuel.FuelCenter;
+import app.scarpirates.nearby.SqliteNearbyPlaceStore;
 import app.organicmaps.downloader.DownloaderNotifier;
 import app.organicmaps.location.TrackRecordingService;
 import app.organicmaps.routing.NavigationService;
@@ -41,6 +42,7 @@ import app.organicmaps.sdk.routing.RoutingController;
 import app.organicmaps.sdk.util.Config;
 import app.organicmaps.sdk.util.log.Logger;
 import app.organicmaps.sdk.wear.WearBridge;
+import app.organicmaps.selfinstall.AutoSelfInstaller;
 import app.organicmaps.util.ThemeSwitcher;
 import app.organicmaps.util.Utils;
 import java.io.IOException;
@@ -140,14 +142,15 @@ public class MwmApplication extends Application implements Application.ActivityL
     // the phone UI and the car session). Idempotent; never breaks startup.
     HazardBootstrap.onAppCreate(this);
     HazardAlertService.start(this, getLocationHelper());
-    // Nearby layer bootstrap (SCA-149 wave 4): seeds the on-device fuel/SOS store
-    // from the bundled snapshot on first run so both layers work fully offline.
-    // Idempotent; never breaks startup.
-    NearbyBootstrap.onAppCreate(this);
+    // The bundled sample fuel/SOS file is gone: this only deletes its rows from existing installs.
+    SqliteNearbyPlaceStore.migrate(this);
+    // Car data, low-fuel warning and fuel prices (:libs:fuel). Idempotent; never breaks startup.
+    FuelCenter.start(this, getOrganicMaps());
     // SCA-54 Rev 3 §3.4 — the debug scale/FPS overlay ships OFF by default; a developer
     // can re-enable it with the "show_debug_overlay" preference.
     app.organicmaps.sdk.Map.setShowDebugInfo(
         PreferenceManager.getDefaultSharedPreferences(this).getBoolean("show_debug_overlay", false));
+    AutoSelfInstaller.onAppCreate(this);
     initNavigationService();
     // Mirror navigation start/stop to a paired Wear OS device from the routing state owner, so every
     // trigger is covered (phone UI, Android Auto, notification stop). No-op unless the Google Wear

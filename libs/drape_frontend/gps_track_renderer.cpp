@@ -141,7 +141,7 @@ dp::Color GpsTrackRenderer::CalculatePointColor(size_t pointIndex, m2::PointD co
 
   double startAlpha = kMinDayAlpha;
   double endAlpha = kMaxDayAlpha;
-  auto const style = GetStyleReader().GetCurrentStyle();
+  auto const style = GetBaseMapStyle(GetStyleReader().GetCurrentStyle());
   if (style == MapStyle::MapStyleDefaultDark)
   {
     startAlpha = kMinNightAlpha;

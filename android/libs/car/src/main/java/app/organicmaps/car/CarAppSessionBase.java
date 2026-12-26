@@ -65,6 +65,8 @@ public abstract class CarAppSessionBase
     mScreenManager = getCarContext().getCarService(ScreenManager.class);
     mCurrentCountryChangedListener = new CurrentCountryChangedListener();
     getLifecycle().addObserver(this);
+    // Car data and the low-fuel alert (:libs:fuel) live and die with the session.
+    getLifecycle().addObserver(new app.scarpirates.fuel.car.FuelCarSession(getCarContext()));
   }
 
   @CallSuper

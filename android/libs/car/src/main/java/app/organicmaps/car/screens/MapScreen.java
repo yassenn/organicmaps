@@ -1,30 +1,44 @@
 package app.organicmaps.car.screens;
 
+import android.content.Context;
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.car.app.CarContext;
+import androidx.car.app.Screen;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.ActionStrip;
 import androidx.car.app.model.CarIcon;
-import androidx.car.app.model.GridItem;
-import androidx.car.app.model.GridTemplate;
-import androidx.car.app.model.Header;
-import androidx.car.app.model.Item;
-import androidx.car.app.model.ItemList;
 import androidx.car.app.model.Template;
-import androidx.car.app.navigation.model.MapWithContentTemplate;
+import androidx.car.app.navigation.model.NavigationTemplate;
 import androidx.core.graphics.drawable.IconCompat;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleOwner;
 import app.organicmaps.car.R;
 import app.organicmaps.car.screens.bookmarks.BookmarkCategoriesScreen;
 import app.organicmaps.car.screens.search.SearchScreen;
-import app.organicmaps.car.screens.settings.SettingsScreen;
 import app.organicmaps.car.util.SuggestionsHelpers;
 import app.organicmaps.car.util.UiHelpers;
 import app.organicmaps.sdk.OrganicMaps;
 import app.organicmaps.sdk.car.renderer.Renderer;
 import app.organicmaps.sdk.car.screens.BaseMapScreen;
+import app.organicmaps.sdk.util.concurrency.UiThread;
+import java.util.function.Supplier;
 
+/**
+ * The opening car screen: the whole map with a few icon buttons, and a panel only while a hazard warning applies.
+ * Everything else is in {@link MenuScreen}.
+ */
 public class MapScreen extends BaseMapScreen
 {
+  @NonNull
+  private final AfterMapShown mAfterMapShown = new AfterMapShown();
+  @NonNull
+  private final HazardWarningCard mHazardWarning = new HazardWarningCard(this);
+  @NonNull
+  private final RadarHereCarButton mRadarHere = new RadarHereCarButton(this);
+
   public MapScreen(@NonNull CarContext carContext, @NonNull OrganicMaps organicMapsContext,
                    @NonNull Renderer surfaceRenderer)
   {
@@ -35,124 +49,63 @@ public class MapScreen extends BaseMapScreen
   @Override
   protected Template onGetTemplateImpl()
   {
+    final NavigationTemplate.Builder builder = new NavigationTemplate.Builder();
+    builder.setMapActionStrip(
+        UiHelpers.createMapActionStrip(getCarContext(), getSurfaceRenderer(), getLocationHelper()));
+    builder.setActionStrip(createActionStrip(
+        getCarContext(), mRadarHere.isOffered() ? UiHelpers.createRadarHereAction(getCarContext()) : null,
+        this::openSearch, this::openFreeDrive, this::openBookmarks, this::openMenu));
+    mHazardWarning.addTo(builder);
+    if (getScreenManager().getTop() == this)
+      mAfterMapShown.onMapTemplate(UiThread::runLater);
+    return builder.build();
+  }
+
+  @Override
+  public void onStart(@NonNull LifecycleOwner owner)
+  {
+    super.onStart(owner);
+    // Not with every template: a hazard warning refreshes the template often.
     SuggestionsHelpers.updateSuggestions(getCarContext());
-
-    final MapWithContentTemplate.Builder builder = new MapWithContentTemplate.Builder();
-    builder.setMapController(UiHelpers.createMapController(getCarContext(), getSurfaceRenderer(), getLocationHelper()));
-    builder.setActionStrip(createActionStrip());
-    builder.setContentTemplate(createGridTemplate());
-    return builder.build();
   }
 
-  @NonNull
-  private Header createHeader()
+  @Override
+  public void onStop(@NonNull LifecycleOwner owner)
   {
-    final Header.Builder builder = new Header.Builder();
-    builder.setStartHeaderAction(new Action.Builder(Action.APP_ICON).build());
-    builder.setTitle(getCarContext().getString(app.organicmaps.branding.R.string.app_name));
-    return builder.build();
+    super.onStop(owner);
+    mAfterMapShown.clear();
   }
 
+  /**
+   * Four buttons is the template's maximum: on a radar zone [radarHere] comes first, in place of the
+   * free driving button (this very map warns of radars too).
+   */
+  @VisibleForTesting
   @NonNull
-  private ActionStrip createActionStrip()
+  static ActionStrip createActionStrip(@NonNull Context context, @Nullable Action radarHere,
+                                       @NonNull Runnable openSearch, @NonNull Runnable openFreeDrive, @NonNull Runnable openBookmarks,
+                                       @NonNull Runnable openMenu)
   {
-    final Action.Builder freeDriveScreenBuilder = new Action.Builder();
-    freeDriveScreenBuilder.setIcon(
-        new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), R.drawable.ic_steering_wheel)).build());
-    freeDriveScreenBuilder.setOnClickListener(()
-                                                  -> getScreenManager().push(new FreeDriveScreen(
-                                                      getCarContext(), getOrganicMapsContext(), getSurfaceRenderer())));
-
     final ActionStrip.Builder builder = new ActionStrip.Builder();
-    builder.addAction(freeDriveScreenBuilder.build());
-    return builder.build();
+    if (radarHere != null)
+      builder.addAction(radarHere);
+    builder.addAction(createAction(context, R.drawable.ic_search, openSearch).build());
+    if (radarHere == null)
+      builder.addAction(createAction(context, R.drawable.ic_steering_wheel, openFreeDrive).build());
+    return builder
+        .addAction(createAction(context, R.drawable.ic_bookmarks_and_tracks, openBookmarks).build())
+        // The host hides the buttons after some seconds without a touch; the menu button stays.
+        .addAction(
+            createAction(context, R.drawable.ic_menu_open, openMenu).setFlags(Action.FLAG_IS_PERSISTENT).build())
+        .build();
   }
 
   @NonNull
-  private GridTemplate createGridTemplate()
+  private static Action.Builder createAction(@NonNull Context context, @DrawableRes int icon, @NonNull Runnable onClick)
   {
-    final GridTemplate.Builder builder = new GridTemplate.Builder();
-
-    final ItemList.Builder itemsBuilder = new ItemList.Builder();
-    itemsBuilder.addItem(createSearchItem());
-    itemsBuilder.addItem(createCategoriesItem());
-    itemsBuilder.addItem(createBookmarksItem());
-    itemsBuilder.addItem(createHazardsItem());
-    itemsBuilder.addItem(createSettingsItem());
-
-    builder.setHeader(createHeader());
-    builder.setSingleList(itemsBuilder.build());
-    return builder.build();
-  }
-
-  @NonNull
-  private Item createSearchItem()
-  {
-    final CarIcon iconSearch =
-        new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), R.drawable.ic_search)).build();
-
-    final GridItem.Builder builder = new GridItem.Builder();
-    builder.setTitle(getCarContext().getString(R.string.search));
-    builder.setImage(iconSearch);
-    builder.setOnClickListener(this::openSearch);
-    return builder.build();
-  }
-
-  @NonNull
-  private Item createCategoriesItem()
-  {
-    final CarIcon iconCategories =
-        new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), R.drawable.ic_address)).build();
-
-    final GridItem.Builder builder = new GridItem.Builder();
-    builder.setImage(iconCategories);
-    builder.setTitle(getCarContext().getString(R.string.categories));
-    builder.setOnClickListener(this::openCategories);
-    return builder.build();
-  }
-
-  @NonNull
-  private Item createBookmarksItem()
-  {
-    final CarIcon iconBookmarks =
-        new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), R.drawable.ic_bookmarks_and_tracks)).build();
-
-    final GridItem.Builder builder = new GridItem.Builder();
-    builder.setImage(iconBookmarks);
-    builder.setTitle(getCarContext().getString(R.string.bookmarks));
-    builder.setOnClickListener(this::openBookmarks);
-    return builder.build();
-  }
-
-  @NonNull
-  private Item createHazardsItem()
-  {
-    final CarIcon iconHazards =
-        new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), R.drawable.ic_warning_amber)).build();
-
-    final GridItem.Builder builder = new GridItem.Builder();
-    builder.setImage(iconHazards);
-    builder.setTitle(getCarContext().getString(R.string.hazards_screen_title));
-    builder.setOnClickListener(this::openHazards);
-    return builder.build();
-  }
-
-  private void openHazards()
-  {
-    getScreenManager().push(new HazardsScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer()));
-  }
-
-  @NonNull
-  private Item createSettingsItem()
-  {
-    final CarIcon iconSettings =
-        new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), R.drawable.ic_settings)).build();
-
-    final GridItem.Builder builder = new GridItem.Builder();
-    builder.setImage(iconSettings);
-    builder.setTitle(getCarContext().getString(R.string.settings));
-    builder.setOnClickListener(this::openSettings);
-    return builder.build();
+    return new Action.Builder()
+        .setIcon(new CarIcon.Builder(IconCompat.createWithResource(context, icon)).build())
+        .setOnClickListener(onClick::run);
   }
 
   private void openSearch()
@@ -164,12 +117,12 @@ public class MapScreen extends BaseMapScreen
         new SearchScreen.Builder(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer()).build());
   }
 
-  private void openCategories()
+  private void openFreeDrive()
   {
     // Details in UiHelpers.createSettingsAction()
     if (getScreenManager().getTop() != this)
       return;
-    getScreenManager().push(new CategoriesScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer()));
+    getScreenManager().push(new FreeDriveScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer()));
   }
 
   private void openBookmarks()
@@ -181,11 +134,22 @@ public class MapScreen extends BaseMapScreen
         new BookmarkCategoriesScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer()));
   }
 
-  private void openSettings()
+  private void openMenu()
   {
     // Details in UiHelpers.createSettingsAction()
     if (getScreenManager().getTop() != this)
       return;
-    getScreenManager().push(new SettingsScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer()));
+    getScreenManager().push(
+        new MenuScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer(), this::openFromMenu));
+  }
+
+  /** The menu closes itself right after this call. See {@link AfterMapShown} for the detour over the map. */
+  private void openFromMenu(@NonNull Supplier<Screen> screen)
+  {
+    mAfterMapShown.set(() -> {
+      // The car may have been disconnected, or another screen opened, in the meantime.
+      if (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED) && getScreenManager().getTop() == this)
+        getScreenManager().push(screen.get());
+    });
   }
 }

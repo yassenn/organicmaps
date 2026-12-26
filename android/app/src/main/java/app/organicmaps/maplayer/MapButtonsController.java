@@ -23,6 +23,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
+import androidx.appcompat.widget.TooltipCompat;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
@@ -34,11 +35,10 @@ import androidx.lifecycle.ViewModelProvider;
 import app.organicmaps.MwmActivity;
 import app.organicmaps.R;
 import app.organicmaps.hazards.HazardLegendBottomSheetFragment;
-import app.organicmaps.nearby.NearbyFuelActivity;
-import app.organicmaps.nearby.SosProvidersActivity;
 import app.organicmaps.routing.RoutingPlanViewModel;
 import app.organicmaps.settings.SettingsActivity;
 import app.organicmaps.sdk.Framework;
+import app.organicmaps.sdk.bookmarks.data.MapObject;
 import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.downloader.UpdateInfo;
 import app.organicmaps.sdk.location.TrackRecorder;
@@ -48,10 +48,12 @@ import app.organicmaps.sdk.maplayer.traffic.TrafficManager;
 import app.organicmaps.sdk.routing.RoutingController;
 import app.organicmaps.sdk.util.Config;
 import app.organicmaps.search.SearchPageViewModel;
+import app.organicmaps.util.BuildVersion;
 import app.organicmaps.util.ThemeUtils;
 import app.organicmaps.util.UiUtils;
 import app.organicmaps.util.Utils;
 import app.organicmaps.util.WindowInsetUtils;
+import app.scarpirates.fuel.FuelActivity;
 import app.scarpirates.hazards.Hazard;
 import app.scarpirates.hazards.HazardAlert;
 import app.scarpirates.hazards.HazardAlertService;
@@ -78,12 +80,19 @@ import java.util.Map;
 
 public class MapButtonsController extends Fragment
 {
+  private static final int[] BOTTOM_BUTTONS = {R.id.btn_directions, R.id.help_button, R.id.btn_search,
+                                               R.id.btn_bookmarks, R.id.menu_button};
+
   Map<MapButtons, View> mButtonsMap;
   private View mFrame;
   private View mInnerLeftButtonsFrame;
   private View mInnerRightButtonsFrame;
   @Nullable
   private View mBottomButtonsFrame;
+  // The build version, in the regular layout only: the navigation panel has no room for it.
+  @Nullable
+  private TextView mBuildVersion;
+  private boolean mBottomButtonsHidden;
   @Nullable
   private LayersButton mToggleMapLayerButton;
   @Nullable
@@ -147,6 +156,8 @@ public class MapButtonsController extends Fragment
   private final Observer<Integer> mRoutingBottomDistanceToTopObserver = translationY -> move(translationY, false);
   private final Observer<Boolean> mBottomButtonHiddenObserver = this::setBottomButtonsHidden;
   private final Observer<Integer> mSearchPageDistanceToTopObserver = this::moveForSearch;
+  private final Observer<MapObject> mMapObjectObserver = mapObject -> updateBuildVersion();
+  private final Observer<Boolean> mSearchEnabledObserver = enabled -> updateBuildVersion();
   private final Observer<Boolean> mButtonHiddenObserver = this::setButtonsHidden;
   private final Observer<Integer> mMyPositionModeObserver = this::updateNavMyPositionButton;
   private final Observer<SearchWheel.SearchOption> mSearchOptionObserver = this::onSearchOptionChange;
@@ -180,6 +191,9 @@ public class MapButtonsController extends Fragment
     mInnerLeftButtonsFrame = mFrame.findViewById(R.id.map_buttons_inner_left);
     mInnerRightButtonsFrame = mFrame.findViewById(R.id.map_buttons_inner_right);
     mBottomButtonsFrame = mFrame.findViewById(R.id.map_buttons_bottom);
+    mBuildVersion = mFrame.findViewById(R.id.build_version);
+    if (mBuildVersion != null)
+      mBuildVersion.setText(BuildVersion.label());
 
     final FloatingActionButton helpButton = mFrame.findViewById(R.id.help_button);
     // Portrait dock: the first slot is Directions (route planning), not the upstream Help button.
@@ -235,6 +249,8 @@ public class MapButtonsController extends Fragment
                         (v) -> mMapButtonClickListener.onSearchCanceled(), mMapButtonsViewModel, mSearchPageViewModel);
     final View searchButton = mFrame.findViewById(R.id.btn_search);
 
+    setupBottomButtonTooltips();
+
     // Used to get the maximum height the buttons will evolve in
     mFrame.addOnLayoutChangeListener(new MapButtonsController.ContentViewLayoutChangeListener(mFrame));
 
@@ -262,6 +278,19 @@ public class MapButtonsController extends Fragment
     setupPlacesFab();
     setupNearbyFab();
     return mFrame;
+  }
+
+  /** The bottom buttons are icons only: a long press shows the name that TalkBack reads. */
+  private void setupBottomButtonTooltips()
+  {
+    if (mBottomButtonsFrame == null)
+      return;
+    for (int id : BOTTOM_BUTTONS)
+    {
+      final View button = mBottomButtonsFrame.findViewById(id);
+      if (button != null)
+        TooltipCompat.setTooltipText(button, button.getContentDescription());
+    }
   }
 
   /** SCA-149 wave 3b — the parking FAB opens the save/clear sheet. */
@@ -301,7 +330,10 @@ public class MapButtonsController extends Fragment
     });
   }
 
-  /** SCA-149 wave 4 — the Nearby FAB opens a chooser for the two open-data layers. */
+  private static final int[] FUEL_PAGES = {FuelActivity.PAGE_STATIONS, FuelActivity.PAGE_SOS, FuelActivity.PAGE_CAR,
+                                           FuelActivity.PAGE_SETTINGS};
+
+  /** The Nearby FAB opens a chooser: fuel stations, emergency numbers, car data, fuel settings. */
   private void setupNearbyFab()
   {
     final View fab = mFrame.findViewById(R.id.nearby_fab);
@@ -310,11 +342,11 @@ public class MapButtonsController extends Fragment
     mButtonsMap.put(MapButtons.nearby, fab);
     fab.setOnClickListener(v -> new AlertDialog.Builder(requireContext())
         .setTitle(R.string.scar_nearby)
-        .setItems(new CharSequence[] { getString(R.string.scar_nearby_fuel), getString(R.string.scar_nearby_sos) },
-            (dialog, which) -> {
-              final Class<?> target = which == 0 ? NearbyFuelActivity.class : SosProvidersActivity.class;
-              startActivity(new android.content.Intent(requireContext(), target));
-            })
+        .setItems(new CharSequence[] { getString(R.string.scar_nearby_fuel), getString(R.string.scar_nearby_sos),
+                                       getString(app.scarpirates.fuel.R.string.fuel_title_car),
+                                       getString(app.scarpirates.fuel.R.string.fuel_title_settings) },
+            // Item order matches FuelActivity.PAGE_STATIONS, PAGE_SOS, PAGE_CAR, PAGE_SETTINGS.
+            (dialog, which) -> FuelActivity.open(requireContext(), FUEL_PAGES[which]))
         .show());
   }
 
@@ -419,6 +451,7 @@ public class MapButtonsController extends Fragment
       text.setText(alertText(alert));
     card.setVisibility(View.VISIBLE);
     keepRadarHereClear();
+    updateBuildVersion();
     mAlerterHandler.removeCallbacksAndMessages(null);
     mAlerterHandler.postDelayed(this::hideHazardAlerter, ALERTER_ACTIVE_MS);
   }
@@ -437,7 +470,7 @@ public class MapButtonsController extends Fragment
         new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
     lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
-    lp.bottomMargin = (int) (96 * getResources().getDisplayMetrics().density);
+    lp.bottomMargin = cardBottomMargin();
     final View still = card.findViewById(R.id.scar_alerter_still);
     if (still != null)
       still.setOnClickListener(v -> onHazardVote(true));
@@ -449,10 +482,18 @@ public class MapButtonsController extends Fragment
     return card;
   }
 
+  /** The hazard cards sit just above the bottom buttons. */
+  private int cardBottomMargin()
+  {
+    return getResources().getDimensionPixelSize(R.dimen.scar_dock_height)
+        + getResources().getDimensionPixelSize(R.dimen.scar_space_4);
+  }
+
   private void hideHazardAlerter()
   {
     if (mAlertCard != null)
       mAlertCard.setVisibility(View.GONE);
+    updateBuildVersion();
     mAlertCardHazard = null;
     keepRadarHereClear();
     mAlerterHandler.removeCallbacksAndMessages(null);
@@ -507,6 +548,7 @@ public class MapButtonsController extends Fragment
       text.setText(alertText(alert));
     card.setVisibility(View.VISIBLE);
     keepRadarHereClear();
+    updateBuildVersion();
     mDirectionHandler.removeCallbacksAndMessages(null);
     mDirectionHandler.postDelayed(this::hideDirectionCard, DIRECTION_ACTIVE_MS);
   }
@@ -525,7 +567,7 @@ public class MapButtonsController extends Fragment
           new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
       rlp.addRule(RelativeLayout.CENTER_HORIZONTAL);
       rlp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
-      rlp.bottomMargin = (int) (96 * getResources().getDisplayMetrics().density);
+      rlp.bottomMargin = cardBottomMargin();
       lp = rlp;
     }
     else if (mFrame instanceof ConstraintLayout)
@@ -574,6 +616,7 @@ public class MapButtonsController extends Fragment
   {
     if (mDirectionCard != null)
       mDirectionCard.setVisibility(View.GONE);
+    updateBuildVersion();
     mDirectionCardHazard = null;
     keepRadarHereClear();
     mDirectionHandler.removeCallbacksAndMessages(null);
@@ -590,6 +633,8 @@ public class MapButtonsController extends Fragment
     hideHazardAlerter();
     if (alert == null)
       return;
+    if (!confirm)
+      HazardAlertService.dismissWarning(alert.getHazard().getId());
     HazardStore store = null;
     try
     {
@@ -679,6 +724,20 @@ public class MapButtonsController extends Fragment
   {
     if (mBottomButtonsFrame != null)
       UiUtils.showIf(!hide, mBottomButtonsFrame);
+    mBottomButtonsHidden = hide;
+    updateBuildVersion();
+  }
+
+  /** The build version gives way to the route plan, the place page, the search and the hazard cards. */
+  private void updateBuildVersion()
+  {
+    if (mBuildVersion == null)
+      return;
+    final boolean sheetOpen = mPlacePageViewModel.getMapObject().getValue() != null
+                           || Boolean.TRUE.equals(mSearchPageViewModel.getSearchEnabled().getValue());
+    final boolean cardShown = (mAlertCard != null && UiUtils.isVisible(mAlertCard))
+                           || (mDirectionCard != null && UiUtils.isVisible(mDirectionCard));
+    UiUtils.showIf(!mBottomButtonsHidden && !sheetOpen && !cardShown, mBuildVersion);
   }
 
   public void showButton(boolean show, MapButtonsController.MapButtons button)
@@ -971,6 +1030,8 @@ public class MapButtonsController extends Fragment
     mMapButtonsViewModel.getBottomButtonsHidden().observe(viewLifecycleOwner, mBottomButtonHiddenObserver);
     mMapButtonsViewModel.getButtonsHidden().observe(viewLifecycleOwner, mButtonHiddenObserver);
     mSearchPageViewModel.getSearchPageDistanceToTop().observe(viewLifecycleOwner, mSearchPageDistanceToTopObserver);
+    mPlacePageViewModel.getMapObject().observe(viewLifecycleOwner, mMapObjectObserver);
+    mSearchPageViewModel.getSearchEnabled().observe(viewLifecycleOwner, mSearchEnabledObserver);
     mMapButtonsViewModel.getMyPositionMode().observe(viewLifecycleOwner, mMyPositionModeObserver);
     mMapButtonsViewModel.getSearchOption().observe(viewLifecycleOwner, mSearchOptionObserver);
     mMapButtonsViewModel.getTrackRecorderState().observe(viewLifecycleOwner, mTrackRecorderObserver);

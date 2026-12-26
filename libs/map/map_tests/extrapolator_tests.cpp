@@ -2,6 +2,8 @@
 
 #include "map/extrapolation/extrapolator.hpp"
 
+#include "geometry/distance_on_sphere.hpp"
+
 #include "platform/location.hpp"
 
 #include "base/math.hpp"
@@ -67,6 +69,75 @@ UNIT_TEST(LinearExtrapolation)
                                         3.0 /* m_altitude */, 14.0 /* m_speed */);
     TestGpsInfo(LinearExtrapolation(loc1, loc2, 1000 /* timeAfterPoint2Ms */), expected);
   }
+}
+
+GpsInfo GetMovingInfo(double timestampS, double speed, double bearing)
+{
+  auto info = GetGpsInfo(timestampS, 36.7 /* lat */, -4.4 /* lon */, 0.0 /* altitude */, speed);
+  info.m_bearing = bearing;
+  return info;
+}
+
+double DistanceM(GpsInfo const & a, GpsInfo const & b)
+{
+  return ms::DistanceOnEarth(a.GetLatLon(), b.GetLatLon());
+}
+
+UNIT_TEST(PredictMotion)
+{
+  // Even speed, to the east.
+  {
+    auto const last = GetMovingInfo(1.0, 20.0, 90.0);
+    auto const res = PredictMotion(GetMovingInfo(0.0, 20.0, 90.0), last, 500);
+    TEST_ALMOST_EQUAL_ABS(DistanceM(last, res), 10.0, 0.05, ());
+    TEST_GREATER(res.m_longitude, last.m_longitude, ());
+    TEST_ALMOST_EQUAL_ABS(res.m_latitude, last.m_latitude, 1e-9, ());
+    TEST_ALMOST_EQUAL_ABS(res.m_timestamp, 1.5, 1e-9, ());
+    TEST_ALMOST_EQUAL_ABS(res.m_bearing, 90.0, 1e-9, ());
+    TEST_ALMOST_EQUAL_ABS(DistanceM(last, PredictMotion(GpsInfo(), last, 0)), 0.0, 1e-3, ("Starts at the fix"));
+  }
+  // Brakes with 4 m/s^2 from 4 m/s: stands after a second and 2 metres, and stays there.
+  {
+    auto const last = GetMovingInfo(1.0, 4.0, 0.0);
+    for (uint64_t const ms : {1000, 1500, 1900})
+    {
+      auto const res = PredictMotion(GetMovingInfo(0.0, 8.0, 0.0), last, ms);
+      TEST_ALMOST_EQUAL_ABS(DistanceM(last, res), 2.0, 0.05, (ms));
+      TEST_ALMOST_EQUAL_ABS(res.m_speed, 0.0, 1e-9, (ms));
+    }
+  }
+  // Stands.
+  TEST_ALMOST_EQUAL_ABS(DistanceM(GetMovingInfo(1.0, 0.0, 0.0),
+                                  PredictMotion(GetMovingInfo(0.0, 0.0, 0.0), GetMovingInfo(1.0, 0.0, 0.0), 1000)),
+                        0.0, 1e-3, ());
+  // Two providers, 50 ms apart and 3 m beside each other: not a car with 60 m/s, and no sudden braking.
+  {
+    auto other = GetMovingInfo(0.95, 12.0, 0.0);
+    other.m_latitude += 3.0 / 111194.9;
+    auto const last = GetMovingInfo(1.0, 10.0, 0.0);
+    auto const res = PredictMotion(other, last, 1000);
+    TEST_ALMOST_EQUAL_ABS(DistanceM(last, res), 10.0, 0.05, ());
+    TEST_GREATER(res.m_latitude, last.m_latitude, ());
+  }
+  // Without a speed as before.
+  {
+    auto a = GetMovingInfo(0.0, -1.0, 0.0);
+    auto b = GetMovingInfo(1.0, -1.0, 0.0);
+    b.m_latitude += 0.0001;
+    TestGpsInfo(PredictMotion(a, b, 400), LinearExtrapolation(a, b, 400));
+    TestGpsInfo(PredictMotion(GpsInfo(), b, 400), b);
+  }
+}
+
+UNIT_TEST(Extrapolator_IsPredicted)
+{
+  auto const walking = GetMovingInfo(0.0, 1.4, 0.0);
+  auto const driving = GetMovingInfo(0.0, 8.0, 0.0);
+  using Mode = Extrapolator::Mode;
+  TEST(!Extrapolator::IsPredicted(Mode::Off, driving), ());
+  TEST(!Extrapolator::IsPredicted(Mode::Driving, walking), ());
+  TEST(Extrapolator::IsPredicted(Mode::Driving, driving), ());
+  TEST(Extrapolator::IsPredicted(Mode::Always, walking), ());
 }
 
 UNIT_TEST(AreCoordsGoodForExtrapolation)

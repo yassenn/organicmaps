@@ -16,7 +16,9 @@
 #include "platform/platform.hpp"
 
 #include "base/macros.hpp"
+#include "base/math.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #ifdef DEBUG
@@ -36,6 +38,20 @@ uint64_t constexpr kLongTouchMs = 500;
 uint64_t constexpr kKineticDelayMs = 500;
 
 float constexpr kForceTapThreshold = 0.75;
+
+// The whole range of the tilt takes this part of the screen height.
+double constexpr kTiltRangeInScreenHeights = 0.45;
+// A smaller tilt is made flat at the end of the gesture.
+double constexpr kFlatTilt = math::DegToRad(3.0);
+// Fingers that move together may differ by this part of their way.
+double constexpr kTiltFingersDifference = 0.4;
+// The way of the fingers may be up to 30 degrees off the vertical.
+double constexpr kTiltDirectionRatio = 1.7;
+
+double GetMiddleY(Touch const & t1, Touch const & t2)
+{
+  return (static_cast<double>(t1.m_location.y) + t2.m_location.y) / 2.0;
+}
 
 size_t GetValidTouchesCount(std::array<Touch, 2> const & touches)
 {
@@ -67,6 +83,9 @@ char const * UserEventStream::TWO_FINGERS_TAP = "TwoFingersTap";
 char const * UserEventStream::BEGIN_DOUBLE_TAP_AND_HOLD = "BeginDoubleTapAndHold";
 char const * UserEventStream::DOUBLE_TAP_AND_HOLD = "DoubleTapAndHold";
 char const * UserEventStream::END_DOUBLE_TAP_AND_HOLD = "EndDoubleTapAndHold";
+char const * UserEventStream::BEGIN_TILT = "BeginTilt";
+char const * UserEventStream::TILT = "Tilt";
+char const * UserEventStream::END_TILT = "EndTilt";
 #endif
 
 void TouchEvent::SetFirstTouch(Touch const & touch)
@@ -254,6 +273,12 @@ ScreenBase const & UserEventStream::ProcessEvents(bool & modelViewChanged, bool 
       m_needTrackCenter = false;
       ref_ptr<SetAutoPerspectiveEvent> perspectiveEvent = make_ref(e);
       SetAutoPerspective(perspectiveEvent->IsAutoPerspective());
+    }
+    break;
+    case UserEvent::EventType::ManualTilt:
+    {
+      ref_ptr<ManualTiltEvent> tiltEvent = make_ref(e);
+      breakAnim = OnManualTilt(tiltEvent);
     }
     break;
     case UserEvent::EventType::VisibleViewport:
@@ -581,7 +606,9 @@ bool UserEventStream::SetScreen(ScreenBase const & endScreen, bool isAnim,
       {
         drape_ptr<ParallelAnimation> parallelAnim = make_unique_dp<ParallelAnimation>();
         parallelAnim->SetCustomType(kParallelLinearAnim);
-        parallelAnim->AddAnimation(parallelAnimCreator(nullptr /* syncAnim */));
+        // The marker and the map move together, otherwise the marker sways on the screen.
+        parallelAnim->AddAnimation(
+            parallelAnimCreator(anim->GetType() == Animation::Type::MapLinear ? make_ref(anim) : nullptr));
         parallelAnim->AddAnimation(std::move(anim));
         m_animationSystem.CombineAnimation(std::move(parallelAnim));
       }
@@ -697,11 +724,53 @@ bool UserEventStream::SetFollowAndRotate(m2::PointD const & userPos, m2::PointD 
 
 void UserEventStream::SetAutoPerspective(bool isAutoPerspective)
 {
-  if (isAutoPerspective)
-    m_navigator.Enable3dMode();
-  else
-    m_navigator.Disable3dMode();
+  // The manual tilt stays, the new mode is used after it.
+  if (!GetCurrentScreen().HasManualTilt())
+  {
+    if (isAutoPerspective)
+      m_navigator.Enable3dMode();
+    else
+      m_navigator.Disable3dMode();
+  }
   m_navigator.SetAutoPerspective(isAutoPerspective);
+}
+
+bool UserEventStream::OnManualTilt(ref_ptr<ManualTiltEvent> tiltEvent)
+{
+  if (m_state == STATE_TILT)
+    EndTilt();
+
+  bool const hasTilt = GetCurrentScreen().HasManualTilt();
+  switch (tiltEvent->GetAction())
+  {
+  case ManualTiltEvent::Action::Reset:
+    m_suspendedTilt.reset();
+    if (!hasTilt)
+      return false;
+    // The ends of the animations are calculated for the current tilt.
+    ResetMapPlaneAnimations();
+    return m_navigator.ResetManualTilt(GetTiltAnchor());
+
+  case ManualTiltEvent::Action::Suspend:
+    m_isTiltAllowed = false;
+    if (!hasTilt)
+      return false;
+    m_suspendedTilt = GetCurrentScreen().GetManualTilt();
+    ResetMapPlaneAnimations();
+    return m_navigator.ResetManualTilt(GetTiltAnchor());
+
+  case ManualTiltEvent::Action::Resume:
+  {
+    m_isTiltAllowed = true;
+    if (!m_suspendedTilt)
+      return false;
+    ResetMapPlaneAnimations();
+    bool const isChanged = m_navigator.SetManualTilt(*m_suspendedTilt, GetTiltAnchor());
+    m_suspendedTilt.reset();
+    return isChanged;
+  }
+  }
+  UNREACHABLE();
 }
 
 void UserEventStream::ResetAnimations(Animation::Type animType, bool rewind, bool finishAll)
@@ -780,8 +849,16 @@ bool UserEventStream::TouchDown(std::array<Touch, 2> const & touches)
   // Interrupt kinetic scroll on touch down.
   m_animationSystem.FinishAnimations(Animation::Type::KineticScroll, false /* rewind */, true /* finishAll */);
 
+  m_ignoreMoveUntilTouchDown = false;
+  if (m_state != STATE_SCALE && m_state != STATE_TILT)
+    m_twoFingersGesture = TwoFingersGesture::Unknown;
+
   if (touchCount == 1)
   {
+    // The end of the previous two fingers touch was lost.
+    if (m_state == STATE_TAP_TWO_FINGERS)
+      m_state = STATE_EMPTY;
+
     if (!DetectDoubleTap(touches[0]))
     {
       if (m_state == STATE_EMPTY)
@@ -802,24 +879,28 @@ bool UserEventStream::TouchDown(std::array<Touch, 2> const & touches)
   {
     switch (m_state)
     {
-    case STATE_EMPTY: BeginTwoFingersTap(touches[0], touches[1]); break;
+    case STATE_EMPTY: BeginTwoFingers(touches[0], touches[1], true /* isTapPossible */); break;
+    case STATE_TAP_TWO_FINGERS:
+      m_state = STATE_EMPTY;
+      BeginTwoFingers(touches[0], touches[1], m_isTwoFingersTapPossible);
+      break;
     case STATE_FILTER:
       CancelFilter(touches[0]);
-      BeginScale(touches[0], touches[1]);
+      BeginTwoFingers(touches[0], touches[1], false /* isTapPossible */);
       break;
     case STATE_TAP_DETECTION:
     case STATE_WAIT_DOUBLE_TAP:
     case STATE_WAIT_DOUBLE_TAP_HOLD:
       CancelTapDetector();
-      BeginTwoFingersTap(touches[0], touches[1]);
+      BeginTwoFingers(touches[0], touches[1], true /* isTapPossible */);
       break;
     case STATE_DOUBLE_TAP_HOLD:
       EndDoubleTapAndHold(touches[0]);
-      BeginScale(touches[0], touches[1]);
+      BeginTwoFingers(touches[0], touches[1], false /* isTapPossible */);
       break;
     case STATE_DRAG:
       isMapTouch = EndDrag(touches[0], true /* cancelled */);
-      BeginScale(touches[0], touches[1]);
+      BeginTwoFingers(touches[0], touches[1], false /* isTapPossible */);
       break;
     default: break;
     }
@@ -843,12 +924,21 @@ bool UserEventStream::TouchMove(std::array<Touch, 2> const & touches)
   {
   case STATE_EMPTY:
     if (touchCount == 1)
-      if (CheckDrag(touches, m_dragThreshold))
+    {
+      if (!m_ignoreMoveUntilTouchDown && CheckDrag(touches, m_dragThreshold))
         BeginDrag(touches[0]);
       else
         isMapTouch = false;
+    }
+    else if (m_twoFingersGesture != TwoFingersGesture::Unknown)
+    {
+      // Something else interrupted the gesture, but the fingers are still down.
+      BeginTwoFingersGesture(m_twoFingersGesture, touches[0], touches[1]);
+    }
     else
-      BeginScale(touches[0], touches[1]);
+    {
+      BeginTwoFingers(touches[0], touches[1], false /* isTapPossible */);
+    }
     break;
   case STATE_TAP_TWO_FINGERS:
     if (touchCount == 2)
@@ -857,10 +947,20 @@ bool UserEventStream::TouchMove(std::array<Touch, 2> const & touches)
       if (m_twoFingersTouches[0].SquaredLength(touches[0].m_location) > threshold ||
           m_twoFingersTouches[1].SquaredLength(touches[1].m_location) > threshold)
       {
-        BeginScale(touches[0], touches[1]);
+        m_isTwoFingersTapPossible = false;
+        auto const gesture = RecognizeTwoFingers(touches[0], touches[1]);
+        if (gesture != TwoFingersGesture::Unknown)
+          BeginTwoFingersGesture(gesture, touches[0], touches[1]);
       }
       else
         isMapTouch = false;
+    }
+    else
+    {
+      // A finger was lifted without a notice.
+      m_state = STATE_EMPTY;
+      m_ignoreMoveUntilTouchDown = true;
+      isMapTouch = false;
     }
     break;
   case STATE_FILTER:
@@ -884,6 +984,7 @@ bool UserEventStream::TouchMove(std::array<Touch, 2> const & touches)
     {
       ASSERT_EQUAL(GetValidTouchesCount(m_touches), 1, ());
       EndDrag(m_touches[0], true /* cancelled */);
+      BeginTwoFingers(touches[0], touches[1], false /* isTapPossible */);
     }
     else
     {
@@ -900,6 +1001,12 @@ bool UserEventStream::TouchMove(std::array<Touch, 2> const & touches)
     {
       Scale(touches[0], touches[1]);
     }
+    break;
+  case STATE_TILT:
+    if (touchCount < 2)
+      EndTilt();
+    else
+      Tilt(touches[0], touches[1]);
     break;
   default: ASSERT(false, ()); break;
   }
@@ -939,6 +1046,7 @@ bool UserEventStream::TouchCancel(std::array<Touch, 2> const & touches)
     ASSERT_EQUAL(touchCount, 2, ());
     EndScale(touches[0], touches[1]);
     break;
+  case STATE_TILT: EndTilt(); break;
   default: ASSERT(false, ()); break;
   }
   UpdateTouches(touches);
@@ -968,8 +1076,10 @@ bool UserEventStream::TouchUp(std::array<Touch, 2> const & touches)
       CancelTapDetector();
     break;
   case STATE_TAP_TWO_FINGERS:
-    if (touchCount == 2)
+    if (touchCount == 2 && m_isTwoFingersTapPossible)
       EndTwoFingersTap();
+    else
+      m_state = STATE_EMPTY;
     break;
   case STATE_WAIT_DOUBLE_TAP_HOLD:
     ASSERT_EQUAL(touchCount, 1, ());
@@ -991,9 +1101,11 @@ bool UserEventStream::TouchUp(std::array<Touch, 2> const & touches)
       EndScale(touches[0], touches[1]);
     }
     break;
+  case STATE_TILT: EndTilt(); break;
   default: ASSERT(false, ()); break;
   }
 
+  m_twoFingersGesture = TwoFingersGesture::Unknown;
   UpdateTouches(touches);
   return isMapTouch;
 }
@@ -1003,13 +1115,60 @@ void UserEventStream::UpdateTouches(std::array<Touch, 2> const & touches)
   m_touches = touches;
 }
 
-void UserEventStream::BeginTwoFingersTap(Touch const & t1, Touch const & t2)
+void UserEventStream::BeginTwoFingers(Touch const & t1, Touch const & t2, bool isTapPossible)
 {
-  TEST_CALL(TWO_FINGERS_TAP);
+  if (isTapPossible)
+  {
+    TEST_CALL(TWO_FINGERS_TAP);
+  }
   ASSERT_EQUAL(m_state, STATE_EMPTY, ());
   m_state = STATE_TAP_TWO_FINGERS;
+  m_isTwoFingersTapPossible = isTapPossible;
   m_twoFingersTouches[0] = t1.m_location;
   m_twoFingersTouches[1] = t2.m_location;
+}
+
+// It is a tilt when two fingers that are side by side both go up or both go down. Anything else is a scale, which is
+// also a rotation and a move, and it has to begin as soon as one finger shows that it is not a tilt.
+UserEventStream::TwoFingersGesture UserEventStream::RecognizeTwoFingers(Touch const & t1, Touch const & t2) const
+{
+  m2::PointD const start1(m_twoFingersTouches[0]);
+  m2::PointD const start2(m_twoFingersTouches[1]);
+  m2::PointD const between = start2 - start1;
+  if (!m_isTiltAllowed || std::fabs(between.y) > std::fabs(between.x))
+    return TwoFingersGesture::Scale;
+
+  // Nothing to tilt when the map is zoomed out.
+  if (ScreenBase::CalculateManualTiltLimit(GetCurrentScreen().GetScale()) <= 0.0)
+    return TwoFingersGesture::Scale;
+
+  m2::PointD const way1 = m2::PointD(t1.m_location) - start1;
+  m2::PointD const way2 = m2::PointD(t2.m_location) - start2;
+  double const threshold = std::sqrt(m_dragThreshold);
+  double const minWay = std::min(way1.Length(), way2.Length());
+
+  // It covers one finger at rest, a pinch, a rotation: all that changes the vector between the fingers.
+  if ((way2 - way1).Length() > std::max(threshold, kTiltFingersDifference * minWay))
+    return TwoFingersGesture::Scale;
+
+  m2::PointD const way = way1 + way2;
+  if (std::fabs(way.y) < kTiltDirectionRatio * std::fabs(way.x))
+    return TwoFingersGesture::Scale;
+
+  // The second finger is late, wait for it.
+  if (minWay <= threshold)
+    return TwoFingersGesture::Unknown;
+
+  return way1.y * way2.y > 0.0 ? TwoFingersGesture::Tilt : TwoFingersGesture::Scale;
+}
+
+void UserEventStream::BeginTwoFingersGesture(TwoFingersGesture gesture, Touch const & t1, Touch const & t2)
+{
+  m_twoFingersGesture = gesture;
+  if (gesture == TwoFingersGesture::Tilt && m_isTiltAllowed)
+    BeginTilt(t1, t2);
+  else
+    BeginScale(t1, t2);
 }
 
 void UserEventStream::EndTwoFingersTap()
@@ -1133,6 +1292,89 @@ void UserEventStream::EndScale(Touch const & t1, Touch const & t2)
   m_navigator.StopScale(touch1, touch2);
 
   m_kineticTimer.Reset();
+}
+
+m2::PointD UserEventStream::GetTiltAnchor() const
+{
+  m2::PointD anchor =
+      m_visibleViewport.IsValid() ? m_visibleViewport.Center() : GetCurrentScreen().PixelRectIn3d().Center();
+  // It is the place of the position mark when the map follows it.
+  if (m_listener)
+    m_listener->CorrectScalePoint(anchor);
+  return anchor;
+}
+
+void UserEventStream::BeginTilt(Touch const & t1, Touch const & t2)
+{
+  TEST_CALL(BEGIN_TILT);
+  ASSERT(m_state == STATE_EMPTY || m_state == STATE_TAP_TWO_FINGERS, ());
+  m_state = STATE_TILT;
+
+  // The animations that follow the position calculate the map from it in every frame, so they go on with any tilt.
+  // The others move the center of the plane to a place calculated for the current tilt.
+  bool const isFollowing =
+      m_animationSystem.FindAnimation<MapFollowAnimation>(Animation::Type::MapFollow) != nullptr ||
+      m_animationSystem.FindAnimation<ParallelAnimation>(Animation::Type::Parallel, kParallelFollowAnim.c_str()) !=
+          nullptr;
+  if (!isFollowing)
+    ResetMapPlaneAnimations();
+
+  m_tiltAngle = GetCurrentScreen().GetRotationAngle();
+  m_lastTiltY = GetMiddleY(t1, t2);
+
+  if (m_listener)
+    m_listener->OnTiltStarted();
+}
+
+void UserEventStream::Tilt(Touch const & t1, Touch const & t2)
+{
+  TEST_CALL(TILT);
+  ASSERT_EQUAL(m_state, STATE_TILT, ());
+
+  double const y = GetMiddleY(t1, t2);
+  double const wayUp = m_lastTiltY - y;
+  m_lastTiltY = y;
+  if (wayUp == 0.0)
+    return;
+
+  // Results of the finished animations are calculated for the current tilt, take them before it changes.
+  ApplyAnimations();
+
+  ScreenBase const & screen = GetCurrentScreen();
+  double const limit = ScreenBase::CalculateManualTiltLimit(screen.GetScale());
+  if (limit <= 0.0)
+    return;
+
+  double const range = kTiltRangeInScreenHeights * screen.PixelRectIn3d().SizeY();
+  m_tiltAngle = math::Clamp(m_tiltAngle + wayUp / range * ScreenBase::GetMaxManualTilt(), 0.0, limit);
+
+  // At the limit of this zoom keep the larger angle that was set at another one.
+  double const angle = m_tiltAngle < limit ? m_tiltAngle : std::max(limit, screen.GetManualTilt());
+  if (m_navigator.SetManualTilt(angle, GetTiltAnchor()))
+    m_modelViewChanged = true;
+}
+
+void UserEventStream::EndTilt()
+{
+  TEST_CALL(END_TILT);
+  ASSERT_EQUAL(m_state, STATE_TILT, ());
+  m_state = STATE_EMPTY;
+  m_ignoreMoveUntilTouchDown = true;
+  m_kineticTimer.Reset();
+
+  ScreenBase const & screen = GetCurrentScreen();
+  if (screen.HasManualTilt() && screen.GetManualTilt() < kFlatTilt)
+  {
+    ApplyAnimations();
+    // The flat map has to be kept only if there is an automatic tilt.
+    bool const isChanged = screen.isAutoPerspective() ? m_navigator.SetManualTilt(0.0, GetTiltAnchor())
+                                                      : m_navigator.ResetManualTilt(GetTiltAnchor());
+    if (isChanged)
+      m_modelViewChanged = true;
+  }
+
+  if (m_listener)
+    m_listener->OnTiltEnded();
 }
 
 void UserEventStream::BeginTapDetector()
@@ -1284,7 +1526,7 @@ void UserEventStream::EndDoubleTapAndHold(Touch const & touch)
 
 bool UserEventStream::IsInUserAction() const
 {
-  return m_state == STATE_DRAG || m_state == STATE_SCALE;
+  return m_state == STATE_DRAG || m_state == STATE_SCALE || m_state == STATE_TILT;
 }
 
 bool UserEventStream::IsWaitingForActionCompletion() const

@@ -2,7 +2,7 @@
   xmlns:app="http://schemas.android.com/apk/res-auto"
   xmlns:tools="http://schemas.android.com/tools"
   android:layout_width="match_parent"
-  android:layout_height="50dp">
+  android:layout_height="@dimen/manage_route_row_height">
 
   <ImageView
     android:id="@+id/type_icon"

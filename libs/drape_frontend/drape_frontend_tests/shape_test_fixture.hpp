@@ -42,6 +42,12 @@ public:
   /// Add a shape to the current batch. Only valid inside the Render() callback.
   void AddShape(drape_ptr<MapShape> && shape);
 
+  /// Draw something that is not a MapShape, after the shapes. Only valid inside the Render() callback.
+  using DrawFn = std::function<void(ref_ptr<dp::GraphicsContext>, ref_ptr<gpu::ProgramManager>)>;
+  void AddDrawing(DrawFn && fn) { m_drawings.push_back(std::move(fn)); }
+  ref_ptr<dp::GraphicsContext> GetContext() { return make_ref(m_context); }
+  ref_ptr<dp::TextureManager> GetTextureManager() { return make_ref(m_texMng); }
+
   /// The last rendered frame; valid after Render() returns.
   QImage const & GetLastImage() const { return m_lastImage; }
 
@@ -67,6 +73,7 @@ private:
   std::unique_ptr<dp::Batcher> m_batcher;
 
   std::vector<BucketEntry> m_buckets;
+  std::vector<DrawFn> m_drawings;
   QImage m_lastImage;
 };
 }  // namespace df::test_support

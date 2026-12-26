@@ -267,6 +267,11 @@ final class RoutingBottomMenuController
     mSaveButton.setAlpha(enabled ? 1.0f : SAVE_BUTTON_DISABLED_ALPHA);
   }
 
+  boolean hasEmptyRouteSlot()
+  {
+    return mManageRouteController != null && mManageRouteController.hasEmptySlot();
+  }
+
   void refreshManageRoute()
   {
     if (mManageRouteController != null)
@@ -319,6 +324,12 @@ final class RoutingBottomMenuController
       mRouteAlternatives.addView(chip);
     }
     UiUtils.show(mRouteAlternatives);
+  }
+
+  void onExtraRouteAdded()
+  {
+    refreshRouteAlternatives();
+    notifyVisibilityChanged();
   }
 
   void hideAltitudeChartAndRoutingDetails()

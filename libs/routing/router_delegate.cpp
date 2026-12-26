@@ -28,6 +28,17 @@ void RouterDelegate::OnPointCheck(ms::LatLon const & point) const
     m_pointCallback(point);
 }
 
+void RouterDelegate::OnRouteAdded(RoutesResult const & result) const
+{
+  if (m_routeAddedCallback && !m_cancellable.IsCancelled())
+    m_routeAddedCallback(result);
+}
+
+void RouterDelegate::SetRouteAddedCallback(RouteCallback const & routeAddedCallback)
+{
+  m_routeAddedCallback = routeAddedCallback;
+}
+
 void RouterDelegate::SetProgressCallback(ProgressCallback const & progressCallback)
 {
   m_progressCallback = progressCallback ? progressCallback : DefaultProgressFn;

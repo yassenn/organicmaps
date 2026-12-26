@@ -1,10 +1,12 @@
 package app.scarpirates.hazards
 
+import android.app.PendingIntent
 import android.content.Context
 import android.location.Location
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.annotation.UiThread
 import androidx.annotation.VisibleForTesting
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.location.LocationHelper
@@ -67,7 +69,35 @@ object HazardAlertService {
 
   @Volatile
   private var appContext: Context? = null
-  private val locationListener = LocationListener { location -> onLocationChanged(location) }
+  private val locationListener = object : LocationListener {
+    override fun onLocationUpdated(location: Location) = onLocationChanged(location)
+    override fun onLocationUpdateTimeout() = onLocationLost()
+    override fun onLocationDisabled() = onLocationLost()
+    override fun onLocationResolutionRequired(pendingIntent: PendingIntent) = onLocationLost()
+  }
+
+  private val tracker = HazardWarningTracker()
+  private val warningListeners = CopyOnWriteArraySet<WarningListener>()
+  private val locationLostRunnable = Runnable { onLocationLost() }
+  private var lastStoreCheckMs = 0L // used on the checks thread only
+  // The rest of the shown warning's state belongs to the main thread.
+  private var isLocationLost = false
+  private var speedLimitMps: Double? = null
+  private var speedLimitAtMs = 0L
+
+  @VisibleForTesting
+  internal var speedLimitLookup: (HazardFix) -> Double = { fix ->
+    Framework.nativeGetRoadSpeedLimitMps(fix.lat, fix.lon, fix.headingDeg!!)
+  }
+
+  /**
+   * The warning that applies now, for screens that show it for as long as it does; null when there
+   * is none or the location is lost. Main thread.
+   */
+  @JvmStatic
+  @Volatile
+  var currentWarning: HazardWarning? = null
+    private set
 
   // SCA-166 voice parity: when the user has recorded their own navigation prompts and switched
   // them on, play the recording; otherwise speak the standard phrase through the existing TTS
@@ -78,9 +108,38 @@ object HazardAlertService {
   private val speechSink = SpeechSink { text -> TtsPlayer.INSTANCE.speak(text) }
   private val promptPlayer by lazy { VoicePromptPlayer(speechSink) }
 
+  /** When a hazard warning was last spoken (elapsedRealtime), so less urgent speech can wait its turn. */
+  @Volatile
+  @JvmStatic
+  var lastSpeechElapsedMs: Long = 0L
+    private set
+
   /** One hazard warning; delivered on the main thread. */
   fun interface Listener {
     fun onHazardAlert(alert: HazardAlert)
+  }
+
+  /** [currentWarning] looks different now or is gone; delivered on the main thread. */
+  fun interface WarningListener {
+    fun onHazardWarningChanged()
+  }
+
+  @JvmStatic
+  fun addWarningListener(listener: WarningListener) {
+    warningListeners.add(listener)
+  }
+
+  @JvmStatic
+  fun removeWarningListener(listener: WarningListener) {
+    warningListeners.remove(listener)
+  }
+
+  /** The driver said the hazard is not there: stop showing it. It may warn again on another approach. */
+  @JvmStatic
+  @UiThread
+  fun dismissWarning(hazardId: String) {
+    tracker.remove(hazardId)
+    publishWarning(null)
   }
 
   @JvmStatic
@@ -130,15 +189,18 @@ object HazardAlertService {
     val ageMs = if (location.elapsedRealtimeNanos <= 0) 0L
       else maxOf(0L, (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000)
     RadarHere.onFix(fix, if (location.hasAccuracy()) location.accuracy else null, atMillis - ageMs)
+    onLocationFound()
     checks.submit { checkFix(context, fix, route, roads, atMillis) }
   }
 
   private fun checkFix(context: Context, fix: HazardFix, route: DoubleArray?, roads: RouteRoads?, atMillis: Long) {
+    var raised: HazardAlert? = null
     try {
       val answers = HazardDirectionStore(context).all()
       val alert = nextAlert(context, fix, route, atMillis, answers, roads)
       mainHandler.post { RadarHere.listeners.forEach { it.onRadarHere(RadarHere.isOffered(System.currentTimeMillis())) } }
       if (alert == null) return
+      raised = alert
       // A camera the driver marked "other side" (green) is not spoken: it only re-opens the
       // direction card so a wrong answer can be taken back. Everything else is warned,
       // including cameras whose direction is still unknown.
@@ -151,6 +213,92 @@ object HazardAlertService {
     } catch (_: Exception) {
       // A locked/corrupt store must never crash the app while driving. The next fix retries;
       // no alert is emitted.
+    } finally {
+      trackWarning(context, fix, raised, atMillis)
+    }
+  }
+
+  /** Keeps [currentWarning] up to date with one fix and the warning raised for it, if any. Off the main thread. */
+  @VisibleForTesting
+  internal fun trackWarning(context: Context, fix: HazardFix, alert: HazardAlert?, atMillis: Long) {
+    if (alert == null && tracker.isEmpty && currentWarning == null) return
+    try {
+      val settings = HazardSettings(context)
+      val answers = HazardDirectionStore(context).all()
+      val nowUtc = HazardTimes.nowUtc(atMillis)
+      val isStoreCheckDue = atMillis - lastStoreCheckMs !in 0 until STORE_CHECK_MS
+      if (isStoreCheckDue) lastStoreCheckMs = atMillis
+      val store = if (isStoreCheckDue) HazardStore(context) else null
+      try {
+        tracker.onFix(fix, alert, atMillis) { hazard ->
+          settings.isAlertEnabled(WatchedZone.shownType(hazard)) && !HazardRouteFilter.isOtherSide(hazard, answers) &&
+            (store == null || isStored(store, hazard, nowUtc))
+        }
+      } finally {
+        store?.close()
+      }
+    } catch (_: Exception) {
+      // As in checkFix: the next fix tries again.
+    }
+    mainHandler.post { publishWarning(fix) }
+  }
+
+  /** False once the row has expired or was removed. A database that cannot be read removes nothing. */
+  private fun isStored(store: HazardStore, hazard: Hazard, nowUtc: String): Boolean = try {
+    store.hasActiveHazard(hazard.id, nowUtc)
+  } catch (_: Exception) {
+    true
+  }
+
+  /** The provider can also stop without a word, so silence counts as a lost location too. */
+  @VisibleForTesting
+  @UiThread
+  internal fun onLocationFound() {
+    isLocationLost = false
+    mainHandler.removeCallbacks(locationLostRunnable)
+    mainHandler.postDelayed(locationLostRunnable, LOCATION_LOST_MS)
+  }
+
+  /** Hides the warning. A hazard still ahead when the location returns is shown again. */
+  @VisibleForTesting
+  @UiThread
+  internal fun onLocationLost() {
+    isLocationLost = true
+    publishWarning(null)
+  }
+
+  @UiThread
+  private fun publishWarning(fix: HazardFix?) {
+    val alert = if (isLocationLost) null else tracker.current
+    if (alert == null) {
+      speedLimitMps = null
+      speedLimitAtMs = 0L
+    } else if (fix != null) {
+      updateSpeedLimit(fix)
+    }
+    val warning = alert?.let { HazardWarning.of(it, speedLimitMps, currentWarning) }
+    if (warning == currentWarning) return
+    currentWarning = warning
+    warningListeners.forEach { it.onHazardWarningChanged() }
+  }
+
+  /** A map lookup that must run on the main thread: only while a screen shows the warning, and not on every fix. */
+  @UiThread
+  private fun updateSpeedLimit(fix: HazardFix) {
+    if (warningListeners.isEmpty()) {
+      speedLimitMps = null
+      speedLimitAtMs = 0L
+      return
+    }
+    // Without a direction (standing at a junction) the nearest road may be the one that crosses.
+    if (fix.headingDeg == null) return
+    val now = SystemClock.elapsedRealtime()
+    if (speedLimitAtMs != 0L && now - speedLimitAtMs < SPEED_LIMIT_MS) return
+    speedLimitAtMs = now
+    speedLimitMps = try {
+      speedLimitLookup(fix).takeIf { it > 0 }
+    } catch (_: Throwable) {
+      null
     }
   }
 
@@ -299,6 +447,7 @@ object HazardAlertService {
       progress.reset()
       silenced.clear()
     }
+    tracker.clear()
   }
 
   /** Re-applies the settings distance factor after a settings change. */
@@ -351,6 +500,7 @@ object HazardAlertService {
    * inside [VoicePromptPlayer] degrades to the same TTS fallback, so the driver is always warned.
    */
   private fun speakAlert(context: Context, alert: HazardAlert) {
+    lastSpeechElapsedMs = android.os.SystemClock.elapsedRealtime()
     val resolver = promptResolver ?: synchronized(this) {
       promptResolver ?: buildResolver(context).also { promptResolver = it }
     }
@@ -370,5 +520,9 @@ object HazardAlertService {
   private const val MIN_BEARING_SPEED_MPS = 2.0f
   private const val BOX_DEG = 0.02 // ~2.2 km square around the fix: enough for the 1 km jam threshold.
   private const val NEAR_LINE_DEG = 0.001 // ~100 m, covers the camera corridor around a zone's line.
+  private const val STORE_CHECK_MS = 2_000L
+  private const val SPEED_LIMIT_MS = 2_000L
+  /** Fixes come every 3 s at the slowest. */
+  private const val LOCATION_LOST_MS = 10_000L
   private const val VOICE_PROMPTS_DIR = "voice-prompts"
 }

@@ -90,6 +90,8 @@ public final class HazardLayerController {
     // older query (old viewport / old route) can never overwrite a newer result.
     final long generation = mGeneration.incrementAndGet();
     new Thread(() -> {
+      // Nothing thrown while working out the repaint may end the app: an uncaught exception on this thread would.
+      try {
       final List<Hazard> hazards = new ArrayList<>();
       final java.util.HashSet<String> seen = new java.util.HashSet<>();
       try {
@@ -113,9 +115,6 @@ public final class HazardLayerController {
       }
       // No route (empty polyline) -> show everything; route -> corridor + direction filter.
       // The driver's approach-card answers win over the rows' headings.
-      // This is a bare thread: anything thrown here would end the app. A route or a row the
-      // filter cannot handle costs this one repaint, never the app.
-      try {
       final Map<String, UserDirection> overrides = mDirections.all();
       final List<Hazard> shown = HazardRouteFilter.INSTANCE.filter(
           hazards, route, HazardRouteFilter.DEFAULT_CORRIDOR_METERS,
@@ -132,8 +131,8 @@ public final class HazardLayerController {
         if (mGeneration.get() == generation)
           pushToNative(drawn, highlights, overrides);
       });
-      } catch (final RuntimeException e) {
-        android.util.Log.e("ScarHazard", "hazard layer: repaint skipped", e);
+      } catch (final Throwable t) {
+        android.util.Log.e("ScarHazard", "map repaint failed, marks left as they were", t);
       }
     }).start();
   }

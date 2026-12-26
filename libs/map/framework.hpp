@@ -475,7 +475,10 @@ public:
 
   void SetMapStyle(MapStyle mapStyle);
   void MarkMapStyle(MapStyle mapStyle);
+  /// The style the app asked for: never a night3d variant, even while that look is drawn.
   MapStyle GetMapStyle() const;
+  /// Turns the opt-in "3D night driving look" on or off, live (see map/night3d_look.hpp).
+  void SetNight3dLook(bool enabled);
 
   void SetupMeasurementSystem();
 
@@ -562,6 +565,8 @@ public:
   /// @returns Geo point under the visible viewport center: the pixel where the Add-Place crosshair
   /// is drawn and the anchor that SetViewportCenter() matches its argument to.
   m2::PointD GetViewportCenter() const;
+  /// @returns Global rect of the visible viewport with its center under the center of it.
+  m2::AnyRectD GetVisibleGlobalRect() const;
   void SetViewportCenter(m2::PointD const & pt, int zoomLevel = -1, bool isAnim = true,
                          bool trackVisibleViewport = false);
 

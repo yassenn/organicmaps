@@ -33,10 +33,17 @@ def getVersion() {
     return new Tuple2(versionCode, versionName)
 }
 
+def getGitHash() {
+    def isWindows = DefaultNativePlatform.getCurrentOperatingSystem().isWindows()
+    def bash = isWindows ? 'C:\\Program Files\\Git\\bin\\bash.exe' : 'bash'
+    return run([bash, '../tools/unix/version.sh', 'git_hash'])
+}
+
 rootProject.ext {
     def ver = getVersion()
     versionCode = ver.V1
     versionName = ver.V2
+    gitHash = getGitHash()
     appId = 'app.scarpirates.hazardmaps'
     CI = System.getenv("CI") != null
 }

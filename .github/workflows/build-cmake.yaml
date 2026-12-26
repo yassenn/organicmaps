@@ -104,8 +104,8 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v6
         with:
-          # version.sh counts commits in its 128-commit history window.
-          fetch-depth: 128
+          # version.sh counts all commits of the current day.
+          fetch-depth: 1000
 
       - name: Parallel submodules checkout
         run: git submodule update --depth 1 --init --recursive --jobs=20
@@ -258,7 +258,7 @@ jobs:
 
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 128
+          fetch-depth: 1000
           submodules: recursive
 
       - name: Configure without the developer sandbox

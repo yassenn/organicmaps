@@ -11,6 +11,7 @@ import app.organicmaps.sdk.api.RequestType;
 import app.organicmaps.sdk.bookmarks.data.DistanceAndAzimut;
 import app.organicmaps.sdk.bookmarks.data.MapObject;
 import app.organicmaps.sdk.products.ProductsConfig;
+import app.organicmaps.sdk.routing.ExtraRouteListener;
 import app.organicmaps.sdk.routing.JunctionInfo;
 import app.organicmaps.sdk.routing.RouteAlt;
 import app.organicmaps.sdk.routing.RouteMarkData;
@@ -308,6 +309,8 @@ public class Framework
 
   public static native void nativeSetRoutingRecommendationListener(@NonNull RoutingRecommendationListener listener);
 
+  public static native void nativeSetExtraRouteListener(@NonNull ExtraRouteListener listener);
+
   public static native void nativeSetRoutingLoadPointsListener(@NonNull RoutingLoadPointsListener listener);
 
   public static native void nativeShowCountry(String countryId, boolean zoomToDownloadButton);
@@ -394,6 +397,13 @@ public class Framework
    * @return {@code false} without changing points if either endpoint is missing.
    */
   public static native boolean nativeReverseRoutePoints();
+
+  /**
+   * Exchanges the start and the finish and keeps the intermediate points in their order.
+   *
+   * @return {@code false} without changing points if either endpoint is missing.
+   */
+  public static native boolean nativeSwapStartAndFinish();
 
   @NonNull
   public static native TransitRouteInfo nativeGetTransitRouteInfo();

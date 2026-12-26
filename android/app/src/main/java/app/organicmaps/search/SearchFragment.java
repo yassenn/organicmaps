@@ -52,7 +52,6 @@ import app.organicmaps.util.UiUtils;
 import app.organicmaps.widget.PlaceholderView;
 import app.organicmaps.widget.SearchShimmerView;
 import app.organicmaps.widget.SearchToolbarController;
-import app.scarpirates.places.PlaceKind;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.tabs.TabLayout;
 import java.util.ArrayList;
@@ -259,7 +258,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
     home.setOnClickListener(v -> mwmActivity.onSearchQuickCellHome());
     root.findViewById(R.id.quick_cell_work).setOnClickListener(v -> mwmActivity.onSearchQuickCellWork());
     root.findViewById(R.id.quick_cell_favourite)
-        .setOnClickListener(v -> mwmActivity.onPlaceButtonTap(PlaceKind.FAVOURITE));
+        .setOnClickListener(v -> mwmActivity.onSearchQuickCellFavourite());
     root.findViewById(R.id.quick_cell_add_stop).setOnClickListener(v -> mwmActivity.onSearchQuickCellAddStop());
   }
 
@@ -809,6 +808,10 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
   @Override
   public void onSearchCategorySelected(@Nullable String category)
   {
+    // A tap on the sheet that is sliding away must not bring it back without enabling the search.
+    if (mSearchViewModel.isSearchClosed())
+      return;
+
     if (Config.isSearchHistoryEnabled() && category != null)
     {
       SearchRecents.add(category.trim(), requireContext());
@@ -1064,6 +1067,10 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
     @Override
     public void setQuery(CharSequence query)
     {
+      // History rows: see onSearchCategorySelected(). Clearing the field must keep working.
+      if (!TextUtils.isEmpty(query) && mSearchViewModel.isSearchClosed())
+        return;
+
       super.setQuery(query);
       if (!TextUtils.isEmpty(query))
       {

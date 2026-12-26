@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_self_install_title">Mostrar en Android Auto</string>
+    <string name="auto_self_install_ready">Lista para Android Auto</string>
+    <string name="auto_self_install_ready_summary">Android Auto puede mostrar esta aplicación en el coche.</string>
+    <string name="auto_self_install_not_ready">No está lista para Android Auto</string>
+    <string name="auto_self_install_not_ready_summary">Android Auto oculta esta aplicación por la forma en que se instaló. Reinstálala aquí abajo para solucionarlo.</string>
+    <string name="auto_self_install_installer_title">Consta como instalada por</string>
+    <string name="auto_self_install_initiator_title">Instalación iniciada por</string>
+    <string name="auto_self_install_source_play">Google Play</string>
+    <string name="auto_self_install_source_computer">Un ordenador (adb)</string>
+    <string name="auto_self_install_source_system">El instalador del propio teléfono</string>
+    <string name="auto_self_install_source_none">No consta nada</string>
+    <string name="auto_self_install_source_old_android">Esta versión de Android no lo registra</string>
+    <string name="auto_self_install_action">Reinstalar para Android Auto</string>
+    <string name="auto_self_install_action_summary">Vuelve a instalar esta misma versión. Tus mapas, lugares y ajustes se conservan. La aplicación se cierra al terminar.</string>
+    <string name="auto_self_install_preparing">Preparando…</string>
+    <string name="auto_self_install_allow_title">Permitir la reinstalación</string>
+    <string name="auto_self_install_allow_message">Android pide antes tu permiso. Actívalo para esta aplicación en la pantalla siguiente, vuelve aquí y toca Reinstalar otra vez.</string>
+    <string name="auto_self_install_allow_action">Abrir ajustes</string>
+    <string name="auto_self_install_allow_missing">Este teléfono no tiene una pantalla para este permiso. Busca «Instalar aplicaciones desconocidas» en los ajustes del teléfono.</string>
+    <string name="auto_self_install_refused_title">No se ha cambiado nada</string>
+    <string name="auto_self_install_refused_split">Esta aplicación se instaló en varias partes y no puede reinstalarse a sí misma. Instálala antes desde un único archivo APK.</string>
+    <string name="auto_self_install_refused_test_only">Esta es una versión solo para pruebas y el instalador del teléfono no la acepta. Instala antes una versión normal.</string>
+    <string name="auto_self_install_refused_no_installer">No se ha podido abrir el instalador del propio teléfono.</string>
+    <string name="auto_self_install_refused_space">No hay espacio libre suficiente. Libera espacio en el teléfono e inténtalo de nuevo.</string>
+    <string name="auto_self_install_refused_copy">No se ha podido copiar la aplicación para reinstalarla. Inténtalo de nuevo.</string>
+    <string name="auto_self_install_close">Cerrar</string>
+    <string name="auto_self_install_hint_title">¿Sigue sin aparecer en el coche?</string>
+    <string name="auto_self_install_hint">1. Abre los ajustes de Android Auto en el teléfono y toca Versión 10 veces.\n2. En el menú ⋮, abre Ajustes para desarrolladores y activa Fuentes desconocidas.\n3. Fuerza la detención de Android Auto y vuelve a conectarte al coche.</string>
+    <string name="auto_self_install_reminder">Tras esta actualización, Android Auto ya no muestra la aplicación.</string>
+    <string name="auto_self_install_reminder_action">Solucionar</string>
+</resources>

@@ -31,6 +31,7 @@ set(SRC
   app/organicmaps/sdk/routing/RoutingJni.hpp
   app/organicmaps/sdk/ChoosePositionMode.cpp
   app/organicmaps/sdk/MapStyle.cpp
+  app/organicmaps/sdk/Night3dLook.cpp
   app/organicmaps/sdk/OrganicMaps.cpp
   app/organicmaps/sdk/Router.cpp
   app/organicmaps/sdk/core/jni_helper.cpp
@@ -63,6 +64,7 @@ set(SRC
   app/organicmaps/sdk/hazards/HazardMarksJni.cpp
   app/organicmaps/sdk/parking/ParkingMarksJni.cpp
   app/organicmaps/sdk/nearby/NearbyMarksJni.cpp
+  app/organicmaps/sdk/scar/OfflinePoisJni.cpp
   app/organicmaps/sdk/isolines/IsolinesManager.cpp
   app/organicmaps/sdk/LocationState.cpp
   app/organicmaps/sdk/Map.cpp

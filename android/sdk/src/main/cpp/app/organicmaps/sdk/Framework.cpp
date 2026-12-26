@@ -1585,6 +1585,15 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetRoutingRecommendation
       std::bind(&CallRouteRecommendationListener, jni::make_global_ref(listener), std::placeholders::_1));
 }
 
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetExtraRouteListener(JNIEnv * env, jclass, jobject listener)
+{
+  frm()->GetRoutingManager().SetExtraRouteListener([rf = jni::make_global_ref(listener)]()
+  {
+    JNIEnv * env = jni::GetEnv();
+    env->CallVoidMethod(*rf, jni::GetMethodID(env, *rf, "onExtraRouteAdded", "()V"));
+  });
+}
+
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetRoutingLoadPointsListener(JNIEnv *, jclass, jobject listener)
 {
   if (listener != nullptr)
@@ -1751,6 +1760,11 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeMoveRoutePoint(JNIEnv * 
 JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeReverseRoutePoints(JNIEnv * env, jclass)
 {
   return frm()->GetRoutingManager().ReverseRoutePoints();
+}
+
+JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeSwapStartAndFinish(JNIEnv * env, jclass)
+{
+  return frm()->GetRoutingManager().SwapStartAndFinish();
 }
 
 JNIEXPORT jobject Java_app_organicmaps_sdk_Framework_nativeGetTransitRouteInfo(JNIEnv * env, jclass)

@@ -1016,6 +1016,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
     MapObject startPoint = MwmApplication.from(this).getLocationHelper().getMyPosition();
     RoutingController.get().prepare(startPoint, endPoint);
+    RoutingController.get().notifyIfSamePlaceTwiceInARow();
   }
 
   private void initOnmapDownloader()
@@ -1577,6 +1578,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
   }
 
   @Override
+  public void onSamePlaceTwiceInARow(boolean hasStops)
+  {
+    final int message = hasStops ? R.string.scar_plan_route_same_neighbours : R.string.scar_plan_route_same_place;
+    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+  }
+
+  @Override
   public void onBuiltRoute()
   {
     // Route (re)built, including a swap of the active alternative. Let the plan screen refresh its ETA bar
@@ -1588,6 +1596,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
     HazardMapLayer.requestRefresh();
     // Corridor tiles our backend has no fresh bundle for: get the open radar data directly.
     app.scarpirates.hazards.OpenAreaWorker.fetchRoute(this);
+  }
+
+  @Override
+  public void onExtraRouteAdded()
+  {
+    if (getSupportFragmentManager().findFragmentByTag(RoutingPlanFragment.TAG) instanceof RoutingPlanFragment plan)
+      plan.onExtraRouteAdded();
   }
 
   @Override
@@ -1676,8 +1691,12 @@ public class MwmActivity extends BaseMwmFragmentActivity
         .setPositiveButton(R.string.ok, endPoint.isMyPosition() ?
             (dialog, which) -> controller.swapPoints() :
             (dialog, which) -> {
-              // The current location may change while this dialog is still shown on the screen.
-              controller.setStartPoint(myPosition);
+              // The current location may change, or first become known, while this dialog is still shown on the screen.
+              final MapObject currentPosition = MwmApplication.from(this).getLocationHelper().getMyPosition();
+              if (currentPosition == null)
+                Toast.makeText(this, R.string.scar_places_no_location, Toast.LENGTH_SHORT).show();
+              else
+                controller.setStartPoint(currentPosition);
             }
         )
         .setOnDismissListener(dialog -> mAlertDialog = null);
@@ -2247,6 +2266,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (id.equals(MAIN_MENU_ID))
     {
       ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
+      // Plan a route between any two places: neither end has to be the current position.
+      items.add(new MenuBottomSheetItem(R.string.scar_plan_route, R.drawable.ic_manage_route,
+                                        this::onPlanRouteOptionSelected));
       items.add(new MenuBottomSheetItem(R.string.placepage_add_place_button, R.drawable.ic_plus,
                                         this::onAddPlaceOptionSelected));
       items.add(new MenuBottomSheetItem(R.string.download_maps, R.drawable.ic_download, getDownloadMapsCounter(),
@@ -2287,6 +2309,18 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (id.equals(RANDOM_DRIVE_DURATION_ID))
       return buildRandomDriveDurationItems();
     return null;
+  }
+
+  /**
+   * Opens the route plan with both the start and the destination empty, so the driver can pick each
+   * of them (search, saved place, point on the map or the current location).
+   */
+  public void onPlanRouteOptionSelected()
+  {
+    closeFloatingPanels();
+    if (isFullscreen())
+      exitFullscreen();
+    RoutingController.get().prepare(null, null, Router.Vehicle);
   }
 
   /** SCA-180 Rev 3 §R6 — opens the map type (Auto/Day/Night) sheet. */
@@ -2557,8 +2591,35 @@ public class MwmActivity extends BaseMwmFragmentActivity
     onSearchQuickCellPlace(PlaceKind.WORK);
   }
 
+  /** The Favourite quick cell on the search screen: same as Home and Work, it can fill a pending route slot. */
+  public void onSearchQuickCellFavourite()
+  {
+    onSearchQuickCellPlace(PlaceKind.FAVOURITE);
+  }
+
   private void onSearchQuickCellPlace(@NonNull PlaceKind kind)
   {
+    // The cells stay clickable while the search sheet slides away. The first tap has already filled the route slot,
+    // so a second one would replace the plan with a route from the current position.
+    if (mSearchPageViewModel.isSearchClosed())
+      return;
+
+    // While the route plan waits for a start, destination or stop, a saved place fills that slot
+    // instead of starting a new route from the current position.
+    final RoutingController controller = RoutingController.get();
+    final SavedPlace place = savedPlaceManager().get(kind);
+    if (place != null
+        && PlaceButtons.onSearchCellTap(place, controller.isWaitingPoiPick())
+               == PlaceButtons.SearchCellAction.FILL_ROUTE_SLOT)
+    {
+      final String title = PlaceButtons.routeTitle(place, placeName(kind));
+      controller.onPoiSelected(MapObject.createMapObject(MapObject.API_POINT, title, "",
+                                                         place.getLatitude(), place.getLongitude()));
+      // Only a route build refits the viewport, and it needs both ends.
+      if (controller.getStartPoint() == null || controller.getEndPoint() == null)
+        Framework.nativeSetViewportCenter(place.getLatitude(), place.getLongitude(), 15);
+      return;
+    }
     onPlaceButtonTap(kind);
   }
 
@@ -2569,6 +2630,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
    */
   public void onSearchQuickCellAddStop()
   {
+    // Closing the search cancels its pending pick. One armed while the sheet still slides away would outlive it.
+    if (mSearchPageViewModel.isSearchClosed())
+      return;
+
     final RoutingController controller = RoutingController.get();
     if (controller.getStartPoint() == null || controller.getEndPoint() == null)
     {

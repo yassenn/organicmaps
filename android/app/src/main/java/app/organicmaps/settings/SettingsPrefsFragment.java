@@ -18,6 +18,7 @@ import app.organicmaps.editor.LanguagesFragment;
 import app.organicmaps.editor.ProfileActivity;
 import app.organicmaps.help.HelpActivity;
 import app.organicmaps.sdk.Framework;
+import app.organicmaps.sdk.Night3dLook;
 import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.editor.OsmOAuth;
 import app.organicmaps.sdk.editor.data.Language;
@@ -31,6 +32,8 @@ import app.organicmaps.sdk.util.NetworkPolicy;
 import app.organicmaps.sdk.util.PowerManagment;
 import app.organicmaps.sdk.util.SharedPropertiesUtils;
 import app.organicmaps.sdk.util.log.LogsManager;
+import app.organicmaps.selfinstall.AutoSelfInstaller;
+import app.organicmaps.selfinstall.AutoState;
 import app.organicmaps.util.ThemeSwitcher;
 import app.organicmaps.util.Utils;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -59,6 +62,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     initLargeFontSizePrefsCallbacks();
     initTransliterationPrefsCallbacks();
     init3dModePrefsCallbacks();
+    initNight3dLookPrefsCallbacks();
     initPerspectivePrefsCallbacks();
     initAutoZoomPrefsCallbacks();
     initLoggingEnabledPrefsCallbacks();
@@ -105,6 +109,17 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
       pref.setSummary(R.string.not_signed_in);
   }
 
+  private void updateAndroidAutoPref()
+  {
+    if (!AutoSelfInstaller.isAvailable())
+      return;
+    final Preference pref = getPreference(getString(R.string.pref_android_auto_screen));
+    pref.setVisible(true);
+    pref.setSummary(AutoSelfInstaller.getState(requireContext()) == AutoState.READY
+                        ? R.string.auto_self_install_ready
+                        : R.string.auto_self_install_not_ready);
+  }
+
   @Override
   public void onResume()
   {
@@ -114,6 +129,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     updateVoiceInstructionsPrefsSummary();
     updateRoutingSettingsPrefsSummary();
     updateMapLanguageCodeSummary();
+    updateAndroidAutoPref();
   }
 
   @Override
@@ -135,6 +151,11 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
       {
         getSettingsActivity().stackFragment(HazardSettingsFragment.class,
                                             getString(R.string.pref_hazards_screen_title), null);
+      }
+      else if (key.equals(getString(R.string.pref_android_auto_screen)))
+      {
+        getSettingsActivity().stackFragment(AndroidAutoSettingsFragment.class,
+                                            getString(R.string.auto_self_install_title), null);
       }
       else if (key.equals(getString(R.string.pref_bg_tiles_screen)))
       {
@@ -335,6 +356,16 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
       Framework.Params3dMode current = new Framework.Params3dMode();
       Framework.nativeGet3dMode(current);
       Framework.nativeSet3dMode(current.enabled, (Boolean) newValue);
+      return true;
+    });
+  }
+
+  private void initNight3dLookPrefsCallbacks()
+  {
+    final TwoStatePreference pref = getPreference(getString(R.string.pref_night3d_look));
+    pref.setChecked(Night3dLook.isEnabled());
+    pref.setOnPreferenceChangeListener((preference, newValue) -> {
+      Night3dLook.setEnabled((Boolean) newValue);
       return true;
     });
   }

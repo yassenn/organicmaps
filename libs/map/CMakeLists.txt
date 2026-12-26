@@ -35,6 +35,8 @@ set(SRC
   isolines_manager.hpp
   mwm_url.cpp
   mwm_url.hpp
+  night3d_look.cpp
+  night3d_look.hpp
   place_page_info.cpp
   place_page_info.hpp
   share.cpp

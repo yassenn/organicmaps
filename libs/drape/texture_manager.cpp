@@ -40,7 +40,8 @@ size_t constexpr kReservedColors = 1024;
 float constexpr kGlyphAreaMultiplier = 1.2f;
 float constexpr kGlyphAreaCoverage = 0.9f;
 
-std::string const kSymbolTextures[] = {"symbols"};
+// "night3d-symbols" is a tiny extra skin with the icons used only by the "3D night driving look" styles.
+std::string const kSymbolTextures[] = {"symbols", "night3d-symbols"};
 uint32_t constexpr kDefaultSymbolsIndex = 0;
 
 template <typename ToDo>

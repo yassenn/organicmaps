@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Android Auto car data (androidx.car.app hardware API). Asked at runtime, optional:
+       without them the matching values read "Permission needed". -->
+  <uses-permission android:name="com.google.android.gms.permission.CAR_FUEL" />
+  <uses-permission android:name="com.google.android.gms.permission.CAR_SPEED" />
+  <uses-permission android:name="com.google.android.gms.permission.CAR_MILEAGE" />
+
+  <application>
+    <!-- Car data, fuel stations, emergency numbers and fuel settings: one page each. -->
+    <activity
+        android:name="app.scarpirates.fuel.FuelActivity"
+        android:exported="false" />
+  </application>
+</manifest>

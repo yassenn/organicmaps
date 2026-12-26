@@ -18,6 +18,8 @@ set(SRC
   hazard_mark_tests.cpp
   kmz_unarchive_test.cpp
   mwm_url_tests.cpp
+  night3d_look_tests.cpp
+  position_smoothness_tests.cpp
   power_manager_tests.cpp
   road_warning_tests.cpp
   share_tests.cpp

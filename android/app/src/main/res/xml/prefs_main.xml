@@ -40,6 +40,14 @@
       app:singleLineTitle="false"
       android:order="3" />
     <SwitchPreferenceCompat
+      android:key="@string/pref_night3d_look"
+      android:title="@string/pref_night3d_look_title"
+      android:summary="@string/pref_night3d_look_summary"
+      app:singleLineTitle="false"
+      android:persistent="false"
+      android:defaultValue="false"
+      android:order="3" />
+    <SwitchPreferenceCompat
       android:key="@string/pref_autodownload"
       android:title="@string/autodownload"
       app:singleLineTitle="false"
@@ -177,6 +185,13 @@
         <extra android:name="from" android:value="settings" />
       </intent>
     </PreferenceScreen>
+    <Preference
+      android:key="@string/pref_android_auto_screen"
+      android:title="@string/auto_self_install_title"
+      app:singleLineTitle="false"
+      app:isPreferenceVisible="false"
+      android:persistent="false"
+      android:order="7" />
   </androidx.preference.PreferenceCategory>
   <androidx.preference.PreferenceCategory
     android:key="@string/pref_privacy"

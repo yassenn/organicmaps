@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Show in Android Auto": the app reinstalls its own APK through the phone's installer, see AutoSelfInstaller. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+
+  <!-- Android reports an installer that we can't see as "none", so all the possible ones are listed here -->
+  <queries>
+    <package android:name="com.android.vending"/>
+    <package android:name="com.android.shell"/>
+    <package android:name="com.google.android.packageinstaller"/>
+    <package android:name="com.samsung.android.packageinstaller"/>
+    <package android:name="com.android.packageinstaller"/>
+    <intent>
+      <action android:name="android.intent.action.INSTALL_PACKAGE"/>
+      <data android:scheme="content" android:mimeType="application/vnd.android.package-archive"/>
+    </intent>
+  </queries>
+
+  <application>
+    <provider
+      android:name="app.organicmaps.selfinstall.SelfInstallFileProvider"
+      android:authorities="${applicationId}.selfinstall"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/self_install_paths"/>
+    </provider>
+  </application>
+</manifest>

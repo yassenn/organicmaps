@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "3D night driving look": opt-in, see app.organicmaps.sdk.Night3dLook. -->
+<resources>
+  <string name="pref_night3d_look" translatable="false">Night3dLook</string>
+  <string name="pref_night3d_look_title">3D night driving look</string>
+  <string name="pref_night3d_look_summary">Navy city with 3D buildings and a car instead of the arrow. Follows night mode, on the phone and on Android Auto. To see it in daytime too, keep night mode always on (Appearance: Dark).</string>
+
+  <color name="night3d_panel">#FF14223F</color>
+  <color name="night3d_panel_next">#FF1E3A63</color>
+</resources>

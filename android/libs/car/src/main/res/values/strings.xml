@@ -6,6 +6,8 @@
     <string name="cancel">Cancel</string>
     <!-- View and button titles for accessibility. Also used in iPhone home screen quick actions. -->
     <string name="search">Search</string>
+    <!-- Title of the menu on the car screen. Translations come from the app module. -->
+    <string name="menu">Menu</string>
     <!-- Location services are disabled by user alert - message -->
     <string name="location_is_disabled_long_text">You currently have all Location Services for this device or application disabled. Please enable them in Settings.</string>
     <!-- Message to display at the center of the screen when the country download has failed -->
@@ -119,4 +121,8 @@
     <string name="hazards_radar_here_no_position">No GPS position or direction right now. Nothing saved.</string>
     <string name="hazards_radar_here_left_zone">You\'ve left the radar zone. Nothing saved.</string>
     <string name="hazards_radar_here_failed">Couldn\'t save the radar. Tap again.</string>
+    <!-- Length of a radar zone still to drive. -->
+    <string name="hazards_warning_zone">next %1$d km</string>
+    <!-- Speed limit of the road, with its unit: Speed limit: 90 km/h -->
+    <string name="hazards_warning_speed_limit">Speed limit: %1$s</string>
 </resources>
