@@ -145,19 +145,32 @@ object HazardAlertService {
       val nearby = store.activeHazardsInBox(
         HazardTimes.nowUtc(atMillis), fix.lat - BOX_DEG, fix.lon - BOX_DEG, fix.lat + BOX_DEG, fix.lon + BOX_DEG,
       ).filter { settings.isAlertEnabled(WatchedZone.shownType(it)) }
-      // With an active route, warn ONLY about what the map shows: hazards on the route that
-      // enforce our direction of travel (same filter as the map layer, incl. the driver's
-      // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
-      val newPasses = HashSet<String>()
-      val candidates = if (route != null && route.size >= 4)
-        onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers, roads = roads), route, roads, fix, newPasses)
-      else nearby
-      val alert = synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates, answers, newPasses) } ?: return null
+      val alert = warningFor(nearby, fix, route, atMillis, answers, roads) ?: return null
       // The zone counts as announced either way: once past the camera it does not start talking.
       return if (exactCameraAhead(store, settings, alert, fix, atMillis, answers)) null else alert
     } finally {
       store.close()
     }
+  }
+
+  /** The warning due now among [nearby] hazards, if any. */
+  @VisibleForTesting
+  internal fun warningFor(
+    nearby: List<Hazard>,
+    fix: HazardFix,
+    route: DoubleArray?,
+    atMillis: Long,
+    answers: Map<String, UserDirection> = emptyMap(),
+    roads: RouteRoads? = null,
+  ): HazardAlert? {
+    // With an active route, warn ONLY about what the map shows: hazards on the route that
+    // enforce our direction of travel (same filter as the map layer, incl. the driver's
+    // approach-card answers). No route -> free-driving, every nearby hazard qualifies.
+    val newPasses = HashSet<String>()
+    val candidates = if (route != null && route.size >= 4)
+      onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers, roads = roads), route, roads, fix, newPasses)
+    else nearby
+    return synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates, answers, newPasses) }
   }
 
   /**
