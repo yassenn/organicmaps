@@ -210,18 +210,21 @@ class DrivenRoadTest {
 
   @Test
   fun camerasSectionsMarksAndFrenchZonesDoNotDependOnIt() {
-    fun point(id: String, type: HazardType) = at(0.0, 0.0).let { Hazard(id = id, type = type, lat = it[0], lon = it[1], createdAt = "2026-12-22T00:00:00Z", road = "CV-13") }
+    // Each on a road of its own, 5 km from the next.
+    fun point(id: String, type: HazardType, east: Double) =
+      at(0.0, east).let { Hazard(id = id, type = type, lat = it[0], lon = it[1], createdAt = "2026-12-22T00:00:00Z", road = "CV-13") }
     val rows = listOf(
-      point("dgt-camera", HazardType.FIXED_CAMERA), point("mobile", HazardType.MOBILE_CAMERA),
-      zone("dgt-section", "CV-13", 0.0 to 0.0, 1_000.0 to 0.0, type = HazardType.FIXED_CAMERA),
-      point(RadarHere.MARK_PREFIX + "own", HazardType.FIXED_CAMERA),
-      zone("french", "CV-13", 0.0 to 0.0, 1_000.0 to 0.0, type = HazardType.DANGER_ZONE),
+      point("dgt-camera", HazardType.FIXED_CAMERA, 0.0), point("mobile", HazardType.MOBILE_CAMERA, 5_000.0),
+      zone("dgt-section", "CV-13", 0.0 to 10_000.0, 1_000.0 to 10_000.0, type = HazardType.FIXED_CAMERA),
+      point(RadarHere.MARK_PREFIX + "own", HazardType.FIXED_CAMERA, 15_000.0),
+      zone("french", "CV-13", 0.0 to 20_000.0, 1_000.0 to 20_000.0, type = HazardType.DANGER_ZONE),
     )
-    for (row in rows) {
-      store(listOf(row))
+    store(rows)
+    for ((i, row) in rows.withIndex()) {
+      val east = 5_000.0 * i
       val spoken = listOf<(Double, Double) -> String?>({ _, _ -> null }, { _, _ -> "N-340" }).map { map ->
         HazardAlertService.reset()
-        drive(straightOn, map = map).map { it.alert.hazard.id to it.north }
+        drive(listOf(-3_000.0 to east, 3_000.0 to east), map = map).map { it.alert.hazard.id to it.north }
       }
       assertTrue(row.id, spoken[0].any { it.first == row.id })
       assertEquals(row.id, spoken[0], spoken[1])
@@ -266,7 +269,7 @@ class DrivenRoadTest {
     store(listOf(crossing))
     val route = (at(-3_000.0, 0.0) + at(0.0, 0.0) + at(0.0, 3_000.0)).toDoubleArray()
     HazardAlertService.roadNumberLookup = { lookups++; "N-340" }
-    val warned = (0..100).mapNotNull { i ->
+    val warned = (0..110).mapNotNull { i ->
       clock += 1_000
       val (lat, lon) = at(-3_000.0 + 25 * i, 0.0)
       HazardAlertService.nextAlert(context, HazardFix(lat, lon, 0.0, 25.0), route, clock, accuracyM = 5f)
