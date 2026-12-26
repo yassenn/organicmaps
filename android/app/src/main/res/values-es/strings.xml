@@ -342,6 +342,8 @@
     <string name="search_not_found">No se encontró ningún resultado.</string>
     <!-- The message when user did not find anything in the search. -->
     <string name="search_not_found_query">Descargue la región en la que está buscando o pruebe a añadir el nombre de una ciudad/pueblo cercano.</string>
+    <!-- Search offers to download the map of the region with the city from the query. -->
+    <string name="search_map_not_downloaded">Mapa no descargado</string>
     <string name="search_history_title">Historial de búsquedas</string>
     <string name="search_history_text">Ver búsquedas recientes.</string>
     <string name="clear_search">Vaciar historial de búsquedas</string>

@@ -37,6 +37,7 @@ jlong g_queryTimestamp;
 jobject g_javaListener;
 jmethodID g_updateResultsId;
 jmethodID g_endResultsId;
+jmethodID g_placeMapFoundId;
 // Cached classes and methods to return results.
 jclass g_resultClass;
 jmethodID g_resultConstructor;
@@ -225,6 +226,8 @@ JNIEXPORT void Java_app_organicmaps_sdk_search_SearchEngine_nativeInit(JNIEnv * 
       jni::GetMethodID(env, g_javaListener, "onResultsUpdate", "([Lapp/organicmaps/sdk/search/SearchResult;J)V");
   // public void onResultsEnd(long timestamp)
   g_endResultsId = jni::GetMethodID(env, g_javaListener, "onResultsEnd", "(J)V");
+  // public void onPlaceMapFound(@NonNull String countryId, long timestamp)
+  g_placeMapFoundId = jni::GetMethodID(env, g_javaListener, "onPlaceMapFound", "(Ljava/lang/String;J)V");
   g_resultClass = jni::GetGlobalClassRef(env, "app/organicmaps/sdk/search/SearchResult");
   g_resultConstructor =
       jni::GetConstructorID(env, g_resultClass,
@@ -320,6 +323,20 @@ JNIEXPORT void Java_app_organicmaps_sdk_search_SearchEngine_nativeRunSearchMaps(
 
   if (g_framework->NativeFramework()->GetSearchAPI().SearchInDownloader(std::move(params)))
     g_queryTimestamp = timestamp;
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_search_SearchEngine_nativeFindPlaceMap(JNIEnv * env, jclass clazz,
+                                                                               jbyteArray bytes, jstring lang,
+                                                                               jlong timestamp)
+{
+  auto const onFound = [timestamp](storage::CountryId const & countryId)
+  {
+    JNIEnv * env = jni::GetEnv();
+    jni::TScopedLocalRef id(env, jni::ToJavaString(env, countryId));
+    env->CallVoidMethod(g_javaListener, g_placeMapFoundId, id.get(), timestamp);
+  };
+  g_framework->NativeFramework()->GetSearchAPI().FindPlaceMap(jni::ToNativeString(env, bytes),
+                                                              jni::ToNativeString(env, lang), g_results, onFound);
 }
 
 JNIEXPORT jboolean Java_app_organicmaps_sdk_search_SearchEngine_nativeRunSearchInBookmarks(JNIEnv * env, jclass clazz,

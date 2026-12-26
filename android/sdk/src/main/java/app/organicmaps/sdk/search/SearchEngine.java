@@ -21,6 +21,7 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
 
   @Nullable
   private SearchResult[] mCachedResults = null;
+  private boolean mHasFinalResults = false;
   @Nullable
   private String mCachedSearchBarQuery = null;
 
@@ -38,8 +39,18 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
   public void onResultsEnd(final long timestamp)
   {
     UiThread.run(() -> {
+      mHasFinalResults = mCachedResults != null;
       for (SearchListener listener : mListeners)
         listener.onResultsEnd(timestamp);
+    });
+  }
+
+  @Override
+  public void onPlaceMapFound(@NonNull final String countryId, final long timestamp)
+  {
+    UiThread.run(() -> {
+      for (SearchListener listener : mListeners)
+        listener.onPlaceMapFound(countryId, timestamp);
     });
   }
 
@@ -116,7 +127,10 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
     boolean started = nativeRunSearch(query.getBytes(StandardCharsets.UTF_8), isCategory,
                                       Language.getKeyboardLocale(context), timestamp, hasLocation, lat, lon);
     if (started)
+    {
       mCachedSearchBarQuery = query;
+      mHasFinalResults = false;
+    }
     return started;
   }
 
@@ -130,7 +144,10 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
     // navigation search wheel) don't deliver list results, so caching their query would pair it
     // with the previous search's cached results when the search fragment is recreated.
     if (started && isMapAndTable)
+    {
       mCachedSearchBarQuery = query;
+      mHasFinalResults = false;
+    }
     return started;
   }
 
@@ -147,6 +164,17 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
   {
     return searchInteractive(query, isCategory, Language.getKeyboardLocale(context), timestamp, isMapAndTable, false, 0,
                              0);
+  }
+
+  /**
+   * Looks for the map with the city or the town named in the finished search {@code query}. Results are delivered to
+   * {@link SearchListener#onPlaceMapFound} only if that search didn't find what is named.
+   * The map may be already downloaded. Any new search or {@link #cancel()} drops the request.
+   */
+  @MainThread
+  public static void findPlaceMap(@NonNull Context context, @NonNull String query, long timestamp)
+  {
+    nativeFindPlaceMap(query.getBytes(StandardCharsets.UTF_8), Language.getKeyboardLocale(context), timestamp);
   }
 
   @MainThread
@@ -190,6 +218,7 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
   {
     mQuery = "";
     mCachedResults = null;
+    mHasFinalResults = false;
     mCachedSearchBarQuery = null;
     nativeCancelInteractiveSearch();
   }
@@ -199,6 +228,7 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
   {
     mQuery = "";
     mCachedResults = null;
+    mHasFinalResults = false;
     mCachedSearchBarQuery = null;
     nativeCancelAllSearches();
   }
@@ -232,6 +262,14 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
     return mCachedResults;
   }
 
+  /**
+   * @return {@code false} if the search is still running, so {@link #getCachedResults()} may be incomplete.
+   */
+  public boolean hasFinalResults()
+  {
+    return mHasFinalResults;
+  }
+
   @Nullable
   public String getCachedSearchBarQuery()
   {
@@ -262,6 +300,11 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
    * @param bytes utf-8 formatted query bytes
    */
   private static native void nativeRunSearchMaps(byte[] bytes, String language, long timestamp);
+
+  /**
+   * @param bytes utf-8 formatted query bytes
+   */
+  private static native void nativeFindPlaceMap(byte[] bytes, String language, long timestamp);
 
   private static native boolean nativeRunSearchInBookmarks(byte[] bytes, long categoryId, long timestamp);
 
