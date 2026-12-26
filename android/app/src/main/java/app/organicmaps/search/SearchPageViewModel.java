@@ -108,6 +108,15 @@ public class SearchPageViewModel extends ViewModel
     return mSearchEnabled;
   }
 
+  /**
+   * Search was closed, though its sheet may still be sliding away with its rows clickable. False before the first
+   * open and while the state is being restored.
+   */
+  public boolean isSearchClosed()
+  {
+    return Boolean.FALSE.equals(mSearchEnabled.getValue());
+  }
+
   @Nullable
   public SearchRequest getPendingRequest()
   {

@@ -2592,7 +2592,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     // The cells stay clickable while the search sheet slides away. The first tap has already filled the route slot,
     // so a second one would replace the plan with a route from the current position.
-    if (!Boolean.TRUE.equals(mSearchPageViewModel.getSearchEnabled().getValue()))
+    if (mSearchPageViewModel.isSearchClosed())
       return;
 
     // While the route plan waits for a start, destination or stop, a saved place fills that slot

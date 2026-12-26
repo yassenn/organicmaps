@@ -110,6 +110,12 @@ public class SearchFragmentController extends Fragment implements SearchFragment
             InputUtils.hideKeyboard(bottomSheet);
             return;
           }
+          if (!PlacePageUtils.isHiddenState(newState) && mViewModel.isSearchClosed())
+          {
+            // The closing sheet was caught by a finger and settled again: it must not stay up with search disabled.
+            hideSearchSheet();
+            return;
+          }
 
           if (!RoutingController.get().isNavigating() && !RoutingController.get().isPlanning())
             PlacePageUtils.updateMapViewport(mCoordinator, mDistanceToTop, mViewportMinHeight);
@@ -268,6 +274,16 @@ public class SearchFragmentController extends Fragment implements SearchFragment
       mMapView.setOnTouchListener(null);
       mMapView = null;
     }
+  }
+
+  @Override
+  public void onViewStateRestored(@Nullable Bundle savedInstanceState)
+  {
+    super.onViewStateRestored(savedInstanceState);
+    // After process death the sheet restores itself as open, while search is enabled again only once the map
+    // engine is ready. Keep the sheet down until then: enabling search shows it in its saved state.
+    if (!Boolean.TRUE.equals(mViewModel.getSearchEnabled().getValue()))
+      mBottomSheetBehavior.setState(BottomSheetBehavior.STATE_HIDDEN);
   }
 
   @Override
