@@ -64,31 +64,27 @@ class PhraseRouteController
     UiUtils.hide(mFrame);
   }
 
-  /** A new search cancels the lookup in the engine, but the answer is kept until the query is changed. */
+  /**
+   * A new search cancels the lookup in the engine. The answer isn't kept for the same query: it is searched again when
+   * a map is downloaded, and that map may have a town that wasn't found before.
+   */
   void onSearchStart()
   {
-    if (mIsLookingUp)
-      reset();
+    reset();
   }
 
   void onSearchEnd(@NonNull String query, boolean isCategory)
   {
+    reset();
     if (!canPlan() || !MissingMapRules.canLookUp(query, isCategory))
     {
-      reset();
       mMissingMap.onSearchEnd(query, isCategory);
       return;
     }
 
-    // The same query is searched again, e.g. when one of the maps is downloaded.
-    if (!query.equals(mQuery))
-    {
-      reset();
-      mQuery = query;
-      mTimestamp = System.nanoTime();
-      mIsLookingUp = SearchEngine.findPhraseRoute(mFrame.getContext(), query, mTimestamp);
-    }
-
+    mQuery = query;
+    mTimestamp = System.nanoTime();
+    mIsLookingUp = SearchEngine.findPhraseRoute(mFrame.getContext(), query, mTimestamp);
     if (!mIsLookingUp)
       showAnswer();
   }

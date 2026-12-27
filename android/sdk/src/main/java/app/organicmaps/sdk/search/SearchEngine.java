@@ -188,8 +188,8 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
 
   /**
    * Looks for both ends of the route in a query like "Terrassa to Algeciras", only in the maps on the device.
-   * The answer is delivered to {@link SearchListener#onPhraseRouteFound}. Any new search or {@link #cancel()} drops
-   * the request.
+   * The answer is delivered to {@link SearchListener#onPhraseRouteFound}. The next lookup or {@link #cancel()}
+   * drops the request.
    * @return {@code false} if the query is not like such a phrase, then there is no answer.
    */
   @MainThread

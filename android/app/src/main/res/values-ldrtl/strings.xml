@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Arrows are not mirrored in right-to-left text. -->
+    <string name="scar_phrase_route_regions">%1$s ← %2$s</string>
+</resources>

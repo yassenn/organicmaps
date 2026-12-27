@@ -88,7 +88,7 @@ public:
 
   // Finds both ends of the route in a phrase like "Terrassa to Algeciras", see search/route_phrase_finder.hpp.
   // Works with the maps on the device only. Returns false if |query| is not like such a phrase, then |onEnd| is not
-  // called. Any new request and CancelAllSearches() drop this one.
+  // called. The next FindPhraseRoute() and CancelAllSearches() drop this one, other searches don't.
   bool FindPhraseRoute(std::string const & query, std::string const & inputLocale,
                        search::RoutePhraseFinder::OnEnd onEnd);
 

@@ -6,7 +6,6 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -200,10 +199,11 @@ public class PhraseRouteControllerTest
     // The usual offer would contradict the route.
     verifyPlaceLookups(0);
 
-    // The same query once more keeps the row without a new lookup.
+    // The next search hides the row until it has its own answer.
     search(QUERY);
+    assertRows(false, false);
+    mController.onPhraseRouteFound(ROUTE, QUERY, mTimestamp);
     assertRows(true, false);
-    mEngine.verify(() -> SearchEngine.findPhraseRoute(any(), eq(QUERY), anyLong()), times(1));
   }
 
   @Test
@@ -255,11 +255,25 @@ public class PhraseRouteControllerTest
     downloaded(FROM_MAP);
     assertEquals(1, mSearchesAfterDownload);
     search(QUERY);
+    mController.onPhraseRouteFound(ROUTE, QUERY, mTimestamp);
     assertRows(false, true);
     assertEquals("Andalusia — Seville", text(mMapRow, R.id.missing_map_name));
 
     downloaded(TO_MAP);
     search(QUERY);
+    mController.onPhraseRouteFound(ROUTE, QUERY, mTimestamp);
+    assertRows(true, false);
+  }
+
+  @Test
+  public void villageIsFoundAfterItsMapIsDownloaded()
+  {
+    search(QUERY);
+    mController.onPhraseRouteFound(null, QUERY, mTimestamp);
+    assertRows(false, false);
+    // The same query is searched again, now the village is on the map.
+    search(QUERY);
+    mController.onPhraseRouteFound(ROUTE, QUERY, mTimestamp);
     assertRows(true, false);
   }
 
