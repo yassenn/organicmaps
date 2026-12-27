@@ -47,6 +47,9 @@ internal class DrivenRoad {
     return sure?.takeIf { holds(from, fix.lat, fix.lon, heading, atMs) }
   }
 
+  /** The number(s) the map answered just now, at [atMs], even once only: enough to speak, not to keep quiet. */
+  fun justSeenAt(atMs: Long): String? = last?.takeIf { it.atMs == atMs }?.text
+
   private fun onAnswer(now: Seen) {
     if (now.numbers.isEmpty()) {
       // In doubt, as beside every junction: the number known so far lasts a little longer ([holds]).

@@ -16,11 +16,16 @@ internal class OtherRoads(
   /** Whether the map writes a stretch's number at both its ends, by id. */
   private val isOnMap = HashMap<String, Boolean>()
 
-  /** The ids of the zones of [around] that are on another road. */
-  fun at(fix: HazardFix, accuracyM: Float?, atMs: Long, around: List<Hazard>): Set<String> {
+  /** [fix] with the zones of [around] that are on another road, and those whose own number the map just gave. */
+  fun at(fix: HazardFix, accuracyM: Float?, atMs: Long, around: List<Hazard>): HazardFix {
     val zones = around.filter(::hasNumber)
-    val number = road.numberAt(fix, accuracyM, atMs, zones.isNotEmpty(), numberLookup) ?: return emptySet()
-    return zones.filter { isElsewhere(it, fix, number) && isNumberOnMap(it) }.mapTo(HashSet()) { it.id }
+    val number = road.numberAt(fix, accuracyM, atMs, zones.isNotEmpty(), numberLookup)
+    val seen = road.justSeenAt(atMs)
+    if (number == null && seen == null) return fix
+    return fix.copy(
+      elsewhere = if (number == null) emptySet() else zones.filter { isElsewhere(it, fix, number) && isNumberOnMap(it) }.mapTo(HashSet()) { it.id },
+      onItsRoad = if (seen == null) emptySet() else zones.filter { WatchedZone.roadMatch(it, seen) == WatchedZone.RoadMatch.SAME }.mapTo(HashSet()) { it.id },
+    )
   }
 
   /** A stretch of radar checks that comes with its road's number. */

@@ -119,6 +119,20 @@ class DrivenRoadTest {
   }
 
   /**
+   * As from the AC-862 onto the AC-110 (A Coruna, stretch 624): he crosses the straight line between its ends on
+   * another road, and joins its own road later, 1 km off that line. It speaks there, with what is left of it.
+   */
+  @Test
+  fun joiningItsRoadFarFromTheLineBetweenItsEndsIsTold() {
+    store(listOf(zone("bends", "AC-110", 0.0 to 0.0, 14_000.0 to 0.0)))
+    val path = listOf(6_000.0 to 3_000.0, 6_000.0 to -1_000.0, 13_000.0 to -1_000.0)
+    val said = drive(path) { n, _ -> if (n < 6_020) "AC-862" else "AC-110" }
+    assertEquals(listOf("bends"), said.ids())
+    assertTrue("${said[0].north} ${said[0].east}", said[0].north in 6_000.0..6_150.0 && said[0].east < -900)
+    assertEquals(14_000.0 - said[0].north, said[0].alert.zoneLengthM!!, 30.0)
+  }
+
+  /**
    * As from the CL-527 onto the ZA-330 (Zamora, stretch 1281): he comes along beside the stretch, against its
    * way, and turns back sharply onto it. In the bend nothing of it seems left; all of it lies ahead.
    */

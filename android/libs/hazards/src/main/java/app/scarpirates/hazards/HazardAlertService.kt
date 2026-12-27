@@ -355,14 +355,13 @@ object HazardAlertService {
     }
   }
 
-  /** [fix] with the stretches [around] it that are on another road, when there is no route to tell the road. */
+  /** [fix] with the stretches [around] it that are on another road, and on his, when there is no route to tell the road. */
   private fun withOtherRoads(fix: HazardFix, around: List<Hazard>, route: DoubleArray?, atMillis: Long, accuracyM: Float?): HazardFix {
     if ((route != null && route.size >= 4) || fix.road != null) {
       otherRoads.reset()
       return fix
     }
-    val elsewhere = otherRoads.at(fix, accuracyM, atMillis, around)
-    return if (elsewhere.isEmpty()) fix else fix.copy(elsewhere = elsewhere)
+    return otherRoads.at(fix, accuracyM, atMillis, around)
   }
 
   /** The warning due now among [nearby] hazards, if any. */

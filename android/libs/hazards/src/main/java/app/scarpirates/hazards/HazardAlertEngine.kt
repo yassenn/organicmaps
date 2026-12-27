@@ -73,6 +73,8 @@ data class HazardFix(
    * doubt ([OtherRoads]). They stay quiet for now.
    */
   val elsewhere: Set<String> = emptySet(),
+  /** Without a route: the ids of the zones around whose number the map gives for the road under the car. */
+  val onItsRoad: Set<String> = emptySet(),
 )
 
 /** One spoken/visual warning to raise. */
@@ -151,7 +153,7 @@ class HazardAlertEngine(
    */
   private val passesDone = HashMap<String, Int>()
 
-  /** Zones kept quiet about near their way in, because the driver was on another road ([HazardFix.elsewhere]). */
+  /** Zones kept quiet about near a way in or beside their line, because the driver was on another road ([HazardFix.elsewhere]). */
   private val heldBack = HashSet<String>()
 
   /** Nearest the driver has been to each end of the zones around: tells a way out from a way in. */
@@ -365,7 +367,7 @@ class HazardAlertEngine(
     if (WatchedZone.onOtherRoad(zone, fix.road)) return null
     if (pass == null && zone.id in fix.elsewhere) {
       // Not used up: on its road it speaks at once.
-      if (toEnds.min() <= thresholds.forType(zone.type, null)) heldBack.add(zone.id)
+      if (toEnds.min() <= thresholds.forType(zone.type, null) || WatchedZone.project(line, fix.lat, fix.lon).distanceM <= INSIDE_CORRIDOR_M) heldBack.add(zone.id)
       return null
     }
     val length = WatchedZone.lengthM(zone)
@@ -411,7 +413,11 @@ class HazardAlertEngine(
       nearest = toEnds[k]
       entry = k
     }
-    if (nearest == Double.MAX_VALUE) return if (zone.id in heldBack) lateEntry(fix, zone, bearing, toEnds, nearestSoFar) else null
+    if (zone.id in heldBack) {
+      (if (nearest == Double.MAX_VALUE) lateEntry(fix, zone, bearing, toEnds, nearestSoFar) else null)?.let { return it }
+      joinedMidway(fix, zone, bearing, here, length, oneWay)?.let { return it }
+    }
+    if (nearest == Double.MAX_VALUE) return null
     return HazardAlert(zone, nearest, zoneLengthM = length, zoneForward = entry == 0)
   }
 
@@ -428,6 +434,18 @@ class HazardAlertEngine(
         isBehindPoint(fix, way[0], way[1], bearing) && !isBehindPoint(fix, out[0], out[1], bearing)
     } ?: return null
     return HazardAlert(zone, 0.0, zoneLengthM = maxOf(MIN_LEFT_M, WatchedZone.lengthM(zone) - toEnds[k]), zoneForward = k == 0)
+  }
+
+  /**
+   * [zone] was kept quiet about and now the map gives its number for his road, between its ends: he joined it
+   * midway. Its road may run far off the straight line between them.
+   */
+  private fun joinedMidway(fix: HazardFix, zone: Hazard, bearing: Double?, here: WatchedZone.Projection, length: Double, oneWay: Boolean): HazardAlert? {
+    if (zone.id !in fix.onItsRoad || bearing == null || here.alongM <= INSIDE_MARGIN_M || here.alongM >= length - INSIDE_MARGIN_M) return null
+    val off = HazardRouteFilter.headingDeltaDeg(bearing, here.bearingDeg)
+    if (off > ALONG_DEG && (oneWay || off < 180 - ALONG_DEG)) return null
+    val left = if (off <= ALONG_DEG) length - here.alongM else here.alongM
+    return if (left < MIN_LEFT_M) null else HazardAlert(zone, 0.0, zoneLengthM = left, zoneForward = off <= ALONG_DEG)
   }
 
   /**
