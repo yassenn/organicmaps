@@ -354,7 +354,7 @@ double RankingInfo::GetLinearModelRank(bool viewportMode /* = false */) const
     {
       if (m_nameScore == NameScore::FULL_MATCH)
         result += kCityInNameFullMatch;
-      else if (m_nameScore == NameScore::FULL_PREFIX)
+      else if (m_nameScore == NameScore::FULL_PREFIX || m_nameScore == NameScore::FIRST_MATCH)
         result += kCityInNamePrefix;
     }
   }

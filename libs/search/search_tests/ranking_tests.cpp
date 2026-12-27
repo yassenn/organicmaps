@@ -283,41 +283,6 @@ size_t UniqueMwmIdCount(std::vector<MwmIdWrapper> & test)
 }
 }  // namespace
 
-UNIT_TEST(TokensVector_LinkWords)
-{
-  auto const toStrings = [](TokensVector const & v)
-  {
-    vector<string> res;
-    for (auto const & t : v.GetTokens())
-      res.push_back(strings::ToUtf8(t));
-    return res;
-  };
-  TEST_EQUAL(toStrings(TokensVector("Port of Barcelona")), vector<string>({"port", "of", "barcelona"}), ());
-  TEST_EQUAL(toStrings(TokensVector("Port of Barcelona", true /* skipLinkWords */)),
-             vector<string>({"port", "barcelona"}), ());
-}
-
-UNIT_TEST(QueryParams_GenericWordTranslations)
-{
-  auto const hasSynonym = [](string const & query, size_t idx, string const & synonym)
-  {
-    QueryParams params;
-    params.Init(query, NormalizeAndTokenizeString(query), true /* isLastPrefix */);
-    return params.GetToken(idx).AnyOfSynonyms(
-        [s = strings::MakeUniString(synonym)](strings::UniString const & e) { return e == s; });
-  };
-
-  TEST(hasSynonym("port algeciras", 0, "puerto"), ());
-  TEST(hasSynonym("algeciras port", 1, "puerto"), ());
-  TEST(hasSynonym("puerto barcelona", 0, "port"), ());
-  // Single word shouldn't be translated.
-  TEST(!hasSynonym("port", 0, "puerto"), ());
-  // "Porto" is a city, "puerto barcelona" should not be parsed like "Barcelona (street) in Porto".
-  TEST(!hasSynonym("porto portugal", 0, "port"), ());
-  TEST(!hasSynonym("puerto barcelona", 0, "porto"), ());
-  TEST(!hasSynonym("port barcelona", 0, "porto"), ());
-}
-
 UNIT_TEST(RankingInfo_CityInName)
 {
   // Industrial area with the city in its name vs any TransportMajor with the matched name's prefix in this city.

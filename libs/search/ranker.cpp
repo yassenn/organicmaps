@@ -196,20 +196,7 @@ public:
     , m_reverseGeocoder(reverseGeocoder)
     , m_params(params)
     , m_isViewportMode(m_params.m_mode == Mode::Viewport)
-  {
-    for (size_t i = 0; i < m_params.GetNumTokens(); ++i)
-      if (IsLinkWord(m_params.GetToken(i).GetOriginal()))
-        m_skipLinkWords = false;
-
-    // Processor removes "of" from the query like "port of algeciras" and QueryParams translates "puerto" to "port",
-    // but they can be a part of the locality's name: "Port of Spain", "Puerto Real".
-    auto tokens = TokensVector(m_ranker.m_params.m_query.m_query).GetTokens();
-    if (tokens.size() > 1 && std::any_of(tokens.begin(), tokens.end(), [this](strings::UniString const & s)
-    { return (m_skipLinkWords && IsLinkWord(s)) || IsTranslatedGenericWord(s); }))
-    {
-      m_typedTokens = std::move(tokens);
-    }
-  }
+  {}
 
   NameScores GetNameScores(FeatureType & ft, TokenRange const & range, Model::Type type) const
   {
@@ -226,7 +213,7 @@ public:
 
       auto const updateScore = [&](std::string_view name)
       {
-        TokensVector vec(name, m_skipLinkWords);
+        TokensVector vec(name);
         // Name consists of stop words only.
         if (vec.Size() == 0)
           return;
@@ -335,7 +322,7 @@ public:
       if (StringUtf8Multilang::IsAltOrOldName(lang))
         return;
 
-      auto tokens = TokensVector(name, m_skipLinkWords).GetTokens();
+      auto tokens = TokensVector(name).GetTokens();
       if (tokens.empty())
         return;
 
@@ -359,7 +346,8 @@ public:
     return m_params.GetToken(idx).AnyOfOriginalOrSynonyms([&text](strings::UniString const & s) { return s == text; });
   }
 
-  bool IsCategoryToken(size_t idx, feature::TypesHolder const & featureTypes)
+  // True if the token is a name of some categories, but the feature has no one of them.
+  bool IsOtherCategoryToken(size_t idx, feature::TypesHolder const & featureTypes)
   {
     if (m_categoryTypes.empty())
     {
@@ -372,7 +360,8 @@ public:
     }
 
     auto const & types = m_categoryTypes[idx];
-    return std::any_of(types.begin(), types.end(), [&](uint32_t type) { return featureTypes.HasWithSubclass(type); });
+    return !types.empty() &&
+           std::none_of(types.begin(), types.end(), [&](uint32_t t) { return featureTypes.HasWithSubclass(t); });
   }
 
   struct NameMatch
@@ -389,10 +378,8 @@ public:
     bool m_isAllNameUsed = false;
   };
 
-  // Checks that all |queryTokens| are matched by the different words of the |name| in any order,
-  // or by the feature's category if |featureTypes| is set.
-  std::optional<NameMatch> MatchName(std::vector<size_t> const & queryTokens, TokensVector name,
-                                     feature::TypesHolder const * featureTypes)
+  // Checks that all |queryTokens| are matched by the different words of the |name| in any order.
+  std::optional<NameMatch> MatchName(std::vector<size_t> const & queryTokens, TokensVector name)
   {
     NameMatch match;
     std::vector<bool> isUsed(name.Size(), false);
@@ -419,10 +406,6 @@ public:
 
       if (!errors.IsValid())
       {
-        // Category is better than the name with misprints.
-        if (featureTypes && IsCategoryToken(idx, *featureTypes))
-          continue;
-
         auto const & token = m_params.GetToken(idx);
         for (size_t i = 0; i < name.Size(); ++i)
         {
@@ -446,10 +429,9 @@ public:
   }
 
   // Checks that the feature's name has the city's name inside and that other tokens from |range| are matched by the
-  // rest of the name or by the feature's category.
-  // City's name in the feature may be in another language: "Puerto de Algeciras" for the "port d'Algésiras" query.
-  std::optional<NameMatch> MatchCityInName(FeatureType & ft, feature::TypesHolder const & featureTypes,
-                                           CityNames const & city, TokenRange const & range,
+  // rest of the name.
+  // City's name in the feature may be in another language: "Aéroport de Séville" for the "aéroport sevilla" query.
+  std::optional<NameMatch> MatchCityInName(FeatureType & ft, CityNames const & city, TokenRange const & range,
                                            TokenRange const & cityRange)
   {
     std::vector<size_t> otherTokens;
@@ -462,7 +444,7 @@ public:
     std::optional<NameMatch> best;
     auto const processName = [&](std::string_view name, bool isAltOrOldName)
     {
-      Tokens rest = TokensVector(name, m_skipLinkWords).GetTokens();
+      Tokens rest = TokensVector(name).GetTokens();
       auto const isCityCut = std::any_of(city.m_names.begin(), city.m_names.end(), [&rest](Tokens const & cityName)
       {
         auto const it = std::search(rest.begin(), rest.end(), cityName.begin(), cityName.end());
@@ -474,7 +456,7 @@ public:
       if (!isCityCut)
         return;
 
-      auto match = MatchName(otherTokens, TokensVector(std::move(rest)), &featureTypes);
+      auto match = MatchName(otherTokens, TokensVector(std::move(rest)));
       if (!match)
         return;
       match->m_isAltOrOldName = isAltOrOldName;
@@ -515,12 +497,12 @@ public:
     {
       if (StringUtf8Multilang::IsAltOrOldName(lang))
         continue;
-      auto name = TokensVector(ft.GetName(lang), m_skipLinkWords).GetTokens();
+      auto name = TokensVector(ft.GetName(lang)).GetTokens();
       if (name.size() < count)
         continue;
       bool const isLonger = name.size() > count;
       name.resize(count);
-      auto const match = MatchName(tokens, TokensVector(std::move(name)), nullptr /* featureTypes */);
+      auto const match = MatchName(tokens, TokensVector(std::move(name)));
       if (!match)
         continue;
 
@@ -539,20 +521,8 @@ public:
     if (m_isViewportMode || info.m_categorialRequest)
       return;
 
-    if (!m_typedTokens.empty())
-    {
-      ft.ForEachName([&](int8_t lang, std::string_view name)
-      {
-        if (!StringUtf8Multilang::IsAltOrOldName(lang) && TokensVector(name).GetTokens() == m_typedTokens)
-          res.m_hasTypedName = true;
-      });
-    }
-
     if (!Model::IsPoiOrBuilding(info.m_type) && info.m_type != Model::TYPE_UNCLASSIFIED)
-    {
-      res.m_isRequestedLocality = res.m_hasTypedName && Model::IsLocalityType(info.m_type);
       return;
-    }
 
     double constexpr kNearDistanceM = 50.0E3;
     if (mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot) <= kNearDistanceM)
@@ -568,7 +538,7 @@ public:
                           PreRankingInfo const & preInfo, RankingInfo & info)
   {
     // Distance doesn't matter for the viewport search, and all features are already in the viewport.
-    if (m_isViewportMode || info.m_pureCats || !ft.HasName() ||
+    if (m_isViewportMode || !ft.HasName() ||
         !(Model::IsPoiOrBuilding(info.m_type) || info.m_type == Model::TYPE_UNCLASSIFIED))
     {
       return;
@@ -587,45 +557,38 @@ public:
         cityRange = preInfo.m_tokenRanges[Model::TYPE_VILLAGE];
     }
 
+    // All the requested words should be in the feature's name or in the city, without streets, suburbs or missed words.
+    auto const & range = preInfo.InnermostTokenRange();
+    if (range.Size() + (isSeparateCity ? cityRange.Size() : 0) != m_params.GetNumTokens())
+      return;
+
     auto const & cityNames = GetCityNames(cityId, cityRange);
     if (!cityNames.m_isMatched)
       return;
 
-    auto const & range = preInfo.InnermostTokenRange();
-    auto const match = MatchCityInName(ft, featureTypes, cityNames, range, cityRange);
+    auto const match = MatchCityInName(ft, cityNames, range, cityRange);
     if (!match)
       return;
 
+    // The word is a category's name, but the feature has another type: car park or bus stop for the "hotel barcelona".
+    for (size_t const i : range)
+      if ((i < cityRange.Begin() || i >= cityRange.End()) && IsOtherCategoryToken(i, featureTypes))
+        return;
+
     RankingInfo updated = info;
+    updated.m_pureCats = false;
 
     updated.m_cityInName = true;
     updated.m_distanceToPivot = std::min(mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot),
                                          mercator::DistanceOnEarth(center, cityNames.m_center));
 
-    // Do not touch scores if there are other matched parts, like street or suburb.
-    size_t const usedTokens = range.Size() + (isSeparateCity ? cityRange.Size() : 0);
-    size_t allTokens = 0;
-    for (auto const & r : preInfo.m_tokenRanges)
-      allTokens += r.Size();
-    if (usedTokens == allTokens)
-    {
-      if (match->IsFull())
-        updated.m_nameScore = NameScore::FULL_MATCH;
-      else if (match->m_isAltOrOldName != info.m_isAltOrOldName)
-        updated.m_nameScore = NameScore::SUBSTRING;  // Previous score is for the other name.
-      updated.m_errorsMade = match->m_errorsMade;
-      updated.m_isAltOrOldName = match->m_isAltOrOldName;
-
-      size_t matchedLength = 0;
-      size_t totalLength = 0;
-      for (size_t i = 0; i < m_params.GetNumTokens(); ++i)
-        totalLength += m_params.GetToken(i).GetOriginal().size();
-      for (auto const & r : preInfo.m_tokenRanges)
-        for (size_t const i : r)
-          matchedLength += m_params.GetToken(i).GetOriginal().size();
-      if (totalLength > 0)
-        updated.m_matchedFraction = matchedLength / static_cast<float>(totalLength);
-    }
+    if (match->IsFull())
+      updated.m_nameScore = NameScore::FULL_MATCH;
+    else if (match->m_isAltOrOldName != info.m_isAltOrOldName)
+      updated.m_nameScore = NameScore::SUBSTRING;  // Previous score is for the other name.
+    updated.m_errorsMade = match->m_errorsMade;
+    updated.m_isAltOrOldName = match->m_isAltOrOldName;
+    updated.m_matchedFraction = 1.0f;
 
     // The name can be matched better without the city: name = "Santa Justa", alt_name = "Sevilla-Santa Justa".
     if (updated.GetLinearModelRank() > info.GetLinearModelRank())
@@ -1028,11 +991,6 @@ private:
   ReverseGeocoder const & m_reverseGeocoder;
   Geocoder::Params const & m_params;
   bool m_isViewportMode;
-  // Skip "of" in features' names if there is no one in the query.
-  bool m_skipLinkWords = true;
-
-  // Tokens of the query as they were typed, if some of them were removed or translated, empty otherwise.
-  Tokens m_typedTokens;
   // For the last feature with RankingInfo::m_cityInName.
   size_t m_cityInNameMismatch = 0;
 
@@ -1338,22 +1296,33 @@ void Ranker::PreferExactNames()
 
   // "pizzeria napoli": the one next to the user is better than the same one in Napoli, if it's matched not worse.
   std::optional<size_t> farMismatch;
+  RankerResult const * bestFar = nullptr;
   for (auto const & r : m_tentativeResults)
-    if (r.m_farNameMismatch)
-      farMismatch = std::min(farMismatch.value_or(*r.m_farNameMismatch), *r.m_farNameMismatch);
+  {
+    if (!r.m_farNameMismatch)
+      continue;
+    farMismatch = std::min(farMismatch.value_or(*r.m_farNameMismatch), *r.m_farNameMismatch);
+    if (!bestFar || r.m_finalRank > bestFar->m_finalRank ||
+        (r.m_finalRank == bestFar->m_finalRank && r.GetID() < bestFar->GetID()))
+    {
+      bestFar = &r;
+    }
+  }
   if (farMismatch)
   {
+    // The bus stop "Puerto de Barcelona - Mar Mediterráneo" is not a port, unlike "Pizzeria Napoli Gràcia".
+    auto const getKind = [](RankerResult const & r)
+    { return Model::IsPoi(r.m_info.m_type) ? r.m_info.m_classifType.poi : PoiType::General; };
+    auto const farKind = getKind(*bestFar);
     auto const isNear = [&](RankerResult const & r)
-    { return r.m_nearNameMismatch && *r.m_nearNameMismatch <= *farMismatch; };
+    {
+      return r.m_nearNameMismatch && *r.m_nearNameMismatch <= *farMismatch &&
+             (!r.m_isNearNameLonger || getKind(r) == farKind);
+    };
     prefer(isNear, [](RankerResult const & r) { return r.m_farNameMismatch.has_value(); });
     // And "Pizzeria Napoli" is better than "Pizzeria Napoli Gràcia".
     prefer([&](RankerResult const & r) { return isNear(r) && !r.m_isNearNameLonger; }, isNear);
   }
-
-  // "port of spain": the city is better than any port in Spain. "puerto real": better than "Real ..." in "el Port".
-  // But a place next to the user with exactly the same name is not worse than the city on the other side of the ocean.
-  prefer([](RankerResult const & r) { return r.m_isRequestedLocality; },
-         [](RankerResult const & r) { return !r.m_hasTypedName; });
 }
 
 void Ranker::GetBestMatchName(FeatureType & f, std::string & name) const
