@@ -327,7 +327,7 @@ UNIT_TEST(QueryParams_TranslationIsWholeWord)
   auto const isPrefixMatch = [&token](string const & name)
   {
     auto const text = strings::MakeUniString(name);
-    return impl::GetPrefixErrorsMade(token, text, BuildLevenshteinDFA(text)).IsValid();
+    return search::impl::GetPrefixErrorsMade(token, text, BuildLevenshteinDFA(text)).IsValid();
   };
   TEST(isPrefixMatch("port"), ());
   TEST(isPrefixMatch("portal"), ());
