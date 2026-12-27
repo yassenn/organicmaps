@@ -89,6 +89,21 @@ class TruckWarnerTest {
   }
 
   @Test
+  fun anotherRoadWithTheSameLimitIsNews() {
+    fun saidOnTheNewRoute(metresAway: Double): Boolean {
+      val warner = TruckWarner()
+      val old = report(spot(light, 0.0, 5_000.0))
+      warner.markSaid(warner.onProgress(old, 10.0, 20.0, at = 40.0 to -3.0)!!, 20.0)
+      warner.onProgress(old, 1_000.0, 20.0, at = 40.01 to -3.0)
+      warner.hide()
+      val lat = 40.01 + metresAway / 111_320
+      return warner.onProgress(report(TruckSpot(light, 0.0, 2_000.0, lat, -3.0)), 0.0, 20.0, at = lat to -3.0) != null
+    }
+    assertTrue(saidOnTheNewRoute(1_500.0))
+    assertFalse(saidOnTheNewRoute(150.0))
+  }
+
+  @Test
   fun theWayBackIsNewsAgain() {
     val there = spot(low, 3_000.0)
     val said = drive(TruckWarner(), report(there, there.copy(startM = 9_000.0, endM = 9_000.0)), 0, 9_100)

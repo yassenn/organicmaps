@@ -29,6 +29,7 @@ final class TruckWarningAlert implements DefaultLifecycleObserver
   private static final int ALERT_ID = 7101;
   private static final long ALERT_MS = 10_000L;
   private static final int NEAR_M = 400;
+  private static final int BACK_M = 500;
 
   @NonNull
   private final CarContext mCarContext;
@@ -86,7 +87,9 @@ final class TruckWarningAlert implements DefaultLifecycleObserver
   boolean isDue(@NonNull TruckWarning warning)
   {
     final boolean isNear = warning.getDistanceM() <= NEAR_M;
-    if (warning.isAbout(mShown) && (mShownNear || !isNear))
+    // Far from it again after it was near: the driver is on his way back.
+    final boolean isBack = mShownNear && warning.getDistanceM() > BACK_M;
+    if (warning.isAbout(mShown) && !isBack && (mShownNear || !isNear))
       return false;
     mShown = warning.getPlaces();
     mShownNear = isNear;

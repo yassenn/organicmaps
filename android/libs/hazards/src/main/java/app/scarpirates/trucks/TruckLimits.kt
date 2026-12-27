@@ -180,7 +180,7 @@ object TruckLimits {
         warner.hide()
         null
       } else {
-        warner.onProgress(report, alongM, fix.speedMps, HazardSettings(context).distanceFactor().toDouble())
+        warner.onProgress(report, alongM, fix.speedMps, HazardSettings(context).distanceFactor().toDouble(), fix.lat to fix.lon)
       }
     }
     show(synchronized(warner) { warner.current })

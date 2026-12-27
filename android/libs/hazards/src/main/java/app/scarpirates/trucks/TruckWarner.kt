@@ -1,5 +1,6 @@
 package app.scarpirates.trucks
 
+import app.scarpirates.hazards.WatchedZone
 import kotlin.math.roundToInt
 
 /** Limits this truck exceeds that lie just ahead (or began here). [distanceM]: metres to the first, 0 = here. */
@@ -25,6 +26,7 @@ internal class TruckWarner {
 
   /** Limits the driver was already told of on the road he is on. */
   private var under = emptySet<TruckLimit>()
+  private var underAt: Pair<Double, Double>? = null
 
   /** Spots of [report] that need no word: a new route began on their road, or they lie far behind. */
   private val done = HashSet<TruckSpot>()
@@ -38,6 +40,7 @@ internal class TruckWarner {
     done.clear()
     report = null
     under = emptySet()
+    underAt = null
     current = null
   }
 
@@ -48,18 +51,23 @@ internal class TruckWarner {
 
   /**
    * Updates [current] for a driver [alongM] metres along the route. Returns what to say now, if
-   * anything; it counts as said once [markSaid] is called with it.
+   * anything; it counts as said once [markSaid] is called with it. [at]: the driver's latitude and longitude.
    */
-  fun onProgress(report: TruckReport, alongM: Double, speedMps: Double?, distanceFactor: Double = 1.0): TruckWarning? {
+  fun onProgress(
+    report: TruckReport, alongM: Double, speedMps: Double?, distanceFactor: Double = 1.0, at: Pair<Double, Double>? = null,
+  ): TruckWarning? {
     if (report !== this.report) {
       this.report = report
       done.clear()
       // A new route from the middle of a restricted road: its limit begins where the route does.
-      for (s in report.limits) if (s.limit in under && s.startM <= alongM + TOGETHER_M && s.endM > alongM) done.add(s)
+      val before = underAt
+      val isSameRoad = at == null || before == null || WatchedZone.meters(before.first, before.second, at.first, at.second) <= SAME_ROAD_M
+      if (isSameRoad) for (s in report.limits) if (s.limit in under && s.startM <= alongM + TOGETHER_M && s.endM > alongM) done.add(s)
     }
     // On the way back it is news again.
     for (s in report.limits) if (alongM - s.endM > FORGOTTEN_M && done.add(s)) said.remove(s.key())
     under = report.limits.filter { it.startM <= alongM && alongM <= it.endM && (it in done || it.key() in said) }.mapTo(HashSet()) { it.limit }
+    underAt = at
     val speed = speedMps ?: 0.0
     val early = (speed * EARLY_S).coerceIn(EARLY_MIN_M, EARLY_MAX_M) * distanceFactor
     val late = (speed * LATE_S).coerceIn(LATE_MIN_M, LATE_MAX_M)
@@ -104,5 +112,6 @@ internal class TruckWarner {
     const val TOGETHER_M = 100.0
     const val MAX_TOGETHER = 3
     const val FORGOTTEN_M = 1_000.0
+    const val SAME_ROAD_M = 300.0
   }
 }
