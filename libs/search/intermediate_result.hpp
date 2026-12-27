@@ -193,8 +193,6 @@ private:
   std::optional<size_t> m_nearNameMismatch;
   bool m_isNearNameLonger = false;
   std::optional<size_t> m_farNameMismatch;
-  bool m_isRequestedLocality = false;
-  bool m_hasTypedName = false;
   double m_exactNameBonus = 0.0;  // Already included into m_finalRank.
 
 #ifdef SEARCH_USE_PROVENANCE

@@ -196,17 +196,7 @@ public:
     , m_reverseGeocoder(reverseGeocoder)
     , m_params(params)
     , m_isViewportMode(m_params.m_mode == Mode::Viewport)
-  {
-    for (size_t i = 0; i < m_params.GetNumTokens(); ++i)
-      if (IsLinkWord(m_params.GetToken(i).GetOriginal()))
-        m_skipLinkWords = false;
-
-    // Processor removes "of" from the query like "museum of madrid", but it can be a part of the locality's name:
-    // "City of London".
-    auto tokens = TokensVector(m_ranker.m_params.m_query.m_query).GetTokens();
-    if (m_skipLinkWords && std::any_of(tokens.begin(), tokens.end(), &IsLinkWord))
-      m_typedTokens = std::move(tokens);
-  }
+  {}
 
   NameScores GetNameScores(FeatureType & ft, TokenRange const & range, Model::Type type) const
   {
@@ -223,7 +213,7 @@ public:
 
       auto const updateScore = [&](std::string_view name)
       {
-        TokensVector vec(name, m_skipLinkWords);
+        TokensVector vec(name);
         // Name consists of stop words only.
         if (vec.Size() == 0)
           return;
@@ -332,7 +322,7 @@ public:
       if (StringUtf8Multilang::IsAltOrOldName(lang))
         return;
 
-      auto tokens = TokensVector(name, m_skipLinkWords).GetTokens();
+      auto tokens = TokensVector(name).GetTokens();
       if (tokens.empty())
         return;
 
@@ -454,7 +444,7 @@ public:
     std::optional<NameMatch> best;
     auto const processName = [&](std::string_view name, bool isAltOrOldName)
     {
-      Tokens rest = TokensVector(name, m_skipLinkWords).GetTokens();
+      Tokens rest = TokensVector(name).GetTokens();
       auto const isCityCut = std::any_of(city.m_names.begin(), city.m_names.end(), [&rest](Tokens const & cityName)
       {
         auto const it = std::search(rest.begin(), rest.end(), cityName.begin(), cityName.end());
@@ -507,7 +497,7 @@ public:
     {
       if (StringUtf8Multilang::IsAltOrOldName(lang))
         continue;
-      auto name = TokensVector(ft.GetName(lang), m_skipLinkWords).GetTokens();
+      auto name = TokensVector(ft.GetName(lang)).GetTokens();
       if (name.size() < count)
         continue;
       bool const isLonger = name.size() > count;
@@ -531,20 +521,8 @@ public:
     if (m_isViewportMode || info.m_categorialRequest)
       return;
 
-    if (!m_typedTokens.empty())
-    {
-      ft.ForEachName([&](int8_t lang, std::string_view name)
-      {
-        if (!StringUtf8Multilang::IsAltOrOldName(lang) && TokensVector(name).GetTokens() == m_typedTokens)
-          res.m_hasTypedName = true;
-      });
-    }
-
     if (!Model::IsPoiOrBuilding(info.m_type) && info.m_type != Model::TYPE_UNCLASSIFIED)
-    {
-      res.m_isRequestedLocality = res.m_hasTypedName && Model::IsLocalityType(info.m_type);
       return;
-    }
 
     double constexpr kNearDistanceM = 50.0E3;
     if (mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot) <= kNearDistanceM)
@@ -1013,11 +991,6 @@ private:
   ReverseGeocoder const & m_reverseGeocoder;
   Geocoder::Params const & m_params;
   bool m_isViewportMode;
-  // Skip "of" in features' names if there is no one in the query.
-  bool m_skipLinkWords = true;
-
-  // Tokens of the query as they were typed, if some of them were removed, empty otherwise.
-  Tokens m_typedTokens;
   // For the last feature with RankingInfo::m_cityInName.
   size_t m_cityInNameMismatch = 0;
 
@@ -1350,11 +1323,6 @@ void Ranker::PreferExactNames()
     // And "Pizzeria Napoli" is better than "Pizzeria Napoli Gràcia".
     prefer([&](RankerResult const & r) { return isNear(r) && !r.m_isNearNameLonger; }, isNear);
   }
-
-  // "city of london": the city is better than any place in London.
-  // But a place next to the user with exactly the same name is not worse than the city on the other side of the ocean.
-  prefer([](RankerResult const & r) { return r.m_isRequestedLocality; },
-         [](RankerResult const & r) { return !r.m_hasTypedName; });
 }
 
 void Ranker::GetBestMatchName(FeatureType & f, std::string & name) const

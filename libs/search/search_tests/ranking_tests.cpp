@@ -283,20 +283,6 @@ size_t UniqueMwmIdCount(std::vector<MwmIdWrapper> & test)
 }
 }  // namespace
 
-UNIT_TEST(TokensVector_LinkWords)
-{
-  auto const toStrings = [](TokensVector const & v)
-  {
-    vector<string> res;
-    for (auto const & t : v.GetTokens())
-      res.push_back(strings::ToUtf8(t));
-    return res;
-  };
-  TEST_EQUAL(toStrings(TokensVector("Port of Barcelona")), vector<string>({"port", "of", "barcelona"}), ());
-  TEST_EQUAL(toStrings(TokensVector("Port of Barcelona", true /* skipLinkWords */)),
-             vector<string>({"port", "barcelona"}), ());
-}
-
 UNIT_TEST(RankingInfo_CityInName)
 {
   // Industrial area with the city in its name vs any TransportMajor with the matched name's prefix in this city.

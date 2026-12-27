@@ -3887,7 +3887,7 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Rank)
   }
 }
 
-// "of" is skipped after generic words only.
+// "of" is a usual word of the query, there is no special processing.
 UNIT_CLASS_TEST(ProcessorTest, LinkWord)
 {
   using namespace mercator;
