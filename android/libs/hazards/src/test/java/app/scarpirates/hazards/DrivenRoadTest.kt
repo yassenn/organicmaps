@@ -368,6 +368,39 @@ class DrivenRoadTest {
     assertTrue("${renamed.ids()}", "ma-bo7052-row-374" in renamed.ids())
   }
 
+  /** Each carriageway has its own row. He joins the motorway from the N1, which crosses it, at its end or on the way. */
+  @Test
+  fun aMotorwayJoinedFromAnotherRoadIsToldOnceAndForHisOwnWay() {
+    val rows = packed.filter { it.id.startsWith("ma-") && WatchedZone.isOneWay(it) && WatchedZone.isZone(it) }
+    assertEquals(16, rows.size)
+    HazardAlertService.roadNumbersAroundLookup = { _, _ -> "A1;A5;A501;A7;N1" }
+    val (lat0, lon0) = at(0.0, 0.0)
+    val perLon = 111_320.0 * Math.cos(Math.toRadians(40.0))
+    val wrong = ArrayList<String>()
+    for (row in rows) {
+      // Its two rows only: the next section begins where this one ends, and speaks for itself.
+      val section = row.id.dropLast(1)
+      HazardStore(context).let { s -> try { s.replaceLiveSource("ma-", rows.filter { it.id.dropLast(1) == section }) } finally { s.close() } }
+      val number = Regex("A\\d+").find(row.road!!)!!.value
+      val line = row.line!!.map { p -> Pair((p[0] - lat0) * 111_132.0, (p[1] - lon0) * perLon) }
+      for (joinedAt in listOf(0, line.size / 5, line.size / 2)) {
+        HazardAlertService.reset()
+        val (p, q) = line[joinedAt] to line[joinedAt + 1]
+        val long = Math.hypot(q.first - p.first, q.second - p.second)
+        val off = Pair(-(q.second - p.second) / long * 2_000, (q.first - p.first) / long * 2_000)
+        val path = listOf(p.first + off.first to p.second + off.second) + line.drop(joinedAt)
+        var isOn = false
+        val said = drive(path) { n, e ->
+          if (Math.hypot(n - p.first, e - p.second) < 30) isOn = true
+          if (isOn) number else "N1"
+        }
+        if (said.ids() != listOf(row.id)) wrong.add("${row.id} from point $joinedAt: ${said.ids()}")
+        else if (Math.hypot(said[0].north - p.first, said[0].east - p.second) > 300) wrong.add("${row.id} from point $joinedAt: late")
+      }
+    }
+    assertEquals(emptyList<String>(), wrong)
+  }
+
   @Test
   fun theButtonIsNotOfferedForAStretchOfAnotherRoad() {
     // The zone's road runs 120 m beside his, on a line of three points and one of two.
