@@ -34,7 +34,8 @@ class PackagedTimetables(private val context: Context) : TimetableSource {
 class TimetableFiles(private val folder: File) {
   /**
    * Copies what is new in [source]. A file is replaced in one step, so the core never sees half of one and keeps
-   * reading the old one while it has it open. A file the source had before and has no more is removed. Whatever fails leaves the old file and is tried again next time.
+   * reading the old one while it has it open. A file the source had before and has no more is removed. Whatever
+   * fails leaves the old file and is tried again next time.
    */
   @Synchronized
   fun update(source: TimetableSource): Int {

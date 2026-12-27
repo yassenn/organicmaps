@@ -141,7 +141,8 @@ class TimetablePanel @JvmOverloads constructor(
     }
     TimetableInfo.Status.OUT_OF_DATE ->
         // Without any route there are no times that could be estimates.
-        listOfNotNull(RoutingR.string.timetable_out_of_date, if (info.trips.isEmpty()) null else RoutingR.string.timetable_estimates)
+        listOfNotNull(RoutingR.string.timetable_out_of_date,
+                RoutingR.string.timetable_estimates.takeIf { info.trips.isNotEmpty() })
             .joinToString("\n") { context.getString(it) }
     TimetableInfo.Status.NO_TIMETABLE,
     TimetableInfo.Status.NO_TRIPS,

@@ -4,6 +4,7 @@
 without a connection. `feeds/` lists the feeds of each region with their licence and the credit the app has to show.
 
     python3 -I build_timetable.py feeds/es.json --work ~/timetables --out ~/timetables/es.sctt
+    # With --offline only the feeds already in the work folder are used. Otherwise missing ones are downloaded.
     ./refresh.sh ~/timetables    # All regions, with new downloads. Do this at least once a month.
     python3 -m unittest test_timetables
 

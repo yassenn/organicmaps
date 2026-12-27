@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
+import unittest.mock
 import zipfile
 import zoneinfo
 
@@ -180,6 +181,14 @@ class TimetableTest(unittest.TestCase):
             report, _ = self.build(self.feed(), self.feed(name))
             self.assertEqual([u["id"] for u in report["used"]], ["f"])
             self.assertEqual(report["skipped"][0]["id"], name)
+
+    def test_offline_downloads_nothing(self):
+        self.zip()
+        with unittest.mock.patch.object(bt.fetch, "offline", True), \
+                unittest.mock.patch.object(bt.fetch.urllib.request, "build_opener", side_effect=AssertionError):
+            report, _ = self.build(self.feed(), self.feed("absent"), self.feed("gone"))
+        self.assertEqual([u["id"] for u in report["used"]], ["f"])
+        self.assertEqual([u["id"] for u in report["not_downloaded"]], ["absent", "gone"])
 
     def test_nobody_boards_without_a_phone_call(self):
         self.zip(stop_times="trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type\n"

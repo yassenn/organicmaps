@@ -11,6 +11,7 @@ import urllib.request
 import zipfile
 
 MAX_DOWNLOAD = 300 << 20
+offline = False  # Set to use only what is on the disk.
 MAX_MEMBER = 3 << 30
 MAX_MEMBERS = 200
 RETRY_PAUSE = 10
@@ -93,6 +94,8 @@ def query(feed, folder, refresh=False):
 
 def _download_patiently(url, path, **options):
     """Tries once more: servers and connections have their moments."""
+    if offline:
+        raise DownloadError("not on the disk, and downloads are off")
     try:
         download(url, path, **options)
     except DownloadError:

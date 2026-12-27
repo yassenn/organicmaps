@@ -563,7 +563,7 @@ def build(config, folder, out, today, refresh=False, only=None):
             "other": dict(feed.dropped), "old_copy": refresh and os.path.getmtime(path) < started_at,
             "seconds": round(time.monotonic() - started, 1)})
     missing = len(report["not_downloaded"])
-    if missing > MAX_MISSING * (missing + len(report["used"])):
+    if not fetch.offline and missing > MAX_MISSING * (missing + len(report["used"])):
         raise SystemExit("%s: %d feeds could not be downloaded, nothing is written. The first one: %s" % (
             config["region"], missing, report["not_downloaded"][0]))
     if not report["used"]:
@@ -584,9 +584,13 @@ def main():
     parser.add_argument("--work", required=True, help="folder for downloads, outside the repository")
     parser.add_argument("--out", required=True, help="the timetable file to write")
     parser.add_argument("--only", nargs="*", help="ids of the feeds to use")
+    parser.add_argument("--offline", action="store_true", help="download nothing, use only the feeds on the disk")
     parser.add_argument("--refresh", action="store_true", help="download again")
     parser.add_argument("--today", type=datetime.date.fromisoformat, default=datetime.date.today())
     args = parser.parse_args()
+    if args.offline and args.refresh:
+        parser.error("--offline and --refresh exclude each other")
+    fetch.offline = args.offline
     with open(args.feeds, encoding="utf-8") as source:
         config = json.load(source)
     folder = os.path.join(args.work, "feeds")
