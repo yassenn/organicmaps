@@ -390,4 +390,46 @@ UNIT_TEST(Transit_Warsaw_TramVsSubway)
   TEST(HasTransitStep(integration::GetTransitRouteInfo(components, route), TransitType::Tram), ());
 }
 
+// Spain and Morocco: public transport is more than the subway. Granada's map has bus lines only.
+UNIT_TEST(Transit_Granada_BusOnly)
+{
+  auto & components = integration::GetVehicleComponents(VehicleType::Transit);
+  auto const res =
+      integration::CalculateRoutes(components, {mercator::FromLatLon(37.1773, -3.5986),
+                                                mercator::FromLatLon(37.1480, -3.6090)});
+  TEST_EQUAL(res.second, RouterResultCode::NoError, ());
+  TEST(!res.first.empty(), ());
+
+  auto const info = integration::GetTransitRouteInfo(components, *res.first[0]);
+  TEST(HasTransitStep(info, TransitType::Bus), (info.m_steps));
+  TEST(!HasTransitStep(info, TransitType::Subway), (info.m_steps));
+}
+
+UNIT_TEST(Transit_Zaragoza_Tram)
+{
+  auto & components = integration::GetVehicleComponents(VehicleType::Transit);
+  // Next to the stops Plaza Espana and Mago de Oz of line 1.
+  auto const res =
+      integration::CalculateRoutes(components, {mercator::FromLatLon(41.6525, -0.8806),
+                                                mercator::FromLatLon(41.6172, -0.9336)});
+  TEST_EQUAL(res.second, RouterResultCode::NoError, ());
+  TEST(!res.first.empty(), ());
+
+  auto const info = integration::GetTransitRouteInfo(components, *res.first[0]);
+  TEST(HasTransitStep(info, TransitType::Tram), (info.m_steps));
+}
+
+UNIT_TEST(Transit_Casablanca_Tram)
+{
+  auto & components = integration::GetVehicleComponents(VehicleType::Transit);
+  auto const res =
+      integration::CalculateRoutes(components, {mercator::FromLatLon(33.5895, -7.5910),
+                                                mercator::FromLatLon(33.5530, -7.6550)});
+  TEST_EQUAL(res.second, RouterResultCode::NoError, ());
+  TEST(!res.first.empty(), ());
+
+  auto const info = integration::GetTransitRouteInfo(components, *res.first[0]);
+  TEST(HasTransitStep(info, TransitType::Tram), (info.m_steps));
+}
+
 }  // namespace transit_route_test
