@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Arrows are not mirrored in right-to-left text. The marks keep the order if the names are in Latin. -->
+    <string name="scar_phrase_route_regions">\u200F%1$s\u200F ← \u200F%2$s</string>
+</resources>

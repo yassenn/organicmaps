@@ -2328,10 +2328,16 @@ public class MwmActivity extends BaseMwmFragmentActivity
    */
   public void onPlanRouteOptionSelected()
   {
+    planRoute(null, null);
+  }
+
+  /** Opens the route plan with the given ends. Navigation is started by the driver only. */
+  public void planRoute(@Nullable MapObject start, @Nullable MapObject finish)
+  {
     closeFloatingPanels();
     if (isFullscreen())
       exitFullscreen();
-    RoutingController.get().prepare(null, null, Router.Vehicle);
+    RoutingController.get().prepare(start, finish, Router.Vehicle);
   }
 
   /** SCA-180 Rev 3 §R6 — opens the map type (Auto/Day/Night) sheet. */

@@ -147,6 +147,8 @@ SearchAPI::SearchAPI(DataSource & dataSource, storage::Storage const & storage,
   , m_delegate(delegate)
   , m_engine(m_dataSource, GetDefaultCategories(), m_infoGetter,
              Engine::Params(languages::GetCurrentMapTwine() /* locale */, numThreads))
+  , m_routePhraseFinder(m_engine, m_dataSource, m_infoGetter,
+                        [this](std::function<void()> fn) { RunUITask(std::move(fn)); })
 {}
 
 void SearchAPI::OnViewportChanged(m2::RectD const & viewport)
@@ -313,6 +315,22 @@ void SearchAPI::OnPlaceSearched(std::optional<PlaceMap> const & placeMap)
     finished->m_onFound(finished->m_best->m_countryId);
 }
 
+bool SearchAPI::FindPhraseRoute(std::string const & query, std::string const & inputLocale,
+                                RoutePhraseFinder::OnEnd onEnd)
+{
+  m_routePhraseFinder.Cancel();
+  // The usual search is delayed until there is a viewport. Here the results of the same query are already shown.
+  if (!m_isViewportInitialized)
+    return false;
+
+  SearchParams p;
+  p.m_query = query;
+  p.m_inputLocale = inputLocale;
+  p.m_position = m_delegate.GetCurrentPosition();
+  p.m_viewport = m_viewport;
+  return m_routePhraseFinder.Find(std::move(p), std::move(onEnd));
+}
+
 bool SearchAPI::SearchInBookmarks(search::BookmarksSearchParams params)
 {
   SearchParams p;
@@ -360,6 +378,7 @@ void SearchAPI::CancelSearch(Mode mode)
 
 void SearchAPI::CancelAllSearches()
 {
+  m_routePhraseFinder.Cancel();
   for (size_t i = 0; i < static_cast<size_t>(Mode::Count); ++i)
     CancelSearch(static_cast<Mode>(i));
 }

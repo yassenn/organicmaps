@@ -22,6 +22,7 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -38,6 +39,9 @@ jobject g_javaListener;
 jmethodID g_updateResultsId;
 jmethodID g_endResultsId;
 jmethodID g_placeMapFoundId;
+jmethodID g_phraseRouteFoundId;
+jclass g_phraseRouteClass;
+jmethodID g_phraseRouteConstructor;
 // Cached classes and methods to return results.
 jclass g_resultClass;
 jmethodID g_resultConstructor;
@@ -228,6 +232,12 @@ JNIEXPORT void Java_app_organicmaps_sdk_search_SearchEngine_nativeInit(JNIEnv * 
   g_endResultsId = jni::GetMethodID(env, g_javaListener, "onResultsEnd", "(J)V");
   // public void onPlaceMapFound(@NonNull String countryId, long timestamp)
   g_placeMapFoundId = jni::GetMethodID(env, g_javaListener, "onPlaceMapFound", "(Ljava/lang/String;J)V");
+  // public void onPhraseRouteFound(@Nullable PhraseRoute route, long timestamp)
+  g_phraseRouteFoundId =
+      jni::GetMethodID(env, g_javaListener, "onPhraseRouteFound", "(Lapp/organicmaps/sdk/search/PhraseRoute;J)V");
+  g_phraseRouteClass = jni::GetGlobalClassRef(env, "app/organicmaps/sdk/search/PhraseRoute");
+  g_phraseRouteConstructor = jni::GetConstructorID(
+      env, g_phraseRouteClass, "(Ljava/lang/String;DDLjava/lang/String;Ljava/lang/String;DDLjava/lang/String;)V");
   g_resultClass = jni::GetGlobalClassRef(env, "app/organicmaps/sdk/search/SearchResult");
   g_resultConstructor =
       jni::GetConstructorID(env, g_resultClass,
@@ -337,6 +347,34 @@ JNIEXPORT void Java_app_organicmaps_sdk_search_SearchEngine_nativeFindPlaceMap(J
   };
   g_framework->NativeFramework()->GetSearchAPI().FindPlaceMap(jni::ToNativeString(env, bytes),
                                                               jni::ToNativeString(env, lang), g_results, onFound);
+}
+
+JNIEXPORT jboolean Java_app_organicmaps_sdk_search_SearchEngine_nativeFindPhraseRoute(JNIEnv * env, jclass clazz,
+                                                                                      jbyteArray bytes, jstring lang,
+                                                                                      jlong timestamp)
+{
+  auto const onEnd = [timestamp](std::optional<search::PhraseRoute> const & route)
+  {
+    JNIEnv * env = jni::GetEnv();
+    if (!route)
+    {
+      env->CallVoidMethod(g_javaListener, g_phraseRouteFoundId, nullptr, timestamp);
+      return;
+    }
+
+    auto const from = mercator::ToLatLon(route->m_from.m_center);
+    auto const to = mercator::ToLatLon(route->m_to.m_center);
+    jni::TScopedLocalRef fromName(env, jni::ToJavaString(env, route->m_from.m_name));
+    jni::TScopedLocalRef fromCountry(env, jni::ToJavaString(env, route->m_from.m_countryId));
+    jni::TScopedLocalRef toName(env, jni::ToJavaString(env, route->m_to.m_name));
+    jni::TScopedLocalRef toCountry(env, jni::ToJavaString(env, route->m_to.m_countryId));
+    jni::TScopedLocalRef jRoute(
+        env, env->NewObject(g_phraseRouteClass, g_phraseRouteConstructor, fromName.get(), from.m_lat, from.m_lon,
+                            fromCountry.get(), toName.get(), to.m_lat, to.m_lon, toCountry.get()));
+    env->CallVoidMethod(g_javaListener, g_phraseRouteFoundId, jRoute.get(), timestamp);
+  };
+  return g_framework->NativeFramework()->GetSearchAPI().FindPhraseRoute(jni::ToNativeString(env, bytes),
+                                                                        jni::ToNativeString(env, lang), onEnd);
 }
 
 JNIEXPORT jboolean Java_app_organicmaps_sdk_search_SearchEngine_nativeRunSearchInBookmarks(JNIEnv * env, jclass clazz,

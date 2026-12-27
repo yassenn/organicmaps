@@ -48,6 +48,9 @@ class MissingMapController implements MapManager.StorageCallback
   private long mTimestamp;
   @Nullable
   private CountryItem mCountry;
+  // Tells what route the map is needed for, if it is offered for a route.
+  @Nullable
+  private String mRouteStatus;
 
   /**
    * @param onDownloaded Called when the offered map becomes available and the query is still the same.
@@ -82,6 +85,7 @@ class MissingMapController implements MapManager.StorageCallback
     mHandler.removeCallbacksAndMessages(null);
     mQuery = null;
     mCountry = null;
+    mRouteStatus = null;
     UiUtils.hide(mFrame);
   }
 
@@ -107,6 +111,18 @@ class MissingMapController implements MapManager.StorageCallback
       mTimestamp = System.nanoTime();
       SearchEngine.findPlaceMap(mFrame.getContext(), query, mTimestamp);
     }, LOOKUP_DELAY_MS);
+  }
+
+  /** Offers the map of one of the ends of the route in {@code query}. */
+  void offerForRoute(@NonNull String query, @NonNull CountryItem country, @NonNull String status)
+  {
+    if (!query.equals(mQuery) || !country.equals(mCountry))
+      reset();
+
+    mQuery = query;
+    mCountry = country;
+    mRouteStatus = status;
+    update();
   }
 
   void onPlaceMapFound(@NonNull String countryId, @NonNull String currentQuery, long timestamp)
@@ -171,7 +187,8 @@ class MissingMapController implements MapManager.StorageCallback
 
   private boolean isStartedHere(@NonNull CountryItem country)
   {
-    return country.id.equals(mViewModel.getStartedMissingMap());
+    // The route needs the map, whoever has started the download.
+    return mRouteStatus != null || country.id.equals(mViewModel.getStartedMissingMap());
   }
 
   private void onDownloadClicked()
@@ -219,7 +236,7 @@ class MissingMapController implements MapManager.StorageCallback
   private String getStatus(@NonNull Context context, @NonNull MissingMapRules.Offer offer)
   {
     if (offer != MissingMapRules.Offer.PROGRESS)
-      return context.getString(R.string.search_map_not_downloaded);
+      return mRouteStatus != null ? mRouteStatus : context.getString(R.string.search_map_not_downloaded);
     if (mCountry.status == CountryItem.STATUS_ENQUEUED)
       return context.getString(R.string.downloader_queued);
     return context.getString(R.string.downloader_downloading) + " "
