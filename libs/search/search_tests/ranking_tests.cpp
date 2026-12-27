@@ -322,17 +322,20 @@ UNIT_TEST(QueryParams_TranslationIsWholeWord)
 {
   QueryParams params;
   params.Init("algeciras port", NormalizeAndTokenizeString("algeciras port"), true /* isLastPrefix */);
-  auto const & token = params.GetToken(1);
 
-  auto const isPrefixMatch = [&token](string const & name)
+  auto const getErrors = [](QueryParams::Token const & token, string const & name)
   {
     auto const text = strings::MakeUniString(name);
-    return search::impl::GetPrefixErrorsMade(token, text, BuildLevenshteinDFA(text)).IsValid();
+    return search::impl::GetPrefixErrorsMade(token, text, BuildLevenshteinDFA(text));
   };
-  TEST(isPrefixMatch("port"), ());
-  TEST(isPrefixMatch("portal"), ());
-  TEST(isPrefixMatch("puerto"), ());
-  TEST(!isPrefixMatch("puertollano"), ());
+  auto const & token = params.GetToken(1);
+  QueryParams::Token const original(token.GetOriginal());
+
+  TEST_EQUAL(getErrors(token, "puerto"), ErrorsMade(0), ());
+  // The same as without translation.
+  for (auto const * name : {"port", "portal", "puertollano", "puertos"})
+    TEST_EQUAL(getErrors(token, name), getErrors(original, name), (name));
+  TEST_NOT_EQUAL(getErrors(token, "puertollano"), ErrorsMade(0), ());
 }
 
 UNIT_TEST(RankingInfo_CityInName)
