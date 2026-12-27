@@ -220,8 +220,12 @@ public:
       next = kForward ? leg.m_from : leg.m_to;
       stop = m_rounds[round - 1].m_ready[next].m_from;
       ++journey.m_rides;
-      uint32_t const until = timetable.GetValidUntil(info.m_feed);
-      journey.m_validUntil = journey.m_validUntil == 0 ? until : std::min(journey.m_validUntil, until);
+      // A ride without a clock has no timetable that could end.
+      if (trip.m_headway != Timetable::kNoClock)
+      {
+        uint32_t const until = timetable.GetValidUntil(info.m_feed);
+        journey.m_validUntil = journey.m_validUntil == 0 ? until : std::min(journey.m_validUntil, until);
+      }
     }
     AddWalk(legs, stop, next);
     if (kForward)
@@ -671,12 +675,17 @@ std::vector<Journey> Planner::FindJourneys(Context & context) const
     time = query.m_isArriveBy ? std::min(time, *next) - 1 : std::max(time, *next) + 1;
 
     // A trip is of no use when another one starts later, ends earlier and is not more of an effort,
-    // or when it is faster to walk.
+    // or when it is faster to walk. Nobody walks over the water, so a trip with a ferry always stays.
     int64_t const onFoot = int64_t{EstimateWalkMinutes(Timetable::QuickDistance(query.m_from, query.m_to))} * 60;
+    auto const hasFerry = [&](Journey const & journey)
+    {
+      return base::AnyOf(journey.m_legs, [&](Leg const & leg) { return !leg.m_isWalk && GetKind(leg) == Kind::Ferry; });
+    };
     std::vector<Journey> useful;
     for (auto const & a : found)
     {
-      bool const isUseless = a.m_end - a.m_start >= onFoot || base::AnyOf(found, [&](Journey const & b)
+      bool const isUseless =
+          (a.m_end - a.m_start >= onFoot && !hasFerry(a)) || base::AnyOf(found, [&](Journey const & b)
       {
         // Without a clock the same way at another hour is not another trip.
         if (a.m_firstUnknown != a.m_legs.size() && HasSameRides(a, b))

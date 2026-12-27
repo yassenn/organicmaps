@@ -89,11 +89,15 @@ public:
 
   RouteBase Finish(double totalSeconds)
   {
+    // Whoever looks for the next turn relies on this one.
+    auto const count = static_cast<uint32_t>(m_segments.size());
+    m_segments.pop_back();
+    AddSegment(turns::TurnItem(count, turns::PedestrianDirection::ReachedYourDestination), m_last);
+
     m_times.back() = std::max(m_times.back(), totalSeconds);
     FillSegmentInfo(m_times, m_segments);
     Route route;
     geometry::PointWithAltitude const start(m_start), finish(m_last);
-    size_t const count = m_segments.size();
     route.SetRouteSegments(std::move(m_segments));
     route.SetSubroutes(std::vector<RouteBase::SubrouteAttrs>{{start, finish, 0, count}});
     return static_cast<RouteBase &&>(route);
@@ -103,11 +107,15 @@ private:
   void Add(m2::PointD const & point, double time)
   {
     auto const index = static_cast<uint32_t>(m_segments.size() + 1);
-    m_segments.emplace_back(Segment(kFakeNumMwmId, 0, 0, false),
-                            turns::TurnItem(index, turns::PedestrianDirection::None),
-                            geometry::PointWithAltitude(point), RouteSegment::RoadNameInfo());
+    AddSegment(turns::TurnItem(index, turns::PedestrianDirection::None), point);
     m_times.push_back(m_times.empty() ? time : std::max(time, m_times.back()));
     m_last = point;
+  }
+
+  void AddSegment(turns::TurnItem const & turn, m2::PointD const & point)
+  {
+    m_segments.emplace_back(Segment(kFakeNumMwmId, 0, 0, false), turn, geometry::PointWithAltitude(point),
+                            RouteSegment::RoadNameInfo());
   }
 
   m2::PointD const m_start;
@@ -145,13 +153,15 @@ bool TimetableRouter::FindClosestProjectionToRoad(m2::PointD const & point, m2::
 
 std::optional<TimetableRouter::MeasuredWalk> TimetableRouter::MeasureWalk(m2::PointD const & from,
                                                                           m2::PointD const & to, double straightMeters,
-                                                                          uint32_t timeoutSec)
+                                                                          uint32_t timeoutSec,
+                                                                          RouterDelegate const & parent)
 {
   if (!m_pedestrian)
     m_pedestrian = m_makePedestrian();
 
   // Not the delegate of the whole search: neither the progress nor the route of a walk is for the user.
   RouterDelegate delegate;
+  delegate.SetParent(parent);
   delegate.SetTimeout(timeoutSec);
   RoutesResult result;
   auto const code = m_pedestrian->CalculateRoute(Checkpoints(from, to), {}, false /* adjustToPrevRoute */,
@@ -201,7 +211,7 @@ Result TimetableRouter::FindTrips(Planner const & planner, Query & query, Measur
                                                         : planner.GetPoint(stop));
         };
         auto measured = MeasureWalk(point(leg.m_from), point(leg.m_to), leg.m_straightMeters,
-                                    std::min(kMaxOneWalkSec, static_cast<uint32_t>(left)));
+                                    std::min(kMaxOneWalkSec, static_cast<uint32_t>(left)), delegate);
         if (measured)
         {
           query.m_walks[key] = measured->m_walk;
@@ -316,7 +326,7 @@ RouterResultCode TimetableRouter::CalculateRoute(Checkpoints const & checkpoints
                                                  bool adjustToPrevRoute, bool needAlternatives,
                                                  RouterDelegate const & delegate, RoutesResult & result)
 {
-  auto status = TimetableStatus::NotUsed;
+  auto status = TimetableStatus::StopsOnTheWay;
   std::vector<RouteBase> trips;
   auto const & points = checkpoints.GetPoints();
   if (points.size() == 2)
@@ -343,13 +353,12 @@ RouterResultCode TimetableRouter::CalculateRoute(Checkpoints const & checkpoints
     }
   }
 
+  m_store->SetLastStatus(status);
+  // Before the search: the router may give the route to the user before it returns.
+  result.m_timetableStatus = status;
   if (trips.empty())
-  {
-    auto const code =
-        m_transit->CalculateRoute(checkpoints, startDirection, adjustToPrevRoute, needAlternatives, delegate, result);
-    result.m_timetableStatus = status;
-    return code;
-  }
+    return m_transit->CalculateRoute(checkpoints, startDirection, adjustToPrevRoute, needAlternatives, delegate,
+                                     result);
 
   // The timetables may lack the subway of a city. Its route from the map is offered too when it is faster.
   if (mercator::DistanceOnEarth(points.front(), points.back()) < kMaxLocalTripM)
@@ -359,6 +368,7 @@ RouterResultCode TimetableRouter::CalculateRoute(Checkpoints const & checkpoints
       best = std::min(best, trip.GetTotalTimeSec());
 
     RouterDelegate localDelegate;
+    localDelegate.SetParent(delegate);
     localDelegate.SetTimeout(static_cast<uint32_t>(kMaxMeasureSec));
     RoutesResult local;
     auto const code = m_transit->CalculateRoute(checkpoints, startDirection, false /* adjustToPrevRoute */,
@@ -375,7 +385,6 @@ RouterResultCode TimetableRouter::CalculateRoute(Checkpoints const & checkpoints
   result.m_routerName = GetName();
   result.m_routes = std::move(trips);
   result.m_activeIdx = 0;
-  result.m_timetableStatus = status;
   return RouterResultCode::NoError;
 }
 }  // namespace routing

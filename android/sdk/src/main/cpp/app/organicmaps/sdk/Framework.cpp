@@ -1795,9 +1795,10 @@ JNIEXPORT jobject Java_app_organicmaps_sdk_Framework_nativeGetTransitRouteInfo(J
   return routing_jni::CreateTransitRouteInfo(env, frm()->GetRoutingManager().GetTransitRouteInfo());
 }
 
-JNIEXPORT jstring Java_app_organicmaps_sdk_Framework_nativeGetTimetableTrips(JNIEnv * env, jclass)
+JNIEXPORT jstring Java_app_organicmaps_sdk_Framework_nativeGetTimetableTrips(JNIEnv * env, jclass,
+                                                                               jboolean isRouteFound)
 {
-  return jni::ToJavaString(env, frm()->GetRoutingManager().GetTimetableJson());
+  return jni::ToJavaString(env, frm()->GetRoutingManager().GetTimetableJson(isRouteFound == JNI_TRUE));
 }
 
 // Is called on a background thread: it may read files, and touches nothing but the timetables.

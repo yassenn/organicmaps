@@ -34,15 +34,22 @@ class PackagedTimetables(private val context: Context) : TimetableSource {
 class TimetableFiles(private val folder: File) {
   /**
    * Copies what is new in [source]. A file is replaced in one step, so the core never sees half of one and keeps
-   * reading the old one while it has it open. Whatever fails leaves the old file and is tried again next time.
+   * reading the old one while it has it open. A file the source had before and has no more is removed. Whatever fails leaves the old file and is tried again next time.
    */
   @Synchronized
   fun update(source: TimetableSource): Int {
     var updated = 0
-    for ((name, version) in source.list()) {
+    val offered = source.list()
+    for (versionFile in folder.listFiles { file -> file.name.endsWith(VERSION) }.orEmpty()) {
+      val name = versionFile.name.removeSuffix(VERSION)
+      if (name in offered) continue
+      val file = File(folder, name)
+      if (!file.exists() || file.delete()) versionFile.delete()
+    }
+    for ((name, version) in offered) {
       if (name != File(name).name || !name.endsWith(EXTENSION)) continue
       val file = File(folder, name)
-      val versionFile = File(folder, "$name.version")
+      val versionFile = File(folder, "$name$VERSION")
       if (file.exists() && versionFile.exists() && versionFile.readText() == version) continue
       val part = File(folder, "$name.part")
       try {
@@ -61,6 +68,7 @@ class TimetableFiles(private val folder: File) {
 
   companion object {
     const val EXTENSION = ".sctt"
+    private const val VERSION = ".version"
     private const val TAG = "TimetableFiles"
 
     /** At the start of the app, on a background thread. */

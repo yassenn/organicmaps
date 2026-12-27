@@ -87,6 +87,19 @@ class TimetablePanelTest {
   }
 
   @Test
+  fun `the collapsed sheet ends below the first trip`() {
+    assertNull(panel.getPeekBottom())
+    panel.show(info(1, trip(0, true, 70, 1, 2, walk, train), trip(1, false, 70, 1, 2, walk, train)))
+    root.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+    root.layout(0, 0, 800, root.measuredHeight)
+    val trips = root.findViewById<ViewGroup>(R.id.timetable_trips)
+    val peek = panel.getPeekBottom()!!
+    assertTrue("$peek", peek > trips.top && peek < trips.top + trips.getChildAt(0).bottom)
+    panel.hide()
+    assertNull(panel.getPeekBottom())
+  }
+
+  @Test
   fun `no hour is shown from a ferry without a clock on`() {
     val after = leg(3, 200, 260, stop("Tanger", 200, 0) + "," + stop("Rabat", 260, 0), line = "T2")
     val unknown = root.context.getString(RoutingR.string.timetable_times_unknown)
@@ -112,6 +125,28 @@ class TimetablePanelTest {
     assertEquals(0, root.findViewById<ViewGroup>(R.id.timetable_trips).childCount)
     assertEquals(View.GONE, root.findViewById<View>(R.id.timetable_valid).visibility)
     assertFalse(info(2, route).isActiveTripFromTimetable)
+  }
+
+  @Test
+  fun `another day and an approximate time are shown as such`() {
+    val night = leg(3, 10, 900, stop("Port", 10, 3600) + "," + stop("Far", 900, 3600), line = "N", every = 20)
+    val trip = info(1, trip(0, true, 900, 1, 2, walk, night)).trips[0]
+    assertTrue(panel.titleText(trip), panel.titleText(trip).startsWith("≈ "))
+    assertTrue(panel.titleText(trip), panel.titleText(trip).contains("– Tue, Jan 12, "))
+    assertTrue(panel.legText(trip, 1), panel.legText(trip, 1).contains("≈ Tue, Jan 12, "))
+    assertFalse(panel.legText(trip, 1), panel.legText(trip, 1).contains("Jan 11"))
+  }
+
+  @Test
+  fun `without a route the time can still be changed`() {
+    panel.show(info(3))
+    assertEquals(View.VISIBLE, root.findViewById<View>(R.id.timetable_time).visibility)
+    assertEquals(root.context.getString(RoutingR.string.timetable_out_of_date), text(R.id.timetable_notice))
+    assertNull(panel.noticeText(info(2)))
+    // A route with stops on the way is not for a certain time.
+    panel.show(info(5, trip(0, true, 60, 0, 0)))
+    assertEquals(View.GONE, root.findViewById<View>(R.id.timetable_time).visibility)
+    assertEquals(root.context.getString(RoutingR.string.timetable_estimates), text(R.id.timetable_notice))
   }
 
   @Test

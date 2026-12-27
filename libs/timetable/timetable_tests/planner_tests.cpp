@@ -315,6 +315,22 @@ UNIT_TEST(Planner_FerryWithoutClock)
   TEST_EQUAL(result.m_journeys[0].m_start, At(1, 11, 30), ());
 }
 
+UNIT_TEST(Planner_ShortFerry)
+{
+  // Three kilometers over the water: nobody walks there, however long it takes to board.
+  for (uint16_t const headway : {uint16_t{0}, Timetable::kNoClock})
+  {
+    Builder builder;
+    auto const a = builder.AddStop(42.0, -8.0, "A"), b = builder.AddStop(42.027, -8.0, "B");
+    builder.AddPattern(Kind::Ferry, {a, b}, {{{{720, 720}, {735, 735}}, kEveryDay, "", headway}});
+    auto const result =
+        Planner(Planner::Files{builder.Open()}).Find(MakeQuery({42.0, -8.0}, {42.027, -8.0}, At(1, 6, 0)));
+    TEST_EQUAL(result.m_status, Status::Ok, (headway));
+    // Without a timetable there is no date it would be valid until.
+    TEST_EQUAL(result.m_journeys[0].m_validUntil == 0, headway == Timetable::kNoClock, ());
+  }
+}
+
 UNIT_TEST(Planner_MeasuredWalks)
 {
   Builder builder;

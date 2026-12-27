@@ -3,6 +3,7 @@
 #include "base/logging.hpp"
 
 #include <algorithm>
+#include <exception>
 #include <filesystem>
 #include <system_error>
 
@@ -35,9 +36,9 @@ std::shared_ptr<timetable::Planner const> TimetableStore::GetPlanner()
     {
       timetables.push_back(std::make_shared<timetable::Timetable const>(path));
     }
-    catch (RootException const & e)
+    catch (std::exception const & e)  // Also no memory for a file with absurd sizes.
     {
-      LOG(LWARNING, ("The timetable", path, "is not used:", e.Msg()));
+      LOG(LWARNING, ("The timetable", path, "is not used:", e.what()));
     }
   }
   m_files = std::move(files);
@@ -67,5 +68,17 @@ void TimetableStore::SetTime(TimetableTime const & time)
 {
   std::lock_guard lock(m_mutex);
   m_time = time;
+}
+
+TimetableStatus TimetableStore::GetLastStatus() const
+{
+  std::lock_guard lock(m_mutex);
+  return m_lastStatus;
+}
+
+void TimetableStore::SetLastStatus(TimetableStatus status)
+{
+  std::lock_guard lock(m_mutex);
+  m_lastStatus = status;
 }
 }  // namespace routing

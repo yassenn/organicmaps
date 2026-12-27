@@ -163,6 +163,30 @@ class TimetableTest(unittest.TestCase):
         report, _ = self.build(days=60)
         self.assertEqual(report["used"][0]["valid_until"], "2026-06-14")
 
+    def test_a_stray_trip_on_a_day_without_service_does_not_count(self):
+        self.zip(calendar=BASE["calendar.txt"].split("\n")[0] + "\nW,1,1,1,1,1,0,0,20260101,20260612\n",
+                 calendar_dates="service_id,date,exception_type\nW,20260719,1\n")  # A Sunday.
+        self.assertEqual(self.build(days=60)[0]["used"][0]["valid_until"], "2026-06-12")
+        # When trips are rare on all days, each one counts.
+        self.zip(calendar=None, calendar_dates="service_id,date,exception_type\nW,20260610,1\nW,20260719,1\n")
+        self.assertEqual(self.build(days=60)[0]["used"][0]["valid_until"], "2026-07-19")
+
+    def test_a_broken_feed_does_not_stop_the_others(self):
+        self.zip()
+        header = "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+        for name, rows in (("big", "T1,08:00:00,08:00:00,X,3000000000\nT1,09:00:00,09:00:00,Z,1\n"),
+                           ("odd", "T1,0\u00b2:00:00,08:00:00,X,1\nT1,09:00:00,09:00:00,Z,2\n")):
+            self.zip(name, stop_times=header + rows)
+            report, _ = self.build(self.feed(), self.feed(name))
+            self.assertEqual([u["id"] for u in report["used"]], ["f"])
+            self.assertEqual(report["skipped"][0]["id"], name)
+
+    def test_nobody_boards_without_a_phone_call(self):
+        self.zip(stop_times="trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type\n"
+                            "T1,08:00:00,08:00:00,X,1,0\nT1,08:10:00,08:10:00,Y,2,2\nT1,08:20:00,08:20:00,Z,3,3\n")
+        flags = [stop >> 30 for stop in self.build()[1][b"PSTP"]]
+        self.assertEqual(flags, [0, 2, 0])
+
     def test_missing_and_strange_fields(self):
         self.zip(agency=None, stops=BASE["stops.txt"] + "N,Nowhere,,\nO,Zero,0,0\n",
                  stop_times=BASE["stop_times.txt"] + "T1,08:30:00,08:30:00,N,4\nT9,x,y,X,1\n")

@@ -54,8 +54,20 @@ class TimetablePanel @JvmOverloads constructor(
     panel.isVisible = false
   }
 
+  /**
+   * Where the collapsed sheet ends inside the parent of the panel, null when the panel is hidden: below the times of
+   * the first trip, so that a long list does not cover the map.
+   */
+  fun getPeekBottom(): Int? {
+    if (!panel.isVisible) return null
+    val first = tripsView.getChildAt(0) ?: return panel.bottom
+    return panel.top + tripsView.top + first.top + first.findViewById<View>(R.id.timetable_trip_lines).bottom
+  }
+
   fun show(info: TimetableInfo) {
     panel.isVisible = true
+    // With stops on the way there is only the route of the map, for no certain time.
+    timeView.isVisible = info.status != TimetableInfo.Status.STOPS_ON_THE_WAY
     timeView.text = timeText(info.time)
     timeView.setOnClickListener { askForTime(info.time) }
 
@@ -70,8 +82,8 @@ class TimetablePanel @JvmOverloads constructor(
     }
 
     val active = info.trips.firstOrNull { it.isActive && it.isFromTimetable }
-    validView.isVisible = active != null
-    if (active != null) {
+    validView.isVisible = active != null && active.validUntilDay > 0
+    if (active != null && active.validUntilDay > 0) {
       val date = Date(active.validUntilDay * SECONDS_IN_DAY * 1000)
       val format = DateFormat.getLongDateFormat(context).apply { timeZone = TimeZone.getTimeZone("UTC") }
       validView.text = listOfNotNull(
@@ -79,7 +91,8 @@ class TimetablePanel @JvmOverloads constructor(
           if (active.isUnofficial) context.getString(RoutingR.string.timetable_unofficial) else null,
       ).joinToString(SEPARATOR)
     }
-    sourcesView.isVisible = info.status != TimetableInfo.Status.NO_TIMETABLE
+    sourcesView.isVisible =
+        info.status == TimetableInfo.Status.TRIPS || info.status == TimetableInfo.Status.OUT_OF_DATE
   }
 
   private fun tripView(inflater: LayoutInflater, trip: TimetableInfo.Trip): View {
@@ -127,9 +140,13 @@ class TimetablePanel @JvmOverloads constructor(
       if (active != null && !active.isFromTimetable) context.getString(RoutingR.string.timetable_estimates) else null
     }
     TimetableInfo.Status.OUT_OF_DATE ->
-        listOf(RoutingR.string.timetable_out_of_date, RoutingR.string.timetable_estimates).joinToString("\n") { context.getString(it) }
+        // Without any route there are no times that could be estimates.
+        listOfNotNull(RoutingR.string.timetable_out_of_date, if (info.trips.isEmpty()) null else RoutingR.string.timetable_estimates)
+            .joinToString("\n") { context.getString(it) }
     TimetableInfo.Status.NO_TIMETABLE,
-    TimetableInfo.Status.NO_TRIPS -> context.getString(RoutingR.string.timetable_estimates)
+    TimetableInfo.Status.NO_TRIPS,
+    TimetableInfo.Status.STOPS_ON_THE_WAY ->
+        if (info.trips.isEmpty()) null else context.getString(RoutingR.string.timetable_estimates)
   }
 
   @VisibleForTesting
@@ -137,9 +154,12 @@ class TimetablePanel @JvmOverloads constructor(
     if (!trip.isFromTimetable) return "≈ " + duration(trip.end - trip.start)
     val first = trip.legs.first().stops.first()
     val last = trip.legs.last().stops.last()
+    val about = if (trip.isAboutTimes) "≈ " else ""
+    val start = clock(first, dayOf(Date(), first))
     return when {
-      trip.isEndKnown -> "${clock(first, true)} – ${clock(last)}$SEPARATOR${duration(trip.end - trip.start)}"
-      trip.isStartKnown -> "${clock(first, true)} – ?"
+      trip.isEndKnown ->
+          "$about$start – ${clock(last, dayOf(first))}$SEPARATOR${duration(trip.end - trip.start)}"
+      trip.isStartKnown -> "$about$start – ?"
       else -> context.getString(RoutingR.string.timetable_times_unknown)
     }
   }
@@ -162,7 +182,9 @@ class TimetablePanel @JvmOverloads constructor(
     }
     val isKnown = index < trip.firstUnknown
     val about = if (leg.everyMinutes > 0) "≈ " else ""
-    fun stop(stop: TimetableInfo.Stop) = if (isKnown) "$about${clock(stop)} ${stop.name}" else stop.name
+    val startDay = dayOf(trip.legs.first().stops.first())
+    fun stop(stop: TimetableInfo.Stop) =
+        if (isKnown) "$about${clock(stop, startDay)} ${stop.name}" else stop.name
     val line = leg.line + if (leg.headsign.isEmpty()) "" else " → ${leg.headsign}"
     val details = listOf(
         line,
@@ -184,15 +206,20 @@ class TimetablePanel @JvmOverloads constructor(
     return if (minutes < 60) rest else "${minutes / 60}\u00A0${context.getString(R.string.hour)} $rest"
   }
 
-  /** The hour on the clock at the stop, with the day when that is not today. */
-  private fun clock(stop: TimetableInfo.Stop, withDay: Boolean = false): String {
-    val zone = SimpleTimeZone(stop.clockOffset * 1000, "stop")
+  /** The hour on the clock at the stop, with the day when it is another one than [knownDay]. */
+  private fun clock(stop: TimetableInfo.Stop, knownDay: String): String {
+    val zone = zoneOf(stop)
     val date = Date(stop.utcSeconds * 1000)
     val time = DateFormat.getTimeFormat(context).apply { timeZone = zone }.format(date)
-    val day = SimpleDateFormat("yyyyMMdd", Locale.ROOT).apply { timeZone = zone }
-    if (!withDay || day.format(date) == day.format(Date())) return time
-    return "${dayText(date, zone)}, $time"
+    return if (dayOf(stop) == knownDay) time else "${dayText(date, zone)}, $time"
   }
+
+  private fun zoneOf(stop: TimetableInfo.Stop) = SimpleTimeZone(stop.clockOffset * 1000, "stop")
+
+  private fun dayOf(stop: TimetableInfo.Stop) = dayOf(Date(stop.utcSeconds * 1000), stop)
+
+  private fun dayOf(date: Date, stop: TimetableInfo.Stop): String =
+      SimpleDateFormat("yyyyMMdd", Locale.ROOT).apply { timeZone = zoneOf(stop) }.format(date)
 
   private fun dayText(date: Date, zone: TimeZone): String {
     val locale = Locale.getDefault()
@@ -205,9 +232,9 @@ class TimetablePanel @JvmOverloads constructor(
   internal fun timeText(time: TimetableInfo.Time): String {
     if (time.isNow) return context.getString(RoutingR.string.timetable_leave_now)
     val date = Date(time.utcSeconds * 1000)
-    val label =
-        context.getString(if (time.isArriveBy) RoutingR.string.timetable_arrival else RoutingR.string.timetable_departure)
-    return "$label: ${dayText(date, TimeZone.getDefault())}, ${DateFormat.getTimeFormat(context).format(date)}"
+    val name = if (time.isArriveBy) RoutingR.string.timetable_arrival else RoutingR.string.timetable_departure
+    val hour = DateFormat.getTimeFormat(context).format(date)
+    return "${context.getString(name)}: ${dayText(date, TimeZone.getDefault())}, $hour"
   }
 
   private fun askForTime(old: TimetableInfo.Time) {

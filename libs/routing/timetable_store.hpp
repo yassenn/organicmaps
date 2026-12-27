@@ -30,12 +30,17 @@ public:
   TimetableTime GetTime() const;
   void SetTime(TimetableTime const & time);
 
+  /// What the last search found, for the screen when there is no route at all.
+  TimetableStatus GetLastStatus() const;
+  void SetLastStatus(TimetableStatus status);
+
 private:
   using FileState = std::tuple<std::string, uint64_t, int64_t>;  // Name, size, time of the last change.
 
   std::string const m_folder;
   mutable std::mutex m_mutex;
   TimetableTime m_time;
+  TimetableStatus m_lastStatus = TimetableStatus::NoTimetable;
 
   std::mutex m_filesMutex;  // Held while files are read, so not the same as for the time.
   std::vector<FileState> m_files;

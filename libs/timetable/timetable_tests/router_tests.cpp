@@ -38,8 +38,8 @@ public:
   std::string GetName() const override { return "fake"; }
   void ClearState() override {}
   void SetGuides(GuidesTracks &&) override {}
-  RouterResultCode CalculateRoute(Checkpoints const & points, m2::PointD const &, bool, bool, RouterDelegate const &,
-                                  RoutesResult & result) override
+  RouterResultCode CalculateRoute(Checkpoints const & points, m2::PointD const &, bool, bool,
+                                  RouterDelegate const & delegate, RoutesResult & result) override
   {
     auto const [code, seconds] = m_fn(points.GetStart(), points.GetFinish());
     if (code != RouterResultCode::NoError)
@@ -53,6 +53,7 @@ public:
     route.SetRouteSegments(std::move(segments));
     route.SetSubroutes(std::vector<RouteBase::SubrouteAttrs>{{from, to, 0, 3}});
     result.MakeFrom(GetName(), std::move(route));
+    delegate.OnRouteAdded(result);  // Like the real one, before it returns.
     return code;
   }
   bool FindClosestProjectionToRoad(m2::PointD const &, m2::PointD const &, double, EdgeProj &) override
@@ -157,6 +158,23 @@ UNIT_TEST(TimetableRouter_MeasuredWalkMissesTheFirstTrain)
   TEST_ALMOST_EQUAL_ABS(segments[trip.m_legs[1].m_endSegment - 1].GetTimeFromBeginningSec(), 2400.0, 1.0, ());
   TEST_ALMOST_EQUAL_ABS(route.GetTotalTimeSec(), 3600.0, 1.0, ());
   TEST(segments.back().GetJunction().GetPoint().EqualDxDy(kTrip.GetFinish(), 1e-6), ());
+
+  // The app asks each built route for its next turn.
+  double meters = 0;
+  turns::TurnItem turn;
+  Route(route).GetNearestTurn(meters, turn);
+  TEST_EQUAL(turn.m_pedestrianTurn, turns::PedestrianDirection::ReachedYourDestination, ());
+  TEST_GREATER(meters, 0, ());
+}
+
+UNIT_TEST(TimetableRouter_StopsWithTheSearchItIsPartOf)
+{
+  RouterDelegate whole, part;
+  part.SetParent(whole);
+  part.SetTimeout(1000);
+  TEST(!part.IsCancelled() && !part.GetCancellable().IsCancelled(), ());
+  whole.Cancel();
+  TEST(part.IsCancelled() && part.GetCancellable().IsCancelled(), ());
 }
 
 UNIT_TEST(TimetableRouter_NoMapKeepsTheEstimate)
@@ -180,7 +198,11 @@ UNIT_TEST(TimetableRouter_WithoutTripsTheOldRouteStays)
   auto const status = [&](int64_t time, Checkpoints const & points = kTrip)
   {
     env.m_transitRequests = 0;
+    std::vector<TimetableStatus> given;
+    env.m_delegate.SetRouteAddedCallback([&given](RoutesResult const & r) { given.push_back(r.m_timetableStatus); });
     auto const result = env.Find(time, false, points);
+    TEST_EQUAL(given.size(), 1, ());
+    TEST(given[0] == result.m_timetableStatus && env.m_store->GetLastStatus() == given[0], ());
     TEST(!result.GetActive().GetTimetableTrip(), ());
     TEST_EQUAL(env.m_transitRequests, 1, ());
     return static_cast<int>(result.m_timetableStatus);
@@ -197,6 +219,6 @@ UNIT_TEST(TimetableRouter_WithoutTripsTheOldRouteStays)
 
   // Stops on the way are not searched in timetables.
   TEST_EQUAL(status(At(8, 0), Checkpoints({kTrip.GetStart(), mercator::FromLatLon(40.0, -2.9), kTrip.GetFinish()})),
-             static_cast<int>(TimetableStatus::NotUsed), ());
+             static_cast<int>(TimetableStatus::StopsOnTheWay), ());
 }
 }  // namespace timetable_router_tests

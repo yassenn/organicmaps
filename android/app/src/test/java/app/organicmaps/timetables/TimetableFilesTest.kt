@@ -56,6 +56,16 @@ class TimetableFilesTest {
   }
 
   @Test
+  fun `a file that is offered no more is removed, others stay`() {
+    val folder = File(temporary.root, "timetables")
+    val files = TimetableFiles(folder)
+    files.update(Source(mapOf("es.sctt" to "one", "ma.sctt" to "two"), "1"))
+    File(folder, "own.sctt").writeText("copied by hand")
+    files.update(Source(mapOf("ma.sctt" to "two"), "1"))
+    assertEquals(setOf("ma.sctt", "ma.sctt.version", "own.sctt"), folder.list().orEmpty().toSet())
+  }
+
+  @Test
   fun `nothing is written outside the folder`() {
     val folder = File(temporary.root, "timetables")
     assertEquals(0, TimetableFiles(folder).update(Source(mapOf("../es.sctt" to "x", "es.txt" to "x"), "1")))

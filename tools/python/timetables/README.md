@@ -11,6 +11,7 @@ without a connection. `feeds/` lists the feeds of each region with their licence
 * A feed without a licence is listed, never included. An expired feed or one that repeats another is left out.
 * `key_env` names an environment variable with your own key for a source that needs one. Never write a key in a list.
 * A feed counts as valid until fewer than half of its usual trips run, whatever date it claims for itself.
+* A stop where one may board only after phoning the operator is not offered for boarding.
 * The layout of the file is in `ttformat.py`; `libs/timetable` reads it. Change `VERSION` with the layout.
 * Ferries without an open timetable come from OpenStreetMap (`osm_ferries.py`) as crossings without a clock: the app shows
   the ports and the operators, says that the times are not known, and never shows an hour for them.

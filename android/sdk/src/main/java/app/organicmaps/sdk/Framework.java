@@ -431,10 +431,11 @@ public class Framework
 
   /**
    * Trips of the offline timetables for the current public transport route as JSON (libs/map/timetable_json.cpp),
-   * or an empty string when the route has nothing to do with timetables.
+   * or an empty string when the route has nothing to do with timetables. Without a route only the time of travel
+   * and the state of the timetables are known.
    */
   @NonNull
-  public static native String nativeGetTimetableTrips();
+  public static native String nativeGetTimetableTrips(boolean isRouteFound);
 
   /** Who made the timetables on the phone, as JSON. May read files: call it on a background thread. */
   @NonNull

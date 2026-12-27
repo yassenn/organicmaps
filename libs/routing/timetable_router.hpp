@@ -46,7 +46,7 @@ private:
                               RouterDelegate const & delegate);
   /// nullopt when the map gives no answer, so the estimate stays.
   std::optional<MeasuredWalk> MeasureWalk(m2::PointD const & from, m2::PointD const & to, double straightMeters,
-                                          uint32_t timeoutSec);
+                                          uint32_t timeoutSec, RouterDelegate const & parent);
   static RouteBase MakeRoute(timetable::Planner const & planner, timetable::Query const & query,
                              timetable::Journey const & journey, MeasuredWalks const & walks);
 

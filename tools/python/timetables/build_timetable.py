@@ -26,6 +26,8 @@ import ttformat as tf  # noqa: E402
 EPOCH = datetime.date(1970, 1, 1)
 MAX_MISSING = 0.1  # Of the feeds. With more failed downloads the timetable from before is better than a new one.
 UTC = datetime.timezone.utc
+# pickup_type and drop_off_type: not at all, or only for those who phone the operator before.
+NOT_FOR_ALL = ("1", "2")
 MAX_START = 0xFFFF
 SHAPE_TOLERANCE_M = 12
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -238,7 +240,7 @@ class Feed:
             a, d = seconds(arrival), seconds(departure)
             a, d = (d if a is None else a), (a if d is None else d)
             trip[5].extend((number(sequence), -1 if a is None else a, -1 if d is None else d, index,
-                            (on == "1") | (off == "1") << 1))
+                            (on in NOT_FOR_ALL) | (off in NOT_FOR_ALL) << 1))
         frequencies = collections.defaultdict(list)
         for key, start, end, headway, exact in self.tables.rows("frequencies", "trip_id", "start_time", "end_time",
                                                                 "headway_secs", "exact_times"):
@@ -311,7 +313,10 @@ class Feed:
         for weekday in range(7):
             sample = [counts[d] for d in range(first, min(first + 28, self.days)) if d % 7 == weekday]
             usual[weekday] = statistics.median(sample) if sample else 0
-        end = max((d for d, c in enumerate(counts) if c and c * 2 >= usual[d % 7]), default=first)
+        # A weekday that usually has no trips says nothing, unless that is true for all of them.
+        is_rare = not any(usual.values())
+        end = max((d for d, c in enumerate(counts) if c and (is_rare or usual[d % 7]) and c * 2 >= usual[d % 7]),
+                  default=first)
         end = min(end, self.config.get("max_days", self.days) - 1)
         self.valid = (self.first_day + first, self.first_day + end)
         short = {active: frozenset(d for d in active if d <= end) for active in services}
@@ -530,7 +535,10 @@ def build(config, folder, out, today, refresh=False, only=None):
                 path, feed = paths[0], osm_ferries.load(feed_config, paths, first_day, days)
             else:
                 path = fetch.fetch(feed_config, folder, refresh)
-                feed = Feed(feed_config, path, first_day, days)
+                try:
+                    feed = Feed(feed_config, path, first_day, days)
+                except (ValueError, OverflowError, KeyError, IndexError, TypeError) as error:
+                    raise fetch.FeedError("unusable: %s: %s" % (type(error).__name__, error))
             if feed.valid[1] < (today - EPOCH).days:
                 raise fetch.FeedError("expired: valid until %s" % iso(feed.valid[1]))
             signatures = feed.signatures()

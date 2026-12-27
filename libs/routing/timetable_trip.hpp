@@ -21,14 +21,15 @@ struct TimetableTime
 };
 
 /// Why there are trips from a timetable, or none, in which case the times of the route are only estimates.
-/// Mirrored by value in Java, see TimetableInfo.java.
+/// Mirrored by value in Java, see TimetableInfo.kt.
 enum class TimetableStatus : uint8_t
 {
-  NotUsed = 0,  // Not a public transport route, or one with stops on the way.
+  NotUsed = 0,  // Not a public transport route.
   Trips = 1,
   NoTimetable = 2,  // None on the phone, or none for this place.
   OutOfDate = 3,
   NoTrips = 4,
+  StopsOnTheWay = 5,  // Such routes are not searched in timetables.
 };
 
 /// A trip by the clock, ready to be shown.

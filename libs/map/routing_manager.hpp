@@ -201,7 +201,7 @@ public:
   TransitRouteInfo GetTransitRouteInfo() const;
 
   /// Trips of the timetables on the phone for the current public transport route, see timetable_json.hpp.
-  std::string GetTimetableJson() const;
+  std::string GetTimetableJson(bool isRouteFound) const;
   /// Who the timetables on the phone come from. May read files, so not for the ui thread.
   std::string GetTimetableSourcesJson() const;
   /// Is used by the next route.

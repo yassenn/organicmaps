@@ -1122,8 +1122,16 @@ routing::RoutesResult const * RoutingManager::GetRoutesResult() const
   return result;
 }
 
-std::string RoutingManager::GetTimetableJson() const
+std::string RoutingManager::GetTimetableJson(bool isRouteFound) const
 {
+  if (!isRouteFound)
+  {
+    // The time of travel can still be changed, and the timetable may be the reason.
+    routing::RoutesResult nothing;
+    if (m_currentRouterType == RouterType::Transit)
+      nothing.m_timetableStatus = m_timetables->GetLastStatus();
+    return ::GetTimetableJson(nothing, m_timetables->GetTime());
+  }
   auto const * result = GetRoutesResult();
   return result && m_currentRouterType == RouterType::Transit ? ::GetTimetableJson(*result, m_timetables->GetTime())
                                                               : std::string();
@@ -1146,6 +1154,10 @@ bool RoutingManager::TryTapOnAlternativeRoute(m2::PointD const & mercator, doubl
   double const tapMerc = kTapPixels * df::VisualParams::Instance().GetVisualScale() * mercatorPerPixel;
   double const tapMercSq = tapMerc * tapMerc;
   m2::RectD const tapRect(mercator, tapMerc, tapMerc);
+
+  // Only the chosen trip of a timetable is drawn, the others are in the list.
+  if (auto const * result = GetRoutesResult(); result && result->m_timetableStatus == routing::TimetableStatus::Trips)
+    return false;
 
   int targetIdx = -1;
   double bestSq = tapMercSq;
@@ -1715,6 +1727,10 @@ bool RoutingManager::DisableFollowMode()
 void RoutingManager::CheckLocationForRouting(location::GpsInfo const & info)
 {
   if (!IsRoutingActive())
+    return;
+
+  // A trip by the clock is a plan, it must not be replaced by another one while the user moves.
+  if (auto const * result = GetRoutesResult(); result && result->m_timetableStatus == routing::TimetableStatus::Trips)
     return;
 
   SessionState const state = m_routingSession.OnLocationPositionChanged(info);

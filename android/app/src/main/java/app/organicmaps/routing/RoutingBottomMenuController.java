@@ -271,6 +271,13 @@ final class RoutingBottomMenuController
     mSaveButton.setAlpha(enabled ? 1.0f : SAVE_BUTTON_DISABLED_ALPHA);
   }
 
+  /** Where the collapsed sheet ends when trips of a timetable are shown, otherwise null. */
+  @Nullable
+  Integer getTimetablePeekBottom()
+  {
+    return mTimetablePanel.getPeekBottom();
+  }
+
   boolean hasEmptyRouteSlot()
   {
     return mManageRouteController != null && mManageRouteController.hasEmptySlot();
@@ -348,6 +355,18 @@ final class RoutingBottomMenuController
     notifyVisibilityChanged();
   }
 
+  /** No public transport route: the time of travel may be the reason, so it can still be changed. */
+  void showTimetableWithoutRoute()
+  {
+    hideAltitudeChartAndRoutingDetails();
+    final TimetableInfo timetable = TimetableInfo.parse(Framework.nativeGetTimetableTrips(false));
+    if (timetable == null)
+      return;
+    UiUtils.show(mAltitudeChartFrame);
+    mTimetablePanel.show(timetable);
+    notifyVisibilityChanged();
+  }
+
   @SuppressLint("SetTextI18n")
   void showTransitInfo(@NonNull TransitRouteInfo info)
   {
@@ -356,7 +375,7 @@ final class RoutingBottomMenuController
     hideAltitudeChartAndRoutingDetails();
     UiUtils.hide(mError, mTimeElevationLine, mTimeVehicle);
     setStartState(StartState.DISABLED);
-    final TimetableInfo timetable = TimetableInfo.parse(Framework.nativeGetTimetableTrips());
+    final TimetableInfo timetable = TimetableInfo.parse(Framework.nativeGetTimetableTrips(true));
     if (timetable != null)
       mTimetablePanel.show(timetable);
     // A trip from a timetable shows its own steps with their times.

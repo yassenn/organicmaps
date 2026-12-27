@@ -11,7 +11,7 @@ data class TimetableInfo(
     val trips: List<Trip>,
 ) {
   /** The order is the one of routing::TimetableStatus. */
-  enum class Status { NOT_USED, TRIPS, NO_TIMETABLE, OUT_OF_DATE, NO_TRIPS }
+  enum class Status { NOT_USED, TRIPS, NO_TIMETABLE, OUT_OF_DATE, NO_TRIPS, STOPS_ON_THE_WAY }
 
   data class Time(val isNow: Boolean = true, val isArriveBy: Boolean = false, val utcSeconds: Long = 0)
 
@@ -50,6 +50,7 @@ data class TimetableInfo(
 
     /** Before a ferry whose hours nobody knows there is only a walk, so there is no time to leave either. */
     val isStartKnown get() = isEndKnown || legs.take(firstUnknown).any { !it.isWalk }
+    val isAboutTimes get() = legs.any { it.everyMinutes > 0 }
     val changes get() = maxOf(0, rides - 1)
   }
 
