@@ -365,8 +365,6 @@ private:
   // Search query params prepared for retrieval.
   std::vector<SearchTrieRequest<strings::LevenshteinDFA>> m_tokenRequests;
   SearchTrieRequest<strings::PrefixDFAModifier<strings::LevenshteinDFA>> m_prefixTokenRequest;
-  // Whole words for the prefix token, see QueryParams::Token::AddTranslation.
-  SearchTrieRequest<strings::LevenshteinDFA> m_prefixTranslationRequest;
 
   ResultTracer m_resultTracer;
 

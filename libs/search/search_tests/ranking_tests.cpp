@@ -297,47 +297,6 @@ UNIT_TEST(TokensVector_LinkWords)
              vector<string>({"port", "barcelona"}), ());
 }
 
-UNIT_TEST(QueryParams_GenericWordTranslations)
-{
-  auto const hasTranslation = [](string const & query, size_t idx, string const & translation)
-  {
-    QueryParams params;
-    params.Init(query, NormalizeAndTokenizeString(query), true /* isLastPrefix */);
-    return params.GetToken(idx).IsTranslation(strings::MakeUniString(translation));
-  };
-
-  TEST(hasTranslation("port algeciras", 0, "puerto"), ());
-  TEST(hasTranslation("algeciras port", 1, "puerto"), ());
-  // "Port" is a prefix of the many other words, like "Portal".
-  TEST(!hasTranslation("puerto barcelona", 0, "port"), ());
-  TEST(!hasTranslation("restaurante puerto", 1, "port"), ());
-  // Single word shouldn't be translated.
-  TEST(!hasTranslation("port", 0, "puerto"), ());
-  // "Porto" is a city, "port barcelona" should not be parsed like "Barcelona (street) in Porto".
-  TEST(!hasTranslation("porto portugal", 0, "port"), ());
-  TEST(!hasTranslation("port barcelona", 0, "porto"), ());
-}
-
-UNIT_TEST(QueryParams_TranslationIsWholeWord)
-{
-  QueryParams params;
-  params.Init("algeciras port", NormalizeAndTokenizeString("algeciras port"), true /* isLastPrefix */);
-
-  auto const getErrors = [](QueryParams::Token const & token, string const & name)
-  {
-    auto const text = strings::MakeUniString(name);
-    return search::impl::GetPrefixErrorsMade(token, text, BuildLevenshteinDFA(text));
-  };
-  auto const & token = params.GetToken(1);
-  QueryParams::Token const original(token.GetOriginal());
-
-  TEST_EQUAL(getErrors(token, "puerto"), ErrorsMade(0), ());
-  // The same as without translation.
-  for (auto const * name : {"port", "portal", "puertollano", "puertos"})
-    TEST_EQUAL(getErrors(token, name), getErrors(original, name), (name));
-  TEST_NOT_EQUAL(getErrors(token, "puertollano"), ErrorsMade(0), ());
-}
-
 UNIT_TEST(RankingInfo_CityInName)
 {
   // Industrial area with the city in its name vs any TransportMajor with the matched name's prefix in this city.

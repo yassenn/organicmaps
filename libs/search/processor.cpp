@@ -86,7 +86,7 @@ void RemoveStopWordsIfNeeded(QueryTokens & tokens, strings::UniString & prefix)
   tokens.erase_if(&IsStopWord);
 }
 
-// "port of algeciras" -> "port algeciras".
+// "museum of madrid" -> "museum madrid".
 // Removes all link words or none of them, because features' names are compared either with all link words or without.
 template <class IsGenericWordFn>
 void RemoveLinkWords(QueryTokens & tokens, strings::UniString & prefix, IsGenericWordFn && isGenericWord)
@@ -307,7 +307,7 @@ void Processor::SetQuery(std::string const & query, bool categorialRequest /* = 
   RemoveStopWordsIfNeeded(m_query.m_tokens, m_query.m_prefix);
   RemoveLinkWords(m_query.m_tokens, m_query.m_prefix, [&](strings::UniString const & token)
   {
-    bool isGeneric = IsTranslatedGenericWord(token);
+    bool isGeneric = false;
     for (int8_t const locale : locales)
       m_categories.ForEachTypeByName(locale, token, [&isGeneric](uint32_t) { isGeneric = true; });
     return isGeneric;

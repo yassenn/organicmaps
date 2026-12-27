@@ -67,7 +67,7 @@ namespace impl
 {
 ErrorsMade GetErrorsMade(QueryParams::Token const & token, strings::UniString const & text, LevenshteinDFA const & dfa)
 {
-  if (token.IsTranslation(text) || token.AnyOfSynonyms([&text](strings::UniString const & s) { return text == s; }))
+  if (token.AnyOfSynonyms([&text](strings::UniString const & s) { return text == s; }))
     return ErrorsMade(0);
 
   auto it = dfa.Begin();
@@ -81,8 +81,7 @@ ErrorsMade GetErrorsMade(QueryParams::Token const & token, strings::UniString co
 ErrorsMade GetPrefixErrorsMade(QueryParams::Token const & token, strings::UniString const & text,
                                LevenshteinDFA const & dfa)
 {
-  if (token.IsTranslation(text) ||
-      token.AnyOfSynonyms([&text](strings::UniString const & s) { return StartsWith(text, s); }))
+  if (token.AnyOfSynonyms([&text](strings::UniString const & s) { return StartsWith(text, s); }))
     return ErrorsMade(0);
 
   auto it = dfa.Begin();

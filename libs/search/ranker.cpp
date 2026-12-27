@@ -201,8 +201,8 @@ public:
       if (IsLinkWord(m_params.GetToken(i).GetOriginal()))
         m_skipLinkWords = false;
 
-    // Processor removes "of" from the query like "port of algeciras", but it can be a part of the locality's name:
-    // "Port of Spain".
+    // Processor removes "of" from the query like "museum of madrid", but it can be a part of the locality's name:
+    // "City of London".
     auto tokens = TokensVector(m_ranker.m_params.m_query.m_query).GetTokens();
     if (m_skipLinkWords && std::any_of(tokens.begin(), tokens.end(), &IsLinkWord))
       m_typedTokens = std::move(tokens);
@@ -353,7 +353,7 @@ public:
 
   bool IsEqualToken(size_t idx, strings::UniString const & text) const
   {
-    return m_params.GetToken(idx).IsEqual(text);
+    return m_params.GetToken(idx).AnyOfOriginalOrSynonyms([&text](strings::UniString const & s) { return s == text; });
   }
 
   // True if the token is a name of some categories, but the feature has no one of them.
@@ -440,7 +440,7 @@ public:
 
   // Checks that the feature's name has the city's name inside and that other tokens from |range| are matched by the
   // rest of the name.
-  // City's name in the feature may be in another language: "Puerto de Algeciras" for the "port d'Algésiras" query.
+  // City's name in the feature may be in another language: "Aéroport de Séville" for the "aéroport sevilla" query.
   std::optional<NameMatch> MatchCityInName(FeatureType & ft, CityNames const & city, TokenRange const & range,
                                            TokenRange const & cityRange)
   {
@@ -1016,7 +1016,7 @@ private:
   // Skip "of" in features' names if there is no one in the query.
   bool m_skipLinkWords = true;
 
-  // Tokens of the query as they were typed, if some of them were removed or translated, empty otherwise.
+  // Tokens of the query as they were typed, if some of them were removed, empty otherwise.
   Tokens m_typedTokens;
   // For the last feature with RankingInfo::m_cityInName.
   size_t m_cityInNameMismatch = 0;
@@ -1351,7 +1351,7 @@ void Ranker::PreferExactNames()
     prefer([&](RankerResult const & r) { return isNear(r) && !r.m_isNearNameLonger; }, isNear);
   }
 
-  // "port of spain": the city is better than any port in Spain.
+  // "city of london": the city is better than any place in London.
   // But a place next to the user with exactly the same name is not worse than the city on the other side of the ocean.
   prefer([](RankerResult const & r) { return r.m_isRequestedLocality; },
          [](RankerResult const & r) { return !r.m_hasTypedName; });

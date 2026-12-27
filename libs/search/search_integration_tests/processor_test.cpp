@@ -3878,9 +3878,6 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Rank)
 
     testFirst("puerto de Algeciras", "es", port);
     testFirst("puerto algeciras ", "es", port);
-    testFirst("port of Algeciras", "en", port);
-    testFirst("Algeciras port ", "en", port);
-    testFirst("port d'Algésiras", "fr", port);
 
     testFirst("estación de Algeciras", "es", station);
     // "Ferry" is matched by the type only, so there is no preference by the city in the name.
@@ -4335,6 +4332,41 @@ UNIT_CLASS_TEST(ProcessorTest, Puerto_NoOtherWords)
   }
 }
 
+// And "port" is not translated to "puerto".
+UNIT_CLASS_TEST(ProcessorTest, Port_NoPuerto)
+{
+  using namespace mercator;
+
+  // Places with "Puerto" are nearer.
+  TestStreet const puertoStreet({FromLatLon(36.131, -5.451), FromLatLon(36.131, -5.449)}, "Calle Puerto Real", "default");
+  TestStreet const portugalStreet({FromLatLon(36.180, -5.451), FromLatLon(36.180, -5.449)}, "Calle Portugal", "default");
+  TestPOI puertoBar(FromLatLon(36.132, -5.450), "Bar El Puerto", "default");
+  puertoBar.SetTypes({{"amenity", "bar"}});
+  TestPOI portBar(FromLatLon(36.500, -5.450), "Port Side", "default");
+  portBar.SetTypes({{"amenity", "bar"}});
+
+  BuildWorld([&](TestMwmBuilder & /* builder */) {});
+  auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(puertoStreet);
+    builder.Add(portugalStreet);
+    builder.Add(puertoBar);
+    builder.Add(portBar);
+  });
+
+  SetViewport(ms::LatLon(36.13, -5.45), 10000 /* radiusM */);
+
+  auto const testFirst = [&](std::string const & query, TestFeature const & expected)
+  {
+    auto const request = MakeRequest(query, "es");
+    auto const & results = request->Results();
+    TEST(!results.empty(), (query));
+    TEST(ResultsMatch({results[0]}, {ExactMatch(countryId, expected)}), (query, results));
+  };
+  testFirst("calle port", portugalStreet);
+  testFirst("bar port ", portBar);
+}
+
 // All the requested words should be in the name of the feature or in the city.
 UNIT_CLASS_TEST(ProcessorTest, CityInName_StreetInQuery)
 {
@@ -4453,7 +4485,7 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_NearOtherKind)
   });
 
   SetViewport(ms::LatLon(40.42, -3.70), 10000 /* radiusM */);
-  for (auto const * query : {"port of barcelona ", "puerto barcelona ", "puerto de barcelona"})
+  for (auto const * query : {"puerto barcelona ", "puerto de barcelona"})
   {
     auto const request = MakeRequest(query, "es");
     auto const & results = request->Results();
@@ -4520,14 +4552,10 @@ UNIT_CLASS_TEST(ProcessorTest, CityName_PartlyTyped)
   });
 
   SetViewport(ms::LatLon(36.72, -4.42), 10000 /* radiusM */);
-  for (std::string const prefix : {"puerto ", "puerto de ", "port of "})
+  for (std::string const prefix : {"puerto ", "puerto de "})
   {
     for (std::string const name : {"mal", "mala", "malag", "malaga", "malaga "})
     {
-      // "of" is a required word until the next one has at least 4 letters, see RemoveLinkWords.
-      if (prefix == "port of " && name == "mal")
-        continue;
-
       auto const request = MakeRequest(prefix + name, "es");
       auto const & results = request->Results();
       // Skip suggests.
@@ -4638,7 +4666,7 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
   // Has all the words, except "of".
   TestPOI port(FromLatLon(41.35, 2.16), "Port Spain", "en");
   port.SetTypes({{"leisure", "marina"}});
-  // "Port" is a translation of "Puerto".
+  // "Port" is not a translation of "Puerto".
   TestCity puertoReal(FromLatLon(36.53, -6.19), "Puerto Real", "en", 50 /* rank */);
   TestPOI portReal(FromLatLon(41.36, 2.16), "Port Real", "en");
   portReal.SetTypes({{"leisure", "marina"}});

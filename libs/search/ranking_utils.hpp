@@ -183,7 +183,7 @@ std::string DebugPrint(NameScores const & scores);
 // Returns true when |s| is a stop-word and may be removed from a query.
 bool IsStopWord(strings::UniString const & s);
 
-// Returns true when |s| links a generic word with a proper name, like in "Port of Barcelona". Unlike the stop-word, it
+// Returns true when |s| links a generic word with a proper name, like in "University of Barcelona". Unlike the stop-word, it
 // can be removed only after the generic word, because it is an important part of names like "Gulf of Mexico".
 bool IsLinkWord(strings::UniString const & s);
 

@@ -360,26 +360,16 @@ void Geocoder::SetParams(Params const & params)
 
   m_tokenRequests.clear();
   m_prefixTokenRequest.Clear();
-  m_prefixTranslationRequest.Clear();
   for (size_t i = 0; i < m_params.GetNumTokens(); ++i)
   {
-    auto const addTranslations = [this, i](auto & request)
-    {
-      m_params.GetToken(i).ForEachTranslation([&request](strings::UniString const & s)
-      { request.m_names.emplace_back(strings::LevenshteinDFA(s, 0 /* maxErrors */)); });
-    };
-
     if (!m_params.IsPrefixToken(i))
     {
       m_tokenRequests.emplace_back();
       MakeRequest(i, m_tokenRequests.back());
-      addTranslations(m_tokenRequests.back());
     }
     else
     {
       MakeRequest(i, m_prefixTokenRequest);
-      addTranslations(m_prefixTranslationRequest);
-      m_prefixTranslationRequest.SetLangs(m_params.GetLangs());
     }
   }
 
@@ -450,7 +440,6 @@ void Geocoder::SetParamsForCategorialSearch(Params const & params)
 
   m_tokenRequests.clear();
   m_prefixTokenRequest.Clear();
-  m_prefixTranslationRequest.Clear();
 
   LOG(LDEBUG, (static_cast<QueryParams const &>(m_params)));
 }
@@ -660,11 +649,6 @@ void Geocoder::InitBaseContext(BaseContext & ctx)
     else if (m_params.IsPrefixToken(i))
     {
       ctx.m_features[i] = retrieval.RetrieveAddressFeatures(m_prefixTokenRequest);
-      if (!m_prefixTranslationRequest.m_names.empty())
-      {
-        auto const translated = retrieval.RetrieveAddressFeatures(m_prefixTranslationRequest);
-        ctx.m_features[i] = ctx.m_features[i].Union(translated);
-      }
     }
     else
     {
