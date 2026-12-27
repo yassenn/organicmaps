@@ -898,19 +898,22 @@ public:
 class Allow3dModeMessage : public Message
 {
 public:
-  Allow3dModeMessage(bool allowPerspective, bool allow3dBuildings)
+  Allow3dModeMessage(bool allowPerspective, bool allow3dBuildings, bool tiltInFreeDrive)
     : m_allowPerspective(allowPerspective)
     , m_allow3dBuildings(allow3dBuildings)
+    , m_tiltInFreeDrive(tiltInFreeDrive)
   {}
 
   Type GetType() const override { return Type::Allow3dMode; }
 
   bool AllowPerspective() const { return m_allowPerspective; }
   bool Allow3dBuildings() const { return m_allow3dBuildings; }
+  bool TiltInFreeDrive() const { return m_tiltInFreeDrive; }
 
 private:
   bool const m_allowPerspective;
   bool const m_allow3dBuildings;
+  bool const m_tiltInFreeDrive;
 };
 
 class AllowAutoZoomMessage : public Message
@@ -950,14 +953,6 @@ public:
 
 private:
   int8_t const m_mapLangIndex;
-};
-
-class EnablePerspectiveMessage : public Message
-{
-public:
-  EnablePerspectiveMessage() = default;
-
-  Type GetType() const override { return Type::EnablePerspective; }
 };
 
 class CacheCirclesPackMessage : public Message

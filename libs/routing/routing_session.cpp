@@ -896,6 +896,21 @@ Route const * RoutingSession::GetRoute() const
   return m_route.get();
 }
 
+std::weak_ptr<Route const> RoutingSession::GetRouteWeak() const
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  return m_route;
+}
+
+bool RoutingSession::SetRouteHeights(std::weak_ptr<Route const> const & route, RouteHeights && heights)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  if (!m_route || route.lock() != m_route)
+    return false;
+  m_route->SetHeights(std::move(heights));
+  return true;
+}
+
 bool RoutingSession::HasRouteAltitude() const
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());

@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 
 namespace df
 {
@@ -39,6 +40,10 @@ double const kGpsBearingLifetimeSec = 3.0;
 // A move to a new position lasts longer than the 0.2 s after which the next one comes (extrapolation::Extrapolator),
 // so the marker is still moving when it gets its next target. With a shorter move it stops and starts every time.
 double const kPositionUpdateDurationSec = 0.3;
+
+// In this time the marker does two thirds of its way to the pitch of the road.
+double const kPitchSmoothingSec = 0.5;
+double const kPitchEps = math::DegToRad(0.05);
 
 double const kMaxTimeInBackgroundSec = 60.0 * 60 * 30;  // 30 hours before starting detecting position again
 double const kMaxNotFollowRoutingTimeSec = 20.0;
@@ -417,10 +422,14 @@ void MyPositionController::NextMode(ScreenBase const & screen)
   // From follow-and-rotate mode we can transit to follow mode.
   if (m_mode == location::FollowAndRotate)
   {
-    // Zoom out to where the automatic perspective is flat. A tilt made by the user stays.
-    if (m_isInRouting && screen.isPerspective() && !screen.HasManualTilt())
+    // Zoom out to where the overview is flat. A tilt made by the user stays.
+    if (m_isInRouting && screen.isPerspective() && !screen.HasManualTilt() &&
+        screen.GetScale() < ScreenBase::GetStartPerspectiveScale())
+    {
       preferredZoomLevel = static_cast<int>(GetZoomLevel(ScreenBase::GetStartPerspectiveScale() * 1.1));
+    }
     ChangeMode(location::Follow);
+    m_isRouteOverview = m_isInRouting;
     ChangeModelView(m_position, 0.0, m_visiblePixelRect.Center(), preferredZoomLevel);
   }
 }
@@ -625,6 +634,17 @@ void MyPositionController::OnCompassUpdate(location::CompassInfo const & info, S
   }
 }
 
+void MyPositionController::SetRoadGrade(std::optional<double> grade)
+{
+  m_targetPitch = grade ? Arrow3d::GetPitchForGrade(*grade) : 0.0;
+}
+
+void MyPositionController::AdvancePitch(double elapsedSeconds)
+{
+  double const left = (m_targetPitch - m_pitch) * std::exp(-elapsedSeconds / kPitchSmoothingSec);
+  m_pitch = std::fabs(left) < kPitchEps ? m_targetPitch : m_targetPitch - left;
+}
+
 bool MyPositionController::UpdateViewportWithAutoZoom()
 {
   double const autoScale = m_enablePerspectiveInRouting ? m_autoScale3d : m_autoScale2d;
@@ -639,7 +659,8 @@ bool MyPositionController::UpdateViewportWithAutoZoom()
 
 void MyPositionController::FollowPosition()
 {
-  if ((m_isDirtyViewport || m_isDirtyAutoZoom) && !m_needBlockAnimation)
+  bool const isBlocked = m_needBlockAnimation || (m_isTiltChanging && m_mode == location::Follow);
+  if ((m_isDirtyViewport || m_isDirtyAutoZoom) && !isBlocked)
   {
     if (!UpdateViewportWithAutoZoom() && m_isDirtyViewport)
       UpdateViewport(kDoNotChangeZoom);
@@ -668,6 +689,7 @@ void MyPositionController::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<
     m_shape->SetPositionObsolete(m_positionIsObsolete);
     m_shape->SetPosition(m2::PointF(GetDrawablePosition()));
     m_shape->SetAzimuth(static_cast<float>(GetDrawableAzimut()));
+    m_shape->SetPitch(m_pitch);
     m_shape->SetIsValidAzimuth(IsRotationAvailable());
     m_shape->SetAccuracy(static_cast<float>(m_errorRadius));
     m_shape->SetRoutingMode(IsInRouting());
@@ -709,6 +731,9 @@ void MyPositionController::ChangeMode(location::EMyPositionMode newMode)
 {
   if (m_isInRouting && (m_mode != newMode) && (newMode == location::FollowAndRotate))
     ResetBlockAutoZoomTimer();
+
+  if (newMode == location::FollowAndRotate)
+    m_isRouteOverview = false;
 
   m_mode = newMode;
   if (m_modeChangeCallback)
@@ -920,6 +945,15 @@ void MyPositionController::EnablePerspectiveInRouting(bool enablePerspective)
   m_enablePerspectiveInRouting = enablePerspective;
 }
 
+AutoTilt MyPositionController::GetAutoTilt() const
+{
+  if (!m_enablePerspectiveInRouting)
+    return AutoTilt::Flat;
+  if (m_isInRouting)
+    return m_isRouteOverview ? AutoTilt::Overview : AutoTilt::Driving;
+  return m_enableTiltInFreeDrive && m_mode == location::FollowAndRotate ? AutoTilt::Driving : AutoTilt::Flat;
+}
+
 void MyPositionController::EnableAutoZoomInRouting(bool enableAutoZoom)
 {
   m_enableAutoZoomInRouting = enableAutoZoom;
@@ -947,6 +981,7 @@ void MyPositionController::DeactivateRouting()
   {
     m_isInRouting = false;
     m_isArrowGluedInRouting = false;
+    m_targetPitch = 0.0;
 
     m_isDirectionAssigned = m_isCompassAvailable && m_isDirectionAssigned;
 

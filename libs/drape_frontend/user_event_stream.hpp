@@ -1,5 +1,6 @@
 #pragma once
 
+#include "drape_frontend/auto_tilt.hpp"
 #include "drape_frontend/kinetic_scroller.hpp"
 #include "drape_frontend/navigator.hpp"
 
@@ -311,14 +312,14 @@ private:
 class SetAutoPerspectiveEvent : public UserEvent
 {
 public:
-  explicit SetAutoPerspectiveEvent(bool isAutoPerspective) : m_isAutoPerspective(isAutoPerspective) {}
+  explicit SetAutoPerspectiveEvent(AutoTilt tilt) : m_tilt(tilt) {}
 
   EventType GetType() const override { return UserEvent::EventType::AutoPerspective; }
 
-  bool IsAutoPerspective() const { return m_isAutoPerspective; }
+  AutoTilt GetTilt() const { return m_tilt; }
 
 private:
-  bool m_isAutoPerspective;
+  AutoTilt m_tilt;
 };
 
 /// The tilt is made by the user with two fingers, this event controls what remains of it.
@@ -462,6 +463,10 @@ public:
   bool IsInUserAction() const;
   bool IsWaitingForActionCompletion() const;
 
+  /// The map goes from one automatic tilt to another in a while, with the calls of ProcessEvents().
+  void AdvanceAutoTilt(double elapsedSeconds);
+  bool IsAutoTiltChanging() const { return m_autoTiltProgress < 1.0; }
+
   void SetListener(ref_ptr<Listener> listener) { m_listener = listener; }
 
   void SetKineticScrollEnabled(bool enabled);
@@ -513,7 +518,11 @@ private:
                           int preferredZoomLevel, double autoScale, bool isAnim, bool isAutoScale,
                           Animation::TAction const & onFinishAction = nullptr,
                           TAnimationCreator const & parallelAnimCreator = nullptr);
-  void SetAutoPerspective(bool isAutoPerspective);
+  void SetAutoPerspective(AutoTilt tilt);
+  void ApplyAutoTilt();
+  void StartAutoTilt(ScreenBase::TiltShares const & to);
+  /// The tilt goes from the angle made by hand to the automatic one, without a jump.
+  bool ReleaseManualTilt();
   bool OnManualTilt(ref_ptr<ManualTiltEvent> tiltEvent);
 
   m2::AnyRectD GetCurrentRect() const;
@@ -622,6 +631,11 @@ private:
   TwoFingersGesture m_twoFingersGesture = TwoFingersGesture::Unknown;
   // After a tilt the finger that is lifted last must not drag the map.
   bool m_ignoreMoveUntilTouchDown = false;
+
+  ScreenBase::TiltShares m_autoTiltFrom;
+  ScreenBase::TiltShares m_autoTiltTo;
+  double m_autoTiltProgress = 1.0;
+  double m_autoTiltElapsed = 0.0;  // Not applied yet.
 
   bool m_isTiltAllowed = true;
   std::optional<double> m_suspendedTilt;

@@ -60,7 +60,6 @@ public:
     Allow3dMode,
     Allow3dBuildings,
     SetMapLangIndex,
-    EnablePerspective,
     FlushCirclesPack,
     CacheCirclesPack,
     UpdateGpsTrackPoints,

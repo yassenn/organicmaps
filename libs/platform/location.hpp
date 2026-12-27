@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <functional>
+#include <optional>
 
 namespace location
 {
@@ -96,6 +97,7 @@ class RouteMatchingInfo
   bool m_isPositionMatched;
   bool m_hasDistanceFromBegin;
   double m_distanceFromBegin;
+  std::optional<double> m_roadGrade;
 
 public:
   RouteMatchingInfo()
@@ -122,6 +124,11 @@ public:
   m2::PointD GetPosition() const { return m_matchedPosition; }
   bool HasDistanceFromBegin() const { return m_hasDistanceFromBegin; }
   double GetDistanceFromBegin() const { return m_distanceFromBegin; }
+
+  /// The grade of the road in the direction of the route, 0.1 climbs 10 m in 100 m. It is known only when the position
+  /// is on a route with heights.
+  void SetRoadGrade(std::optional<double> grade) { m_roadGrade = grade; }
+  std::optional<double> GetRoadGrade() const { return m_roadGrade; }
 };
 
 enum EMyPositionMode

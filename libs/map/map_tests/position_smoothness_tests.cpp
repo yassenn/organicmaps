@@ -12,6 +12,7 @@
 
 #include "platform/location.hpp"
 
+#include "base/scope_guard.hpp"
 #include "base/logging.hpp"
 #include "base/math.hpp"
 
@@ -159,13 +160,15 @@ public:
   {
     df::MyPositionController controller({m_params.m_mode, 0.0 /* timeInBackground */, {}, false, false, {}}, nullptr);
     controller.SetListener(static_cast<df::MyPositionController::Listener *>(this));
+    m_controller = &controller;
+    SCOPE_GUARD(resetController, [this] { m_controller = nullptr; });
 
     double const frameTime = m_params.m_navigation ? 1.0 / 30.0 : 1.0 / 60.0;
     m_stream.AddEvent(make_unique_dp<df::ResizeEvent>(1080, 2340));
     m_stream.AddEvent(make_unique_dp<df::SetCenterEvent>(ToMercator({0, 0}), 17, false /* isAnim */,
                                                          false /* trackVisibleViewport */, nullptr));
     if (m_params.m_navigation)
-      m_stream.AddEvent(make_unique_dp<df::SetAutoPerspectiveEvent>(true));
+      m_stream.AddEvent(make_unique_dp<df::SetAutoPerspectiveEvent>(df::AutoTilt::Driving));
 
     std::mt19937 rng(20261226);
     std::uniform_real_distribution<double> taskDelay(0.002, 0.030);
@@ -236,6 +239,7 @@ public:
       }
 
       df::AnimationSystem::Instance().Advance(frameTime);
+      m_stream.AdvanceAutoTilt(frameTime);
 
       // Messages that came in during the frame: the fix itself, then its repeats every 200 ms.
       double const now = t + frameTime;
@@ -325,7 +329,11 @@ public:
   void OnScaleStarted() override {}
   void OnRotated() override {}
   void OnScrolled(m2::PointD const &) override {}
-  void CorrectScalePoint(m2::PointD &) const override {}
+  void CorrectScalePoint(m2::PointD & pt) const override
+  {
+    if (m_controller)
+      m_controller->CorrectScalePoint(pt);
+  }
   void CorrectGlobalScalePoint(m2::PointD &) const override {}
   void CorrectScalePoint(m2::PointD &, m2::PointD &) const override {}
   void OnScaleEnded() override {}
@@ -381,6 +389,7 @@ private:
   Drive const & m_drive;
   Params const m_params;
   df::UserEventStream m_stream;
+  df::MyPositionController const * m_controller = nullptr;
 };
 
 std::vector<double> EverySecond(double until)

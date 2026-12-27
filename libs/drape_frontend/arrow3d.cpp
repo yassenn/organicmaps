@@ -20,6 +20,7 @@
 
 #include "base/math.hpp"
 
+#include <cmath>
 #include <cstring>
 #include <string_view>
 
@@ -40,11 +41,20 @@ double constexpr kFlatArrowPerspectiveScale = 1.5;
 // Every marker grows with the tilt up to this angle: the map can be tilted by hand from 0 degrees, and the marker must
 // not jump to another size at the first one.
 double constexpr kFullScaleAngle = math::DegToRad(15.0);
+// A road of 6%, already a steep one, has a slope of 3.4 degrees.
+double constexpr kPitchExaggeration = 2.5;
+double constexpr kMaxPitch = math::DegToRad(15.0);
+
+/// \returns from 0 on the flat map to 1.
+double GetTiltShare(double tilt)
+{
+  double const t = math::Clamp(tilt / kFullScaleAngle, 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
 
 double GetScaleForTilt(double tilt, double fullScale)
 {
-  double const t = math::Clamp(tilt / kFullScaleAngle, 0.0, 1.0);
-  return 1.0 + (fullScale - 1.0) * t * t * (3.0 - 2.0 * t);
+  return 1.0 + (fullScale - 1.0) * GetTiltShare(tilt);
 }
 }  // namespace arrow3d
 
@@ -53,6 +63,8 @@ namespace
 float constexpr kOutlineScale = 1.2f;
 // Parts of the height of a marker, up to about the bonnet of a car.
 float constexpr kOutlineLifts[] = {0.3f, 0.6f};
+// The part of the height of a marker that its wheels touch the road with.
+float constexpr kWheelsHeight = 0.1f;
 
 int constexpr kComponentsInVertex = 3;
 int constexpr kComponentsInNormal = 3;
@@ -341,6 +353,14 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
       m_isFlat = m_isFlat && positions[i] == 0.0f;
       m_height = std::max(m_height, -positions[i]);
     }
+    for (size_t i = 0; i < positions.size(); i += kComponentsInVertex)
+    {
+      if (-positions[i + 2] <= kWheelsHeight * m_height)
+      {
+        m_frontLength = std::max(m_frontLength, positions[i + 1]);
+        m_rearLength = std::max(m_rearLength, -positions[i + 1]);
+      }
+    }
     if (m_isFlat)
     {
       // The marker and its outline are on the same plane: with the depth test they would flicker through each other.
@@ -441,6 +461,12 @@ void Arrow3d::SetShadowEnabled(bool enabled)
 void Arrow3d::SetOutlineEnabled(bool enabled)
 {
   m_enableOutline = enabled;
+}
+
+// static
+double Arrow3d::GetPitchForGrade(double grade)
+{
+  return math::Clamp(arrow3d::kPitchExaggeration * std::atan(grade), -arrow3d::kMaxPitch, arrow3d::kMaxPitch);
 }
 
 // static
@@ -550,15 +576,24 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   glm::quat const qy = glm::angleAxis(m_meshEulerAngles.y, glm::vec3{0.0f, 1.0f, 0.0f});
   glm::quat qz = glm::angleAxis(static_cast<float>(m_azimuth + screen.GetAngle() + m_meshEulerAngles.z),
                                 glm::vec3{0.0f, 0.0f, -1.0f});
-  auto const rotationMatrix = glm::mat4_cast(qz * qy * qx);
+
+  // The shadow stays on the map.
+  bool const isOnSlope = !m_isFlat && screen.isPerspective() && pass.m_program != gpu::Program::Arrow3dShadow;
+  auto const pitch = static_cast<float>(isOnSlope ? m_pitch * arrow3d::GetTiltShare(screen.GetRotationAngle()) : 0.0);
+  glm::quat const qPitch = glm::angleAxis(-pitch, glm::vec3{1.0f, 0.0f, 0.0f});
+  auto const rotationMatrix = glm::mat4_cast(qz * qPitch * qy * qx);
+
+  // It turns around its center: lift the lower end back onto the map. The outline is larger, but goes up by the same.
+  float const slopeLift =
+      (pitch > 0.0f ? m_rearLength : m_frontLength) * std::sin(std::fabs(pitch)) / static_cast<float>(pass.m_scaleFactor);
 
   qz = glm::angleAxis(static_cast<float>(m_meshEulerAngles.z), glm::vec3{0.0f, 0.0f, -1.0f});
-  auto const normalMatrix = glm::mat4_cast(qz * qy * qx);
+  auto const normalMatrix = glm::mat4_cast(qPitch * qz * qy * qx);
 
   auto const scaleMatrix = glm::scale(
       glm::mat4(1.0f), glm::vec3{arrowScale, arrowScale, screen.isPerspective() ? arrowScale : 1.0} * m_meshScale);
 
-  auto const translationMatrix = glm::translate(glm::mat4(1.0f), m_meshOffset);
+  auto const translationMatrix = glm::translate(glm::mat4(1.0f), m_meshOffset + glm::vec3{0.0f, 0.0f, -slopeLift});
   auto const liftMatrix = glm::translate(glm::mat4(1.0f), glm::vec3{0.0f, 0.0f, -pass.m_lift});
 
   auto postProjectionScale = glm::vec3{2.0f / screen.PixelRect().SizeX(), 2.0f / screen.PixelRect().SizeY(), 1.0f};

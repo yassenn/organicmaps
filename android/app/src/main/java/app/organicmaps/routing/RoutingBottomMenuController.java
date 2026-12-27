@@ -247,7 +247,7 @@ final class RoutingBottomMenuController
   {
     UiUtils.hide(mError, mAltitudeChart, mTimeElevationLine);
 
-    if (!RoutingController.get().isVehicleRouterType() && !RoutingController.get().isRulerRouterType())
+    if (!RoutingController.get().isRulerRouterType())
       showRouteAltitudeChart();
     showRoutingDetails();
     UiUtils.show(mAltitudeChartFrame);
@@ -501,7 +501,8 @@ final class RoutingBottomMenuController
     }
 
     Spanned spanned = makeSpannedRoutingDetails(mContext, rinfo);
-    if (RoutingController.get().isVehicleRouterType())
+    // A car route has no heights until they are read.
+    if (RoutingController.get().isVehicleRouterType() && !UiUtils.isVisible(mAltitudeChart))
     {
       hideAltitudeChartAndRoutingDetails();
       UiUtils.show(mTimeVehicle);

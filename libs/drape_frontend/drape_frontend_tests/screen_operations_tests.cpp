@@ -418,7 +418,6 @@ df::Navigator MakePerspectiveNavigator(int w, int h)
   double const hx = 0.5 * w * perspectiveScale;
   double const hy = 0.5 * h * perspectiveScale;
   nav.SetFromRect(m2::AnyRectD(m2::RectD(-hx, -hy, hx, hy)));
-  nav.Enable3dMode();
   nav.SetAutoPerspective(true);
 
   TEST_GREATER(nav.Screen().GetRotationAngle(), math::DegToRad(10.0), ());

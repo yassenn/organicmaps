@@ -67,14 +67,17 @@ void RouteSegment::MergeLanes(RouteSegment & from)
 void RouteBase::SetRouteSegments(std::vector<RouteSegment> && routeSegments)
 {
   m_routeSegments = std::move(routeSegments);
-  m_haveAltitudes = true;
+  // The altitude is the default one on the whole route if they were not loaded or the maps do not have them.
+  m_haveAltitudes = false;
   for (auto const & s : m_routeSegments)
   {
-    if (s.GetJunction().GetAltitude() == geometry::kInvalidAltitude)
+    auto const altitude = s.GetJunction().GetAltitude();
+    if (altitude == geometry::kInvalidAltitude)
     {
       m_haveAltitudes = false;
       break;
     }
+    m_haveAltitudes = m_haveAltitudes || altitude != geometry::kDefaultAltitudeMeters;
   }
 }
 
@@ -647,6 +650,7 @@ bool Route::MatchLocationToRoute(location::GpsInfo & location, location::RouteMa
       location.m_longitude = mercator::XToLon(iter.m_pt.x);
       if (m_routingSettings.m_matchRoute)
         location.m_bearing = location::AngleToBearing(GetPolySegAngle(iter.m_ind));
+      routeMatchingInfo.SetRoadGrade(m_heights.GetGrade(GetCurrentDistanceFromBeginMeters()));
       return true;
     }
   }

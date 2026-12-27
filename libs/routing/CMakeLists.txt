@@ -136,6 +136,8 @@ set(SRC
   road_point.hpp
   route.cpp
   route.hpp
+  route_heights.cpp
+  route_heights.hpp
   route_style.hpp
   route_point.hpp
   route_weight.cpp

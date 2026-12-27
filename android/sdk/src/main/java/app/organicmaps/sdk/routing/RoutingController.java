@@ -76,6 +76,8 @@ public class RoutingController
     default void onBuiltRoute() {}
     /** One more variant can be chosen. The selected route is the same, so its data must not be calculated again. */
     default void onExtraRouteAdded() {}
+    /** The elevation chart of the current car route can be shown. */
+    default void onRouteHeightsReady() {}
     default void onDrivingOptionsWarning() {}
 
     default void onCommonBuildError(int lastResultCode, @NonNull String[] lastMissingMaps) {}
@@ -186,6 +188,16 @@ public class RoutingController
     mCachedRouteAlternatives = alternatives;
     if (mContainer != null)
       mContainer.onExtraRouteAdded();
+  }
+
+  @SuppressWarnings("FieldCanBeLocal")
+  private final RouteHeightsListener mRouteHeightsListener = this::onRouteHeightsReady;
+
+  @VisibleForTesting
+  void onRouteHeightsReady()
+  {
+    if (mContainer != null)
+      mContainer.onRouteHeightsReady();
   }
 
   private final RoutingProgressListener mRoutingProgressListener = progress ->
@@ -327,6 +339,7 @@ public class RoutingController
 
     Framework.nativeSetRoutingListener(mRoutingListener);
     Framework.nativeSetExtraRouteListener(mExtraRouteListener);
+    Framework.nativeSetRouteHeightsListener(mRouteHeightsListener);
     Framework.nativeSetRouteProgressListener(mRoutingProgressListener);
     Framework.nativeSetRoutingRecommendationListener(recommendation -> UiThread.run(() -> {
       if (recommendation == RouteRecommendationType.RebuildAfterPointsLoading)

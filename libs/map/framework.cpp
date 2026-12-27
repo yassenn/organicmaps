@@ -1915,7 +1915,7 @@ void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFac
 
   GetBookmarkManager().SetDrapeEngine(make_ref(m_drapeEngine));
   m_drapeApi.SetDrapeEngine(make_ref(m_drapeEngine));
-  m_routingManager.SetDrapeEngine(make_ref(m_drapeEngine), allow3d);
+  m_routingManager.SetDrapeEngine(make_ref(m_drapeEngine));
   m_trafficManager.SetDrapeEngine(make_ref(m_drapeEngine));
   m_transitManager.SetDrapeEngine(make_ref(m_drapeEngine));
   m_isolinesManager.SetDrapeEngine(make_ref(m_drapeEngine));
@@ -1978,7 +1978,7 @@ void Framework::DestroyDrapeEngine()
   if (m_drapeEngine != nullptr)
   {
     m_drapeApi.SetDrapeEngine(nullptr);
-    m_routingManager.SetDrapeEngine(nullptr, false);
+    m_routingManager.SetDrapeEngine(nullptr);
     m_trafficManager.SetDrapeEngine(nullptr);
     m_transitManager.SetDrapeEngine(nullptr);
     m_isolinesManager.SetDrapeEngine(nullptr);
@@ -3168,7 +3168,7 @@ void Framework::Allow3dMode(bool allow3d, bool allow3dBuildings)
   if (!m_powerManager.IsFacilityEnabled(power_management::Facility::Buildings3d))
     allow3dBuildings = false;
 
-  m_drapeEngine->Allow3dMode(allow3d, allow3dBuildings);
+  m_drapeEngine->Allow3dMode(allow3d, allow3dBuildings, allow3d && night3d_look::IsEnabled() /* tiltInFreeDrive */);
 }
 
 void Framework::Save3dMode(bool allow3d, bool allow3dBuildings)

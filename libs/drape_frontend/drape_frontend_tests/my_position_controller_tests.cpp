@@ -2,8 +2,16 @@
 
 #include "drape_frontend/drape_frontend_tests/visual_params_fixture.hpp"
 #include "drape_frontend/my_position_controller.hpp"
+#include "drape_frontend/user_event_stream.hpp"
+#include "drape_frontend/visual_params.hpp"
 
+#include "geometry/mercator.hpp"
 #include "geometry/screenbase.hpp"
+
+#include "base/logging.hpp"
+#include "base/math.hpp"
+
+#include <cmath>
 
 namespace my_position_controller_tests
 {
@@ -44,5 +52,194 @@ UNIT_CLASS_TEST(VisualParamsFixture, StopFollowModesAndFirstFix)
   pending.StopLocationFollow();
   pending.OnLocationUpdate(fix, false /* isNavigable */, screen);
   TEST_EQUAL(pending.GetCurrentMode(), location::NotFollow, ());
+}
+
+namespace
+{
+class ViewListener : public df::MyPositionController::Listener
+{
+public:
+  void PositionChanged(m2::PointD const &, bool) override {}
+  void ChangeModelView(m2::PointD const &, int, df::TAnimationCreator const &) override {}
+  void ChangeModelView(double, df::TAnimationCreator const &) override {}
+  void ChangeModelView(m2::RectD const &, df::TAnimationCreator const &) override {}
+  void ChangeModelView(m2::PointD const &, double, m2::PointD const &, int zoomLevel, df::Animation::TAction const &,
+                       df::TAnimationCreator const &) override
+  {
+    m_zoomLevel = zoomLevel;
+  }
+  void ChangeModelView(double autoScale, m2::PointD const &, double, m2::PointD const &,
+                       df::TAnimationCreator const &) override
+  {
+    m_autoScale = autoScale;
+  }
+
+  double m_autoScale = 0.0;
+  int m_zoomLevel = 0;
+};
+
+location::GpsInfo MakeFix(double timestamp, double speedKmPH)
+{
+  location::GpsInfo fix;
+  fix.m_latitude = 36.1;  // Algeciras.
+  fix.m_longitude = -5.45;
+  fix.m_horizontalAccuracy = 5;
+  fix.m_timestamp = timestamp;
+  fix.m_speed = speedKmPH / 3.6;
+  fix.m_bearing = timestamp;
+  return fix;
+}
+
+ScreenBase MakeScreen(double scale, df::AutoTilt tilt)
+{
+  ScreenBase screen;
+  screen.OnSize(0, 0, 1080, 2340);
+  screen.SetFromParams(mercator::FromLatLon(36.1, -5.45), 0.0 /* angle */, scale);
+  screen.SetAutoTilt({.m_close = tilt == df::AutoTilt::Overview ? 1.0 : 0.0,
+                      .m_driving = tilt == df::AutoTilt::Driving ? 1.0 : 0.0});
+  return screen;
+}
+}  // namespace
+
+UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_AtSpeed)
+{
+  ViewListener listener;
+  df::MyPositionController controller(
+      {location::FollowAndRotate, 0.0 /* timeInBackground */, {}, false /* isRoutingActive */, true, {}}, nullptr);
+  controller.SetListener(make_ref(&listener));
+  controller.EnablePerspectiveInRouting(true);
+  auto const start = MakeScreen(1.0e-5, df::AutoTilt::Flat);
+  controller.OnUpdateScreen(start);
+  controller.OnLocationUpdate(MakeFix(1.0, 20.0), true /* isNavigable */, start);
+  controller.ActivateRouting(17 /* zoomLevel */, true /* enableAutoZoom */, true /* isArrowGlued */);
+  TEST(controller.GetAutoTilt() == df::AutoTilt::Driving, ());
+  double previous = 0.0;
+  bool isFirst = true;
+  bool wasFlatBefore = false;
+  for (double speed = 20.0; speed <= 130.0; speed += 1.0)
+  {
+    listener.m_autoScale = 0.0;
+    controller.OnLocationUpdate(MakeFix(speed, speed), true /* isNavigable */, start);
+    controller.FollowPosition();
+    TEST_GREATER(listener.m_autoScale, 0.0, (speed));
+
+    double const angle = math::RadToDeg(MakeScreen(listener.m_autoScale, df::AutoTilt::Driving).GetRotationAngle());
+    double const before = math::RadToDeg(ScreenBase::CalculateAutoPerspectiveAngle(listener.m_autoScale));
+    LOG(LDEBUG, (speed, "km/h, scale", listener.m_autoScale, "angle", angle, "before", before));
+    TEST_GREATER_OR_EQUAL(angle, 40.0 - 1e-6, (speed));
+    TEST_LESS(angle, 55.0, (speed));
+    TEST_GREATER_OR_EQUAL(angle, before - 1e-6, (speed));
+    if (!isFirst)
+      TEST_LESS(std::fabs(angle - previous), 1.5, (speed));
+    previous = angle;
+    isFirst = false;
+    wasFlatBefore = wasFlatBefore || before == 0.0;
+  }
+  TEST(wasFlatBefore, ("The speeds must include those where the map was flat"));
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_ByMode)
+{
+  using df::AutoTilt;
+  ViewListener listener;
+  df::MyPositionController controller(
+      {location::Follow, 0.0 /* timeInBackground */, {}, false /* isRoutingActive */, false, {}}, nullptr);
+  controller.SetListener(make_ref(&listener));
+  auto const flat = MakeScreen(1.0e-5, AutoTilt::Flat);
+  controller.OnUpdateScreen(flat);
+  controller.OnLocationUpdate(MakeFix(1.0, 50.0), false /* isNavigable */, flat);
+  TEST_EQUAL(controller.GetCurrentMode(), location::Follow, ());
+
+  // Without the look, and without the permission: flat in every mode out of a route.
+  for (bool const perspective : {false, true})
+  {
+    controller.EnablePerspectiveInRouting(perspective);
+    controller.EnableTiltInFreeDrive(!perspective);
+    controller.NextMode(flat);
+    TEST_EQUAL(controller.GetCurrentMode(), location::FollowAndRotate, ());
+    TEST(controller.GetAutoTilt() == AutoTilt::Flat, (perspective));
+    controller.NextMode(flat);
+    TEST_EQUAL(controller.GetCurrentMode(), location::Follow, ());
+  }
+
+  // With the look: only while the map turns with the position.
+  controller.EnableTiltInFreeDrive(true);
+  TEST(controller.GetAutoTilt() == AutoTilt::Flat, ());
+  controller.NextMode(flat);
+  TEST(controller.GetAutoTilt() == AutoTilt::Driving, ());
+  controller.StopLocationFollow();
+  TEST(controller.GetAutoTilt() == AutoTilt::Flat, ());
+
+  // A route, with and without the look.
+  for (bool const look : {false, true})
+  {
+    controller.EnableTiltInFreeDrive(look);
+    controller.ActivateRouting(17 /* zoomLevel */, false /* enableAutoZoom */, true /* isArrowGlued */);
+    TEST(controller.GetAutoTilt() == AutoTilt::Driving, ());
+    // Dragging the map does not change its tilt.
+    controller.StopLocationFollow();
+    TEST(controller.GetAutoTilt() == AutoTilt::Driving, ());
+    controller.NextMode(flat);
+    TEST_EQUAL(controller.GetCurrentMode(), location::FollowAndRotate, ());
+
+    // The overview: zoomed out from the streets to where it is flat, and flat where it already was zoomed out.
+    for (double const scale : {0.5e-5, 4.0e-5})
+    {
+      controller.NextMode(MakeScreen(scale, AutoTilt::Driving));
+      TEST_EQUAL(controller.GetCurrentMode(), location::Follow, ());
+      TEST(controller.GetAutoTilt() == AutoTilt::Overview, ());
+      if (scale < 1.0e-5)
+        TEST_GREATER(df::GetScreenScale(listener.m_zoomLevel), ScreenBase::GetStartPerspectiveScale(), ());
+      else
+        TEST_EQUAL(listener.m_zoomLevel, df::kDoNotChangeZoom, ());
+      controller.StopLocationFollow();
+      TEST(controller.GetAutoTilt() == AutoTilt::Overview, ());
+      controller.NextMode(flat);
+      TEST(controller.GetAutoTilt() == AutoTilt::Driving, ());
+    }
+
+    controller.EnablePerspectiveInRouting(false);
+    TEST(controller.GetAutoTilt() == AutoTilt::Flat, ("Turned off or power saving"));
+    controller.EnablePerspectiveInRouting(true);
+    controller.DeactivateRouting();
+    TEST(controller.GetAutoTilt() == AutoTilt::Flat, ());
+  }
+}
+UNIT_CLASS_TEST(VisualParamsFixture, RoadGrade_TurnsTheMarkerSmoothly)
+{
+  // 6% is 3.4 degrees, shown 2.5 times larger, and up is up.
+  TEST_ALMOST_EQUAL_ABS(df::Arrow3d::GetPitchForGrade(0.06), math::DegToRad(8.6), 0.002, ());
+  TEST_ALMOST_EQUAL_ABS(df::Arrow3d::GetPitchForGrade(-0.06), -math::DegToRad(8.6), 0.002, ());
+  TEST_EQUAL(df::Arrow3d::GetPitchForGrade(0.0), 0.0, ());
+  TEST_ALMOST_EQUAL_ABS(df::Arrow3d::GetPitchForGrade(0.3), math::DegToRad(15.0), 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(df::Arrow3d::GetPitchForGrade(-10.0), -math::DegToRad(15.0), 1e-9, ());
+
+  df::MyPositionController controller({location::FollowAndRotate,
+                                       0.0 /* timeInBackground */,
+                                       {},
+                                       true /* isRoutingActive */,
+                                       false /* isAutozoomEnabled */,
+                                       {}},
+                                      nullptr);
+  TEST(!controller.IsPitchChanging(), ());
+  double constexpr kFrame = 1.0 / 30.0;
+  auto const advanceTo = [&](std::optional<double> grade, double expected)
+  {
+    controller.SetRoadGrade(grade);
+    double last = controller.GetPitch();
+    for (int i = 0; i < 150 && controller.IsPitchChanging(); ++i)
+    {
+      controller.AdvancePitch(kFrame);
+      TEST_LESS(std::fabs(controller.GetPitch() - last), math::DegToRad(2.5), (i));
+      last = controller.GetPitch();
+    }
+    // It ends, so the map may stop drawing.
+    TEST(!controller.IsPitchChanging(), ());
+    TEST_ALMOST_EQUAL_ABS(controller.GetPitch(), expected, 1e-9, ());
+  };
+  advanceTo(0.2, math::DegToRad(15.0));
+  advanceTo(-0.2, -math::DegToRad(15.0));
+  // Off the route or no heights.
+  advanceTo({}, 0.0);
 }
 }  // namespace my_position_controller_tests

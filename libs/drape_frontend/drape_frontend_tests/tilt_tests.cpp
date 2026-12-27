@@ -4,6 +4,7 @@
 #include "drape_frontend/drape_frontend_tests/visual_params_fixture.hpp"
 #include "drape_frontend/navigator.hpp"
 #include "drape_frontend/screen_operations.hpp"
+#include "drape_frontend/tile_utils.hpp"
 #include "drape_frontend/user_event_stream.hpp"
 
 #include "geometry/any_rect2d.hpp"
@@ -11,6 +12,8 @@
 
 #include "base/math.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <initializer_list>
 #include <optional>
 #include <utility>
@@ -18,6 +21,7 @@
 
 namespace tilt_tests
 {
+using df::AutoTilt;
 using df::ManualTiltEvent;
 using df::TouchEvent;
 using df::test_support::VisualParamsFixture;
@@ -128,6 +132,24 @@ public:
     Up();
   }
 
+  /// Without waiting for its end, see Frame().
+  void SetAutoTilt(df::AutoTilt tilt) { Send<df::SetAutoPerspectiveEvent>(tilt); }
+  void FinishAutoTilt(df::AutoTilt tilt)
+  {
+    SetAutoTilt(tilt);
+    FinishAnimations();
+  }
+
+  void Frame()
+  {
+    double constexpr kFrameSec = 1.0 / 30.0;
+    Advance(kFrameSec);
+    m_stream.AdvanceAutoTilt(kFrameSec);
+    Process();
+  }
+
+  bool IsAutoTiltChanging() const { return m_stream.IsAutoTiltChanging(); }
+
   ScreenBase const & Screen() const { return m_stream.GetCurrentScreen(); }
   double Degrees() const { return math::RadToDeg(Screen().GetRotationAngle()); }
   bool InAction() const { return m_stream.IsInUserAction(); }
@@ -140,6 +162,7 @@ public:
     {
       Process();
       Advance(0.05);
+      m_stream.AdvanceAutoTilt(0.05);
     }
     Process();
   }
@@ -544,7 +567,7 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_InNavigation)
   for (bool const isAutoPerspective : {false, true})
   {
     Map map(kStreetScale);
-    map.Send<df::SetAutoPerspectiveEvent>(isAutoPerspective);
+    map.FinishAutoTilt(isAutoPerspective ? AutoTilt::Overview : AutoTilt::Flat);
     double const automatic = map.Degrees();
     TEST_EQUAL(automatic > 0.0, isAutoPerspective, ());
 
@@ -560,8 +583,8 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_InNavigation)
     // The automatic zoom does not change it, neither does the setting.
     map.SetScale(0.7 * kStreetScale);
     TEST_ALMOST_EQUAL_ABS(map.Degrees(), tilt, 1e-6, ());
-    map.Send<df::SetAutoPerspectiveEvent>(!isAutoPerspective);
-    map.Send<df::SetAutoPerspectiveEvent>(isAutoPerspective);
+    map.FinishAutoTilt(isAutoPerspective ? AutoTilt::Flat : AutoTilt::Overview);
+    map.FinishAutoTilt(isAutoPerspective ? AutoTilt::Overview : AutoTilt::Flat);
     TEST_ALMOST_EQUAL_ABS(map.Degrees(), tilt, 1e-6, ());
 
     // A flat map made by the user stays flat too.
@@ -572,12 +595,15 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_InNavigation)
     map.Swipe(-300);
 
     // The end of the navigation.
+    double const last = map.Degrees();
     map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Reset);
     TEST(!map.Screen().HasManualTilt(), ());
+    TEST_ALMOST_EQUAL_ABS(map.Degrees(), last, 1e-6, ());
+    map.FinishAnimations();
     TEST_ALMOST_EQUAL_ABS(
         map.Screen().GetRotationAngle(),
         isAutoPerspective ? ScreenBase::CalculateAutoPerspectiveAngle(map.Screen().GetScale()) : 0.0, 1e-6, ());
-    map.Send<df::SetAutoPerspectiveEvent>(false);
+    map.FinishAutoTilt(AutoTilt::Flat);
     TEST_EQUAL(map.Degrees(), 0.0, ());
   }
 }
@@ -629,7 +655,7 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_ChangesDuringOtherGestures)
       auto const info = std::make_pair(static_cast<int>(change), isScale);
       Map map(kStreetScale);
       if (change == Change::AutoPerspectiveOff)
-        map.Send<df::SetAutoPerspectiveEvent>(true);
+        map.FinishAutoTilt(AutoTilt::Overview);
       else if (change != Change::AutoPerspectiveOn)
         map.Swipe(-400);
       TEST_EQUAL(map.Degrees() > 0.0, change != Change::AutoPerspectiveOn, (info));
@@ -657,18 +683,21 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_ChangesDuringOtherGestures)
       {
       case Change::Reset: map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Reset); break;
       case Change::Suspend: map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Suspend); break;
-      case Change::AutoPerspectiveOff: map.Send<df::SetAutoPerspectiveEvent>(false); break;
-      case Change::AutoPerspectiveOn: map.Send<df::SetAutoPerspectiveEvent>(true); break;
+      case Change::AutoPerspectiveOff: map.SetAutoTilt(AutoTilt::Flat); break;
+      case Change::AutoPerspectiveOn: map.SetAutoTilt(AutoTilt::Overview); break;
       }
       TEST(map.InAction(), (info));
       bool const isTilted = change == Change::AutoPerspectiveOn;
-      TEST_EQUAL(map.Degrees() > 0.0, isTilted, (info));
+      // The automatic tilt waits for the end of the gesture.
+      bool const isTiltedNow = change == Change::AutoPerspectiveOff || change == Change::Reset;
+      TEST_EQUAL(map.Degrees() > 0.0, isTiltedNow, (info));
 
       // The gesture goes on and does not bring the old tilt back.
       m2::PointD const finger(400, y);
       m2::PointD const geo = GeoAt(map.Screen(), finger);
       move();
-      TEST_EQUAL(map.Degrees() > 0.0, isTilted, (info));
+      map.Frame();
+      TEST_EQUAL(map.Degrees() > 0.0, isTiltedNow, (info));
       if (!isScale)
         TEST_LESS(PixelOf(map.Screen(), geo).Length({400, y}), 1.0, (info));
       if (isScale)
@@ -739,5 +768,178 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_AtTheEdgeOfTheWorld)
   navigator.SetManualTilt(ScreenBase::GetMaxManualTilt(), kScreenCenter);
   TEST(navigator.Screen().isPerspective(), ());
   TEST_LESS_OR_EQUAL(navigator.Screen().ClipRect().maxY(), df::GetWorldRect().maxY() + 1e-6, ());
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_SmoothAndKeepsPosition)
+{
+  m2::PointD const pixel(540, 2000);
+  for (bool const isAnimated : {false, true})
+  {
+    Map map(kTownScale);
+    map.m_followed = pixel;
+    m2::PointD position = GeoAt(map.Screen(), pixel);
+    TEST_EQUAL(map.Degrees(), 0.0, ());
+
+    // To and fro between all the looks, the last ones before the former one is reached.
+    double previous = 0.0;
+    int step = 0;
+    for (auto const [tilt, frames] : {std::make_pair(AutoTilt::Driving, 30), {AutoTilt::Overview, 30},
+                                      {AutoTilt::Driving, 10}, {AutoTilt::Flat, 5}, {AutoTilt::Driving, 30},
+                                      {AutoTilt::Flat, 30}})
+    {
+      map.SetAutoTilt(tilt);
+      TEST_ALMOST_EQUAL_ABS(map.Degrees(), previous, 1e-6, (step));
+      for (int i = 0; i < frames; ++i)
+      {
+        if (isAnimated && i % 6 == 0)
+        {
+          position += m2::PointD(20 * kTownScale, 10 * kTownScale);
+          map.Send<df::FollowAndRotateEvent>(position, pixel, 0.1 * i, df::kDoNotChangeZoom, true /* isAnim */, nullptr,
+                                             nullptr);
+        }
+        map.Frame();
+        TEST_LESS(std::fabs(map.Degrees() - previous), 3.5, (step, i));
+        previous = map.Degrees();
+        if (!isAnimated)
+          TEST_LESS(PixelOf(map.Screen(), position).Length(pixel), 1.0, (step, i));
+        else
+          TEST_LESS(PixelOf(map.Screen(), position).Length(pixel), 60.0, (step, i));
+      }
+      if (frames == 30)
+      {
+        TEST(!map.IsAutoTiltChanging(), (step));
+        TEST_ALMOST_EQUAL_ABS(map.Degrees(), tilt == AutoTilt::Driving ? 40.0 : 0.0, 1e-6, (step));
+      }
+      ++step;
+    }
+    map.FinishAnimations();
+    TEST_LESS(PixelOf(map.Screen(), position).Length(pixel), 1.0, (isAnimated));
+  }
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_HandTiltWins)
+{
+  Map map(kTownScale);
+  map.Swipe(-400);
+  double const tilt = map.Degrees();
+  map.FinishAutoTilt(AutoTilt::Driving);
+  TEST_ALMOST_EQUAL_ABS(map.Degrees(), tilt, 1e-6, ());
+  map.FinishAutoTilt(AutoTilt::Flat);
+  TEST_ALMOST_EQUAL_ABS(map.Degrees(), tilt, 1e-6, ());
+
+  // Flattened by hand it stays flat, until the end of the driving.
+  map.FinishAutoTilt(AutoTilt::Driving);
+  map.Swipe(900);
+  map.FinishAnimations();
+  TEST_EQUAL(map.Degrees(), 0.0, ());
+  map.FinishAutoTilt(AutoTilt::Flat);
+  TEST_EQUAL(map.Degrees(), 0.0, ());
+  map.FinishAutoTilt(AutoTilt::Driving);
+  TEST_ALMOST_EQUAL_ABS(map.Degrees(), 40.0, 1e-6, ());
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_NoJumpAfterHandTilt)
+{
+  // In every frame a small step, and never away from the end.
+  auto const checkWay = [](Map & map, double from, double to)
+  {
+    TEST_ALMOST_EQUAL_ABS(map.Degrees(), from, 1e-6, ());
+    for (double prev = from; map.IsAutoTiltChanging(); prev = map.Degrees())
+    {
+      map.Frame();
+      TEST_LESS(std::fabs(map.Degrees() - prev), 4.0, (from, to));
+      TEST_LESS_OR_EQUAL(std::fabs(map.Degrees() - to), std::fabs(prev - to) + 1e-6, (from, to));
+    }
+    TEST_ALMOST_EQUAL_ABS(map.Degrees(), to, 1e-6, (from));
+  };
+
+  for (bool const isFlattened : {false, true})
+  {
+    for (auto const action : {ManualTiltEvent::Action::Reset, ManualTiltEvent::Action::Suspend})
+    {
+      // The end of the navigation, or choosing a position during it.
+      Map map(kTownScale);
+      map.FinishAutoTilt(AutoTilt::Driving);
+      map.Swipe(isFlattened ? 900 : 200);
+      map.FinishAnimations();
+      TEST(map.Screen().HasManualTilt(), ());
+      double const byHand = map.Degrees();
+      TEST_EQUAL(byHand == 0.0, isFlattened, ());
+      map.Send<ManualTiltEvent>(action);
+      map.SetAutoTilt(AutoTilt::Flat);
+      checkWay(map, byHand, 0.0);
+    }
+  }
+
+  // The start of the navigation.
+  Map map(kTownScale);
+  map.Swipe(-300);
+  double const byHand = map.Degrees();
+  TEST_GREATER(byHand, 10.0, ());
+  map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Reset);
+  map.SetAutoTilt(AutoTilt::Driving);
+  checkWay(map, byHand, 40.0);
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_ChosenPositionStaysInTheCenter)
+{
+  // A position is chosen during the navigation: the map flattens, then a panel covers a part of it.
+  Map map(kTownScale);
+  map.FinishAutoTilt(AutoTilt::Driving);
+  m2::PointD const target = kCenter + m2::PointD(0.01, 0.01);
+  map.Send<df::SetCenterEvent>(target, df::kDoNotChangeZoom, true /* isAnim */, true /* trackVisibleViewport */,
+                               nullptr);
+  map.SetAutoTilt(AutoTilt::Flat);
+  map.Frame();
+  m2::RectD const visible(0, 200, kWidth, 1300);
+  map.Send<df::SetVisibleViewportEvent>(visible);
+  map.FinishAnimations();
+  TEST_EQUAL(map.Degrees(), 0.0, ());
+  TEST_LESS(PixelOf(map.Screen(), target).Length(visible.Center()), 1.0, ());
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_WaitsForAnimationToPlace)
+{
+  Map map(kTownScale);
+  map.FinishAutoTilt(AutoTilt::Driving);
+  m2::PointD const target = kCenter + m2::PointD(0.02, 0.01);
+  map.Send<df::SetCenterEvent>(target, df::kDoNotChangeZoom, true /* isAnim */, false, nullptr);
+  map.SetAutoTilt(AutoTilt::Flat);
+  map.FinishAnimations();
+  TEST_EQUAL(map.Degrees(), 0.0, ());
+  TEST_LESS(PixelOf(map.Screen(), target).Length(kScreenCenter), 1.0, ());
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_TilesWithinLimit)
+{
+  auto const countTiles = [](ScreenBase const & screen)
+  {
+    size_t count = 0;
+    df::CalcTilesCoverage(screen.ClipRect(), df::GetDrawTileScale(screen), [&count](int, int) { ++count; });
+    return count;
+  };
+  // As before: the most that the automatic perspective needed at any scale, and a tilt by hand at the same one.
+  for (double const azimuth : {0.0, 0.4, math::pi4, 1.2})
+  {
+    ScreenBase screen;
+    screen.OnSize(0, 0, kWidth, kHeight);
+    size_t most = 0;
+    screen.SetAutoTilt({.m_close = 1.0});
+    for (double scale = 1.0e-6; scale < 1.0e-4; scale *= 1.03)
+    {
+      screen.SetFromParams(kCenter, azimuth, scale);
+      most = std::max(most, countTiles(screen));
+    }
+    for (double scale = 1.0e-6; scale < 1.0e-3; scale *= 1.03)
+    {
+      screen.SetFromParams(kCenter, azimuth, scale);
+      screen.SetAutoTilt({.m_driving = 1.0});
+      size_t const driving = countTiles(screen);
+      screen.SetManualTilt(ScreenBase::GetMaxManualTilt());
+      TEST_LESS_OR_EQUAL(driving, countTiles(screen), (azimuth, scale));
+      screen.ResetManualTilt();
+      TEST_LESS_OR_EQUAL(driving, most, (azimuth, scale));
+    }
+  }
 }
 }  // namespace tilt_tests

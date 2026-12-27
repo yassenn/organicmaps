@@ -83,6 +83,8 @@ public:
 
   void SetPosition(m2::PointD const & position);
   void SetAzimuth(double azimuth);
+  /// Radians, the front goes up if positive. Only for a marker with a height, and on the tilted map.
+  void SetPitch(double pitch) { m_pitch = pitch; }
   void SetPositionObsolete(bool obsolete);
 
   // Leyout is axes (in the plane of map): x - right, y - up,
@@ -97,6 +99,10 @@ public:
 
   void Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
               bool routingMode);
+
+  /// \returns the pitch to draw the marker with on a road of this |grade|, 0.1 climbs 10 m in 100 m. Real slopes are
+  /// hardly seen on a small marker, so it is larger.
+  static double GetPitchForGrade(double grade);
 
   bool IsFlat() const { return m_isFlat; }
   /// \returns how much larger a flat marker is drawn on a map tilted by |tilt| radians: 1 on the flat map.
@@ -115,10 +121,11 @@ public:
     return pass.m_program == gpu::Program::Arrow3dOutline ? m_outlineState : m_shadowState;
   }
 
-private:
-  // Returns transform matrix and normal transform matrix.
+  /// \returns transform matrix and normal transform matrix.
   std::pair<glsl::mat4, glsl::mat4> CalculateTransform(ScreenBase const & screen, Pass const & pass,
                                                        dp::ApiVersion apiVersion) const;
+
+private:
   void RenderPass(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
                   Pass const & pass);
 
@@ -133,9 +140,13 @@ private:
   bool m_isFlat = false;
   // How far the mesh rises above the map plane.
   float m_height = 0.0f;
+  // From its center to the front and to the rear end of its wheels.
+  float m_frontLength = 0.0f;
+  float m_rearLength = 0.0f;
 
   m2::PointD m_position;
   double m_azimuth = 0.0;
+  double m_pitch = 0.0;
   bool m_obsoletePosition = false;
 
   dp::RenderState m_state;

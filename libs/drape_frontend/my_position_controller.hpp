@@ -1,6 +1,7 @@
 #pragma once
 
 #include "drape_frontend/animation/animation.hpp"
+#include "drape_frontend/auto_tilt.hpp"
 #include "drape_frontend/drape_hints.hpp"
 #include "drape_frontend/frame_values.hpp"
 #include "drape_frontend/my_position.hpp"
@@ -110,6 +111,11 @@ public:
   void DeactivateRouting();
 
   void EnablePerspectiveInRouting(bool enablePerspective);
+  /// Tilts the map also without a route, while it follows the position and turns with it.
+  void EnableTiltInFreeDrive(bool enableTilt) { m_enableTiltInFreeDrive = enableTilt; }
+  AutoTilt GetAutoTilt() const;
+  /// In the Follow mode the map is moved to a center calculated for the tilt of that moment, so it waits.
+  void SetTiltChanging(bool isChanging) { m_isTiltChanging = isChanging; }
   void EnableAutoZoomInRouting(bool enableAutoZoom);
 
   void StopLocationFollow();
@@ -123,6 +129,12 @@ public:
   void OnCompassTapped();
   void OnLocationUpdate(location::GpsInfo const & info, bool isNavigable, ScreenBase const & screen);
   void OnCompassUpdate(location::CompassInfo const & info, ScreenBase const & screen);
+
+  /// The marker is level when the |grade| of the road is not known, see location::RouteMatchingInfo.
+  void SetRoadGrade(std::optional<double> grade);
+  double GetPitch() const { return m_pitch; }
+  bool IsPitchChanging() const { return m_pitch != m_targetPitch; }
+  void AdvancePitch(double elapsedSeconds);
 
   /// Asks the map to follow the newest position, if it changed. The part of Render() that needs no graphics context.
   void FollowPosition();
@@ -195,10 +207,16 @@ private:
   bool m_isHeld = false;  // Otherwise |m_heldPosition| is where it was held last.
   bool m_isStandingNavigable = false;
   double m_drawDirection;
+  double m_pitch = 0.0;
+  double m_targetPitch = 0.0;
   m2::PointD m_oldPosition;  // position in mercator.
   double m_oldDrawDirection;
 
   bool m_enablePerspectiveInRouting;
+  bool m_enableTiltInFreeDrive = false;
+  bool m_isTiltChanging = false;
+  // The user left following a route for a look at the map from above.
+  bool m_isRouteOverview = false;
   bool m_enableAutoZoomInRouting;
   double m_autoScale2d;
   double m_autoScale3d;

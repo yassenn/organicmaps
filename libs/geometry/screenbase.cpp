@@ -24,7 +24,7 @@ double constexpr kWideTiltLimit = math::pi * 40.0 / 180.0;
 double constexpr kStartTiltLimitScale = 0.8e-4;
 double constexpr kEndTiltLimitScale = 8.0 * kStartTiltLimitScale;
 // Smaller angles are drawn flat: the projection degenerates at 0.
-double constexpr kMinManualTilt = 1.0e-3;
+double constexpr kMinTilt = 1.0e-3;
 
 ScreenBase::ScreenBase()
   : m_Org(320, 240)
@@ -124,22 +124,34 @@ double ScreenBase::GetStartPerspectiveScale()
 
 double ScreenBase::CalculatePerspectiveAngle(double scale) const
 {
+  double angle;
   if (HasManualTilt())
-  {
-    double const angle = std::min(m_manualTilt, CalculateManualTiltLimit(scale));
-    return angle < kMinManualTilt ? 0.0 : angle;
-  }
-
-  if (!m_isAutoPerspective)
+    angle = std::min(m_manualTilt, CalculateManualTiltLimit(scale));
+  else if (!m_isAutoPerspective)
     return m_3dAngleX;
+  else
+    angle = m_autoTilt.m_close * CalculateAutoPerspectiveAngle(scale) +
+            m_autoTilt.m_driving * CalculateManualTiltLimit(scale);
 
-  return CalculateAutoPerspectiveAngle(scale);
+  return angle < kMinTilt ? 0.0 : angle;
 }
 
 void ScreenBase::SetAutoPerspective(bool isAutoPerspective)
 {
   m_isAutoPerspective = isAutoPerspective;
+  m_autoTilt = {.m_close = isAutoPerspective ? 1.0 : 0.0, .m_driving = 0.0};
   UpdateDependentParameters();
+}
+
+void ScreenBase::SetAutoTilt(TiltShares const & tilt)
+{
+  ASSERT(tilt.m_close >= 0.0 && tilt.m_driving >= 0.0 && tilt.m_close + tilt.m_driving < 1.0 + 1e-9,
+         (tilt.m_close, tilt.m_driving));
+  m_autoTilt = tilt;
+  // Without the automatic perspective the angle is not calculated, but kept: make it 0 before.
+  m_isAutoPerspective = true;
+  UpdateDependentParameters();
+  m_isAutoPerspective = tilt != TiltShares();
 }
 
 // static
