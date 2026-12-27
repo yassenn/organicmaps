@@ -8,6 +8,8 @@
 #include "geometry/angles.hpp"
 #include "geometry/mercator.hpp"
 
+#include <algorithm>
+
 namespace routing
 {
 using namespace turns;
@@ -450,9 +452,27 @@ void CorrectRightmostAndLeftmost(std::vector<TurnCandidate> const & turnCandidat
   }
 }
 
-void SetRoundaboutTurn(TurnInfo const & turnInfo, TurnCandidates const & nodes, NumMwmIds const & numMwmIds,
-                       TurnItem & turn)
+void SetRoundaboutTurn(TurnInfo const & turnInfo, NumMwmIds const & numMwmIds, TurnCandidates & nodes, TurnItem & turn)
 {
+  // The way from a stop back to the road isn't an entry to the roundabout.
+  Segment lastIngoingSeg;
+  if (!turnInfo.m_ingoing->m_segmentRange.GetLastSegment(numMwmIds, lastIngoingSeg))
+    return;
+
+  // Near a stop the same road can be listed several times, and a part without direction gives random angles.
+  // So look for duplicates and for the way back by segments, otherwise they are counted as exits.
+  std::vector<TurnCandidate> candidates;
+  for (auto const & c : nodes.candidates)
+  {
+    if (!c.m_segment.IsInverse(lastIngoingSeg) &&
+        std::none_of(candidates.begin(), candidates.end(),
+                     [&c](TurnCandidate const & added) { return added.m_segment == c.m_segment; }))
+    {
+      candidates.push_back(c);
+    }
+  }
+  nodes.candidates = std::move(candidates);
+
   turn.m_turn = GetRoundaboutDirection(turnInfo, nodes, numMwmIds);
   // If there is 1 or more exits (nodes.candidates > 1) right at the enter it should be counted. Issue #3027.
   if (turn.m_turn == CarDirection::EnterRoundAbout && nodes.candidates.size() > 1)
@@ -481,25 +501,7 @@ void GetRoundaboutTurnWithoutDirection(IRoutingResult const & result, size_t con
   TurnCandidates nodes;
   size_t ingoingCount;
   result.GetPossibleTurns(ingoing.m_segmentRange, ingoing.m_path.back().GetPoint(), ingoingCount, nodes);
-
-  // Near a stop the same road can be listed several times, and angles are random because the ingoing part has no
-  // direction. So look for duplicates and for the way back by segments.
-  Segment lastIngoingSeg;
-  bool const hasIngoingSeg = ingoing.m_segmentRange.GetLastSegment(numMwmIds, lastIngoingSeg);
-  std::vector<TurnCandidate> candidates;
-  for (auto const & c : nodes.candidates)
-  {
-    if (hasIngoingSeg && c.m_segment.IsInverse(lastIngoingSeg))
-      continue;
-    if (std::none_of(candidates.begin(), candidates.end(),
-                     [&c](TurnCandidate const & added) { return added.m_segment == c.m_segment; }))
-    {
-      candidates.push_back(c);
-    }
-  }
-  nodes.candidates = std::move(candidates);
-
-  SetRoundaboutTurn(turnInfo, nodes, numMwmIds, turn);
+  SetRoundaboutTurn(turnInfo, numMwmIds, nodes, turn);
 }
 
 void GetTurnDirectionBasic(IRoutingResult const & result, size_t const outgoingSegmentIndex,
@@ -547,7 +549,7 @@ void GetTurnDirectionBasic(IRoutingResult const & result, size_t const outgoingS
   // Check for enter or exit to/from roundabout.
   if (turnInfo.m_ingoing->m_onRoundabout || turnInfo.m_outgoing->m_onRoundabout)
   {
-    SetRoundaboutTurn(turnInfo, nodes, numMwmIds, turn);
+    SetRoundaboutTurn(turnInfo, numMwmIds, nodes, turn);
     return;
   }
 
