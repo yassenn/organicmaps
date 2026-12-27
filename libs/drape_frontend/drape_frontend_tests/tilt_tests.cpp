@@ -881,6 +881,23 @@ UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_NoJumpAfterHandTilt)
   checkWay(map, byHand, 40.0);
 }
 
+UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_ChosenPositionStaysInTheCenter)
+{
+  // A position is chosen during the navigation: the map flattens, then a panel covers a part of it.
+  Map map(kTownScale);
+  map.FinishAutoTilt(AutoTilt::Driving);
+  m2::PointD const target = kCenter + m2::PointD(0.01, 0.01);
+  map.Send<df::SetCenterEvent>(target, df::kDoNotChangeZoom, true /* isAnim */, true /* trackVisibleViewport */,
+                               nullptr);
+  map.SetAutoTilt(AutoTilt::Flat);
+  map.Frame();
+  m2::RectD const visible(0, 200, kWidth, 1300);
+  map.Send<df::SetVisibleViewportEvent>(visible);
+  map.FinishAnimations();
+  TEST_EQUAL(map.Degrees(), 0.0, ());
+  TEST_LESS(PixelOf(map.Screen(), target).Length(visible.Center()), 1.0, ());
+}
+
 UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_WaitsForAnimationToPlace)
 {
   Map map(kTownScale);

@@ -273,8 +273,10 @@ ScreenBase const & UserEventStream::ProcessEvents(bool & modelViewChanged, bool 
     break;
     case UserEvent::EventType::AutoPerspective:
     {
-      m_needTrackCenter = false;
       ref_ptr<SetAutoPerspectiveEvent> perspectiveEvent = make_ref(e);
+      // The map flattens around its center, where the tracked point stays: a position is chosen this way.
+      if (perspectiveEvent->GetTilt() != AutoTilt::Flat)
+        m_needTrackCenter = false;
       SetAutoPerspective(perspectiveEvent->GetTilt());
     }
     break;

@@ -242,8 +242,6 @@ RouteHeightsReader::RouteHeightsReader(DataSource const & dataSource, RouteRoads
 
 bool RouteHeightsReader::Read(std::chrono::steady_clock::duration duration)
 {
-  auto const end = std::chrono::steady_clock::now() + duration;
-
   struct Mwm
   {
     Mwm(DataSource const & dataSource, MwmSet::MwmId const & id) : m_features(dataSource, id)
@@ -316,6 +314,8 @@ bool RouteHeightsReader::Read(std::chrono::steady_clock::duration duration)
     return altitude + (altitudes[segment.GetMaxPointId()] - altitude) * part;
   };
 
+  // Without the time to open the first map, which may be longer than |duration| on a slow device.
+  std::optional<std::chrono::steady_clock::time_point> end;
   while (m_next < m_roads.m_segments.size())
   {
     size_t const i = m_next++;
@@ -332,7 +332,10 @@ bool RouteHeightsReader::Read(std::chrono::steady_clock::duration duration)
       }
     }
 
-    if (std::chrono::steady_clock::now() >= end)
+    auto const now = std::chrono::steady_clock::now();
+    if (!end)
+      end = now + duration;
+    if (now >= *end)
       break;
   }
   return m_next >= m_roads.m_segments.size();
