@@ -124,9 +124,9 @@ class DrivenRoadTest {
    */
   @Test
   fun joiningItsRoadFarFromTheLineBetweenItsEndsIsTold() {
-    store(listOf(zone("bends", "AC-110", 0.0 to 0.0, 14_000.0 to 0.0)))
-    val path = listOf(6_000.0 to 3_000.0, 6_000.0 to -1_000.0, 13_000.0 to -1_000.0)
-    val said = drive(path) { n, _ -> if (n < 6_020) "AC-862" else "AC-110" }
+    store(listOf(zone("bends", "CV-13", 0.0 to 0.0, 14_000.0 to 0.0)))
+    val path = listOf(2_000.0 to 2_500.0, 6_000.0 to -1_000.0, 13_000.0 to -1_000.0)
+    val said = drive(path) { n, _ -> if (n < 6_020) "N-340" else "CV-13" }
     assertEquals(listOf("bends"), said.ids())
     assertTrue("${said[0].north} ${said[0].east}", said[0].north in 6_000.0..6_150.0 && said[0].east < -900)
     assertEquals(14_000.0 - said[0].north, said[0].alert.zoneLengthM!!, 30.0)
@@ -147,7 +147,7 @@ class DrivenRoadTest {
     val end = packed1281.line!![1].let { metres(it[0], it[1]) }
     fun from(north: Double, east: Double) = Pair(start.first + north, start.second + east)
     // North-east on the CL-527 to the stretch's first end, round the bend there, then down the ZA-330.
-    val path = listOf(from(-1_100.0, -900.0), from(-55.0, -30.0), from(-52.0, -5.0), from(-70.0, 11.0), from(-95.0, 0.0), from(-400.0, -80.0), end)
+    val path = listOf(from(-1_100.0, -1_600.0), from(-55.0, -30.0), from(-52.0, -5.0), from(-70.0, 11.0), from(-95.0, 0.0), from(-400.0, -80.0), end)
     val said = drive(path) { n, e ->
       val fromStart = Math.hypot(n - start.first, e - start.second)
       if (fromStart < 100 && e - start.second > -40) "" else if (n - start.first < -90 && e - start.second > (n - start.first) * 0.5) "ZA-330" else "CL-527"
