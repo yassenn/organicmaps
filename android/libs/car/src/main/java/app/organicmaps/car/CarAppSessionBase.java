@@ -45,6 +45,11 @@ public abstract class CarAppSessionBase
   @NonNull
   protected final DisplayManager mDisplayManager;
   protected final boolean mIsDebug;
+  /**
+   * Whether the app's core was there when this session began. Without it there is no map engine to call: the session
+   * then shows its error screen and does nothing else, also when the phone gets the core started later on.
+   */
+  private final boolean mIsCoreStarted;
   @NonNull
   protected final ScreenManager mScreenManager;
   @NonNull
@@ -63,8 +68,12 @@ public abstract class CarAppSessionBase
     mSessionInfo = sessionInfo;
     mDisplayManager = displayManager;
     mIsDebug = isDebug;
+    mIsCoreStarted = organicMapsContext.arePlatformAndCoreInitialized();
     mScreenManager = getCarContext().getCarService(ScreenManager.class);
     mCurrentCountryChangedListener = new CurrentCountryChangedListener();
+    // The renderer, the sensors, the position and the display switching all begin in the lifecycle callbacks.
+    if (!mIsCoreStarted)
+      return;
     getLifecycle().addObserver(this);
     // Car data and the low-fuel alert (:libs:fuel) live and die with the session.
     getLifecycle().addObserver(new app.scarpirates.fuel.car.FuelCarSession(getCarContext()));
@@ -86,7 +95,7 @@ public abstract class CarAppSessionBase
   public void onCarConfigurationChanged(@NonNull Configuration newConfiguration)
   {
     Logger.d(TAG, "New configuration: " + newConfiguration);
-    if (mDisplayManager.isCarDisplayUsed())
+    if (mIsCoreStarted && mDisplayManager.isCarDisplayUsed())
       ThemeUtils.update(getCarContext(), mSurfaceRenderer.isRenderingActive());
   }
 
@@ -102,14 +111,15 @@ public abstract class CarAppSessionBase
     Logger.i(TAG, "Host info: " + getCarContext().getHostInfo());
     Logger.i(TAG, "Car configuration: " + getCarContext().getResources().getConfiguration());
 
-    return prepareScreens();
+    return mIsCoreStarted ? prepareScreens() : prepareErrorScreen();
   }
 
   @Override
   public final void onNewIntent(@NonNull Intent intent)
   {
     Logger.d(TAG, intent.toString());
-    IntentUtils.processIntent(getCarContext(), mOrganicMapsContext, mSurfaceRenderer, mDisplayManager, intent);
+    if (mIsCoreStarted)
+      IntentUtils.processIntent(getCarContext(), mOrganicMapsContext, mSurfaceRenderer, mDisplayManager, intent);
   }
 
   @CallSuper
@@ -153,6 +163,10 @@ public abstract class CarAppSessionBase
 
   @NonNull
   protected abstract Screen prepareScreens();
+
+  /** The only screen of a session whose app could not start. */
+  @NonNull
+  protected abstract Screen prepareErrorScreen();
 
   @Override
   public final void onMyPositionModeChanged(int newMode)

@@ -25,13 +25,10 @@ public final class AndroidAutoSession extends CarAppSessionBase implements Displ
 {
   private static final String TAG = AndroidAutoSession.class.getSimpleName();
 
-  private final boolean mInitFailed;
-
   public AndroidAutoSession(@NonNull OrganicMaps organicMapsContext, @NonNull DisplayManager displayManager,
-                            @NonNull SessionInfo sessionInfo, boolean isDebug, boolean initFailed)
+                            @NonNull SessionInfo sessionInfo, boolean isDebug)
   {
     super(organicMapsContext, displayManager, sessionInfo, isDebug);
-    mInitFailed = initFailed;
   }
 
   @Override
@@ -49,13 +46,18 @@ public final class AndroidAutoSession extends CarAppSessionBase implements Displ
   }
 
   @NonNull
+  @Override
+  protected Screen prepareErrorScreen()
+  {
+    return new ErrorScreen.Builder(getCarContext(), mOrganicMapsContext)
+        .setErrorMessage(R.string.dialog_error_storage_message)
+        .build();
+  }
+
+  @NonNull
+  @Override
   protected Screen prepareScreens()
   {
-    if (mInitFailed)
-      return new ErrorScreen.Builder(getCarContext(), mOrganicMapsContext)
-          .setErrorMessage(R.string.dialog_error_storage_message)
-          .build();
-
     final List<Screen> screensStack = new ArrayList<>();
     screensStack.add(new MapScreen(getCarContext(), mOrganicMapsContext, mSurfaceRenderer));
 
