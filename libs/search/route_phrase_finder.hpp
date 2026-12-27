@@ -72,10 +72,12 @@ struct PhraseRoute
   RoutePlace m_to;
 };
 
-// Leaves only the best matches. If there are several places with the same name, then big and close to each other ones
-// are preferred: "Barcelona to Valencia" is not about the bigger Valencia in Venezuela.
+// Drops unfinished names if there are finished ones. If there are several places with the same name, then big ones that
+// are close to each other and to the user are preferred: "Barcelona to Valencia" is not about the bigger Valencia in
+// Venezuela. |userPoints| are the position of the user and the center of the shown map, if known.
 // Returns nothing if both names mean the same place.
-std::optional<PhraseRoute> ChooseRoute(std::vector<RoutePlace> const & from, std::vector<RoutePlace> const & to);
+std::optional<PhraseRoute> ChooseRoute(std::vector<RoutePlace> const & from, std::vector<RoutePlace> const & to,
+                                       std::vector<m2::PointD> const & userPoints);
 
 // Must be used from the UI thread only. Searches on the threads of the engine.
 class RoutePhraseFinder

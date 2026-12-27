@@ -259,7 +259,7 @@ UNIT_CLASS_TEST(RoutePhraseTest, RoutePhrase_RealWorld)
   check("de Terrassa a Algeciras", kBarcelona, kSevilla, "es");
   check("A Coruña a Vigo", "Spain_Galicia_North", "Spain_Galicia_South", "es");
   check("de A Coruña a Vigo", "Spain_Galicia_North", "Spain_Galicia_South", "es");
-  check("La Coruña to San Sebastian", "Spain_Galicia_North", "Spain_Basque Country", "en");
+  check("La Coruña to San Sebastian", "Spain_Galicia_North", "Spain_Basque Country", "es");
   check("L'Hospitalet de Llobregat a Madrid", kBarcelona, "Spain_Community of Madrid", "es");
   check("De Haan to Gent", "Belgium", "Belgium", "en");
   check("Londres a París", "UK_England", "France_Ile-de-France", "es");
@@ -390,8 +390,8 @@ UNIT_TEST(RoutePhrase_RouteOnRealMaps)
     while (!code)
       TEST(tasks.RunOne(std::chrono::minutes(5)), ());
     LOG(LINFO, ("Route:", *code, "absent maps:", absent));
-    // The storage of the test doesn't know about the registered maps, so it may call them absent.
-    TEST(manager.RoutingSession().IsRouteValid() || *code == routing::RouterResultCode::NeedMoreMaps, (*code));
+    TEST_EQUAL(*code, routing::RouterResultCode::NoError, (absent));
+    TEST(manager.RoutingSession().IsRouteValid(), ());
     manager.CloseRouting(true /* removeRoutePoints */);
   }
   GetPlatform().SetGuiThread(std::make_unique<platform::GuiThread>());

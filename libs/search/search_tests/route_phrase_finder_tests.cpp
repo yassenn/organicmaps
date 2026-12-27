@@ -31,9 +31,13 @@ RoutePlace Place(std::string const & name, double lat, double lon, uint64_t popu
   return {name, mercator::FromLatLon(lat, lon), "Country", feature::PopulationToRank(population), match};
 }
 
-std::string Choose(std::vector<RoutePlace> const & from, std::vector<RoutePlace> const & to)
+std::string Choose(std::vector<RoutePlace> const & from, std::vector<RoutePlace> const & to,
+                   std::vector<ms::LatLon> const & user = {})
 {
-  auto const route = ChooseRoute(from, to);
+  std::vector<m2::PointD> userPoints;
+  for (auto const & point : user)
+    userPoints.push_back(mercator::FromLatLon(point));
+  auto const route = ChooseRoute(from, to, userPoints);
   return route ? route->m_from.m_name + '|' + route->m_to.m_name : "";
 }
 
@@ -171,6 +175,14 @@ UNIT_TEST(RoutePhrase_ChooseRoute)
   auto const london = Place("London", 51.5, -0.12, 8900000);
   auto const londonOntario = Place("London ON", 42.98, -81.24, 400000);
   TEST_EQUAL(Choose({parisTexas, paris}, {londonOntario, london}), "Paris|London", ());
+
+  // Barcelona and Mérida are in Venezuela too, a bit bigger together. The user is near one of them.
+  auto const barcelonaVe = Place("Barcelona VE", 10.13, -64.68, 800000);
+  auto const merida = Place("Mérida ES", 38.92, -6.34, 60000);
+  auto const meridaVe = Place("Mérida VE", 8.59, -71.14, 300000);
+  TEST_EQUAL(Choose({barcelona, barcelonaVe}, {merida, meridaVe}, {{40.4, -3.7}}), "Barcelona|Mérida ES", ());
+  TEST_EQUAL(Choose({barcelona, barcelonaVe}, {merida, meridaVe}, {{10.5, -66.9}}), "Barcelona VE|Mérida VE", ());
+  TEST_EQUAL(Choose({barcelona}, {valenciaVe, valencia}, {{10.5, -66.9}}), "Barcelona|Valencia ES", ());
 
   // The same place, also when it is found in two maps.
   TEST_EQUAL(Choose({paris, parisTexas}, {paris, parisTexas}), "", ());
