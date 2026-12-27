@@ -1,72 +1,176 @@
 package app.organicmaps.car.screens;
 
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
+import androidx.car.app.CarToast;
 import androidx.car.app.Screen;
+import androidx.car.app.model.Action;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
+import app.organicmaps.car.R;
+import app.organicmaps.car.util.UiHelpers;
 import app.scarpirates.hazards.RadarHere;
+import java.util.function.IntConsumer;
 
 /**
- * Tells a map screen whether its template is to offer "Radar here" and refreshes it when that
- * changes. The action itself is {@code UiHelpers.createRadarHereAction}.
+ * The "Radar here" button of a map screen, which refreshes the screen when the button changes. For the
+ * seconds in which the radar just saved can be undone, the same button is Undo.
  */
 final class RadarHereCarButton implements DefaultLifecycleObserver
 {
+  /** A second tap this soon belongs to the first: the button under the finger may have changed meanwhile. */
+  static final long DEAF_MS = 1_500;
+
+  private enum State
+  {
+    NONE,
+    RADAR,
+    UNDO
+  }
+
+  @NonNull
+  private final Context mContext;
+  /** On any road, not only in a radar zone. */
+  private final boolean mIsAnywhere;
   @NonNull
   private final Runnable mRefresh;
+  @NonNull
+  private final IntConsumer mToast;
   @NonNull
   private final Handler mHandler = new Handler(Looper.getMainLooper());
   // One instance: a fresh method reference in onStop would not remove the one added in onStart.
   @NonNull
-  private final RadarHere.Listener mListener = this::onRadarHere;
-  /** Whether the last template offered it. */
-  private boolean mShown;
+  private final RadarHere.Listener mListener = offered -> update();
+  /** What the last template showed. */
+  @NonNull
+  private State mShown = State.NONE;
+  private boolean mStarted;
+  private long mTappedAtMs = -DEAF_MS;
 
-  RadarHereCarButton(@NonNull Screen screen)
+  RadarHereCarButton(@NonNull Screen screen, boolean isAnywhere)
   {
-    this(screen.getLifecycle(), screen::invalidate);
+    this(screen.getCarContext(), screen.getLifecycle(), isAnywhere, screen::invalidate,
+         text -> CarToast.makeText(screen.getCarContext(), text, CarToast.LENGTH_SHORT).show());
   }
 
   @VisibleForTesting
-  RadarHereCarButton(@NonNull Lifecycle lifecycle, @NonNull Runnable refresh)
+  RadarHereCarButton(@NonNull Context context, @NonNull Lifecycle lifecycle, boolean isAnywhere,
+                     @NonNull Runnable refresh, @NonNull IntConsumer toast)
   {
+    mContext = context;
+    mIsAnywhere = isAnywhere;
     mRefresh = refresh;
+    mToast = toast;
     lifecycle.addObserver(this);
   }
 
-  boolean isOffered()
+  /** The button for the template being built; null when there is to be none. */
+  @Nullable
+  Action createAction()
   {
-    mShown = RadarHere.isOffered(System.currentTimeMillis());
-    return mShown;
+    mShown = state();
+    return switch (mShown)
+    {
+      case NONE -> null;
+      case RADAR -> UiHelpers.createRadarHereAction(mContext, /* isUndo */ false, this::onTap);
+      case UNDO -> UiHelpers.createRadarHereAction(mContext, /* isUndo */ true, this::onUndo);
+    };
+  }
+
+  @NonNull
+  private State state()
+  {
+    final long now = System.currentTimeMillis();
+    if (RadarHere.undoable(now) != null)
+      return State.UNDO;
+    return mIsAnywhere || RadarHere.isOffered(now) ? State.RADAR : State.NONE;
   }
 
   @Override
   public void onStart(@NonNull LifecycleOwner owner)
   {
+    mStarted = true;
     RadarHere.addListener(mListener);
     // The host may bring back the old template after the whole app was hidden.
-    onRadarHere(RadarHere.isOffered(System.currentTimeMillis()));
+    update();
   }
 
   @Override
   public void onStop(@NonNull LifecycleOwner owner)
   {
+    mStarted = false;
     RadarHere.removeListener(mListener);
     mHandler.removeCallbacksAndMessages(null);
   }
 
-  private void onRadarHere(boolean offered)
+  private void update()
   {
-    // No fix may come to take it away: a tunnel, or no GPS any more.
     mHandler.removeCallbacksAndMessages(null);
-    if (offered)
-      mHandler.postDelayed(
-          () -> onRadarHere(RadarHere.isOffered(System.currentTimeMillis())), RadarHere.LOST_MS + 1_000);
-    if (offered != mShown)
+    // An answer may come after the screen is gone.
+    if (!mStarted)
+      return;
+    final long now = System.currentTimeMillis();
+    final RadarHere.Saved saved = RadarHere.undoable(now);
+    // No fix may come to end these: a tunnel, no GPS any more, or the car standing still.
+    if (saved != null)
+      mHandler.postDelayed(this::update, saved.untilMs - now);
+    else if (RadarHere.isOffered(now))
+      mHandler.postDelayed(this::update, RadarHere.LOST_MS + 1_000);
+    if (state() != mShown)
       mRefresh.run();
+  }
+
+  private boolean isSecondTap()
+  {
+    final long now = SystemClock.elapsedRealtime();
+    if (now - mTappedAtMs < DEAF_MS)
+      return true;
+    mTappedAtMs = now;
+    return false;
+  }
+
+  private void onTap()
+  {
+    if (isSecondTap())
+      return;
+    RadarHere.tap(mContext, System.currentTimeMillis(), mIsAnywhere, result -> {
+      mToast.accept(textOf(result));
+      update();
+    });
+    // Undo at once: the answer comes when the mark is really stored.
+    update();
+  }
+
+  private void onUndo()
+  {
+    if (isSecondTap())
+      return;
+    final RadarHere.Saved saved = RadarHere.undoable(System.currentTimeMillis());
+    if (saved != null)
+      RadarHere.remove(mContext, saved.mark.getId(), removed -> {
+        mToast.accept(removed ? R.string.hazards_radar_here_removed : R.string.hazards_radar_here_remove_failed);
+        update();
+      });
+    update();
+  }
+
+  @StringRes
+  private static int textOf(@NonNull RadarHere.Result result)
+  {
+    return switch (result)
+    {
+      case SAVED -> R.string.hazards_radar_here_saved;
+      case ALREADY_MARKED -> R.string.hazards_radar_here_already;
+      case NO_POSITION, NO_DIRECTION -> R.string.hazards_radar_here_no_position;
+      case NOT_IN_ZONE -> R.string.hazards_radar_here_left_zone;
+      case FAILED -> R.string.hazards_radar_here_failed;
+    };
   }
 }

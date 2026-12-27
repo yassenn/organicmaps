@@ -297,6 +297,76 @@ class RadarHereButtonTest {
   }
 
   @Test
+  fun inNavigationASmallButtonIsThereOnAnyRoad() {
+    for ((name, size) in screens) for (night in listOf(false, true)) for (lang in listOf("en", "es", "ar")) {
+      clean()
+      inZone(offered = false)
+      if (name == "big-font") RuntimeEnvironment.setFontScale(1.3f)
+      show(true, "$lang-${if (lang == "ar") "ldrtl" else "ldltr"}-$size-${if (night) "night" else "notnight"}-xhdpi")
+      val label = "road-$name-${if (night) "night" else "day"}-$lang"
+      picture(label)
+      val screen = Rect(0, 0, root.width, root.height)
+      assertTrue(label, isUp(whole) && !isUp(undo))
+      assertEquals(label, root.resources.getString(R.string.scar_radar_here), main.text.toString())
+      assertEquals(label, root.resources.getString(R.string.scar_radar_here_cd), touch.contentDescription)
+      assertTrue("$label: one line: ${main.lineCount}", main.lineCount == 1)
+      assertTrue("$label: size ${main.width}x${main.height}", main.width in dp(96)..dp(191) && main.height in dp(48)..dp(79))
+      assertTrue("$label: on screen", screen.contains(rect(touch)))
+      for ((other, r) in others()) assertFalse("$label: ${rect(touch)} on $other $r", Rect.intersects(rect(touch), r))
+      // The search buttons that open beside it stay free too.
+      for (id in listOf(R.id.search_fuel, R.id.search_parking, R.id.search_eat, R.id.search_food, R.id.search_atm)) {
+        val r = rect(root.findViewById(id))
+        assertFalse("$label: ${rect(main)} on ${root.resources.getResourceEntryName(id)} $r", Rect.intersects(rect(main), r))
+      }
+
+      val before = rect(main)
+      touch.performClick()
+      awaitWrites()
+      layout()
+      picture("$label-saved")
+      assertEquals("$label: big to say so", root.resources.getString(R.string.scar_radar_here_saved), main.text.toString())
+      assertTrue("$label: a second tap lands on it: $before ${rect(touch)}", rect(touch).contains(before))
+      assertFalse("$label: and not on Undo", Rect.intersects(rect(undo), before))
+      assertEquals(label, 1, marks())
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(RadarHereButton.UNDO_DEAF_MS))
+      undo.performClick()
+      assertEquals("$label: undone", 0, marks())
+      layout()
+      assertEquals("$label: small again", before, rect(main))
+      RuntimeEnvironment.setFontScale(1f)
+      button!!.stop()
+      awaitWrites()
+      root.context.deleteDatabase("hazards.db")
+    }
+  }
+
+  @Test
+  fun inNavigationWithoutAFixItSavesNothing() {
+    set("place", null)
+    show(true, "en-w360dp-h780dp-port-xhdpi")
+    assertTrue(isUp(whole))
+    touch.performClick()
+    awaitWrites()
+    assertEquals(root.resources.getString(R.string.scar_radar_here_no_position), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+    assertEquals(root.resources.getString(R.string.scar_radar_here), main.text.toString())
+    assertFalse(isUp(undo))
+  }
+
+  @Test
+  fun inNavigationItGrowsInAZoneAndIsOneButton() {
+    inZone(offered = false)
+    show(true, "en-w360dp-h780dp-port-xhdpi")
+    val small = rect(main)
+    inZone()
+    button!!.stop()
+    button!!.start()
+    layout()
+    assertEquals(dp(192), main.width)
+    assertTrue(main.height >= dp(80) && small.height() < dp(80))
+    assertEquals(1, (0 until frame.childCount).count { frame.getChildAt(it).id == R.id.scar_radar_here })
+  }
+
+  @Test
   fun theWarningSaysThatAZoneIsApproximate() {
     show(false, "en-w360dp-h780dp-port-xhdpi")
     fun text(h: Hazard) = MapButtonsController.alertText(frame.context, HazardAlert(h, 500.0, 9_000.0))

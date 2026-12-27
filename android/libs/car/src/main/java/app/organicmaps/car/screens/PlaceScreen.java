@@ -57,7 +57,6 @@ public class PlaceScreen extends BaseMapScreen implements OnBackPressedCallback.
   @NonNull
   private final OnBackPressedCallback mOnBackPressedCallback;
 
-  private final boolean mIsDebug;
 
   private PlaceScreen(@NonNull Builder builder)
   {
@@ -65,7 +64,6 @@ public class PlaceScreen extends BaseMapScreen implements OnBackPressedCallback.
     mMapObject = builder.mMapObject;
     mRoutingController = RoutingController.get();
     mOnBackPressedCallback = new OnBackPressedCallback(getCarContext(), this);
-    mIsDebug = builder.mIsDebug;
   }
 
   @NonNull
@@ -289,7 +287,6 @@ public class PlaceScreen extends BaseMapScreen implements OnBackPressedCallback.
       getScreenManager().popToRoot();
       getScreenManager().push(
           new NavigationScreen.Builder(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer())
-              .setDebugMode(mIsDebug)
               .build());
     }
   }
@@ -358,7 +355,6 @@ public class PlaceScreen extends BaseMapScreen implements OnBackPressedCallback.
     private final Renderer mSurfaceRenderer;
     @Nullable
     private MapObject mMapObject;
-    private boolean mIsDebug;
 
     public Builder(@NonNull final CarContext carContext, @NonNull OrganicMaps organicMapsContext,
                    @NonNull final Renderer surfaceRenderer)
@@ -372,13 +368,6 @@ public class PlaceScreen extends BaseMapScreen implements OnBackPressedCallback.
     public Builder setMapObject(@Nullable MapObject mapObject)
     {
       mMapObject = mapObject;
-      return this;
-    }
-
-    @NonNull
-    public Builder setDebugMode(boolean isDebug)
-    {
-      mIsDebug = isDebug;
       return this;
     }
 

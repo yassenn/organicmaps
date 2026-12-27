@@ -26,7 +26,7 @@ public class FreeDriveScreen extends BaseMapScreen
   @NonNull
   private final HazardWarningCard mHazardWarning = new HazardWarningCard(this);
   @NonNull
-  private final RadarHereCarButton mRadarHere = new RadarHereCarButton(this);
+  private final RadarHereCarButton mRadarHere = new RadarHereCarButton(this, /* isAnywhere */ true);
 
   public FreeDriveScreen(@NonNull CarContext carContext, @NonNull OrganicMaps organicMapsContext,
                          @NonNull Renderer surfaceRenderer)
@@ -55,8 +55,9 @@ public class FreeDriveScreen extends BaseMapScreen
     finishActionBuilder.setOnClickListener(this::finish);
 
     final ActionStrip.Builder builder = new ActionStrip.Builder();
-    if (mRadarHere.isOffered())
-      builder.addAction(UiHelpers.createRadarHereAction(getCarContext()));
+    final Action radarHere = mRadarHere.createAction();
+    if (radarHere != null)
+      builder.addAction(radarHere);
     builder.addAction(finishActionBuilder.build());
     builder.addAction(UiHelpers.createSettingsAction(this, getSurfaceRenderer()));
     return builder.build();

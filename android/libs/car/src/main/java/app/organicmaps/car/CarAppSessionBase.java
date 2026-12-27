@@ -179,7 +179,6 @@ public abstract class CarAppSessionBase
       return;
     }
     final PlaceScreen placeScreen = new PlaceScreen.Builder(getCarContext(), mOrganicMapsContext, mSurfaceRenderer)
-                                        .setDebugMode(mIsDebug)
                                         .setMapObject(mapObject)
                                         .build();
     mScreenManager.popToRoot();
@@ -221,7 +220,6 @@ public abstract class CarAppSessionBase
     {
       final PlaceScreen placeScreen = new PlaceScreen.Builder(getCarContext(), mOrganicMapsContext, mSurfaceRenderer)
                                           .setMapObject(routingController.getEndPoint())
-                                          .setDebugMode(mIsDebug)
                                           .build();
       mScreenManager.popToRoot();
       mScreenManager.push(placeScreen);

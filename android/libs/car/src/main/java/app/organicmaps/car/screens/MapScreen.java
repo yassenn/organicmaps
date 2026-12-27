@@ -37,7 +37,7 @@ public class MapScreen extends BaseMapScreen
   @NonNull
   private final HazardWarningCard mHazardWarning = new HazardWarningCard(this);
   @NonNull
-  private final RadarHereCarButton mRadarHere = new RadarHereCarButton(this);
+  private final RadarHereCarButton mRadarHere = new RadarHereCarButton(this, /* isAnywhere */ false);
 
   public MapScreen(@NonNull CarContext carContext, @NonNull OrganicMaps organicMapsContext,
                    @NonNull Renderer surfaceRenderer)
@@ -53,7 +53,7 @@ public class MapScreen extends BaseMapScreen
     builder.setMapActionStrip(
         UiHelpers.createMapActionStrip(getCarContext(), getSurfaceRenderer(), getLocationHelper()));
     builder.setActionStrip(createActionStrip(
-        getCarContext(), mRadarHere.isOffered() ? UiHelpers.createRadarHereAction(getCarContext()) : null,
+        getCarContext(), mRadarHere.createAction(),
         this::openSearch, this::openFreeDrive, this::openBookmarks, this::openMenu));
     mHazardWarning.addTo(builder);
     if (getScreenManager().getTop() == this)
