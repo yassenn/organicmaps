@@ -110,8 +110,11 @@
     <string name="aa_grant_permissions">Conceder permisos</string>
     <string name="hazards_radar_here">Radar aquí</string>
     <string name="hazards_radar_here_saved">Radar guardado</string>
-    <string name="hazards_radar_here_already">Ya habías marcado este radar</string>
+    <string name="hazards_radar_here_already">Este radar ya está en la app</string>
     <string name="hazards_radar_here_no_position">Ahora no hay posición o dirección GPS. No se ha guardado nada.</string>
     <string name="hazards_radar_here_left_zone">Ya has salido de la zona de radar. No se ha guardado nada.</string>
     <string name="hazards_radar_here_failed">No se ha podido guardar el radar. Toca otra vez.</string>
+    <string name="hazards_radar_here_undo">Deshacer</string>
+    <string name="hazards_radar_here_removed">Radar eliminado</string>
+    <string name="hazards_radar_here_remove_failed">No se ha podido eliminar el radar. Tócalo en el mapa del teléfono.</string>
 </resources>

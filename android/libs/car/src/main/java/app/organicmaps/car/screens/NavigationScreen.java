@@ -4,6 +4,7 @@ import android.location.Location;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.car.app.CarContext;
 import androidx.car.app.CarToast;
 import androidx.car.app.model.Action;
@@ -38,7 +39,6 @@ import app.organicmaps.sdk.routing.RoutingInfo;
 import app.organicmaps.sdk.sound.TtsPlayer;
 import app.organicmaps.sdk.util.StringUtils;
 import app.organicmaps.sdk.util.log.Logger;
-import app.scarpirates.hazards.RadarHere;
 import java.util.List;
 import java.util.Objects;
 
@@ -48,7 +48,6 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
 
   public static final String MARKER = NavigationScreen.class.getSimpleName();
 
-  private final boolean mIsDebug;
   @NonNull
   private final RoutingController mRoutingController;
   @NonNull
@@ -57,6 +56,8 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
   private final LocationListener mLocationListener = this::updateTrip;
   @NonNull
   private final Runnable mTtsStateListener = this::invalidate;
+  @NonNull
+  private final RadarHereCarButton mRadarHere = new RadarHereCarButton(this, /* isAnywhere */ true);
 
   @NonNull
   private Trip mTrip = new Trip.Builder().setLoading(true).build();
@@ -66,13 +67,12 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
   // True: navigation is cancelled by the user or host -> don't show toast
   private boolean mNavigationCancelled = false;
 
-  // Used only in debug builds to simulate route following
+  // Set while the host simulates route following, see onAutoDriveEnabled()
   private boolean mRouteSimulationEnabled = false;
 
   private NavigationScreen(@NonNull Builder builder)
   {
     super(builder.mCarContext, builder.mOrganicMapsContext, builder.mSurfaceRenderer);
-    mIsDebug = builder.mIsDebug;
     mRoutingController = RoutingController.get();
     mNavigationManager = builder.mCarContext.getCarService(NavigationManager.class);
     setMarker(MARKER);
@@ -199,16 +199,22 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
       mRoutingController.cancel();
     });
 
+    return createActionStrip(
+        mRadarHere.createAction(), createTtsAction(),
+        UiHelpers.createSettingsActionForResult(this, getSurfaceRenderer(), this::onSettingsResult),
+        stopActionBuilder.build());
+  }
+
+  /** Four buttons is the template's maximum. */
+  @VisibleForTesting
+  @NonNull
+  static ActionStrip createActionStrip(@Nullable Action radarHere, @NonNull Action tts, @NonNull Action settings,
+                                       @NonNull Action stop)
+  {
     final ActionStrip.Builder builder = new ActionStrip.Builder();
-    // The host takes four actions at most. The strip is built anew on every location update.
-    if (RadarHere.isOffered(System.currentTimeMillis()))
-      builder.addAction(UiHelpers.createRadarHereAction(getCarContext()));
-    else if (mIsDebug)
-      builder.addAction(createSimulateRouteAction());
-    builder.addAction(createTtsAction());
-    builder.addAction(UiHelpers.createSettingsActionForResult(this, getSurfaceRenderer(), this::onSettingsResult));
-    builder.addAction(stopActionBuilder.build());
-    return builder.build();
+    if (radarHere != null)
+      builder.addAction(radarHere);
+    return builder.addAction(tts).addAction(settings).addAction(stop).build();
   }
 
   @Nullable
@@ -290,23 +296,6 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
     CarToast.makeText(getCarContext(), R.string.pref_tts_unavailable, CarToast.LENGTH_SHORT).show();
   }
 
-  @NonNull
-  private Action createSimulateRouteAction()
-  {
-    final Action.Builder simulateRouteActionBuilder = new Action.Builder();
-    simulateRouteActionBuilder.setTitle(mRouteSimulationEnabled ? "Stop simulation" : "Simulate Route");
-    simulateRouteActionBuilder.setBackgroundColor(CarColor.RED);
-    simulateRouteActionBuilder.setFlags(Action.FLAG_PRIMARY);
-    simulateRouteActionBuilder.setOnClickListener(() -> {
-      if (mRouteSimulationEnabled)
-        onAutodriveDisabled();
-      else
-        onAutoDriveEnabled();
-      invalidate();
-    });
-    return simulateRouteActionBuilder.build();
-  }
-
   private void updateTrip(@Nullable Location location)
   {
     final RoutingInfo info = Framework.nativeGetRouteFollowingInfo();
@@ -335,7 +324,6 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
     private final OrganicMaps mOrganicMapsContext;
     @NonNull
     private final Renderer mSurfaceRenderer;
-    private boolean mIsDebug;
 
     public Builder(@NonNull final CarContext carContext, @NonNull OrganicMaps organicMapsContext,
                    @NonNull final Renderer surfaceRenderer)
@@ -343,13 +331,6 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
       mCarContext = carContext;
       mOrganicMapsContext = organicMapsContext;
       mSurfaceRenderer = surfaceRenderer;
-    }
-
-    @NonNull
-    public Builder setDebugMode(boolean isDebug)
-    {
-      mIsDebug = isDebug;
-      return this;
     }
 
     @NonNull

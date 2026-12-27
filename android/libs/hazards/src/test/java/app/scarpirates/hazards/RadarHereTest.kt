@@ -57,9 +57,9 @@ class RadarHereTest {
   private val offered get() = RadarHere.isOffered(clock)
 
   /** Taps and waits for the answer. */
-  private fun tap(): Result {
+  private fun tap(anywhere: Boolean = false): Result {
     var result: Result? = null
-    RadarHere.tap(context, clock) { result = it }
+    RadarHere.tap(context, clock, anywhere) { result = it }
     settle()
     return result!!
   }
@@ -535,10 +535,10 @@ class RadarHereTest {
     val busy = database()
     busy.beginTransaction() // the database is busy: a pack is being written
     try {
-      RadarHere.tap(context, clock) { answers.add(it) }
+      RadarHere.tap(context, clock, false) { answers.add(it) }
       assertFalse("said at once to be on its way, not to be saved", RadarHere.undoable(clock)!!.isStored)
       assertEquals(emptyList<Result>(), answers)
-      RadarHere.tap(context, clock) { answers.add(it) }
+      RadarHere.tap(context, clock, false) { answers.add(it) }
       assertEquals("a second tap meanwhile", listOf(Result.ALREADY_MARKED), answers)
       // Undo before it is stored.
       RadarHere.remove(context, RadarHere.undoable(clock)!!.mark.id) { assertTrue(it) }
@@ -565,6 +565,175 @@ class RadarHereTest {
     fix(at(3.0), 0.0)
     assertTrue(offered)
     assertEquals(Result.SAVED, tap())
+  }
+
+  @Test
+  fun onAnyRoadATapIsAFixedRadarKeptUntilRemovedAndWarnsOnLaterPasses() {
+    for (route in listOf(null, routeNorth(-2.0, 13.0))) {
+      fresh()
+      val label = "route ${route != null}"
+      drive(1.0, 5.0, route = route)
+      assertFalse("$label: no zone", offered)
+      assertEquals("$label: the zones' button", Result.NOT_IN_ZONE, tap())
+      assertEquals(label, Result.SAVED, tap(anywhere = true))
+      val mark = marks().single()
+      assertTrue(RadarHere.isMark(mark.id))
+      assertEquals(HazardType.FIXED_CAMERA, mark.type)
+      assertNull(mark.expiresAt)
+      assertEquals(0, mark.heading)
+      assertEquals(at(5.0)[0], mark.lat, 1e-9)
+      assertEquals("$label: not on the spot", 0, drive(5.0, 9.0, route = route).size)
+      later()
+      // New map data and a restart in between.
+      store { it.applyRegionBundle("trip", listOf(moroccan.copy(id = "ma-bo7052-far", line = listOf(at(0.0, 30.0), at(9.0, 30.0))))) }
+      HazardAlertService.reset()
+      RadarHere.reset()
+      assertEquals(listOf(mark), marks())
+      assertEquals("$label: the next time", listOf(mark.id), drive(1.0, 9.0, route = route).map { it.second.id })
+      assertTrue(remove(mark.id))
+      later()
+      assertEquals("$label: removed", 0, drive(1.0, 9.0, route = route).size)
+    }
+  }
+
+  @Test
+  fun onAnyRoadWithoutAGoodFixOrADirectionNothingIsSaved() {
+    assertEquals("no fix yet", Result.NO_POSITION, tap(anywhere = true))
+    fix(at(3.0), null, speed = 0.0)
+    assertEquals("never moved", Result.NO_DIRECTION, tap(anywhere = true))
+    drive(1.0, 3.0)
+    clock += 6_000
+    assertEquals("an old fix", Result.NO_POSITION, tap(anywhere = true))
+    fix(at(3.0), 0.0, accuracy = 400f)
+    assertEquals("a poor fix", Result.NO_POSITION, tap(anywhere = true))
+    assertNull(RadarHere.undoable(clock))
+    assertEquals(0, marks().size)
+    fix(at(3.0), null, speed = 0.0)
+    assertEquals("stopped just now", Result.SAVED, tap(anywhere = true))
+    assertEquals(0, marks().single().heading)
+  }
+
+  @Test
+  fun onAnyRoadTheSameRadarIsSavedOnce() {
+    drive(1.0, 3.0)
+    assertEquals(Result.SAVED, tap(anywhere = true))
+    clock += 300
+    assertEquals("a double tap", Result.ALREADY_MARKED, tap(anywhere = true))
+    later()
+    drive(1.0, 3.1)
+    assertEquals("another day, 100 m on", Result.ALREADY_MARKED, tap(anywhere = true))
+    assertEquals(1, marks().size)
+    assertNull("nothing new to undo", RadarHere.undoable(clock))
+    drive(3.1, 3.5)
+    assertEquals("another radar", Result.SAVED, tap(anywhere = true))
+    later()
+    drive(5.0, 3.0)
+    assertEquals("the other way", Result.SAVED, tap(anywhere = true))
+    assertEquals(3, marks().size)
+  }
+
+  private fun camera(northKm: Double, heading: Int?, type: HazardType = HazardType.FIXED_CAMERA, id: String = "osm-n1") =
+    Hazard(id, type, at(northKm)[0], at(northKm)[1], heading = heading, createdAt = "2026-12-22T00:00:00Z")
+
+  @Test
+  fun aTapAtACameraTheAppKnowsSavesNothing() {
+    for (heading in listOf(0, 40, null)) {
+      fresh()
+      put(camera(3.05, heading))
+      fix(at(2.0), 0.0) // out of its reach: not warned yet
+      fix(at(3.0), 0.0)
+      assertEquals("heading $heading", Result.ALREADY_MARKED, tap(anywhere = true))
+      assertNull("heading $heading", RadarHere.undoable(clock))
+      assertEquals("heading $heading", 0, marks().size)
+      later()
+      assertEquals("heading $heading: one warning on the next pass", listOf("osm-n1"), drive(1.0, 6.0).map { it.second.id })
+      later()
+    }
+    // He said that it is on his side, whatever the data has.
+    HazardDirectionStore(context).set("osm-n1", UserDirection.OURS)
+    put(camera(3.05, 180))
+    fix(at(3.0), 0.0)
+    assertEquals(Result.ALREADY_MARKED, tap(anywhere = true))
+  }
+
+  @Test
+  fun aTapAtACameraTheAppKnowsCountsAsItsWarning() {
+    put(camera(3.05, 0))
+    fix(at(3.0), 0.0)
+    HazardAlertService.reset()
+    assertEquals(Result.ALREADY_MARKED, tap(anywhere = true))
+    assertEquals(0, drive(3.0, 3.04).size)
+  }
+
+  @Test
+  fun aCameraThatIsNotThisRadarDoesNotStopTheTap() {
+    val others = mapOf(
+      "the opposite way" to camera(3.05, 180),
+      "120 m away" to camera(3.12, 0),
+      "for the red light" to camera(3.0, 0, HazardType.RED_LIGHT_CAMERA),
+      "a section" to camera(3.0, 0).copy(line = listOf(at(2.9), at(3.5))),
+      "answered other side" to camera(3.0, null, id = "osm-n2"),
+    )
+    HazardDirectionStore(context).set("osm-n2", UserDirection.OPPOSITE)
+    for ((label, other) in others) {
+      fresh()
+      put(other)
+      fix(at(3.0), 0.0)
+      assertEquals(label, Result.SAVED, tap(anywhere = true))
+      store { s -> (marks().map { it.id } + other.id).forEach { s.replaceLiveSource(it, emptyList()) } }
+      later()
+    }
+  }
+
+  @Test
+  fun inAZoneAKnownCameraChangesNothing() {
+    put(spanish, camera(3.05, 0))
+    drive(-1.0, 3.0)
+    assertTrue(offered)
+    assertEquals(Result.SAVED, tap(anywhere = true))
+    assertEquals(HazardType.MOBILE_CAMERA, marks().single().type)
+  }
+
+  @Test
+  fun aFixFromTheFutureIsNoFix() {
+    drive(1.0, 3.0)
+    clock -= 60_000 // the clock was set back
+    assertEquals(Result.NO_POSITION, tap(anywhere = true))
+    fix(at(3.0), 0.0)
+    assertEquals(Result.SAVED, tap(anywhere = true))
+  }
+
+  @Test
+  fun aSightingMarkedAgainOutsideTheZoneBecomesFixedAndStaysSo() {
+    put(spanish)
+    drive(-1.0, 9.95)
+    assertEquals(Result.SAVED, tap(anywhere = true))
+    val sighting = marks().single()
+    assertEquals("a zone's own type", HazardType.MOBILE_CAMERA, sighting.type)
+    clock += 60_000
+    drive(9.95, 10.1)
+    assertFalse(offered)
+    assertEquals(Result.ALREADY_MARKED, tap(anywhere = true))
+    val fixed = sighting.copy(type = HazardType.FIXED_CAMERA, expiresAt = null)
+    assertEquals(listOf(fixed), marks())
+    clock += 60_000
+    drive(8.0, 9.9)
+    assertTrue(offered)
+    assertEquals(Result.ALREADY_MARKED, tap())
+    assertEquals(listOf(fixed), marks())
+  }
+
+  @Test
+  fun onAnyRoadUndoAndAFailedSaveLeaveNothing() {
+    drive(1.0, 3.0)
+    assertEquals(Result.SAVED, tap(anywhere = true))
+    assertTrue(remove(RadarHere.undoable(clock)!!.mark.id))
+    assertEquals(0, marks().size)
+    database().use { it.execSQL("CREATE TRIGGER full BEFORE INSERT ON hazards BEGIN SELECT RAISE(ABORT, 'disk full'); END") }
+    assertEquals(Result.FAILED, tap(anywhere = true))
+    assertNull(RadarHere.undoable(clock))
+    assertEquals(0, marks().size)
+    database().use { it.execSQL("DROP TRIGGER full") }
   }
 
   @Test
@@ -651,7 +820,8 @@ class RadarHereTest {
       drive(-1.0, 6.0)
       assertEquals(Result.SAVED, tap())
       assertEquals(emptyList<QueuedReport>(), store { it.pendingReports() })
-      store { s -> s.replaceLiveSource(z.id, emptyList()) }
+      // The next zone is on the same road: a radar he marked there already would be this one.
+      store { s -> (marks().map { it.id } + z.id).forEach { s.replaceLiveSource(it, emptyList()) } }
       later()
     }
     // The home server is switched on afterwards: a police report goes, the marks do not.

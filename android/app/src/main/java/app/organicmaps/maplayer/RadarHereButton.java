@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.TypedValue;
 import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -29,8 +30,8 @@ import app.organicmaps.util.UiUtils;
 import app.scarpirates.hazards.RadarHere;
 
 /**
- * The "Radar here" button over the map, in navigation and in free driving: shown while
- * {@link RadarHere} offers it, and for the seconds in which the radar just saved can be undone.
+ * The "Radar here" button over the map. In navigation it is always there, small; in navigation and in free driving
+ * it is big while {@link RadarHere} offers it, and for the seconds in which the radar just saved can be undone.
  *
  * Its place near the bottom is fixed, within reach of a thumb: at the start side above the speed box
  * (in landscape beside it) in free driving, in the middle above the menu in navigation (in landscape beside the
@@ -44,10 +45,14 @@ final class RadarHereButton
   private final Context mContext;
   /** Told when it appears or goes: what lies under it makes room. */
   private final Runnable mOnShownChanged;
+  /** In navigation: on any road, not only in a radar zone. */
+  private final boolean mIsAnywhere;
   private final View mView;
   private final View mTouch;
   private final TextView mMain;
   private final TextView mUndo;
+  @Nullable
+  private final Drawable mIcon;
   private final Handler mHandler = new Handler(Looper.getMainLooper());
   private final RadarHere.Listener mListener = this::onRadarHere;
   /** The warning card on screen: it stands above the button. */
@@ -69,6 +74,7 @@ final class RadarHereButton
   {
     mContext = frame.getContext();
     mOnShownChanged = onShownChanged;
+    mIsAnywhere = frame instanceof ConstraintLayout;
     mView = LayoutInflater.from(mContext).inflate(R.layout.scar_radar_here, frame, false);
     mTouch = mView.findViewById(R.id.scar_radar_here_touch);
     mMain = mView.findViewById(R.id.scar_radar_here_main);
@@ -84,14 +90,10 @@ final class RadarHereButton
       }
     }
     final Drawable icon = AppCompatResources.getDrawable(mContext, R.drawable.ic_scar_type_possible_radar);
-    if (icon != null)
-    {
-      final Drawable tinted = icon.mutate();
-      tinted.setTintList(ColorStateList.valueOf(ContextCompat.getColor(mContext, R.color.white_primary)));
-      final int size = (int) (40 * mContext.getResources().getDisplayMetrics().density);
-      tinted.setBounds(0, 0, size, size);
-      mMain.setCompoundDrawablesRelative(tinted, null, null, null);
-    }
+    mIcon = icon == null ? null : icon.mutate();
+    if (mIcon != null)
+      mIcon.setTintList(ColorStateList.valueOf(ContextCompat.getColor(mContext, R.color.white_primary)));
+    setBig(!mIsAnywhere);
     ViewCompat.setAccessibilityLiveRegion(mTouch, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
     mTouch.setOnClickListener(v -> onTap());
     mUndo.setOnClickListener(v -> onUndo());
@@ -144,6 +146,32 @@ final class RadarHereButton
     return null;
   }
 
+  /** Big in a radar zone and to say what became of a tap; small on any other road. */
+  private void setBig(boolean big)
+  {
+    final Resources res = mContext.getResources();
+    final int width = big ? res.getDimensionPixelSize(R.dimen.scar_radar_here_width) : ViewGroup.LayoutParams.WRAP_CONTENT;
+    final ViewGroup.LayoutParams params = mMain.getLayoutParams();
+    if (params.width == width && mMain.getCompoundDrawablesRelative()[0] != null)
+      return;
+    params.width = width;
+    mMain.setLayoutParams(params);
+    final int height =
+        res.getDimensionPixelSize(big ? R.dimen.scar_radar_here_height : R.dimen.scar_radar_here_small_height);
+    // The layout sets both: the text's own and the view's.
+    mMain.setMinHeight(height);
+    mMain.setMinimumHeight(height);
+    mMain.setPaddingRelative(mMain.getPaddingStart(), 0,
+                             res.getDimensionPixelSize(big ? R.dimen.scar_space_2 : R.dimen.scar_space_4), 0);
+    mMain.setTextSize(TypedValue.COMPLEX_UNIT_SP, big ? 22 : 16);
+    if (mIcon != null)
+    {
+      final int size = (int) ((big ? 40 : 28) * res.getDisplayMetrics().density);
+      mIcon.setBounds(0, 0, size, size);
+      mMain.setCompoundDrawablesRelative(mIcon, null, null, null);
+    }
+  }
+
   void start()
   {
     mStarted = true;
@@ -180,7 +208,8 @@ final class RadarHereButton
     final RadarHere.Saved saved = RadarHere.undoable(now);
     final boolean offered = RadarHere.isOffered(now);
     final boolean wasShown = isShown();
-    UiUtils.showIf(saved != null || offered, mView);
+    UiUtils.showIf(mIsAnywhere || saved != null || offered, mView);
+    setBig(saved != null || offered);
     if (wasShown != isShown())
       mOnShownChanged.run();
     UiUtils.showIf(saved != null, mUndo);
@@ -211,7 +240,7 @@ final class RadarHereButton
     mTouch.performHapticFeedback(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? HapticFeedbackConstants.CONFIRM
                                                                                 : HapticFeedbackConstants.LONG_PRESS);
     mTappedAtMs = SystemClock.elapsedRealtime();
-    RadarHere.tap(mContext, System.currentTimeMillis(), this::onTapDone);
+    RadarHere.tap(mContext, System.currentTimeMillis(), mIsAnywhere, this::onTapDone);
     // "Saving" and Undo at once: the answer comes when the mark is really stored.
     refresh();
   }

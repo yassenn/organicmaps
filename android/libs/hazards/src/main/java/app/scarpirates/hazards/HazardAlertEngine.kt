@@ -349,8 +349,6 @@ class HazardAlertEngine(
     return distanceMeters(fix.lat, fix.lon, a[0], a[1]) + distanceMeters(fix.lat, fix.lon, b[0], b[1]) <= 2 * WatchedZone.lengthM(zone) + HELD_SLACK_M
   }
 
-  private fun isPublishedRow(h: Hazard): Boolean = PUBLISHED_PREFIXES.any { h.id.startsWith(it) }
-
   /**
    * A watched zone warns once: on approach to whichever end lies ahead (the entry), or on the first
    * fix inside it when the driver joined midway, with what is left of it. Never at its midpoint and
@@ -701,5 +699,7 @@ class HazardAlertEngine(
     const val NEW_TRIP_MS = 2 * 3_600_000L
     /** Rows that come from a publisher's data (pack, bundles, the app's own fetch), and the driver's marks, by id. */
     val PUBLISHED_PREFIXES = listOf("osm-", "dgt-", "sct-", "madrid-", "lufop-", RadarHere.MARK_PREFIX)
+
+    internal fun isPublishedRow(h: Hazard): Boolean = PUBLISHED_PREFIXES.any { h.id.startsWith(it) }
   }
 }

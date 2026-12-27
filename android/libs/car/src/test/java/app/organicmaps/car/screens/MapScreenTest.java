@@ -60,12 +60,27 @@ public class MapScreenTest
   @Test
   public void onARadarZoneTheFirstButtonIsRadarHere()
   {
-    final Action radarHere = UiHelpers.createRadarHereAction(RuntimeEnvironment.getApplication(), () -> {});
+    final Action radarHere = UiHelpers.createRadarHereAction(RuntimeEnvironment.getApplication(), false, () -> {});
     final ActionStrip strip = strip(radarHere);
     new NavigationTemplate.Builder().setActionStrip(strip).build();
     assertEquals(4, strip.getActions().size());
     assertEquals(radarHere, strip.getActions().get(0));
     assertTrue(isPersistent(strip.getActions().get(3)));
+  }
+
+  @Test
+  public void navigationTakesRadarHereWithVoiceSettingsAndStop()
+  {
+    for (final boolean isUndo : new boolean[] {false, true})
+    {
+      final Action radarHere = UiHelpers.createRadarHereAction(RuntimeEnvironment.getApplication(), isUndo, () -> {});
+      final List<Action> others = strip().getActions().subList(0, 3);
+      final ActionStrip strip =
+          NavigationScreen.createActionStrip(radarHere, others.get(0), others.get(1), others.get(2));
+      new NavigationTemplate.Builder().setActionStrip(strip).build();
+      assertEquals(List.of(radarHere, others.get(0), others.get(1), others.get(2)), strip.getActions());
+      assertTrue("there when the host hides the others", isPersistent(radarHere));
+    }
   }
 
   private static boolean isPersistent(Action action)
