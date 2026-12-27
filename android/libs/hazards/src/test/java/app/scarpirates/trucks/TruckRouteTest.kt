@@ -197,4 +197,21 @@ class TruckRouteTest {
     println("long route: $ms ms")
     assertTrue("$ms ms", ms < 20_000)
   }
+
+  @Test
+  fun aTimedBanDoesNotHideAPermanentWarning() {
+    val unsuitable = TruckLimit(LimitKind.UNSUITABLE, 0)
+    fun kinds(ban: TruckLimit) = check(east, road(listOf(ban, unsuitable), 0 to 0, 500 to 0)).limits.map { it.limit.kind }
+    assertEquals(listOf(LimitKind.BAN), kinds(ban))
+    assertEquals(setOf(LimitKind.BAN, LimitKind.UNSUITABLE), kinds(ban.copy(atCertainTimes = true)).toSet())
+    assertEquals(setOf(LimitKind.BAN, LimitKind.UNSUITABLE), kinds(ban.copy(exceptDestination = true)).toSet())
+  }
+
+  @Test
+  fun aRoadWithoutDataCountsWithItsOwnLength() {
+    fun isPartlyUnknown(route: DoubleArray) = TruckRoute(route, null).check(truck, { null })!!.isPartlyUnknown
+    assertFalse(isPartlyUnknown(route(0 to 0, 700 to 0)))
+    assertTrue(isPartlyUnknown(route(0 to 0, 2_500 to 0)))
+    assertFalse(isPartlyUnknown(route(0 to 0, 20_000 to 0)))
+  }
 }

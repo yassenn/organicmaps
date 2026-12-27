@@ -173,6 +173,8 @@ object TruckLimits {
     val report = check(context, truck, route, roads) ?: return
     val path = RoutePath.of(route, roads)
     val say = synchronized(warner) {
+      // A camera warning cut the last one off: it is still to be said.
+      spoken?.let { if (HazardAlertService.lastSpeechElapsedMs in spokenFromMs until spokenUntilMs) { warner.markUnsaid(it); spoken = null } }
       val alongM = progress.update(path, fix)
       if (alongM == null || path.index.nearestWithin(fix.lat, fix.lon, OFF_ROUTE_M) == null) {
         warner.hide()
@@ -182,12 +184,31 @@ object TruckLimits {
       }
     }
     show(synchronized(warner) { warner.current })
-    // A camera warning just begun is not cut off: this one waits for the next fix.
-    if (say == null || SystemClock.elapsedRealtime() - HazardAlertService.lastSpeechElapsedMs < SPEECH_PAUSE_MS) return
-    synchronized(warner) { warner.markSaid(say, fix.speedMps) }
-    if (!HazardSettings(context).isVoiceEnabled()) return
-    val text = TruckText.speech(say)
-    mainHandler.post { if (TtsPlayer.getState().isReady) TtsPlayer.INSTANCE.speak(text) }
+    if (say != null) mainHandler.post { speak(context, say, fix.speedMps) }
+  }
+
+  // The last truck warning spoken, and when it began and will have ended. Guarded by [warner].
+  private var spoken: TruckWarning? = null
+  private var spokenFromMs = 0L
+  private var spokenUntilMs = 0L
+
+  /** On the main thread, after a camera warning of the same fix: what is being said is not cut off. */
+  @UiThread
+  private fun speak(context: Context, warning: TruckWarning, speedMps: Double?) {
+    val now = SystemClock.elapsedRealtime()
+    val cameraMs = HazardAlertService.lastSpeechElapsedMs
+    if (cameraMs > 0 && now < cameraMs + SPEECH_PAUSE_MS) return
+    val text = TruckText.speech(warning)
+    synchronized(warner) {
+      // The next fix brings what is left to say; nothing more is said on a road already left.
+      if (now < spokenUntilMs || currentWarning == null) return
+      warner.markSaid(warning, speedMps)
+      if (!HazardSettings(context).isVoiceEnabled() || !TtsPlayer.getState().isReady) return
+      spoken = warning
+      spokenFromMs = now
+      spokenUntilMs = now + maxOf(SPEECH_PAUSE_MS, text.length * MS_PER_LETTER)
+    }
+    TtsPlayer.INSTANCE.speak(text)
   }
 
   /** The location is lost: what is ahead is not known. */
@@ -205,4 +226,5 @@ object TruckLimits {
   private const val FOLDER = "trucks"
   private const val OFF_ROUTE_M = 40.0
   private const val SPEECH_PAUSE_MS = 4_000L
+  private const val MS_PER_LETTER = 80L
 }

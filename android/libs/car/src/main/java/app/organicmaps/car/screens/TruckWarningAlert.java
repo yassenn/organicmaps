@@ -16,7 +16,6 @@ import androidx.core.graphics.drawable.IconCompat;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 import app.scarpirates.trucks.TruckLimits;
-import app.scarpirates.trucks.TruckSpot;
 import app.scarpirates.trucks.TruckText;
 import app.scarpirates.trucks.TruckWarning;
 import java.util.List;
@@ -37,7 +36,7 @@ final class TruckWarningAlert implements DefaultLifecycleObserver
   @NonNull
   private final TruckLimits.WarningListener mListener = this::update;
   @Nullable
-  private List<TruckSpot> mShown;
+  private List<Object> mShown;
   private boolean mShownNear;
 
   TruckWarningAlert(@NonNull Screen screen)
@@ -87,9 +86,9 @@ final class TruckWarningAlert implements DefaultLifecycleObserver
   boolean isDue(@NonNull TruckWarning warning)
   {
     final boolean isNear = warning.getDistanceM() <= NEAR_M;
-    if (warning.getSpots().equals(mShown) && (mShownNear || !isNear))
+    if (warning.isAbout(mShown) && (mShownNear || !isNear))
       return false;
-    mShown = warning.getSpots();
+    mShown = warning.getPlaces();
     mShownNear = isNear;
     return true;
   }

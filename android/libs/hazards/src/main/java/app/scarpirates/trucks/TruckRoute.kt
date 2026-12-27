@@ -52,13 +52,13 @@ internal class TruckRoute(private val route: DoubleArray, private val roads: Rou
       for (k in 0..steps) {
         val lat = route[2 * s] + (route[2 * s + 2] - route[2 * s]) * k / steps
         val lon = route[2 * s + 1] + (route[2 * s + 3] - route[2 * s + 1]) * k / steps
+        // Across the sea there is no road to know anything about.
+        areas.merge(TruckArea.name(lat, lon), if (k > 0 && length < FERRY_M) length / steps else 0.0, Double::plus)
         val cell = cell(row(lat), col(lon))
         if (cell == last) continue
         last = cell
         if (n == cells.size) cells = cells.copyOf(2 * n)
         cells[n++] = cell or s.toLong()
-        // Across the sea there is no road to know anything about.
-        areas.merge(TruckArea.name(lat, lon), if (length < FERRY_M) length else 0.0, Double::plus)
       }
     }
     grid = cells.copyOf(n).also { it.sort() }
@@ -331,7 +331,7 @@ internal class TruckRoute(private val route: DoubleArray, private val roads: Rou
     private const val SEGMENT_MASK = (1L shl SEGMENT_BITS) - 1
     private const val SAMPLE_M = 60.0
     /** A straight this long is a ferry. */
-    private const val FERRY_M = 2_000.0
+    private const val FERRY_M = 5_000.0
     private const val UNKNOWN_M = 1_000.0
 
     /** Both lines are OpenStreetMap's, the stretches simplified and rounded by a metre. */
@@ -367,7 +367,8 @@ internal class TruckRoute(private val route: DoubleArray, private val roads: Rou
         last?.let(joined::add)
       }
       fun covers(a: TruckSpot, b: TruckSpot) = a !== b && a.startM <= b.startM + COVERS_M && a.endM >= b.endM - COVERS_M &&
-        (a.limit.isAtLeastAsStrictAs(b.limit) || (a.limit.kind == LimitKind.BAN && b.limit.kind == LimitKind.UNSUITABLE))
+        (a.limit.isAtLeastAsStrictAs(b.limit) ||
+          (a.limit.kind == LimitKind.BAN && a.limit.copy(kind = LimitKind.UNSUITABLE, value = 0).isAtLeastAsStrictAs(b.limit)))
       return joined.filter { b -> joined.none { covers(it, b) } }.sortedBy { it.startM }
     }
   }

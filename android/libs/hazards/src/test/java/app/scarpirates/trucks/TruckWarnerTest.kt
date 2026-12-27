@@ -78,6 +78,43 @@ class TruckWarnerTest {
   }
 
   @Test
+  fun aNewRouteFromTheMiddleOfARestrictedRoadDoesNotRepeat() {
+    val warner = TruckWarner()
+    assertEquals(1, drive(warner, report(spot(light, 0.0, 5_000.0)), 0, 2_000).size)
+    val rest = TruckSpot(light, 0.0, 3_000.0, 40.0 + 2_000 / 111_320.0, -3.0)
+    assertEquals(0, drive(warner, report(rest), 0, 1_000).size)
+    assertNull(warner.current)
+    // Another limit that begins there is news.
+    assertEquals(1, drive(warner, report(rest, rest.copy(limit = low)), 0, 500).size)
+  }
+
+  @Test
+  fun theWayBackIsNewsAgain() {
+    val there = spot(low, 3_000.0)
+    val said = drive(TruckWarner(), report(there, there.copy(startM = 9_000.0, endM = 9_000.0)), 0, 9_100)
+    assertEquals(listOf(2_100, 2_760, 8_100, 8_760), said.map { it.first })
+  }
+
+  @Test
+  fun aWarningThatWasCutOffIsSaidAgain() {
+    val warner = TruckWarner()
+    val report = report(spot(low, 3_000.0))
+    val say = warner.onProgress(report, 2_800.0, 20.0)!!
+    warner.markSaid(say, 20.0)
+    assertNull(warner.onProgress(report, 2_820.0, 20.0))
+    warner.markUnsaid(say)
+    assertEquals(180, warner.onProgress(report, 2_820.0, 20.0)!!.distanceM)
+  }
+
+  @Test
+  fun theSameWarningOnAnotherRouteIsTheSameOneToTheDriver() {
+    val old = TruckWarning(listOf(spot(low, 3_000.0)), 900)
+    assertTrue(TruckWarning(listOf(spot(low, 3_000.0).copy(startM = 100.0, endM = 100.0)), 100).isAbout(old.places))
+    assertFalse(TruckWarning(listOf(spot(light, 3_000.0)), 900).isAbout(old.places))
+    assertFalse(old.isAbout(null))
+  }
+
+  @Test
   fun bridgesWithoutHeightAreNeverSaid() {
     val quiet = TruckReport(emptyList(), listOf(spot(TruckLimit(LimitKind.UNKNOWN_HEIGHT, 0), 1_000.0)), false)
     val warner = TruckWarner()
