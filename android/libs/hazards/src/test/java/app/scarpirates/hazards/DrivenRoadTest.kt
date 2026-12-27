@@ -129,7 +129,7 @@ class DrivenRoadTest {
     val said = drive(path) { n, _ -> if (n < 6_020) "N-340" else "CV-13" }
     assertEquals(listOf("bends"), said.ids())
     assertTrue("${said[0].north} ${said[0].east}", said[0].north in 6_000.0..6_150.0 && said[0].east < -900)
-    assertEquals(14_000.0 - said[0].north, said[0].alert.zoneLengthM!!, 30.0)
+    assertEquals(Math.hypot(14_000.0 - said[0].north, said[0].east), said[0].alert.zoneLengthM!!, 30.0)
   }
 
   /**
