@@ -567,10 +567,14 @@ size_t CheckUTurnOnRoute(IRoutingResult const & result, size_t const outgoingSeg
   // Roundabout is not the UTurn.
   if (masterSegment.m_onRoundabout)
     return 0;
+
+  if (IsFakePartWithoutDirection(masterSegment))
+    return 0;
+
   for (size_t i = 0; i < kUTurnLookAhead && i + outgoingSegmentIndex < segments.size(); ++i)
   {
     auto const & checkedSegment = segments[outgoingSegmentIndex + i];
-    if (checkedSegment.m_path.size() < 2)
+    if (checkedSegment.m_path.size() < 2 || IsFakePartWithoutDirection(checkedSegment))
       return 0;
 
     if (checkedSegment.m_roadNameInfo.m_name == masterSegment.m_roadNameInfo.m_name &&

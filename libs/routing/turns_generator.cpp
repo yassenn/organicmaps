@@ -371,6 +371,10 @@ bool GetTurnInfo(IRoutingResult const & result, size_t const outgoingSegmentInde
   if (!turnInfo.IsSegmentsValid() || turnInfo.m_ingoing->m_segmentRange.IsEmpty())
     return false;
 
+  // The route starts, ends or has a stop right at this junction, so there is no road to turn from or to.
+  if (IsFakePartWithoutDirection(*turnInfo.m_ingoing) || IsFakePartWithoutDirection(*turnInfo.m_outgoing))
+    return false;
+
   if (isStartFakeLoop)
   {
     if (mercator::DistanceOnEarth(turnInfo.m_ingoing->m_path.front().GetPoint(),

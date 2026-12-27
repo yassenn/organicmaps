@@ -1,15 +1,21 @@
 #include "testing/testing.hpp"
 
+#include "routing/routing_tests/road_graph_builder.hpp"
 #include "routing/routing_tests/tools.hpp"
 
 #include "routing/car_directions.hpp"
+#include "routing/data_source.hpp"
+#include "routing/fake_feature_ids.hpp"
 #include "routing/loaded_path_segment.hpp"
+#include "routing/pedestrian_directions.hpp"
 #include "routing/route.hpp"
 #include "routing/routing_result_graph.hpp"
 #include "routing/turns.hpp"
 #include "routing/turns_generator.hpp"
 #include "routing/turns_generator_utils.hpp"
 
+#include "indexer/classificator_loader.hpp"
+#include "indexer/data_source.hpp"
 #include "indexer/ftypes_matcher.hpp"
 
 #include "geometry/mercator.hpp"
@@ -18,6 +24,8 @@
 
 #include "base/macros.hpp"
 
+#include <algorithm>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -319,5 +327,213 @@ UNIT_TEST(GetNextRoutePointIndex)
   TEST(!GetNextRoutePointIndex(resultTest, RoutePointIndex({0 /* m_segmentIndex */, 0 /* m_pathIndex */}), NumMwmIds(),
                                false /* forward */, nextIndex),
        ());
+}
+
+// A junction of a main road, which goes to the east, and a side road, which goes to the north.
+// The route comes from the west and takes the side road.
+//
+//            * side road
+//            |
+//   *--------*--------*
+//  west   junction   east
+class RouteToSideRoad : public IRoutingResult
+{
+public:
+  static uint32_t constexpr kMainRoad = 0;
+  static uint32_t constexpr kSideRoad = 1;
+  static double constexpr kEdgeLengthM = 100.0;
+
+  // Only |firstLengthM| and |lastLengthM| of the road edges before and after the junction belong to the route.
+  // Shorter than the whole edge means a fake part of the edge, like at a start, at a finish or at a stop.
+  // |lastOffset| replaces the end of the route if it is set: it is used to set a rounding error in mercator.
+  RouteToSideRoad(double firstLengthM, double lastLengthM, m2::PointD const & lastOffset = m2::PointD::Zero())
+  {
+    m2::PointD const west = mercator::GetSmPoint(m_junction, -kEdgeLengthM, 0.0);
+    m2::PointD const north = mercator::GetSmPoint(m_junction, 0.0, kEdgeLengthM);
+
+    m2::PointD const start = m_junction + (west - m_junction) * (firstLengthM / kEdgeLengthM);
+    m2::PointD finish = m_junction + (north - m_junction) * (lastLengthM / kEdgeLengthM);
+    if (lastOffset != m2::PointD::Zero())
+      finish = m_junction + lastOffset;
+
+    // GetTurnDirection() doesn't make turns at the first two junctions of a route.
+    m_segments.resize(4);
+    AddPart(m_segments[2], kMainRoad, start, m_junction, firstLengthM < kEdgeLengthM);
+    AddPart(m_segments[3], kSideRoad, m_junction, finish, lastLengthM < kEdgeLengthM);
+    m_segments[0] = m_segments[1] = m_segments[2];
+  }
+
+  TUnpackedPathSegments const & GetSegments() const override { return m_segments; }
+
+  // The same as DirectionsEngine does: candidates are whole road edges.
+  void GetPossibleTurns(SegmentRange const &, m2::PointD const &, size_t & ingoingCount,
+                        TurnCandidates & outgoingTurns) const override
+  {
+    auto const & path = m_segments[2].m_path;
+    m2::PointD const ingoing = path[path.size() - 2].GetPoint();
+    auto const addCandidate = [&](uint32_t road, uint32_t segId, double dx, double dy)
+    {
+      m2::PointD const to = mercator::GetSmPoint(m_junction, dx, dy);
+      outgoingTurns.candidates.emplace_back(math::RadToDeg(PiMinusTwoVectorsAngle(m_junction, ingoing, to)),
+                                            Segment(0 /* mwmId */, road, segId, true /* forward */),
+                                            ftypes::HighwayClass::Tertiary, false /* isLink */);
+    };
+
+    ingoingCount = 1;
+    outgoingTurns.candidates.clear();
+    addCandidate(kSideRoad, 0 /* segId */, 0.0, kEdgeLengthM);
+    addCandidate(kMainRoad, 1 /* segId */, kEdgeLengthM, 0.0);
+    sort(outgoingTurns.candidates.begin(), outgoingTurns.candidates.end(), base::LessBy(&TurnCandidate::m_angle));
+    outgoingTurns.isCandidatesAngleValid = true;
+  }
+
+  double GetPathLength() const override { return 0.0; }
+  geometry::PointWithAltitude GetStartPoint() const override { return m_segments.front().m_path.front(); }
+  geometry::PointWithAltitude GetEndPoint() const override { return m_segments.back().m_path.back(); }
+
+private:
+  static void AddPart(LoadedPathSegment & segment, uint32_t road, m2::PointD const & from, m2::PointD const & to,
+                      bool isFake)
+  {
+    segment.m_highwayClass = ftypes::HighwayClass::Tertiary;
+    segment.m_path = {{from, 0}, {to, 0}};
+    segment.m_segmentRange = SegmentRange(routing_test::MakeTestFeatureID(road), 0 /* startSegId */, 0 /* endSegId */,
+                                          true /* forward */, from, to);
+    if (isFake)
+      segment.m_segments = {Segment(kFakeNumMwmId, FakeFeatureIds::kIndexGraphStarterId, 0, true /* forward */)};
+    else
+      segment.m_segments = {Segment(0 /* mwmId */, road, 0 /* segId */, true /* forward */)};
+  }
+
+  m2::PointD const m_junction = mercator::FromLatLon(34.0, -6.8);
+  TUnpackedPathSegments m_segments;
+};
+
+template <class Engine>
+class TestEngine : public Engine
+{
+public:
+  using Engine::Engine;
+  using Engine::GetTurnDirection;
+};
+
+template <class Engine>
+TurnItem GetTurnAtJunction(RouteToSideRoad const & route, VehicleType vehicleType)
+{
+  auto numMwmIds = make_shared<NumMwmIds>();
+  numMwmIds->RegisterFile(platform::CountryFile("0"));
+
+  FrozenDataSource dataSource;
+  MwmDataSource routingSource(dataSource, numMwmIds);
+  TestEngine<Engine> engine(routingSource, numMwmIds);
+
+  TurnItem turn;
+  engine.GetTurnDirection(route, 3 /* outgoingSegmentIndex */, *numMwmIds, GetRoutingSettings(vehicleType), turn);
+  return turn;
+}
+
+void TestTurnAtJunction(RouteToSideRoad const & route, bool hasTurn, string const & name)
+{
+  for (auto const type : {VehicleType::Bicycle, VehicleType::Car})
+  {
+    auto const turn = GetTurnAtJunction<CarDirectionsEngine>(route, type);
+    TEST_EQUAL(turn.m_turn, hasTurn ? CarDirection::TurnLeft : CarDirection::None, (name, type));
+    TEST_EQUAL(turn.m_exitNum, 0, (name, type));
+  }
+
+  auto const turn = GetTurnAtJunction<PedestrianDirectionsEngine>(route, VehicleType::Pedestrian);
+  TEST_EQUAL(turn.m_pedestrianTurn, hasTurn ? PedestrianDirection::TurnLeft : PedestrianDirection::None, (name));
+}
+
+// The nearest road point to a finish, a start or a stop may be exactly a junction. Then the part of the road between
+// the junction and this point has no direction, and an angle calculated from it is random.
+UNIT_TEST(Turn_RouteEndsAtJunction)
+{
+  classificator::Load();
+
+  double constexpr kWhole = RouteToSideRoad::kEdgeLengthM;
+
+  TestTurnAtJunction(RouteToSideRoad(kWhole, kWhole), true /* hasTurn */, "Whole edges");
+
+  // Rounding errors of any direction, the same as on real routes.
+  double constexpr kError = 7.1e-15;
+  for (auto const & offset : {m2::PointD(kError, 0.0), m2::PointD(-kError, 0.0), m2::PointD(0.0, kError),
+                              m2::PointD(0.0, -kError), m2::PointD(kError, -kError), m2::PointD(-kError, kError)})
+  {
+    TestTurnAtJunction(RouteToSideRoad(kWhole, 0.0, offset), false /* hasTurn */,
+                       "Finish with a rounding error " + DebugPrint(offset));
+  }
+
+  for (double const lengthM : {0.0, 1.0E-9, 1.0E-6, 0.001, 0.009})
+  {
+    TestTurnAtJunction(RouteToSideRoad(kWhole, lengthM), false /* hasTurn */, "Finish " + to_string(lengthM));
+    TestTurnAtJunction(RouteToSideRoad(lengthM, kWhole), false /* hasTurn */, "Start " + to_string(lengthM));
+    TestTurnAtJunction(RouteToSideRoad(lengthM, lengthM), false /* hasTurn */, "Both " + to_string(lengthM));
+  }
+
+  // Short parts with a real direction keep the turn.
+  for (double const lengthM : {0.02, 0.1, 1.0, 10.0})
+  {
+    TestTurnAtJunction(RouteToSideRoad(kWhole, lengthM), true /* hasTurn */, "Finish " + to_string(lengthM));
+    TestTurnAtJunction(RouteToSideRoad(lengthM, kWhole), true /* hasTurn */, "Start " + to_string(lengthM));
+  }
+}
+
+UNIT_TEST(IsFakePartWithoutDirection_KeepsWholeEdges)
+{
+  auto const fake = Segment(kFakeNumMwmId, FakeFeatureIds::kIndexGraphStarterId, 0, true /* forward */);
+  auto const real = Segment(0 /* mwmId */, 1 /* featureId */, 0 /* segmentIdx */, true /* forward */);
+  m2::PointD const p = mercator::FromLatLon(34.0, -6.8);
+
+  LoadedPathSegment segment;
+  TEST(!IsFakePartWithoutDirection(segment), ("Empty"));
+
+  segment.m_path = {{p, 0}, {p, 0}};
+  segment.m_segments = {fake};
+  TEST(IsFakePartWithoutDirection(segment), ());
+
+  // A whole road edge is never skipped, whatever its length is.
+  segment.m_segments = {real};
+  TEST(!IsFakePartWithoutDirection(segment), ());
+
+  // A route part with a whole edge and a fake one has a direction.
+  segment.m_path = {{mercator::GetSmPoint(p, -10.0, 0.0), 0}, {p, 0}, {p, 0}};
+  segment.m_segments = {real, fake};
+  TEST(!IsFakePartWithoutDirection(segment), ());
+}
+
+// The same random direction must not look like a U-turn on a street with segregated ways.
+UNIT_TEST(TestCheckUTurnOnRoute_RouteEndsAtJunction)
+{
+  m2::PointD const start = mercator::FromLatLon(34.0, -6.8);
+  m2::PointD const link = mercator::GetSmPoint(start, 0.0, 100.0);
+  m2::PointD const back = mercator::GetSmPoint(link, -20.0, 0.0);
+  auto const fake = Segment(kFakeNumMwmId, FakeFeatureIds::kIndexGraphStarterId, 0, true /* forward */);
+  auto const real = Segment(0 /* mwmId */, 1 /* featureId */, 0 /* segmentIdx */, true /* forward */);
+
+  auto const getTurn = [&](m2::PointD const & finish, Segment const & last)
+  {
+    TUnpackedPathSegments pathSegments(3, LoadedPathSegment());
+    for (auto & s : pathSegments)
+    {
+      s.m_highwayClass = ftypes::HighwayClass::Secondary;
+      s.m_roadNameInfo = {"A road"};
+      s.m_segments = {real};
+    }
+    pathSegments[1].m_roadNameInfo = {"A link"};
+    pathSegments[0].m_path = {{start, 0}, {link, 0}};
+    pathSegments[1].m_path = {{link, 0}, {back, 0}};
+    pathSegments[2].m_path = {{back, 0}, {finish, 0}};
+    pathSegments[2].m_segments = {last};
+
+    TurnItem turn;
+    CheckUTurnOnRoute(RoutingResultTest(pathSegments), 1 /* outgoingSegmentIndex */, NumMwmIds(),
+                      GetRoutingSettings(VehicleType::Car), turn);
+    return turn.m_turn;
+  };
+
+  TEST_EQUAL(getTurn(mercator::GetSmPoint(back, 0.0, -100.0), real), CarDirection::UTurnLeft, ());
+  TEST_EQUAL(getTurn(mercator::GetSmPoint(back, 0.0, -1.0), fake), CarDirection::UTurnLeft, ());
+  TEST_EQUAL(getTurn(back - m2::PointD(0.0, 7.1e-15), fake), CarDirection::None, ());
 }
 }  // namespace turn_generator_test
