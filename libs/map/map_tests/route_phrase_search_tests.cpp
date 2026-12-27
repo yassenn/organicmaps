@@ -173,14 +173,21 @@ UNIT_CLASS_TEST(RoutePhraseTest, RoutePhrase_TestWorld)
   auto const coruna = City(43.37, -8.41, "A Coruña", 131);
   auto const vigo = City(42.23, -8.71, "Vigo", 132);
   auto const vic = City(41.93, 2.25, "Vic", 112);
+  auto const victoriaVe = City(10.23, -67.33, "La Victoria", 124);
   BuildWorld([&](TestMwmBuilder & builder)
   {
-    for (auto const & city : {terrassa, algeciras, coruna, vigo, vic})
+    for (auto const & city : {terrassa, algeciras, coruna, vigo, vic, victoriaVe})
       builder.Add(city);
   });
   // A village is only in the detailed map.
   TestVillage const mura(mercator::FromLatLon(41.7, 1.97), "Mura", "default", 60);
-  BuildCountry("Spain_Catalonia_Provincia de Barcelona", [&](TestMwmBuilder & builder) { builder.Add(mura); });
+  // Has a big namesake far away.
+  TestVillage const victoria(mercator::FromLatLon(41.8, 1.9), "La Victoria", "default", 80);
+  BuildCountry("Spain_Catalonia_Provincia de Barcelona", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(mura);
+    builder.Add(victoria);
+  });
 
   for (auto const query : {"Terrassa to Algeciras", "from terrassa to ALGECIRAS ", "de Terrassa a Algeciras",
                            "desde Terrassa hasta Algeciras", "Terrassa -> Algeciras", "Terrassa a Algec"})
@@ -193,6 +200,10 @@ UNIT_CLASS_TEST(RoutePhraseTest, RoutePhrase_TestWorld)
   TEST_EQUAL(Find("Vigo a A Coruña"), "Vigo (Spain_Galicia_South) - A Coruña (Spain_Galicia_North)", ());
   TEST_EQUAL(Find("Terrassa to Mura"),
              "Terrassa (Spain_Catalonia_Provincia de Barcelona) - Mura (Spain_Catalonia_Provincia de Barcelona)", ());
+
+  TEST_EQUAL(Find("Terrassa to La Victoria"),
+             "Terrassa (Spain_Catalonia_Provincia de Barcelona) - La Victoria (Spain_Catalonia_Provincia de Barcelona)",
+             ());
 
   // Not a phrase.
   for (auto const query : {"A Coruña", "calle a", "Terrassa", "Terrassa to", ""})

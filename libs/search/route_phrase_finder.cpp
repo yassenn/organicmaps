@@ -42,6 +42,7 @@ double constexpr kMinDistanceMeters = 100000.0;
 // Of the rank: as if the population was 2.6 times smaller.
 double constexpr kPartPenalty = 10.0;
 uint64_t constexpr kKnownTownPopulation = 50000;
+double constexpr kNearMeters = 1000000.0;
 
 std::string_view constexpr kArrow = "→";
 
@@ -214,6 +215,22 @@ RoutePlace const & GetBiggest(std::vector<RoutePlace> const & places)
                            [](auto const & lhs, auto const & rhs) { return GetWeight(lhs) < GetWeight(rhs); });
 }
 
+double GetDistanceToUser(RoutePlace const & place, std::vector<m2::PointD> const & userPoints)
+{
+  double distance = std::numeric_limits<double>::max();
+  for (auto const & point : userPoints)
+    distance = std::min(distance, mercator::DistanceOnEarth(point, place.m_center));
+  return distance;
+}
+
+std::vector<m2::PointD> GetUserPoints(SearchParams const & params)
+{
+  std::vector<m2::PointD> points = {params.m_viewport.Center()};
+  if (params.m_position)
+    points.push_back(*params.m_position);
+  return points;
+}
+
 // Rank (logarithm of the population) that is lost with the distance.
 double GetDistancePenalty(double meters)
 {
@@ -229,13 +246,7 @@ double GetScore(RoutePlace const & from, RoutePlace const & to, std::vector<m2::
   double score =
       GetWeight(from) + GetWeight(to) - 2.0 * GetDistancePenalty(mercator::DistanceOnEarth(from.m_center, to.m_center));
   if (!userPoints.empty())
-  {
-    double distance = std::numeric_limits<double>::max();
-    for (auto const & point : userPoints)
-      for (auto const * place : {&from, &to})
-        distance = std::min(distance, mercator::DistanceOnEarth(point, place->m_center));
-    score -= GetDistancePenalty(distance);
-  }
+    score -= GetDistancePenalty(std::min(GetDistanceToUser(from, userPoints), GetDistanceToUser(to, userPoints)));
   return score;
 }
 }  // namespace
@@ -439,9 +450,13 @@ void RoutePhraseFinder::OnPlacesFound(std::vector<RoutePlace> && places)
   std::move(places.begin(), places.end(), std::back_inserter(found));
 
   std::optional<PhraseRoute> route;
-  // No need to search all downloaded maps for a well known town. A small one may have a namesake nearby.
-  bool const isFound = base::AnyOf(found, [](RoutePlace const & place)
-  { return place.m_match == PlaceMatch::Full && place.m_rank >= feature::PopulationToRank(kKnownTownPopulation); });
+  // No need to search all downloaded maps for a well known town. A small or a distant one may have a namesake nearby.
+  auto const userPoints = GetUserPoints(request.m_params);
+  bool const isFound = base::AnyOf(found, [&userPoints](RoutePlace const & place)
+  {
+    return place.m_match == PlaceMatch::Full && place.m_rank >= feature::PopulationToRank(kKnownTownPopulation) &&
+           GetDistanceToUser(place, userPoints) < kNearMeters;
+  });
   if (isFound || ++request.m_mode == std::size(Request::kModes))
   {
     request.m_mode = 0;
@@ -451,9 +466,6 @@ void RoutePhraseFinder::OnPlacesFound(std::vector<RoutePlace> && places)
     }
     else
     {
-      std::vector<m2::PointD> userPoints = {request.m_params.m_viewport.Center()};
-      if (request.m_params.m_position)
-        userPoints.push_back(*request.m_params.m_position);
       route = ChooseRoute(request.m_from, request.m_to, userPoints);
       request.m_from.clear();
       request.m_to.clear();
