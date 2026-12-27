@@ -24,6 +24,7 @@ import osm_ferries  # noqa: E402
 import ttformat as tf  # noqa: E402
 
 EPOCH = datetime.date(1970, 1, 1)
+MAX_MISSING = 0.1  # Of the feeds. With more failed downloads the timetable from before is better than a new one.
 UTC = datetime.timezone.utc
 MAX_START = 0xFFFF
 SHAPE_TOLERANCE_M = 12
@@ -507,8 +508,9 @@ def build(config, folder, out, today, refresh=False, only=None):
     first_day = (today - EPOCH).days - 2  # A night bus of yesterday may still be on its way.
     days = config.get("days", 200) + 2
     region = Region(config["region"], first_day, days)
-    report = {"region": config["region"], "date": today.isoformat(), "used": [], "skipped": [], "no_licence": []}
-    seen = {}
+    report = {"region": config["region"], "date": today.isoformat(), "used": [], "skipped": [], "no_licence": [],
+              "not_downloaded": []}
+    seen, started_at = {}, time.time()
     for feed_config in config["feeds"]:
         name, started = feed_config["id"], time.monotonic()
         if only and name not in only:
@@ -533,6 +535,9 @@ def build(config, folder, out, today, refresh=False, only=None):
             twin = twins.most_common(1)[0] if twins else None
             if twin and twin[1] * 2 > len(signatures):
                 raise fetch.FeedError("duplicate: %d%% of its trips are in %s" % (100 * twin[1] / len(signatures), twin[0]))
+        except fetch.DownloadError as error:
+            report["not_downloaded"].append({"id": name, "reason": str(error)})
+            continue
         except fetch.FeedError as error:
             report["skipped"].append({"id": name, "reason": str(error)})
             continue
@@ -543,7 +548,12 @@ def build(config, folder, out, today, refresh=False, only=None):
         report["used"].append({
             "id": name, "name": feed_config["name"], "licence": feed_config["licence"], "lines": dict(kinds),
             "stops": stops, "trips": trips, "valid_from": iso(feed.valid[0]), "valid_until": iso(feed.valid[1]),
-            "other": dict(feed.dropped), "seconds": round(time.monotonic() - started, 1)})
+            "other": dict(feed.dropped), "old_copy": refresh and os.path.getmtime(path) < started_at,
+            "seconds": round(time.monotonic() - started, 1)})
+    missing = len(report["not_downloaded"])
+    if missing > MAX_MISSING * (missing + len(report["used"])):
+        raise SystemExit("%s: %d feeds could not be downloaded, nothing is written. The first one: %s" % (
+            config["region"], missing, report["not_downloaded"][0]))
     if not report["used"]:
         raise SystemExit("no usable feed: %s" % json.dumps(report, indent=1))
     report["bytes"] = region.write(out, int(time.time()))
@@ -574,8 +584,9 @@ def main():
         json.dump(report, target, indent=1, ensure_ascii=False)
     for used in report["used"]:
         print("used     %-22s %5d stops %7d trips, until %s, %s %s" % (
-            used["id"], used["stops"], used["trips"], used["valid_until"], used["lines"], used["other"] or ""))
-    for key in ("skipped", "no_licence"):
+            used["id"], used["stops"], used["trips"], used["valid_until"], used["lines"], used["other"] or "") +
+            (" (old copy, the download failed)" if used["old_copy"] else ""))
+    for key in ("not_downloaded", "skipped", "no_licence"):
         for item in report[key]:
             print("%-8s %-22s %s" % (key[:8], item["id"], item["reason"]))
     print("%s: lines %s, %d stops, %d trips, %.1f MB" % (

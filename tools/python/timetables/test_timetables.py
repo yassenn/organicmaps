@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import zipfile
 import zoneinfo
 
@@ -244,6 +245,21 @@ class TimetableTest(unittest.TestCase):
         self.assertIn("One / Two / Three", [tf.text(t, a[0]) for a in t[b"AGCY"]])
         self.assertTrue({"Algeciras", "Ceuta"} <= {tf.text(t, s[2]) for s in t[b"STOP"]})
         self.assertEqual(t[b"PROF"][sailings[0][3] + 2], 60)
+
+    def test_lost_connection_keeps_what_there_is(self):
+        def lost(url, path, **_):
+            raise fetch.DownloadError("no connection")
+        with unittest.mock.patch.object(fetch, "download", lost), unittest.mock.patch.object(fetch.time, "sleep"):
+            self.zip("old")
+            out = os.path.join(self.path, "out.sctt")
+            config = {"region": "t", "days": 30, "feeds": [self.feed("old")]}
+            report = bt.build(config, self.path, out, TODAY, refresh=True)
+            self.assertTrue(report["used"][0]["id"] == "old" and tf.read(out))
+            config["feeds"].append(self.feed("new"))
+            os.remove(out)
+            with self.assertRaises(SystemExit):
+                bt.build(config, self.path, out, TODAY, refresh=True)
+            self.assertFalse(os.path.exists(out))
 
     def test_names_and_durations_of_ferries(self):
         self.assertEqual([osm_ferries.minutes(x) for x in ("01:30", "90", "PT1H30M", "soon", "", None)],

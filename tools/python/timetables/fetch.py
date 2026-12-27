@@ -1,7 +1,9 @@
 """Downloads timetable feeds. What comes back is not trusted: sizes are limited and nothing is ever unpacked to disk."""
 
 import csv
+import http.client
 import io
+import json
 import os
 import time
 import urllib.parse
@@ -11,12 +13,17 @@ import zipfile
 MAX_DOWNLOAD = 300 << 20
 MAX_MEMBER = 3 << 30
 MAX_MEMBERS = 200
+RETRY_PAUSE = 10
 PAUSE = 1  # Seconds after a download: the servers belong to others.
 AGENT = "timetable-builder/1.0"
 
 
 class FeedError(Exception):
     pass
+
+
+class DownloadError(FeedError):
+    """The feed could not be downloaded, which says nothing about the feed itself."""
 
 
 class _HttpOnly(urllib.request.HTTPRedirectHandler):
@@ -29,6 +36,16 @@ class _HttpOnly(urllib.request.HTTPRedirectHandler):
             for name in [n for n in result.headers if n.lower() == "apikey"]:
                 del result.headers[name]
         return result
+
+
+def _is_osm_answer(path):
+    """A busy Overpass server answers with a remark and without elements."""
+    try:
+        with open(path, encoding="utf-8") as source:
+            answer = json.load(source)
+        return isinstance(answer, dict) and bool(answer.get("elements")) and "remark" not in answer
+    except ValueError:
+        return False
 
 
 def download(url, path, headers=None, limit=MAX_DOWNLOAD, body=None):
@@ -44,13 +61,15 @@ def download(url, path, headers=None, limit=MAX_DOWNLOAD, body=None):
                 if total > limit:
                     raise FeedError("download is over %d MB" % (limit >> 20))
                 if time.monotonic() > end:
-                    raise FeedError("download takes too long")
+                    raise DownloadError("download takes too long")
                 out.write(chunk)
         if body is None and not zipfile.is_zipfile(part):
             raise FeedError("the answer is not a zip file")
+        if body is not None and not _is_osm_answer(part):
+            raise DownloadError("the answer has no map data")
         os.replace(part, path)
-    except OSError as error:
-        raise FeedError("download failed: %s" % error) from error
+    except (OSError, http.client.HTTPException) as error:
+        raise DownloadError("download failed: %s" % error) from error
     finally:
         if os.path.exists(part):
             os.remove(part)
@@ -63,18 +82,32 @@ def query(feed, folder, refresh=False):
         path = os.path.join(folder, "%s.%d.json" % (feed["id"], i))
         if refresh or not os.path.exists(path):
             body = urllib.parse.urlencode({"data": text}).encode()
-            download(feed["sources"][0]["url"], path, limit=50 << 20, body=body)
-            time.sleep(PAUSE)
+            try:
+                _download_patiently(feed["sources"][0]["url"], path, limit=50 << 20, body=body)
+            except FeedError:
+                if not os.path.exists(path):
+                    raise
         paths.append(path)
     return paths
 
 
+def _download_patiently(url, path, **options):
+    """Tries once more: servers and connections have their moments."""
+    try:
+        download(url, path, **options)
+    except DownloadError:
+        time.sleep(RETRY_PAUSE)
+        download(url, path, **options)
+    time.sleep(PAUSE)
+
+
 def fetch(feed, folder, refresh=False):
-    """Path of the feed's zip. Tries each source in turn. Raises FeedError with the reason when there is none."""
+    """Path of the feed's zip. Tries each source in turn. Raises FeedError with the reason when there is none.
+    A copy from before stays when it cannot be replaced."""
     path = os.path.join(folder, feed["id"] + ".zip")
     if os.path.exists(path) and not refresh:
         return path
-    reasons = []
+    reasons, failed = [], False
     for source in feed["sources"]:
         headers = {}
         if "key_env" in source:
@@ -84,12 +117,14 @@ def fetch(feed, folder, refresh=False):
                 continue
             headers[source.get("key_header", "ApiKey")] = key
         try:
-            download(source["url"], path, headers)
-            time.sleep(PAUSE)
+            _download_patiently(source["url"], path, headers=headers)
             return path
         except FeedError as error:
+            failed = failed or isinstance(error, DownloadError)
             reasons.append(str(error))
-    raise FeedError("; ".join(reasons) or "no address")
+    if os.path.exists(path):
+        return path
+    raise (DownloadError if failed else FeedError)("; ".join(reasons) or "no address")
 
 
 class _Limited(io.RawIOBase):
