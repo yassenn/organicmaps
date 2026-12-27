@@ -1,0 +1,223 @@
+"""python3 -m unittest test_timetables (from this folder)"""
+
+import datetime
+import os
+import sys
+import tempfile
+import unittest
+import zipfile
+import zoneinfo
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_timetable as bt  # noqa: E402
+import fetch  # noqa: E402
+import ttformat as tf  # noqa: E402
+
+TODAY = datetime.date(2026, 6, 1)  # Monday.
+BASE = {
+    "agency.txt": "agency_id,agency_name,agency_url,agency_timezone\nA,Agency,https://a.example,Europe/Madrid\n",
+    "routes.txt": "route_id,agency_id,route_short_name,route_long_name,route_type,route_color\nR,A,1,Line one,3,FF0000\n",
+    "stops.txt": "stop_id,stop_name,stop_lat,stop_lon\nX,Ex,40.0,-3.0\nY,Why,40.1,-3.0\nZ,Zed,40.2,-3.0\n",
+    "calendar.txt": "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+                    "W,1,1,1,1,1,0,0,20260101,20261231\n",
+    "trips.txt": "route_id,service_id,trip_id,trip_headsign\nR,W,T1,Zed\n",
+    "stop_times.txt": "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+                      "T1,08:00:00,08:00:00,X,1\nT1,,,Y,2\nT1,08:20:00,08:20:00,Z,3\n",
+}
+
+
+class TimetableTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.path = self.folder.name
+
+    def zip(self, name="f", **changes):
+        files = dict(BASE)
+        files.update({k + ".txt": v for k, v in changes.items()})
+        with zipfile.ZipFile(os.path.join(self.path, name + ".zip"), "w", zipfile.ZIP_DEFLATED) as target:
+            for file, text in files.items():
+                if text is not None:
+                    target.writestr(file, text)
+
+    def feed(self, name="f", **extra):
+        return {"id": name, "name": name, "licence": "L", "credit": "C", "sources": [{"url": "https://x.example"}], **extra}
+
+    def build(self, *feeds, days=30, today=TODAY):
+        out = os.path.join(self.path, "out.sctt")
+        report = bt.build({"region": "t", "days": days, "feeds": list(feeds) or [self.feed()]}, self.path, out, today)
+        return report, tf.read(out)
+
+    def days_of(self, tables, service=0):
+        words = (tables["days"] + 31) // 32
+        bits = tables[b"SERV"][service * words:(service + 1) * words]
+        return {tables["first_day"] + d for d in range(tables["days"]) if bits[d >> 5] >> (d & 31) & 1}
+
+    def test_simple(self):
+        self.zip()
+        report, t = self.build()
+        self.assertEqual(report["lines"], {"bus": 1})
+        self.assertEqual(t[b"TRIP"][0][:2], (480, 0))
+        self.assertEqual(t[b"PROF"], [0, 0, 10, 10, 20, 20])  # The stop without a time is halfway.
+        self.assertEqual([tf.text(t, s[2]) for s in t[b"STOP"]], ["Ex", "Why", "Zed"])
+        self.assertEqual(tf.text(t, t[b"FEED"][0][3]), "C")
+        monday = (TODAY - bt.EPOCH).days
+        self.assertIn(monday, self.days_of(t))
+        self.assertNotIn(monday + 5, self.days_of(t))
+        self.assertEqual(t[b"LINE"][0][7], 0xFF0000)
+
+    def test_padded_columns(self):
+        """Renfe pads names and values with spaces."""
+        padded = {k[:-4]: "\n".join(",".join(c + "   " for c in line.split(",")) for line in v.strip().split("\n"))
+                  for k, v in BASE.items()}
+        self.zip(**padded)
+        report, t = self.build()
+        self.assertEqual((report["trips"], tf.text(t, t[b"STOP"][0][2])), (1, "Ex"))
+
+    def test_calendar_exceptions(self):
+        self.zip(calendar_dates="service_id,date,exception_type\nW,20260602,2\nW,20260606,1\n")
+        monday = (TODAY - bt.EPOCH).days
+        days = self.days_of(self.build()[1])
+        self.assertNotIn(monday + 1, days)
+        self.assertIn(monday + 5, days)
+        self.zip(calendar=None, calendar_dates="service_id,date,exception_type\nW,20260603,1\n")
+        self.assertEqual(self.days_of(self.build()[1]), {monday + 2})
+
+    def test_past_midnight(self):
+        self.zip(stop_times="trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+                            "T1,23:50:00,23:50:00,X,1\nT1,24:30:00,24:31:00,Y,2\nT1,25:10:00,25:10:00,Z,3\n")
+        t = self.build()[1]
+        self.assertEqual((t[b"TRIP"][0][0], t[b"PROF"]), (1430, [0, 0, 40, 41, 80, 80]))
+
+    def test_clock_changes(self):
+        madrid, casablanca = zoneinfo.ZoneInfo("Europe/Madrid"), zoneinfo.ZoneInfo("Africa/Casablanca")
+        day = (datetime.date(2026, 3, 29) - bt.EPOCH).days  # Clocks go forward in Spain.
+        self.assertEqual(bt.day_origin(madrid, day), day * 86400 - 2 * 3600)
+        self.assertEqual(bt.day_origin(madrid, day - 1), (day - 1) * 86400 - 3600)
+        first = (datetime.date(2026, 2, 1) - bt.EPOCH).days
+        # Ramadan of 2026: an hour back on 15 February, forward again on 22 March.
+        self.assertEqual([o for _, o in bt.zone_changes(casablanca, first, 90)][:3], [3600, 0, 3600])
+        changes = bt.zone_changes(casablanca, first, 90)
+        self.assertEqual(datetime.datetime.fromtimestamp(changes[1][0], bt.UTC).isoformat(), "2026-02-15T02:00:00+00:00")
+
+    def test_times_on_the_clock_of_the_port(self):
+        self.zip(stops="stop_id,stop_name,stop_lat,stop_lon,stop_timezone\nX,Ex,36.1,-5.4,Europe/Madrid\n"
+                       "Y,Why,36,-5.4,Europe/Madrid\nZ,Zed,35.8,-5.5,Atlantic/Canary\n",
+                 stop_times="trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+                            "T1,08:00:00,08:00:00,X,1\nT1,08:30:00,08:30:00,Z,2\n")
+        self.assertEqual(self.build(self.feed(times="stop_local"))[1][b"PROF"], [0, 0, 90, 90])
+        self.assertEqual(self.build()[1][b"PROF"], [0, 0, 30, 30])
+
+    def test_frequencies(self):
+        for exact, headway in (("1", 0), ("0", 20)):
+            self.zip(frequencies="trip_id,start_time,end_time,headway_secs,exact_times\nT1,06:00:00,07:00:00,1200," + exact)
+            self.assertEqual([r[:2] for r in self.build()[1][b"TRIP"]], [(360, headway), (380, headway), (400, headway)])
+
+    def test_overtaking_is_split(self):
+        self.zip(trips="route_id,service_id,trip_id\nR,W,T1\nR,W,T2\nR,W,T3\n",
+                 stop_times="trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+                            "T1,08:00:00,08:00:00,X,1\nT1,09:00:00,09:00:00,Z,2\n"
+                            "T2,08:10:00,08:10:00,X,1\nT2,08:30:00,08:30:00,Z,2\n"
+                            "T3,08:20:00,08:20:00,X,1\nT3,09:20:00,09:20:00,Z,2\n")
+        t = self.build()[1]
+        self.assertEqual(sorted(p[5] for p in t[b"PATT"]), [1, 2])
+
+    def test_same_run_on_other_dates_is_one_trip(self):
+        header = BASE["calendar.txt"].split("\n")[0]
+        self.zip(calendar=header + "\nA,1,0,0,0,0,0,0,20260101,20261231\nB,0,1,0,0,0,0,0,20260101,20261231\n",
+                 trips="route_id,service_id,trip_id\nR,A,T1\nR,B,T2\n",
+                 stop_times="trip_id,arrival_time,departure_time,stop_id,stop_sequence\n" + "".join(
+                     "%s,08:00:00,08:00:00,X,1\n%s,09:00:00,09:00:00,Z,2\n" % (t, t) for t in ("T1", "T2")))
+        report, t = self.build()
+        self.assertEqual(report["trips"], 1)
+        self.assertEqual({(d + 3) % 7 for d in self.days_of(t)}, {0, 1})
+
+    def test_expired_duplicate_and_unlicensed(self):
+        header = BASE["calendar.txt"].split("\n")[0]
+        self.zip("a")
+        self.zip("copy")
+        self.zip("old", calendar=header + "\nW,1,1,1,1,1,1,1,20250101,20251231\n")
+        self.zip("free")
+        report, _ = self.build(self.feed("a"), self.feed("copy"), self.feed("old"), self.feed("free", licence=""))
+        self.assertEqual([u["id"] for u in report["used"]], ["a"])
+        reasons = {s["id"]: s["reason"].split(":")[0] for s in report["skipped"]}
+        self.assertEqual(reasons, {"copy": "duplicate", "old": "expired"})
+        self.assertEqual([s["id"] for s in report["no_licence"]], ["free"])
+
+    def test_stray_trips_far_ahead_do_not_count(self):
+        header = BASE["calendar.txt"].split("\n")[0]
+        rows = "".join("R,W,A%d\n" % i for i in range(5)) + "R,L,B\n"
+        self.zip(calendar=header + "\nW,1,1,1,1,1,1,1,20260101,20260614\nL,1,1,1,1,1,1,1,20260101,20261231\n",
+                 trips="route_id,service_id,trip_id\n" + rows,
+                 stop_times="trip_id,arrival_time,departure_time,stop_id,stop_sequence\n" + "".join(
+                     "%s,08:0%d:00,08:0%d:00,X,1\n%s,09:00:00,09:00:00,Z,2\n" % (k, i, i, k)
+                     for i, k in enumerate(["A0", "A1", "A2", "A3", "A4", "B"])))
+        report, _ = self.build(days=60)
+        self.assertEqual(report["used"][0]["valid_until"], "2026-06-14")
+
+    def test_missing_and_strange_fields(self):
+        self.zip(agency=None, stops=BASE["stops.txt"] + "N,Nowhere,,\nO,Zero,0,0\n",
+                 stop_times=BASE["stop_times.txt"] + "T1,08:30:00,08:30:00,N,4\nT9,x,y,X,1\n")
+        with self.assertRaises(SystemExit):
+            self.build()
+        report, _ = self.build(self.feed(zone="Europe/Madrid"))
+        self.assertEqual(report["used"][0]["other"], {"stops without a place": 2, "calls at an unknown stop": 1})
+        self.zip(stop_times="trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+                            "T1,08:00:00,08:00:00,X,1\nT1,07:00:00,07:00:00,Z,2\n")
+        with self.assertRaises(SystemExit):
+            self.build()
+
+    def test_stations_and_transfers(self):
+        self.zip(stops="stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station\nS,Station,40.1,-3,1,\n"
+                       "X,Ex,40,-3,,\nY,,,,0,S\nZ,Zed,40.2,-3,,\n",
+                 transfers="from_stop_id,to_stop_id,transfer_type,min_transfer_time\nS,S,2,301\nX,Z,3,\n")
+        t = self.build()[1]
+        self.assertEqual(tf.text(t, t[b"STOP"][1][2]), "Station")
+        self.assertEqual(t[b"XFER"], [(0, 2, 0, 3), (1, 1, 6, 2)])
+
+    def test_route_types(self):
+        for kind, name in ((0, "tram"), (109, "rail"), (202, "coach"), (401, "subway"), (704, "bus"), (900, "tram"),
+                           (1000, "ferry"), (1200, "ferry"), (11, "trolleybus"), (9999, "other")):
+            self.assertEqual(tf.KINDS[tf.kind_of(kind)], name)
+
+    def test_damaged_and_hostile_downloads(self):
+        path = os.path.join(self.path, "f.zip")
+        with open(path, "wb") as out:
+            out.write(b"PK\x03\x04 not a zip")
+        with self.assertRaises(SystemExit):
+            self.build()
+        self.zip()
+        with open(path, "r+b") as out:  # Damaged in the middle.
+            out.seek(60)
+            out.write(b"\xff" * 40)
+        with self.assertRaises(SystemExit):
+            self.build()
+        self.zip()
+        with self.assertRaises(fetch.FeedError):
+            list(fetch.Tables(path, limit=50).rows("stops", "stop_id"))
+        with zipfile.ZipFile(path, "a") as target:  # A path trick stays a name: nothing is unpacked.
+            target.writestr("../../stops.txt", "stop_id\nEvil\n")
+        self.assertEqual(len(list(fetch.Tables(path).rows("stops", "stop_id"))), 3)
+        with self.assertRaises(fetch.FeedError):
+            fetch.download("file:///etc/passwd", path)
+
+    def test_damaged_result_is_noticed(self):
+        self.zip()
+        self.build()
+        out = os.path.join(self.path, "out.sctt")
+        with open(out, "r+b") as target:
+            target.seek(-3, 2)
+            target.write(b"?")
+        with self.assertRaises(ValueError):
+            tf.read(out)
+
+    def test_shape(self):
+        points = "".join("S,%f,%f,%d\n" % (40 + i / 100, -3 + (0.05 if i == 10 else 0), i) for i in range(21))
+        self.zip(trips="route_id,service_id,trip_id,shape_id\nR,W,T1,S\n",
+                 shapes="shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence\n" + points)
+        t = self.build()[1]
+        self.assertEqual((t[b"PATT"][0][6], t[b"SHPE"][0]), (1, 5))
+
+
+if __name__ == "__main__":
+    unittest.main()

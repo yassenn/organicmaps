@@ -1,0 +1,13 @@
+# Offline timetables
+
+`build_timetable.py` turns the public transport feeds (GTFS) of a region into one compact file, which the phone searches
+without a connection. `feeds/` lists the feeds of each region with their licence and the credit the app has to show.
+
+    python3 -I build_timetable.py feeds/es.json --work ~/timetables --out ~/timetables/es.sctt
+    python3 -m unittest test_timetables
+
+* Downloads and results stay outside the repository.
+* A feed without a licence is listed, never included. An expired feed or one that repeats another is left out.
+* `key_env` names an environment variable with your own key for a source that needs one. Never write a key in a list.
+* A feed counts as valid until fewer than half of its usual trips run, whatever date it claims for itself.
+* The layout of the file is in `ttformat.py`; `libs/timetable` reads it. Change `VERSION` with the layout.

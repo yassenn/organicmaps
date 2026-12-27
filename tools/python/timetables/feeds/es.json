@@ -1,0 +1,22 @@
+{
+ "region": "es",
+ "days": 200,
+ "feeds": [
+  {"id": "renfe_ld", "name": "Renfe (AVE, larga y media distancia)", "licence": "CC BY 4.0",
+   "licence_url": "https://data.renfe.com/legal", "credit": "Origen de los datos: Renfe Operadora", "credit_url": "https://data.renfe.com",
+   "sources": [{"url": "https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip"}]},
+  {"id": "renfe_cer", "name": "Renfe Cercanías", "licence": "CC BY 4.0",
+   "licence_url": "https://data.renfe.com/legal", "credit": "Origen de los datos: Renfe Operadora", "credit_url": "https://data.renfe.com",
+   "sources": [{"url": "https://ssl.renfe.com/ftransit/Fichero_CER_FOMENTO/fomento_transit.zip"}]},
+  {"id": "balearia", "name": "Baleària", "times": "stop_local", "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos", "credit": "Baleària. Powered by MITRAMS", "credit_url": "https://www.transportes.gob.es//",
+   "sources": [{"url": "https://nap.transportes.gob.es/api/Fichero/download/1527", "key_env": "SCAR_NAP_API_KEY"},
+               {"url": "https://files.mobilitydatabase.org/mdb-2814/latest.zip"}]},
+  {"id": "tussam", "name": "TUSSAM Sevilla", "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos", "credit": "TUSSAM. Powered by MITRAMS", "credit_url": "https://www.transportes.gob.es//",
+   "sources": [{"url": "https://files.mobilitydatabase.org/mdb-2770/latest.zip"}]},
+  {"id": "metrosev", "name": "Metro de Sevilla", "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos", "credit": "Metro de Sevilla. Powered by MITRAMS", "credit_url": "https://www.transportes.gob.es//",
+   "sources": [{"url": "https://files.mobilitydatabase.org/mdb-2781/latest.zip"}]}
+ ]
+}
