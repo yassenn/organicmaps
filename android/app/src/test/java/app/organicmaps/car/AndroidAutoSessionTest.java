@@ -17,11 +17,11 @@ import androidx.car.app.CarContext;
 import androidx.car.app.HandshakeInfo;
 import androidx.car.app.Screen;
 import androidx.car.app.ScreenManager;
+import androidx.car.app.Session;
 import androidx.car.app.SessionInfo;
 import androidx.car.app.model.MessageTemplate;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
-import androidx.lifecycle.LifecycleRegistry;
 import app.organicmaps.R;
 import app.organicmaps.car.screens.ErrorScreen;
 import app.organicmaps.car.screens.MapPlaceholderScreen;
@@ -95,9 +95,12 @@ public class AndroidAutoSessionTest
     return session;
   }
 
-  private static void send(AndroidAutoSession session, Lifecycle.Event event)
+  /** As the host does it: the screens follow too. */
+  private static void send(AndroidAutoSession session, Lifecycle.Event event) throws Exception
   {
-    ((LifecycleRegistry) session.getLifecycle()).handleLifecycleEvent(event);
+    final Method handle = Session.class.getDeclaredMethod("handleLifecycleEvent", Lifecycle.Event.class);
+    handle.setAccessible(true);
+    handle.invoke(session, event);
   }
 
   /** No native library here: a call to the map engine throws. */

@@ -15,11 +15,11 @@ import androidx.annotation.NonNull;
 import androidx.car.app.CarContext;
 import androidx.car.app.HandshakeInfo;
 import androidx.car.app.Screen;
+import androidx.car.app.Session;
 import androidx.car.app.SessionInfo;
 import androidx.car.app.model.MessageTemplate;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
-import androidx.lifecycle.LifecycleRegistry;
 import app.organicmaps.car.screens.ErrorScreen;
 import app.organicmaps.car.util.ThemeUtils;
 import app.organicmaps.sdk.Framework;
@@ -146,9 +146,12 @@ public class CarAppSessionStartTest
     return calls;
   }
 
-  private static void send(TestSession session, Lifecycle.Event event)
+  /** As the host does it: the screens follow too. */
+  private static void send(TestSession session, Lifecycle.Event event) throws Exception
   {
-    ((LifecycleRegistry) session.getLifecycle()).handleLifecycleEvent(event);
+    final Method handle = Session.class.getDeclaredMethod("handleLifecycleEvent", Lifecycle.Event.class);
+    handle.setAccessible(true);
+    handle.invoke(session, event);
   }
 
   private static final class NoDisplay implements app.organicmaps.sdk.display.DisplayChangedListener
