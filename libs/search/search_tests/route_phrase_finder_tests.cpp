@@ -181,5 +181,12 @@ UNIT_TEST(RoutePhrase_ChooseRoute)
   auto const murata = Place("Murata", 38.0, 139.0, 900000, PlaceMatch::Prefix);
   TEST_EQUAL(Choose({terrassa}, {murata, mura}), "Terrassa|Mura", ());
   TEST_EQUAL(Choose({terrassa}, {murata}), "Terrassa|Murata", ());
+
+  // A half of the name of a big town is better than the whole name of a small one far away, but not of a near one.
+  auto const donostia = Place("Donostia-San Sebastián", 43.32, -1.98, 188000, PlaceMatch::Part);
+  auto const sanSebastianPr = Place("San Sebastián", 18.34, -66.99, 40000);
+  auto const sanSebastianNear = Place("San Sebastián", 43.3, -2.5, 180000);
+  TEST_EQUAL(Choose({terrassa}, {sanSebastianPr, donostia}), "Terrassa|Donostia-San Sebastián", ());
+  TEST_EQUAL(Choose({terrassa}, {donostia, sanSebastianNear}), "Terrassa|San Sebastián", ());
 }
 }  // namespace route_phrase_finder_tests

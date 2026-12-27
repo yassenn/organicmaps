@@ -100,7 +100,8 @@ std::vector<string> GetOrdinaryResults(SearchAPI & api, Tasks & tasks, string co
       return;
     found.emplace();
     for (auto const & result : results)
-      found->push_back(DebugPrint(result));
+      found->push_back(result.GetString() + '|' + result.GetAddress() + '|' + DebugPrint(result.GetResultType()) + '|' +
+                       (result.HasPoint() ? DebugPrint(result.GetFeatureCenter()) : ""));
   }});
   while (!found)
     TEST(tasks.RunOne(kTimeout), (query));

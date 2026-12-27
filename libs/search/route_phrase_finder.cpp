@@ -37,6 +37,8 @@ size_t constexpr kMinUnfinishedLatinLetters = 3;
 double constexpr kSamePlaceMeters = 1000.0;
 // Closer places are equally close.
 double constexpr kMinDistanceMeters = 100000.0;
+// Of the rank: as if the population was 2.6 times smaller.
+double constexpr kPartPenalty = 10.0;
 
 std::string_view constexpr kArrow = "→";
 
@@ -184,22 +186,29 @@ bool IsSamePlace(RoutePlace const & lhs, RoutePlace const & rhs)
   return mercator::DistanceOnEarth(lhs.m_center, rhs.m_center) < kSamePlaceMeters;
 }
 
+// Unfinished names don't matter if there are finished ones. "San Sebastian" is rather "Donostia-San Sebastián" than
+// a small town with exactly this name at the other side of the ocean, so a half of the name isn't dropped here.
 std::vector<RoutePlace> GetBestMatches(std::vector<RoutePlace> const & places)
 {
-  auto best = PlaceMatch::None;
-  for (auto const & place : places)
-    best = std::max(best, place.m_match);
+  auto const isFinished = [](RoutePlace const & place) { return place.m_match >= PlaceMatch::Part; };
+  if (std::none_of(places.begin(), places.end(), isFinished))
+    return places;
 
   std::vector<RoutePlace> res;
-  std::copy_if(places.begin(), places.end(), std::back_inserter(res),
-               [best](RoutePlace const & place) { return place.m_match == best; });
+  std::copy_if(places.begin(), places.end(), std::back_inserter(res), isFinished);
   return res;
+}
+
+// Rank (logarithm of the population), lower if only a half of the name was typed.
+double GetWeight(RoutePlace const & place)
+{
+  return place.m_match == PlaceMatch::Part ? place.m_rank - kPartPenalty : place.m_rank;
 }
 
 RoutePlace const & GetBiggest(std::vector<RoutePlace> const & places)
 {
   return *std::max_element(places.begin(), places.end(),
-                           [](auto const & lhs, auto const & rhs) { return lhs.m_rank < rhs.m_rank; });
+                           [](auto const & lhs, auto const & rhs) { return GetWeight(lhs) < GetWeight(rhs); });
 }
 
 // Logarithm of the attraction between the towns: product of populations divided by the squared distance.
@@ -208,7 +217,7 @@ double GetScore(RoutePlace const & from, RoutePlace const & to)
   // The base of the rank, see feature::PopulationToRank().
   static double const kLogBase = std::log(1.1);
   double const distance = std::max(mercator::DistanceOnEarth(from.m_center, to.m_center), kMinDistanceMeters);
-  return from.m_rank + to.m_rank - 2.0 * std::log(distance / kMinDistanceMeters) / kLogBase;
+  return GetWeight(from) + GetWeight(to) - 2.0 * std::log(distance / kMinDistanceMeters) / kLogBase;
 }
 }  // namespace
 
