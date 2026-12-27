@@ -391,8 +391,9 @@ class HazardAlertEngine(
     held?.exit?.let { if (toEnds[it] > MIN_LEFT_M) held.exit = null }
 
     val here = WatchedZone.project(line, fix.lat, fix.lon)
-    if (held != null && zone.id in fix.onItsRoad && bearing != null && here.alongM > INSIDE_MARGIN_M && here.alongM < length - INSIDE_MARGIN_M) {
-      return joinedMidway(fix, zone, held, bearing, here, toEnds, length, oneWay)
+    // Known by its two ends only: its road may run anywhere between them. A drawn line tells his way itself, below.
+    if (held != null && line.size == 2 && zone.id in fix.onItsRoad && bearing != null && here.alongM > INSIDE_MARGIN_M && here.alongM < length - INSIDE_MARGIN_M) {
+      return joinedMidway(fix, zone, held, bearing, here, toEnds, length)
     }
     if (here.distanceM <= INSIDE_CORRIDOR_M && here.alongM > INSIDE_MARGIN_M && here.alongM < length - INSIDE_MARGIN_M) {
       if (bearing == null) return null // which way the driver goes decides what is left: wait for it
@@ -437,7 +438,7 @@ class HazardAlertEngine(
       nearest = toEnds[k]
       entry = k
     }
-    if (nearest == Double.MAX_VALUE) return if (held != null) lateEntry(fix, zone, bearing, toEnds, nearestSoFar) else null
+    if (nearest == Double.MAX_VALUE) return if (held != null) lateEntry(fix, zone, bearing, here, toEnds, nearestSoFar) else null
     return HazardAlert(zone, nearest, zoneLengthM = length, zoneForward = entry == 0)
   }
 
@@ -445,7 +446,9 @@ class HazardAlertEngine(
    * [zone] was kept quiet about until the driver was past its way in, and now he is on its road after all: his
    * road's number changed there, or he turned onto it. What he has not been told he is told now.
    */
-  private fun lateEntry(fix: HazardFix, zone: Hazard, bearing: Double?, toEnds: DoubleArray, nearestSoFar: DoubleArray): HazardAlert? {
+  private fun lateEntry(
+    fix: HazardFix, zone: Hazard, bearing: Double?, here: WatchedZone.Projection, toEnds: DoubleArray, nearestSoFar: DoubleArray,
+  ): HazardAlert? {
     val ends = WatchedZone.ends(zone)?.toList() ?: return null
     if (bearing == null) return null
     val k = (0..if (WatchedZone.isOneWay(zone)) 0 else 1).firstOrNull { k ->
@@ -453,20 +456,22 @@ class HazardAlertEngine(
       toEnds[k] <= LATE_ENTRY_M && nearestSoFar[k] <= INSIDE_CORRIDOR_M &&
         isBehindPoint(fix, way[0], way[1], bearing) && !isBehindPoint(fix, out[0], out[1], bearing)
     } ?: return null
+    // A drawn line runs as its road does: driven the other way, that end is his way out.
+    if (zone.line!!.size > 2 && HazardRouteFilter.headingDeltaDeg(bearing, here.bearingDeg) > 90 != (k == 1)) return null
     return HazardAlert(zone, 0.0, zoneLengthM = maxOf(MIN_LEFT_M, WatchedZone.lengthM(zone) - toEnds[k]), zoneForward = k == 0)
   }
 
   /**
-   * [zone] was kept quiet about and now the map gives its number for his road, between its ends: he joined it
+   * [zone], known by its two ends, was kept quiet about and now the map gives its number for his road: he joined it
    * midway. Its road may run any way there, so the end that lies ahead tells which way he drives it, and nothing
    * is said while none does. Both ahead: the farther one, as he may still be on his way in at the near one.
    */
   private fun joinedMidway(
-    fix: HazardFix, zone: Hazard, held: Held, bearing: Double, here: WatchedZone.Projection, toEnds: DoubleArray, length: Double, oneWay: Boolean,
+    fix: HazardFix, zone: Hazard, held: Held, bearing: Double, here: WatchedZone.Projection, toEnds: DoubleArray, length: Double,
   ): HazardAlert? {
     val ends = WatchedZone.ends(zone)?.toList() ?: return null
     val out = (0..1).filter { !isBehindPoint(fix, ends[it][0], ends[it][1], bearing) }.maxByOrNull { toEnds[it] } ?: return null
-    if (oneWay && out == 0) return null
+    if (WatchedZone.isOneWay(zone) && out == 0) return null
     // At least what the straight line tells of it, and at least the way to that end.
     val left = maxOf(if (out == 1) length - here.alongM else here.alongM, toEnds[out])
     if (left < MIN_LEFT_M) {

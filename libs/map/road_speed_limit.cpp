@@ -161,7 +161,8 @@ std::string PlainNumbers(std::string const & ref)
   std::string numbers;
   strings::Tokenize(ref, ";", [&numbers](std::string_view number)
   {
-    auto const slash = number.rfind('/');
+    // Only the network goes: "ma:national/N1/N6" is a road of two numbers.
+    auto const slash = number.find('/');
     if (slash != std::string_view::npos && IsNetwork(number.substr(0, slash)))
       number.remove_prefix(slash + 1);
     if (number.empty())
