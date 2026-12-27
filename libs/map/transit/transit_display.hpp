@@ -33,10 +33,15 @@ enum class TransitType : uint32_t
   Funicular,
   Trolleybus,
   AirService,
-  WaterService
+  WaterService,
+  // A vehicle type the app doesn't know, drawn in a neutral way.
+  Unknown
 };
 
 extern std::map<TransitType, std::string> const kTransitSymbols;
+
+// Converts a line type from the transit section. Never fails: data can be newer than the app.
+TransitType GetTransitType(std::string const & type);
 
 std::string DebugPrint(TransitType type);
 

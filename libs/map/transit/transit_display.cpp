@@ -11,6 +11,8 @@
 #include <sstream>
 #include <vector>
 
+// Every symbol has to exist in the skins with "-s" and "-m" suffixes,
+// so types without an own symbol reuse a similar one.
 std::map<TransitType, std::string> const kTransitSymbols = {{TransitType::Subway, "transit_subway"},
                                                             {TransitType::LightRail, "transit_light_rail"},
                                                             {TransitType::Monorail, "transit_monorail"},
@@ -18,14 +20,47 @@ std::map<TransitType, std::string> const kTransitSymbols = {{TransitType::Subway
                                                             {TransitType::Tram, "transit_tram"},
                                                             {TransitType::Bus, "transit_bus"},
                                                             {TransitType::Ferry, "transit_ferry"},
-                                                            {TransitType::CableTram, "transit_cable_tram"},
-                                                            {TransitType::AerialLift, "transit_aerial_lift"},
-                                                            {TransitType::Funicular, "transit_funicular"},
-                                                            // Trolleybuses reuse the bus icon (no dedicated
-                                                            // trolleybus symbol; cities don't distinguish them).
+                                                            {TransitType::CableTram, "transit_tram"},
+                                                            {TransitType::AerialLift, "transit_other"},
+                                                            {TransitType::Funicular, "transit_light_rail"},
+                                                            // Cities don't distinguish trolleybuses from buses.
                                                             {TransitType::Trolleybus, "transit_bus"},
-                                                            {TransitType::AirService, "transit_air_service"},
-                                                            {TransitType::WaterService, "transit_water_service"}};
+                                                            {TransitType::AirService, "transit_other"},
+                                                            {TransitType::WaterService, "transit_ferry"},
+                                                            {TransitType::Unknown, "transit_other"}};
+
+TransitType GetTransitType(std::string const & type)
+{
+  if (type == "subway")
+    return TransitType::Subway;
+  if (type == "light_rail")
+    return TransitType::LightRail;
+  if (type == "monorail")
+    return TransitType::Monorail;
+  if (type == "train" || type == "rail")
+    return TransitType::Train;
+
+  if (type == "tram")
+    return TransitType::Tram;
+  if (type == "bus")
+    return TransitType::Bus;
+  if (type == "ferry")
+    return TransitType::Ferry;
+  if (type == "cabletram")
+    return TransitType::CableTram;
+  if (type == "aerial_lift")
+    return TransitType::AerialLift;
+  if (type == "funicular")
+    return TransitType::Funicular;
+  if (type == "trolleybus")
+    return TransitType::Trolleybus;
+  if (type == "air_service")
+    return TransitType::AirService;
+  if (type == "water_service")
+    return TransitType::WaterService;
+
+  return TransitType::Unknown;
+}
 
 std::string DebugPrint(TransitType type)
 {
@@ -46,6 +81,7 @@ std::string DebugPrint(TransitType type)
   case TransitType::Trolleybus: return "Trolleybus";
   case TransitType::AirService: return "AirService";
   case TransitType::WaterService: return "WaterService";
+  case TransitType::Unknown: return "Unknown";
   }
 
   UNREACHABLE();
@@ -80,39 +116,6 @@ int const kStopTitleOffset = 0;
 int const kGateTitleOffset = 0;
 
 std::string const kZeroIcon = "zero-icon";
-
-TransitType GetTransitType(std::string const & type)
-{
-  if (type == "subway")
-    return TransitType::Subway;
-  if (type == "light_rail")
-    return TransitType::LightRail;
-  if (type == "monorail")
-    return TransitType::Monorail;
-  if (type == "train" || type == "rail")
-    return TransitType::Train;
-
-  if (type == "tram")
-    return TransitType::Tram;
-  if (type == "bus")
-    return TransitType::Bus;
-  if (type == "ferry")
-    return TransitType::Ferry;
-  if (type == "cabletram")
-    return TransitType::CableTram;
-  if (type == "aerial_lift")
-    return TransitType::AerialLift;
-  if (type == "funicular")
-    return TransitType::Funicular;
-  if (type == "trolleybus")
-    return TransitType::Trolleybus;
-  if (type == "air_service")
-    return TransitType::AirService;
-  if (type == "water_service")
-    return TransitType::WaterService;
-
-  UNREACHABLE();
-}
 
 namespace helpers
 {

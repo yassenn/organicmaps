@@ -27,7 +27,7 @@ public final class TransitStepInfo
   private TransitStepInfo(int type, @Nullable String distance, @Nullable String distanceUnits, int timeInSec,
                           @Nullable String number, int color, int intermediateIndex)
   {
-    mType = TransitStepType.values()[type];
+    mType = TransitStepType.fromCore(type);
     mDistance = distance;
     mDistanceUnits = distanceUnits;
     mTimeInSec = timeInSec;
