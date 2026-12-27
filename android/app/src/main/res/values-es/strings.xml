@@ -955,4 +955,7 @@
     <string name="scar_place_saved">%1$s guardado: %2$s</string>
     <string name="scar_place_saved_here">%s guardado en tu ubicación actual</string>
     <string name="scar_place_removed">%s eliminado</string>
+    <string name="scar_phrase_route">Ruta: de %1$s a %2$s</string>
+    <string name="scar_phrase_route_regions">%1$s → %2$s</string>
+    <string name="scar_phrase_route_missing_map">Falta un mapa para ir de %1$s a %2$s. Para descargarlo hace falta internet.</string>
 </resources>

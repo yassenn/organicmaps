@@ -73,6 +73,10 @@
           android:layout_height="match_parent"
           android:orientation="vertical">
           <include
+            android:id="@+id/phrase_route"
+            layout="@layout/search_phrase_route"
+            android:visibility="gone" />
+          <include
             android:id="@+id/missing_map"
             layout="@layout/search_missing_map"
             android:visibility="gone" />

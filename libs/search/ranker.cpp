@@ -7,6 +7,7 @@
 #include "search/pre_ranking_info.hpp"
 #include "search/ranking_utils.hpp"
 #include "search/token_slice.hpp"
+#include "search/utils.hpp"
 
 #include "indexer/brands_holder.hpp"
 #include "indexer/data_source.hpp"
@@ -24,8 +25,13 @@
 #include "base/string_utils.hpp"
 
 #include <algorithm>
+#include <map>
 #include <memory>
+#include <numeric>
 #include <optional>
+#include <tuple>
+#include <utility>
+#include <vector>
 
 namespace search
 {
@@ -287,6 +293,311 @@ public:
     return bestScores;
   }
 
+  using Tokens = std::vector<strings::UniString>;
+
+  struct CityNames
+  {
+    // True if one of the names is equal to the requested tokens.
+    bool m_isMatched = false;
+    // In all languages, the longest is the first.
+    std::vector<Tokens> m_names;
+    m2::PointD m_center;
+  };
+
+  // There are a lot of results in the same city, so load it once.
+  CityNames const & GetCityNames(FeatureID const & id, TokenRange const & range)
+  {
+    auto const [it, isInserted] = m_cityNames.try_emplace({id, range});
+    auto & res = it->second;
+    if (!isInserted)
+      return res;
+
+    auto const city = LoadFeature(id);
+    if (!city)
+      return res;
+
+    res.m_center = city->GetCenter();
+    city->ForEachName([&](int8_t lang, std::string_view name)
+    {
+      if (StringUtf8Multilang::IsAltOrOldName(lang))
+        return;
+
+      auto tokens = TokensVector(name).GetTokens();
+      if (tokens.empty())
+        return;
+
+      // Do not allow misprints and partly typed names here: "bar madr" is not about Madrid yet.
+      if (!res.m_isMatched && tokens.size() == range.Size())
+      {
+        res.m_isMatched = true;
+        for (size_t i = 0; i < tokens.size() && res.m_isMatched; ++i)
+          res.m_isMatched = IsEqualToken(range.Begin() + i, tokens[i]);
+      }
+      res.m_names.push_back(std::move(tokens));
+    });
+
+    std::stable_sort(res.m_names.begin(), res.m_names.end(),
+                     [](Tokens const & l, Tokens const & r) { return l.size() > r.size(); });
+    return res;
+  }
+
+  bool IsEqualToken(size_t idx, strings::UniString const & text) const
+  {
+    return m_params.GetToken(idx).AnyOfOriginalOrSynonyms([&text](strings::UniString const & s) { return s == text; });
+  }
+
+  // True if the token is a name of some categories, but the feature has no one of them.
+  bool IsOtherCategoryToken(size_t idx, feature::TypesHolder const & featureTypes)
+  {
+    if (m_categoryTypes.empty())
+    {
+      m_categoryTypes.resize(m_params.GetNumTokens());
+      TokenSlice const allTokens(m_params, TokenRange(0, m_params.GetNumTokens()));
+      ForEachCategoryType(QuerySlice(allTokens), m_ranker.m_params.m_categoryLocales, m_ranker.m_categories,
+                          [this](size_t i, uint32_t type) { m_categoryTypes[i].push_back(type); });
+      for (auto & types : m_categoryTypes)
+        base::SortUnique(types);
+    }
+
+    auto const & types = m_categoryTypes[idx];
+    return !types.empty() &&
+           std::none_of(types.begin(), types.end(), [&](uint32_t t) { return featureTypes.HasWithSubclass(t); });
+  }
+
+  struct NameMatch
+  {
+    // True if the name has no other words, except the requested ones.
+    bool IsFull() const { return m_isAllNameUsed && !m_isPrefixUsed; }
+
+    // Less is better: misprints, then not finished word.
+    size_t GetMismatch() const { return 2 * m_errorsMade.m_errorsMade + (m_isPrefixUsed ? 1 : 0); }
+
+    ErrorsMade m_errorsMade{0};
+    bool m_isAltOrOldName = false;
+    bool m_isPrefixUsed = false;
+    bool m_isAllNameUsed = false;
+  };
+
+  // Checks that all |queryTokens| are matched by the different words of the |name| in any order.
+  std::optional<NameMatch> MatchName(std::vector<size_t> const & queryTokens, TokensVector name)
+  {
+    NameMatch match;
+    std::vector<bool> isUsed(name.Size(), false);
+    size_t usedCount = 0;
+    for (size_t const idx : queryTokens)
+    {
+      ErrorsMade errors;
+      size_t bestIdx = 0;
+      bool isPrefix = false;
+      auto const update = [&](ErrorsMade const & e, size_t i, bool prefix)
+      {
+        if (e.IsBetterThan(errors))
+        {
+          errors = e;
+          bestIdx = i;
+          isPrefix = prefix;
+        }
+      };
+
+      // Exact match is the most common and does not need the expensive DFA.
+      for (size_t i = 0; i < name.Size() && !errors.IsValid(); ++i)
+        if (!isUsed[i] && IsEqualToken(idx, name.Token(i)))
+          update(ErrorsMade(0), i, false /* prefix */);
+
+      if (!errors.IsValid())
+      {
+        auto const & token = m_params.GetToken(idx);
+        for (size_t i = 0; i < name.Size(); ++i)
+        {
+          if (isUsed[i])
+            continue;
+          update(impl::GetErrorsMade(token, name.Token(i), name.DFA(i)), i, false /* prefix */);
+          if (m_params.IsPrefixToken(idx))
+            update(impl::GetPrefixErrorsMade(token, name.Token(i), name.DFA(i)), i, true /* prefix */);
+        }
+        if (!errors.IsValid())
+          return {};
+      }
+
+      isUsed[bestIdx] = true;
+      ++usedCount;
+      match.m_isPrefixUsed |= isPrefix;
+      match.m_errorsMade += errors;
+    }
+    match.m_isAllNameUsed = usedCount == name.Size();
+    return match;
+  }
+
+  // Checks that the feature's name has the city's name inside and that other tokens from |range| are matched by the
+  // rest of the name.
+  // City's name in the feature may be in another language: "Aéroport de Séville" for the "aéroport sevilla" query.
+  std::optional<NameMatch> MatchCityInName(FeatureType & ft, CityNames const & city, TokenRange const & range,
+                                           TokenRange const & cityRange)
+  {
+    std::vector<size_t> otherTokens;
+    for (size_t const i : range)
+      if (i < cityRange.Begin() || i >= cityRange.End())
+        otherTokens.push_back(i);
+    if (otherTokens.empty())
+      return {};
+
+    std::optional<NameMatch> best;
+    auto const processName = [&](std::string_view name, bool isAltOrOldName)
+    {
+      Tokens rest = TokensVector(name).GetTokens();
+      auto const isCityCut = std::any_of(city.m_names.begin(), city.m_names.end(), [&rest](Tokens const & cityName)
+      {
+        auto const it = std::search(rest.begin(), rest.end(), cityName.begin(), cityName.end());
+        if (it == rest.end())
+          return false;
+        rest.erase(it, it + cityName.size());
+        return true;
+      });
+      if (!isCityCut)
+        return;
+
+      auto match = MatchName(otherTokens, TokensVector(std::move(rest)));
+      if (!match)
+        return;
+      match->m_isAltOrOldName = isAltOrOldName;
+
+      auto const getKey = [](NameMatch const & m)
+      { return std::make_tuple(m.m_isAltOrOldName, m.m_errorsMade.m_errorsMade, !m.IsFull()); };
+      if (!best || getKey(*match) < getKey(*best))
+        best = match;
+    };
+
+    for (auto const lang : m_params.GetLangs())
+    {
+      std::string_view const name = ft.GetName(lang);
+      if (name.empty())
+        continue;
+
+      if (StringUtf8Multilang::IsAltOrOldName(lang))
+        strings::Tokenize(name, ";", [&processName](std::string_view n) { processName(n, true); });
+      else
+        processName(name, false);
+    }
+    return best;
+  }
+
+  // Matches the whole query with the beginning of the name, so the "Sevilla" metro stop is not a match for "sevilla
+  // station". "Pizzeria Napoli Gràcia" is a match for "pizzeria napoli", but other words before the requested ones mean
+  // another object: "Bar Puerto de Algeciras".
+  void SetNearNameMismatch(FeatureType & ft, RankerResult & res)
+  {
+    size_t const count = m_params.GetNumTokens();
+    if (count < 2)
+      return;
+
+    std::vector<size_t> tokens(count);
+    std::iota(tokens.begin(), tokens.end(), 0);
+
+    for (auto const lang : m_params.GetLangs())
+    {
+      if (StringUtf8Multilang::IsAltOrOldName(lang))
+        continue;
+      auto name = TokensVector(ft.GetName(lang)).GetTokens();
+      if (name.size() < count)
+        continue;
+      bool const isLonger = name.size() > count;
+      name.resize(count);
+      auto const match = MatchName(tokens, TokensVector(std::move(name)));
+      if (!match)
+        continue;
+
+      auto const mismatch = match->GetMismatch();
+      if (!res.m_nearNameMismatch ||
+          std::tie(mismatch, isLonger) < std::tie(*res.m_nearNameMismatch, res.m_isNearNameLonger))
+      {
+        res.m_nearNameMismatch = mismatch;
+        res.m_isNearNameLonger = isLonger;
+      }
+    }
+  }
+
+  void SetExactNameFlags(FeatureType & ft, m2::PointD const & center, RankingInfo const & info, RankerResult & res)
+  {
+    if (m_isViewportMode || info.m_categorialRequest)
+      return;
+
+    if (!Model::IsPoiOrBuilding(info.m_type) && info.m_type != Model::TYPE_UNCLASSIFIED)
+      return;
+
+    double constexpr kNearDistanceM = 50.0E3;
+    if (mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot) <= kNearDistanceM)
+      SetNearNameMismatch(ft, res);
+    else if (info.m_cityInName)
+      res.m_farNameMismatch = m_cityInNameMismatch;
+  }
+
+  // Feature with the city in its own name should be ranked not worse than other features in this city, so distance is
+  // measured from the city's center for both. Near features with the same name are processed in PreferExactNames.
+  // Streets are skipped, because "Calle Algeciras" is usually not in Algeciras.
+  void UpdateByCityInName(FeatureType & ft, feature::TypesHolder const & featureTypes, m2::PointD const & center,
+                          PreRankingInfo const & preInfo, RankingInfo & info)
+  {
+    // Distance doesn't matter for the viewport search, and all features are already in the viewport.
+    if (m_isViewportMode || !ft.HasName() ||
+        !(Model::IsPoiOrBuilding(info.m_type) || info.m_type == Model::TYPE_UNCLASSIFIED))
+    {
+      return;
+    }
+
+    bool const isSeparateCity = preInfo.m_cityId.IsValid();
+    auto const & cityId = isSeparateCity ? preInfo.m_cityId : preInfo.m_cityInNameId;
+    if (!cityId.IsValid())
+      return;
+
+    auto cityRange = preInfo.m_cityInNameRange;
+    if (isSeparateCity)
+    {
+      cityRange = preInfo.m_tokenRanges[Model::TYPE_CITY];
+      if (cityRange.Empty())
+        cityRange = preInfo.m_tokenRanges[Model::TYPE_VILLAGE];
+    }
+
+    // All the requested words should be in the feature's name or in the city, without streets, suburbs or missed words.
+    auto const & range = preInfo.InnermostTokenRange();
+    if (range.Size() + (isSeparateCity ? cityRange.Size() : 0) != m_params.GetNumTokens())
+      return;
+
+    auto const & cityNames = GetCityNames(cityId, cityRange);
+    if (!cityNames.m_isMatched)
+      return;
+
+    auto const match = MatchCityInName(ft, cityNames, range, cityRange);
+    if (!match)
+      return;
+
+    // The word is a category's name, but the feature has another type: car park or bus stop for the "hotel barcelona".
+    for (size_t const i : range)
+      if ((i < cityRange.Begin() || i >= cityRange.End()) && IsOtherCategoryToken(i, featureTypes))
+        return;
+
+    RankingInfo updated = info;
+    updated.m_pureCats = false;
+
+    updated.m_cityInName = true;
+    updated.m_distanceToPivot = std::min(mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot),
+                                         mercator::DistanceOnEarth(center, cityNames.m_center));
+
+    if (match->IsFull())
+      updated.m_nameScore = NameScore::FULL_MATCH;
+    else if (match->m_isAltOrOldName != info.m_isAltOrOldName)
+      updated.m_nameScore = NameScore::SUBSTRING;  // Previous score is for the other name.
+    updated.m_errorsMade = match->m_errorsMade;
+    updated.m_isAltOrOldName = match->m_isAltOrOldName;
+    updated.m_matchedFraction = 1.0f;
+
+    // The name can be matched better without the city: name = "Santa Justa", alt_name = "Sevilla-Santa Justa".
+    if (updated.GetLinearModelRank() > info.GetLinearModelRank())
+    {
+      info = updated;
+      m_cityInNameMismatch = match->GetMismatch();
+    }
+  }
+
   std::optional<RankerResult> operator()(PreRankerResult const & preResult)
   {
     m2::PointD center;
@@ -363,6 +674,7 @@ public:
       info.m_commonTokensFactor = std::min(3, std::max(0, count - int(info.m_tokenRanges[info.m_type].Size())));
     }
 
+    SetExactNameFlags(*ft, center, info, res);
     res.SetRankingInfo(info, m_isViewportMode);
     if (m_params.m_useDebugInfo)
       res.m_dbgInfo = std::make_shared<RankingInfo>(std::move(info));
@@ -631,6 +943,9 @@ private:
         info.m_errorsMade = ErrorsMade(0);
     }
     info.m_falseCats = categoriesInfo.IsFalseCategories();
+
+    if (!info.m_categorialRequest)
+      UpdateByCityInName(ft, featureTypes, center, preInfo, info);
   }
 
   uint16_t NormalizeRank(uint16_t rank, Model::Type type, m2::PointD const & center, std::string const & country,
@@ -676,6 +991,12 @@ private:
   ReverseGeocoder const & m_reverseGeocoder;
   Geocoder::Params const & m_params;
   bool m_isViewportMode;
+  // For the last feature with RankingInfo::m_cityInName.
+  size_t m_cityInNameMismatch = 0;
+
+  std::map<std::pair<FeatureID, TokenRange>, CityNames> m_cityNames;
+  // Category types for each token of the query, filled on demand.
+  std::vector<std::vector<uint32_t>> m_categoryTypes;
 
   std::unique_ptr<FeaturesLoaderGuard> m_loader;
 };
@@ -810,6 +1131,7 @@ void Ranker::UpdateResults(bool lastUpdate)
 
   /// @todo Unroll this function into loop here with Cancelled check.
   MakeRankerResults();
+  PreferExactNames();
   RemoveDuplicatingLinear(m_tentativeResults);
 
   if (m_tentativeResults.empty())
@@ -935,6 +1257,72 @@ void Ranker::MakeRankerResults()
   };
 
   m_preRankerResults.clear();
+}
+
+void Ranker::PreferExactNames()
+{
+  // Some results can be left from the previous batch, start from their own ranks.
+  for (auto & r : m_tentativeResults)
+  {
+    r.m_finalRank -= r.m_exactNameBonus;
+    r.m_exactNameBonus = 0.0;
+  }
+
+  // Moves all |isPreferred| results above the best |isOther| one and keeps their order.
+  auto const prefer = [this](auto && isPreferred, auto && isOther)
+  {
+    std::optional<double> preferred, other;
+    for (auto const & r : m_tentativeResults)
+    {
+      if (isPreferred(r))
+        preferred = std::max(preferred.value_or(r.m_finalRank), r.m_finalRank);
+      else if (isOther(r))
+        other = std::max(other.value_or(r.m_finalRank), r.m_finalRank);
+    }
+    if (!preferred || !other || *preferred > *other)
+      return;
+
+    double constexpr kEps = 1.0E-6;
+    double const delta = *other - *preferred + kEps;
+    for (auto & r : m_tentativeResults)
+    {
+      if (isPreferred(r))
+      {
+        r.m_finalRank += delta;
+        r.m_exactNameBonus += delta;
+      }
+    }
+  };
+
+  // "pizzeria napoli": the one next to the user is better than the same one in Napoli, if it's matched not worse.
+  std::optional<size_t> farMismatch;
+  RankerResult const * bestFar = nullptr;
+  for (auto const & r : m_tentativeResults)
+  {
+    if (!r.m_farNameMismatch)
+      continue;
+    farMismatch = std::min(farMismatch.value_or(*r.m_farNameMismatch), *r.m_farNameMismatch);
+    if (!bestFar || r.m_finalRank > bestFar->m_finalRank ||
+        (r.m_finalRank == bestFar->m_finalRank && r.GetID() < bestFar->GetID()))
+    {
+      bestFar = &r;
+    }
+  }
+  if (farMismatch)
+  {
+    // The bus stop "Puerto de Barcelona - Mar Mediterráneo" is not a port, unlike "Pizzeria Napoli Gràcia".
+    auto const getKind = [](RankerResult const & r)
+    { return Model::IsPoi(r.m_info.m_type) ? r.m_info.m_classifType.poi : PoiType::General; };
+    auto const farKind = getKind(*bestFar);
+    auto const isNear = [&](RankerResult const & r)
+    {
+      return r.m_nearNameMismatch && *r.m_nearNameMismatch <= *farMismatch &&
+             (!r.m_isNearNameLonger || getKind(r) == farKind);
+    };
+    prefer(isNear, [](RankerResult const & r) { return r.m_farNameMismatch.has_value(); });
+    // And "Pizzeria Napoli" is better than "Pizzeria Napoli Gràcia".
+    prefer([&](RankerResult const & r) { return isNear(r) && !r.m_isNearNameLonger; }, isNear);
+  }
 }
 
 void Ranker::GetBestMatchName(FeatureType & f, std::string & name) const

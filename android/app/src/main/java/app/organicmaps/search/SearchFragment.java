@@ -41,6 +41,7 @@ import app.organicmaps.sdk.location.LocationListener;
 import app.organicmaps.sdk.location.LocationState;
 import app.organicmaps.sdk.routing.RouteMarkType;
 import app.organicmaps.sdk.routing.RoutingController;
+import app.organicmaps.sdk.search.PhraseRoute;
 import app.organicmaps.sdk.search.SearchEngine;
 import app.organicmaps.sdk.search.SearchListener;
 import app.organicmaps.sdk.search.SearchRecents;
@@ -81,6 +82,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
   private PlaceholderView mResultsPlaceholder;
   private SearchShimmerView mShimmerView;
   private MissingMapController mMissingMap;
+  private PhraseRouteController mPhraseRoute;
   private SearchPageViewModel mSearchViewModel;
   private MapButtonsViewModel mMapButtonsViewModel;
 
@@ -474,6 +476,8 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
     mResultsPlaceholder.setContent(R.string.search_not_found, R.string.search_not_found_query);
     mShimmerView = mResultsFrame.findViewById(R.id.search_shimmer);
     mMissingMap = new MissingMapController(mResultsFrame.findViewById(R.id.missing_map), mSearchViewModel, this::runSearch);
+    mPhraseRoute = new PhraseRouteController(mResultsFrame.findViewById(R.id.phrase_route), mMissingMap,
+                                             this::onPhraseRouteClicked);
     mSearchAdapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
       @Override
       public void onChanged()
@@ -511,7 +515,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
       updateFrames();
       updateResultsPlaceholder();
       if (!mSearchRunning)
-        mMissingMap.onSearchEnd(getQuery(), isCategory());
+        mPhraseRoute.onSearchEnd(getQuery(), isCategory());
       // Cached results already satisfy any pending restore request — consume it so the
       // mSearchEnabledObserver doesn't wipe the adapter and re-fire a fresh search.
       mSearchViewModel.clearPendingRequest();
@@ -722,7 +726,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
     if (mSearchRunning && isAdded())
     {
       updateSearchView();
-      mMissingMap.onSearchEnd(getQuery(), isCategory());
+      mPhraseRoute.onSearchEnd(getQuery(), isCategory());
     }
   }
 
@@ -754,6 +758,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
     // results are no longer needed.
     SearchEngine.INSTANCE.cancel();
     mMissingMap.onSearchStart();
+    mPhraseRoute.onSearchStart();
 
     boolean hasLocation = mLastPosition.valid;
     double lat = mLastPosition.lat;
@@ -819,6 +824,27 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
   public void onPlaceMapFound(@NonNull String countryId, long timestamp)
   {
     mMissingMap.onPlaceMapFound(countryId, getQuery(), timestamp);
+  }
+
+  @Override
+  public void onPhraseRouteFound(@Nullable PhraseRoute route, long timestamp)
+  {
+    mPhraseRoute.onPhraseRouteFound(route, getQuery(), timestamp);
+  }
+
+  private void onPhraseRouteClicked(@NonNull PhraseRoute route)
+  {
+    // A tap on the sheet that is sliding away must not replace the plan.
+    if (mSearchViewModel.isSearchClosed() || !(requireActivity() instanceof MwmActivity activity))
+      return;
+
+    if (Config.isSearchHistoryEnabled())
+    {
+      SearchRecents.add(getQuery(), requireContext());
+      mSearchViewModel.notifyHistoryChanged();
+    }
+    activity.planRoute(MapObject.createMapObject(MapObject.SEARCH, route.from.name, "", route.from.lat, route.from.lon),
+                       MapObject.createMapObject(MapObject.SEARCH, route.to.name, "", route.to.lat, route.to.lon));
   }
 
   @Override
@@ -1103,6 +1129,7 @@ public class SearchFragment extends Fragment implements SearchListener, Categori
 
       mSearchViewModel.setCurrentToolbarCategorical(isCategory());
       mMissingMap.reset();
+      mPhraseRoute.reset();
 
       if (query.trim().isEmpty())
       {

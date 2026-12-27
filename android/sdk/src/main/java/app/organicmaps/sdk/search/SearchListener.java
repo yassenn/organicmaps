@@ -2,6 +2,7 @@ package app.organicmaps.sdk.search;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 /**
  * Native search will return results via this interface.
@@ -35,5 +36,15 @@ public interface SearchListener
   @Keep
   @SuppressWarnings("unused")
   default void onPlaceMapFound(@NonNull String countryId, long timestamp)
+  {}
+
+  /**
+   * @param route     Both ends of the route named in the query, or {@code null} if they are not found.
+   * @param timestamp Timestamp of the {@link SearchEngine#findPhraseRoute} request.
+   */
+  // Called by JNI.
+  @Keep
+  @SuppressWarnings("unused")
+  default void onPhraseRouteFound(@Nullable PhraseRoute route, long timestamp)
   {}
 }
