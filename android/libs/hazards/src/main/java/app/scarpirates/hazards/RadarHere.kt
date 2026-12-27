@@ -32,6 +32,7 @@ object RadarHere {
   private const val WAY_KEPT_M = 100.0
   private const val SAME_PLACE_M = 200.0
   private const val SAME_WAY_DEG = 45.0
+  private const val KNOWN_CAMERA_M = 100.0
   private const val SIGHTING_HOURS = 2
 
   enum class Result { SAVED, ALREADY_MARKED, NO_POSITION, NO_DIRECTION, NOT_IN_ZONE, FAILED }
@@ -222,7 +223,8 @@ object RadarHere {
     if (undoable(nowMs) != null) return done.onTapDone(Result.ALREADY_MARKED)
     val zone = zone?.takeIf { isOffered(nowMs) }
     if (zone == null && !anywhere) return done.onTapDone(Result.NOT_IN_ZONE)
-    val here = place?.takeIf { nowMs - it.atMs <= FRESH_FIX_MS && (it.accuracyM ?: 0f) <= MAX_ACCURACY_M }
+    // A fix from the future, the clock having been set back, may be of any age.
+    val here = place?.takeIf { nowMs - it.atMs in 0..FRESH_FIX_MS && (it.accuracyM ?: 0f) <= MAX_ACCURACY_M }
       ?: return done.onTapDone(Result.NO_POSITION)
     val heading = wayAt(here.fix, nowMs) ?: return done.onTapDone(Result.NO_DIRECTION)
     val fixed = zone == null || WatchedZone.isRadarStretch(zone)
@@ -245,7 +247,7 @@ object RadarHere {
     val app = context.applicationContext
     writes.execute {
       val result = try {
-        store(app, tapped, fixed, nowMs)
+        store(app, tapped, fixed, inZone = zone != null, nowMs)
       } catch (_: Exception) {
         Result.FAILED
       }
@@ -259,11 +261,14 @@ object RadarHere {
     }
   }
 
-  private fun store(context: Context, tapped: Saved, fixed: Boolean, nowMs: Long): Result = HazardStore(context).use { store ->
+  private fun store(context: Context, tapped: Saved, fixed: Boolean, inZone: Boolean, nowMs: Long): Result = HazardStore(context).use { store ->
     val mark = tapped.mark
-    val same = store.marks(HazardTimes.nowUtc(nowMs)).firstOrNull { isSamePlace(it, mark) }
-    // He is standing at it: the new mark must not warn him on the spot.
-    HazardAlertService.countAsWarned(same?.id ?: mark.id, nowMs)
+    val nowUtc = HazardTimes.nowUtc(nowMs)
+    val same = store.marks(nowUtc).firstOrNull { isSamePlace(it, mark) }
+    val known = if (same == null && !inZone) knownCamera(store, mark, HazardDirectionStore(context).all(), nowUtc) else null
+    // He is standing at it: neither the new mark nor the camera must warn him on the spot.
+    HazardAlertService.countAsWarned(same?.id ?: known?.id ?: mark.id, nowMs)
+    if (known != null) return@use Result.ALREADY_MARKED
     if (same != null) {
       // Seen again: a sighting lasts from the last time, and a fixed radar stays one.
       val now = when {
@@ -287,6 +292,23 @@ object RadarHere {
     HazardStore(context).use { it.activeHazardById(id, HazardTimes.nowUtc(System.currentTimeMillis())) }?.expiresAt == null
   } catch (_: Exception) {
     true
+  }
+
+  /** The published camera that [mark] is, if any: a mark beside it would warn him twice at one spot. */
+  private fun knownCamera(store: HazardStore, mark: Hazard, answers: Map<String, UserDirection>, nowUtc: String): Hazard? {
+    val way = mark.heading?.toDouble() ?: return null
+    val dLat = KNOWN_CAMERA_M / 111_000.0
+    val dLon = dLat / Math.cos(Math.toRadians(mark.lat)).coerceAtLeast(0.01)
+    return store.activeHazardsInBox(nowUtc, mark.lat - dLat, mark.lon - dLon, mark.lat + dLat, mark.lon + dLon).firstOrNull { camera ->
+      if (camera.type != HazardType.FIXED_CAMERA || camera.line != null) return@firstOrNull false
+      if (isMark(camera.id) || !HazardAlertEngine.isPublishedRow(camera)) return@firstOrNull false
+      if (WatchedZone.meters(camera.lat, camera.lon, mark.lat, mark.lon) > KNOWN_CAMERA_M) return@firstOrNull false
+      when (answers[camera.id]) {
+        UserDirection.OPPOSITE -> false
+        UserDirection.OURS -> true
+        else -> camera.heading?.let { HazardRouteFilter.headingDeltaDeg(it.toDouble(), way) <= SAME_WAY_DEG } ?: true
+      }
+    }
   }
 
   private fun isSamePlace(a: Hazard, b: Hazard): Boolean {

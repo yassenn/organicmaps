@@ -632,6 +632,77 @@ class RadarHereTest {
     assertEquals(3, marks().size)
   }
 
+  private fun camera(northKm: Double, heading: Int?, type: HazardType = HazardType.FIXED_CAMERA, id: String = "osm-n1") =
+    Hazard(id, type, at(northKm)[0], at(northKm)[1], heading = heading, createdAt = "2026-12-22T00:00:00Z")
+
+  @Test
+  fun aTapAtACameraTheAppKnowsSavesNothing() {
+    for (heading in listOf(0, 40, null)) {
+      fresh()
+      put(camera(3.05, heading))
+      fix(at(2.0), 0.0) // out of its reach: not warned yet
+      fix(at(3.0), 0.0)
+      assertEquals("heading $heading", Result.ALREADY_MARKED, tap(anywhere = true))
+      assertNull("heading $heading", RadarHere.undoable(clock))
+      assertEquals("heading $heading", 0, marks().size)
+      later()
+      assertEquals("heading $heading: one warning on the next pass", listOf("osm-n1"), drive(1.0, 6.0).map { it.second.id })
+      later()
+    }
+    // He said that it is on his side, whatever the data has.
+    HazardDirectionStore(context).set("osm-n1", UserDirection.OURS)
+    put(camera(3.05, 180))
+    fix(at(3.0), 0.0)
+    assertEquals(Result.ALREADY_MARKED, tap(anywhere = true))
+  }
+
+  @Test
+  fun aTapAtACameraTheAppKnowsCountsAsItsWarning() {
+    put(camera(3.05, 0))
+    fix(at(3.0), 0.0)
+    HazardAlertService.reset()
+    assertEquals(Result.ALREADY_MARKED, tap(anywhere = true))
+    assertEquals(0, drive(3.0, 3.04).size)
+  }
+
+  @Test
+  fun aCameraThatIsNotThisRadarDoesNotStopTheTap() {
+    val others = mapOf(
+      "the opposite way" to camera(3.05, 180),
+      "120 m away" to camera(3.12, 0),
+      "for the red light" to camera(3.0, 0, HazardType.RED_LIGHT_CAMERA),
+      "a section" to camera(3.0, 0).copy(line = listOf(at(2.9), at(3.5))),
+      "answered other side" to camera(3.0, null, id = "osm-n2"),
+    )
+    HazardDirectionStore(context).set("osm-n2", UserDirection.OPPOSITE)
+    for ((label, other) in others) {
+      fresh()
+      put(other)
+      fix(at(3.0), 0.0)
+      assertEquals(label, Result.SAVED, tap(anywhere = true))
+      store { s -> (marks().map { it.id } + other.id).forEach { s.replaceLiveSource(it, emptyList()) } }
+      later()
+    }
+  }
+
+  @Test
+  fun inAZoneAKnownCameraChangesNothing() {
+    put(spanish, camera(3.05, 0))
+    drive(-1.0, 3.0)
+    assertTrue(offered)
+    assertEquals(Result.SAVED, tap(anywhere = true))
+    assertEquals(HazardType.MOBILE_CAMERA, marks().single().type)
+  }
+
+  @Test
+  fun aFixFromTheFutureIsNoFix() {
+    drive(1.0, 3.0)
+    clock -= 60_000 // the clock was set back
+    assertEquals(Result.NO_POSITION, tap(anywhere = true))
+    fix(at(3.0), 0.0)
+    assertEquals(Result.SAVED, tap(anywhere = true))
+  }
+
   @Test
   fun aSightingMarkedAgainOutsideTheZoneBecomesFixedAndStaysSo() {
     put(spanish)
