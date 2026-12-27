@@ -156,6 +156,87 @@ class DrivenRoadTest {
     assertTrue("${said[0].alert.zoneLengthM} m", said[0].alert.zoneLengthM!! > 7_500)
   }
 
+  /** Its ends are 6 km apart, its road swings 3 km out of the search around him; he crossed the line between them before. */
+  @Test
+  fun aStretchHeldBackIsNotForgottenWhereItsRoadSwingsFarOut() {
+    store(listOf(zone("swings", "CV-13", 0.0 to 0.0, 0.0 to 6_000.0)))
+    // North over the line on the N-340, and 3.2 km on he turns onto the CV-13: to its one end, or to the other.
+    for ((east, sign) in listOf(6_000.0 to 1, 0.0 to -1)) {
+      HazardAlertService.reset()
+      val path = listOf(-3_000.0 to 3_000.0, 3_200.0 to 3_000.0, 3_200.0 to 3_000.0 + sign * 2_000, 0.0 to east)
+      val said = drive(path) { n, e -> if (Math.abs(e - 3_000) < 1) "N-340" else "CV-13" }
+      assertEquals(listOf("swings"), said.ids())
+      assertTrue("${said[0].north} ${said[0].east}", said[0].north > 3_100 && Math.abs(said[0].east - 3_000) <= 100)
+      assertTrue("${said[0].alert.zoneLengthM}", said[0].alert.zoneLengthM!! >= 3_000)
+      assertEquals(sign > 0, said[0].alert.zoneForward)
+    }
+  }
+
+  @Test
+  fun aStretchHeldBackIsForgottenOnceHeIsWellAwayFromIt() {
+    store(listOf(zone("behind", "CV-13", 0.0 to 0.0, 0.0 to 6_000.0)))
+    val said = drive(listOf(-3_000.0 to 3_000.0, 25_000.0 to 3_000.0, 25_000.0 to 6_000.0)) { n, _ -> if (n < 24_990) "N-340" else "CV-13" }
+    assertEquals(emptyList<String>(), said.ids())
+    // Nor is the map asked about it for the rest of the trip.
+    val before = lookups
+    drive(listOf(25_000.0 to 6_000.0, 25_000.0 to 12_000.0)) { _, _ -> "CV-13" }
+    assertEquals(before, lookups)
+  }
+
+  /** The road leaves the line between its ends at up to 80 degrees, and he joins it there. */
+  @Test
+  fun whichWayIsLeftIsToldByTheEndAheadNotByTheLine() {
+    store(listOf(zone("steep", "CV-13", 0.0 to 0.0, 0.0 to 6_000.0)))
+    for (outM in listOf(1_000.0, 1_400.0, 1_650.0)) for (back in listOf(false, true)) {
+      HazardAlertService.reset()
+      // Over the line on the N-340, then onto the CV-13 where it climbs away from the line, steeply.
+      val x = { e: Double -> if (back) 6_000 - e else e }
+      val path = listOf(-2_500.0 to x(700.0), 200.0 to x(700.0), outM to x(700.0 + (outM - 200) * 0.25), outM to x(4_000.0), 0.0 to x(6_000.0))
+      val said = drive(path) { n, _ -> if (n < 200) "N-340" else "CV-13" }
+      assertEquals("$outM $back", listOf("steep"), said.ids())
+      assertTrue("$outM $back: ${said[0].north}", said[0].north <= 300)
+      assertEquals(!back, said[0].alert.zoneForward)
+      assertTrue(said[0].alert.zoneLengthM!! >= 5_000)
+    }
+  }
+
+  /** He joins it 200 m before its end, or a little more, and drives out of it. */
+  @Test
+  fun drivingOutOfItSaysNothing() {
+    store(listOf(zone("ends", "CV-13", 0.0 to 0.0, 0.0 to 5_000.0)))
+    for (leftM in listOf(120.0, 200.0, 280.0)) for (known in listOf(true, false)) {
+      HazardAlertService.reset()
+      val path = listOf(-3_000.0 to leftM, 0.0 to leftM, 0.0 to -3_000.0)
+      val said = drive(path) { n, _ -> if (n < -30) "N-340" else if (known) "CV-13" else "" }
+      assertEquals("$leftM $known", emptyList<String>(), said.ids())
+    }
+  }
+
+  @Test
+  fun aNumberThatIsNotReadWhollySilencesNothing() {
+    store(listOf(zone("own", "N-340", 0.0 to 0.0, 5_000.0 to 0.0)))
+    for (text in listOf("N 340;A-7", "A-7;N 340", "N-340/A-7", "A-7/N-340", "A-7;N340 vieja", "A-7;Ronda 3", "A-7 (N-340)", "A-7;?")) {
+      HazardAlertService.reset()
+      val said = drive(straightOn) { _, _ -> text }
+      assertEquals(text, listOf("own"), said.ids())
+      assertEquals(text, -500.0, said[0].north, 30.0)
+    }
+    HazardAlertService.reset()
+    assertEquals(emptyList<String>(), drive(straightOn) { _, _ -> "A 7;E 15" }.ids())
+  }
+
+  /** The map of the place is downloaded, or changed, on the way. */
+  @Test
+  fun whatTheMapWritesAtTheEndsIsAskedAgain() {
+    store(listOf(crossing))
+    HazardAlertService.roadNumbersAroundLookup = { _, _ -> "" }
+    assertEquals(listOf("crossing"), drive(straightOn, map = ::junction).ids())
+    HazardAlertService.roadNumbersAroundLookup = { _, _ -> "CV-13;N-340" }
+    // He drives on for a while, and comes by again.
+    drive(listOf(3_000.0 to 0.0, 12_000.0 to 0.0), map = ::junction)
+    assertEquals(emptyList<String>(), drive(listOf(12_000.0 to 0.0, -3_000.0 to 0.0), map = ::junction).ids())
+  }
+
   @Test
   fun aBridgeOverTheOtherRoadKeepsItSilent() {
     // The zone passes under him, begun 2 km before.

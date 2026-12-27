@@ -150,6 +150,8 @@ UNIT_TEST(RoadNumber_PlainNumbers)
   TEST_EQUAL(PlainNumbers(""), "", ());
   TEST_EQUAL(PlainNumbers("N-340"), "N-340", ());
   TEST_EQUAL(PlainNumbers("ES:A-road/A-62;e-road/E 80"), "A-62;E 80", ());
+  TEST_EQUAL(PlainNumbers("N-340/A-7"), "N-340/A-7", ());
+  TEST_EQUAL(PlainNumbers("N-VI/A-6;GL:AG-highway/AG-55"), "N-VI/A-6;AG-55", ());
   TEST_EQUAL(PlainNumbers("ES:CL:Básica/CL-517;;ES. N-road/"), "CL-517", ());
 }
 
