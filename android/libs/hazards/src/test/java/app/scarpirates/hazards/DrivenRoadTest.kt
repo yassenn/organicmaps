@@ -147,7 +147,7 @@ class DrivenRoadTest {
     val end = packed1281.line!![1].let { metres(it[0], it[1]) }
     fun from(north: Double, east: Double) = Pair(start.first + north, start.second + east)
     // North-east on the CL-527 to the stretch's first end, round the bend there, then down the ZA-330.
-    val path = listOf(from(-1_100.0, -1_600.0), from(-55.0, -30.0), from(-52.0, -5.0), from(-70.0, 11.0), from(-95.0, 0.0), from(-400.0, -80.0), end)
+    val path = listOf(from(-1_400.0, -1_600.0), from(-600.0, -450.0), from(-55.0, -30.0), from(-52.0, -5.0), from(-70.0, 11.0), from(-95.0, 0.0), from(-400.0, -80.0), end)
     val said = drive(path) { n, e ->
       val fromStart = Math.hypot(n - start.first, e - start.second)
       if (fromStart < 100 && e - start.second > -40) "" else if (n - start.first < -90 && e - start.second > (n - start.first) * 0.5) "ZA-330" else "CL-527"
