@@ -41,6 +41,18 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">Vyrazit hned</string>
+    <string name="timetable_departure">Odjezd</string>
+    <string name="timetable_arrival">Příjezd</string>
+    <string name="timetable_valid_until">Jízdní řád platí do %s</string>
+    <string name="timetable_times_unknown">Časy plavby nejsou známy, ověřte u dopravce</string>
+    <string name="timetable_estimates">Časy jsou odhady, nejsou z jízdního řádu</string>
+    <string name="timetable_out_of_date">Jízdní řád je zastaralý</string>
+    <string name="timetable_sources">Zdroje jízdních řádů</string>
+    <string name="timetable_every">přibližně každých %d min</string>
+    <string name="timetable_unofficial">Neoficiální jízdní řád</string>
+    <string name="timetable_changes">Přestupy: %d</string>
+    <string name="timetable_stops">Zastávky: %d</string>
     <string name="transit_not_found">Navigace veřejnou dopravou v této oblasti zatím není k dispozici</string>
     <string name="dialog_pedestrian_route_is_long_header">Trasa veřejnou dopravou nebyla nalezena</string>
     <string name="dialog_pedestrian_route_is_long_message">Zvolte prosím počáteční nebo koncový bod blíže k zastávce veřejné dopravy</string>

@@ -41,6 +41,18 @@
     <string name="ok">好的</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">現在出發</string>
+    <string name="timetable_departure">出發</string>
+    <string name="timetable_arrival">抵達</string>
+    <string name="timetable_valid_until">時刻表有效期至 %s</string>
+    <string name="timetable_times_unknown">開船時間未知，請向業者查詢</string>
+    <string name="timetable_estimates">時間為估計值，並非來自時刻表</string>
+    <string name="timetable_out_of_date">時刻表已過期</string>
+    <string name="timetable_sources">時刻表來源</string>
+    <string name="timetable_every">約每 %d 分鐘一班</string>
+    <string name="timetable_unofficial">非官方時刻表</string>
+    <string name="timetable_changes">轉乘：%d</string>
+    <string name="timetable_stops">站數：%d</string>
     <string name="transit_not_found">本區域的大眾運輸導航目前不可用</string>
     <string name="dialog_pedestrian_route_is_long_header">未找到大眾運輸路線</string>
     <string name="dialog_pedestrian_route_is_long_message">請選擇離大眾運輸站點更近的起點或終點</string>

@@ -41,6 +41,18 @@
     <string name="ok">U redu</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">Kreni sada</string>
+    <string name="timetable_departure">Polazak</string>
+    <string name="timetable_arrival">Dolazak</string>
+    <string name="timetable_valid_until">Vozni red vrijedi do %s</string>
+    <string name="timetable_times_unknown">Vremena plovidbe nisu poznata, provjerite kod prijevoznika</string>
+    <string name="timetable_estimates">Vremena su procjene, nisu iz voznog reda</string>
+    <string name="timetable_out_of_date">Vozni red je zastario</string>
+    <string name="timetable_sources">Izvori voznih redova</string>
+    <string name="timetable_every">otprilike svakih %d min</string>
+    <string name="timetable_unofficial">Neslužbeni vozni red</string>
+    <string name="timetable_changes">Presjedanja: %d</string>
+    <string name="timetable_stops">Stajališta: %d</string>
     <string name="transit_not_found">Navigacija javnim prijevozom u ovom području još nije dostupna</string>
     <string name="dialog_pedestrian_route_is_long_header">Nije pronađena ruta javnim prijevozom</string>
     <string name="dialog_pedestrian_route_is_long_message">Molimo odaberite početnu ili završnu točku bliže stajalištu javnog prijevoza</string>

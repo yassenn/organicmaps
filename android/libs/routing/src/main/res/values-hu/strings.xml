@@ -41,6 +41,18 @@
     <string name="ok">OK</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">Indulás most</string>
+    <string name="timetable_departure">Indulás</string>
+    <string name="timetable_arrival">Érkezés</string>
+    <string name="timetable_valid_until">A menetrend eddig érvényes: %s</string>
+    <string name="timetable_times_unknown">A hajó indulási ideje nem ismert, érdeklődjön a szolgáltatónál</string>
+    <string name="timetable_estimates">Az idők becslések, nem menetrendből származnak</string>
+    <string name="timetable_out_of_date">A menetrend elavult</string>
+    <string name="timetable_sources">Menetrendek forrásai</string>
+    <string name="timetable_every">kb. %d percenként</string>
+    <string name="timetable_unofficial">Nem hivatalos menetrend</string>
+    <string name="timetable_changes">Átszállások: %d</string>
+    <string name="timetable_stops">Megállók: %d</string>
     <string name="transit_not_found">A tömegközlekedési navigáció ebben a régióban még nem érhető el</string>
     <string name="dialog_pedestrian_route_is_long_header">Nem található tömegközlekedési útvonal</string>
     <string name="dialog_pedestrian_route_is_long_message">Válasszon egy tömegközlekedési megállóhoz közelebb eső kiindulási pontot vagy úti célt</string>

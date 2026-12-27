@@ -41,6 +41,18 @@
     <string name="ok">Í lagi</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">Leggja af stað núna</string>
+    <string name="timetable_departure">Brottför</string>
+    <string name="timetable_arrival">Koma</string>
+    <string name="timetable_valid_until">Tímaáætlun gildir til %s</string>
+    <string name="timetable_times_unknown">Siglingatímar óþekktir, athugaðu hjá rekstraraðila</string>
+    <string name="timetable_estimates">Tímar eru áætlaðir, ekki úr tímaáætlun</string>
+    <string name="timetable_out_of_date">Tímaáætlunin er úrelt</string>
+    <string name="timetable_sources">Heimildir tímaáætlana</string>
+    <string name="timetable_every">á um %d mín. fresti</string>
+    <string name="timetable_unofficial">Óopinber tímaáætlun</string>
+    <string name="timetable_changes">Skiptingar: %d</string>
+    <string name="timetable_stops">Stoppistöðvar: %d</string>
     <string name="transit_not_found">Leiðsögn með almenningssamgöngum er ekki tiltæk í augnablikinu á þessu svæði</string>
     <string name="dialog_pedestrian_route_is_long_header">Engin leið með almenningssamgöngum fannst</string>
     <string name="dialog_pedestrian_route_is_long_message">Veldu upphafs- eða endastað sem er nær stoppistöð almenningssamgangna</string>

@@ -41,6 +41,18 @@
     <string name="ok">Yaxşı</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">İndi yola düş</string>
+    <string name="timetable_departure">Gediş</string>
+    <string name="timetable_arrival">Gəliş</string>
+    <string name="timetable_valid_until">Cədvəl %s tarixinədək etibarlıdır</string>
+    <string name="timetable_times_unknown">Gəmi vaxtları məlum deyil, operatordan soruşun</string>
+    <string name="timetable_estimates">Vaxtlar təxminidir, cədvəldən deyil</string>
+    <string name="timetable_out_of_date">Cədvəl köhnəlib</string>
+    <string name="timetable_sources">Cədvəl mənbələri</string>
+    <string name="timetable_every">təxminən hər %d dəq</string>
+    <string name="timetable_unofficial">Qeyri-rəsmi cədvəl</string>
+    <string name="timetable_changes">Dəyişmələr: %d</string>
+    <string name="timetable_stops">Dayanacaqlar: %d</string>
     <string name="transit_not_found">İctimai nəqliyyat naviqasiyası bu ərazidə hələ mövcud deyil</string>
     <string name="dialog_pedestrian_route_is_long_header">İctimai nəqliyyat marşrutu tapılmadı</string>
     <string name="dialog_pedestrian_route_is_long_message">İctimai nəqliyyat dayanacağına daha yaxın başlanğıc və ya bitmə nöqtəsi seçin</string>

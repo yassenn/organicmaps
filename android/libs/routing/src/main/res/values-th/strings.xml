@@ -41,6 +41,18 @@
     <string name="ok">โอเค</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">ออกเดินทางตอนนี้</string>
+    <string name="timetable_departure">ออกเดินทาง</string>
+    <string name="timetable_arrival">ถึง</string>
+    <string name="timetable_valid_until">ตารางเวลาใช้ได้ถึง %s</string>
+    <string name="timetable_times_unknown">ไม่ทราบเวลาเรือออก โปรดสอบถามผู้ให้บริการ</string>
+    <string name="timetable_estimates">เวลาเป็นการประมาณ ไม่ได้มาจากตารางเวลา</string>
+    <string name="timetable_out_of_date">ตารางเวลาหมดอายุแล้ว</string>
+    <string name="timetable_sources">แหล่งข้อมูลตารางเวลา</string>
+    <string name="timetable_every">ประมาณทุก %d นาที</string>
+    <string name="timetable_unofficial">ตารางเวลาไม่เป็นทางการ</string>
+    <string name="timetable_changes">เปลี่ยนรถ: %d</string>
+    <string name="timetable_stops">จำนวนป้าย: %d</string>
     <string name="transit_not_found">ยังไม่สามารถใช้การนำทางด้วยขนส่งสาธารณะในภูมิภาคนี้ได้</string>
     <string name="dialog_pedestrian_route_is_long_header">ไม่พบเส้นทางขนส่งสาธารณะ</string>
     <string name="dialog_pedestrian_route_is_long_message">โปรดเลือกจุดเริ่มต้นหรือสิ้นสุดที่อยู่ใกล้ป้ายขนส่งสาธารณะ</string>

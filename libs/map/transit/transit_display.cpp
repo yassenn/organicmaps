@@ -5,6 +5,8 @@
 
 #include "routing/routing_session.hpp"
 
+#include "geometry/mercator.hpp"
+
 #include <algorithm>
 #include <cstdlib>
 #include <memory>
@@ -62,6 +64,29 @@ TransitType GetTransitType(std::string const & type)
   return TransitType::Unknown;
 }
 
+TransitType GetTransitType(timetable::Kind kind)
+{
+  using timetable::Kind;
+  switch (kind)
+  {
+  case Kind::Tram: return TransitType::Tram;
+  case Kind::Subway: return TransitType::Subway;
+  case Kind::Rail: return TransitType::Train;
+  case Kind::Bus:
+  case Kind::Coach: return TransitType::Bus;
+  case Kind::Ferry: return TransitType::Ferry;
+  case Kind::CableTram: return TransitType::CableTram;
+  case Kind::AerialLift: return TransitType::AerialLift;
+  case Kind::Funicular: return TransitType::Funicular;
+  case Kind::Trolleybus: return TransitType::Trolleybus;
+  case Kind::Monorail: return TransitType::Monorail;
+  case Kind::Air: return TransitType::AirService;
+  case Kind::Other:
+  case Kind::Count: return TransitType::Unknown;
+  }
+  UNREACHABLE();
+}
+
 std::string DebugPrint(TransitType type)
 {
   switch (type)
@@ -116,6 +141,9 @@ int const kStopTitleOffset = 0;
 int const kGateTitleOffset = 0;
 
 std::string const kZeroIcon = "zero-icon";
+
+// For the lines of a timetable without a color.
+std::string const kDefaultLineColor = "#3F51B5";
 
 namespace helpers
 {
@@ -669,6 +697,82 @@ TransitMark * TransitRouteDisplay::CreateMark(m2::PointD const & pt, FeatureID c
   transitMark->SetFeatureId(fid);
   transitMark->SetIndex(nextIndex);
   return transitMark;
+}
+
+bool TransitRouteDisplay::ProcessTimetableTrip(routing::TimetableTrip const & trip,
+                                               std::vector<routing::RouteSegment> const & segments,
+                                               df::Subroute & subroute)
+{
+  subroute.m_maxPixelWidth = m_maxSubrouteWidth;
+  subroute.m_styleType = df::SubrouteStyleType::Multiple;
+  subroute.m_style.clear();
+
+  size_t begin = 0;
+  double distance = 0.0;
+  for (auto const & leg : trip.m_legs)
+  {
+    auto const type = leg.m_isWalk ? TransitType::Pedestrian : GetTransitType(leg.m_kind);
+    auto const & color = leg.m_color.empty() ? kDefaultLineColor : leg.m_color;
+    auto const colorName = df::GetTransitColorName(color);
+
+    // The way of the leg.
+    df::SubrouteStyle style = leg.m_isWalk ? df::SubrouteStyle(df::kRoutePedestrian, df::RoutePattern(4.0, 2.0))
+                                           : df::SubrouteStyle(colorName);
+    style.m_startIndex = subroute.m_polyline.GetSize() - 1;
+    double const legStart = distance;
+    size_t const end = std::min(leg.m_endSegment, segments.size());
+    for (; begin < end; ++begin)
+    {
+      auto const & point = segments[begin].GetJunction().GetPoint();
+      if (!point.EqualDxDy(subroute.m_polyline.Back(), mercator::kPointEqualityEps))
+        subroute.m_polyline.Add(point);
+      distance = segments[begin].GetDistFromBeginningMeters();
+    }
+    style.m_endIndex = subroute.m_polyline.GetSize() - 1;
+    if (style.m_endIndex > style.m_startIndex)
+      subroute.AddStyle(style);
+
+    auto const seconds = static_cast<int>(leg.m_end - leg.m_start);
+    if (leg.m_isWalk)
+    {
+      if (leg.m_meters > 0)
+        m_routeInfo.AddStep(TransitStepInfo(type, leg.m_meters, seconds));
+      continue;
+    }
+    m_routeInfo.AddStep(TransitStepInfo(type, leg.m_meters, seconds, leg.m_line, ColorToARGB(colorName)));
+
+    for (size_t i = 0; i < leg.m_stops.size(); ++i)
+    {
+      auto const & stop = leg.m_stops[i];
+      bool const isFirst = i == 0, isLast = i + 1 == leg.m_stops.size();
+      // The exact place on the line matters only for the ends, where the line changes its color.
+      if (isFirst || isLast)
+      {
+        df::SubrouteMarker marker;
+        marker.m_distance = isFirst ? legStart : distance;
+        marker.m_scale = kStopMarkerScale;
+        marker.m_innerColor = colorName;
+        marker.m_position = stop.m_point;
+        marker.m_colors.push_back(colorName);
+        subroute.m_markers.push_back(std::move(marker));
+      }
+
+      TransitMarkInfo mark;
+      mark.m_point = stop.m_point;
+      mark.m_titles.emplace_back(stop.m_name, df::GetTransitTextColorName(color));
+      if (isFirst)
+      {
+        mark.m_type = TransitMarkInfo::Type::KeyStop;
+        mark.m_symbolName = kTransitSymbols.at(type);
+        mark.m_color = colorName;
+      }
+      m_transitMarks.push_back(std::move(mark));
+    }
+  }
+
+  m_routeInfo.m_totalDistInMeters = distance;
+  m_routeInfo.m_totalTimeInSec = static_cast<int>(trip.m_end - trip.m_start);
+  return subroute.m_polyline.GetSize() > 1 && !subroute.m_style.empty();
 }
 
 void TransitRouteDisplay::CreateTransitMarks()

@@ -41,6 +41,18 @@
     <string name="ok">Οκ</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">Αναχώρηση τώρα</string>
+    <string name="timetable_departure">Αναχώρηση</string>
+    <string name="timetable_arrival">Άφιξη</string>
+    <string name="timetable_valid_until">Τα δρομολόγια ισχύουν έως %s</string>
+    <string name="timetable_times_unknown">Άγνωστες ώρες απόπλου, ρωτήστε την εταιρεία</string>
+    <string name="timetable_estimates">Οι ώρες είναι εκτιμήσεις, όχι από δρομολόγια</string>
+    <string name="timetable_out_of_date">Τα δρομολόγια δεν ισχύουν πια</string>
+    <string name="timetable_sources">Πηγές δρομολογίων</string>
+    <string name="timetable_every">περίπου κάθε %d λεπτά</string>
+    <string name="timetable_unofficial">Ανεπίσημα δρομολόγια</string>
+    <string name="timetable_changes">Αλλαγές: %d</string>
+    <string name="timetable_stops">Στάσεις: %d</string>
     <string name="transit_not_found">Η πλοήγηση με δημόσια συγκοινωνία γι\' αυτή την περιοχή δεν είναι ακόμα διαθέσιμη</string>
     <string name="dialog_pedestrian_route_is_long_header">Δεν βρέθηκε διαδρομή με δημόσια συγκοινωνία</string>
     <string name="dialog_pedestrian_route_is_long_message">Επιλέξτε σημείο εκκίνησης ή τέλους διαδρομής πιο κοντά σε στάση δημόσιας συγκοινωνίας</string>

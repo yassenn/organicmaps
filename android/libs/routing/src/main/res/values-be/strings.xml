@@ -41,6 +41,18 @@
     <string name="ok">Ок</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">Адправіцца зараз</string>
+    <string name="timetable_departure">Адпраўленне</string>
+    <string name="timetable_arrival">Прыбыццё</string>
+    <string name="timetable_valid_until">Расклад дзейнічае да %s</string>
+    <string name="timetable_times_unknown">Час адпраўлення невядомы, удакладніце ў перавозчыка</string>
+    <string name="timetable_estimates">Час прыблізны, не з раскладу</string>
+    <string name="timetable_out_of_date">Расклад састарэў</string>
+    <string name="timetable_sources">Крыніцы раскладу</string>
+    <string name="timetable_every">прыкладна кожныя %d хв</string>
+    <string name="timetable_unofficial">Неафіцыйны расклад</string>
+    <string name="timetable_changes">Перасадкі: %d</string>
+    <string name="timetable_stops">Прыпынкі: %d</string>
     <string name="transit_not_found">Для гэтага рэгіёна навігацыя на грамадскім транспарце яшчэ недаступна</string>
     <string name="dialog_pedestrian_route_is_long_header">Маршрут на грамадскім транспарце не знойдзены</string>
     <string name="dialog_pedestrian_route_is_long_message">Выберыце пункт адпраўлення альбо прызначэння бліжэй да прыпынку грамадскага транспарту</string>

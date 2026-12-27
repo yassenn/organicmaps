@@ -12,5 +12,17 @@
     <string name="downloader_update_maps">Anovar mapes</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">Salir agora</string>
+    <string name="timetable_departure">Salida</string>
+    <string name="timetable_arrival">Llegada</string>
+    <string name="timetable_valid_until">Horariu válidu hasta %s</string>
+    <string name="timetable_times_unknown">Nun se conocen les hores de salida, consulta cola naviera</string>
+    <string name="timetable_estimates">Les hores son estimaes, nun son d\'un horariu</string>
+    <string name="timetable_out_of_date">L\'horariu ta caducáu</string>
+    <string name="timetable_sources">Fontes de los horarios</string>
+    <string name="timetable_every">más o menos cada %d min</string>
+    <string name="timetable_unofficial">Horariu non oficial</string>
+    <string name="timetable_changes">Tresbordos: %d</string>
+    <string name="timetable_stops">Paraes: %d</string>
     <string name="transit_not_found">La navegación en tresporte públicu nesta rexón tovía nun ta disponible</string>
 </resources>

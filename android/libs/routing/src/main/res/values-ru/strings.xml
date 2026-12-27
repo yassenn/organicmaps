@@ -41,6 +41,18 @@
     <string name="ok">Ок</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">Отправиться сейчас</string>
+    <string name="timetable_departure">Отправление</string>
+    <string name="timetable_arrival">Прибытие</string>
+    <string name="timetable_valid_until">Расписание действует до %s</string>
+    <string name="timetable_times_unknown">Время отплытия неизвестно, уточните у перевозчика</string>
+    <string name="timetable_estimates">Время приблизительное, не по расписанию</string>
+    <string name="timetable_out_of_date">Расписание устарело</string>
+    <string name="timetable_sources">Источники расписаний</string>
+    <string name="timetable_every">примерно каждые %d мин</string>
+    <string name="timetable_unofficial">Неофициальное расписание</string>
+    <string name="timetable_changes">Пересадки: %d</string>
+    <string name="timetable_stops">Остановки: %d</string>
     <string name="transit_not_found">Навигация на общественном транспорте ещё недоступна в данном регионе</string>
     <string name="dialog_pedestrian_route_is_long_header">Маршрут на общественном транспорте не найден</string>
     <string name="dialog_pedestrian_route_is_long_message">Выберите начальную или конечную точку маршрута ближе к остановке общественного транспорта</string>

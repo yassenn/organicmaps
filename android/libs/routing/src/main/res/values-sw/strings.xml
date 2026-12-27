@@ -41,6 +41,18 @@
     <string name="ok">Sawa</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">Ondoka sasa</string>
+    <string name="timetable_departure">Kuondoka</string>
+    <string name="timetable_arrival">Kuwasili</string>
+    <string name="timetable_valid_until">Ratiba ni halali hadi %s</string>
+    <string name="timetable_times_unknown">Saa za meli hazijulikani, uliza mwendeshaji</string>
+    <string name="timetable_estimates">Saa ni makadirio, si kutoka kwenye ratiba</string>
+    <string name="timetable_out_of_date">Ratiba imepitwa na wakati</string>
+    <string name="timetable_sources">Vyanzo vya ratiba</string>
+    <string name="timetable_every">takriban kila dakika %d</string>
+    <string name="timetable_unofficial">Ratiba isiyo rasmi</string>
+    <string name="timetable_changes">Mabadiliko: %d</string>
+    <string name="timetable_stops">Vituo: %d</string>
     <string name="transit_not_found">Uabiri wa usafiri wa umma katika mkoa huu haupatikani bado</string>
     <string name="dialog_pedestrian_route_is_long_header">Njia ya usafiri wa umma haipatikani</string>
     <string name="dialog_pedestrian_route_is_long_message">Chagua mahali pa kuanzia au pa mwisho karibu na kituo cha usafiri wa umma</string>

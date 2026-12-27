@@ -41,6 +41,18 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">Afgang nu</string>
+    <string name="timetable_departure">Afgang</string>
+    <string name="timetable_arrival">Ankomst</string>
+    <string name="timetable_valid_until">Køreplanen gælder til %s</string>
+    <string name="timetable_times_unknown">Sejltider kendes ikke, spørg rederiet</string>
+    <string name="timetable_estimates">Tiderne er skøn, ikke fra en køreplan</string>
+    <string name="timetable_out_of_date">Køreplanen er forældet</string>
+    <string name="timetable_sources">Kilder til køreplaner</string>
+    <string name="timetable_every">cirka hvert %d. min</string>
+    <string name="timetable_unofficial">Uofficiel køreplan</string>
+    <string name="timetable_changes">Skift: %d</string>
+    <string name="timetable_stops">Stop: %d</string>
     <string name="transit_not_found">Navigation med offentlig transport er endnu ikke tilgængelig i denne region</string>
     <string name="dialog_pedestrian_route_is_long_header">Ingen rute med offentlig transport fundet</string>
     <string name="dialog_pedestrian_route_is_long_message">Vælg venligst et start- eller slutpunkt tættere på et stoppested for offentlig transport</string>

@@ -41,6 +41,18 @@
     <string name="ok">ठीक आहे</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">आता निघा</string>
+    <string name="timetable_departure">प्रस्थान</string>
+    <string name="timetable_arrival">आगमन</string>
+    <string name="timetable_valid_until">वेळापत्रक %s पर्यंत वैध</string>
+    <string name="timetable_times_unknown">जहाजाच्या वेळा माहीत नाहीत, संचालकाकडे विचारा</string>
+    <string name="timetable_estimates">वेळा अंदाजे आहेत, वेळापत्रकातील नाहीत</string>
+    <string name="timetable_out_of_date">वेळापत्रक जुने झाले आहे</string>
+    <string name="timetable_sources">वेळापत्रकाचे स्रोत</string>
+    <string name="timetable_every">सुमारे दर %d मिनिटांनी</string>
+    <string name="timetable_unofficial">अनधिकृत वेळापत्रक</string>
+    <string name="timetable_changes">बदल: %d</string>
+    <string name="timetable_stops">थांबे: %d</string>
     <string name="transit_not_found">या प्रदेशात सार्वजनिक वाहतूक नेव्हिगेशन अद्याप उपलब्ध नाही</string>
     <string name="dialog_pedestrian_route_is_long_header">सार्वजनिक वाहतूक मार्ग सापडला नाही</string>
     <string name="dialog_pedestrian_route_is_long_message">कृपया सार्वजनिक वाहतूक थांब्याजवळचा प्रारंभ किंवा शेवटचा बिंदू निवडा</string>

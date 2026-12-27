@@ -41,6 +41,18 @@
     <string name="ok">ठीक है</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">अभी निकलें</string>
+    <string name="timetable_departure">प्रस्थान</string>
+    <string name="timetable_arrival">आगमन</string>
+    <string name="timetable_valid_until">समय-सारणी %s तक मान्य</string>
+    <string name="timetable_times_unknown">जहाज़ के समय ज्ञात नहीं, संचालक से पूछें</string>
+    <string name="timetable_estimates">समय अनुमानित हैं, समय-सारणी से नहीं</string>
+    <string name="timetable_out_of_date">समय-सारणी पुरानी हो गई है</string>
+    <string name="timetable_sources">समय-सारणी के स्रोत</string>
+    <string name="timetable_every">लगभग हर %d मिनट</string>
+    <string name="timetable_unofficial">अनौपचारिक समय-सारणी</string>
+    <string name="timetable_changes">बदलाव: %d</string>
+    <string name="timetable_stops">स्टॉप: %d</string>
     <string name="transit_not_found">इस क्षेत्र में सार्वजनिक परिवहन नेविगेशन अभी उपलब्ध नहीं है</string>
     <string name="dialog_pedestrian_route_is_long_header">सार्वजनिक परिवहन मार्ग नहीं मिला</string>
     <string name="dialog_pedestrian_route_is_long_message">कृपया सार्वजनिक परिवहन स्टॉप के निकट प्रारंभ या समाप्ति बिंदु चुनें</string>

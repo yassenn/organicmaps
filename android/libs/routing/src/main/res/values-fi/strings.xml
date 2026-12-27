@@ -41,6 +41,18 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">Lähde nyt</string>
+    <string name="timetable_departure">Lähtö</string>
+    <string name="timetable_arrival">Saapuminen</string>
+    <string name="timetable_valid_until">Aikataulu voimassa %s asti</string>
+    <string name="timetable_times_unknown">Laivan lähtöajat eivät ole tiedossa, tarkista liikennöitsijältä</string>
+    <string name="timetable_estimates">Ajat ovat arvioita, eivät aikataulusta</string>
+    <string name="timetable_out_of_date">Aikataulu on vanhentunut</string>
+    <string name="timetable_sources">Aikataulujen lähteet</string>
+    <string name="timetable_every">noin %d min välein</string>
+    <string name="timetable_unofficial">Epävirallinen aikataulu</string>
+    <string name="timetable_changes">Vaihdot: %d</string>
+    <string name="timetable_stops">Pysäkit: %d</string>
     <string name="transit_not_found">Joukkoliikenteen reittiohjeet eivät ole vielä saatavilla tällä alueella</string>
     <string name="dialog_pedestrian_route_is_long_header">Joukkoliikennereittiä ei löytynyt</string>
     <string name="dialog_pedestrian_route_is_long_message">Valitse reitin aloitus- tai loppupiste lähempää joukkoliikenteen pysäkkiä</string>

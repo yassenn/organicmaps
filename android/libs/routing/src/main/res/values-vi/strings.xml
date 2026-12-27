@@ -41,6 +41,18 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">Đi ngay</string>
+    <string name="timetable_departure">Khởi hành</string>
+    <string name="timetable_arrival">Đến nơi</string>
+    <string name="timetable_valid_until">Lịch trình có hiệu lực đến %s</string>
+    <string name="timetable_times_unknown">Không rõ giờ tàu chạy, hãy hỏi nhà vận hành</string>
+    <string name="timetable_estimates">Giờ là ước tính, không theo lịch trình</string>
+    <string name="timetable_out_of_date">Lịch trình đã hết hạn</string>
+    <string name="timetable_sources">Nguồn lịch trình</string>
+    <string name="timetable_every">khoảng %d phút một chuyến</string>
+    <string name="timetable_unofficial">Lịch trình không chính thức</string>
+    <string name="timetable_changes">Đổi tuyến: %d</string>
+    <string name="timetable_stops">Điểm dừng: %d</string>
     <string name="transit_not_found">Điều hướng bằng phương tiện công cộng hiện chưa khả dụng cho khu vực này</string>
     <string name="dialog_pedestrian_route_is_long_header">Không tìm thấy tuyến phương tiện công cộng</string>
     <string name="dialog_pedestrian_route_is_long_message">Hãy chọn điểm đầu hoặc điểm cuối gần trạm phương tiện công cộng hơn</string>

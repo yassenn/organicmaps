@@ -41,6 +41,18 @@
     <string name="ok">موافقت کردن</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">حرکت در همین لحظه</string>
+    <string name="timetable_departure">حرکت</string>
+    <string name="timetable_arrival">رسیدن</string>
+    <string name="timetable_valid_until">برنامه زمانی تا %s معتبر است</string>
+    <string name="timetable_times_unknown">ساعت حرکت کشتی معلوم نیست، از متصدی بپرسید</string>
+    <string name="timetable_estimates">زمان‌ها تخمینی‌اند و از برنامه زمانی نیستند</string>
+    <string name="timetable_out_of_date">برنامه زمانی منقضی شده است</string>
+    <string name="timetable_sources">منابع برنامه زمانی</string>
+    <string name="timetable_every">تقریباً هر %d دقیقه</string>
+    <string name="timetable_unofficial">برنامه زمانی غیررسمی</string>
+    <string name="timetable_changes">تعویض‌ها: %d</string>
+    <string name="timetable_stops">ایستگاه‌ها: %d</string>
     <string name="transit_not_found">مسیریابی با حمل و نقل عمومی در این منطقه هنوز در دسترس نیست</string>
     <string name="dialog_pedestrian_route_is_long_header">مسیری با حمل و نقل عمومی یافت نشد</string>
     <string name="dialog_pedestrian_route_is_long_message">لطفا نقطه آغاز یا پایانی نزدیک‌تر به ایستگاه حمل و نقل عمومی انتخاب کنید</string>

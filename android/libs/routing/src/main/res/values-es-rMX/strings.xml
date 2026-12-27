@@ -35,6 +35,18 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">Salir ahora</string>
+    <string name="timetable_departure">Salida</string>
+    <string name="timetable_arrival">Llegada</string>
+    <string name="timetable_valid_until">Horario válido hasta el %s</string>
+    <string name="timetable_times_unknown">Horas de salida del barco desconocidas, consulte con la naviera</string>
+    <string name="timetable_estimates">Las horas son estimadas, no de un horario</string>
+    <string name="timetable_out_of_date">El horario está vencido</string>
+    <string name="timetable_sources">Fuentes de los horarios</string>
+    <string name="timetable_every">aproximadamente cada %d min</string>
+    <string name="timetable_unofficial">Horario no oficial</string>
+    <string name="timetable_changes">Transbordos: %d</string>
+    <string name="timetable_stops">Paradas: %d</string>
     <string name="transit_not_found">Navegación en transporte público aún no disponible en esta región</string>
     <string name="dialog_pedestrian_route_is_long_header">No se ha encontrado ninguna ruta en transporte público</string>
     <string name="dialog_pedestrian_route_is_long_message">Por favor, elija un punto de inicio o final más cercano a una parada de transporte público</string>

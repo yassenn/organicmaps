@@ -41,6 +41,18 @@
     <string name="ok">موافق</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">المغادرة الآن</string>
+    <string name="timetable_departure">المغادرة</string>
+    <string name="timetable_arrival">الوصول</string>
+    <string name="timetable_valid_until">الجدول صالح حتى %s</string>
+    <string name="timetable_times_unknown">مواعيد الإبحار غير معروفة، تحقق لدى المشغّل</string>
+    <string name="timetable_estimates">الأوقات تقديرية وليست من جدول مواعيد</string>
+    <string name="timetable_out_of_date">جدول المواعيد قديم</string>
+    <string name="timetable_sources">مصادر جداول المواعيد</string>
+    <string name="timetable_every">كل %d دقيقة تقريبًا</string>
+    <string name="timetable_unofficial">جدول غير رسمي</string>
+    <string name="timetable_changes">التبديلات: %d</string>
+    <string name="timetable_stops">المحطات: %d</string>
     <string name="transit_not_found">التنقل بوسائل النقل العام في هذه المنطقة غير متاح حتى الآن</string>
     <string name="dialog_pedestrian_route_is_long_header">لم يتم العثور على مسار بوسائل النقل العام</string>
     <string name="dialog_pedestrian_route_is_long_message">يرجى اختيار نقطة بداية أو نهاية أقرب إلى محطة نقل عام</string>

@@ -37,7 +37,7 @@ public enum TransitStepType
 
   /// Never fails: a type this enum doesn't have is UNKNOWN.
   @NonNull
-  static TransitStepType fromCore(int type)
+  public static TransitStepType fromCore(int type)
   {
     final TransitStepType[] types = values();
     return type >= 0 && type < types.length ? types[type] : UNKNOWN;

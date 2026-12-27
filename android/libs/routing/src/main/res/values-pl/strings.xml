@@ -41,6 +41,18 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">Wyrusz teraz</string>
+    <string name="timetable_departure">Odjazd</string>
+    <string name="timetable_arrival">Przyjazd</string>
+    <string name="timetable_valid_until">Rozkład ważny do %s</string>
+    <string name="timetable_times_unknown">Godziny rejsów nieznane, sprawdź u przewoźnika</string>
+    <string name="timetable_estimates">Godziny są szacunkowe, nie z rozkładu</string>
+    <string name="timetable_out_of_date">Rozkład jest nieaktualny</string>
+    <string name="timetable_sources">Źródła rozkładów</string>
+    <string name="timetable_every">mniej więcej co %d min</string>
+    <string name="timetable_unofficial">Nieoficjalny rozkład</string>
+    <string name="timetable_changes">Przesiadki: %d</string>
+    <string name="timetable_stops">Przystanki: %d</string>
     <string name="transit_not_found">Nawigacja transportem publicznym w tym regionie nie jest jeszcze dostępna</string>
     <string name="dialog_pedestrian_route_is_long_header">Nie znaleziono trasy transportem publicznym</string>
     <string name="dialog_pedestrian_route_is_long_message">Wybierz punkt początkowy lub końcowy trasy bliżej przystanku transportu publicznego</string>

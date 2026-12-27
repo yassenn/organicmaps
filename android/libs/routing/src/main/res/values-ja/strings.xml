@@ -41,6 +41,18 @@
     <string name="ok">OK</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">今すぐ出発</string>
+    <string name="timetable_departure">出発</string>
+    <string name="timetable_arrival">到着</string>
+    <string name="timetable_valid_until">時刻表の有効期限: %s</string>
+    <string name="timetable_times_unknown">出航時刻は不明です。運航会社にご確認ください</string>
+    <string name="timetable_estimates">時刻は推定で、時刻表によるものではありません</string>
+    <string name="timetable_out_of_date">時刻表の期限が切れています</string>
+    <string name="timetable_sources">時刻表の提供元</string>
+    <string name="timetable_every">約%d分ごと</string>
+    <string name="timetable_unofficial">非公式の時刻表</string>
+    <string name="timetable_changes">乗り換え: %d</string>
+    <string name="timetable_stops">停車数: %d</string>
     <string name="transit_not_found">この地域の公共交通機関のナビはまだ利用できません</string>
     <string name="dialog_pedestrian_route_is_long_header">公共交通機関のルートが見つかりませんでした</string>
     <string name="dialog_pedestrian_route_is_long_message">もっと公共交通機関の駅や停留所に近い出発地または目的地を選択してください</string>

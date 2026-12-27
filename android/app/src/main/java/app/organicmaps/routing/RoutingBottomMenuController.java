@@ -93,6 +93,8 @@ final class RoutingBottomMenuController
   @NonNull
   private final RecyclerView mTransitRecyclerView;
   @NonNull
+  private final TimetablePanel mTimetablePanel;
+  @NonNull
   private final View mSaveButton;
   @Nullable
   private final View mManageRoutePanel;
@@ -225,6 +227,7 @@ final class RoutingBottomMenuController
     mTransitRecyclerView.setNestedScrollingEnabled(false);
     mTransitRecyclerView.addItemDecoration(mTransitViewDecorator);
     mTransitRecyclerView.setAdapter(mTransitAdapter);
+    mTimetablePanel = new TimetablePanel(altitudeChartFrame.findViewById(R.id.timetable_panel));
   }
 
   private void openSearchForRoutePick()
@@ -246,6 +249,7 @@ final class RoutingBottomMenuController
   void showAltitudeChartAndRoutingDetails()
   {
     UiUtils.hide(mError, mAltitudeChart, mTimeElevationLine);
+    mTimetablePanel.hide();
 
     if (!RoutingController.get().isRulerRouterType())
       showRouteAltitudeChart();
@@ -335,6 +339,7 @@ final class RoutingBottomMenuController
   void hideAltitudeChartAndRoutingDetails()
   {
     UiUtils.hide(mAltitudeChart, mTimeVehicle, mTimeElevationLine, mTransitTime, mTimeRuler, mTransitRecyclerView);
+    mTimetablePanel.hide();
     if (mRouteAlternatives != null)
     {
       mRouteAlternatives.removeAllViews();
@@ -351,7 +356,11 @@ final class RoutingBottomMenuController
     hideAltitudeChartAndRoutingDetails();
     UiUtils.hide(mError, mTimeElevationLine, mTimeVehicle);
     setStartState(StartState.DISABLED);
-    UiUtils.show(transit_time, mTransitRecyclerView);
+    final TimetableInfo timetable = TimetableInfo.parse(Framework.nativeGetTimetableTrips());
+    if (timetable != null)
+      mTimetablePanel.show(timetable);
+    // A trip from a timetable shows its own steps with their times.
+    UiUtils.showIf(timetable == null || !timetable.isActiveTripFromTimetable(), transit_time, mTransitRecyclerView);
     mTransitAdapter.setItems(info.getTransitSteps());
 
     TextView totalTimeView = mAltitudeChartFrame.findViewById(R.id.total_time);

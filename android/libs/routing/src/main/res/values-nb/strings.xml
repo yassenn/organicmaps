@@ -41,6 +41,18 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="timetable_leave_now">Dra nå</string>
+    <string name="timetable_departure">Avgang</string>
+    <string name="timetable_arrival">Ankomst</string>
+    <string name="timetable_valid_until">Rutetabellen gjelder til %s</string>
+    <string name="timetable_times_unknown">Seilingstider er ikke kjent, sjekk med operatøren</string>
+    <string name="timetable_estimates">Tidene er anslag, ikke fra en rutetabell</string>
+    <string name="timetable_out_of_date">Rutetabellen er utdatert</string>
+    <string name="timetable_sources">Kilder til rutetabeller</string>
+    <string name="timetable_every">omtrent hvert %d. min</string>
+    <string name="timetable_unofficial">Uoffisiell rutetabell</string>
+    <string name="timetable_changes">Bytter: %d</string>
+    <string name="timetable_stops">Stopp: %d</string>
     <string name="transit_not_found">Navigasjon med kollektivtransport er ikke tilgjengelig i denne regionen ennå</string>
     <string name="dialog_pedestrian_route_is_long_header">Ingen kollektivrute funnet</string>
     <string name="dialog_pedestrian_route_is_long_message">Velg utgangspunkt eller destinasjon som befinner seg nærmere en holdeplass for kollektivtransport</string>
