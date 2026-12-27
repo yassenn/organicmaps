@@ -450,12 +450,67 @@ void CorrectRightmostAndLeftmost(std::vector<TurnCandidate> const & turnCandidat
   }
 }
 
+void SetRoundaboutTurn(TurnInfo const & turnInfo, TurnCandidates const & nodes, NumMwmIds const & numMwmIds,
+                       TurnItem & turn)
+{
+  turn.m_turn = GetRoundaboutDirection(turnInfo, nodes, numMwmIds);
+  // If there is 1 or more exits (nodes.candidates > 1) right at the enter it should be counted. Issue #3027.
+  if (turn.m_turn == CarDirection::EnterRoundAbout && nodes.candidates.size() > 1)
+    turn.m_exitNum = 1;
+}
+
+/// \brief Makes roundabout turns at a junction, where the route ends or has a stop.
+/// A road part without direction can't be used for usual turns, but roundabout turns depend on road types only.
+/// They are needed to count exits and to know that the roundabout is left.
+void GetRoundaboutTurnWithoutDirection(IRoutingResult const & result, size_t const outgoingSegmentIndex,
+                                       NumMwmIds const & numMwmIds, TurnItem & turn)
+{
+  auto const & segments = result.GetSegments();
+  TurnInfo const turnInfo(&segments[outgoingSegmentIndex - 1], &segments[outgoingSegmentIndex]);
+  auto const & ingoing = *turnInfo.m_ingoing;
+  auto const & outgoing = *turnInfo.m_outgoing;
+
+  if (!IsFakePartWithoutDirection(ingoing) && !IsFakePartWithoutDirection(outgoing))
+    return;
+  if (!ingoing.m_onRoundabout && !outgoing.m_onRoundabout)
+    return;
+  // There is no road from or to a stop.
+  if (!ingoing.m_segmentRange.GetFeature().IsValid() || !outgoing.m_segmentRange.GetFeature().IsValid())
+    return;
+
+  TurnCandidates nodes;
+  size_t ingoingCount;
+  result.GetPossibleTurns(ingoing.m_segmentRange, ingoing.m_path.back().GetPoint(), ingoingCount, nodes);
+
+  // Near a stop the same road can be listed several times, and angles are random because the ingoing part has no
+  // direction. So look for duplicates and for the way back by segments.
+  Segment lastIngoingSeg;
+  bool const hasIngoingSeg = ingoing.m_segmentRange.GetLastSegment(numMwmIds, lastIngoingSeg);
+  std::vector<TurnCandidate> candidates;
+  for (auto const & c : nodes.candidates)
+  {
+    if (hasIngoingSeg && c.m_segment.IsInverse(lastIngoingSeg))
+      continue;
+    if (std::none_of(candidates.begin(), candidates.end(),
+                     [&c](TurnCandidate const & added) { return added.m_segment == c.m_segment; }))
+    {
+      candidates.push_back(c);
+    }
+  }
+  nodes.candidates = std::move(candidates);
+
+  SetRoundaboutTurn(turnInfo, nodes, numMwmIds, turn);
+}
+
 void GetTurnDirectionBasic(IRoutingResult const & result, size_t const outgoingSegmentIndex,
                            NumMwmIds const & numMwmIds, RoutingSettings const & vehicleSettings, TurnItem & turn)
 {
   TurnInfo turnInfo;
   if (!GetTurnInfo(result, outgoingSegmentIndex, vehicleSettings, turnInfo))
+  {
+    GetRoundaboutTurnWithoutDirection(result, outgoingSegmentIndex, numMwmIds, turn);
     return;
+  }
 
   turn.m_turn = CarDirection::None;
 
@@ -492,10 +547,7 @@ void GetTurnDirectionBasic(IRoutingResult const & result, size_t const outgoingS
   // Check for enter or exit to/from roundabout.
   if (turnInfo.m_ingoing->m_onRoundabout || turnInfo.m_outgoing->m_onRoundabout)
   {
-    turn.m_turn = GetRoundaboutDirection(turnInfo, nodes, numMwmIds);
-    // If there is 1 or more exits (nodes.candidates > 1) right at the enter it should be counted. Issue #3027.
-    if (turn.m_turn == CarDirection::EnterRoundAbout && nodes.candidates.size() > 1)
-      turn.m_exitNum = 1;
+    SetRoundaboutTurn(turnInfo, nodes, numMwmIds, turn);
     return;
   }
 

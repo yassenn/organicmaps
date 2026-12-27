@@ -414,6 +414,7 @@ class TestEngine : public Engine
 {
 public:
   using Engine::Engine;
+  using Engine::FixupTurns;
   using Engine::GetTurnDirection;
 };
 
@@ -535,5 +536,225 @@ UNIT_TEST(TestCheckUTurnOnRoute_RouteEndsAtJunction)
   TEST_EQUAL(getTurn(mercator::GetSmPoint(back, 0.0, -100.0), real), CarDirection::UTurnLeft, ());
   TEST_EQUAL(getTurn(mercator::GetSmPoint(back, 0.0, -1.0), fake), CarDirection::UTurnLeft, ());
   TEST_EQUAL(getTurn(back - m2::PointD(0.0, 7.1e-15), fake), CarDirection::None, ());
+}
+
+// A route through a roundabout with a stop at one of its junctions.
+//
+//  entry road -> (A) ring 1 -> (B) ring 2 -> (C) exit road -> (D) last road
+//
+// There is an exit at B which is not taken, so the exit at C is the second one. The next subroute starts at the road,
+// where the previous one ended, so the stop makes either an outgoing or an ingoing part without length.
+class RouteViaRoundabout : public IRoutingResult
+{
+public:
+  enum Road : uint32_t
+  {
+    Entry,
+    Ring1,
+    Ring2,
+    Exit,
+    Last,
+    Other
+  };
+
+  enum class StopKind
+  {
+    None,
+    OutgoingPart,  // The previous subroute ends with a part of the outgoing road.
+    IngoingPart    // The next subroute starts with a part of the ingoing road.
+  };
+
+  // The stop is at the end of |stopRoad|.
+  RouteViaRoundabout(StopKind kind, Road stopRoad, m2::PointD const & error)
+  {
+    m2::PointD const start = Node(Entry, false /* end */);
+    AddFake(start, start);
+    AddFake(start, start);
+    for (uint32_t road = Entry; road <= Last; ++road)
+    {
+      AddRoad(road, Node(road, false /* end */), Node(road, true /* end */), true /* isWhole */);
+      if (kind == StopKind::None || road != stopRoad)
+        continue;
+
+      m2::PointD const node = Node(road, true /* end */);
+      if (kind == StopKind::OutgoingPart)
+        AddRoad(road + 1, node, node + error, false /* isWhole */);
+      m2::PointD const stop = mercator::GetSmPoint(node, 3.0, 3.0);
+      AddFake(node, stop);
+      AddFake(stop, stop);
+      AddFake(stop, stop);
+      AddFake(stop, node);
+      if (kind == StopKind::IngoingPart)
+        AddRoad(road, node + error, node, false /* isWhole */);
+    }
+    m2::PointD const finish = Node(Last, true /* end */);
+    AddFake(finish, finish);
+    AddFake(finish, finish);
+  }
+
+  TUnpackedPathSegments const & GetSegments() const override { return m_segments; }
+
+  void GetPossibleTurns(SegmentRange const & range, m2::PointD const &, size_t & ingoingCount,
+                        TurnCandidates & turns) const override
+  {
+    uint32_t const road = range.GetFeature().m_index;
+    auto const it = find_if(m_segments.begin(), m_segments.end(), [&](LoadedPathSegment const & s)
+    { return !s.m_segmentRange.IsEmpty() && s.m_segmentRange == range; });
+    TEST(it != m_segments.end(), ());
+
+    ingoingCount = 1;
+    turns.candidates.clear();
+    turns.isCandidatesAngleValid = true;
+    if (road == Last)
+      return;
+
+    m2::PointD const node = Node(road, true /* end */);
+    auto const add = [&](uint32_t to, m2::PointD const & point)
+    {
+      turns.candidates.emplace_back(
+          math::RadToDeg(PiMinusTwoVectorsAngle(node, it->m_path.front().GetPoint(), point)),
+          Segment(0 /* mwmId */, to, 0 /* segmentIdx */, true /* forward */), ftypes::HighwayClass::Tertiary,
+          false /* isLink */);
+    };
+    add(road + 1, Node(road + 1, true /* end */));
+    // One more way at each junction except for the entry.
+    if (road == Ring1)
+      add(Other, mercator::GetSmPoint(node, 100.0, 10.0));
+    else if (road == Ring2)
+      add(Other, mercator::GetSmPoint(node, -20.0, 5.0));
+    else if (road == Exit)
+      add(Other, mercator::GetSmPoint(node, 0.0, 100.0));
+    sort(turns.candidates.begin(), turns.candidates.end(), base::LessBy(&TurnCandidate::m_angle));
+  }
+
+  double GetPathLength() const override { return 0.0; }
+  geometry::PointWithAltitude GetStartPoint() const override { return m_segments.front().m_path.front(); }
+  geometry::PointWithAltitude GetEndPoint() const override { return m_segments.back().m_path.back(); }
+
+private:
+  static m2::PointD Node(uint32_t road, bool end)
+  {
+    // Meters from the center of the roundabout, the traffic is counterclockwise.
+    static vector<m2::PointD> const nodes = {{0, -120}, {0, -20}, {20, 0}, {0, 20}, {0, 120}, {100, 120}};
+    auto const & n = nodes[road + (end ? 1 : 0)];
+    return mercator::GetSmPoint(mercator::FromLatLon(34.0, -6.8), n.x, n.y);
+  }
+
+  void AddFake(m2::PointD const & from, m2::PointD const & to)
+  {
+    LoadedPathSegment segment;
+    segment.m_path = {{from, 0}, {to, 0}};
+    segment.m_segments = {Segment()};
+    m_segments.push_back(segment);
+  }
+
+  void AddRoad(uint32_t road, m2::PointD const & from, m2::PointD const & to, bool isWhole)
+  {
+    LoadedPathSegment segment;
+    segment.m_highwayClass = ftypes::HighwayClass::Tertiary;
+    segment.m_onRoundabout = road == Ring1 || road == Ring2;
+    segment.m_isOneWay = true;
+    segment.m_path = {{from, 0}, {to, 0}};
+    segment.m_segmentRange =
+        SegmentRange(routing_test::MakeTestFeatureID(road), 0 /* startSegId */, 0 /* endSegId */, true, from, to);
+    segment.m_segments = {isWhole ? Segment(0 /* mwmId */, road, 0 /* segmentIdx */, true /* forward */)
+                                  : Segment(kFakeNumMwmId, FakeFeatureIds::kIndexGraphStarterId, 0, true)};
+    m_segments.push_back(segment);
+  }
+
+  TUnpackedPathSegments m_segments;
+};
+
+// The same as DirectionsEngine::MakeTurnAnnotation() does.
+vector<pair<CarDirection, uint32_t>> GetCarTurns(IRoutingResult const & result, VehicleType vehicleType)
+{
+  auto numMwmIds = make_shared<NumMwmIds>();
+  numMwmIds->RegisterFile(platform::CountryFile("0"));
+  FrozenDataSource dataSource;
+  MwmDataSource routingSource(dataSource, numMwmIds);
+  TestEngine<CarDirectionsEngine> engine(routingSource, numMwmIds);
+
+  vector<RouteSegment> routeSegments;
+  size_t skip = 0;
+  auto const & segments = result.GetSegments();
+  for (size_t i = 0; i < segments.size(); ++i)
+  {
+    TurnItem turn;
+    if (skip == 0)
+    {
+      turn.m_index = static_cast<uint32_t>(i + 1);
+      skip = engine.GetTurnDirection(result, i + 1, *numMwmIds, GetRoutingSettings(vehicleType), turn);
+    }
+    else
+      --skip;
+    routeSegments.emplace_back(segments[i].m_segments.back(), turn, segments[i].m_path.back(),
+                               RouteSegment::RoadNameInfo());
+  }
+  engine.FixupTurns(routeSegments);
+
+  vector<pair<CarDirection, uint32_t>> turns;
+  for (auto const & s : routeSegments)
+    if (!s.GetTurn().IsTurnNone())
+      turns.emplace_back(s.GetTurn().m_turn, s.GetTurn().m_exitNum);
+  return turns;
+}
+
+void TestStopAtRoundabout(RouteViaRoundabout::Road stopRoad, bool isLastTurnExpected)
+{
+  using Route = RouteViaRoundabout;
+  classificator::Load();
+
+  vector<pair<CarDirection, uint32_t>> expected = {{CarDirection::EnterRoundAbout, 2},
+                                                   {CarDirection::LeaveRoundAbout, 2}};
+  if (isLastTurnExpected)
+    expected.emplace_back(CarDirection::TurnRight, 0);
+  expected.emplace_back(CarDirection::ReachedYourDestination, 0);
+
+  double constexpr kError = 7.1e-15;
+  for (auto const type : {VehicleType::Car, VehicleType::Bicycle})
+  {
+    for (auto const kind : {Route::StopKind::OutgoingPart, Route::StopKind::IngoingPart})
+    {
+      for (auto const & error : {m2::PointD(0.0, 0.0), m2::PointD(kError, 0.0), m2::PointD(-kError, 0.0),
+                                 m2::PointD(0.0, kError), m2::PointD(0.0, -kError)})
+      {
+        TEST_EQUAL(GetCarTurns(Route(kind, stopRoad, error), type), expected,
+                   (type, kind == Route::StopKind::OutgoingPart ? "outgoing" : "ingoing", error));
+      }
+    }
+  }
+}
+
+UNIT_TEST(Roundabout_WithoutStop)
+{
+  classificator::Load();
+  vector<pair<CarDirection, uint32_t>> const expected = {{CarDirection::EnterRoundAbout, 2},
+                                                         {CarDirection::LeaveRoundAbout, 2},
+                                                         {CarDirection::TurnRight, 0},
+                                                         {CarDirection::ReachedYourDestination, 0}};
+  RouteViaRoundabout const route(RouteViaRoundabout::StopKind::None, RouteViaRoundabout::Entry, m2::PointD::Zero());
+  TEST_EQUAL(GetCarTurns(route, VehicleType::Car), expected, ());
+  TEST_EQUAL(GetCarTurns(route, VehicleType::Bicycle), expected, ());
+}
+
+UNIT_TEST(Roundabout_StopAtEntry)
+{
+  TestStopAtRoundabout(RouteViaRoundabout::Entry, true /* isLastTurnExpected */);
+}
+
+UNIT_TEST(Roundabout_StopAtSkippedExit)
+{
+  TestStopAtRoundabout(RouteViaRoundabout::Ring1, true /* isLastTurnExpected */);
+}
+
+UNIT_TEST(Roundabout_StopAtExit)
+{
+  TestStopAtRoundabout(RouteViaRoundabout::Ring2, true /* isLastTurnExpected */);
+}
+
+// There is no turn instruction when setting off from a junction, the same as at the start of any route.
+UNIT_TEST(Roundabout_StopAtNextJunction)
+{
+  TestStopAtRoundabout(RouteViaRoundabout::Exit, false /* isLastTurnExpected */);
 }
 }  // namespace turn_generator_test
