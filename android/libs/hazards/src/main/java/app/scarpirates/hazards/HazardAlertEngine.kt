@@ -661,7 +661,7 @@ class HazardAlertEngine(
     return Math.toDegrees(Math.atan2(y, x))
   }
 
-  private companion object {
+  internal companion object {
     /** Stretches of one road that begin this near to each other are one warning. */
     const val JOIN_M = 300.0
     /** How far past the way in a zone that was kept quiet about still speaks. */
