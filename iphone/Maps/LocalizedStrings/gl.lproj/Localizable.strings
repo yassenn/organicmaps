@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Deseleccionar todo";
-"transit_not_found" = "Navegación en metro aínda non dispoñible nesta rexión";
-"dialog_pedestrian_route_is_long_header" = "Non se atopou ningún roteiro de metro";
-"dialog_pedestrian_route_is_long_message" = "Elixa un punto de inicio ou fin de roteiro máis próximo a unha estación de metro";
+"transit_not_found" = "Navegación en transporte público aínda non dispoñible nesta rexión";
+"dialog_pedestrian_route_is_long_header" = "Non se atopou ningún roteiro en transporte público";
+"dialog_pedestrian_route_is_long_message" = "Elixa un punto de inicio ou fin de roteiro máis próximo a unha parada de transporte público";
 "button_layer_isolines" = "Curvas de nivel";
 "isolines_activation_error_dialog" = "Para usar as curvas de nivel, actualice ou descargue o mapa da área desexada";
 "isolines_location_error_dialog" = "As curvas de nivel aínda non están dispoñibles nesta zona";

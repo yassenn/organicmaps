@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "चयन हटाएँ";
-"transit_not_found" = "इस क्षेत्र में सबवे नेविगेशन अभी उपलब्ध नहीं है";
-"dialog_pedestrian_route_is_long_header" = "सबवे मार्ग नहीं मिला";
-"dialog_pedestrian_route_is_long_message" = "कृपया सबवे स्टेशन के निकट प्रारंभ या समाप्ति बिंदु चुनें";
+"transit_not_found" = "इस क्षेत्र में सार्वजनिक परिवहन नेविगेशन अभी उपलब्ध नहीं है";
+"dialog_pedestrian_route_is_long_header" = "सार्वजनिक परिवहन मार्ग नहीं मिला";
+"dialog_pedestrian_route_is_long_message" = "कृपया सार्वजनिक परिवहन स्टॉप के निकट प्रारंभ या समाप्ति बिंदु चुनें";
 "button_layer_isolines" = "रूप रेखा लाइंस";
 "isolines_activation_error_dialog" = "कॉन्टूर लाइनों को सक्रिय करने के लिए इस क्षेत्र का नक्शा डेटा डाउनलोड करना आवश्यक है।";
 "isolines_location_error_dialog" = "इस क्षेत्र में समरेखीय रेखाएँ अभी उपलब्ध नहीं हैं";

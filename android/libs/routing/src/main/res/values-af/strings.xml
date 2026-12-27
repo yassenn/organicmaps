@@ -41,7 +41,7 @@
     <string name="ok">Goed</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Moltreinnavigasie is nog nie in hierdie streek beskikbaar nie</string>
-    <string name="dialog_pedestrian_route_is_long_header">Moltreinroete nie gevind</string>
-    <string name="dialog_pedestrian_route_is_long_message">Kies asb. ’n begin- of eindpunt nader aan die moltreinstasie</string>
+    <string name="transit_not_found">Navigasie met openbare vervoer is nog nie in hierdie streek beskikbaar nie</string>
+    <string name="dialog_pedestrian_route_is_long_header">Geen roete met openbare vervoer gevind nie</string>
+    <string name="dialog_pedestrian_route_is_long_message">Kies asb. ’n begin- of eindpunt nader aan ’n halte vir openbare vervoer</string>
 </resources>

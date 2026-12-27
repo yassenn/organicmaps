@@ -41,7 +41,7 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Tunnelbanenavigering är ännu inte tillgängligt i denna region</string>
-    <string name="dialog_pedestrian_route_is_long_header">Tunnelbanerutt hittades inte</string>
-    <string name="dialog_pedestrian_route_is_long_message">Välj ruttens start- eller mål närmare en tunnelbanestation</string>
+    <string name="transit_not_found">Navigering med kollektivtrafik är ännu inte tillgängligt i denna region</string>
+    <string name="dialog_pedestrian_route_is_long_header">Ingen rutt med kollektivtrafik hittades</string>
+    <string name="dialog_pedestrian_route_is_long_message">Välj en start- eller målpunkt närmare en hållplats för kollektivtrafik</string>
 </resources>

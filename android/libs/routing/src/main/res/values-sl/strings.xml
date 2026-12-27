@@ -41,7 +41,7 @@
     <string name="ok">V redu</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Navigacija s podzemno železnico v tej regiji še ni na voljo</string>
-    <string name="dialog_pedestrian_route_is_long_header">Ni najdene poti s podzemno železnico</string>
-    <string name="dialog_pedestrian_route_is_long_message">Izberite začetno ali končno točko bližje postaji podzemne železnice</string>
+    <string name="transit_not_found">Navigacija z javnim prevozom v tej regiji še ni na voljo</string>
+    <string name="dialog_pedestrian_route_is_long_header">Ni najdene poti z javnim prevozom</string>
+    <string name="dialog_pedestrian_route_is_long_message">Izberite začetno ali končno točko bližje postajališču javnega prevoza</string>
 </resources>

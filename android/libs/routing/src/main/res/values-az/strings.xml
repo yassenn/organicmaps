@@ -41,7 +41,7 @@
     <string name="ok">Yaxşı</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Metro naviqasiyası bu ərazidə hələ mövcud deyil</string>
-    <string name="dialog_pedestrian_route_is_long_header">Metro marşrutu tapılmadı</string>
-    <string name="dialog_pedestrian_route_is_long_message">Metro stansiyasına ən yaxın marşrutun başlanğıc və ya bitmə nöqtəsini seçin</string>
+    <string name="transit_not_found">İctimai nəqliyyat naviqasiyası bu ərazidə hələ mövcud deyil</string>
+    <string name="dialog_pedestrian_route_is_long_header">İctimai nəqliyyat marşrutu tapılmadı</string>
+    <string name="dialog_pedestrian_route_is_long_message">İctimai nəqliyyat dayanacağına daha yaxın başlanğıc və ya bitmə nöqtəsi seçin</string>
 </resources>

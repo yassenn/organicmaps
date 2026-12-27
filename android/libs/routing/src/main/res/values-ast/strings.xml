@@ -12,5 +12,5 @@
     <string name="downloader_update_maps">Anovar mapes</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">La navegación per metro nesta rexón tovía nun ta disponible</string>
+    <string name="transit_not_found">La navegación en tresporte públicu nesta rexón tovía nun ta disponible</string>
 </resources>

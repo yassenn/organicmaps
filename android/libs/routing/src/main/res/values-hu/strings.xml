@@ -41,7 +41,7 @@
     <string name="ok">OK</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Metrónavigáció ebben a régióban még nem érhető el</string>
-    <string name="dialog_pedestrian_route_is_long_header">Nem található metróútvonal</string>
-    <string name="dialog_pedestrian_route_is_long_message">Válasszon egy, a metróállomáshoz közelebb eső kiindulási pontot vagy úti célt</string>
+    <string name="transit_not_found">A tömegközlekedési navigáció ebben a régióban még nem érhető el</string>
+    <string name="dialog_pedestrian_route_is_long_header">Nem található tömegközlekedési útvonal</string>
+    <string name="dialog_pedestrian_route_is_long_message">Válasszon egy tömegközlekedési megállóhoz közelebb eső kiindulási pontot vagy úti célt</string>
 </resources>

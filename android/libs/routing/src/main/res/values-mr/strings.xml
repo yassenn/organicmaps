@@ -41,7 +41,7 @@
     <string name="ok">ठीक आहे</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">या प्रदेशात मेट्रोचे मार्गनिर्देशन अद्याप उपलब्ध नाही</string>
-    <string name="dialog_pedestrian_route_is_long_header">मेट्रो मार्ग सापडला नाही</string>
-    <string name="dialog_pedestrian_route_is_long_message">कृपया मेट्रो स्थानकाजवळचा प्रारंभ किंवा शेवटचा बिंदू निवडा</string>
+    <string name="transit_not_found">या प्रदेशात सार्वजनिक वाहतूक नेव्हिगेशन अद्याप उपलब्ध नाही</string>
+    <string name="dialog_pedestrian_route_is_long_header">सार्वजनिक वाहतूक मार्ग सापडला नाही</string>
+    <string name="dialog_pedestrian_route_is_long_message">कृपया सार्वजनिक वाहतूक थांब्याजवळचा प्रारंभ किंवा शेवटचा बिंदू निवडा</string>
 </resources>

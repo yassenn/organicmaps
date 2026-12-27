@@ -41,7 +41,7 @@
     <string name="ok">موافق</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">التنقل باستخدام مترو الأنفاق في هذه المنطقة غير متاح حتى الآن</string>
-    <string name="dialog_pedestrian_route_is_long_header">لم يتم العثور على مسار مترو الأنفاق</string>
-    <string name="dialog_pedestrian_route_is_long_message">يرجى اختيار نقطة بداية أو نهاية أقرب لمحطة مترو الأنفاق</string>
+    <string name="transit_not_found">التنقل بوسائل النقل العام في هذه المنطقة غير متاح حتى الآن</string>
+    <string name="dialog_pedestrian_route_is_long_header">لم يتم العثور على مسار بوسائل النقل العام</string>
+    <string name="dialog_pedestrian_route_is_long_message">يرجى اختيار نقطة بداية أو نهاية أقرب إلى محطة نقل عام</string>
 </resources>

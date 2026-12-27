@@ -41,7 +41,7 @@
     <string name="ok">ठीक है</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">इस क्षेत्र में सबवे नेविगेशन अभी उपलब्ध नहीं है</string>
-    <string name="dialog_pedestrian_route_is_long_header">सबवे मार्ग नहीं मिला</string>
-    <string name="dialog_pedestrian_route_is_long_message">कृपया सबवे स्टेशन के निकट प्रारंभ या समाप्ति बिंदु चुनें</string>
+    <string name="transit_not_found">इस क्षेत्र में सार्वजनिक परिवहन नेविगेशन अभी उपलब्ध नहीं है</string>
+    <string name="dialog_pedestrian_route_is_long_header">सार्वजनिक परिवहन मार्ग नहीं मिला</string>
+    <string name="dialog_pedestrian_route_is_long_message">कृपया सार्वजनिक परिवहन स्टॉप के निकट प्रारंभ या समाप्ति बिंदु चुनें</string>
 </resources>

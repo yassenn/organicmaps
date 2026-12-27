@@ -41,7 +41,7 @@
     <string name="ok">OK</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">この地域の地下鉄ナビはまだ利用できません</string>
-    <string name="dialog_pedestrian_route_is_long_header">地下鉄ルートが見つかりませんでした</string>
-    <string name="dialog_pedestrian_route_is_long_message">もっと地下鉄駅に近い出発地または目的地を選択してください</string>
+    <string name="transit_not_found">この地域の公共交通機関のナビはまだ利用できません</string>
+    <string name="dialog_pedestrian_route_is_long_header">公共交通機関のルートが見つかりませんでした</string>
+    <string name="dialog_pedestrian_route_is_long_message">もっと公共交通機関の駅や停留所に近い出発地または目的地を選択してください</string>
 </resources>

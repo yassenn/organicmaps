@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Zrušiť výber";
-"transit_not_found" = "Navigácia metra v tejto oblasti ešte nie je k dispozícii";
-"dialog_pedestrian_route_is_long_header" = "Trasa metra sa nenašla";
-"dialog_pedestrian_route_is_long_message" = "Vyberte počiatočný alebo konečný bod bližšie k stanici metra";
+"transit_not_found" = "Navigácia hromadnou dopravou v tejto oblasti ešte nie je k dispozícii";
+"dialog_pedestrian_route_is_long_header" = "Trasa hromadnou dopravou sa nenašla";
+"dialog_pedestrian_route_is_long_message" = "Vyberte počiatočný alebo konečný bod bližšie k zastávke hromadnej dopravy";
 "button_layer_isolines" = "Terén";
 "isolines_activation_error_dialog" = "Ak chcete aktivovať a používať topografickú vrstvu, aktualizujte alebo stiahnite mapu oblasti";
 "isolines_location_error_dialog" = "Topografická vrstva ešte nie je v tejto oblasti k dispozícii";

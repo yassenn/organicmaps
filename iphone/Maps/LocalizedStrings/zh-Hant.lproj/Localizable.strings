@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "取消全選";
-"transit_not_found" = "本區域的捷運導航目前不可用";
-"dialog_pedestrian_route_is_long_header" = "未找到捷運路線";
-"dialog_pedestrian_route_is_long_message" = "選擇捷運站附近的起點和終點";
+"transit_not_found" = "本區域的大眾運輸導航目前不可用";
+"dialog_pedestrian_route_is_long_header" = "未找到大眾運輸路線";
+"dialog_pedestrian_route_is_long_message" = "請選擇離大眾運輸站點更近的起點或終點";
 "button_layer_isolines" = "等高線";
 "isolines_activation_error_dialog" = "如需使用等高線，請更新或下載所需區域的地圖";
 "isolines_location_error_dialog" = "暫時無法獲取該地區的等高線";

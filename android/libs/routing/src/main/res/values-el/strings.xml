@@ -41,7 +41,7 @@
     <string name="ok">Οκ</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Η πλοήγηση με μετρό γι\' αυτή την περιοχή δεν είναι ακόμα διαθέσιμη</string>
-    <string name="dialog_pedestrian_route_is_long_header">Δεν βρέθηκε διαδρομή του μετρό</string>
-    <string name="dialog_pedestrian_route_is_long_message">Επιλέξτε το σημείο εκκίνησης ή τέλους διαδρομής πιο κοντά στο σταθμό του μετρό</string>
+    <string name="transit_not_found">Η πλοήγηση με δημόσια συγκοινωνία γι\' αυτή την περιοχή δεν είναι ακόμα διαθέσιμη</string>
+    <string name="dialog_pedestrian_route_is_long_header">Δεν βρέθηκε διαδρομή με δημόσια συγκοινωνία</string>
+    <string name="dialog_pedestrian_route_is_long_message">Επιλέξτε σημείο εκκίνησης ή τέλους διαδρομής πιο κοντά σε στάση δημόσιας συγκοινωνίας</string>
 </resources>

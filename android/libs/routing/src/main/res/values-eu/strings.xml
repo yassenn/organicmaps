@@ -41,7 +41,7 @@
     <string name="ok">Ados</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Metroko nabigazioa oraindik ez dago erabilgarri eskualde honetan</string>
-    <string name="dialog_pedestrian_route_is_long_header">Ez da aurkitu metroko ibilbiderik</string>
-    <string name="dialog_pedestrian_route_is_long_message">Aukeratu metrotik hurbilen dagoen ibilbidearen hasiera edo amaiera puntua</string>
+    <string name="transit_not_found">Garraio publikoko nabigazioa oraindik ez dago erabilgarri eskualde honetan</string>
+    <string name="dialog_pedestrian_route_is_long_header">Ez da aurkitu garraio publikoko ibilbiderik</string>
+    <string name="dialog_pedestrian_route_is_long_message">Aukeratu garraio publikoko geltoki batetik hurbilago dagoen hasiera- edo amaiera-puntua</string>
 </resources>

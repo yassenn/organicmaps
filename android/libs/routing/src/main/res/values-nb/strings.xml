@@ -41,7 +41,7 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">T-bane navigasjon er ikke tilgjengelig i denne regionen ennå</string>
-    <string name="dialog_pedestrian_route_is_long_header">T-bane rute ikke funnet</string>
-    <string name="dialog_pedestrian_route_is_long_message">Velg utgangspunkt eller destinasjon som befinner seg nærmere en T-bane stasjon</string>
+    <string name="transit_not_found">Navigasjon med kollektivtransport er ikke tilgjengelig i denne regionen ennå</string>
+    <string name="dialog_pedestrian_route_is_long_header">Ingen kollektivrute funnet</string>
+    <string name="dialog_pedestrian_route_is_long_message">Velg utgangspunkt eller destinasjon som befinner seg nærmere en holdeplass for kollektivtransport</string>
 </resources>

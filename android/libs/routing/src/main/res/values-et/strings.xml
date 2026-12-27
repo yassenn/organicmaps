@@ -41,7 +41,7 @@
     <string name="ok">Sobib</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Tee juhatamine metroos ei ole selles piirkonnas veel saadaval</string>
-    <string name="dialog_pedestrian_route_is_long_header">Metroo marsruuti ei leidu</string>
-    <string name="dialog_pedestrian_route_is_long_message">Palun vali metroojaamale lähemal asuv alg- või lõpp-punkt</string>
+    <string name="transit_not_found">Tee juhatamine ühistranspordiga ei ole selles piirkonnas veel saadaval</string>
+    <string name="dialog_pedestrian_route_is_long_header">Ühistranspordi marsruuti ei leitud</string>
+    <string name="dialog_pedestrian_route_is_long_message">Palun vali ühistranspordi peatusele lähemal asuv algus- või lõpp-punkt</string>
 </resources>

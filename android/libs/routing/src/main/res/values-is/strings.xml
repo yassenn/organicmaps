@@ -41,7 +41,7 @@
     <string name="ok">Í lagi</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Leiðsögn í neðanjarðarlestum er ekki tiltæk í augnablikinu á þessu svæði</string>
-    <string name="dialog_pedestrian_route_is_long_header">Engin neðanjarðarlestarleið fannst</string>
-    <string name="dialog_pedestrian_route_is_long_message">Veldu upphafs- eða endastað sem er nær neðanjarðarlestarstöð</string>
+    <string name="transit_not_found">Leiðsögn með almenningssamgöngum er ekki tiltæk í augnablikinu á þessu svæði</string>
+    <string name="dialog_pedestrian_route_is_long_header">Engin leið með almenningssamgöngum fannst</string>
+    <string name="dialog_pedestrian_route_is_long_message">Veldu upphafs- eða endastað sem er nær stoppistöð almenningssamgangna</string>
 </resources>

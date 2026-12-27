@@ -41,7 +41,7 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Nawigacja metrem nie jest jeszcze tutaj dostępna</string>
-    <string name="dialog_pedestrian_route_is_long_header">Nie znaleziono trasy metra</string>
-    <string name="dialog_pedestrian_route_is_long_message">Wybierz punkt początkowy lub końcowy trasy najbliżej do stacji metra</string>
+    <string name="transit_not_found">Nawigacja transportem publicznym w tym regionie nie jest jeszcze dostępna</string>
+    <string name="dialog_pedestrian_route_is_long_header">Nie znaleziono trasy transportem publicznym</string>
+    <string name="dialog_pedestrian_route_is_long_message">Wybierz punkt początkowy lub końcowy trasy bliżej przystanku transportu publicznego</string>
 </resources>

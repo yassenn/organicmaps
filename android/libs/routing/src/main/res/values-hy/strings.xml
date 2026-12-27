@@ -41,7 +41,7 @@
     <string name="ok">Լավ</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Մետրոյով երթևեկությունը այս տարածաշրջանում դեռ հասանելի չէ</string>
-    <string name="dialog_pedestrian_route_is_long_header">Մետրոյի երթուղի չի գտնվել</string>
-    <string name="dialog_pedestrian_route_is_long_message">Խնդրում ենք ընտրել մետրոյի կայարանին ավելի մոտ սկզբնակետ կամ վերջնակետ</string>
+    <string name="transit_not_found">Հասարակական տրանսպորտով երթևեկությունը այս տարածաշրջանում դեռ հասանելի չէ</string>
+    <string name="dialog_pedestrian_route_is_long_header">Հասարակական տրանսպորտի երթուղի չի գտնվել</string>
+    <string name="dialog_pedestrian_route_is_long_message">Խնդրում ենք ընտրել հասարակական տրանսպորտի կանգառին ավելի մոտ սկզբնակետ կամ վերջնակետ</string>
 </resources>

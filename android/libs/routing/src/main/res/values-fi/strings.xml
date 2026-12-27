@@ -41,7 +41,7 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Metron reittiohjeet eivät ole vielä saatavilla tällä alueella</string>
-    <string name="dialog_pedestrian_route_is_long_header">Metroreittiä ei löytynyt</string>
-    <string name="dialog_pedestrian_route_is_long_message">Valitse reitin aloitus- tai loppupiste lähemmäksi metroasemaa</string>
+    <string name="transit_not_found">Joukkoliikenteen reittiohjeet eivät ole vielä saatavilla tällä alueella</string>
+    <string name="dialog_pedestrian_route_is_long_header">Joukkoliikennereittiä ei löytynyt</string>
+    <string name="dialog_pedestrian_route_is_long_message">Valitse reitin aloitus- tai loppupiste lähempää joukkoliikenteen pysäkkiä</string>
 </resources>

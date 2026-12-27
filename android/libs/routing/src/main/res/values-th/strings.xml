@@ -41,7 +41,7 @@
     <string name="ok">โอเค</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">ยังไม่สามารถใช้การนำทางรถไฟใต้ดินในภูมิภาคนี้ได้</string>
-    <string name="dialog_pedestrian_route_is_long_header">ไม่พบเส้นทางของทางรถไฟใต้ดิน</string>
-    <string name="dialog_pedestrian_route_is_long_message">โปรดเลือกจุดเริ่มต้นและสิ้นสุดที่อยู่ใกล้สถานีรถไฟใต้ดิน</string>
+    <string name="transit_not_found">ยังไม่สามารถใช้การนำทางด้วยขนส่งสาธารณะในภูมิภาคนี้ได้</string>
+    <string name="dialog_pedestrian_route_is_long_header">ไม่พบเส้นทางขนส่งสาธารณะ</string>
+    <string name="dialog_pedestrian_route_is_long_message">โปรดเลือกจุดเริ่มต้นหรือสิ้นสุดที่อยู่ใกล้ป้ายขนส่งสาธารณะ</string>
 </resources>

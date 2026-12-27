@@ -41,7 +41,7 @@
     <string name="ok">Gerai</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Metro navigacija šiame regione dar negalima</string>
-    <string name="dialog_pedestrian_route_is_long_header">Metro maršrutas nerastas</string>
-    <string name="dialog_pedestrian_route_is_long_message">Pasirinkite pradžios ar pabaigos tašką, esančius arčiau metro stotelės</string>
+    <string name="transit_not_found">Navigacija viešuoju transportu šiame regione dar negalima</string>
+    <string name="dialog_pedestrian_route_is_long_header">Viešojo transporto maršrutas nerastas</string>
+    <string name="dialog_pedestrian_route_is_long_message">Pasirinkite pradžios ar pabaigos tašką, esantį arčiau viešojo transporto stotelės</string>
 </resources>

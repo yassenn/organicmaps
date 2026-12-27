@@ -41,7 +41,7 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Die U-Bahn-Navigation ist in dieser Region noch nicht verfügbar</string>
-    <string name="dialog_pedestrian_route_is_long_header">Keine U-Bahn-Route gefunden</string>
-    <string name="dialog_pedestrian_route_is_long_message">Bitte wähle einen Start- oder Zielpunkt, der näher an einer U-Bahn-Station liegt</string>
+    <string name="transit_not_found">Die Navigation mit öffentlichen Verkehrsmitteln ist in dieser Region noch nicht verfügbar</string>
+    <string name="dialog_pedestrian_route_is_long_header">Keine Route mit öffentlichen Verkehrsmitteln gefunden</string>
+    <string name="dialog_pedestrian_route_is_long_message">Bitte wähle einen Start- oder Zielpunkt, der näher an einer Haltestelle des öffentlichen Verkehrs liegt</string>
 </resources>

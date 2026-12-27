@@ -41,7 +41,7 @@
     <string name="ok">Oke</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Navigasi kereta bawah tanah di wilayah ini belum tersedia</string>
-    <string name="dialog_pedestrian_route_is_long_header">Jalur kereta bawah tanah tidak ditemukan</string>
-    <string name="dialog_pedestrian_route_is_long_message">Silakan pilih titik awal atau akhir yang lebih dekat ke stasiun kereta bawah tanah</string>
+    <string name="transit_not_found">Navigasi transportasi umum di wilayah ini belum tersedia</string>
+    <string name="dialog_pedestrian_route_is_long_header">Rute transportasi umum tidak ditemukan</string>
+    <string name="dialog_pedestrian_route_is_long_message">Silakan pilih titik awal atau akhir yang lebih dekat ke halte transportasi umum</string>
 </resources>

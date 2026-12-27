@@ -41,7 +41,7 @@
     <string name="ok">Labi</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Metro navigācija šajā reģionā nav pieejama</string>
-    <string name="dialog_pedestrian_route_is_long_header">Metro maršruts nav atrasts</string>
-    <string name="dialog_pedestrian_route_is_long_message">Izvēlieties sākuma un beigu punktu tuvāk metro stacijai</string>
+    <string name="transit_not_found">Navigācija ar sabiedrisko transportu šajā reģionā vēl nav pieejama</string>
+    <string name="dialog_pedestrian_route_is_long_header">Sabiedriskā transporta maršruts nav atrasts</string>
+    <string name="dialog_pedestrian_route_is_long_message">Izvēlieties sākuma vai beigu punktu tuvāk sabiedriskā transporta pieturai</string>
 </resources>

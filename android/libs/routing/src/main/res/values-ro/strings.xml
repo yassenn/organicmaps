@@ -41,7 +41,7 @@
     <string name="ok">Bine</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Navigarea pentru metrou nu este încă disponibilă în această regiune</string>
-    <string name="dialog_pedestrian_route_is_long_header">Traseul metroului nu a fost găsit</string>
-    <string name="dialog_pedestrian_route_is_long_message">Alege un punct de plecare sau de sosire mai aproape de o stație de metrou</string>
+    <string name="transit_not_found">Navigarea cu transportul public nu este încă disponibilă în această regiune</string>
+    <string name="dialog_pedestrian_route_is_long_header">Nu a fost găsit niciun traseu cu transportul public</string>
+    <string name="dialog_pedestrian_route_is_long_message">Alege un punct de plecare sau de sosire mai aproape de o stație de transport public</string>
 </resources>

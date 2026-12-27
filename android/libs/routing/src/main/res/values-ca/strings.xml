@@ -41,7 +41,7 @@
     <string name="ok">D’acord</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">La navegació en metro en aquesta regió encara no és disponible</string>
-    <string name="dialog_pedestrian_route_is_long_header">No s’ha trobat cap ruta en metro</string>
-    <string name="dialog_pedestrian_route_is_long_message">Trieu un altre punt, inicial o final, més proper a una estació de metro</string>
+    <string name="transit_not_found">La navegació en transport públic en aquesta regió encara no és disponible</string>
+    <string name="dialog_pedestrian_route_is_long_header">No s’ha trobat cap ruta en transport públic</string>
+    <string name="dialog_pedestrian_route_is_long_message">Trieu un altre punt, inicial o final, més proper a una parada de transport públic</string>
 </resources>

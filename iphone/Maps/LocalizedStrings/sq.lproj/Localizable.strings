@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Hiq përzgjedhjen";
-"transit_not_found" = "Lundrimi me metro në këtë rajon nuk është ende i disponueshëm";
-"dialog_pedestrian_route_is_long_header" = "Nuk u gjet asnjë rrugë metroje";
-"dialog_pedestrian_route_is_long_message" = "Ju lutemi zgjidhni një pikë fillimi ose fundi më afër një stacioni metroje";
+"transit_not_found" = "Lundrimi me transport publik në këtë rajon nuk është ende i disponueshëm";
+"dialog_pedestrian_route_is_long_header" = "Nuk u gjet asnjë rrugë me transport publik";
+"dialog_pedestrian_route_is_long_message" = "Ju lutemi zgjidhni një pikë fillimi ose fundi më afër një stacioni të transportit publik";
 "button_layer_isolines" = "Vija Konture";
 "isolines_activation_error_dialog" = "Aktivizimi i vijave të konturit kërkon shkarkimin e të dhënave të hartës për këtë zonë";
 "isolines_location_error_dialog" = "Vijat e konturit nuk janë ende të disponueshme në këtë zonë";

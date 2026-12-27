@@ -41,7 +41,7 @@
     <string name="ok">好的</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">本區域的捷運導航目前不可用</string>
-    <string name="dialog_pedestrian_route_is_long_header">未找到捷運路線</string>
-    <string name="dialog_pedestrian_route_is_long_message">選擇捷運站附近的起點和終點</string>
+    <string name="transit_not_found">本區域的大眾運輸導航目前不可用</string>
+    <string name="dialog_pedestrian_route_is_long_header">未找到大眾運輸路線</string>
+    <string name="dialog_pedestrian_route_is_long_message">請選擇離大眾運輸站點更近的起點或終點</string>
 </resources>

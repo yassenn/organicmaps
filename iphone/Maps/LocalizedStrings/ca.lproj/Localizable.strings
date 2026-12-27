@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Desselecciona-ho tot";
-"transit_not_found" = "La navegació en metro en aquesta regió encara no és disponible";
-"dialog_pedestrian_route_is_long_header" = "No s’ha trobat cap ruta en metro";
-"dialog_pedestrian_route_is_long_message" = "Trieu un altre punt, inicial o final, més proper a una estació de metro";
+"transit_not_found" = "La navegació en transport públic en aquesta regió encara no és disponible";
+"dialog_pedestrian_route_is_long_header" = "No s’ha trobat cap ruta en transport públic";
+"dialog_pedestrian_route_is_long_message" = "Trieu un altre punt, inicial o final, més proper a una parada de transport públic";
 "button_layer_isolines" = "Corbes de nivell";
 "isolines_activation_error_dialog" = "Per a activar i usar la capa topogràfica, actualitzeu o baixeu el mapa de l’àrea";
 "isolines_location_error_dialog" = "La capa topogràfica encara no és disponible en aquesta àrea";
