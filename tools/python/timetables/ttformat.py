@@ -10,20 +10,24 @@ import zlib
 
 MAGIC = b"SCARTTB1"
 VERSION = 1
-HEADER = struct.Struct("<8sIIQIIII8sQ8x")  # magic, version, header size, file size, crc, sections, first day, days, region, built
+# magic, version, header size, file size, crc, sections, first day, days, region, built
+HEADER = struct.Struct("<8sIIQIIII8sQ8x")
 SECTION = struct.Struct("<4sIQQ")  # tag, record size, offset, size in bytes
 
 RECORDS = {
     b"STRS": None,                      # u16 length + UTF-8; offset 0 is the empty string
-    b"FEED": struct.Struct("<10I"),     # name, licence, licence url, credit, credit url, source url, from, until, fetched, flags
+    # name, licence, licence url, credit, credit url, source url, from, until, fetched, flags
+    b"FEED": struct.Struct("<10I"),
     b"ZONE": struct.Struct("<3I"),      # name, first change, end of changes
     b"ZCHG": struct.Struct("<qii"),     # utc second, offset from UTC in seconds, 0
     b"DAYS": struct.Struct("<I"),       # zones x days: utc second of "noon minus 12 hours"
     b"AGCY": struct.Struct("<IIHH"),    # name, url, feed, zone
-    b"LINE": struct.Struct("<HBBHHIIII"),  # agency, kind, has colour, GTFS type, 0, short name, long name, colour, text colour
+    # agency, kind, has colour, GTFS type, 0, short name, long name, colour, text colour
+    b"LINE": struct.Struct("<HBBHHIIII"),
     b"STOP": struct.Struct("<iiIIIHH"),  # lat and lon * 1e6, name, platform, station id, feed, zone; sorted by cell
     b"CELL": struct.Struct("<II"),      # cell key, first stop
-    b"PATT": struct.Struct("<IIHHIIIHH"),  # line, first stop entry, stop count, feed, first trip, trips, shape + 1, first start, last end
+    # line, first stop entry, stop count, feed, first trip, trips, shape + 1, first start, last end
+    b"PATT": struct.Struct("<IIHHIIIHH"),
     b"PSTP": struct.Struct("<I"),       # stop, bit 31: no boarding, bit 30: no alighting
     b"TRIP": struct.Struct("<HHIIII"),  # start, headway (0: exact), service, profile, headsign, name; sorted by start
     b"PROF": struct.Struct("<H"),       # arrival, departure for each stop, after the start of the trip

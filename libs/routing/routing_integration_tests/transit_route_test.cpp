@@ -2,9 +2,14 @@
 
 #include "routing/routing_integration_tests/routing_test_tools.hpp"
 
+#include "routing/timetable_router.hpp"
+
 #include "geometry/mercator.hpp"
 
 #include "base/logging.hpp"
+#include "base/timer.hpp"
+
+#include <cstdlib>
 
 namespace transit_route_test
 {
@@ -432,4 +437,77 @@ UNIT_TEST(Transit_Casablanca_Tram)
   TEST(HasTransitStep(info, TransitType::Tram), (info.m_steps));
 }
 
+/// The tests own their routers, TimetableRouter wants its own.
+class SharedRouter : public IRouter
+{
+public:
+  explicit SharedRouter(IRouter & router) : m_router(router) {}
+  std::string GetName() const override { return m_router.GetName(); }
+  void ClearState() override { m_router.ClearState(); }
+  void SetGuides(GuidesTracks && guides) override { m_router.SetGuides(std::move(guides)); }
+  RouterResultCode CalculateRoute(Checkpoints const & checkpoints, m2::PointD const & direction, bool adjust,
+                                  bool needAlternatives, RouterDelegate const & delegate,
+                                  RoutesResult & result) override
+  {
+    return m_router.CalculateRoute(checkpoints, direction, adjust, needAlternatives, delegate, result);
+  }
+  bool FindClosestProjectionToRoad(m2::PointD const & point, m2::PointD const & direction, double radius,
+                                   EdgeProj & proj) override
+  {
+    return m_router.FindClosestProjectionToRoad(point, direction, radius, proj);
+  }
+
+private:
+  IRouter & m_router;
+};
+
+/// Needs real timetables: a folder in SCAR_TIMETABLES and a time in SCAR_TIMETABLES_DATE (seconds, UTC).
+UNIT_TEST(Transit_Timetable_Sevilla)
+{
+  char const * const folder = std::getenv("SCAR_TIMETABLES");
+  char const * const date = std::getenv("SCAR_TIMETABLES_DATE");
+  if (!folder || !date)
+  {
+    LOG(LINFO, ("Skipped, there are no timetables."));
+    return;
+  }
+  auto const store = std::make_shared<TimetableStore>(folder);
+  store->SetTime({false, false, std::atoll(date)});
+  auto const share = [](VehicleType type)
+  { return std::make_unique<SharedRouter>(integration::GetVehicleComponents(type).GetRouter()); };
+  TimetableRouter router(store, share(VehicleType::Transit), [&share] { return share(VehicleType::Pedestrian); });
+
+  // From the Alameda de Hercules to the hospital Virgen del Rocio.
+  Checkpoints const points(mercator::FromLatLon(37.3990, -5.9940), mercator::FromLatLon(37.3610, -5.9810));
+  RouterDelegate delegate;
+  RoutesResult result;
+  base::Timer timer;
+  TEST_EQUAL(router.CalculateRoute(points, {}, false, true, delegate, result), RouterResultCode::NoError, ());
+  LOG(LINFO, ("Found in", timer.ElapsedMilliseconds(), "ms,", result.m_routes.size(), "routes"));
+  TEST(result.m_timetableStatus == TimetableStatus::Trips, ());
+  for (auto const & route : result.m_routes)
+  {
+    auto const & trip = route.GetTimetableTrip();
+    if (!trip)
+    {
+      LOG(LINFO, ("From the map:", route.GetTotalTimeSec() / 60, "min"));
+      continue;
+    }
+    TEST_GREATER_OR_EQUAL(trip->m_start, std::atoll(date), ());
+    int64_t last = trip->m_start;
+    for (auto const & leg : trip->m_legs)
+    {
+      LOG(LINFO, (leg.m_isWalk ? "walk" : leg.m_line, (leg.m_start - trip->m_start) / 60, "-",
+                  (leg.m_end - trip->m_start) / 60, "min,", leg.m_meters, "m"));
+      TEST_GREATER_OR_EQUAL(leg.m_start, last, ());
+      TEST_GREATER_OR_EQUAL(leg.m_end, leg.m_start, ());
+      // Each walk is measured on the map, and nobody has to run.
+      TEST(!leg.m_isEstimate, ());
+      if (leg.m_isWalk && leg.m_end > leg.m_start)
+        TEST_LESS(leg.m_meters / (leg.m_end - leg.m_start), 2.0, ());
+      last = leg.m_end;
+    }
+    TEST(route.GetRouteSegments().back().GetJunction().GetPoint().EqualDxDy(points.GetFinish(), 1e-5), ());
+  }
+}
 }  // namespace transit_route_test

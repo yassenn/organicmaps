@@ -61,7 +61,8 @@ struct Journey
   int64_t m_start = 0, m_end = 0;  // UTC, seconds.
   int64_t m_walkSeconds = 0;
   size_t m_rides = 0;
-  /// The first leg whose times are not known: a ride without a clock, and everything after it. The number of legs if none.
+  /// The first leg whose times are not known: a ride without a clock, and everything after it. The number of legs if
+  /// none.
   size_t m_firstUnknown = 0;
   uint32_t m_validUntil = 0;  // Days since 1970-01-01: the first of the used timetables to end.
 };
@@ -95,13 +96,13 @@ public:
   static double constexpr kWalkMetersInMinute = 75.0;
   static double constexpr kWalkDetour = 1.2;
   static double constexpr kAccessM = 1200.0;
-  static double constexpr kFarAccessM = 3500.0;     // To a train, ferry or coach, or when nothing is closer.
+  static double constexpr kFarAccessM = 3500.0;  // To a train, ferry or coach, or when nothing is closer.
   static double constexpr kTransferM = 800.0;
-  static double constexpr kFarTransferM = 2500.0;   // Between trains, ferries and coaches.
-  static uint32_t constexpr kChangeMinutes = 2;     // On top of a walk.
-  static uint32_t constexpr kFerryMinutes = 30;     // To be on board before it leaves.
+  static double constexpr kFarTransferM = 2500.0;  // Between trains, ferries and coaches.
+  static uint32_t constexpr kChangeMinutes = 2;    // On top of a walk.
+  static uint32_t constexpr kFerryMinutes = 30;    // To be on board before it leaves.
   static uint32_t constexpr kAirMinutes = 60;
-  static uint32_t constexpr kNoClockMinutes = 90;   // Instead of kFerryMinutes when the time of the ferry is not known.
+  static uint32_t constexpr kNoClockMinutes = 90;  // Instead of kFerryMinutes when the time of the ferry is not known.
   static int32_t constexpr kMaxWaitMinutes = 36 * 60;
 
   explicit Planner(Files files);

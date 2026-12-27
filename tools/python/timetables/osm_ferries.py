@@ -19,7 +19,8 @@ SPEED_KMH = 30  # Without a duration.
 SAME_PORT_M = 1000  # Melilla and the port of Nador are 1.7 km apart.
 MIN_LENGTH_M = 1500  # Shorter ones are on the map as a part of the road.
 MAX_LENGTH_M = 2200000
-PLACE_RANKS = {"city": 0, "town": 1, "island": 2, "village": 2, "islet": 3, "suburb": 3, "neighbourhood": 4, "hamlet": 4}
+PLACE_RANKS = {"city": 0, "town": 1, "island": 2, "village": 2, "islet": 3, "suburb": 3, "neighbourhood": 4,
+               "hamlet": 4}
 
 
 def meters(a, b):
@@ -160,7 +161,8 @@ class OsmFerries:
             found["duration"] = min(filter(None, (found["duration"], duration)), default=None)
 
         for i, (at, name) in enumerate(ports):
-            self.stops["p%d" % i] = (round(at[0] * 1e6), round(at[1] * 1e6), name, "", "p%d" % i, self.zone_of(at, name))
+            key = "p%d" % i
+            self.stops[key] = (round(at[0] * 1e6), round(at[1] * 1e6), name, "", key, self.zone_of(at, name))
         for number, ((a, b), found) in enumerate(crossings.items()):
             duration = found["duration"] or round(found["length"] / 1000 / SPEED_KMH * 60) + 10
             operator = " / ".join(found["operators"][:6])

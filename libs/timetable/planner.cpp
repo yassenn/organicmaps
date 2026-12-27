@@ -103,7 +103,8 @@ public:
     bool const isMajor = m_planner.IsMajor(stop);
     for (size_t file = 0; file < m_planner.m_files.size(); ++file)
     {
-      m_planner.m_files[file]->ForEachStopNear(point, isMajor ? kFarTransferM : kTransferM, [&](uint32_t s, double meters)
+      m_planner.m_files[file]->ForEachStopNear(point, isMajor ? kFarTransferM : kTransferM,
+                                               [&](uint32_t s, double meters)
       {
         StopId const other = m_planner.m_firstStop[file] + s;
         if (other != stop && (meters <= kTransferM || m_planner.IsMajor(other)))
@@ -139,7 +140,8 @@ public:
     for (auto const & [stop, meters] : kForward ? context.m_to : context.m_from)
     {
       uint32_t const estimate = EstimateWalkMinutes(meters);
-      m_targetWalk[stop] = kForward ? context.GetWalk(stop, kFinish, estimate) : context.GetWalk(kStart, stop, estimate);
+      m_targetWalk[stop] =
+          kForward ? context.GetWalk(stop, kFinish, estimate) : context.GetWalk(kStart, stop, estimate);
     }
   }
 
@@ -232,7 +234,8 @@ public:
         continue;
       int64_t const duration = legs[i].m_end;
       if (i == 0)
-        legs[i].m_end = legs[1].m_start - int64_t{GetBoardingMinutes(m_planner.GetKind(legs[1]), m_planner.GetTrip(legs[1]))} * 60;
+        legs[i].m_end =
+            legs[1].m_start - int64_t{GetBoardingMinutes(m_planner.GetKind(legs[1]), m_planner.GetTrip(legs[1]))} * 60;
       else
         legs[i].m_end = legs[i - 1].m_end + duration;
       legs[i].m_start = legs[i].m_end - duration;
@@ -241,7 +244,8 @@ public:
       if (leg.m_isWalk)
         journey.m_walkSeconds += leg.m_end - leg.m_start;
     journey.m_firstUnknown = std::find_if(legs.begin(), legs.end(), [this](Leg const & leg)
-    { return !leg.m_isWalk && m_planner.GetTrip(leg).m_headway == Timetable::kNoClock; }) - legs.begin();
+    { return !leg.m_isWalk && m_planner.GetTrip(leg).m_headway == Timetable::kNoClock; }) -
+                             legs.begin();
     journey.m_start = legs.front().m_start;
     journey.m_end = legs.back().m_end;
     journey.m_legs = std::move(legs);
@@ -325,7 +329,8 @@ private:
     int32_t const to = from + kMaxWaitMinutes;
     int32_t const today = from / kMinutesInDay - static_cast<int32_t>(timetable.GetFirstDay());
     int32_t const begin = std::max(0, today - pattern.m_lastEnd / kMinutesInDay - 1);
-    int32_t const end = std::min(static_cast<int32_t>(timetable.GetDays()) - 1, today + kMaxWaitMinutes / kMinutesInDay + 2);
+    int32_t const end =
+        std::min(static_cast<int32_t>(timetable.GetDays()) - 1, today + kMaxWaitMinutes / kMinutesInDay + 2);
     for (int32_t day = begin; day <= end; ++day)
     {
       int32_t const origin = static_cast<int32_t>(timetable.GetDayOrigin(zone, day));
@@ -340,7 +345,8 @@ private:
     auto const & pattern = timetable.m_patterns[index];
     auto const trips = timetable.m_trips.subspan(pattern.m_firstTrip, pattern.m_trips);
     int32_t const count = static_cast<int32_t>(trips.size());
-    int32_t const early = GetBoardingMinutes(static_cast<Kind>(timetable.m_lines[pattern.m_line].m_kind), trips.front());
+    int32_t const early =
+        GetBoardingMinutes(static_cast<Kind>(timetable.m_lines[pattern.m_line].m_kind), trips.front());
     auto const enterValue = [&](Trip const & trip, uint32_t p)
     {
       return kForward ? origin + static_cast<int32_t>(timetable.GetDeparture(trip, p)) - early
@@ -448,8 +454,9 @@ private:
     if (file != otherFile)
       return 0;
     auto const & transfers = m_planner.m_files[file]->m_transfers;
-    auto const it = std::lower_bound(transfers.begin(), transfers.end(), std::pair(a, b),
-                                     [](Transfer const & t, auto const & key) { return std::pair(t.m_from, t.m_to) < key; });
+    auto const it =
+        std::lower_bound(transfers.begin(), transfers.end(), std::pair(a, b),
+                         [](Transfer const & t, auto const & key) { return std::pair(t.m_from, t.m_to) < key; });
     if (it == transfers.end() || it->m_from != a || it->m_to != b)
       return 0;
     return it->m_type == Timetable::kTransferNotPossible ? kNever : it->m_minutes;
@@ -561,7 +568,8 @@ int32_t Planner::GetClockOffset(StopId stop, int64_t utcSeconds) const
 StopId Planner::GetStopOfPattern(size_t file, uint32_t pattern, uint32_t position) const
 {
   auto const & timetable = *m_files[file];
-  return m_firstStop[file] + (timetable.m_calls[timetable.m_patterns[pattern].m_firstCall + position] & Timetable::kStopMask);
+  return m_firstStop[file] +
+         (timetable.m_calls[timetable.m_patterns[pattern].m_firstCall + position] & Timetable::kStopMask);
 }
 
 std::vector<std::pair<StopId, double>> Planner::FindAccess(ms::LatLon const & point) const

@@ -53,7 +53,7 @@ struct TimetableTrip
     // For a ride.
     timetable::Kind m_kind = timetable::Kind::Other;
     std::string m_line, m_headsign, m_operator;
-    std::string m_color;         // "#RRGGBB" or empty.
+    std::string m_color;          // "#RRGGBB" or empty.
     uint32_t m_everyMinutes = 0;  // Leaves about every so many minutes. 0 for an exact time.
     bool m_isTimeUnknown = false;
     std::vector<Stop> m_stops;  // With the first and the last one. For a walk only these two.

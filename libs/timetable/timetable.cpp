@@ -54,12 +54,12 @@ double constexpr kSamePlaceM = 30.0;
 // A stop further from the shape than this doesn't belong to it.
 double constexpr kMaxFromShapeM = 400.0;
 
-#define CHECK_FILE(condition) \
-  do \
-  { \
-    if (!(condition)) \
+#define CHECK_FILE(condition)                                          \
+  do                                                                   \
+  {                                                                    \
+    if (!(condition))                                                  \
       MYTHROW(Timetable::BadFile, ("Damaged timetable:", #condition)); \
-  } \
+  }                                                                    \
   while (false)
 
 bool ReadVarint(std::span<uint8_t const> data, size_t & at, uint32_t & value)
@@ -175,7 +175,8 @@ void Timetable::Check() const
   for (size_t i = 0; i < m_cells.size(); ++i)
   {
     CHECK_FILE(m_cells[i].m_firstStop < m_stops.size());
-    CHECK_FILE(i == 0 || (m_cells[i - 1].m_key < m_cells[i].m_key && m_cells[i - 1].m_firstStop < m_cells[i].m_firstStop));
+    CHECK_FILE(i == 0 ||
+               (m_cells[i - 1].m_key < m_cells[i].m_key && m_cells[i - 1].m_firstStop < m_cells[i].m_firstStop));
   }
 
   size_t const services = m_services.size() / m_serviceWords;
@@ -257,8 +258,10 @@ void Timetable::ForEachStopRange(ms::LatLon const & point, double radiusM, Range
   for (int32_t row = index(point.m_lat - dLat, 90); row <= index(point.m_lat + dLat, 90); ++row)
   {
     auto const keyLess = [](Cell const & cell, uint32_t key) { return cell.m_key < key; };
-    auto const begin = std::lower_bound(m_cells.begin(), m_cells.end(), static_cast<uint32_t>(row * kCellsInRow + left), keyLess);
-    auto const end = std::lower_bound(begin, m_cells.end(), static_cast<uint32_t>(row * kCellsInRow + right + 1), keyLess);
+    auto const begin =
+        std::lower_bound(m_cells.begin(), m_cells.end(), static_cast<uint32_t>(row * kCellsInRow + left), keyLess);
+    auto const end =
+        std::lower_bound(begin, m_cells.end(), static_cast<uint32_t>(row * kCellsInRow + right + 1), keyLess);
     if (begin != end)
       fn(begin->m_firstStop, end == m_cells.end() ? static_cast<uint32_t>(m_stops.size()) : end->m_firstStop);
   }

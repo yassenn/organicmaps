@@ -143,7 +143,8 @@ class Feed:
 
     def read_agencies(self):
         self.agencies = {}
-        for key, name, url, zone in self.tables.rows("agency", "agency_id", "agency_name", "agency_url", "agency_timezone"):
+        columns = ("agency_id", "agency_name", "agency_url", "agency_timezone")
+        for key, name, url, zone in self.tables.rows("agency", *columns):
             zone = zone if zone_or_none(zone) else self.config.get("zone")
             if zone:
                 self.agencies[key] = (name or self.config["name"], url if url.startswith("http") else "", zone)
@@ -380,7 +381,8 @@ class Region:
         feed_index = len(s[b"FEED"])
         s[b"FEED"].append((add(config["name"]), add(config["licence"]), add(config.get("licence_url")),
                            add(config["credit"]), add(config.get("credit_url")), add(config["sources"][0]["url"]),
-                           feed.valid[0], feed.valid[1], fetched_day, tf.FEED_UNOFFICIAL if config.get("unofficial") else 0))
+                           feed.valid[0], feed.valid[1], fetched_day,
+                            tf.FEED_UNOFFICIAL if config.get("unofficial") else 0))
         agencies, lines, stops, stations = {}, {}, {}, {}
 
         def line_of(key):
@@ -496,7 +498,8 @@ class Region:
         s[b"SPIX"].append(len(s[b"SPAT"]))
         s[b"XFER"] = sorted((place[a], place[b], m, k) for (a, b), (m, k) in self.transfers.items())
         s[b"STRS"], s[b"SHPE"] = self.strings.data, self.shape_bytes
-        self.sizes = {tag.decode(): len(rows) * (tf.RECORDS[tag].size if tf.RECORDS[tag] else 1) for tag, rows in s.items()}
+        self.sizes = {tag.decode(): len(rows) * (tf.RECORDS[tag].size if tf.RECORDS[tag] else 1)
+                      for tag, rows in s.items()}
         return tf.write(path, self.name, self.first_day, self.days, built, s)
 
 
@@ -534,7 +537,8 @@ def build(config, folder, out, today, refresh=False, only=None):
             twins = collections.Counter(seen[x] for x in signatures if x in seen)
             twin = twins.most_common(1)[0] if twins else None
             if twin and twin[1] * 2 > len(signatures):
-                raise fetch.FeedError("duplicate: %d%% of its trips are in %s" % (100 * twin[1] / len(signatures), twin[0]))
+                share = 100 * twin[1] / len(signatures)
+                raise fetch.FeedError("duplicate: %d%% of its trips are in %s" % (share, twin[0]))
         except fetch.DownloadError as error:
             report["not_downloaded"].append({"id": name, "reason": str(error)})
             continue

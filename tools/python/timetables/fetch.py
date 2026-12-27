@@ -171,7 +171,8 @@ class Tables:
             return
         try:
             with self.zip.open(name) as member:
-                stream = io.TextIOWrapper(io.BufferedReader(_Limited(member, self.limit), 1 << 20), encoding="utf-8-sig",
+                stream = io.TextIOWrapper(io.BufferedReader(_Limited(member, self.limit), 1 << 20),
+                                          encoding="utf-8-sig",
                                           errors="replace", newline="")
                 reader = csv.reader(stream, skipinitialspace=True)
                 header = [c.strip().strip('"').lower() for c in next(reader, [])]
@@ -180,7 +181,8 @@ class Tables:
                     size = len(row)
                     if size > 1 or (row and row[0].strip()):
                         yield tuple([row[i].strip() if 0 <= i < size else "" for i in at])
-        except (zipfile.BadZipFile, csv.Error, OSError, EOFError, RuntimeError, NotImplementedError, ValueError) as error:
+        except (zipfile.BadZipFile, csv.Error, OSError, EOFError, RuntimeError, NotImplementedError,
+                ValueError) as error:
             raise FeedError("%s cannot be read: %s" % (name, error)) from error
         except Exception as error:  # zlib.error has no common base.
             if type(error).__name__ != "error":

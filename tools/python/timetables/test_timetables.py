@@ -19,7 +19,8 @@ import ttformat as tf  # noqa: E402
 TODAY = datetime.date(2026, 6, 1)  # Monday.
 BASE = {
     "agency.txt": "agency_id,agency_name,agency_url,agency_timezone\nA,Agency,https://a.example,Europe/Madrid\n",
-    "routes.txt": "route_id,agency_id,route_short_name,route_long_name,route_type,route_color\nR,A,1,Line one,3,FF0000\n",
+    "routes.txt": "route_id,agency_id,route_short_name,route_long_name,route_type,route_color\n"
+                  "R,A,1,Line one,3,FF0000\n",
     "stops.txt": "stop_id,stop_name,stop_lat,stop_lon\nX,Ex,40.0,-3.0\nY,Why,40.1,-3.0\nZ,Zed,40.2,-3.0\n",
     "calendar.txt": "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
                     "W,1,1,1,1,1,0,0,20260101,20261231\n",
@@ -44,7 +45,8 @@ class TimetableTest(unittest.TestCase):
                     target.writestr(file, text)
 
     def feed(self, name="f", **extra):
-        return {"id": name, "name": name, "licence": "L", "credit": "C", "sources": [{"url": "https://x.example"}], **extra}
+        return {"id": name, "name": name, "licence": "L", "credit": "C",
+                "sources": [{"url": "https://x.example"}], **extra}
 
     def build(self, *feeds, days=30, today=TODAY):
         out = os.path.join(self.path, "out.sctt")
@@ -101,7 +103,8 @@ class TimetableTest(unittest.TestCase):
         # Ramadan of 2026: an hour back on 15 February, forward again on 22 March.
         self.assertEqual([o for _, o in bt.zone_changes(casablanca, first, 90)][:3], [3600, 0, 3600])
         changes = bt.zone_changes(casablanca, first, 90)
-        self.assertEqual(datetime.datetime.fromtimestamp(changes[1][0], bt.UTC).isoformat(), "2026-02-15T02:00:00+00:00")
+        self.assertEqual(datetime.datetime.fromtimestamp(changes[1][0], bt.UTC).isoformat(),
+                         "2026-02-15T02:00:00+00:00")
 
     def test_times_on_the_clock_of_the_port(self):
         self.zip(stops="stop_id,stop_name,stop_lat,stop_lon,stop_timezone\nX,Ex,36.1,-5.4,Europe/Madrid\n"
@@ -113,8 +116,10 @@ class TimetableTest(unittest.TestCase):
 
     def test_frequencies(self):
         for exact, headway in (("1", 0), ("0", 20)):
-            self.zip(frequencies="trip_id,start_time,end_time,headway_secs,exact_times\nT1,06:00:00,07:00:00,1200," + exact)
-            self.assertEqual([r[:2] for r in self.build()[1][b"TRIP"]], [(360, headway), (380, headway), (400, headway)])
+            self.zip(frequencies="trip_id,start_time,end_time,headway_secs,exact_times\n"
+                                 "T1,06:00:00,07:00:00,1200," + exact)
+            self.assertEqual([r[:2] for r in self.build()[1][b"TRIP"]],
+                             [(360, headway), (380, headway), (400, headway)])
 
     def test_overtaking_is_split(self):
         self.zip(trips="route_id,service_id,trip_id\nR,W,T1\nR,W,T2\nR,W,T3\n",
@@ -238,7 +243,8 @@ class TimetableTest(unittest.TestCase):
             with open(os.path.join(self.path, "sea.%d.json" % i), "w", encoding="utf-8") as out:
                 json.dump({"elements": data}, out)
         self.zip()
-        report, t = self.build(self.feed(), self.feed("sea", type="osm_ferries", queries=["a", "b"], zone="Europe/Madrid"))
+        sea = self.feed("sea", type="osm_ferries", queries=["a", "b"], zone="Europe/Madrid")
+        report, t = self.build(self.feed(), sea)
         self.assertEqual(report["lines"], {"bus": 1, "ferry": 2})  # One for each way, whatever the number of operators.
         sailings = [trip for trip in t[b"TRIP"] if trip[1] == tf.NO_CLOCK]
         self.assertEqual(len(sailings), 2 * len(osm_ferries.NO_CLOCK_STARTS))

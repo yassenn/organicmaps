@@ -13,7 +13,8 @@ namespace
 Builder MakeSimple()
 {
   Builder builder(3600);
-  auto const a = builder.AddStop(40.0, -3.0, "A"), b = builder.AddStop(40.1, -3.0, "B"), c = builder.AddStop(40.2, -3.0, "C");
+  auto const a = builder.AddStop(40.0, -3.0, "A"), b = builder.AddStop(40.1, -3.0, "B"),
+             c = builder.AddStop(40.2, -3.0, "C");
   // From A to C with a bend after B: 4 points, zigzag varints of degrees * 1e5.
   std::vector<uint8_t> shape = {4};
   auto const add = [&shape](int32_t value)
@@ -40,7 +41,8 @@ UNIT_TEST(Timetable_Read)
   auto const & trip = file->m_trips[0];
   TEST_EQUAL(file->GetArrival(trip, 1), 500, ());
   TEST_EQUAL(file->GetDeparture(trip, 1), 502, ());
-  TEST(file->IsActive(trip, 0) && file->IsActive(trip, 33) && !file->IsActive(trip, 3) && !file->IsActive(trip, 32), ());
+  TEST(file->IsActive(trip, 0) && file->IsActive(trip, 33) && !file->IsActive(trip, 3) && !file->IsActive(trip, 32),
+       ());
   TEST_EQUAL(file->GetDayOrigin(0, 1), (Builder::kFirstDay + 1) * 1440 - 60, ());
   auto const feed = file->GetFeed(0);
   TEST_EQUAL(feed.m_name, "Feed", ());

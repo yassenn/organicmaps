@@ -31,7 +31,7 @@ import java.util.SimpleTimeZone
 import java.util.TimeZone
 import kotlin.math.roundToInt
 
-/** The trips by the clock in the route sheet: when to travel, the list, the steps of the chosen trip and the credits. */
+/** Trips by the clock in the route sheet: when to travel, the list, the steps of the chosen trip and the credits. */
 class TimetablePanel @JvmOverloads constructor(
     private val panel: View,
     private val formatDistance: (Int) -> String = {
@@ -156,7 +156,8 @@ class TimetablePanel @JvmOverloads constructor(
     val leg = trip.legs[index]
     if (leg.isWalk) {
       if (leg.end - leg.start < 60 && leg.meters < 30) return ""
-      return (if (leg.isEstimate) "≈ " else "") + duration(leg.end - leg.start) + SEPARATOR + formatDistance(leg.meters)
+      val about = if (leg.isEstimate) "≈ " else ""
+      return about + duration(leg.end - leg.start) + SEPARATOR + formatDistance(leg.meters)
     }
     val isKnown = index < trip.firstUnknown
     val about = if (leg.everyMinutes > 0) "≈ " else ""

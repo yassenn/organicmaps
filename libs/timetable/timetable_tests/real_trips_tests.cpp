@@ -63,8 +63,8 @@ std::string Describe(Planner const & planner, Journey const & journey)
     out << "\n    " << Clock(planner, leg.m_from, leg.m_start) << " " << planner.GetStopName(leg.m_from) << " -> "
         << Clock(planner, leg.m_to, leg.m_end) << " " << planner.GetStopName(leg.m_to) << " | "
         << file.GetString(line.m_shortName) << " " << file.GetString(file.m_trips[leg.m_trip].m_name) << " | "
-        << file.GetString(file.m_agencies[line.m_agency].m_name) << " | " << file.GetPath(leg.m_pattern, leg.m_board, leg.m_alight).size()
-        << " points";
+        << file.GetString(file.m_agencies[line.m_agency].m_name) << " | "
+        << file.GetPath(leg.m_pattern, leg.m_board, leg.m_alight).size() << " points";
   }
   return out.str();
 }
@@ -80,7 +80,8 @@ Result FindTrip(char const * name, ms::LatLon const & from, ms::LatLon const & t
   auto const result = planner.Find(query);
   LOG(LINFO, (name, DebugPrint(result.m_status), "in", timer.ElapsedMilliseconds(), "ms"));
   for (auto const & journey : result.m_journeys)
-    LOG(LINFO, ("  ", (journey.m_end - journey.m_start) / 60, "min,", journey.m_rides, "rides", Describe(planner, journey)));
+    LOG(LINFO,
+        ("  ", (journey.m_end - journey.m_start) / 60, "min,", journey.m_rides, "rides", Describe(planner, journey)));
   return result;
 }
 
@@ -107,8 +108,9 @@ UNIT_TEST(RealTrips_BarcelonaMadrid)
   auto const result = FindTrip("Barcelona Sants - Madrid Atocha", {41.3792, 2.1403}, {40.4066, -3.6906}, 8);
   TEST_EQUAL(result.m_status, Status::Ok, ());
   TEST(HasRide(result, Kind::Rail), ());
-  auto const & best = *std::min_element(result.m_journeys.begin(), result.m_journeys.end(), [](auto const & a, auto const & b)
-  { return a.m_end - a.m_start < b.m_end - b.m_start; });
+  auto const & best =
+      *std::min_element(result.m_journeys.begin(), result.m_journeys.end(),
+                        [](auto const & a, auto const & b) { return a.m_end - a.m_start < b.m_end - b.m_start; });
   TEST_LESS(best.m_end - best.m_start, 4 * 3600, ());
 }
 
@@ -126,7 +128,8 @@ UNIT_TEST(RealTrips_SevillaBus)
 {
   if (!GetPlanner())
     return;
-  auto const result = FindTrip("Sevilla Macarena - Hospital Virgen del Rocio", {37.4026, -5.9893}, {37.3616, -5.9800}, 9);
+  auto const result =
+      FindTrip("Sevilla Macarena - Hospital Virgen del Rocio", {37.4026, -5.9893}, {37.3616, -5.9800}, 9);
   TEST_EQUAL(result.m_status, Status::Ok, ());
   TEST(HasRide(result, Kind::Bus), ());
   TEST_LESS(result.m_journeys[0].m_end - result.m_journeys[0].m_start, 90 * 60, ());

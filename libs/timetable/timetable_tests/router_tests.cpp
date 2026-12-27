@@ -23,7 +23,10 @@ using timetable_tests::Builder;
 
 int64_t constexpr kDay = int64_t{Builder::kFirstDay + 2} * 86400;
 
-int64_t At(int hours, int minutes) { return kDay + hours * 3600 + minutes * 60; }
+int64_t At(int hours, int minutes)
+{
+  return kDay + hours * 3600 + minutes * 60;
+}
 
 /// Answers each request with a line to the finish that takes the given time.
 class FakeRouter : public IRouter
@@ -102,11 +105,14 @@ struct Env
   /// |walk| is for the pedestrian router.
   explicit Env(FakeRouter::Fn walk)
     : m_store(std::make_shared<TimetableStore>(m_folder.m_path))
-    , m_router(m_store, std::make_unique<FakeRouter>([this](auto const &, auto const &)
+    , m_router(m_store,
+               std::make_unique<FakeRouter>(
+                   [this](auto const &, auto const &)
   {
     ++m_transitRequests;
     return std::pair(RouterResultCode::NoError, 1000.0);
-  }), [walk] { return std::make_unique<FakeRouter>(walk); })
+  }),
+               [walk] { return std::make_unique<FakeRouter>(walk); })
   {}
 
   RoutesResult Find(int64_t time, bool isArriveBy = false, Checkpoints const & points = kTrip)

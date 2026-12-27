@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Downloads all feeds again and makes the timetable files of all regions: refresh.sh <work folder outside the repository>
+# Downloads all feeds again and makes the timetable files of all regions:
+# refresh.sh <work folder outside the repository>
 # A region that fails keeps its last good file. The reports are next to the files.
 set -euo pipefail
 work="${1:?usage: refresh.sh <work folder>}"

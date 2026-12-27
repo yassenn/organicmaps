@@ -125,8 +125,8 @@ UNIT_TEST(TransitDisplay_TimetableTripOnTheMap)
   }
 
   FrozenDataSource dataSource;
-  TransitReadManager manager(dataSource, [](auto const &, auto const &) {}, [](m2::RectD const &)
-  { return std::vector<MwmSet::MwmId>(); });
+  TransitReadManager manager(dataSource, [](auto const &, auto const &) {},
+                             [](m2::RectD const &) { return std::vector<MwmSet::MwmId>(); });
   StringsBundle const strings;
   std::map<std::string, m2::PointF> const sizes;
   TransitRouteDisplay display(manager, [](routing::NumMwmId) { return MwmSet::MwmId(); },

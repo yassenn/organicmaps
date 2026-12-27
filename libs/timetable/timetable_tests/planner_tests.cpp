@@ -215,7 +215,8 @@ UNIT_TEST(Planner_SeveralTrips)
   auto const a = builder.AddStop(40.0, -3.0), b = builder.AddStop(40.5, -3.0);
   std::vector<Builder::TestTrip> trips;
   for (uint16_t start = 480; start < 1200; start += 60)
-    trips.push_back({{{start, start}, {static_cast<uint16_t>(start + 40), static_cast<uint16_t>(start + 40)}}, kEveryDay, ""});
+    trips.push_back(
+        {{{start, start}, {static_cast<uint16_t>(start + 40), static_cast<uint16_t>(start + 40)}}, kEveryDay, ""});
   builder.AddPattern(Kind::Rail, {a, b}, trips);
   Planner const planner(Planner::Files{builder.Open()});
 
@@ -255,7 +256,8 @@ UNIT_TEST(Planner_FromOneFileToAnother)
   auto const station = morocco.AddStop(35.79, -5.80, "Station"), south = morocco.AddStop(34.0, -6.8, "South");
   std::vector<Builder::TestTrip> trips;
   for (uint16_t const start : {600, 660, 720})
-    trips.push_back({{{start, start}, {static_cast<uint16_t>(start + 100), static_cast<uint16_t>(start + 100)}}, kEveryDay, ""});
+    trips.push_back(
+        {{{start, start}, {static_cast<uint16_t>(start + 100), static_cast<uint16_t>(start + 100)}}, kEveryDay, ""});
   morocco.AddPattern(Kind::Rail, {station, south}, trips);
   Planner const planner(Planner::Files{spain.Open(), morocco.Open()});
 
@@ -268,9 +270,11 @@ UNIT_TEST(Planner_FromOneFileToAnother)
   // On board half an hour before 10:00 in Spain, which is 9:00 UTC. The ferry lands at 10:30 UTC.
   TEST_EQUAL(journey.m_start, At(1, 8, 30), ());
   TEST_EQUAL(journey.m_end, At(1, 11, 0) + 100 * 60, ());
-  TEST_EQUAL(planner.GetClockOffset(journey.m_legs[0].m_from == kStart ? journey.m_legs[0].m_to : 0, At(1, 0, 0)), 3600, ());
+  TEST_EQUAL(planner.GetClockOffset(journey.m_legs[0].m_from == kStart ? journey.m_legs[0].m_to : 0, At(1, 0, 0)), 3600,
+             ());
   // There is no time to be on board half an hour earlier.
-  TEST_EQUAL(planner.Find(MakeQuery({36.13, -5.44}, {35.80, -5.80}, At(1, 8, 40))).m_journeys[0].m_start, At(2, 8, 30), ());
+  TEST_EQUAL(planner.Find(MakeQuery({36.13, -5.44}, {35.80, -5.80}, At(1, 8, 40))).m_journeys[0].m_start, At(2, 8, 30),
+             ());
 }
 
 UNIT_TEST(Planner_FerryWithoutClock)
@@ -317,14 +321,16 @@ UNIT_TEST(Planner_MeasuredWalks)
   auto const a = builder.AddStop(40.0, -3.0), b = builder.AddStop(40.5, -3.0), c = builder.AddStop(40.503, -3.0),
              d = builder.AddStop(40.9, -3.0);
   builder.AddPattern(Kind::Bus, {a, b}, {{{{480, 480}, {500, 500}}, kEveryDay, ""}});
-  builder.AddPattern(Kind::Bus, {c, d}, {{{{510, 510}, {530, 530}}, kEveryDay, ""}, {{{600, 600}, {620, 620}}, kEveryDay, ""}});
+  builder.AddPattern(Kind::Bus, {c, d},
+                     {{{{510, 510}, {530, 530}}, kEveryDay, ""}, {{{600, 600}, {620, 620}}, kEveryDay, ""}});
   Planner const planner(Planner::Files{builder.Open()});
   auto query = MakeQuery({40.0, -3.0}, {40.9, -3.0}, At(1, 7, 0));
   auto result = planner.Find(query);
   auto const & walk = result.m_journeys[0].m_legs[1];
   TEST(walk.m_isWalk || result.m_journeys[0].m_legs[2].m_isWalk, ());
-  auto const it = std::find_if(result.m_journeys[0].m_legs.begin(), result.m_journeys[0].m_legs.end(),
-                               [](Leg const & leg) { return leg.m_isWalk && leg.m_from != kStart && leg.m_to != kFinish; });
+  auto const it =
+      std::find_if(result.m_journeys[0].m_legs.begin(), result.m_journeys[0].m_legs.end(),
+                   [](Leg const & leg) { return leg.m_isWalk && leg.m_from != kStart && leg.m_to != kFinish; });
   TEST(it != result.m_journeys[0].m_legs.end(), ());
   TEST(it->m_isEstimate, ());
   TEST_EQUAL(result.m_journeys[0].m_end, At(1, 8, 50), ());
@@ -345,10 +351,12 @@ UNIT_TEST(Planner_TransfersOfTheTimetable)
     Builder builder;
     auto const a = builder.AddStop(40.0, -3.0), b = builder.AddStop(40.5, -3.0), c = builder.AddStop(40.9, -3.0);
     builder.AddPattern(Kind::Bus, {a, b}, {{{{480, 480}, {500, 500}}, kEveryDay, ""}});
-    builder.AddPattern(Kind::Bus, {b, c}, {{{{505, 505}, {510, 510}}, kEveryDay, ""}, {{{560, 560}, {570, 570}}, kEveryDay, ""}});
+    builder.AddPattern(Kind::Bus, {b, c},
+                       {{{{505, 505}, {510, 510}}, kEveryDay, ""}, {{{560, 560}, {570, 570}}, kEveryDay, ""}});
     if (type != 0)
       builder.m_transfers.push_back({b, b, static_cast<uint16_t>(minutes), static_cast<uint16_t>(type)});
-    auto const result = Planner(Planner::Files{builder.Open()}).Find(MakeQuery({40.0, -3.0}, {40.9, -3.0}, At(1, 7, 0)));
+    auto const result =
+        Planner(Planner::Files{builder.Open()}).Find(MakeQuery({40.0, -3.0}, {40.9, -3.0}, At(1, 7, 0)));
     TEST_EQUAL(result.m_journeys.empty(), end == 0, (type));
     if (end != 0)
       TEST_EQUAL(result.m_journeys[0].m_end, end, (type));
