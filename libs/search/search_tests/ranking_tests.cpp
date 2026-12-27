@@ -299,23 +299,40 @@ UNIT_TEST(TokensVector_LinkWords)
 
 UNIT_TEST(QueryParams_GenericWordTranslations)
 {
-  auto const hasSynonym = [](string const & query, size_t idx, string const & synonym)
+  auto const hasTranslation = [](string const & query, size_t idx, string const & translation)
   {
     QueryParams params;
     params.Init(query, NormalizeAndTokenizeString(query), true /* isLastPrefix */);
-    return params.GetToken(idx).AnyOfSynonyms(
-        [s = strings::MakeUniString(synonym)](strings::UniString const & e) { return e == s; });
+    return params.GetToken(idx).IsTranslation(strings::MakeUniString(translation));
   };
 
-  TEST(hasSynonym("port algeciras", 0, "puerto"), ());
-  TEST(hasSynonym("algeciras port", 1, "puerto"), ());
-  TEST(hasSynonym("puerto barcelona", 0, "port"), ());
+  TEST(hasTranslation("port algeciras", 0, "puerto"), ());
+  TEST(hasTranslation("algeciras port", 1, "puerto"), ());
+  // "Port" is a prefix of the many other words, like "Portal".
+  TEST(!hasTranslation("puerto barcelona", 0, "port"), ());
+  TEST(!hasTranslation("restaurante puerto", 1, "port"), ());
   // Single word shouldn't be translated.
-  TEST(!hasSynonym("port", 0, "puerto"), ());
-  // "Porto" is a city, "puerto barcelona" should not be parsed like "Barcelona (street) in Porto".
-  TEST(!hasSynonym("porto portugal", 0, "port"), ());
-  TEST(!hasSynonym("puerto barcelona", 0, "porto"), ());
-  TEST(!hasSynonym("port barcelona", 0, "porto"), ());
+  TEST(!hasTranslation("port", 0, "puerto"), ());
+  // "Porto" is a city, "port barcelona" should not be parsed like "Barcelona (street) in Porto".
+  TEST(!hasTranslation("porto portugal", 0, "port"), ());
+  TEST(!hasTranslation("port barcelona", 0, "porto"), ());
+}
+
+UNIT_TEST(QueryParams_TranslationIsWholeWord)
+{
+  QueryParams params;
+  params.Init("algeciras port", NormalizeAndTokenizeString("algeciras port"), true /* isLastPrefix */);
+  auto const & token = params.GetToken(1);
+
+  auto const isPrefixMatch = [&token](string const & name)
+  {
+    auto const text = strings::MakeUniString(name);
+    return impl::GetPrefixErrorsMade(token, text, BuildLevenshteinDFA(text)).IsValid();
+  };
+  TEST(isPrefixMatch("port"), ());
+  TEST(isPrefixMatch("portal"), ());
+  TEST(isPrefixMatch("puerto"), ());
+  TEST(!isPrefixMatch("puertollano"), ());
 }
 
 UNIT_TEST(RankingInfo_CityInName)

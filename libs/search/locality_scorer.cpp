@@ -106,6 +106,8 @@ void LocalityScorer::GetTopLocalities(MwmSet::MwmId const & countryId, BaseConte
       tokensToDf.emplace_back(BuildLevenshteinDFA(token.GetOriginal()), df);
       token.ForEachSynonym([&tokensToDf, &df](UniString const & s)
       { tokensToDf.emplace_back(strings::LevenshteinDFA(s, 0 /* maxErrors */), df); });
+      token.ForEachTranslation([&tokensToDf, &df](UniString const & s)
+      { tokensToDf.emplace_back(strings::LevenshteinDFA(s, 0 /* maxErrors */), df); });
     }
   }
 

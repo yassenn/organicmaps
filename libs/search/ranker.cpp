@@ -201,14 +201,11 @@ public:
       if (IsLinkWord(m_params.GetToken(i).GetOriginal()))
         m_skipLinkWords = false;
 
-    // Processor removes "of" from the query like "port of algeciras" and QueryParams translates "puerto" to "port",
-    // but they can be a part of the locality's name: "Port of Spain", "Puerto Real".
+    // Processor removes "of" from the query like "port of algeciras", but it can be a part of the locality's name:
+    // "Port of Spain".
     auto tokens = TokensVector(m_ranker.m_params.m_query.m_query).GetTokens();
-    if (tokens.size() > 1 && std::any_of(tokens.begin(), tokens.end(), [this](strings::UniString const & s)
-    { return (m_skipLinkWords && IsLinkWord(s)) || IsTranslatedGenericWord(s); }))
-    {
+    if (m_skipLinkWords && std::any_of(tokens.begin(), tokens.end(), &IsLinkWord))
       m_typedTokens = std::move(tokens);
-    }
   }
 
   NameScores GetNameScores(FeatureType & ft, TokenRange const & range, Model::Type type) const
@@ -356,7 +353,7 @@ public:
 
   bool IsEqualToken(size_t idx, strings::UniString const & text) const
   {
-    return m_params.GetToken(idx).AnyOfOriginalOrSynonyms([&text](strings::UniString const & s) { return s == text; });
+    return m_params.GetToken(idx).IsEqual(text);
   }
 
   // True if the token is a name of some categories, but the feature has no one of them.
@@ -442,7 +439,7 @@ public:
   }
 
   // Checks that the feature's name has the city's name inside and that other tokens from |range| are matched by the
-  // rest of the name or by the feature's category.
+  // rest of the name.
   // City's name in the feature may be in another language: "Puerto de Algeciras" for the "port d'Algésiras" query.
   std::optional<NameMatch> MatchCityInName(FeatureType & ft, CityNames const & city, TokenRange const & range,
                                            TokenRange const & cityRange)
@@ -582,11 +579,15 @@ public:
         cityRange = preInfo.m_tokenRanges[Model::TYPE_VILLAGE];
     }
 
+    // All the requested words should be in the feature's name or in the city, without streets, suburbs or missed words.
+    auto const & range = preInfo.InnermostTokenRange();
+    if (range.Size() + (isSeparateCity ? cityRange.Size() : 0) != m_params.GetNumTokens())
+      return;
+
     auto const & cityNames = GetCityNames(cityId, cityRange);
     if (!cityNames.m_isMatched)
       return;
 
-    auto const & range = preInfo.InnermostTokenRange();
     auto const match = MatchCityInName(ft, cityNames, range, cityRange);
     if (!match)
       return;
@@ -603,30 +604,13 @@ public:
     updated.m_distanceToPivot = std::min(mercator::DistanceOnEarth(center, m_ranker.m_params.m_pivot),
                                          mercator::DistanceOnEarth(center, cityNames.m_center));
 
-    // Do not touch scores if there are other matched parts, like street or suburb.
-    size_t const usedTokens = range.Size() + (isSeparateCity ? cityRange.Size() : 0);
-    size_t allTokens = 0;
-    for (auto const & r : preInfo.m_tokenRanges)
-      allTokens += r.Size();
-    if (usedTokens == allTokens)
-    {
-      if (match->IsFull())
-        updated.m_nameScore = NameScore::FULL_MATCH;
-      else if (match->m_isAltOrOldName != info.m_isAltOrOldName)
-        updated.m_nameScore = NameScore::SUBSTRING;  // Previous score is for the other name.
-      updated.m_errorsMade = match->m_errorsMade;
-      updated.m_isAltOrOldName = match->m_isAltOrOldName;
-
-      size_t matchedLength = 0;
-      size_t totalLength = 0;
-      for (size_t i = 0; i < m_params.GetNumTokens(); ++i)
-        totalLength += m_params.GetToken(i).GetOriginal().size();
-      for (auto const & r : preInfo.m_tokenRanges)
-        for (size_t const i : r)
-          matchedLength += m_params.GetToken(i).GetOriginal().size();
-      if (totalLength > 0)
-        updated.m_matchedFraction = matchedLength / static_cast<float>(totalLength);
-    }
+    if (match->IsFull())
+      updated.m_nameScore = NameScore::FULL_MATCH;
+    else if (match->m_isAltOrOldName != info.m_isAltOrOldName)
+      updated.m_nameScore = NameScore::SUBSTRING;  // Previous score is for the other name.
+    updated.m_errorsMade = match->m_errorsMade;
+    updated.m_isAltOrOldName = match->m_isAltOrOldName;
+    updated.m_matchedFraction = 1.0f;
 
     // The name can be matched better without the city: name = "Santa Justa", alt_name = "Sevilla-Santa Justa".
     if (updated.GetLinearModelRank() > info.GetLinearModelRank())
@@ -1367,7 +1351,7 @@ void Ranker::PreferExactNames()
     prefer([&](RankerResult const & r) { return isNear(r) && !r.m_isNearNameLonger; }, isNear);
   }
 
-  // "port of spain": the city is better than any port in Spain. "puerto real": better than "Real ..." in "el Port".
+  // "port of spain": the city is better than any port in Spain.
   // But a place next to the user with exactly the same name is not worse than the city on the other side of the ocean.
   prefer([](RankerResult const & r) { return r.m_isRequestedLocality; },
          [](RankerResult const & r) { return !r.m_hasTypedName; });

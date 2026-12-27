@@ -4275,6 +4275,97 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_CategoryByAddress)
   }
 }
 
+// "Puerto" is not translated to "port", so a not finished word doesn't match "Portal".
+UNIT_CLASS_TEST(ProcessorTest, Puerto_NoOtherWords)
+{
+  using namespace mercator;
+
+  auto const makePlace = [](double lat, double lon, std::string const & name, base::StringIL type)
+  {
+    TestPOI poi(FromLatLon(lat, lon), name, "default");
+    poi.SetTypes({type});
+    return poi;
+  };
+  // Places with "Port" are nearer.
+  auto const portal = makePlace(41.390, 2.171, "Restaurante El Portal", {"amenity", "restaurant"});
+  auto const portOnly = makePlace(41.391, 2.171, "Restaurante Port", {"amenity", "restaurant"});
+  auto const puerto = makePlace(41.420, 2.171, "Restaurante El Puerto", {"amenity", "restaurant"});
+  auto const puertoFish = makePlace(41.430, 2.171, "El Puerto", {"amenity", "restaurant"});
+  TestStreet const portStreet({FromLatLon(41.391, 2.170), FromLatLon(41.391, 2.172)}, "Calle Port", "default");
+  TestStreet const portalStreet({FromLatLon(41.392, 2.170), FromLatLon(41.392, 2.172)}, "Calle Portal", "default");
+  TestStreet const puertoStreet({FromLatLon(41.425, 2.170), FromLatLon(41.425, 2.172)}, "Calle Puerto", "default");
+  TestVillage hamlet(FromLatLon(37.0, -5.0), "El Puerto", "default", 5 /* rank */);
+
+  BuildWorld([&](TestMwmBuilder & /* builder */) {});
+  // In one country, because results from the user's country can be shown before the others are ready.
+  auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    for (auto const * poi : {&portal, &portOnly, &puerto, &puertoFish})
+      builder.Add(*poi);
+    for (auto const * street : {&portStreet, &portalStreet, &puertoStreet})
+      builder.Add(*street);
+    builder.Add(hamlet);
+  });
+
+  SetViewport(ms::LatLon(41.39, 2.17), 10000 /* radiusM */);
+
+  // Not finished word and finished one.
+  for (std::string const suffix : {"", " "})
+  {
+    auto const testFirst = [&](std::string const & query, TestFeature const & expected)
+    {
+      auto const request = MakeRequest(query + suffix, "es");
+      auto const & results = request->Results();
+      TEST(!results.empty(), (query, suffix));
+      TEST(ResultsMatch({results[0]}, {ExactMatch(countryId, expected)}), (query, suffix, results));
+    };
+    testFirst("restaurante puerto", puerto);
+    testFirst("calle puerto", puertoStreet);
+
+    // Far hamlet with exactly the same name is not lifted above the near place.
+    auto const request = MakeRequest("el puerto" + suffix, "es");
+    auto const & results = request->Results();
+    auto const getPosition = [&](TestFeature const & feature)
+    {
+      auto const it = std::find_if(results.begin(), results.end(), [&](Result const & r)
+      { return ResultsMatch({r}, {ExactMatch(countryId, feature)}); });
+      return std::distance(results.begin(), it);
+    };
+    TEST_LESS(getPosition(puertoFish), getPosition(hamlet), (suffix, results));
+  }
+}
+
+// All the requested words should be in the name of the feature or in the city.
+UNIT_CLASS_TEST(ProcessorTest, CityInName_StreetInQuery)
+{
+  using namespace mercator;
+
+  TestCity city(FromLatLon(40.4168, -3.7035), "Madrid", "default", 200 /* rank */);
+  TestStreet const street({FromLatLon(40.4200, -3.7060), FromLatLon(40.4200, -3.7000)}, "Gran Vía", "default");
+  TestPOI onStreet(FromLatLon(40.4201, -3.7030), "Hotel Regente", "default");
+  onStreet.SetTypes({{"tourism", "hotel"}});
+  // A bit farther and without the street in the name.
+  TestPOI cityHotel(FromLatLon(40.4202, -3.7058), "Hotel Montera Madrid", "default");
+  cityHotel.SetTypes({{"tourism", "hotel"}});
+
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(city); });
+  auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(city);
+    builder.Add(street);
+    builder.Add(onStreet);
+    builder.Add(cityHotel);
+  });
+
+  SetViewport(ms::LatLon(36.13, -5.45), 10000 /* radiusM */);
+  auto const request = MakeRequest("hotel gran via madrid ", "es");
+  auto const & results = request->Results();
+  TEST_GREATER(results.size(), 1, ());
+  TEST(std::none_of(results.begin(), results.end(), [](Result const & r) { return r.GetRankingInfo().m_cityInName; }),
+       (results));
+  TEST(ResultsMatch({results[0]}, {ExactMatch(countryId, onStreet)}), (results));
+}
+
 // Places of another type with the requested category in the name should not be above the real ones.
 UNIT_CLASS_TEST(ProcessorTest, CityInName_OtherCategory)
 {

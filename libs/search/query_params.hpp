@@ -4,6 +4,7 @@
 
 #include "base/assert.hpp"
 #include "base/small_set.hpp"
+#include "base/stl_helpers.hpp"
 #include "base/string_utils.hpp"
 
 #include <algorithm>
@@ -32,6 +33,19 @@ public:
 
     void AddSynonym(std::string const & s);
     void AddSynonym(String const & s);
+    // Translation is matched as a whole word only, even if the token is a prefix: "algeciras port" (not finished) should
+    // match "Puerto", but not "Puertollano".
+    void AddTranslation(String const & s);
+
+    template <typename Fn>
+    void ForEachTranslation(Fn && fn) const
+    {
+      std::for_each(m_translations.begin(), m_translations.end(), std::forward<Fn>(fn));
+    }
+
+    // Returns true if |s| is the original token, or its synonym, or its translation.
+    bool IsEqual(String const & s) const { return s == m_original || base::IsExist(m_synonyms, s) || IsTranslation(s); }
+    bool IsTranslation(String const & s) const { return base::IsExist(m_translations, s); }
 
     template <typename Fn>
     void ForEachSynonym(Fn && fn) const
@@ -66,6 +80,7 @@ public:
     {
       m_original.clear();
       m_synonyms.clear();
+      m_translations.clear();
     }
 
   private:
@@ -73,6 +88,7 @@ public:
 
     String m_original;
     std::vector<String> m_synonyms;
+    std::vector<String> m_translations;
   };
 
   QueryParams() = default;

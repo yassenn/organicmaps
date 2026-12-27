@@ -74,7 +74,6 @@ std::map<std::string, std::vector<std::string>> const kSynonyms = {
 // Do not add "porto", because it is a big city.
 std::map<std::string, std::vector<std::string>> const kGenericWordTranslations = {
     {"port", {"puerto"}},
-    {"puerto", {"port"}},
 };
 }  // namespace
 
@@ -87,6 +86,12 @@ bool IsTranslatedGenericWord(strings::UniString const & s)
 void QueryParams::Token::AddSynonym(std::string const & s)
 {
   AddSynonym(strings::MakeUniString(s));
+}
+
+void QueryParams::Token::AddTranslation(String const & s)
+{
+  if (!IsEqual(s))
+    m_translations.push_back(s);
 }
 
 void QueryParams::Token::AddSynonym(String const & s)
@@ -240,7 +245,12 @@ void QueryParams::AddSynonyms()
 
     addFrom(kSynonyms);
     if (hasOtherWords)
-      addFrom(kGenericWordTranslations);
+    {
+      auto const it = kGenericWordTranslations.find(ss);
+      if (it != kGenericWordTranslations.end())
+        for (auto const & translation : it->second)
+          token.AddTranslation(strings::MakeUniString(translation));
+    }
   };
 
   for (auto & token : m_tokens)
