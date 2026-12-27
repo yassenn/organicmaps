@@ -1,9 +1,13 @@
 package app.scarpirates.hazards;
 
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.annotation.Nullable;
 import app.organicmaps.sdk.Framework;
+import app.scarpirates.trucks.TruckLimits;
+import app.scarpirates.trucks.TruckReport;
+import app.scarpirates.trucks.TruckSpot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +30,9 @@ public final class HazardLayerController {
   private final HazardDirectionStore mDirections;
   private final Handler mMainHandler;
   private final Listener mListener;
+  /** Set when the truck limits of the route are drawn too. */
+  @Nullable
+  private Context mTruckContext;
 
   private static final long RETRY_MS = 1000L;
   private final java.util.concurrent.atomic.AtomicLong mGeneration = new java.util.concurrent.atomic.AtomicLong();
@@ -47,6 +54,11 @@ public final class HazardLayerController {
     mDirections = directions;
     mMainHandler = new Handler(Looper.getMainLooper());
     mListener = listener;
+  }
+
+  /** Also draws the limits for the driver's truck on the route, if he has entered one in the settings. */
+  void showTruckLimits(Context context) {
+    mTruckContext = context;
   }
 
   /**
@@ -127,9 +139,11 @@ public final class HazardLayerController {
       final HazardRouteHighlights.Result highlights = route.length >= 4
           ? HazardRouteHighlights.forRoute(enabledOnly(hazards), enabled, route, roads)
           : HazardRouteHighlights.empty();
+      // Not ready yet: the layer is asked to repaint once it is.
+      final TruckReport truck = mTruckContext != null ? TruckLimits.reportFor(mTruckContext, route, roads) : null;
       mMainHandler.post(() -> {
         if (mGeneration.get() == generation)
-          pushToNative(drawn, highlights, overrides);
+          pushToNative(drawn, highlights, overrides, truck);
       });
       } catch (final Throwable t) {
         android.util.Log.e("ScarHazard", "map repaint failed, marks left as they were", t);
@@ -166,14 +180,17 @@ public final class HazardLayerController {
    * hidden types never reach the native mark layer, and the driver's own marks; [highlights]: what to paint on the route.
    */
   private void pushToNative(List<Hazard> shown, HazardRouteHighlights.Result highlights,
-                            Map<String, UserDirection> overrides) {
+                            Map<String, UserDirection> overrides, @Nullable TruckReport truck) {
     final int enabled = shown.size();
-    String[] ids = new String[enabled];
-    double[] latlons = new double[2 * enabled];
-    int[] ordinals = new int[enabled];
-    int[] headings = new int[enabled];
+    final int bridges = truck == null ? 0 : truck.getBridgesWithoutHeight().size();
+    final int limits = truck == null ? 0 : truck.getLimits().size();
+    final int all = enabled + bridges + limits;
+    String[] ids = new String[all];
+    double[] latlons = new double[2 * all];
+    int[] ordinals = new int[all];
+    int[] headings = new int[all];
     // 1 = the driver said this camera watches the other side: drawn GREEN, not hidden.
-    int[] otherSide = new int[enabled];
+    int[] otherSide = new int[all];
     for (int k = 0; k < enabled; k++) {
       final Hazard h = shown.get(k);
       ids[k] = h.getId();
@@ -184,6 +201,16 @@ public final class HazardLayerController {
       final Integer heading = h.getHeading();
       headings[k] = (heading != null) ? heading : -1;
       otherSide[k] = HazardRouteFilter.isOtherSide(h, overrides) ? 1 : 0;
+    }
+    for (int k = enabled; k < all; k++) {
+      final boolean isLimit = k >= enabled + bridges;
+      final TruckSpot spot = isLimit ? truck.getLimits().get(k - enabled - bridges)
+                                     : truck.getBridgesWithoutHeight().get(k - enabled);
+      ids[k] = "truck-" + (k - enabled);
+      latlons[2 * k] = spot.getLat();
+      latlons[2 * k + 1] = spot.getLon();
+      ordinals[k] = isLimit ? TRUCK_LIMIT_ORDINAL : BRIDGE_WITHOUT_HEIGHT_ORDINAL;
+      headings[k] = -1;
     }
 
     Framework.nativeSetHazardMarks(ids, latlons, ordinals, headings, otherSide);
@@ -212,6 +239,10 @@ public final class HazardLayerController {
         out.add(hazards.get(i));
     return out;
   }
+
+  /// The two HazardMark::Type values that are no hazard type: TruckLimit and BridgeWithoutHeight.
+  private static final int TRUCK_LIMIT_ORDINAL = 14;
+  private static final int BRIDGE_WITHOUT_HEIGHT_ORDINAL = 15;
 
   /// Mirrors HazardMark::Type in libs/map/hazard_mark.hpp (FixedCamera=0 .. PossibleRadar=13).
   private static int ordinalFor(HazardType type) {

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Truck limits: used by the phone screens and by Android Auto. -->
+<resources>
+  <!-- %1$s is a number in metres or tonnes, as on the road sign. -->
+  <string name="truck_limit_height">%1$s m height</string>
+  <string name="truck_limit_weight">%1$s t weight</string>
+  <string name="truck_limit_axle">%1$s t per axle</string>
+  <string name="truck_limit_length">%1$s m length</string>
+  <string name="truck_limit_width">%1$s m width</string>
+  <string name="truck_limit_ban">no trucks</string>
+  <string name="truck_limit_ban_over">no trucks over %1$s t</string>
+  <string name="truck_limit_unsuitable">not suitable for trucks</string>
+  <!-- %1$s is one of the limits above. -->
+  <string name="truck_limit_at_times">%1$s at certain times</string>
+  <string name="truck_limit_destination">%1$s, destination only</string>
+  <!-- %2$s is a list of limits, e.g. "3.8 m height, 7.5 t weight". -->
+  <plurals name="truck_summary_limits">
+    <item quantity="one">%1$d limit on this route: %2$s</item>
+    <item quantity="other">%1$d limits on this route: %2$s</item>
+  </plurals>
+  <string name="truck_summary_more">%1$s and more</string>
+  <string name="truck_summary_none">No known limits for your truck on this route</string>
+  <plurals name="truck_summary_bridges">
+    <item quantity="one">%1$d bridge with no recorded height</item>
+    <item quantity="other">%1$d bridges with no recorded height</item>
+  </plurals>
+  <string name="truck_summary_partly_unknown">No truck data for part of this route</string>
+  <string name="truck_summary_incomplete">Enter your truck\'s height and weight to check every limit</string>
+  <string name="truck_summary_checking">Checking truck limits…</string>
+  <!-- %1$s is a distance, e.g. "800 m". -->
+  <string name="truck_warning_ahead">In %1$s</string>
+  <string name="truck_warning_here">Here</string>
+</resources>

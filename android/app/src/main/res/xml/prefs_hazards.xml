@@ -84,6 +84,40 @@
         android:defaultValue="false" />
   </PreferenceCategory>
 
+  <!-- Off by default. Persisted through TruckSettings ("hazards_settings"). -->
+  <PreferenceCategory android:title="@string/pref_truck_title">
+    <SwitchPreferenceCompat
+        android:key="hazards_truck_enabled"
+        android:title="@string/pref_truck_enabled_title"
+        android:summary="@string/pref_truck_enabled_summary"
+        android:defaultValue="false" />
+    <EditTextPreference
+        android:key="hazards_truck_height"
+        android:title="@string/pref_truck_height"
+        android:dependency="hazards_truck_enabled" />
+    <EditTextPreference
+        android:key="hazards_truck_weight"
+        android:title="@string/pref_truck_weight"
+        android:dependency="hazards_truck_enabled" />
+    <EditTextPreference
+        android:key="hazards_truck_length"
+        android:title="@string/pref_truck_length"
+        android:dependency="hazards_truck_enabled" />
+    <EditTextPreference
+        android:key="hazards_truck_width"
+        android:title="@string/pref_truck_width"
+        android:dependency="hazards_truck_enabled" />
+    <EditTextPreference
+        android:key="hazards_truck_axle"
+        android:title="@string/pref_truck_axle"
+        android:dependency="hazards_truck_enabled" />
+    <Preference
+        android:key="hazards_truck_sources"
+        android:title="@string/pref_truck_sources_title"
+        android:summary="@string/pref_truck_sources_summary"
+        android:selectable="false" />
+  </PreferenceCategory>
+
   <Preference
       android:key="hazards_legend"
       android:title="@string/pref_hazards_legend_title"

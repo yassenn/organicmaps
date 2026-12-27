@@ -175,6 +175,22 @@
     </FrameLayout>
   </LinearLayout>
 
+  <!-- What is known about truck limits on the planned route; only with a truck entered in the settings. -->
+  <TextView
+    android:id="@+id/truck_summary"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:lineSpacingExtra="2dp"
+    android:minHeight="48dp"
+    android:gravity="center_vertical"
+    android:paddingStart="@dimen/routing_plan_horizontal_padding"
+    android:paddingEnd="@dimen/routing_plan_horizontal_padding"
+    android:textAppearance="@style/MwmTextAppearance.Body3"
+    android:visibility="gone"
+    tools:text="2 limits on this route: 3.8 m height, 7.5 t weight\n5 bridges with no recorded height"
+    tools:visibility="visible" />
+
   <!-- Planning-only: route alternatives offered by the engine (ETA + distance per variant). Populated
        from code; hidden when there is no alternative (single route) or while navigating. -->
   <LinearLayout

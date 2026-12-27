@@ -36,6 +36,8 @@ char const * const kSymbolObstacle = "cycle_barrier-s";     // obstacle glyph
 char const * const kSymbolDangerZone = "scar-hazard-danger_zone";    // zone ring + "!"
 char const * const kSymbolSurveillance = "scar-hazard-surveillance";  // eye
 char const * const kSymbolPossibleRadar = "scar-hazard-possible_radar";  // "?" between radar waves
+char const * const kSymbolTruckLimit = "scar-hazard-truck_limit";        // truck
+char const * const kSymbolBridge = "scar-hazard-bridge_height";          // bridge with a "?" under it
 
 // Reserved severity colour constants (SCA-47 Rev B §3.6). Defined in the styles'
 // `colors` block and packed into every style variant, both light and dark.
@@ -70,9 +72,13 @@ int constexpr kWorldZoomLevel = 1;    // base scale entry — covers every zoom 
 int constexpr kPlateZoomMid = 13;     // z13-14
 int constexpr kPlateZoomLarge = 15;   // z15+
 int constexpr kGlyphMinZoom = 11;     // first zoom at which the glyph appears
+int constexpr kBridgeGlyphMinZoom = 14;
 float constexpr kPlateScaleBase = 1.00f;
 float constexpr kPlateScaleMid = 1.10f;
 float constexpr kPlateScaleLarge = 1.20f;
+// A bridge without a recorded height: a small dot, then a plate just around its glyph.
+float constexpr kBridgeDotScale = 0.35f;
+float constexpr kBridgePlateScale = 0.75f;
 
 df::ColoredSymbolViewParams MakePlateParams(float scale)
 {
@@ -128,7 +134,8 @@ drape_ptr<df::UserPointMark::SymbolNameZoomInfo> HazardMark::GetSymbolNames() co
     // Red camera tile; "other side" cameras: the white camera glyph on a green tile (below).
     info->emplace(kMinZoom, m_otherSide ? kSymbolCameraGlyph : SymbolName(m_hazardType));
   else
-    info->emplace(kGlyphMinZoom, SymbolName(m_hazardType));
+    info->emplace(m_hazardType == Type::BridgeWithoutHeight ? kBridgeGlyphMinZoom : kGlyphMinZoom,
+                  SymbolName(m_hazardType));
   return info;
 }
 
@@ -161,6 +168,8 @@ char const * HazardMark::SymbolName(Type type)
   case Type::DangerZone: return kSymbolDangerZone;
   case Type::Surveillance: return kSymbolSurveillance;
   case Type::PossibleRadar: return kSymbolPossibleRadar;
+  case Type::TruckLimit: return kSymbolTruckLimit;
+  case Type::BridgeWithoutHeight: return kSymbolBridge;
   case Type::Count: UNREACHABLE();
   }
   UNREACHABLE();
@@ -189,6 +198,8 @@ df::ColorConstant HazardMark::SeverityColor(Type type)
   case Type::DangerZone: return kScarWarning;
   case Type::Surveillance: return kScarInfo;
   case Type::PossibleRadar: return route_highlights::kPossibleRadarColor;
+  case Type::TruckLimit: return kScarCritical;
+  case Type::BridgeWithoutHeight: return kScarNeutral;
   case Type::Count: UNREACHABLE();
   }
   UNREACHABLE();
@@ -226,14 +237,18 @@ drape_ptr<df::UserPointMark::ColoredSymbolZoomInfo> HazardMark::GetColoredSymbol
     int zoom;
     float scale;
   };
-  ZoomScale const ladder[] = {
+  std::initializer_list<ZoomScale> const plates = {
       {kWorldZoomLevel, kPlateScaleBase},
       {kPlateZoomMid, kPlateScaleMid},
       {kPlateZoomLarge, kPlateScaleLarge},
   };
+  std::initializer_list<ZoomScale> const bridge = {
+      {kWorldZoomLevel, kBridgeDotScale},
+      {kBridgeGlyphMinZoom, kBridgePlateScale},
+  };
 
   auto info = make_unique_dp<df::UserPointMark::ColoredSymbolZoomInfo>();
-  for (auto const & step : ladder)
+  for (auto const & step : m_hazardType == Type::BridgeWithoutHeight ? bridge : plates)
   {
     auto params = MakePlateParams(step.scale);
     params.m_color = color;
