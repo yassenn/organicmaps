@@ -90,6 +90,18 @@ object HazardAlertService {
     Framework.nativeGetRoadSpeedLimitMps(fix.lat, fix.lon, fix.headingDeg!!)
   }
 
+  /** Read the map, on [checks]. */
+  @VisibleForTesting
+  internal var roadNumberLookup: (HazardFix) -> String? = { fix ->
+    Framework.nativeGetRoadNumber(fix.lat, fix.lon, fix.headingDeg!!)
+  }
+
+  @VisibleForTesting
+  internal var roadNumbersAroundLookup: (Double, Double) -> String? = Framework::nativeGetRoadNumbersAround
+
+  /** What is on another road than the driver's when there is no route; used on [checks], reset from any thread. */
+  private val otherRoads = OtherRoads({ roadNumberLookup(it) }, { lat, lon -> roadNumbersAroundLookup(lat, lon) })
+
   /**
    * The warning that applies now, for screens that show it for as long as it does; null when there
    * is none or the location is lost. Main thread.
@@ -190,14 +202,15 @@ object HazardAlertService {
       else maxOf(0L, (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000)
     RadarHere.onFix(fix, if (location.hasAccuracy()) location.accuracy else null, atMillis - ageMs)
     onLocationFound()
-    checks.submit { checkFix(context, fix, route, roads, atMillis) }
+    val accuracyM = if (location.hasAccuracy()) location.accuracy else null
+    checks.submit { checkFix(context, fix, route, roads, atMillis, accuracyM) }
   }
 
-  private fun checkFix(context: Context, fix: HazardFix, route: DoubleArray?, roads: RouteRoads?, atMillis: Long) {
+  private fun checkFix(context: Context, fix: HazardFix, route: DoubleArray?, roads: RouteRoads?, atMillis: Long, accuracyM: Float?) {
     var raised: HazardAlert? = null
     try {
       val answers = HazardDirectionStore(context).all()
-      val alert = nextAlert(context, fix, route, atMillis, answers, roads)
+      val alert = nextAlert(context, fix, route, atMillis, answers, roads, accuracyM)
       mainHandler.post { RadarHere.listeners.forEach { it.onRadarHere(RadarHere.isOffered(System.currentTimeMillis())) } }
       if (alert == null) return
       raised = alert
@@ -306,22 +319,29 @@ object HazardAlertService {
   @VisibleForTesting
   internal fun nextAlert(
     context: Context,
-    fix: HazardFix,
+    located: HazardFix,
     route: DoubleArray?,
     atMillis: Long,
     answers: Map<String, UserDirection> = emptyMap(),
     roads: RouteRoads? = null,
+    accuracyM: Float? = null,
   ): HazardAlert? {
     val settings = HazardSettings(context)
     val store = HazardStore(context)
     try {
+      val hasRoute = route != null && route.size >= 4
+      val nowUtc = HazardTimes.nowUtc(atMillis)
       val around = store.activeHazardsInBox(
-        HazardTimes.nowUtc(atMillis), fix.lat - BOX_DEG, fix.lon - BOX_DEG, fix.lat + BOX_DEG, fix.lon + BOX_DEG,
+        nowUtc, located.lat - BOX_DEG, located.lon - BOX_DEG, located.lat + BOX_DEG, located.lon + BOX_DEG,
       )
-      val nearby = around.filter { settings.isAlertEnabled(WatchedZone.shownType(it)) }
+      // Stretches he was kept quiet about, whose road may swing out of the box.
+      val farther = if (hasRoute) emptyList()
+        else (synchronized(engineLock) { engine.heldIds() } - around.mapTo(HashSet()) { it.id }).mapNotNull { store.activeHazardById(it, nowUtc) }
+      val nearby = (around + farther).filter { settings.isAlertEnabled(WatchedZone.shownType(it)) }
+      val fix = withOtherRoads(located, around + farther, route, atMillis, accuracyM)
       val alert = warningFor(nearby, fix, route, atMillis, answers, roads)
-      val path = if (route != null && route.size >= 4) RoutePath.of(route, roads) else null
-      RadarHere.update(zonesNow, around, fix, atMillis, hasRoute = path != null) { zone, travel ->
+      val path = if (hasRoute) RoutePath.of(route!!, roads) else null
+      RadarHere.update(zonesNow - farther.toSet(), around, fix, atMillis, hasRoute = path != null) { zone, travel ->
         val at = zone.line?.let { WatchedZone.project(it, fix.lat, fix.lon) }
         val forward = at == null || HazardRouteFilter.headingDeltaDeg(travel, at.bearingDeg) <= 90.0
         isPlaceKnown(store, zone, around.firstOrNull { it.id == zone.id } ?: zone, forward, null, path, atMillis, answers)
@@ -338,6 +358,15 @@ object HazardAlertService {
     } finally {
       store.close()
     }
+  }
+
+  /** [fix] with the stretches [around] it that are on another road, and on his, when there is no route to tell the road. */
+  private fun withOtherRoads(fix: HazardFix, around: List<Hazard>, route: DoubleArray?, atMillis: Long, accuracyM: Float?): HazardFix {
+    if ((route != null && route.size >= 4) || fix.road != null) {
+      otherRoads.reset()
+      return fix
+    }
+    return otherRoads.at(fix, accuracyM, atMillis, around)
   }
 
   /** The warning due now among [nearby] hazards, if any. */
@@ -449,6 +478,7 @@ object HazardAlertService {
       progress.reset()
       silenced.clear()
     }
+    otherRoads.reset()
     tracker.clear()
   }
 

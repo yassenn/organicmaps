@@ -1165,6 +1165,18 @@ JNIEXPORT jdouble Java_app_organicmaps_sdk_Framework_nativeGetRoadSpeedLimitMps(
   return frm()->GetRoadSpeedLimitMps(ms::LatLon(lat, lon), bearing);
 }
 
+JNIEXPORT jstring Java_app_organicmaps_sdk_Framework_nativeGetRoadNumber(JNIEnv * env, jclass, jdouble lat,
+                                                                         jdouble lon, jdouble bearing)
+{
+  return jni::ToJavaString(env, frm()->GetRoadNumber(ms::LatLon(lat, lon), bearing));
+}
+
+JNIEXPORT jstring Java_app_organicmaps_sdk_Framework_nativeGetRoadNumbersAround(JNIEnv * env, jclass, jdouble lat,
+                                                                                jdouble lon)
+{
+  return jni::ToJavaString(env, frm()->GetRoadNumbersAround(ms::LatLon(lat, lon)));
+}
+
 JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeSetRoadClosures(JNIEnv * env, jclass,
                                                                            jdoubleArray jLatLons)
 {

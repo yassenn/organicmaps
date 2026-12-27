@@ -149,7 +149,8 @@ object RadarHere {
     marked.values.removeAll { it.zoneId !in inside }
     zone = when {
       travel == null || onAverageSpeedSection(around, fix, travel) -> null
-      else -> now.firstOrNull { !isMarked(it, travel) && !isPlaceKnown(it, travel) }
+      // Kept among those he is in: a number that changes along the road must not end the zone.
+      else -> now.firstOrNull { (hasRoute || it.id !in fix.elsewhere) && !isMarked(it, travel) && !isPlaceKnown(it, travel) }
     }
     checkedAtMs = atMs
   }

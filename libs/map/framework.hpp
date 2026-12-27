@@ -711,6 +711,14 @@ public:
   /// without a route: m/s, 0 when the road has no limit, negative when it is unknown.
   double GetRoadSpeedLimitMps(ms::LatLon const & ll, double bearingDeg);
 
+  /// Number(s) of the road at |ll| for a driver heading |bearingDeg|, without a route, as written in the map;
+  /// empty when there is none or any doubt (see road_speed_limit::SureRoadNumber).
+  /// May be called on any thread: it only reads the maps, as search and routing do on theirs.
+  std::string GetRoadNumber(ms::LatLon const & ll, double bearingDeg) const;
+
+  /// The numbers of all roads within 100 m of |ll|, separated by ';'. Any thread, like GetRoadNumber.
+  std::string GetRoadNumbersAround(ms::LatLon const & ll) const;
+
   /// Closes, for the car router, the road segment nearest to each of |closures| (both directions).
   /// \returns true when the current route crossed a newly closed segment and is being rebuilt.
   bool SetRoadClosures(std::vector<ms::LatLon> const & closures);

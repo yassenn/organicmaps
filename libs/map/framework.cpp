@@ -48,6 +48,7 @@
 #include "indexer/feature_source.hpp"
 #include "indexer/feature_utils.hpp"
 #include "indexer/feature_visibility.hpp"
+#include "indexer/ftypes_matcher.hpp"
 #include "indexer/map_style_reader.hpp"
 #include "indexer/scales.hpp"
 #include "indexer/transliteration_loader.hpp"
@@ -77,6 +78,7 @@
 #include "std/target_os.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 using namespace location;
 using namespace routing;
@@ -2311,6 +2313,66 @@ double Framework::GetRoadSpeedLimitMps(ms::LatLon const & ll, double bearingDeg)
   if (speed.IsNumeric())
     return measurement_utils::KmphToMps(speed.GetSpeedKmPH());
   return speed.GetSpeed() == routing::kNoneMaxSpeed ? 0.0 : -1.0;
+}
+
+namespace
+{
+// Car roads around |pt| with their numbers; none when the map cannot be read.
+std::vector<road_speed_limit::NumberedRoad> CollectNumberedRoads(DataSource const & dataSource, m2::PointD const & pt,
+                                                                 double radiusM)
+{
+  auto const & carModel = routing::CarModel::AllLimitsInstance();
+  auto const & isLink = ftypes::IsLinkChecker::Instance();
+  auto const & isRoundabout = ftypes::IsRoundAboutChecker::Instance();
+  static ftypes::IsBridgeOrTunnelChecker const isBridgeOrTunnel;
+
+  std::vector<road_speed_limit::NumberedRoad> roads;
+  try
+  {
+    dataSource.ForEachInRect([&](FeatureType & ft)
+    {
+      if (ft.GetGeomType() != feature::GeomType::Line)
+        return;
+      feature::TypesHolder const types(ft);
+      if (!carModel.IsRoad(types))
+        return;
+      road_speed_limit::NumberedRoad road;
+      road.m_ref = road_speed_limit::PlainNumbers(ft.GetRef());
+      road.m_isUnsure = isLink(types) || isRoundabout(types) || isBridgeOrTunnel(types);
+      ft.ParseGeometry(FeatureType::BEST_GEOMETRY);
+      road.m_points.reserve(ft.GetPointsCount());
+      for (size_t i = 0; i < ft.GetPointsCount(); ++i)
+        road.m_points.push_back(ft.GetPoint(i));
+      roads.push_back(std::move(road));
+    }, mercator::RectByCenterXYAndSizeInMeters(pt, radiusM), scales::GetUpperScale());
+  }
+  catch (RootException const & e)
+  {
+    LOG(LWARNING, ("Can't read road numbers:", e.Msg()));
+    return {};
+  }
+  return roads;
+}
+
+bool IsOnEarth(ms::LatLon const & ll) { return std::fabs(ll.m_lat) <= 85.0 && std::fabs(ll.m_lon) <= 180.0; }
+}  // namespace
+
+std::string Framework::GetRoadNumber(ms::LatLon const & ll, double bearingDeg) const
+{
+  if (!IsOnEarth(ll) || bearingDeg < 0.0)
+    return {};
+  auto const pt = mercator::FromLatLon(ll);
+  auto const roads = CollectNumberedRoads(m_featuresFetcher.GetDataSource(), pt, road_speed_limit::kRoadNumberRadiusM);
+  return road_speed_limit::SureRoadNumber(roads, pt, bearingDeg);
+}
+
+std::string Framework::GetRoadNumbersAround(ms::LatLon const & ll) const
+{
+  double constexpr kRadiusM = 100.0;
+  if (!IsOnEarth(ll))
+    return {};
+  auto const pt = mercator::FromLatLon(ll);
+  return road_speed_limit::NumbersWithin(CollectNumberedRoads(m_featuresFetcher.GetDataSource(), pt, kRadiusM), pt, kRadiusM);
 }
 
 osm::MapObject Framework::GetMapObjectByID(FeatureID const & fid) const
