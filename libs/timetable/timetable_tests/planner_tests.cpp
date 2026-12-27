@@ -273,6 +273,44 @@ UNIT_TEST(Planner_FromOneFileToAnother)
   TEST_EQUAL(planner.Find(MakeQuery({36.13, -5.44}, {35.80, -5.80}, At(1, 8, 40))).m_journeys[0].m_start, At(2, 8, 30), ());
 }
 
+UNIT_TEST(Planner_FerryWithoutClock)
+{
+  Builder builder;
+  auto const city = builder.AddStop(36.5, -5.4, "City"), port = builder.AddStop(36.13, -5.44, "Port"),
+             other = builder.AddStop(35.80, -5.80, "Other port"), south = builder.AddStop(34.0, -6.8, "South");
+  builder.AddPattern(Kind::Rail, {city, port}, {{{{480, 480}, {540, 540}}, kEveryDay, ""}});
+  std::vector<Builder::TestTrip> sailings, trains;
+  for (uint16_t start = 360; start < 1380; start += 60)
+  {
+    uint16_t const end = start + 60;
+    sailings.push_back({{{start, start}, {end, end}}, kEveryDay, "", Timetable::kNoClock});
+    trains.push_back({{{start, start}, {end, end}}, kEveryDay, ""});
+  }
+  builder.AddPattern(Kind::Ferry, {port, other}, sailings);
+  builder.AddPattern(Kind::Rail, {other, south}, trains);
+  Planner const planner(Planner::Files{builder.Open()});
+
+  auto result = planner.Find(MakeQuery({36.5, -5.4}, {34.0, -6.8}, At(1, 6, 0)));
+  TEST(!result.m_journeys.empty(), ());
+  auto const & journey = result.m_journeys[0];
+  TEST_EQUAL(journey.m_rides, 3, ());
+  TEST_EQUAL(journey.m_start, At(1, 8, 0), ());
+  // The train to the port has its time, the ferry and everything after it don't.
+  TEST_LESS(journey.m_firstUnknown, journey.m_legs.size(), ());
+  TEST(planner.GetKind(journey.m_legs[journey.m_firstUnknown]) == Kind::Ferry, ());
+
+  // The same crossing at every hour is one trip, not many.
+  result = planner.Find(MakeQuery({36.13, -5.44}, {35.80, -5.80}, At(1, 6, 0)));
+  TEST_EQUAL(result.m_journeys.size(), 1, ());
+
+  // With a timetable for the crossing the one without a clock is not offered.
+  builder.AddPattern(Kind::Ferry, {port, other}, {{{{720, 720}, {810, 810}}, kEveryDay, "Known"}});
+  result = Planner(Planner::Files{builder.Open()}).Find(MakeQuery({36.13, -5.44}, {35.80, -5.80}, At(1, 6, 0)));
+  TEST_EQUAL(result.m_status, Status::Ok, ());
+  TEST_EQUAL(result.m_journeys[0].m_firstUnknown, result.m_journeys[0].m_legs.size(), ());
+  TEST_EQUAL(result.m_journeys[0].m_start, At(1, 11, 30), ());
+}
+
 UNIT_TEST(Planner_MeasuredWalks)
 {
   Builder builder;

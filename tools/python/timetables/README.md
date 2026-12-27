@@ -12,3 +12,7 @@ without a connection. `feeds/` lists the feeds of each region with their licence
 * `key_env` names an environment variable with your own key for a source that needs one. Never write a key in a list.
 * A feed counts as valid until fewer than half of its usual trips run, whatever date it claims for itself.
 * The layout of the file is in `ttformat.py`; `libs/timetable` reads it. Change `VERSION` with the layout.
+* Ferries without an open timetable come from OpenStreetMap (`osm_ferries.py`) as crossings without a clock: the app shows
+  the ports and the operators, says that the times are not known, and never shows an hour for them.
+* Most Spanish files come from the plain file downloads of Transitous, at a gentle pace. Their service for trip searches is
+  not used. Each file keeps the licence of its publisher; `no_licence` in the report lists the ones left out.

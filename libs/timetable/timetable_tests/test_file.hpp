@@ -46,6 +46,7 @@ public:
     std::vector<std::pair<uint16_t, uint16_t>> m_times;  // Arrival and departure, minutes of the service day.
     std::vector<uint32_t> m_days;
     std::string m_name;
+    uint16_t m_headway = 0;
   };
 
   explicit Builder(int32_t offsetSeconds = 0)
@@ -99,7 +100,7 @@ public:
     {
       uint16_t const start = trip.m_times.front().first;
       pattern.m_lastEnd = std::max(pattern.m_lastEnd, trip.m_times.back().second);
-      m_trips.push_back({start, 0, static_cast<uint32_t>(m_services.size() / kWords),
+      m_trips.push_back({start, trip.m_headway, static_cast<uint32_t>(m_services.size() / kWords),
                          static_cast<uint32_t>(m_profiles.size()), 0, AddString(trip.m_name)});
       for (auto const & [arrival, departure] : trip.m_times)
       {

@@ -20,6 +20,7 @@ import zoneinfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fetch  # noqa: E402
+import osm_ferries  # noqa: E402
 import ttformat as tf  # noqa: E402
 
 EPOCH = datetime.date(1970, 1, 1)
@@ -429,7 +430,8 @@ class Region:
                 self.patterns.append((line_of(route), entries, feed_index, shape, [
                     (start, headway, self.service(active), self.profile(profile), add(sign), add(name))
                     for start, profile, headway, sign, name, _, active in group], max(t[0] + t[1][-1] for t in group)))
-        self.add_transfers(feed, stops)
+        if feed.tables:
+            self.add_transfers(feed, stops)
         return len(lines), len(stops), sum(len(t) for t in grouped.values())
 
     @staticmethod
@@ -518,8 +520,12 @@ def build(config, folder, out, today, refresh=False, only=None):
             report["no_licence"].append({"id": name, "reason": feed_config.get("note", "no stated licence")})
             continue
         try:
-            path = fetch.fetch(feed_config, folder, refresh)
-            feed = Feed(feed_config, path, first_day, days)
+            if feed_config.get("type") == "osm_ferries":
+                paths = fetch.query(feed_config, folder, refresh)
+                path, feed = paths[0], osm_ferries.load(feed_config, paths, first_day, days)
+            else:
+                path = fetch.fetch(feed_config, folder, refresh)
+                feed = Feed(feed_config, path, first_day, days)
             if feed.valid[1] < (today - EPOCH).days:
                 raise fetch.FeedError("expired: valid until %s" % iso(feed.valid[1]))
             signatures = feed.signatures()

@@ -1,6 +1,7 @@
 """python3 -m unittest test_timetables (from this folder)"""
 
 import datetime
+import json
 import os
 import sys
 import tempfile
@@ -11,6 +12,7 @@ import zoneinfo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_timetable as bt  # noqa: E402
 import fetch  # noqa: E402
+import osm_ferries  # noqa: E402
 import ttformat as tf  # noqa: E402
 
 TODAY = datetime.date(2026, 6, 1)  # Monday.
@@ -217,6 +219,37 @@ class TimetableTest(unittest.TestCase):
                  shapes="shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence\n" + points)
         t = self.build()[1]
         self.assertEqual((t[b"PATT"][0][6], t[b"SHPE"][0]), (1, 5))
+
+    def test_ferries_without_a_timetable(self):
+        def way(number, points, **tags):
+            return {"type": "way", "id": number, "tags": {"route": "ferry", **tags},
+                    "geometry": [{"lat": a, "lon": b} for a, b in points]}
+
+        def place(name, lat, lon, kind="town"):
+            return {"type": "node", "lat": lat, "lon": lon, "tags": {"name": name, "place": kind}}
+        north, middle, south = (36.128, -5.44), (36.0, -5.4), (35.89, -5.31)
+        lines = [way(1, [north, middle, south], name="Algeciras - Ceuta", operator="One;Two", duration="01:00"),
+                 way(2, [south, north], operator="Three"),
+                 way(3, [north, (36.0, -5.0)], foot="no"),
+                 way(4, [north, (36.129, -5.441)])]
+        places = [place("Algeciras", 36.13, -5.45, "city"), place("Ceuta", 35.889, -5.32, "city")]
+        for i, data in enumerate((lines, places)):
+            with open(os.path.join(self.path, "sea.%d.json" % i), "w", encoding="utf-8") as out:
+                json.dump({"elements": data}, out)
+        self.zip()
+        report, t = self.build(self.feed(), self.feed("sea", type="osm_ferries", queries=["a", "b"], zone="Europe/Madrid"))
+        self.assertEqual(report["lines"], {"bus": 1, "ferry": 2})  # One for each way, whatever the number of operators.
+        sailings = [trip for trip in t[b"TRIP"] if trip[1] == tf.NO_CLOCK]
+        self.assertEqual(len(sailings), 2 * len(osm_ferries.NO_CLOCK_STARTS))
+        self.assertIn("One / Two / Three", [tf.text(t, a[0]) for a in t[b"AGCY"]])
+        self.assertTrue({"Algeciras", "Ceuta"} <= {tf.text(t, s[2]) for s in t[b"STOP"]})
+        self.assertEqual(t[b"PROF"][sailings[0][3] + 2], 60)
+
+    def test_names_and_durations_of_ferries(self):
+        self.assertEqual([osm_ferries.minutes(x) for x in ("01:30", "90", "PT1H30M", "soon", "", None)],
+                         [90, 90, 90, None, None, None])
+        self.assertEqual(osm_ferries.ends_of_name("Tanger - Tarifa / طنجة - طريفة"), ["Tanger", "Tarifa"])
+        self.assertIsNone(osm_ferries.ends_of_name("Ferry"))
 
 
 if __name__ == "__main__":

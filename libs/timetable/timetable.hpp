@@ -83,7 +83,8 @@ struct Pattern
 };
 struct Trip
 {
-  uint16_t m_start, m_headway;  // Headway is 0 for an exact time, otherwise "about every m_headway minutes".
+  // Headway is 0 for an exact time, Timetable::kNoClock when nobody knows the time, otherwise "about every n minutes".
+  uint16_t m_start, m_headway;
   uint32_t m_service, m_profile, m_headsign, m_name;
 };
 struct StopCall
@@ -114,6 +115,8 @@ public:
   static uint32_t constexpr kNoAlighting = 1U << 30;
   static uint32_t constexpr kStopMask = kNoAlighting - 1;
   static uint16_t constexpr kTransferNotPossible = 3;
+  /// The times of such a trip are only for the search and must not be shown.
+  static uint16_t constexpr kNoClock = 0xFFFF;
 
   /// Maps the file to memory. Throws BadFile or Reader::Exception.
   explicit Timetable(std::string const & path);

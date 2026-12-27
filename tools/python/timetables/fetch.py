@@ -11,6 +11,7 @@ import zipfile
 MAX_DOWNLOAD = 300 << 20
 MAX_MEMBER = 3 << 30
 MAX_MEMBERS = 200
+PAUSE = 1  # Seconds after a download: the servers belong to others.
 AGENT = "timetable-builder/1.0"
 
 
@@ -30,10 +31,10 @@ class _HttpOnly(urllib.request.HTTPRedirectHandler):
         return result
 
 
-def download(url, path, headers=None, limit=MAX_DOWNLOAD):
+def download(url, path, headers=None, limit=MAX_DOWNLOAD, body=None):
     if urllib.parse.urlsplit(url).scheme not in ("http", "https"):
         raise FeedError("not an http address")
-    request = urllib.request.Request(url, headers={"User-Agent": AGENT, **(headers or {})})
+    request = urllib.request.Request(url, headers={"User-Agent": AGENT, **(headers or {})}, data=body)
     part = path + ".part"
     try:
         with urllib.request.build_opener(_HttpOnly).open(request, timeout=60) as reply, open(part, "wb") as out:
@@ -45,7 +46,7 @@ def download(url, path, headers=None, limit=MAX_DOWNLOAD):
                 if time.monotonic() > end:
                     raise FeedError("download takes too long")
                 out.write(chunk)
-        if not zipfile.is_zipfile(part):
+        if body is None and not zipfile.is_zipfile(part):
             raise FeedError("the answer is not a zip file")
         os.replace(part, path)
     except OSError as error:
@@ -53,6 +54,19 @@ def download(url, path, headers=None, limit=MAX_DOWNLOAD):
     finally:
         if os.path.exists(part):
             os.remove(part)
+
+
+def query(feed, folder, refresh=False):
+    """Paths of the answers of OpenStreetMap's Overpass service to the queries of the feed."""
+    paths = []
+    for i, text in enumerate(feed["queries"]):
+        path = os.path.join(folder, "%s.%d.json" % (feed["id"], i))
+        if refresh or not os.path.exists(path):
+            body = urllib.parse.urlencode({"data": text}).encode()
+            download(feed["sources"][0]["url"], path, limit=50 << 20, body=body)
+            time.sleep(PAUSE)
+        paths.append(path)
+    return paths
 
 
 def fetch(feed, folder, refresh=False):
@@ -71,6 +85,7 @@ def fetch(feed, folder, refresh=False):
             headers[source.get("key_header", "ApiKey")] = key
         try:
             download(source["url"], path, headers)
+            time.sleep(PAUSE)
             return path
         except FeedError as error:
             reasons.append(str(error))

@@ -61,6 +61,8 @@ struct Journey
   int64_t m_start = 0, m_end = 0;  // UTC, seconds.
   int64_t m_walkSeconds = 0;
   size_t m_rides = 0;
+  /// The first leg whose times are not known: a ride without a clock, and everything after it. The number of legs if none.
+  size_t m_firstUnknown = 0;
   uint32_t m_validUntil = 0;  // Days since 1970-01-01: the first of the used timetables to end.
 };
 
@@ -99,6 +101,7 @@ public:
   static uint32_t constexpr kChangeMinutes = 2;     // On top of a walk.
   static uint32_t constexpr kFerryMinutes = 30;     // To be on board before it leaves.
   static uint32_t constexpr kAirMinutes = 60;
+  static uint32_t constexpr kNoClockMinutes = 90;   // Instead of kFerryMinutes when the time of the ferry is not known.
   static int32_t constexpr kMaxWaitMinutes = 36 * 60;
 
   explicit Planner(Files files);
@@ -109,6 +112,7 @@ public:
   Files const & GetFiles() const { return m_files; }
   std::pair<size_t, uint32_t> GetFileAndStop(StopId stop) const;
   Kind GetKind(Leg const & ride) const;
+  Trip const & GetTrip(Leg const & ride) const;
   Stop const & GetStop(StopId stop) const;
   ms::LatLon GetPoint(StopId stop) const;
   std::string GetStopName(StopId stop) const;
@@ -124,6 +128,7 @@ private:
 
   std::pair<size_t, uint32_t> GetFileAndPattern(uint32_t pattern) const;
   bool IsMajor(StopId stop) const { return m_isMajor[stop]; }
+  std::vector<Journey> FindJourneys(Context & context) const;
   std::vector<std::pair<StopId, double>> FindAccess(ms::LatLon const & point) const;
   bool IsOutOfDate(std::vector<std::pair<StopId, double>> const & stops, int64_t time) const;
 

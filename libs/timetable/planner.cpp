@@ -23,14 +23,28 @@ size_t constexpr kMaxVariants = 3;
 int64_t constexpr kChangeWorthSeconds = 10 * 60;
 
 /// How long before the departure one has to be there.
-int32_t GetBoardingMinutes(Kind kind)
+int32_t GetBoardingMinutes(Kind kind, Trip const & trip)
 {
+  if (trip.m_headway == Timetable::kNoClock)
+    return Planner::kNoClockMinutes;
   switch (kind)
   {
   case Kind::Ferry: return Planner::kFerryMinutes;
   case Kind::Air: return Planner::kAirMinutes;
   default: return 0;
   }
+}
+
+bool HasSameRides(Journey const & a, Journey const & b)
+{
+  return std::equal(a.m_legs.begin(), a.m_legs.end(), b.m_legs.begin(), b.m_legs.end(), [](Leg const & x, Leg const & y)
+  { return x.m_isWalk == y.m_isWalk && x.m_file == y.m_file && x.m_from == y.m_from && x.m_to == y.m_to; });
+}
+
+/// Which one of two equal ways to show: the first one from the start on, or the last one before the end.
+bool IsBefore(Journey const & a, Journey const & b, bool isArriveBy)
+{
+  return isArriveBy ? a.m_start > b.m_start : a.m_start < b.m_start;
 }
 
 bool HasFarAccess(Kind kind)
@@ -102,6 +116,7 @@ public:
   Planner const & m_planner;
   Query const & m_query;
   std::vector<std::pair<StopId, double>> m_from, m_to;
+  bool m_isNoClockAllowed = false;
 
 private:
   std::unordered_map<StopId, std::vector<Neighbour>> m_neighbours;
@@ -217,7 +232,7 @@ public:
         continue;
       int64_t const duration = legs[i].m_end;
       if (i == 0)
-        legs[i].m_end = legs[1].m_start - int64_t{GetBoardingMinutes(m_planner.GetKind(legs[1]))} * 60;
+        legs[i].m_end = legs[1].m_start - int64_t{GetBoardingMinutes(m_planner.GetKind(legs[1]), m_planner.GetTrip(legs[1]))} * 60;
       else
         legs[i].m_end = legs[i - 1].m_end + duration;
       legs[i].m_start = legs[i].m_end - duration;
@@ -225,6 +240,8 @@ public:
     for (auto const & leg : legs)
       if (leg.m_isWalk)
         journey.m_walkSeconds += leg.m_end - leg.m_start;
+    journey.m_firstUnknown = std::find_if(legs.begin(), legs.end(), [this](Leg const & leg)
+    { return !leg.m_isWalk && m_planner.GetTrip(leg).m_headway == Timetable::kNoClock; }) - legs.begin();
     journey.m_start = legs.front().m_start;
     journey.m_end = legs.back().m_end;
     journey.m_legs = std::move(legs);
@@ -292,6 +309,9 @@ private:
     auto const [file, index] = m_planner.GetFileAndPattern(id);
     auto const & timetable = *m_planner.m_files[file];
     auto const & pattern = timetable.m_patterns[index];
+    // A pattern has either only trips with a clock or only trips without it.
+    if (!m_context.m_isNoClockAllowed && timetable.m_trips[pattern.m_firstTrip].m_headway == Timetable::kNoClock)
+      return;
     uint32_t const zone = timetable.GetPatternZone(pattern);
 
     // The first moment when somebody may enter tells the service days to look at.
@@ -320,8 +340,7 @@ private:
     auto const & pattern = timetable.m_patterns[index];
     auto const trips = timetable.m_trips.subspan(pattern.m_firstTrip, pattern.m_trips);
     int32_t const count = static_cast<int32_t>(trips.size());
-    int32_t const early =
-        GetBoardingMinutes(static_cast<Kind>(timetable.m_lines[pattern.m_line].m_kind));
+    int32_t const early = GetBoardingMinutes(static_cast<Kind>(timetable.m_lines[pattern.m_line].m_kind), trips.front());
     auto const enterValue = [&](Trip const & trip, uint32_t p)
     {
       return kForward ? origin + static_cast<int32_t>(timetable.GetDeparture(trip, p)) - early
@@ -488,6 +507,11 @@ uint32_t Planner::EstimateWalkMinutes(double straightMeters)
   return static_cast<uint32_t>(std::max(0.0, std::ceil(straightMeters * kWalkDetour / kWalkMetersInMinute - 0.1)));
 }
 
+Trip const & Planner::GetTrip(Leg const & ride) const
+{
+  return m_files[ride.m_file]->m_trips[ride.m_trip];
+}
+
 Kind Planner::GetKind(Leg const & ride) const
 {
   auto const & file = *m_files[ride.m_file];
@@ -580,6 +604,22 @@ Result Planner::Find(Query const & query) const
     return result;
   }
 
+  // A crossing whose times nobody knows is only offered when there is no way with known times.
+  result.m_journeys = FindJourneys(context);
+  if (result.m_journeys.empty() && !context.IsCancelled())
+  {
+    context.m_isNoClockAllowed = true;
+    result.m_journeys = FindJourneys(context);
+  }
+  if (context.IsCancelled())
+    return {Status::Cancelled, {}};
+  result.m_status = result.m_journeys.empty() ? Status::NoTrips : Status::Ok;
+  return result;
+}
+
+std::vector<Journey> Planner::FindJourneys(Context & context) const
+{
+  auto const & query = context.m_query;
   // One search finds the best times for each number of changes. A search back from each of them makes the trip as short
   // as possible, without needless waiting at the start. Then the next trips are searched from there on.
   Search<true> forward(context);
@@ -617,10 +657,7 @@ Result Planner::Find(Query const & query) const
   {
     auto const next = query.m_isArriveBy ? step(backward, forward, time) : step(forward, backward, time);
     if (context.IsCancelled())
-    {
-      result.m_status = Status::Cancelled;
-      return result;
-    }
+      return {};
     if (!next)
       break;
     time = query.m_isArriveBy ? std::min(time, *next) - 1 : std::max(time, *next) + 1;
@@ -631,8 +668,11 @@ Result Planner::Find(Query const & query) const
     std::vector<Journey> useful;
     for (auto const & a : found)
     {
-      bool const isUseless = a.m_end - a.m_start >= onFoot || base::AnyOf(found, [&a](Journey const & b)
+      bool const isUseless = a.m_end - a.m_start >= onFoot || base::AnyOf(found, [&](Journey const & b)
       {
+        // Without a clock the same way at another hour is not another trip.
+        if (a.m_firstUnknown != a.m_legs.size() && HasSameRides(a, b))
+          return IsBefore(b, a, query.m_isArriveBy);
         if (b.m_start < a.m_start || b.m_end > a.m_end)
           return false;
         // One more change is better than a long walk.
@@ -657,8 +697,6 @@ Result Planner::Find(Query const & query) const
     else
       found.resize(query.m_maxJourneys);
   }
-  result.m_status = found.empty() ? Status::NoTrips : Status::Ok;
-  result.m_journeys = std::move(found);
-  return result;
+  return found;
 }
 }  // namespace timetable

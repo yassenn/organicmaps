@@ -39,6 +39,8 @@ NO_ALIGHTING = 1 << 30
 
 FEED_UNOFFICIAL = 1
 
+NO_CLOCK = 0xFFFF  # As the headway of a trip: nobody knows when it leaves, its times are only for the search.
+
 # The kinds of vehicle, the same numbers as timetable::Kind.
 KINDS = ["tram", "subway", "rail", "bus", "ferry", "cable_tram", "aerial_lift", "funicular", "trolleybus", "monorail",
          "coach", "air", "other"]
