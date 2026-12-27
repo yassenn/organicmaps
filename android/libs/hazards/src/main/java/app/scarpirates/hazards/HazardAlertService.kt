@@ -99,7 +99,7 @@ object HazardAlertService {
   @VisibleForTesting
   internal var roadNumbersAroundLookup: (Double, Double) -> String? = Framework::nativeGetRoadNumbersAround
 
-  /** What is on another road than the driver's when there is no route; used on [checks] only. */
+  /** What is on another road than the driver's when there is no route; used on [checks], reset from any thread. */
   private val otherRoads = OtherRoads({ roadNumberLookup(it) }, { lat, lon -> roadNumbersAroundLookup(lat, lon) })
 
   /**

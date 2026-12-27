@@ -5,7 +5,7 @@ package app.scarpirates.hazards
  * [numberLookup] is the number of the road under the car, [aroundLookup] every number the map has around a
  * place; both read the map. Whatever is not certain is not on another road: those stretches speak.
  *
- * Not thread-safe: for the one thread that checks the fixes.
+ * For the one thread that checks the fixes; only [reset] may come from any other.
  */
 internal class OtherRoads(
   private val numberLookup: (HazardFix) -> String?,
@@ -13,11 +13,18 @@ internal class OtherRoads(
 ) {
   private val road = DrivenRoad()
 
+  @Volatile private var isResetAsked = false
+
   /** Whether the map writes a stretch's number at both its ends, by id. */
   private val isOnMap = HashMap<String, Boolean>()
 
   /** [fix] with the zones of [around] that are on another road, and those whose own number the map just gave. */
   fun at(fix: HazardFix, accuracyM: Float?, atMs: Long, around: List<Hazard>): HazardFix {
+    if (isResetAsked) {
+      isResetAsked = false
+      road.reset()
+      isOnMap.clear()
+    }
     val zones = around.filter(::hasNumber)
     val number = road.numberAt(fix, accuracyM, atMs, zones.isNotEmpty(), numberLookup)
     val seen = road.justSeenAt(atMs)
@@ -65,8 +72,7 @@ internal class OtherRoads(
 
   /** The road is not known any more: a route tells it, or a new drive begins. A map may have come or gone meanwhile. */
   fun reset() {
-    road.reset()
-    isOnMap.clear()
+    isResetAsked = true
   }
 
   private companion object {
