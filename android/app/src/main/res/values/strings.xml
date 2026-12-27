@@ -410,6 +410,12 @@
     <string name="scar_plan_route">Plan a route</string>
     <string name="scar_plan_route_same_place">Start and destination are the same place. Change one of them.</string>
     <string name="scar_plan_route_same_neighbours">Two places in a row on this route are the same. Change or remove one of them.</string>
+    <!-- Search row for a query with both ends of a route, like "Terrassa to Algeciras". -->
+    <string name="scar_phrase_route">Route: %1$s to %2$s</string>
+    <!-- Regions or countries of both ends of that route. -->
+    <string name="scar_phrase_route_regions">%1$s → %2$s</string>
+    <!-- Shown above the name of the map that has to be downloaded for that route. -->
+    <string name="scar_phrase_route_missing_map">Map needed for %1$s to %2$s. Downloading it needs internet.</string>
     <string name="scar_random_drive_fun">Fun drive</string>
     <string name="scar_random_drive_relaxing">Relaxing drive</string>
     <string name="scar_random_drive_min_15">15 min</string>

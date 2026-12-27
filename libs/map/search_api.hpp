@@ -11,6 +11,7 @@
 #include "search/place_map_finder.hpp"
 #include "search/query_saver.hpp"
 #include "search/result.hpp"
+#include "search/route_phrase_finder.hpp"
 #include "search/search_params.hpp"
 
 #include "geometry/any_rect2d.hpp"
@@ -84,6 +85,12 @@ public:
   using OnPlaceMapFound = std::function<void(storage::CountryId const &)>;
   void FindPlaceMap(std::string const & query, std::string const & inputLocale, search::Results const & results,
                     OnPlaceMapFound onFound);
+
+  // Finds both ends of the route in a phrase like "Terrassa to Algeciras", see search/route_phrase_finder.hpp.
+  // Works with the maps on the device only. Returns false if |query| is not like such a phrase, then |onEnd| is not
+  // called. Any new request and CancelAllSearches() drop this one.
+  bool FindPhraseRoute(std::string const & query, std::string const & inputLocale,
+                       search::RoutePhraseFinder::OnEnd onEnd);
 
   // Search for bookmarks.
   bool SearchInBookmarks(search::BookmarksSearchParams params);
@@ -165,6 +172,7 @@ private:
   Delegate & m_delegate;
 
   search::Engine m_engine;
+  search::RoutePhraseFinder m_routePhraseFinder;
 
   search::QuerySaver m_searchQuerySaver;
 

@@ -55,6 +55,15 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
   }
 
   @Override
+  public void onPhraseRouteFound(@Nullable final PhraseRoute route, final long timestamp)
+  {
+    UiThread.run(() -> {
+      for (SearchListener listener : mListeners)
+        listener.onPhraseRouteFound(route, timestamp);
+    });
+  }
+
+  @Override
   public void onMapSearchResults(@NonNull final MapSearchListener.Result[] results, final long timestamp,
                                  final boolean isLast)
   {
@@ -175,6 +184,19 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
   public static void findPlaceMap(@NonNull Context context, @NonNull String query, long timestamp)
   {
     nativeFindPlaceMap(query.getBytes(StandardCharsets.UTF_8), Language.getKeyboardLocale(context), timestamp);
+  }
+
+  /**
+   * Looks for both ends of the route in a query like "Terrassa to Algeciras", only in the maps on the device.
+   * The answer is delivered to {@link SearchListener#onPhraseRouteFound}. Any new search or {@link #cancel()} drops
+   * the request.
+   * @return {@code false} if the query is not like such a phrase, then there is no answer.
+   */
+  @MainThread
+  public static boolean findPhraseRoute(@NonNull Context context, @NonNull String query, long timestamp)
+  {
+    return nativeFindPhraseRoute(query.getBytes(StandardCharsets.UTF_8), Language.getKeyboardLocale(context),
+                                 timestamp);
   }
 
   @MainThread
@@ -305,6 +327,11 @@ public enum SearchEngine implements SearchListener, MapSearchListener,
    * @param bytes utf-8 formatted query bytes
    */
   private static native void nativeFindPlaceMap(byte[] bytes, String language, long timestamp);
+
+  /**
+   * @param bytes utf-8 formatted query bytes
+   */
+  private static native boolean nativeFindPhraseRoute(byte[] bytes, String language, long timestamp);
 
   private static native boolean nativeRunSearchInBookmarks(byte[] bytes, long categoryId, long timestamp);
 
