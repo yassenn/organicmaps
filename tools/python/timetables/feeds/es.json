@@ -1343,6 +1343,12 @@
    "sources": [
     {
      "url": "https://overpass-api.de/api/interpreter"
+    },
+    {
+     "url": "https://overpass.private.coffee/api/interpreter"
+    },
+    {
+     "url": "https://overpass.kumi.systems/api/interpreter"
     }
    ],
    "queries": [
@@ -1467,8 +1473,14 @@
   {
    "id": "bizkaibus",
    "name": "Bizkaibus",
-   "note": "no stated licence",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "Bizkaibus, Consorcio de Transportes de Bizkaia. Datos procesados",
+   "credit_url": "https://data.ctb.eus/",
    "sources": [
+    {
+     "url": "https://ctb-gtfs.s3.eu-south-2.amazonaws.com/bizkaibus.zip"
+    },
     {
      "url": "https://api.transitous.org/source-data/processed/es_Bizkaibus.gtfs.zip"
     }
@@ -1517,7 +1529,10 @@
   {
    "id": "empresa_malaguena_de_transportes_emt",
    "name": "Empresa Malagueña de Transportes (EMT)",
-   "note": "no stated licence",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "Empresa Malagueña de Transportes, Ayuntamiento de Málaga. Datos procesados",
+   "credit_url": "https://datosabiertos.malaga.eu/dataset/lineas-y-horarios-bus-google-transit",
    "sources": [
     {
      "url": "https://api.transitous.org/source-data/processed/es_Empresa-Malague%C3%B1a-de-Transportes-%28EMT%29.gtfs.zip"
@@ -1537,8 +1552,14 @@
   {
    "id": "ferrocarriles_de_la_generalitat_de_catal",
    "name": "Ferrocarriles de la Generalitat de Cataluña",
-   "note": "own licence page could not be read: https://dadesobertes.fgc.cat/explore/?q=gtfs_zip",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "Ferrocarrils de la Generalitat de Catalunya. Datos procesados",
+   "credit_url": "https://dadesobertes.fgc.cat/explore/dataset/gtfs_zip/",
    "sources": [
+    {
+     "url": "https://www.fgc.cat/google/google_transit.zip"
+    },
     {
      "url": "https://api.transitous.org/source-data/processed/es_Ferrocarriles-de-la-Generalitat-de-Catalu%C3%B1a.gtfs.zip"
     }

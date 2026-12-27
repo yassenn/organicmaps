@@ -42,6 +42,7 @@ NO_BOARDING = 1 << 31
 NO_ALIGHTING = 1 << 30
 
 FEED_UNOFFICIAL = 1
+FEED_NO_CLOCK = 2  # Only ferries whose times nobody knows.
 
 NO_CLOCK = 0xFFFF  # As the headway of a trip: nobody knows when it leaves, its times are only for the search.
 

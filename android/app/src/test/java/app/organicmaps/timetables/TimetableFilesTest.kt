@@ -22,7 +22,7 @@ class TimetableFilesTest {
 
   private class Source(val files: Map<String, String>, val version: String, val isBroken: Boolean = false) :
       TimetableSource {
-    override fun list() = files.mapValues { version }
+    override fun list() = files.mapValues { TimetableSource.Info(version, it.value.length.toLong()) }
 
     override fun open(name: String): InputStream {
       val content = files.getValue(name).byteInputStream()
@@ -63,6 +63,56 @@ class TimetableFilesTest {
     File(folder, "own.sctt").writeText("copied by hand")
     files.update(Source(mapOf("ma.sctt" to "two"), "1"))
     assertEquals(setOf("ma.sctt", "ma.sctt.version", "own.sctt"), folder.list().orEmpty().toSet())
+  }
+
+  @Test
+  fun `an interrupted unpack is done again`() {
+    val folder = File(temporary.root, "timetables").apply { mkdirs() }
+    // The app was killed while it unpacked, or right before it noted the version.
+    File(folder, "es.sctt.part").writeText("on")
+    File(folder, "ma.sctt").writeText("tw")
+    val files = TimetableFiles(folder)
+    assertEquals(2, files.update(Source(mapOf("es.sctt" to "one", "ma.sctt" to "two"), "1")))
+    assertEquals("one", File(folder, "es.sctt").readText())
+    assertEquals("two", File(folder, "ma.sctt").readText())
+    assertFalse(File(folder, "es.sctt.part").exists())
+    // A shorter file than announced is not taken either.
+    val short = object : TimetableSource {
+      override fun list() = mapOf("es.sctt" to TimetableSource.Info("2", 100))
+      override fun open(name: String) = "cut".byteInputStream()
+    }
+    assertEquals(0, files.update(short))
+    assertEquals("one", File(folder, "es.sctt").readText())
+  }
+
+  @Test
+  fun `without space the old file stays`() {
+    val folder = File(temporary.root, "timetables")
+    TimetableFiles(folder).update(Source(mapOf("es.sctt" to "one"), "1"))
+    val source = Source(mapOf("es.sctt" to "two"), "2")
+    assertEquals(0, TimetableFiles(folder) { 1L shl 20 }.update(source))
+    assertEquals("one", File(folder, "es.sctt").readText())
+    assertEquals(1, TimetableFiles(folder) { 1L shl 30 }.update(source))
+  }
+
+  @Test
+  fun `a file of 38 MB is unpacked with little memory`() {
+    val folder = File(temporary.root, "timetables")
+    val size = 38 shl 20
+    val source = object : TimetableSource {
+      override fun list() = mapOf("es.sctt" to TimetableSource.Info("1", size.toLong()))
+      override fun open(name: String) = object : InputStream() {
+        var left = size
+        override fun read() = if (left-- > 0) 7 else -1
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+          assertTrue("$len", len <= 1 shl 16)
+          if (left <= 0) return -1
+          return minOf(len, left).also { left -= it }
+        }
+      }
+    }
+    assertEquals(1, TimetableFiles(folder).update(source))
+    assertEquals(size.toLong(), File(folder, "es.sctt").length())
   }
 
   @Test

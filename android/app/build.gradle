@@ -339,7 +339,54 @@ def flavorPermissions = [
 registerCheckApkPermissionsTasks(project, allowedPermissions, flavorPermissions)
 
 
+// Offline timetables made with tools/python/timetables: -PtimetablesDir=<folder with .sctt files>. They stay outside
+// the repository. Without the property the app has no timetables. They are compressed in the apk, see TimetableFiles.kt.
+abstract class PackTimetables extends DefaultTask {
+  @InputDirectory
+  @PathSensitive(PathSensitivity.RELATIVE)
+  abstract DirectoryProperty getSourceDir()
+
+  @OutputDirectory
+  abstract DirectoryProperty getOutputDir()
+
+  @TaskAction
+  void pack() {
+    def files = sourceDir.get().asFile.listFiles().findAll { it.file && it.name.endsWith('.sctt') }
+    if (files.isEmpty())
+      throw new GradleException("There are no .sctt files in ${sourceDir.get().asFile}")
+    def target = new File(outputDir.get().asFile, 'timetables')
+    target.deleteDir()
+    target.mkdirs()
+    files.each { file ->
+      def hash = java.security.MessageDigest.getInstance('SHA-256')
+      file.withInputStream { input ->
+        new File(target, file.name).withOutputStream { output ->
+          def buffer = new byte[1 << 16]
+          for (int size; (size = input.read(buffer)) > 0;) {
+            hash.update(buffer, 0, size)
+            output.write(buffer, 0, size)
+          }
+        }
+      }
+      new File(target, "${file.name}.version").text = "${hash.digest().encodeHex()} ${file.length()}"
+    }
+  }
+}
+
+def packTimetables = null
+if (project.hasProperty('timetablesDir')) {
+  packTimetables = tasks.register('packTimetables', PackTimetables) {
+    sourceDir = file(project.property('timetablesDir'))
+  }
+}
+
 androidComponents {
+  if (packTimetables != null) {
+    onVariants(selector().all()) { variant ->
+      variant.sources.assets.addGeneratedSourceDirectory(packTimetables) { it.outputDir }
+    }
+  }
+
   def adb = sdkComponents.adb
 
   // Keep debug symbols in local debug builds for native debugging.

@@ -61,6 +61,9 @@ data class TimetableInfo(
       val credit: String,
       val creditUrl: String,
       val fetchedDay: Long,
+      /** When the data of its operators ends, the first and the last of them. 0 for ferries without times. */
+      val firstEndDay: Long,
+      val lastEndDay: Long,
       val isUnofficial: Boolean,
   )
 
@@ -87,7 +90,8 @@ data class TimetableInfo(
     fun parseSources(json: String): List<Source> = try {
       JSONArray(json).map {
         Source(it.getString("name"), it.getString("licence"), it.getString("licenceUrl"), it.getString("credit"),
-            it.getString("creditUrl"), it.getLong("fetched"), it.getBoolean("unofficial"))
+            it.getString("creditUrl"), it.getLong("fetched"), it.getLong("firstEnd"), it.getLong("lastEnd"),
+            it.getBoolean("unofficial"))
       }
     } catch (_: JSONException) {
       emptyList()

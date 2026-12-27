@@ -226,6 +226,7 @@ FeedInfo Timetable::GetFeed(size_t index) const
   info.m_validUntil = feed.m_validUntil;
   info.m_fetched = feed.m_fetched;
   info.m_isUnofficial = (feed.m_flags & 1) != 0;
+  info.m_hasNoTimes = (feed.m_flags & 2) != 0;
   return info;
 }
 

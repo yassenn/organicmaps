@@ -83,11 +83,13 @@ def query(feed, folder, refresh=False):
         path = os.path.join(folder, "%s.%d.json" % (feed["id"], i))
         if refresh or not os.path.exists(path):
             body = urllib.parse.urlencode({"data": text}).encode()
-            try:
-                _download_patiently(feed["sources"][0]["url"], path, limit=50 << 20, body=body)
-            except FeedError:
-                if not os.path.exists(path):
-                    raise
+            for n, source in enumerate(feed["sources"], 1):  # Mirrors of the same data.
+                try:
+                    _download_patiently(source["url"], path, limit=50 << 20, body=body)
+                    break
+                except FeedError:
+                    if n == len(feed["sources"]) and not os.path.exists(path):
+                        raise
         paths.append(path)
     return paths
 

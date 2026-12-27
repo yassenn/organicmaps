@@ -6,6 +6,7 @@
 #include "base/logging.hpp"
 #include "base/stl_helpers.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -38,8 +39,8 @@ struct Source
 {
   std::string name, licence, licenceUrl, credit, creditUrl;
   uint32_t fetched = 0;
+  uint32_t firstEnd = 0, lastEnd = 0;  // Of the operators whose data ends first and last. 0 without times.
   bool unofficial = false;
-  bool operator==(Source const &) const = default;
 };
 
 struct Trip
@@ -137,10 +138,18 @@ std::string GetTimetableSourcesJson(std::vector<timetable::FeedInfo> const & fee
   std::vector<timetable_json::Source> sources;
   for (auto const & feed : feeds)
   {
-    timetable_json::Source source{feed.m_name,      feed.m_licence, feed.m_licenceUrl,  feed.m_credit,
-                                  feed.m_creditUrl, feed.m_fetched, feed.m_isUnofficial};
-    if (!base::IsExist(sources, source))
-      sources.push_back(std::move(source));
+    // The operators of a source are apart when their data ends on different days.
+    uint32_t const until = feed.m_hasNoTimes ? 0 : feed.m_validUntil;
+    auto const it = std::find_if(sources.begin(), sources.end(), [&feed](auto const & s)
+    { return s.name == feed.m_name && s.credit == feed.m_credit && s.fetched == feed.m_fetched; });
+    if (it != sources.end())
+    {
+      it->firstEnd = std::min(it->firstEnd, until);
+      it->lastEnd = std::max(it->lastEnd, until);
+      continue;
+    }
+    sources.push_back({feed.m_name, feed.m_licence, feed.m_licenceUrl, feed.m_credit, feed.m_creditUrl, feed.m_fetched,
+                       until, until, feed.m_isUnofficial});
   }
   return Write(sources);
 }

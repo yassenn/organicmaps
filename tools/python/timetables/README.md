@@ -8,7 +8,8 @@ without a connection. `feeds/` lists the feeds of each region with their licence
     ./refresh.sh ~/timetables    # All regions, with new downloads. Do this at least once a month.
     python3 -m unittest test_timetables
 
-* Downloads and results stay outside the repository.
+* Downloads and results stay outside the repository. `-PtimetablesDir=<folder with the .sctt files>` packs them into the
+  app; without it the app has no timetables.
 * A feed without a licence is listed, never included. An expired feed or one that repeats another is left out.
 * `key_env` names an environment variable with your own key for a source that needs one. Never write a key in a list.
 * A feed counts as valid until fewer than half of its usual trips run, whatever date it claims for itself.

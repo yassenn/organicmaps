@@ -102,6 +102,7 @@ struct FeedInfo
   std::string m_name, m_licence, m_licenceUrl, m_credit, m_creditUrl;
   uint32_t m_validFrom = 0, m_validUntil = 0, m_fetched = 0;
   bool m_isUnofficial = false;
+  bool m_hasNoTimes = false;  // Only ferries without a clock, so no date it would be valid until.
 };
 
 /// One file. Everything is checked when it is opened, so that a damaged file can't lead outside of it later.

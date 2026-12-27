@@ -178,6 +178,7 @@ class OsmFerries:
         if not self.trips:
             raise fetch.FeedError("no ferry line")
         self.agency = next(iter(self.agencies))
+        self.valid_of = dict.fromkeys(self.agencies, self.valid)
 
     def zone_of(self, at, name):
         if name in self.config.get("zone_names", {}):

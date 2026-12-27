@@ -182,6 +182,39 @@ class TimetableTest(unittest.TestCase):
             self.assertEqual([u["id"] for u in report["used"]], ["f"])
             self.assertEqual(report["skipped"][0]["id"], name)
 
+    def test_each_operator_has_its_own_end(self):
+        header = BASE["calendar.txt"].split("\n")[0]
+        self.zip(agency="agency_id,agency_name,agency_url,agency_timezone\nA,One,u,Europe/Madrid\n"
+                        "B,Two,u,Europe/Madrid\n",
+                 routes="route_id,agency_id,route_short_name,route_long_name,route_type\nR,A,1,,3\nQ,B,2,,3\n",
+                 trips="route_id,service_id,trip_id\nR,W,T1\nQ,L,T2\n",
+                 calendar=header + "\nW,1,1,1,1,1,1,1,20260101,20260612\nL,1,1,1,1,1,1,1,20260101,20260625\n",
+                 stop_times="trip_id,arrival_time,departure_time,stop_id,stop_sequence\n" + "".join(
+                     "%s,08:00:00,08:00:00,X,1\n%s,09:00:00,09:00:00,Z,2\n" % (k, k) for k in ("T1", "T2")))
+        report, t = self.build()
+        self.assertEqual(report["used"][0]["first_operator_until"], "2026-06-12")
+        self.assertEqual(report["used"][0]["valid_until"], "2026-06-25")
+        ends = [bt.iso(f[7]) for f in t[b"FEED"]]
+        self.assertEqual(ends, ["2026-06-12", "2026-06-25"])
+        self.assertEqual({tf.text(t, a[0]): ends[a[2]] for a in t[b"AGCY"]}, {"One": ends[0], "Two": ends[1]})
+        self.assertEqual({s[5] for s in t[b"STOP"]}, {1})
+
+    def test_a_mirror_answers_when_the_first_server_refuses(self):
+        asked = []
+
+        def download(url, path, **_):
+            asked.append(url)
+            if "first" in url:
+                raise bt.fetch.DownloadError("refused")
+            with open(path, "w", encoding="utf-8") as out:
+                out.write("{}")
+
+        feed = {"id": "o", "queries": ["q"], "sources": [{"url": "https://first"}, {"url": "https://mirror"}]}
+        with unittest.mock.patch.object(bt.fetch, "download", download), \
+                unittest.mock.patch.object(bt.fetch.time, "sleep"):
+            self.assertEqual(len(bt.fetch.query(feed, self.path)), 1)
+        self.assertEqual(asked, ["https://first", "https://first", "https://mirror"])
+
     def test_offline_downloads_nothing(self):
         self.zip()
         with unittest.mock.patch.object(bt.fetch, "offline", True), \

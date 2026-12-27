@@ -161,9 +161,15 @@ class TimetablePanelTest {
   fun `sources name the credit and the licence`() {
     val sources = TimetableInfo.parseSources(
         """[{"name":"N","licence":"CC BY 4.0","licenceUrl":"https://l.example","credit":"Powered by X",
-            "creditUrl":"https://c.example","fetched":20814,"unofficial":true}]""")
+            "creditUrl":"https://c.example","fetched":20814,"firstEnd":20842,"lastEnd":99999,"unofficial":true}]""")
     val shown = panel.sourcesText(sources)
-    for (part in listOf("Powered by X", "https://c.example", "CC BY 4.0", "https://l.example", "Dec 27, 2026",
+    val format = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT)
+    assertEquals(root.context.getString(RoutingR.string.timetable_out_of_date),
+        panel.validText(sources[0].copy(lastEndDay = 20842), format, 20843))
+    assertEquals(root.context.getString(RoutingR.string.timetable_times_unknown),
+        panel.validText(sources[0].copy(firstEndDay = 0, lastEndDay = 0), format, 20843))
+    for (part in listOf("Powered by X",
+        "https://c.example", "CC BY 4.0", "https://l.example", "Dec 27, 2026", "until Jan 24, 2027 – ",
         root.context.getString(RoutingR.string.timetable_unofficial))) assertTrue(shown, shown.contains(part))
   }
 }

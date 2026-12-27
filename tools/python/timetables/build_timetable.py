@@ -302,13 +302,31 @@ class Feed:
 
     def find_end(self):
         """A feed often ends with a few stray trips months ahead. It counts as valid while at least half of the usual
-        number of trips for that weekday run; what comes after is left out, so that nobody trusts it."""
+        number of trips for that weekday run; what comes after is left out, so that nobody trusts it. Each operator of
+        a feed has its own end."""
+        by_agency = collections.defaultdict(list)
+        for trip in self.trips:
+            by_agency[self.routes[trip[0]][0]].append(trip)
+        self.valid_of, self.trips = {}, []
+        for agency, trips in by_agency.items():
+            services = collections.Counter(t[1] for t in trips)
+            first, end = self.dates_of(services)
+            short = {active: frozenset(d for d in active if d <= end) for active in services}
+            kept = [(t[0], short[t[1]]) + t[2:] for t in trips if short[t[1]]]
+            if kept:
+                self.trips += kept
+                self.valid_of[agency] = (self.first_day + first, self.first_day + end)
+        if not self.trips:
+            raise fetch.FeedError("expired")
+        self.valid = (min(v[0] for v in self.valid_of.values()), max(v[1] for v in self.valid_of.values()))
+
+    def dates_of(self, services):
+        """The first and the last valid day of trips, given as their sets of days with the number of trips."""
         counts = [0] * self.days
-        services = collections.Counter(t[1] for t in self.trips)
         for active, trips in services.items():
             for day in active:
                 counts[day] += trips
-        first = next(d for d, c in enumerate(counts) if c)
+        first = next((d for d, c in enumerate(counts) if c), 0)
         usual = {}
         for weekday in range(7):
             sample = [counts[d] for d in range(first, min(first + 28, self.days)) if d % 7 == weekday]
@@ -317,12 +335,7 @@ class Feed:
         is_rare = not any(usual.values())
         end = max((d for d, c in enumerate(counts) if c and (is_rare or usual[d % 7]) and c * 2 >= usual[d % 7]),
                   default=first)
-        end = min(end, self.config.get("max_days", self.days) - 1)
-        self.valid = (self.first_day + first, self.first_day + end)
-        short = {active: frozenset(d for d in active if d <= end) for active in services}
-        self.trips = [(t[0], short[t[1]]) + t[2:] for t in self.trips if short[t[1]]]
-        if not self.trips:
-            raise fetch.FeedError("expired")
+        return first, min(end, self.config.get("max_days", self.days) - 1)
 
     def signatures(self):
         """What a trip looks like whoever publishes it: kind, first and last place within about a kilometre, times."""
@@ -383,11 +396,18 @@ class Region:
 
     def add(self, feed, fetched_day):
         add, config, s = self.strings.add, feed.config, self.sections
-        feed_index = len(s[b"FEED"])
-        s[b"FEED"].append((add(config["name"]), add(config["licence"]), add(config.get("licence_url")),
-                           add(config["credit"]), add(config.get("credit_url")), add(config["sources"][0]["url"]),
-                           feed.valid[0], feed.valid[1], fetched_day,
-                            tf.FEED_UNOFFICIAL if config.get("unofficial") else 0))
+        flags = (tf.FEED_UNOFFICIAL if config.get("unofficial") else 0) | (0 if feed.tables else tf.FEED_NO_CLOCK)
+        # One entry for all operators whose data ends on the same day. The stops belong to the one that ends last.
+        indices = {}
+        for valid in sorted(set(feed.valid_of.values()), key=lambda v: (v[1], v[0])):
+            feed_index = indices[valid] = len(s[b"FEED"])
+            s[b"FEED"].append((add(config["name"]), add(config["licence"]), add(config.get("licence_url")),
+                               add(config["credit"]), add(config.get("credit_url")), add(config["sources"][0]["url"]),
+                               valid[0], valid[1], fetched_day, flags))
+
+        def feed_of(route):
+            return indices[feed.valid_of[feed.routes[route][0]]]
+
         agencies, lines, stops, stations = {}, {}, {}, {}
 
         def line_of(key):
@@ -396,7 +416,7 @@ class Region:
                 if agency not in agencies:
                     name, url, zone = feed.agencies[agency]
                     agencies[agency] = len(s[b"AGCY"])
-                    s[b"AGCY"].append((add(name), add(url), feed_index, self.zone(zone)))
+                    s[b"AGCY"].append((add(name), add(url), feed_of(key), self.zone(zone)))
                 lines[key] = len(s[b"LINE"])
                 s[b"LINE"].append((agencies[agency], tf.kind_of(kind), fill is not None, min(max(kind, 0), 0xFFFF), 0,
                                    add(short), add(long), fill or 0, ink if ink is not None else 0xFFFFFF))
@@ -435,7 +455,7 @@ class Region:
                        for stop, flags in calls]
             for group in self.without_overtaking(trips):
                 shape = collections.Counter(shape_at.get(t[5], 0) for t in group).most_common(1)[0][0]
-                self.patterns.append((line_of(route), entries, feed_index, shape, [
+                self.patterns.append((line_of(route), entries, feed_of(route), shape, [
                     (start, headway, self.service(active), self.profile(profile), add(sign), add(name))
                     for start, profile, headway, sign, name, _, active in group], max(t[0] + t[1][-1] for t in group)))
         if feed.tables:
@@ -560,6 +580,7 @@ def build(config, folder, out, today, refresh=False, only=None):
         report["used"].append({
             "id": name, "name": feed_config["name"], "licence": feed_config["licence"], "lines": dict(kinds),
             "stops": stops, "trips": trips, "valid_from": iso(feed.valid[0]), "valid_until": iso(feed.valid[1]),
+            "first_operator_until": iso(min(v[1] for v in feed.valid_of.values())),
             "other": dict(feed.dropped), "old_copy": refresh and os.path.getmtime(path) < started_at,
             "seconds": round(time.monotonic() - started, 1)})
     missing = len(report["not_downloaded"])

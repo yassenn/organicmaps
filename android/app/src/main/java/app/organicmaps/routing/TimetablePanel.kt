@@ -286,6 +286,15 @@ class TimetablePanel @JvmOverloads constructor(
   }
 
   @VisibleForTesting
+  internal fun validText(source: TimetableInfo.Source, format: java.text.DateFormat, today: Long): String {
+    if (source.lastEndDay == 0L) return context.getString(RoutingR.string.timetable_times_unknown)
+    if (source.lastEndDay < today) return context.getString(RoutingR.string.timetable_out_of_date)
+    val days = listOf(source.firstEndDay, source.lastEndDay).distinct()
+    return context.getString(RoutingR.string.timetable_valid_until,
+        days.joinToString(" – ") { format.format(Date(it * SECONDS_IN_DAY * 1000)) })
+  }
+
+  @VisibleForTesting
   internal fun sourcesText(sources: List<TimetableInfo.Source>): String {
     val format = DateFormat.getMediumDateFormat(context).apply { timeZone = TimeZone.getTimeZone("UTC") }
     return sources.joinToString("\n\n") {
@@ -296,6 +305,7 @@ class TimetablePanel @JvmOverloads constructor(
           it.licenceUrl,
           if (it.isUnofficial) context.getString(RoutingR.string.timetable_unofficial) else "",
           format.format(Date(it.fetchedDay * SECONDS_IN_DAY * 1000)),
+          validText(it, format, System.currentTimeMillis() / 1000 / SECONDS_IN_DAY),
       ).filter { line -> line.isNotEmpty() }.joinToString("\n")
     }
   }
