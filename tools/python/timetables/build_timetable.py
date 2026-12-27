@@ -347,6 +347,14 @@ class Feed:
         return result
 
     def shapes(self, wanted):
+        """The lines on the map. Without them a trip is drawn from stop to stop."""
+        try:
+            return self.read_shapes(wanted)
+        except fetch.FeedError:
+            self.dropped["damaged shapes"] += 1
+            return {}
+
+    def read_shapes(self, wanted):
         points = collections.defaultdict(list)
         for key, lat, lon, sequence in self.tables.rows("shapes", "shape_id", "shape_pt_lat", "shape_pt_lon",
                                                         "shape_pt_sequence"):
@@ -397,7 +405,7 @@ class Region:
     def add(self, feed, fetched_day):
         add, config, s = self.strings.add, feed.config, self.sections
         flags = (tf.FEED_UNOFFICIAL if config.get("unofficial") else 0) | (0 if feed.tables else tf.FEED_NO_CLOCK)
-        # One entry for all operators whose data ends on the same day. The stops belong to the one that ends last.
+        # One entry for all operators whose data ends on the same day.
         indices = {}
         for valid in sorted(set(feed.valid_of.values()), key=lambda v: (v[1], v[0])):
             feed_index = indices[valid] = len(s[b"FEED"])
@@ -407,6 +415,12 @@ class Region:
 
         def feed_of(route):
             return indices[feed.valid_of[feed.routes[route][0]]]
+
+        # A stop belongs to the operator there that ends last: until then it is not out of date.
+        feed_at = {}
+        for route, calls in {(t[0], t[7]) for t in feed.trips}:
+            for stop, _ in calls:
+                feed_at[stop] = max(feed_at.get(stop, 0), feed_of(route))  # In the order of their ends.
 
         agencies, lines, stops, stations = {}, {}, {}, {}
 
@@ -429,7 +443,7 @@ class Region:
                     stations[station] = self.station_count
                     self.station_count += 1
                 stops[key] = len(self.stops)
-                self.stops.append((lat, lon, add(name), add(platform), stations[station], feed_index,
+                self.stops.append((lat, lon, add(name), add(platform), stations[station], feed_at[key],
                                    self.zone(zone or feed.agencies[feed.agency][2])))
             return stops[key]
 
@@ -459,7 +473,10 @@ class Region:
                     (start, headway, self.service(active), self.profile(profile), add(sign), add(name))
                     for start, profile, headway, sign, name, _, active in group], max(t[0] + t[1][-1] for t in group)))
         if feed.tables:
-            self.add_transfers(feed, stops)
+            try:
+                self.add_transfers(feed, stops)
+            except fetch.FeedError:
+                feed.dropped["damaged transfers"] += 1
         return len(lines), len(stops), sum(len(t) for t in grouped.values())
 
     @staticmethod
