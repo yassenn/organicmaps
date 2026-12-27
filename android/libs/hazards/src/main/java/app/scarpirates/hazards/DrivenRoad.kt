@@ -41,7 +41,7 @@ internal class DrivenRoad {
       } catch (_: Throwable) { // no native library, or a map that cannot be read
         null
       }
-      onAnswer(Seen(text.orEmpty(), fix.lat, fix.lon, heading, atMs))
+      onAnswer(Seen(spelled(text), fix.lat, fix.lon, heading, atMs))
     }
     val from = last ?: return null
     return sure?.takeIf { holds(from, fix.lat, fix.lon, heading, atMs) }
@@ -92,8 +92,20 @@ internal class DrivenRoad {
     private val EUROPEAN = Regex("E\\d+")
 
     /** The numbers in a road's text, spelled one way. European ones are signed beside a road's own and tell nothing. */
-    fun numbersIn(text: String?): Set<String> = text.orEmpty().split(';')
+    fun numbersIn(text: String?): Set<String> = partsOf(text)
       .map { part -> part.filter(Char::isLetterOrDigit).uppercase() }
       .filterTo(HashSet()) { it.isNotEmpty() && !EUROPEAN.matches(it) }
+
+    private fun partsOf(text: String?) = text.orEmpty().split(';', '/', ',').map(String::trim)
+
+    // "N-340a", "N 340", "SG-P-2222", "VG-1.2", "RM-A7", "RN1", "N-VI".
+    private val WHOLE = Regex("""[A-Za-z]{1,3}(-[A-Za-z]{1,2})?[- ]?\d{1,4}(\.\d{1,2})?(-?[A-Za-z]\d?)?|N-(VI|IV|V|I{1,3})(-?[A-Za-z])?""")
+    private val SPACED = Regex("""^([A-Za-z]{1,3}) +(?=\d)""")
+
+    /** Every number in [text] is one that is understood, with nothing left over. */
+    fun isRead(text: String): Boolean = partsOf(text).filter { it.isNotEmpty() }.all(WHOLE::matches)
+
+    /** [text] with "N 340" written "N-340", as the stretches' numbers are. */
+    fun spelled(text: String?): String = partsOf(text).joinToString(";") { SPACED.replace(it, "$1-") }
   }
 }

@@ -78,6 +78,12 @@ std::vector<std::string> ReadRefs(std::string const & ref)
   });
   return res;
 }
+
+// "ES:A-road", "GL:AG-highway", "e-road", "ma:national": a network, and not another number of the road.
+bool IsNetwork(std::string_view text)
+{
+  return text.find(':') != std::string_view::npos || text.ends_with("road") || text.ends_with("highway");
+}
 }  // namespace
 
 std::optional<Match> PickNearestRoad(std::vector<Road> const & roads, m2::PointD const & pt, double bearingDeg,
@@ -155,7 +161,9 @@ std::string PlainNumbers(std::string const & ref)
   std::string numbers;
   strings::Tokenize(ref, ";", [&numbers](std::string_view number)
   {
-    number.remove_prefix(number.rfind('/') + 1);  // npos + 1 is 0.
+    auto const slash = number.rfind('/');
+    if (slash != std::string_view::npos && IsNetwork(number.substr(0, slash)))
+      number.remove_prefix(slash + 1);
     if (number.empty())
       return;
     if (!numbers.empty())

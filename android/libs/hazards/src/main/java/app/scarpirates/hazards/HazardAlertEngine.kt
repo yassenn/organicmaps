@@ -153,8 +153,15 @@ class HazardAlertEngine(
    */
   private val passesDone = HashMap<String, Int>()
 
-  /** Zones kept quiet about near a way in or beside their line, because the driver was on another road ([HazardFix.elsewhere]). */
-  private val heldBack = HashSet<String>()
+  /**
+   * Zones kept quiet about near a way in or beside their line, because the driver was on another road
+   * ([HazardFix.elsewhere]), by id. Kept while he may still come to their road, however far it swings from the
+   * line between their ends, for [HELD_MS] at most.
+   */
+  private val heldBack = HashMap<String, Held>()
+
+  /** [sinceMs]: when he was last at it. [exit]: the end he was about to leave it by, never a way in until he is away from it. */
+  private class Held(val zone: Hazard, var sinceMs: Long, var exit: Int? = null)
 
   /** Nearest the driver has been to each end of the zones around: tells a way out from a way in. */
   private val nearestToEnds = HashMap<String, DoubleArray>()
@@ -196,9 +203,9 @@ class HazardAlertEngine(
     warnedZones.values.removeAll { isClearOf(fix, it) }
     if (nearestToEnds.isNotEmpty()) {
       val around = hazards.mapTo(HashSet(hazards.size)) { it.id }
-      nearestToEnds.keys.retainAll(around)
-      heldBack.retainAll(around)
+      nearestToEnds.keys.retainAll { it in around || it in heldBack }
     }
+    heldBack.values.removeAll { nowMs - it.sinceMs !in 0..HELD_MS || !mayReach(fix, it.zone) }
     val nowUtc = HazardTimes.nowUtc(nowMs)
 
     var best: HazardAlert? = null
@@ -333,6 +340,15 @@ class HazardAlertEngine(
   private fun isSameCamera(a: Hazard, b: Hazard): Boolean =
     isPublishedRow(a) && isPublishedRow(b) && CameraTwins.areTwins(a, b)
 
+  /** Zones kept quiet about on this drive: they stay in question also where the search around him no longer finds them. */
+  fun heldIds(): Set<String> = heldBack.keys.toSet()
+
+  /** Whether the road of [zone], a zone kept quiet about, may come by here. */
+  private fun mayReach(fix: HazardFix, zone: Hazard): Boolean {
+    val (a, b) = WatchedZone.ends(zone) ?: return false
+    return distanceMeters(fix.lat, fix.lon, a[0], a[1]) + distanceMeters(fix.lat, fix.lon, b[0], b[1]) <= 2 * WatchedZone.lengthM(zone) + HELD_SLACK_M
+  }
+
   private fun isPublishedRow(h: Hazard): Boolean = PUBLISHED_PREFIXES.any { h.id.startsWith(it) }
 
   /**
@@ -367,12 +383,17 @@ class HazardAlertEngine(
     if (WatchedZone.onOtherRoad(zone, fix.road)) return null
     if (pass == null && zone.id in fix.elsewhere) {
       // Not used up: on its road it speaks at once.
-      if (toEnds.min() <= thresholds.forType(zone.type, null) || WatchedZone.project(line, fix.lat, fix.lon).distanceM <= INSIDE_CORRIDOR_M) heldBack.add(zone.id)
+      if (toEnds.min() <= thresholds.forType(zone.type, null) || WatchedZone.project(line, fix.lat, fix.lon).distanceM <= INSIDE_CORRIDOR_M) heldBack.getOrPut(zone.id) { Held(zone, lastFixAtMs) }.sinceMs = lastFixAtMs
       return null
     }
     val length = WatchedZone.lengthM(zone)
+    val held = if (pass == null) heldBack[zone.id] else null
+    held?.exit?.let { if (toEnds[it] > MIN_LEFT_M) held.exit = null }
 
     val here = WatchedZone.project(line, fix.lat, fix.lon)
+    if (held != null && zone.id in fix.onItsRoad && bearing != null && here.alongM > INSIDE_MARGIN_M && here.alongM < length - INSIDE_MARGIN_M) {
+      return joinedMidway(fix, zone, held, bearing, here, toEnds, length, oneWay)
+    }
     if (here.distanceM <= INSIDE_CORRIDOR_M && here.alongM > INSIDE_MARGIN_M && here.alongM < length - INSIDE_MARGIN_M) {
       if (bearing == null) return null // which way the driver goes decides what is left: wait for it
       val off = HazardRouteFilter.headingDeltaDeg(bearing, here.bearingDeg)
@@ -382,7 +403,10 @@ class HazardAlertEngine(
         val left = if (off <= ALONG_DEG) length - here.alongM else here.alongM
         if (left >= MIN_LEFT_M) return HazardAlert(zone, 0.0, zoneLengthM = left, zoneForward = off <= ALONG_DEG)
         // Kept quiet about until now, he may be in the bend that leads onto its road: wait for the way he takes.
-        if (zone.id in heldBack) return null
+        if (held != null) {
+          held.exit = if (off <= ALONG_DEG) 1 else 0
+          return null
+        }
         // Joined with almost nothing left: say nothing, and say nothing at the way out either
         // (it would otherwise be taken for a way in a few fixes later).
         warned(zone, off <= ALONG_DEG, pass)
@@ -401,7 +425,7 @@ class HazardAlertEngine(
     for (k in 0..(if (oneWay) 0 else 1)) {
       val end = if (k == 0) a else b
       val other = if (k == 0) b else a
-      if (toEnds[k] > threshold || toEnds[k] >= nearest) continue
+      if (toEnds[k] > threshold || toEnds[k] >= nearest || held?.exit == k) continue
       // One-way: only for a driver going the way the line runs (leaving by its far end is no entry).
       // On a route its first bend may turn right round: only close to the zone does the way tell.
       if (oneWay && (pass == null || toEnds[k] <= WAY_TELLS_M) && HazardRouteFilter.headingDeltaDeg(bearing!!, here.bearingDeg) > 90.0) continue
@@ -413,11 +437,7 @@ class HazardAlertEngine(
       nearest = toEnds[k]
       entry = k
     }
-    if (zone.id in heldBack) {
-      (if (nearest == Double.MAX_VALUE) lateEntry(fix, zone, bearing, toEnds, nearestSoFar) else null)?.let { return it }
-      joinedMidway(fix, zone, bearing, here, length, oneWay)?.let { return it }
-    }
-    if (nearest == Double.MAX_VALUE) return null
+    if (nearest == Double.MAX_VALUE) return if (held != null) lateEntry(fix, zone, bearing, toEnds, nearestSoFar) else null
     return HazardAlert(zone, nearest, zoneLengthM = length, zoneForward = entry == 0)
   }
 
@@ -438,14 +458,22 @@ class HazardAlertEngine(
 
   /**
    * [zone] was kept quiet about and now the map gives its number for his road, between its ends: he joined it
-   * midway. Its road may run far off the straight line between them.
+   * midway. Its road may run any way there, so the end that lies ahead tells which way he drives it, and nothing
+   * is said while none does. Both ahead: the farther one, as he may still be on his way in at the near one.
    */
-  private fun joinedMidway(fix: HazardFix, zone: Hazard, bearing: Double?, here: WatchedZone.Projection, length: Double, oneWay: Boolean): HazardAlert? {
-    if (zone.id !in fix.onItsRoad || bearing == null || here.alongM <= INSIDE_MARGIN_M || here.alongM >= length - INSIDE_MARGIN_M) return null
-    val off = HazardRouteFilter.headingDeltaDeg(bearing, here.bearingDeg)
-    if (off > ALONG_DEG && (oneWay || off < 180 - ALONG_DEG)) return null
-    val left = if (off <= ALONG_DEG) length - here.alongM else here.alongM
-    return if (left < MIN_LEFT_M) null else HazardAlert(zone, 0.0, zoneLengthM = left, zoneForward = off <= ALONG_DEG)
+  private fun joinedMidway(
+    fix: HazardFix, zone: Hazard, held: Held, bearing: Double, here: WatchedZone.Projection, toEnds: DoubleArray, length: Double, oneWay: Boolean,
+  ): HazardAlert? {
+    val ends = WatchedZone.ends(zone)?.toList() ?: return null
+    val out = (0..1).filter { !isBehindPoint(fix, ends[it][0], ends[it][1], bearing) }.maxByOrNull { toEnds[it] } ?: return null
+    if (oneWay && out == 0) return null
+    // At least what the straight line tells of it, and at least the way to that end.
+    val left = maxOf(if (out == 1) length - here.alongM else here.alongM, toEnds[out])
+    if (left < MIN_LEFT_M) {
+      held.exit = out
+      return null
+    }
+    return HazardAlert(zone, 0.0, zoneLengthM = left, zoneForward = out == 1)
   }
 
   /**
@@ -487,6 +515,7 @@ class HazardAlertEngine(
   }
 
   private fun warned(zone: Hazard, forward: Boolean, pass: Int?, isAhead: Boolean = false) {
+    heldBack.remove(zone.id)
     warnedZones[zone.id] = Warned(zone, forward, pass, isAhead)
     if (pass != null) passesDone[zone.id] = pass
   }
@@ -634,6 +663,9 @@ class HazardAlertEngine(
     const val JOIN_M = 300.0
     /** How far past the way in a zone that was kept quiet about still speaks. */
     const val LATE_ENTRY_M = 600.0
+    /** How long a zone he was near, and kept quiet about, stays in question away from it. */
+    const val HELD_MS = 30 * 60_000L
+    const val HELD_SLACK_M = 1_000.0
     /** From this length on, stretches that lead this far apart are two arms of a fork. */
     const val MIN_FORK_M = 500.0
     const val FORK_DEG = 30.0

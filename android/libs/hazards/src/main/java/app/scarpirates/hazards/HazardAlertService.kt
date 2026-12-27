@@ -329,14 +329,19 @@ object HazardAlertService {
     val settings = HazardSettings(context)
     val store = HazardStore(context)
     try {
+      val hasRoute = route != null && route.size >= 4
+      val nowUtc = HazardTimes.nowUtc(atMillis)
       val around = store.activeHazardsInBox(
-        HazardTimes.nowUtc(atMillis), located.lat - BOX_DEG, located.lon - BOX_DEG, located.lat + BOX_DEG, located.lon + BOX_DEG,
+        nowUtc, located.lat - BOX_DEG, located.lon - BOX_DEG, located.lat + BOX_DEG, located.lon + BOX_DEG,
       )
-      val nearby = around.filter { settings.isAlertEnabled(WatchedZone.shownType(it)) }
-      val fix = withOtherRoads(located, around, route, atMillis, accuracyM)
+      // Stretches he was kept quiet about, whose road may swing out of the box.
+      val farther = if (hasRoute) emptyList()
+        else (synchronized(engineLock) { engine.heldIds() } - around.mapTo(HashSet()) { it.id }).mapNotNull { store.activeHazardById(it, nowUtc) }
+      val nearby = (around + farther).filter { settings.isAlertEnabled(WatchedZone.shownType(it)) }
+      val fix = withOtherRoads(located, around + farther, route, atMillis, accuracyM)
       val alert = warningFor(nearby, fix, route, atMillis, answers, roads)
-      val path = if (route != null && route.size >= 4) RoutePath.of(route, roads) else null
-      RadarHere.update(zonesNow, around, fix, atMillis, hasRoute = path != null) { zone, travel ->
+      val path = if (hasRoute) RoutePath.of(route!!, roads) else null
+      RadarHere.update(zonesNow - farther.toSet(), around, fix, atMillis, hasRoute = path != null) { zone, travel ->
         val at = zone.line?.let { WatchedZone.project(it, fix.lat, fix.lon) }
         val forward = at == null || HazardRouteFilter.headingDeltaDeg(travel, at.bearingDeg) <= 90.0
         isPlaceKnown(store, zone, around.firstOrNull { it.id == zone.id } ?: zone, forward, null, path, atMillis, answers)
