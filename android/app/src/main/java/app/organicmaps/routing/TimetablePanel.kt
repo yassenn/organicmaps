@@ -15,6 +15,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import app.organicmaps.R
+import app.organicmaps.routing.R as RoutingR
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.routing.RoutingController
 import app.organicmaps.sdk.routing.TransitStepType
@@ -74,8 +75,8 @@ class TimetablePanel @JvmOverloads constructor(
       val date = Date(active.validUntilDay * SECONDS_IN_DAY * 1000)
       val format = DateFormat.getLongDateFormat(context).apply { timeZone = TimeZone.getTimeZone("UTC") }
       validView.text = listOfNotNull(
-          context.getString(R.string.timetable_valid_until, format.format(date)),
-          if (active.isUnofficial) context.getString(R.string.timetable_unofficial) else null,
+          context.getString(RoutingR.string.timetable_valid_until, format.format(date)),
+          if (active.isUnofficial) context.getString(RoutingR.string.timetable_unofficial) else null,
       ).joinToString(SEPARATOR)
     }
     sourcesView.isVisible = info.status != TimetableInfo.Status.NO_TIMETABLE
@@ -123,12 +124,12 @@ class TimetablePanel @JvmOverloads constructor(
     TimetableInfo.Status.NOT_USED -> null
     TimetableInfo.Status.TRIPS -> {
       val active = info.trips.firstOrNull { it.isActive }
-      if (active != null && !active.isFromTimetable) context.getString(R.string.timetable_estimates) else null
+      if (active != null && !active.isFromTimetable) context.getString(RoutingR.string.timetable_estimates) else null
     }
     TimetableInfo.Status.OUT_OF_DATE ->
-        context.getString(R.string.timetable_out_of_date) + "\n" + context.getString(R.string.timetable_estimates)
+        listOf(RoutingR.string.timetable_out_of_date, RoutingR.string.timetable_estimates).joinToString("\n") { context.getString(it) }
     TimetableInfo.Status.NO_TIMETABLE,
-    TimetableInfo.Status.NO_TRIPS -> context.getString(R.string.timetable_estimates)
+    TimetableInfo.Status.NO_TRIPS -> context.getString(RoutingR.string.timetable_estimates)
   }
 
   @VisibleForTesting
@@ -139,15 +140,15 @@ class TimetablePanel @JvmOverloads constructor(
     return when {
       trip.isEndKnown -> "${clock(first, true)} – ${clock(last)}$SEPARATOR${duration(trip.end - trip.start)}"
       trip.isStartKnown -> "${clock(first, true)} – ?"
-      else -> context.getString(R.string.timetable_times_unknown)
+      else -> context.getString(RoutingR.string.timetable_times_unknown)
     }
   }
 
   @VisibleForTesting
   internal fun linesText(trip: TimetableInfo.Trip): String {
-    if (!trip.isFromTimetable) return context.getString(R.string.timetable_estimates)
+    if (!trip.isFromTimetable) return context.getString(RoutingR.string.timetable_estimates)
     val lines = trip.legs.filter { !it.isWalk }.joinToString(" → ") { it.line.ifEmpty { it.operator } }
-    return lines + SEPARATOR + context.getString(R.string.timetable_changes, trip.changes)
+    return lines + SEPARATOR + context.getString(RoutingR.string.timetable_changes, trip.changes)
   }
 
   /** From the first ride without a clock on no hour is shown, the ones in the data are only for the search. */
@@ -166,13 +167,13 @@ class TimetablePanel @JvmOverloads constructor(
     val details = listOf(
         line,
         leg.operator,
-        if (leg.stops.size > 2) context.getString(R.string.timetable_stops, leg.stops.size - 1) else "",
-        if (leg.everyMinutes > 0) context.getString(R.string.timetable_every, leg.everyMinutes) else "",
+        if (leg.stops.size > 2) context.getString(RoutingR.string.timetable_stops, leg.stops.size - 1) else "",
+        if (leg.everyMinutes > 0) context.getString(RoutingR.string.timetable_every, leg.everyMinutes) else "",
     ).filter { it.isNotBlank() }.joinToString(SEPARATOR)
     return listOf(
         stop(leg.stops.first()),
         details,
-        if (leg.isTimeUnknown) context.getString(R.string.timetable_times_unknown) else "",
+        if (leg.isTimeUnknown) context.getString(RoutingR.string.timetable_times_unknown) else "",
         stop(leg.stops.last()),
     ).filter { it.isNotEmpty() }.joinToString("\n")
   }
@@ -202,14 +203,16 @@ class TimetablePanel @JvmOverloads constructor(
 
   @VisibleForTesting
   internal fun timeText(time: TimetableInfo.Time): String {
-    if (time.isNow) return context.getString(R.string.timetable_leave_now)
+    if (time.isNow) return context.getString(RoutingR.string.timetable_leave_now)
     val date = Date(time.utcSeconds * 1000)
-    val label = context.getString(if (time.isArriveBy) R.string.timetable_arrival else R.string.timetable_departure)
+    val label =
+        context.getString(if (time.isArriveBy) RoutingR.string.timetable_arrival else RoutingR.string.timetable_departure)
     return "$label: ${dayText(date, TimeZone.getDefault())}, ${DateFormat.getTimeFormat(context).format(date)}"
   }
 
   private fun askForTime(old: TimetableInfo.Time) {
-    val items = arrayOf(R.string.timetable_leave_now, R.string.timetable_departure, R.string.timetable_arrival)
+    val items = arrayOf(RoutingR.string.timetable_leave_now, RoutingR.string.timetable_departure,
+        RoutingR.string.timetable_arrival)
         .map { context.getString(it) }.toTypedArray()
     MaterialAlertDialogBuilder(context)
         .setItems(items) { _, which ->
@@ -244,7 +247,7 @@ class TimetablePanel @JvmOverloads constructor(
 
   private fun showSources(sources: List<TimetableInfo.Source>) {
     val dialog = MaterialAlertDialogBuilder(context)
-        .setTitle(R.string.timetable_sources)
+        .setTitle(RoutingR.string.timetable_sources)
         .setMessage(sourcesText(sources))
         .setPositiveButton(R.string.ok, null)
         .show()
@@ -263,7 +266,7 @@ class TimetablePanel @JvmOverloads constructor(
           it.creditUrl,
           it.licence,
           it.licenceUrl,
-          if (it.isUnofficial) context.getString(R.string.timetable_unofficial) else "",
+          if (it.isUnofficial) context.getString(RoutingR.string.timetable_unofficial) else "",
           format.format(Date(it.fetchedDay * SECONDS_IN_DAY * 1000)),
       ).filter { line -> line.isNotEmpty() }.joinToString("\n")
     }

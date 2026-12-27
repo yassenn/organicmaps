@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import app.organicmaps.R
+import app.organicmaps.routing.R as RoutingR
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -88,7 +89,7 @@ class TimetablePanelTest {
   @Test
   fun `no hour is shown from a ferry without a clock on`() {
     val after = leg(3, 200, 260, stop("Tanger", 200, 0) + "," + stop("Rabat", 260, 0), line = "T2")
-    val unknown = root.context.getString(R.string.timetable_times_unknown)
+    val unknown = root.context.getString(RoutingR.string.timetable_times_unknown)
     val trip = info(1, trip(0, true, 260, 3, 2, walk, train, ferry, after)).trips[0]
     assertTrue(panel.titleText(trip), panel.titleText(trip).endsWith("– ?"))
     assertTrue(panel.legText(trip, 1).contains(":"))
@@ -102,10 +103,11 @@ class TimetablePanelTest {
 
   @Test
   fun `without a timetable the times are called estimates`() {
-    val estimates = root.context.getString(R.string.timetable_estimates)
+    val estimates = root.context.getString(RoutingR.string.timetable_estimates)
     val route = trip(0, true, 60, 0, 0)
     for (status in listOf(2, 4)) assertEquals(estimates, panel.noticeText(info(status, route)))
-    assertTrue(panel.noticeText(info(3, route))!!.startsWith(root.context.getString(R.string.timetable_out_of_date)))
+    val outOfDate = root.context.getString(RoutingR.string.timetable_out_of_date)
+    assertEquals("$outOfDate\n$estimates", panel.noticeText(info(3, route)))
     panel.show(info(2, route))
     assertEquals(0, root.findViewById<ViewGroup>(R.id.timetable_trips).childCount)
     assertEquals(View.GONE, root.findViewById<View>(R.id.timetable_valid).visibility)
@@ -127,6 +129,6 @@ class TimetablePanelTest {
             "creditUrl":"https://c.example","fetched":20814,"unofficial":true}]""")
     val shown = panel.sourcesText(sources)
     for (part in listOf("Powered by X", "https://c.example", "CC BY 4.0", "https://l.example", "Dec 27, 2026",
-        root.context.getString(R.string.timetable_unofficial))) assertTrue(shown, shown.contains(part))
+        root.context.getString(RoutingR.string.timetable_unofficial))) assertTrue(shown, shown.contains(part))
   }
 }
