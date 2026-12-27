@@ -31,7 +31,6 @@ public final class AndroidAutoService extends CarAppServiceBase
   @SuppressWarnings("NotNullFieldNotInitialized")
   @NonNull
   private DisplayManager mDisplayManager;
-  private boolean mInitFailed = false;
 
   public AndroidAutoService()
   {
@@ -42,9 +41,10 @@ public final class AndroidAutoService extends CarAppServiceBase
   @Override
   public Session onCreateSession(@NonNull SessionInfo sessionInfo)
   {
-    mDisplayManager.init(DisplayType.Car);
-    return new AndroidAutoSession(mOrganicMapsContext, mDisplayManager, sessionInfo, /* isDebug */ BuildConfig.DEBUG,
-                                  mInitFailed);
+    // A session that only shows its error screen has no map: the display is left to the phone.
+    if (mOrganicMapsContext.arePlatformAndCoreInitialized())
+      mDisplayManager.init(DisplayType.Car);
+    return new AndroidAutoSession(mOrganicMapsContext, mDisplayManager, sessionInfo, /* isDebug */ BuildConfig.DEBUG);
   }
 
   @Override
@@ -67,7 +67,6 @@ public final class AndroidAutoService extends CarAppServiceBase
       catch (IOException e)
       {
         Logger.e(TAG, "Failed to initialize the app: " + e.getMessage());
-        mInitFailed = true;
       }
     }
 
