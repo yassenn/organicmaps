@@ -749,7 +749,8 @@ class RadarHereTest {
       drive(-1.0, 6.0)
       assertEquals(Result.SAVED, tap())
       assertEquals(emptyList<QueuedReport>(), store { it.pendingReports() })
-      store { s -> s.replaceLiveSource(z.id, emptyList()) }
+      // The next zone is on the same road: a radar he marked there already would be this one.
+      store { s -> (marks().map { it.id } + z.id).forEach { s.replaceLiveSource(it, emptyList()) } }
       later()
     }
     // The home server is switched on afterwards: a police report goes, the marks do not.

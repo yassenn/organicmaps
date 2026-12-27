@@ -142,9 +142,11 @@ public class RadarHereCarButtonTest
     final LifecycleRegistry registry = LifecycleRegistry.createUnsafe(() -> null);
     final RadarHereCarButton button = button(registry, true);
     registry.setCurrentState(Lifecycle.State.STARTED);
+    final int before = marks();
     press(button.createAction());
-    assertEquals(0, marks());
     assertEquals(List.of(mContext.getString(R.string.hazards_radar_here_no_position)), mToasts);
+    assertEquals(before, marks());
+    assertEquals(0, before);
     assertEquals("Radar here", title(button));
   }
 

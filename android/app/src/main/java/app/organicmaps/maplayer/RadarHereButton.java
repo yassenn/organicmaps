@@ -156,8 +156,13 @@ final class RadarHereButton
       return;
     params.width = width;
     mMain.setLayoutParams(params);
-    mMain.setMinHeight(
-        res.getDimensionPixelSize(big ? R.dimen.scar_radar_here_height : R.dimen.scar_radar_here_small_height));
+    final int height =
+        res.getDimensionPixelSize(big ? R.dimen.scar_radar_here_height : R.dimen.scar_radar_here_small_height);
+    // The layout sets both: the text's own and the view's.
+    mMain.setMinHeight(height);
+    mMain.setMinimumHeight(height);
+    mMain.setPaddingRelative(mMain.getPaddingStart(), 0,
+                             res.getDimensionPixelSize(big ? R.dimen.scar_space_2 : R.dimen.scar_space_4), 0);
     mMain.setTextSize(TypedValue.COMPLEX_UNIT_SP, big ? 22 : 16);
     if (mIcon != null)
     {
