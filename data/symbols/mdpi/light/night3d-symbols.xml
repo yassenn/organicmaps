@@ -1,6 +1,10 @@
 <!DOCTYPE skin>
 <root>
- <file width="32" height="32">
+ <file width="128" height="128">
   <symbol minX="0" maxY="30" name="night3d-traffic-light" minY="0" maxX="18"/>
+  <symbol minX="18" maxY="13" name="transit_ferry-s" minY="0" maxX="31"/>
+  <symbol minX="31" maxY="15" name="transit_ferry-m" minY="0" maxX="46"/>
+  <symbol minX="46" maxY="13" name="transit_other-s" minY="0" maxX="59"/>
+  <symbol minX="59" maxY="15" name="transit_other-m" minY="0" maxX="74"/>
  </file>
 </root>
