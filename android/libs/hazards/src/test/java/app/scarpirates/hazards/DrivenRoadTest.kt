@@ -38,7 +38,7 @@ class DrivenRoadTest {
     HazardAlertService.reset()
     RadarHere.reset()
     // The map writes every number the stretches here have, unless a test says otherwise.
-    HazardAlertService.roadNumbersAroundLookup = { _, _ -> lookedAround++; "CV-13;CV-14;N-332;N-340;N1;N8;N11;R122;R320;R401" }
+    HazardAlertService.roadNumbersAroundLookup = { _, _ -> lookedAround++; "CV-13;CV-14;N-332;N-340;N1;N8;N11;R122;R320;R401;ZA-330" }
   }
 
   @After
