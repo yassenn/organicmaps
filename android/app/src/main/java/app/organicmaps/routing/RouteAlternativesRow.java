@@ -92,13 +92,14 @@ final class RouteAlternativesRow
       return;
     mIsSettlePending = false;
 
+    if (mScroll.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL)
+      mScroll.scrollTo(mChips.getWidth() - mDistanceToRightEnd, 0);
+
     final View active = mChips.getChildAt(mRevealed);
     if (mIsRevealPending && active != null)
       // Scrolls just enough to show the whole active variant.
       mScroll.requestChildRectangleOnScreen(
           mChips, new Rect(active.getLeft(), active.getTop(), active.getRight(), active.getBottom()), true);
-    else if (mScroll.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL)
-      mScroll.scrollTo(mChips.getWidth() - mDistanceToRightEnd, 0);
     mIsRevealPending = false;
   }
 

@@ -240,6 +240,9 @@ class RouteAlternativesRowTest {
     val swiped = scroll.scrollX
     show(3)
     assertEquals(swiped, scroll.scrollX)
+    // Choosing a route that is already in view.
+    show(3, active = 2)
+    assertEquals(swiped, scroll.scrollX)
   }
 
   @Test
