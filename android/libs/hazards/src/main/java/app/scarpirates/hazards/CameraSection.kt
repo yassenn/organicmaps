@@ -19,6 +19,6 @@ internal object CameraSection {
     if (from[0] == to[0] && from[1] == to[1]) return null
     if (WatchedZone.meters(from[0], from[1], h.lat, h.lon) <= AT_ENTRY_M) return null
     val bearing = HazardRouteFilter.initialBearingDeg(from[0], from[1], to[0], to[1])
-    return h.copy(lat = from[0], lon = from[1], heading = Math.floorMod(Math.round(bearing).toInt(), 360))
+    return h.copy(lat = from[0], lon = from[1], heading = Math.floorMod(Math.round(bearing).toInt(), 360), isSectionEntry = true)
   }
 }
