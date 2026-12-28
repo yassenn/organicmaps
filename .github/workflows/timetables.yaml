@@ -1,0 +1,101 @@
+# Makes the offline public transport timetables once a month and puts them in the release "timetables",
+# where the app looks for newer ones. The tool is in tools/python/timetables of the branch below.
+name: Timetables
+on:
+  workflow_dispatch:
+    inputs:
+      accept_smaller:
+        description: Publish even if a region lost many trips
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 3 4 * *'  # 4th of each month: many operators' files end with the month.
+
+permissions:
+  contents: write  # Only for the files of the release.
+
+concurrency:
+  group: timetables
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: timetables
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  timetables:
+    name: Make and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: work/timetables-fresh
+          sparse-checkout: tools/python/timetables
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install the clock rules
+        run: python3 -m pip install 'tzdata>=2026.6'
+
+      - name: Make the timetables
+        id: make
+        continue-on-error: true  # A region that failed keeps its last file. The last step reports it.
+        env:
+          PYTHONTZPATH: ''  # Use the installed clock rules, not the older ones of the system.
+        run: tools/python/timetables/refresh.sh "$RUNNER_TEMP/work"
+
+      - name: Pack them
+        env:
+          ACCEPT_SMALLER: ${{ inputs.accept_smaller }}
+        run: |
+          mkdir "$RUNNER_TEMP/new"
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name' > "$RUNNER_TEMP/tags"
+          args=()
+          if ! grep -qx "$TAG" "$RUNNER_TEMP/tags"; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title 'Offline timetables' --notes 'Being made.'
+          else
+            gh release view "$TAG" --json assets \
+              --jq '.assets[] | select(.state == "uploaded") | .name' > "$RUNNER_TEMP/assets"
+            for list in timetables.json previous.json; do
+              if grep -qx "$list" "$RUNNER_TEMP/assets"; then
+                gh release download "$TAG" --pattern "$list" --output "$RUNNER_TEMP/previous.json"
+                args+=(--last "$RUNNER_TEMP/previous.json")
+                break
+              fi
+            done
+          fi
+          if [ "$ACCEPT_SMALLER" = true ]; then args+=(--accept-smaller); fi
+          python3 tools/python/timetables/publish.py "$RUNNER_TEMP/work/out" "$RUNNER_TEMP/new" "${args[@]}"
+
+      - name: Publish them
+        run: |
+          cd "$RUNNER_TEMP/new"
+          gh release upload "$TAG" ./*.sctt.gz --clobber
+          if [ -f "$RUNNER_TEMP/previous.json" ] && grep -qx timetables.json "$RUNNER_TEMP/assets"; then
+            gh release upload "$TAG" "$RUNNER_TEMP/previous.json" --clobber
+          fi
+          # The list goes last, because it names the files above. A new upload removes the old list first, so try again.
+          for try in 1 2 3 4 5; do
+            if gh release upload "$TAG" timetables.json --clobber; then break; fi
+            [ "$try" -lt 5 ]
+            sleep 20
+          done
+          gh release edit "$TAG" --notes-file credits.md
+          gh release view "$TAG" --json assets --jq '.assets[].name' |
+            python3 "$GITHUB_WORKSPACE/tools/python/timetables/publish.py" --outdated timetables.json |
+            while read -r name; do gh release delete-asset "$TAG" "$name" --yes; done
+
+      - name: Report regions that failed
+        if: always()
+        run: |
+          cat "$RUNNER_TEMP/new/problems.txt"
+          [ "${{ steps.make.outcome }}" = success ] && [ ! -s "$RUNNER_TEMP/new/problems.txt" ]
