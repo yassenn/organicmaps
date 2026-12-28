@@ -1,6 +1,9 @@
 package app.organicmaps.timetables
 
 import android.app.Application
+import android.content.ContextWrapper
+import android.content.res.AssetManager
+import android.content.res.Resources
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -124,6 +127,18 @@ class TimetableFilesTest {
 
   @Test
   fun `an app without packaged timetables is fine`() {
-    assertTrue(PackagedTimetables(RuntimeEnvironment.getApplication()).list().isEmpty())
+    // The assets of Android itself hold nothing of the app, whether or not this build packs timetables.
+    val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+      override fun getAssets(): AssetManager = Resources.getSystem().assets
+    }
+    val source = PackagedTimetables(context)
+    assertTrue(source.list().isEmpty())
+    val folder = File(temporary.root, "timetables")
+    assertEquals(0, TimetableFiles(folder).update(source))
+    assertFalse(folder.exists())
+    // What a former version of the app had packed goes away.
+    TimetableFiles(folder).update(Source(mapOf("es.sctt" to "one"), "1"))
+    assertEquals(0, TimetableFiles(folder).update(source))
+    assertTrue(folder.list().orEmpty().isEmpty())
   }
 }
