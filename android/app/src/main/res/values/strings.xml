@@ -234,7 +234,7 @@
     <!-- Truck limits (Settings, Hazards) -->
     <string name="pref_truck_title">Truck</string>
     <string name="pref_truck_enabled_title">Truck limits</string>
-    <string name="pref_truck_enabled_summary">Warn about known height and weight limits and truck bans on a planned route. The route itself does not avoid them.</string>
+    <string name="pref_truck_enabled_summary">Car routes go around known limits and truck bans that your truck breaks. If there is no other way, or a limit applies only at certain times, you get a warning.</string>
     <string name="pref_truck_height">Height (m)</string>
     <string name="pref_truck_weight">Total weight (t)</string>
     <string name="pref_truck_length">Length (m), optional</string>

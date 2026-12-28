@@ -26,6 +26,7 @@ import app.scarpirates.hazards.HazardBootstrap;
 import app.scarpirates.hazards.RegionBundleWatcher;
 import app.scarpirates.fuel.FuelCenter;
 import app.scarpirates.nearby.SqliteNearbyPlaceStore;
+import app.scarpirates.trucks.TruckLimits;
 import app.organicmaps.downloader.DownloaderNotifier;
 import app.organicmaps.location.TrackRecordingService;
 import app.organicmaps.routing.NavigationService;
@@ -178,6 +179,7 @@ public class MwmApplication extends Application implements Application.ActivityL
     ThemeSwitcher.INSTANCE.initialize(this);
     return mOrganicMaps.init(() -> {
       ThemeSwitcher.INSTANCE.synchronizeApplicationTheme();
+      TruckLimits.onCoreReady(this);
       // Radar/surveillance bundle per downloaded map region: fetched when a map is downloaded
       // or updated, dropped with the map. Optional backend; local data is the fallback.
       RegionBundleWatcher.attach(this);
