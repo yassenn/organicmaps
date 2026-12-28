@@ -888,6 +888,37 @@ MwmSet::MwmId RoutingManager::GetMwmId(routing::NumMwmId numMwmId) const
   return m_callbacks.m_dataSourceGetter().GetMwmIdByCountryFile(m_numMwmIDs->GetFile(numMwmId));
 }
 
+std::vector<route_ahead::Point> RoutingManager::GetRouteAhead(double behindM, double aheadM) const
+{
+  auto const * route = m_routingSession.GetRoute();
+  if (!m_routingSession.IsRouteValid() || !route || !m_numMwmIDs)
+    return {};
+
+  auto const & segments = route->GetRouteSegments();
+  route_ahead::TunnelReader tunnels(m_callbacks.m_dataSourceGetter(), [this](NumMwmId id)
+  { return m_numMwmIDs->ContainsFileForMwm(id) ? GetMwmId(id) : MwmSet::MwmId(); });
+
+  // Up to the next stop: an estimate must not pass it.
+  size_t end = segments.size();
+  size_t const current = route->GetCurrentIter().m_ind;
+  if (route->GetCurrentSubrouteIdx() < route->GetSubrouteCount())
+  {
+    size_t const stop = route->GetSubrouteAttrs(route->GetCurrentSubrouteIdx()).GetEndSegmentIdx();
+    if (stop > current)
+      end = std::min(end, stop);
+  }
+
+  return route_ahead::Collect(route->GetPoly().GetPoints(), route->GetSegDistanceMeters(), end, current,
+                              route->GetCurrentDistanceFromBeginMeters(), behindM, aheadM, [&](size_t i)
+  { return i < segments.size() && tunnels.IsTunnel(segments[i].GetSegment()); });
+}
+
+void RoutingManager::ReturnOnRoute(location::GpsInfo const & info)
+{
+  if (IsRoutingActive())
+    m_routingSession.ReturnOnRoute(info);
+}
+
 std::shared_ptr<TransitRouteDisplay> RoutingManager::MakeTransitRouteDisplay()
 {
   // clang-format off

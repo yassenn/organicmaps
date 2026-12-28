@@ -65,4 +65,36 @@ UNIT_TEST(GpsTrackFilter_FinalizeAppendsLastFix)
   TEST_EQUAL(out[0].m_timestamp, last.m_timestamp, ());
   TEST_EQUAL(out[0].m_longitude, last.m_longitude, ());
 }
+
+UNIT_TEST(GpsTrackFilter_LeavesEstimatedPositionsOut)
+{
+  GpsTrackFilter filter;
+  Points out;
+  filter.Process(MakeWalk(5), out);
+
+  // A tunnel, where the estimate runs ahead of the car.
+  Points tunnel = MakeWalk(25);
+  tunnel.erase(tunnel.begin(), tunnel.begin() + 5);
+  for (auto & info : tunnel)
+  {
+    info.m_longitude += 100.0 * kDegPerMeter;
+    info.m_source = location::EPredictor;
+  }
+  out.clear();
+  filter.Process(tunnel, out);
+  TEST(out.empty(), ());
+
+  // The first fix after a gap is taken for a jump, the ones after it count again.
+  Points exit = MakeWalk(28);
+  exit.erase(exit.begin(), exit.begin() + 25);
+  filter.Process(exit, out);
+  TEST_EQUAL(out.size(), 2, ());
+  TEST_EQUAL(out[0].m_timestamp, 126.0, ());
+
+  // A recording that is stopped in a tunnel ends at the last real fix.
+  out.clear();
+  filter.Process(tunnel, out);
+  filter.Finalize(out);
+  TEST(out.empty(), ());
+}
 }  // namespace gps_track_filter_test

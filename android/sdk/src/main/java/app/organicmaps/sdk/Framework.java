@@ -562,6 +562,16 @@ public class Framework
   @NonNull
   public static native double[] nativeGetRoutePolyline();
 
+  /// The active route from behindM meters behind the car to aheadM meters ahead of it as a flat
+  /// [lat, lon, isTunnel, ...] array, where isTunnel (1 or 0) is about the road from this point to the next.
+  /// It ends at the next stop. Empty when no valid route is built.
+  @NonNull
+  public static native double[] nativeGetRouteAhead(double behindM, double aheadM);
+
+  /// The first real position after estimated ones, which may have run ahead of it on the route.
+  /// The bearing is negative if it is not known.
+  public static native void nativeReturnOnRoute(double lat, double lon, float accuracyM, float bearing);
+
   /// Road numbers along the active route, one per segment of nativeGetRoutePolyline(), runs of equal
   /// neighbours as "count TAB refs LF". Empty when no valid route is built.
   @NonNull

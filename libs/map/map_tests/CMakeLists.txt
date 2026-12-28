@@ -37,6 +37,7 @@ set(SRC
   road_speed_limit_tests.cpp
   route_heights_reading_tests.cpp
   route_highlights_tests.cpp
+  route_ahead_tests.cpp
   route_roads_tests.cpp
   routing_manager_tests.cpp
   track_tests.cpp

@@ -11,6 +11,7 @@ import androidx.annotation.VisibleForTesting
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.LocationListener
+import app.organicmaps.sdk.location.LocationUtils
 import app.organicmaps.sdk.sound.TtsPlayer
 import app.scarpirates.trucks.TruckLimits
 import app.scarpirates.voice.SharedPrefsCustomPromptStore
@@ -201,7 +202,9 @@ object HazardAlertService {
     // A provider may hand out an old position first: its age counts from when it was measured.
     val ageMs = if (location.elapsedRealtimeNanos <= 0) 0L
       else maxOf(0L, (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000)
-    RadarHere.onFix(fix, if (location.hasAccuracy()) location.accuracy else null, atMillis - ageMs)
+    // An estimate in a tunnel may be far off, no place for a mark that stays.
+    if (!LocationUtils.isEstimated(location))
+      RadarHere.onFix(fix, if (location.hasAccuracy()) location.accuracy else null, atMillis - ageMs)
     onLocationFound()
     val accuracyM = if (location.hasAccuracy()) location.accuracy else null
     checks.submit { checkFix(context, fix, route, roads, atMillis, accuracyM) }

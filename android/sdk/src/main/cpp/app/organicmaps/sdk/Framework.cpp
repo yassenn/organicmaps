@@ -1278,6 +1278,37 @@ JNIEXPORT jstring Java_app_organicmaps_sdk_Framework_nativeGetRouteRoadRefs(JNIE
   { return segments[i].GetRoadNameInfo().m_ref; }));
 }
 
+JNIEXPORT jdoubleArray Java_app_organicmaps_sdk_Framework_nativeGetRouteAhead(JNIEnv * env, jclass, jdouble behindM,
+                                                                              jdouble aheadM)
+{
+  auto const points = frm()->GetRoutingManager().GetRouteAhead(behindM, aheadM);
+  std::vector<jdouble> values;
+  values.reserve(3 * points.size());
+  for (auto const & p : points)
+  {
+    values.push_back(p.m_point.m_lat);
+    values.push_back(p.m_point.m_lon);
+    values.push_back(p.m_isTunnel ? 1.0 : 0.0);
+  }
+
+  jdoubleArray result = env->NewDoubleArray(static_cast<jsize>(values.size()));
+  if (result != nullptr && !values.empty())
+    env->SetDoubleArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+  return result;
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeReturnOnRoute(JNIEnv *, jclass, jdouble lat, jdouble lon,
+                                                                      jfloat accuracyM, jfloat bearing)
+{
+  location::GpsInfo info;
+  info.m_latitude = lat;
+  info.m_longitude = lon;
+  info.m_horizontalAccuracy = accuracyM;
+  if (bearing >= 0)
+    info.m_bearing = bearing;
+  frm()->GetRoutingManager().ReturnOnRoute(info);
+}
+
 JNIEXPORT jint Java_app_organicmaps_sdk_Framework_nativeGetRoutePointCount(JNIEnv *, jclass)
 {
   auto & rm = frm()->GetRoutingManager();

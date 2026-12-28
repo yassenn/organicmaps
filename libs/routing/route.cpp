@@ -609,6 +609,20 @@ bool Route::MoveIterator(location::GpsInfo const & info)
   return m_poly.UpdateMatchingProjection(rect);
 }
 
+bool Route::MoveIteratorBack(location::GpsInfo const & info, double maxBackM)
+{
+  if (!IsValid())
+    return false;
+
+  m2::RectD const rect = mercator::MetersToXY(
+      info.m_longitude, info.m_latitude, std::max(m_routingSettings.m_matchingThresholdM, info.m_horizontalAccuracy));
+  size_t const startIdx =
+      m_currentSubrouteIdx < m_subrouteAttrs.size() ? GetSubrouteAttrs(m_currentSubrouteIdx).GetBeginSegmentIdx() : 0;
+  double const angle = math::DegToRad(info.m_bearing);
+  m2::PointD const direction = info.HasBearing() ? m2::PointD(std::sin(angle), std::cos(angle)) : m2::PointD::Zero();
+  return m_poly.StepBack(rect, direction, startIdx, maxBackM);
+}
+
 double Route::GetPolySegAngle(size_t ind) const
 {
   auto const & poly = m_poly.GetPolyline();

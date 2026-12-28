@@ -21,6 +21,7 @@ import androidx.car.app.hardware.info.Model
 import androidx.car.app.hardware.info.Speed
 import androidx.car.app.hardware.info.TollCard
 import androidx.core.content.ContextCompat
+import app.organicmaps.sdk.location.CarSpeed
 import app.scarpirates.fuel.CarGroup
 import app.scarpirates.fuel.CarItem
 import app.scarpirates.fuel.CarPermission
@@ -54,6 +55,7 @@ class CarDataReader(private val carContext: CarContext) {
   private val speed = OnCarDataAvailableListener<Speed> { value ->
     number(CarItem.SPEED_RAW, value.rawSpeedMetersPerSecond)
     number(CarItem.SPEED_DISPLAY, value.displaySpeedMetersPerSecond)
+    CarSpeed.set(speedOf(value.rawSpeedMetersPerSecond) ?: speedOf(value.displaySpeedMetersPerSecond))
   }
   private val mileage = OnCarDataAvailableListener<Mileage> { value -> number(CarItem.ODOMETER, value.odometerMeters) }
   private val toll = OnCarDataAvailableListener<TollCard> { value -> number(CarItem.TOLL_CARD, value.cardState) }
@@ -99,6 +101,7 @@ class CarDataReader(private val carContext: CarContext) {
     started = false
     handler.removeCallbacksAndMessages(null)
     unsubscribe()
+    CarSpeed.set(null)
     info = null
     sensors = null
     hub.onSessionStopped()
@@ -224,6 +227,8 @@ class CarDataReader(private val carContext: CarContext) {
       hub.onNotSent(item)
     }
   }
+
+  private fun speedOf(value: CarValue<Float>): Float? = value.value.takeIf { value.status == CarValue.STATUS_SUCCESS }
 
   private fun text(item: CarItem, value: CarValue<String>) {
     val text = value.value?.trim()

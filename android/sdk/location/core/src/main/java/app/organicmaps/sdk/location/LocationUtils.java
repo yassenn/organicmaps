@@ -19,6 +19,8 @@ public class LocationUtils
 
   private static final double DEFAULT_SPEED_MPS = 5;
   public static final String FUSED_PROVIDER = "fused";
+  /** The app itself calculated where the car is, there is no GPS. */
+  public static final String ESTIMATED_PROVIDER = "estimated";
 
   /**
    * Correct compass angles due to display orientation.
@@ -67,6 +69,11 @@ public class LocationUtils
   public static boolean isFromFusedProvider(@NonNull Location location)
   {
     return FUSED_PROVIDER.equals(location.getProvider());
+  }
+
+  public static boolean isEstimated(@NonNull Location location)
+  {
+    return ESTIMATED_PROVIDER.equals(location.getProvider());
   }
 
   public static boolean isAccuracySatisfied(@NonNull Location location)
