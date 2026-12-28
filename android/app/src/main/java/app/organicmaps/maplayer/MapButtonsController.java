@@ -1065,7 +1065,9 @@ public class MapButtonsController extends Fragment
     HazardAlertService.removeListener(mHazardAlertListener);
     if (mRadarHere != null)
       mRadarHere.stop();
+    // The timer that ends the warning goes with it, or it would still stand there when the map comes back.
     mCapsuleHandler.removeCallbacksAndMessages(null);
+    resetHazardCapsule();
     hideHazardAlerter();
     hideDirectionCard();
     if (mBlinkingAnimator != null)
