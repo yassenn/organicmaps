@@ -495,9 +495,10 @@ class Region:
         return [group[0] for group in groups]
 
     def add_transfers(self, feed, stops):
-        for a, b, kind, wait, trip_a, trip_b in feed.tables.rows(
-                "transfers", "from_stop_id", "to_stop_id", "transfer_type", "min_transfer_time", "from_trip_id",
-                "to_trip_id"):
+        # All at once: of a damaged table nothing is used.
+        rows = list(feed.tables.rows("transfers", "from_stop_id", "to_stop_id", "transfer_type", "min_transfer_time",
+                                     "from_trip_id", "to_trip_id"))
+        for a, b, kind, wait, trip_a, trip_b in rows:
             kind = number(kind)
             if trip_a or trip_b or kind not in (0, 2, 3):
                 continue
