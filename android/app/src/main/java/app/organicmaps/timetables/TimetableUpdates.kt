@@ -188,7 +188,9 @@ object TimetableUpdates {
     mutableState.value = State(Step.CHECKING, madeDays = days)  // At once, so that a tap is answered.
     thread(name = "timetable update") {
       val last = try {
-        update(updater(app), { isMeteredAllowed || !isMetered(app) }) { mutableState.postValue(it.copy(madeDays = days)) }
+        update(updater(app), { isMeteredAllowed || !isMetered(app) }) {
+          mutableState.postValue(it.copy(madeDays = days))
+        }
       } catch (e: Throwable) {  // Also a missing native library. Nothing here is worth a crash.
         Logger.e(TAG, "The timetables are not updated", e)
         State(Step.FAILED)
