@@ -63,6 +63,7 @@
 #include "std/target_os.hpp"
 
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <map>
 #include <memory>
@@ -720,10 +721,11 @@ public:
   /// The numbers of all roads within 100 m of |ll|, separated by ';'. Any thread, like GetRoadNumber.
   std::string GetRoadNumbersAround(ms::LatLon const & ll) const;
 
-  /// Finds the roads of |closures| in the maps, which takes a while, for SetRoadClosures. Any thread.
-  void ReadRoadClosures(std::vector<road_closure::Closure> const & closures);
+  /// Finds the roads of |closures| in the maps for SetRoadClosures, for |budget| of time (see road_closure::Finder).
+  /// Any thread but the UI one. \returns false when there are more to find.
+  bool ReadRoadClosures(std::vector<road_closure::Closure> const & closures, std::chrono::milliseconds budget);
 
-  /// Closes the roads of |closures| for the car router (see road_closure::Finder).
+  /// Closes the roads of |closures| found so far for the car router.
   /// \returns true when the current route crossed a newly closed segment and is being rebuilt.
   bool SetRoadClosures(std::vector<road_closure::Closure> const & closures);
 

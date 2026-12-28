@@ -142,7 +142,7 @@ class BugHunt20261228Test {
   // BUG-006: the middle of a closed stretch, off the road, could close another road.
 
   @Test
-  fun aClosedStretchIsClosedAtItsEndsOnly() {
+  fun aClosedStretchIsKnownByItsEndsOnly() {
     val closed = Hazard(id = "dgt-1", type = HazardType.CLOSURE, lat = 40.1, lon = -3.1, createdAt = created,
       line = listOf(listOf(40.0, -3.0), listOf(40.2, -3.2)))
     assertArrayEquals(doubleArrayOf(40.0, -3.0, 40.2, -3.2), RoadClosures.of(listOf(closed), enabled = true).latLons, 0.0)

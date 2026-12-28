@@ -33,18 +33,28 @@ class RoadClosuresTest {
     .copy(road = "A-7")
 
   @Test
-  fun aClosedStretchIsHandedOverWithItsEndsAndItsRoad() {
-    val closures = RoadClosures.of(listOf(stretch, stretch.copy(isBothWays = true), stretch.copy(road = null)), enabled = true)
+  fun aClosedStretchIsHandedOverWithItsEndsRoadAndDirection() {
+    val closures = RoadClosures.of(listOf(stretch.copy(isBothWays = false), stretch.copy(isBothWays = true),
+      stretch.copy(road = null)), enabled = true)
     val ends = doubleArrayOf(40.0, -3.0, 40.2, -3.0)
     assertArrayEquals(ends + ends + ends, closures.latLons, 0.0)
     assertArrayEquals(arrayOf("A-7", "A-7", ""), closures.roads)
-    assertArrayEquals(booleanArrayOf(false, true, false), closures.bothWays)
+    assertArrayEquals(intArrayOf(RoadClosures.ONE_WAY, RoadClosures.BOTH_WAYS, RoadClosures.UNKNOWN), closures.directions)
   }
 
   @Test
-  fun endsAgainstTheDirectionOfTravelAreNotFollowed() {
-    val roads = RoadClosures.of(listOf(stretch.copy(heading = 45), stretch.copy(heading = 180),
-      stretch.copy(heading = 180, isBothWays = true)), enabled = true).roads
-    assertArrayEquals(arrayOf("A-7", "", "A-7"), roads)
+  fun endsAgainstTheDirectionOfTravelLeaveTheDirectionOpen() {
+    val directions = RoadClosures.of(listOf(45, 180).flatMap { heading ->
+      listOf(false, true).map { stretch.copy(heading = heading, isBothWays = it) }
+    }, enabled = true).directions
+    assertArrayEquals(intArrayOf(RoadClosures.ONE_WAY, RoadClosures.BOTH_WAYS, RoadClosures.UNKNOWN, RoadClosures.BOTH_WAYS), directions)
+  }
+
+  @Test
+  fun theNearestClosureComesFirst() {
+    val far = hazard("a", HazardType.CLOSURE, 42.0, -3.0)
+    val near = hazard("b", HazardType.CLOSURE, 40.0, -3.0)
+    assertEquals(40.0, RoadClosures.of(listOf(far, near), true, doubleArrayOf(39.9, -3.0)).latLons[0], 0.0)
+    assertEquals(42.0, RoadClosures.of(listOf(far, near), true).latLons[0], 0.0)
   }
 }

@@ -70,6 +70,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -810,14 +811,25 @@ void Framework::OnPowerSchemeChanged(power_management::Scheme const actualScheme
 
 namespace
 {
-std::vector<road_closure::Closure> ToRoadClosures(JNIEnv * env, jdoubleArray jLatLons, jobjectArray jRoads,
-                                                  jbooleanArray jBothWays)
+// RoadClosures.Result.directions
+road_closure::Direction ToDirection(jint direction)
 {
-  jsize const count = std::min({env->GetArrayLength(jLatLons) / 4, env->GetArrayLength(jRoads), env->GetArrayLength(jBothWays)});
+  switch (direction)
+  {
+  case 1: return road_closure::Direction::OneWay;
+  case 2: return road_closure::Direction::BothWays;
+  default: return road_closure::Direction::Unknown;
+  }
+}
+
+std::vector<road_closure::Closure> ToRoadClosures(JNIEnv * env, jdoubleArray jLatLons, jobjectArray jRoads,
+                                                  jintArray jDirections)
+{
+  jsize const count = std::min({env->GetArrayLength(jLatLons) / 4, env->GetArrayLength(jRoads), env->GetArrayLength(jDirections)});
   std::vector<jdouble> latLons(count * 4);
   env->GetDoubleArrayRegion(jLatLons, 0, count * 4, latLons.data());
-  std::vector<jboolean> bothWays(count);
-  env->GetBooleanArrayRegion(jBothWays, 0, count, bothWays.data());
+  std::vector<jint> directions(count);
+  env->GetIntArrayRegion(jDirections, 0, count, directions.data());
 
   std::vector<road_closure::Closure> closures;
   closures.reserve(count);
@@ -826,7 +838,7 @@ std::vector<road_closure::Closure> ToRoadClosures(JNIEnv * env, jdoubleArray jLa
     jni::TScopedLocalRef const road(env, env->GetObjectArrayElement(jRoads, i));
     double const * p = &latLons[i * 4];
     closures.push_back({ms::LatLon(p[0], p[1]), ms::LatLon(p[2], p[3]),
-                        jni::ToNativeString(env, static_cast<jstring>(road.get())), bothWays[i] == JNI_TRUE});
+                        jni::ToNativeString(env, static_cast<jstring>(road.get())), ToDirection(directions[i])});
   }
   return closures;
 }
@@ -1230,16 +1242,18 @@ JNIEXPORT jstring Java_app_organicmaps_sdk_Framework_nativeGetRoadNumbersAround(
   return jni::ToJavaString(env, frm()->GetRoadNumbersAround(ms::LatLon(lat, lon)));
 }
 
-JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeReadRoadClosures(JNIEnv * env, jclass, jdoubleArray latLons,
-                                                                         jobjectArray roads, jbooleanArray bothWays)
+JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeReadRoadClosures(JNIEnv * env, jclass, jdoubleArray latLons,
+                                                                             jobjectArray roads, jintArray directions,
+                                                                             jint budgetMs)
 {
-  frm()->ReadRoadClosures(ToRoadClosures(env, latLons, roads, bothWays));
+  return static_cast<jboolean>(
+      frm()->ReadRoadClosures(ToRoadClosures(env, latLons, roads, directions), std::chrono::milliseconds(budgetMs)));
 }
 
 JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeSetRoadClosures(JNIEnv * env, jclass, jdoubleArray latLons,
-                                                                            jobjectArray roads, jbooleanArray bothWays)
+                                                                            jobjectArray roads, jintArray directions)
 {
-  return static_cast<jboolean>(frm()->SetRoadClosures(ToRoadClosures(env, latLons, roads, bothWays)));
+  return static_cast<jboolean>(frm()->SetRoadClosures(ToRoadClosures(env, latLons, roads, directions)));
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativePokeSearchInViewport(JNIEnv * env, jclass)

@@ -2239,20 +2239,23 @@ void CollectCarRoads(DataSource const & dataSource, m2::PointD const & pt, doubl
 }
 }  // namespace
 
-void Framework::ReadRoadClosures(std::vector<road_closure::Closure> const & closures)
+bool Framework::ReadRoadClosures(std::vector<road_closure::Closure> const & closures, std::chrono::milliseconds budget)
 {
-  m_roadClosureFinder.Find(closures, m_mapsGeneration.load());
+  return m_roadClosureFinder.Read(closures, m_mapsGeneration.load(), budget);
 }
 
 bool Framework::SetRoadClosures(std::vector<road_closure::Closure> const & closures)
 {
   using traffic::TrafficInfo;
   std::map<MwmSet::MwmId, TrafficInfo::Coloring> colorings;
-  for (auto const & [id, segmentIdx] : m_roadClosureFinder.Find(closures, m_mapsGeneration.load()))
+  for (auto const & [id, segmentIdx, isForward] : m_roadClosureFinder.Get(closures))
   {
-    auto & coloring = colorings[id.m_mwmId];
-    for (auto const direction : {TrafficInfo::RoadSegmentId::kForwardDirection, TrafficInfo::RoadSegmentId::kReverseDirection})
-      coloring[TrafficInfo::RoadSegmentId(id.m_index, segmentIdx, direction)] = traffic::SpeedGroup::TempBlock;
+    if (!id.m_mwmId.IsAlive())
+      continue;  // Read again with the maps of now by the next refresh.
+    auto const direction =
+        isForward ? TrafficInfo::RoadSegmentId::kForwardDirection : TrafficInfo::RoadSegmentId::kReverseDirection;
+    colorings[id.m_mwmId][TrafficInfo::RoadSegmentId(id.m_index, segmentIdx, direction)] =
+        traffic::SpeedGroup::TempBlock;
   }
 
   traffic::AllMwmTrafficInfo blocks;

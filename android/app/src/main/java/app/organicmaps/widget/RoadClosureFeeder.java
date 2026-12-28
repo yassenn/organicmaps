@@ -1,12 +1,14 @@
 package app.organicmaps.widget;
 
 import android.content.Context;
+import android.location.Location;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.UiThread;
+import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.routing.RoutingController;
@@ -35,7 +37,13 @@ public final class RoadClosureFeeder
   private static final double MAX_LON = 5.0;
   private static final long ROUTE_REFRESH_MS = 60_000;
 
+  private static final int FIRST_READ_MS = 1_000;
+  private static final int LONGEST_READ_MS = 4_000;
+
   private final ExecutorService mExecutor = Executors.newSingleThreadExecutor();
+  // Of all activities: the maps are read once, and neither the jams nor a new report wait for that.
+  private static final ExecutorService sMapReader = Executors.newSingleThreadExecutor();
+  private static volatile RoadClosures.Result sLatest;
   private final Handler mMainHandler = new Handler(Looper.getMainLooper());
   private long mLastRefreshMs;
 
@@ -45,6 +53,8 @@ public final class RoadClosureFeeder
   {
     mLastRefreshMs = SystemClock.elapsedRealtime();
     final Context appContext = context.getApplicationContext();
+    final Location location = MwmApplication.from(context).getLocationHelper().getSavedLocation();
+    final double[] near = location == null ? null : new double[] {location.getLatitude(), location.getLongitude()};
     mExecutor.execute(() -> {
       final RoadClosures.Result closures;
       final TrafficJams.Result jams;
@@ -55,7 +65,7 @@ public final class RoadClosureFeeder
         final String nowUtc = HazardTimes.nowUtc(now);
         closures = RoadClosures.of(
             store.activeHazardsOfTypeInBox(nowUtc, HazardType.CLOSURE, MIN_LAT, MIN_LON, MAX_LAT, MAX_LON),
-            new HazardSettings(appContext).isTypeEnabled(HazardType.CLOSURE));
+            new HazardSettings(appContext).isTypeEnabled(HazardType.CLOSURE), near);
         jams = TrafficJams.of(
             store.activeHazardsOfTypeInBox(nowUtc, HazardType.TRAFFIC_JAM, MIN_LAT, MIN_LON, MAX_LAT, MAX_LON),
             DgtLiveSync.freshFeeds(appContext, now));
@@ -64,10 +74,9 @@ public final class RoadClosureFeeder
       {
         store.close();
       }
-      // The jams do not wait for the maps to be read.
       mMainHandler.post(() -> applyJams(jams));
-      Framework.nativeReadRoadClosures(closures.latLons, closures.roads, closures.bothWays);
-      mMainHandler.post(() -> applyClosures(appContext, closures));
+      sLatest = closures;
+      sMapReader.execute(() -> readClosures(appContext, closures));
     });
   }
 
@@ -82,6 +91,22 @@ public final class RoadClosureFeeder
       refresh(context);
   }
 
+  /**
+   * The first time there may be hundreds to find in the maps: those near the driver come first, and what is found
+   * is applied in between. Given up for newer closures, for which what was found is kept.
+   */
+  private void readClosures(@NonNull Context context, @NonNull RoadClosures.Result closures)
+  {
+    int budgetMs = FIRST_READ_MS;
+    boolean isDone = false;
+    while (!isDone && closures == sLatest)
+    {
+      isDone = Framework.nativeReadRoadClosures(closures.latLons, closures.roads, closures.directions, budgetMs);
+      budgetMs = LONGEST_READ_MS;
+      mMainHandler.post(() -> applyClosures(context, closures));
+    }
+  }
+
   // Before the closures: a route rebuilt because of them counts the jams at once.
   @UiThread
   private static void applyJams(@NonNull TrafficJams.Result jams)
@@ -93,7 +118,9 @@ public final class RoadClosureFeeder
   @UiThread
   private static void applyClosures(@NonNull Context context, @NonNull RoadClosures.Result closures)
   {
-    final boolean rerouting = Framework.nativeSetRoadClosures(closures.latLons, closures.roads, closures.bothWays);
+    if (closures != sLatest)
+      return;
+    final boolean rerouting = Framework.nativeSetRoadClosures(closures.latLons, closures.roads, closures.directions);
     if (rerouting && RoutingController.get().isNavigating())
       Toast.makeText(context, R.string.scar_road_closed_rerouting, Toast.LENGTH_LONG).show();
   }

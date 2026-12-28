@@ -118,23 +118,26 @@ public class Framework
   public static native String nativeGetRoadNumbersAround(double lat, double lon);
 
   /**
-   * Finds the roads of the closures in the maps, once for each while the maps stay the same, so that
-   * {@link #nativeSetRoadClosures} has nothing left to read. Takes a while: not on the UI thread. Same parameters.
+   * Finds the roads of the closures in the maps, once for each while the maps stay the same, for
+   * {@link #nativeSetRoadClosures}. Takes a while: not on the UI thread. Same parameters.
+   *
+   * @param budgetMs stops after this time.
+   * @return false when there are more to find.
    */
-  public static native void nativeReadRoadClosures(@NonNull double[] latLons, @NonNull String[] roads,
-                                                   @NonNull boolean[] bothWays);
+  public static native boolean nativeReadRoadClosures(@NonNull double[] latLons, @NonNull String[] roads,
+                                                      @NonNull int[] directions, int budgetMs);
 
   /**
-   * Closes roads for the car router, so routes go around them. Call on the UI thread.
+   * Closes roads for the car router, so routes go around them: those that {@link #nativeReadRoadClosures} has
+   * found so far. Call on the UI thread.
    *
-   * @param latLons  4 coordinates per closure (fromLat, fromLon, toLat, toLon), both the same for a closed place.
-   * @param roads    the number of each closed road; it is followed from one end to the other. Empty when unknown:
-   *                 then the road segments nearest to the two ends are closed.
-   * @param bothWays false when only the direction from the first end to the second is closed.
+   * @param latLons    4 coordinates per closure (fromLat, fromLon, toLat, toLon), both the same for a closed place.
+   * @param roads      the number of each closed road, which is followed from one end to the other; empty when unknown.
+   * @param directions 0 unknown, 1 closed from the first end to the second, 2 closed both ways.
    * @return true when the current route crossed a newly closed road and is being rebuilt.
    */
   public static native boolean nativeSetRoadClosures(@NonNull double[] latLons, @NonNull String[] roads,
-                                                     @NonNull boolean[] bothWays);
+                                                     @NonNull int[] directions);
 
   /**
    * The jams going on now, which make the times of the car routes longer. Same arrays as in
