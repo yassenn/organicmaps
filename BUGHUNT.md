@@ -25,17 +25,26 @@ the test was run before the fix and failed.
 
 `HazardRouteIndexTest` and `RoadClosuresTest` pinned the old behaviour of BUG-002 and BUG-006 and were changed.
 
+## Second round
+
+On top of the fixes above, for a later version.
+
+| Id | Severity | Problem | Fix | Test |
+|---|---|---|---|---|
+| BUG-011 | wrong warnings | Average-speed sections warned at their stored point, for DGT the middle, kilometres after the entry and sometimes off the road, so not at all on a route | They warn once at the entry. A camera standing within 300 m of the entry speaks for both. A driver who joins later is still told at the stored point | `CameraSectionTest`, seen failing |
+| BUG-012 | wrong route | A side road could lead a route into the middle of a closed stretch (left by the fix of BUG-006) | Points between the ends, 500 m apart, are closed where the map is sure that the closed road runs there. Rows without a road number still close at the ends only | `RoadClosuresTest` |
+| BUG-013 | wrong place | A report was placed where the car was at the last tap | It is placed where the car was when the sheet was opened | no test |
+| BUG-014 | display | The report and random drive sheets came back empty after a rotation | What was picked is saved with the screen | no test |
+| BUG-015 | stale data | After the clock is set back, stored areas and the DGT lists counted as fresh until the old time | A time in the future counts as no time | areas: yes, DGT lists: no |
+| BUG-016 | missed warning | A recording of the driver that fails while it plays left silence, and one that fails to start kept its player | The standard phrase is spoken, the player is released | no test |
+
 ## Open
 
-- Average-speed sections warn at their stored point, which can be far from the entry. In nearly all of them
-  another camera row stands near the entry.
-- Live incidents without an end time stay while the phone is offline. The live DGT setting has no switch.
+- Live incidents without an end time stay while the phone is offline. A plain expiry would also remove them
+  while the feed answers "not changed", so it needs a time of last contact.
+- The live DGT setting has no switch on the settings screen.
 - "Other side" for a camera applies to both ways of the road (as designed).
-- A report takes the position of the final tap, some seconds after the sheet was opened.
-- The report and random drive sheets are empty after a rotation.
-- `VoicePromptPlayer.playFile` does not release its player after an error.
-- Distances in the status capsule and on the car card are always metric.
-- After the clock is set back, stored areas count as fresh until the old time is reached.
+- Distances of warnings are always metric: status capsule, car card and speech.
 
 ## Checked, no bug found
 
