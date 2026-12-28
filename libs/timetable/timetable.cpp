@@ -230,6 +230,19 @@ FeedInfo Timetable::GetFeed(size_t index) const
   return info;
 }
 
+uint32_t Timetable::GetUsefulUntil() const
+{
+  std::vector<uint32_t> ends;
+  for (size_t i = 0; i < m_feeds.size(); ++i)
+    if (auto const feed = GetFeed(i); !feed.m_hasNoTimes)
+      ends.push_back(feed.m_validUntil);
+  if (ends.empty())
+    return m_firstDay + m_days;
+  auto const quarter = ends.begin() + (ends.size() - 1) / 4;
+  std::nth_element(ends.begin(), quarter, ends.end());
+  return *quarter;
+}
+
 int32_t Timetable::GetClockOffset(uint32_t stop, int64_t utcSeconds) const
 {
   auto const & zone = m_zones[m_stops[stop].m_zone];

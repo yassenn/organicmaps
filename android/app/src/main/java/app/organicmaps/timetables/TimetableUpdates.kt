@@ -1,0 +1,209 @@
+package app.organicmaps.timetables
+
+import android.content.Context
+import android.net.ConnectivityManager
+import androidx.annotation.WorkerThread
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerParameters
+import app.organicmaps.sdk.Framework
+import app.organicmaps.sdk.util.log.Logger
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+
+/** The updates of the timetables: by itself about once a month, or when the user asks for one in the settings. */
+object TimetableUpdates {
+  enum class Step {
+    IDLE,
+    CHECKING,
+    DOWNLOADING,
+    /** Newer files are there, but the connection costs money. */
+    ASK,
+    UP_TO_DATE,
+    UPDATED,
+    NEEDS_NEWER_APP,
+    NO_CONNECTION,
+    NO_SPACE,
+    FAILED,
+  }
+
+  /** [bytes] is the size of the whole download, [madeDays] are the days of the timetables in use since 1970. */
+  data class State(val step: Step, val percent: Int = 0, val bytes: Long = 0, val madeDays: List<Long> = listOf())
+
+  private const val TAG = "TimetableUpdates"
+  private const val WORK = "UpdateTimetables"
+  private const val PREFS = "timetables"
+  private const val KEY_ENABLED = "update_by_itself"
+  private const val KEY_BAD = "bad_files"
+  private const val MAX_TRIES = 4
+
+  private val mutableState = MutableLiveData<State>()
+  private val isRunning = AtomicBoolean()
+
+  @JvmStatic val state: LiveData<State> = mutableState
+
+  private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+  @JvmStatic fun isEnabled(context: Context) = prefs(context).getBoolean(KEY_ENABLED, true)
+
+  @JvmStatic
+  fun setEnabled(context: Context, isEnabled: Boolean) {
+    prefs(context).edit().putBoolean(KEY_ENABLED, isEnabled).apply()
+    schedule(context, isEnabled)
+  }
+
+  @WorkerThread
+  internal fun onAppStart(context: Context) {
+    TimetableUpdater.removeLeftovers(TimetableFiles.of(context))
+    schedule(context, isEnabled(context))
+  }
+
+  /** Looks once a week whether it is time to ask the server, which is mostly not so: see [TimetableUpdater.isDue]. */
+  private fun schedule(context: Context, isEnabled: Boolean) {
+    val manager = WorkManager.getInstance(context)
+    if (!isEnabled) {
+      manager.cancelUniqueWork(WORK)
+      return
+    }
+    val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).setRequiresBatteryNotLow(true)
+        .build()
+    val request = PeriodicWorkRequestBuilder<TimetableUpdateWorker>(7, TimeUnit.DAYS).setConstraints(constraints)
+        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.HOURS).build()
+    manager.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+  }
+
+  private fun updater(context: Context) =
+      TimetableUpdater(TimetableFiles.of(context), HttpTimetableServer(), ::validUntil)
+
+  private fun validUntil(file: File): Long? = Framework.nativeGetTimetableEnd(file.path).takeIf { it >= 0 }
+
+  /** Returns whether to try again soon. */
+  @WorkerThread
+  internal fun updateByItself(context: Context, updater: TimetableUpdater, today: Long, isStopped: () -> Boolean):
+      Boolean {
+    if (!updater.isDue(today)) return false
+    var known = prefs(context).getStringSet(KEY_BAD, null).orEmpty()
+    try {
+      for (file in updater.check().newer) {
+        // The same bad file is not downloaded every week.
+        if (file.packedSha256 in known) continue
+        try {
+          updater.download(file, isStopped)
+        } catch (e: TimetableUpdater.BadFileException) {
+          Logger.w(TAG, "A timetable is not used", e)
+          known = known + file.packedSha256
+          prefs(context).edit().putStringSet(KEY_BAD, known).apply()
+        }
+      }
+    } catch (e: TimetableUpdater.BadFileException) {
+      Logger.w(TAG, "The list of timetables is not used", e)
+    } catch (e: TimetableUpdater.NoSpaceException) {
+      Logger.w(TAG, "The timetables are not updated", e)
+    } catch (e: IOException) {
+      Logger.i(TAG, "The timetables are not updated: ${e.message}")
+      return true
+    }
+    return false
+  }
+
+  internal fun runWork(context: Context, tries: Int, isStopped: () -> Boolean): Boolean =
+      isEnabled(context) && updateByItself(context, updater(context), today(), isStopped) && tries < MAX_TRIES
+
+  private fun today() = System.currentTimeMillis() / 86_400_000
+
+  /** Shows the date of the timetables in use, unless an update is running. */
+  @JvmStatic
+  fun refresh(context: Context) {
+    if (isRunning.get()) return
+    val app = context.applicationContext
+    thread(name = "timetable dates") {
+      val days = getDays(app)
+      if (!isRunning.get()) mutableState.postValue(State(Step.IDLE, madeDays = days))
+    }
+  }
+
+  private fun getDays(context: Context) = TimetableFiles.of(context).getMadeDays().values.distinct().sorted()
+
+  /** With [isMeteredAllowed] the user has agreed to pay for the download. */
+  @JvmStatic
+  fun updateNow(context: Context, isMeteredAllowed: Boolean) {
+    val app = context.applicationContext
+    if (!isRunning.compareAndSet(false, true)) return
+    val days = mutableState.value?.madeDays.orEmpty()
+    mutableState.value = State(Step.CHECKING, madeDays = days)  // At once, so that a tap is answered.
+    thread(name = "timetable update") {
+      val last = try {
+        update(updater(app), { isMeteredAllowed || !isMetered(app) }) { mutableState.postValue(it.copy(madeDays = days)) }
+      } catch (e: Throwable) {  // Also a missing native library. Nothing here is worth a crash.
+        Logger.e(TAG, "The timetables are not updated", e)
+        State(Step.FAILED)
+      }
+      val newDays = getDays(app)
+      isRunning.set(false)
+      mutableState.postValue(last.copy(madeDays = newDays))
+    }
+  }
+
+  @WorkerThread
+  internal fun update(updater: TimetableUpdater, isFree: () -> Boolean, show: (State) -> Unit): State {
+    var updated = 0
+    var last = Step.UP_TO_DATE
+    try {
+      val found = updater.check()
+      if (found.needsNewerApp) return State(Step.NEEDS_NEWER_APP)
+      val total = found.newer.sumOf { it.packedSize }
+      if (total == 0L) return State(Step.UP_TO_DATE)
+      if (!isFree()) return State(Step.ASK, bytes = total)
+      var before = 0L
+      var percent = -1
+      for (file in found.newer) {
+        try {
+          val isInstalled = updater.download(file, { false }) { bytes ->
+            val now = ((before + bytes) * 100 / total).toInt()
+            if (now != percent) {
+              percent = now
+              show(State(Step.DOWNLOADING, now, total))
+            }
+          }
+          if (isInstalled) ++updated
+        } catch (e: TimetableUpdater.BadFileException) {
+          Logger.w(TAG, "A timetable is not used", e)
+          last = Step.FAILED
+        }
+        before += file.packedSize
+      }
+    } catch (e: TimetableUpdater.BadFileException) {
+      Logger.w(TAG, "The list of timetables is not used", e)
+      last = Step.FAILED
+    } catch (_: TimetableUpdater.NoSpaceException) {
+      last = Step.NO_SPACE
+    } catch (e: IOException) {
+      Logger.i(TAG, "The timetables are not updated: ${e.message}")
+      last = Step.NO_CONNECTION
+    }
+    return State(if (last == Step.UP_TO_DATE && updated > 0) Step.UPDATED else last)
+  }
+
+  private fun isMetered(context: Context): Boolean =
+      (context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.isActiveNetworkMetered != false
+}
+
+/** Must keep its name: the system remembers it between updates of the app. */
+class TimetableUpdateWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
+  override fun doWork(): Result = try {
+    if (TimetableUpdates.runWork(applicationContext, runAttemptCount) { isStopped }) Result.retry() else Result.success()
+  } catch (e: Throwable) {  // Also a missing native library. The timetables on the phone stay as they are.
+    Logger.e("TimetableUpdateWorker", "The timetables are not updated", e)
+    Result.success()
+  }
+}

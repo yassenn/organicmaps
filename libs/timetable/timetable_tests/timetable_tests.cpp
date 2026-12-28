@@ -88,6 +88,12 @@ UNIT_TEST(Timetable_Path)
   TEST_EQUAL(builder.Open()->GetPath(0, 0, 2).size(), 3, ());  // No shape: straight between the stops.
 }
 
+UNIT_TEST(Timetable_UsefulUntil)
+{
+  // The one feed of the builder. The ends of several feeds are covered with real files.
+  TEST_EQUAL(MakeSimple().Open()->GetUsefulUntil(), Builder::kFirstDay + 30, ());
+}
+
 UNIT_TEST(Timetable_DamagedFiles)
 {
   auto const good = MakeSimple().Build();

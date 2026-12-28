@@ -147,6 +147,8 @@ public:
   std::string_view GetString(uint32_t offset) const;
   FeedInfo GetFeed(size_t index) const;
   uint32_t GetValidUntil(size_t feed) const { return m_feeds[feed].m_validUntil; }
+  /// The day when the data of a quarter of the operators with known times has ended: time for a newer file.
+  uint32_t GetUsefulUntil() const;
 
   ms::LatLon GetPoint(uint32_t stop) const { return {m_stops[stop].m_lat * 1e-6, m_stops[stop].m_lon * 1e-6}; }
   uint32_t GetPatternZone(Pattern const & pattern) const { return m_agencies[m_lines[pattern.m_line].m_agency].m_zone; }
