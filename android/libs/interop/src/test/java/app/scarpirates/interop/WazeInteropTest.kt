@@ -108,4 +108,11 @@ class WazeInteropTest {
         assertFalse(WazeInterop.isPlaceholderOrigin(0.0, 2.2945))
         assertFalse(WazeInterop.isPlaceholderOrigin(48.8584, 0.0))
     }
+
+    @Test
+    fun `a broken percent sign in a link does not throw`() {
+        assertEquals("om://search?query=100%25", WazeInterop.normalize("waze://?q=100%"))
+        assertEquals("om://search?query=a%25zzb", WazeInterop.normalize("google.navigation:q=a%zzb"))
+        assertEquals("om://map?ll=48.8584,2.2945&z=16", WazeInterop.normalize("https://waze.com/ul?ll=48.8584%2C2.2945&x=%"))
+    }
 }
