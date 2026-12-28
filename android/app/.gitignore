@@ -3,6 +3,8 @@
 
 # ignore private keys
 /release.keystore
+*.jks
+*.p12
 /secure.properties
 /google-services.json
 /google-play.json
