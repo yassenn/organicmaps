@@ -608,8 +608,8 @@ void IndexGraphStarter::AddFakeEdges(Segment const & segment, bool isOutgoing, E
         {
           weight = CalcSegmentWeight(s, EdgeEstimator::Purpose::Weight);
           // The backward wave has it in the weight of |edge|.
-          if (segment.IsRealSegment() && edge.GetTarget().IsRealSegment())
-            weight += m_graph.GetTruckEntryPenalty(&segment, edge.GetTarget());
+          if (Segment from = segment; ConvertToReal(from) && from.IsRealSegment() && edge.GetTarget().IsRealSegment())
+            weight += m_graph.GetTruckEntryPenalty(&from, edge.GetTarget());
         }
         fakeEdges.emplace_back(s, weight);
       }

@@ -517,8 +517,9 @@ double EdgeEstimator::GetTruckEntryPenalty(Segment const * from, Segment const &
   uint8_t stops = getStops(to);
   if (stops != 0 && from != nullptr)
     stops &= ~getStops(*from);
-  return ((stops & truck::RoadLimits::Forbidden) != 0 ? kForbiddenSec : 0.0) +
-         ((stops & truck::RoadLimits::TooBig) != 0 ? kTooBigSec : 0.0);
+  if (stops == 0)
+    return 0.0;
+  return truck::RoadLimits::IsTooBig(stops) ? kTooBigSec : kForbiddenSec;
 }
 
 // static

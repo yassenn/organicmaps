@@ -113,6 +113,7 @@ std::optional<std::vector<Stretch>> ReadArea(std::string const & data,
     numbers = reader.Text();
 
   std::vector<Stretch> stretches;
+  auto constexpr kUnits = static_cast<int64_t>(kUnitsPerDegree);
   int64_t lastLat = 0;
   int64_t lastLon = 0;
   for (uint32_t i = reader.Count(); i > 0; --i)
@@ -133,8 +134,16 @@ std::optional<std::vector<Stretch>> ReadArea(std::string const & data,
     int64_t lon = lastLon;
     for (uint32_t k = 0; k < count; ++k)
     {
-      lat += reader.Signed();
-      lon += reader.Signed();
+      int64_t const dLat = reader.Signed();
+      int64_t const dLon = reader.Signed();
+      lat += dLat;
+      lon += dLon;
+      // A damaged number would make a line around the world.
+      if (std::abs(lat) > 90 * kUnits || std::abs(lon) > 181 * kUnits ||
+          (k > 0 && (std::abs(dLat) > kUnits || std::abs(dLon) > kUnits)))
+      {
+        return {};
+      }
       if (k == 0)
       {
         lastLat = lat;

@@ -31,10 +31,12 @@
 #include "base/stl_helpers.hpp"
 
 #include <array>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace traffic
@@ -141,7 +143,7 @@ private:
                                                   std::shared_ptr<AStarProgress> const & progress,
                                                   std::vector<Segment> & subroute);
   /// Takes the driver's truck from the settings.
-  void UpdateTruckLimits();
+  void UpdateTruckLimits(Checkpoints const & checkpoints);
 
   /// Adds the routes of the other styles to |result|, which holds the main route.
   /// Every one is reported to |delegate| as soon as it is found.
@@ -235,8 +237,14 @@ private:
     std::map<std::pair<Segment, Segment>, RoutingResultT> m_cache;
     IndexGraphStarter & m_starter;
     RouterDelegate const & m_delegate;
+    std::set<std::tuple<Segment, Segment, WorldGraphMode>> m_failed;
+    bool m_isSilent = false;
 
   public:
+    /// No more progress for the user: it has been at the end already.
+    void SetSilent() { m_isSilent = true; }
+    bool IsSilent() const { return m_isSilent; }
+
     RoutesCalculator(IndexGraphStarter & starter, RouterDelegate const & delegate)
       : m_starter(starter)
       , m_delegate(delegate)
@@ -252,11 +260,13 @@ private:
     RoutingResultT const * GetCalculated(Segment const & beg, Segment const & end) const;
   };
 
-  /// One search of the above. Adds to |legPenalties| what truck limits cost on the found legs between mwm borders.
+  /// One search of the above.
+  /// \param legPenalties what truck limits cost on the legs found by the searches before; adds what this one finds.
+  /// \param isLimited there is a reason to search again with the new |legPenalties|.
   RouterResultCode CalculateLeaps(Checkpoints const & checkpoints, size_t subrouteIdx, IndexGraphStarter & starter,
                                   RouterDelegate const & delegate, std::shared_ptr<AStarProgress> const & progress,
                                   RoutesCalculator & calculator, LeapsGraph::LegPenalties & legPenalties,
-                                  RoutingResultT & result);
+                                  bool & isLimited, RoutingResultT & result);
 
   // Input route may contains 'leaps': shortcut edges from mwm border enter to exit.
   // ProcessLeaps replaces each leap with calculated route through mwm.

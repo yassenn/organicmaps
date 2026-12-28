@@ -84,10 +84,16 @@ void LeapsGraph::GetEdgesList(Segment const & segment, bool isOutgoing, EdgeList
     return;
   for (auto & edge : edges)
   {
-    auto const leg = isOutgoing ? std::pair(segment, edge.GetTarget()) : std::pair(edge.GetTarget(), segment);
-    if (auto const it = m_legPenalties.find(leg); it != m_legPenalties.end())
-      edge = SegmentEdge(edge.GetTarget(), edge.GetWeight() + it->second);
+    auto const & target = edge.GetTarget();
+    auto const penalty = isOutgoing ? GetLegPenalty(segment, target) : GetLegPenalty(target, segment);
+    edge = SegmentEdge(target, edge.GetWeight() + penalty);
   }
+}
+
+RouteWeight LeapsGraph::GetLegPenalty(Segment const & from, Segment const & to) const
+{
+  auto const it = m_legPenalties.find({from, to});
+  return it == m_legPenalties.end() ? RouteWeight(0.0) : it->second;
 }
 
 void LeapsGraph::GetEdgesListFromStart(EdgeListT & edges) const
@@ -100,7 +106,7 @@ void LeapsGraph::GetEdgesListFromStart(EdgeListT & edges) const
       auto const & exitFrontPoint = m_starter.GetPoint(exit, true /* front */);
       auto const weight = m_starter.GetGraph().CalcLeapWeight(m_startPoint, exitFrontPoint, mwmId);
 
-      edges.emplace_back(exit, weight);
+      edges.emplace_back(exit, weight + GetLegPenalty(m_startSegment, exit));
     });
   }
 }
@@ -115,7 +121,7 @@ void LeapsGraph::GetEdgesListToFinish(EdgeListT & edges) const
       auto const & enterFrontPoint = m_starter.GetPoint(enter, true /* front */);
       auto const weight = m_starter.GetGraph().CalcLeapWeight(enterFrontPoint, m_finishPoint, mwmId);
 
-      edges.emplace_back(enter, weight);
+      edges.emplace_back(enter, weight + GetLegPenalty(enter, m_finishSegment));
     });
   }
 }
@@ -147,13 +153,14 @@ RouteWeight LeapsGraph::CalcMiddleCrossMwmWeight(std::vector<Segment> const & pa
     if (fromMwm != toMwm)
     {
       res += m_hierarchyHandler.GetCrossBorderPenalty(fromMwm, toMwm);
-      res += m_starter.GetGraph().GetTruckPenalty(nullptr, from);
+      // The weight of the first leg, calculated by the caller, has it already.
+      if (i != 1)
+        res += m_starter.GetGraph().GetTruckPenalty(nullptr, from);
       continue;
     }
 
     res += crossMwmGraph.GetWeightSure(from, to);
-    if (auto const it = m_legPenalties.find({from, to}); it != m_legPenalties.end())
-      res += it->second;
+    res += GetLegPenalty(from, to);
   }
 
   return res;

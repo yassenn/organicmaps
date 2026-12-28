@@ -36,6 +36,10 @@ double const kAlignedCos = std::cos(math::DegToRad(20.0));
 double const kShortCos = std::cos(math::DegToRad(45.0));
 double constexpr kMetersPerDegree = 111'320.0;
 
+// A place this near to a road for deliveries only is a destination there, and which roads around it may be driven.
+double constexpr kDestinationM = 40.0;
+double constexpr kDestinationZoneM = 1000.0;
+
 // A spot this far beyond the end of a road is on the next one.
 double constexpr kSpotOvershootM = 1.0;
 
@@ -288,6 +292,39 @@ void RoadLimits::ClearRoads()
 {
   m_roads.clear();
   m_flags.clear();
+  m_destinations.clear();
+}
+
+void RoadLimits::SetTripEnds(std::vector<ms::LatLon> const & ends)
+{
+  m_destinations.clear();
+  for (auto const & end : ends)
+    if (IsOnDestinationRoad(end))
+      m_destinations.push_back(end);
+}
+
+bool RoadLimits::IsOnDestinationRoad(ms::LatLon const & point)
+{
+  LoadArea(point);
+  auto const it = m_grid.find(GetCell(ToCell(point.m_lat), ToCell(point.m_lon)));
+  return it != m_grid.end() && std::any_of(it->second.begin(), it->second.end(), [&](uint32_t index)
+  {
+    auto const & stretch = m_stretches[index];
+    if (std::none_of(stretch.m_limits.begin(), stretch.m_limits.end(),
+                     [](Limit const & limit) { return limit.m_exceptDestination; }))
+      return false;
+    Line const line(stretch.m_points);
+    return line.Project(line.ToMeters(point)).m_offM <= kDestinationM;
+  });
+}
+
+bool RoadLimits::IsNearDestination(RoadGeometry const & road, uint32_t segmentIdx) const
+{
+  if (m_destinations.empty())
+    return false;
+  Line const line({road.GetPoint(segmentIdx), road.GetPoint(segmentIdx + 1)});
+  return std::any_of(m_destinations.begin(), m_destinations.end(), [&line](ms::LatLon const & destination)
+  { return line.Project(line.ToMeters(destination)).m_offM <= kDestinationZoneM; });
 }
 
 uint8_t RoadLimits::GetStopsOfRoad(uint32_t index, Segment const & segment) const
@@ -400,11 +437,14 @@ uint32_t RoadLimits::FindRoad(Segment const & segment, RoadGeometry const & road
     flags.resize(2 * (road.GetPointsCount() - 1));
     for (auto const & [i, sense] : found)
     {
+      bool const isNearDestination = IsNearDestination(road, i);
       for (auto const & limit : stretch.m_limits)
       {
+        if (limit.m_exceptDestination && isNearDestination)
+          continue;
         bool const isAlong = limit.m_direction != 2;
         bool const isAgainst = limit.m_direction != 1;
-        auto const stop = limit.m_kind == LimitKind::Height || limit.m_kind == LimitKind::Width ? TooBig : Forbidden;
+        auto const stop = GetStop(limit.m_kind);
         if (sense == Sense::Along ? isAlong : isAgainst)
           flags[2 * i] |= stop;
         if (sense == Sense::Along ? isAgainst : isAlong)

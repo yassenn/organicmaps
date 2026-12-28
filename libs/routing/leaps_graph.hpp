@@ -19,7 +19,7 @@ class IndexGraphStarter;
 class LeapsGraph : public AStarGraph<Segment, SegmentEdge, RouteWeight>
 {
 public:
-  /// Extra weights of legs between mwm borders, by the first and the last segment.
+  /// Extra weights of legs between mwm borders, the start and the finish, by the first and the last segment.
   using LegPenalties = std::map<std::pair<Segment, Segment>, RouteWeight>;
 
   /// The precomputed weights of the legs know nothing about truck limits: |legPenalties| are what was found on them.
@@ -42,6 +42,7 @@ public:
 private:
   void GetEdgesList(Segment const & segment, bool isOutgoing, EdgeListT & edges);
 
+  RouteWeight GetLegPenalty(Segment const & from, Segment const & to) const;
   void GetEdgesListFromStart(EdgeListT & edges) const;
   void GetEdgesListToFinish(EdgeListT & edges) const;
 

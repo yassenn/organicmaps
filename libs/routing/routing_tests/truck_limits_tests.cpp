@@ -350,7 +350,8 @@ public:
   };
 
   Result Calc(std::unique_ptr<RoadLimits> limits, bool isForward = true, bool hasWayAround = true,
-              m2::PointD const & start = {-400, 0}, uint32_t startRoad = 2, uint32_t startSegment = 0)
+              m2::PointD const & start = {-400, 0}, uint32_t startRoad = 2, uint32_t startSegment = 0,
+              m2::PointD const & finish = {2400, 0}, uint32_t finishRoad = 3, uint32_t finishSegment = 0)
   {
     auto loader = std::make_unique<TestGeometryLoader>();
     for (uint32_t id = 0; id < (m_hasThirdWay ? 5 : 4); ++id)
@@ -377,7 +378,7 @@ public:
     auto graph = BuildWorldGraph(std::move(loader), estimator, joints);
 
     auto from = MakeFakeEnding(startRoad, startSegment, mercator::FromLatLon(At(start)), *graph);
-    auto to = MakeFakeEnding(3, 0, mercator::FromLatLon(At({2400, 0})), *graph);
+    auto to = MakeFakeEnding(finishRoad, finishSegment, mercator::FromLatLon(At(finish)), *graph);
     if (!isForward)
       std::swap(from, to);
     auto starter = MakeStarter(from, to, *graph);
@@ -496,6 +497,21 @@ UNIT_CLASS_TEST(TruckRouteTest, Truck_DestinationOnly)
   }
 }
 
+// The start and the finish are on neighbouring segments, and only the way from one to the other is limited.
+UNIT_CLASS_TEST(TruckRouteTest, Truck_NeighbouringEnds)
+{
+  Limit const ban{LimitKind::Ban, 0, 1 /* direction */};
+  auto const calc = [&](std::unique_ptr<RoadLimits> limits, bool isForward)
+  {
+    return Calc(std::move(limits), isForward, true /* hasWayAround */, {800, 0}, 0, 0 /* startSegment */, {1000, 0},
+                0 /* finishRoad */, 1 /* finishSegment */)
+        .m_roads;
+  };
+  TEST_EQUAL(calc(nullptr, true), Roads({0}), ());
+  TEST_EQUAL(calc(MakeLimits(OnDirectRoad(ban)), true), Roads({0, 1}), ());
+  TEST_EQUAL(calc(MakeLimits(OnDirectRoad(ban)), false), Roads({0}), ());
+}
+
 // A limit costs once, however many points its road has and wherever the road is split.
 UNIT_TEST(Truck_EveryLimitCostsOnce)
 {
@@ -516,6 +532,48 @@ UNIT_TEST(Truck_EveryLimitCostsOnce)
                     3600.0);
   }
   TEST_EQUAL(hours, std::vector<double>({0, 3, 0, 0, 10, 0, 0, 0, 0}), ());
+}
+
+UNIT_TEST(Truck_OtherKindOfLimitCostsAgain)
+{
+  auto const road = MakeRoad({{0, 0}, {300, 0}, {600, 0}, {900, 0}});
+  auto const getHours = [&road](Limit const & whole, Limit const & end)
+  {
+    auto const estimator = CreateEstimatorForCar(nullptr);
+    estimator->SetTruckLimits(MakeLimits({{{whole}, {{0, 0}, {900, 0}}}, {{end}, {{600, 0}, {900, 0}}}}));
+    Segment const from(kTestNumMwmId, 0, 1, true);
+    return estimator->GetTruckEntryPenalty(&from, Segment(kTestNumMwmId, 0, 2, true),
+                                           [&road](Segment const &) -> RoadGeometry const & { return road; }) /
+           3600.0;
+  };
+  TEST_EQUAL(getHours({LimitKind::Width, 200}, kLowBridge), 10.0, ());
+  TEST_EQUAL(getHours({LimitKind::Weight, 750}, {LimitKind::Ban, 0}), 3.0, ());
+  TEST_EQUAL(getHours({LimitKind::Weight, 750}, {LimitKind::Weight, 750}), 0.0, ());
+}
+
+UNIT_TEST(Truck_DestinationZone)
+{
+  Points const line = {{0, 0}, {300, 0}, {1500, 0}, {1800, 0}};
+  std::vector<LimitedRoad> const deliveries = {{{{LimitKind::Ban, 0, 0, false, true /* exceptDestination */}}, line}};
+  auto const get = [&line](std::vector<LimitedRoad> const & roads, m2::PointD const & end)
+  {
+    auto const limits = MakeLimits(roads);
+    limits->SetTripEnds({At(end)});
+    return GetStopped(*limits, line);
+  };
+  TEST_EQUAL(get(deliveries, {100, 20}), "2+ 2-", ("The far end is a way through"));
+  TEST_EQUAL(get(deliveries, {100, 200}), "0+ 0- 1+ 1- 2+ 2-", ("Not on that road"));
+  TEST_EQUAL(get({{{kLowBridge}, line}}, {100, 20}), "0+ 0- 1+ 1- 2+ 2-", ("Deliveries do not fit either"));
+}
+
+UNIT_TEST(Truck_DamagedCoordinates)
+{
+  auto const all = [](Limit const &) { return true; };
+  std::string const header("TRK1\x01\x01\x05\x00\x00\x00\x01\x00\x00\x02", 14);
+  // From 40.2, -3.8 by 0.001 degrees, and by 2^31 units.
+  std::string const start("\xe0\x89\xf5\x03\xbf\xb1\x2e", 7);
+  TEST(truck::ReadArea(header + start + std::string("\xc8\x01\xc8\x01", 4), all), ());
+  TEST(!truck::ReadArea(header + start + std::string("\xfe\xff\xff\xff\x0f\xc8\x01", 7), all), ());
 }
 
 UNIT_TEST(Truck_WeightsWithoutTruck)
