@@ -1072,7 +1072,9 @@ public class MapButtonsController extends Fragment
       mRadarHere.stop();
     if (mTruckWarning != null)
       mTruckWarning.stop();
+    // The timer that ends the warning goes with it, or it would still stand there when the map comes back.
     mCapsuleHandler.removeCallbacksAndMessages(null);
+    resetHazardCapsule();
     hideHazardAlerter();
     hideDirectionCard();
     if (mBlinkingAnimator != null)

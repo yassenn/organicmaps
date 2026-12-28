@@ -173,6 +173,15 @@ public class HazardSettingsFragment extends BaseXmlSettingsFragment
       return true;
     });
 
+    // Read before every download from the open sources, so a change needs nothing more.
+    final TwoStatePreference openSourcesPref = getPreference("hazards_open_sources");
+    openSourcesPref.setChecked(settings.isOpenSourcesEnabled());
+    openSourcesPref.setOnPreferenceChangeListener((p, newValue) ->
+    {
+      settings.setOpenSourcesEnabled((Boolean) newValue);
+      return true;
+    });
+
     // CCTV / ALPR alerts are opt-in; the map icons follow the type switch above.
     final TwoStatePreference surveillanceAlertsPref = getPreference("hazards_surveillance_alerts");
     surveillanceAlertsPref.setChecked(settings.isSurveillanceAlertEnabled());
