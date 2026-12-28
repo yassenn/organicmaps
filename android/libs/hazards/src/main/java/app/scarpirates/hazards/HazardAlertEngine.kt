@@ -635,7 +635,7 @@ class HazardAlertEngine(
     val delta = abs(hazardBearing - bearing)
     val halfPlane = minOf(delta, 360.0 - delta) // 0..180
     if (halfPlane > 90.0) return true
-    val h = hazard.heading ?: return false
+    val h = hazard.watchedHeading ?: return false
     if (HazardRouteFilter.isCamera(hazard.type) && answers[hazard.id] == UserDirection.OURS) return false
     // Directional hazard: suppress only when the driver travels clearly AGAINST the direction
     // the camera enforces (> [HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG] off). The old ±90° window dropped real warnings on

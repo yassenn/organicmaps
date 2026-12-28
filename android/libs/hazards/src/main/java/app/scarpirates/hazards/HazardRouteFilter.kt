@@ -134,6 +134,12 @@ object HazardRouteFilter {
         if (a.isNaN() || b.isNaN() || path.passesOver(h).isNotEmpty()) kept.add(h)
         continue
       }
+      // The route's own way along a section beats a compass bearing: a mountain road turns back on itself.
+      val drives = if (dist[i] <= corridorOf(h, corridor) && overrides[h.id].let { it == null || it == UserDirection.UNSURE }) path.drivesSection(h) else null
+      if (drives != null) {
+        if (drives) kept.add(h)
+        continue
+      }
       // NaN: the hazard could not be measured against the route -> never hide it.
       if (dist[i].isNaN() || keep(h, dist[i], bearing[i], corridor, maxHeadingOffsetDeg, overrides)) {
         kept.add(h)
@@ -167,7 +173,7 @@ object HazardRouteFilter {
       UserDirection.OPPOSITE, UserDirection.OURS -> true
       // UNSURE (or no answer): a known heading decides; no heading -> kept (unknown side).
       else -> {
-        val heading = h.heading
+        val heading = h.watchedHeading
         heading == null || headingDeltaDeg(heading.toDouble(), bearingDeg) <= maxHeadingOffsetDeg
       }
     }
@@ -364,7 +370,7 @@ object HazardRouteFilter {
    */
   @JvmStatic
   fun needsDirectionAnswer(h: Hazard, overrides: Map<String, UserDirection>): Boolean =
-    isCamera(h.type) && !WatchedZone.isZone(h) && h.heading == null && overrides[h.id] != UserDirection.OURS
+    isCamera(h.type) && !WatchedZone.isZone(h) && h.watchedHeading == null && overrides[h.id] != UserDirection.OURS
 
   /** Smallest angle (0..180) between two compass bearings, in degrees. */
   fun headingDeltaDeg(a: Double, b: Double): Double {
