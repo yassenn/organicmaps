@@ -41,7 +41,7 @@ class RouteAlternativesRowTest {
   private fun show(vararg labels: String, qualifiers: String = "w384dp-h832dp-xhdpi") {
     RuntimeEnvironment.setQualifiers(qualifiers)
     val activity = Robolectric.buildActivity(Activity::class.java).get()
-    val context = ContextThemeWrapper(activity, R.style.MwmTheme)
+    val context = ContextThemeWrapper(activity, R.style.MwmTheme_MainActivity)
     val inflater = LayoutInflater.from(context)
     root = FrameLayout(context)
     val panel = inflater.inflate(R.layout.altitude_chart_panel, root, false)
