@@ -1283,10 +1283,12 @@ void Ranker::PreferExactNames()
   {
     std::optional<double> preferred, other;
     for (auto const & r : m_tentativeResults)
+    {
       if (isPreferred(r))
         preferred = std::max(preferred.value_or(r.m_finalRank), r.m_finalRank);
       else if (isOther(r))
         other = std::max(other.value_or(r.m_finalRank), r.m_finalRank);
+    }
     if (!preferred || !other || *preferred > *other)
       return;
 
