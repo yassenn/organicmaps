@@ -1,18 +1,21 @@
 #include "testing/testing.hpp"
 
+#include "routing/drive_history.hpp"
 #include "routing/travel_time.hpp"
 
 #include "geometry/mercator.hpp"
 
 #include "base/math.hpp"
 
+#include <memory>
+
 namespace travel_time_tests
 {
 using namespace routing;
 
 m2::PointD const kCenter = mercator::FromLatLon(41.39, 2.17);
-WeekMoment constexpr kTuesdayMorning{2, 8.0};
-WeekMoment constexpr kTuesdayNight{2, 4.0};
+LocalMoment constexpr kTuesdayMorning{2, 8.0};
+LocalMoment constexpr kTuesdayNight{2, 4.0};
 
 TravelTime::Piece MakePiece(double lengthM, double drivingS, bool lights = false)
 {
@@ -65,7 +68,7 @@ UNIT_TEST(TravelTime_CongestedCityByPopulation)
 UNIT_TEST(TravelTime_RushHourInCity)
 {
   auto const city = *MakeCongestedCity(kCenter, 1600000);
-  auto const drive = [&city](WeekMoment const & departure)
+  auto const drive = [&city](LocalMoment const & departure)
   { return TravelTime({city}, departure).Add(MakePiece(5000, 600)); };
 
   double const morning = drive(kTuesdayMorning);
@@ -117,5 +120,26 @@ UNIT_TEST(TravelTime_TrafficLevelIsContinuous)
       TEST_ALMOST_EQUAL_ABS(level, next, 0.02, (day, minute));
     }
   }
+}
+
+UNIT_TEST(TravelTime_LearnedFromDrives)
+{
+  auto const history = std::make_shared<DriveHistory>();
+  auto const point = [](double metres) { return mercator::FromLatLon(41.0 + metres / 111195.0, 1.0); };
+  for (int i = 0; i < 30; ++i)
+    for (double at = 0.0; at < 5000.0; at += 500.0)
+      history->Learn({point(at), point(at + 500.0), kTuesdayMorning, 50.0, 100.0});
+
+  TravelTime time({}, kTuesdayMorning, history);
+  for (int i = 1; i <= 50; ++i)
+  {
+    auto piece = MakePiece(100, 10);
+    piece.m_end = point(100.0 * i);
+    time.Add(piece);
+  }
+  // What is learned next must not depend on what is already known.
+  TEST_ALMOST_EQUAL_ABS(time.GetCalculatedTimeS(), 500.0, 1e-9, ());
+  TEST_GREATER(time.GetTimeS(), 850.0, ());
+  TEST_LESS(time.GetTimeS(), 1150.0, ());
 }
 }  // namespace travel_time_tests

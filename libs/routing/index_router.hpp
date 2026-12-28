@@ -42,6 +42,7 @@ class TrafficCache;
 
 namespace routing
 {
+class DriveHistory;
 class IndexGraph;
 class IndexGraphStarter;
 
@@ -104,6 +105,9 @@ public:
   {
     m_currentTimeGetter = std::forward<T>(getter);
   }
+
+  /// The times of car routes are corrected by what |history| has learned.
+  void SetDriveHistory(std::shared_ptr<DriveHistory const> history) { m_driveHistory = std::move(history); }
 
 protected:
   /// One full search of a route of GetSearchStyle(). Virtual for tests.
@@ -247,9 +251,15 @@ private:
                                       std::shared_ptr<AStarProgress> const & progress, RoutesCalculator & calculator,
                                       RoutingResultT & result);
 
-  /// \returns time from the start of the route to the end of every segment, for a departure now.
-  std::vector<double> CalculateTimes(std::vector<Segment> const & segments, RouteJunctions const & junctions,
-                                     std::vector<m2::PointD> && trafficLights, IndexGraphStarter & starter);
+  struct Times
+  {
+    // From the start of the route to the end of every segment, for a departure now.
+    std::vector<double> m_timesS;
+    // The same without what was learned from the finished drives. Only for cars.
+    std::vector<double> m_calculatedS;
+  };
+  Times CalculateTimes(std::vector<Segment> const & segments, RouteJunctions const & junctions,
+                       std::vector<m2::PointD> && trafficLights, IndexGraphStarter & starter);
 
   RouterResultCode RedressRoute(std::vector<Segment> const & segments, base::Cancellable const & cancellable,
                                 IndexGraphStarter & starter, Route & route);
@@ -349,5 +359,6 @@ private:
   CountryParentNameGetterFn m_countryParentNameGetterFn;
 
   TimeGetterT m_currentTimeGetter;
+  std::shared_ptr<DriveHistory const> m_driveHistory;
 };
 }  // namespace routing

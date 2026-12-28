@@ -353,6 +353,12 @@ public:
   /// \returns seconds lost in jams between two distances from the beginning.
   double GetJamDelaySec(double fromM, double toM) const;
 
+  /// The times without what was learned from the finished drives, one for every segment.
+  void SetCalculatedTimes(std::vector<double> && timesS);
+  bool HasCalculatedTimes() const { return !m_calculatedTimesS.empty(); }
+  /// \returns such time to get |distanceM| from the beginning.
+  double GetCalculatedTimeSec(double distanceM) const;
+
   m2::RectD GetLimitRect() const;
 
   // Subroute interface.
@@ -441,8 +447,12 @@ protected:
   std::vector<JamDelay> m_jamDelays;
 
 private:
-  /// \returns usual time to get |distanceM| from the beginning.
-  double GetTimeAtDistanceSec(double distanceM) const;
+  /// \returns time to get |distanceM| from the beginning, where |getTimeS| is the time to the end of a segment.
+  template <class GetTimeFn>
+  double GetTimeAtDistanceSec(double distanceM, GetTimeFn && getTimeS) const;
+
+  // Time from the beginning to the end of every segment without what was learned. Empty if unknown.
+  std::vector<double> m_calculatedTimesS;
 };
 
 /// \brief A RouteBase that the user is actively following: adds the matched position on the polyline,

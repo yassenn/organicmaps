@@ -133,6 +133,16 @@ public class Framework
    */
   public static native boolean nativeSetTrafficJams(@NonNull double[] latlons, @NonNull int[] kinds);
 
+  /** Whether the arrival times learn from the finished drives. What was learned stays on the device. */
+  public static native boolean nativeIsDriveLearningEnabled();
+  public static native void nativeSetDriveLearningEnabled(boolean enabled);
+  public static native void nativeEraseDriveHistory();
+
+  /** @return how many trips are remembered, and by how many percent the times of the latest ones were wrong. */
+  @Size(2)
+  @NonNull
+  public static native int[] nativeGetLearnedTripsSummary();
+
   public static native void nativePokeSearchInViewport();
 
   @Size(2)

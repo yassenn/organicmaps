@@ -67,6 +67,7 @@ void RouteSegment::MergeLanes(RouteSegment & from)
 void RouteBase::SetRouteSegments(std::vector<RouteSegment> && routeSegments)
 {
   m_routeSegments = std::move(routeSegments);
+  m_calculatedTimesS.clear();
   // The altitude is the default one on the whole route if they were not loaded or the maps do not have them.
   m_haveAltitudes = false;
   for (auto const & s : m_routeSegments)
@@ -100,8 +101,28 @@ double RouteBase::GetTotalTimeSec() const
   return last.GetTimeFromBeginningSec() + GetJamDelaySec(0.0, last.GetDistFromBeginningMeters());
 }
 
+template <class GetTimeFn>
+double RouteBase::GetTimeAtDistanceSec(double distanceM, GetTimeFn && getTimeS) const
+{
+  if (m_routeSegments.empty())
+    return 0.0;
+  auto const it = std::lower_bound(m_routeSegments.begin(), m_routeSegments.end(), distanceM,
+                                   [](RouteSegment const & s, double d) { return s.GetDistFromBeginningMeters() < d; });
+  if (it == m_routeSegments.end())
+    return getTimeS(m_routeSegments.size() - 1);
+
+  auto const i = static_cast<size_t>(std::distance(m_routeSegments.begin(), it));
+  double const startM = i == 0 ? 0.0 : m_routeSegments[i - 1].GetDistFromBeginningMeters();
+  double const startS = i == 0 ? 0.0 : getTimeS(i - 1);
+  double const lengthM = it->GetDistFromBeginningMeters() - startM;
+  if (lengthM <= 0.0)
+    return getTimeS(i);
+  return startS + std::max(0.0, distanceM - startM) / lengthM * (getTimeS(i) - startS);
+}
+
 bool RouteBase::SetJams(std::vector<Jam> const & jams)
 {
+  auto const getTimeS = [this](size_t i) { return m_routeSegments[i].GetTimeFromBeginningSec(); };
   std::vector<double> ends;
   for (auto const & jam : jams)
   {
@@ -123,7 +144,7 @@ bool RouteBase::SetJams(std::vector<Jam> const & jams)
         slowestMpS = jam.m_speedMpS;
     if (endM <= startM || slowestMpS == 0.0)
       continue;
-    double const usualS = GetTimeAtDistanceSec(endM) - GetTimeAtDistanceSec(startM);
+    double const usualS = GetTimeAtDistanceSec(endM, getTimeS) - GetTimeAtDistanceSec(startM, getTimeS);
     double const delayS = (endM - startM) / slowestMpS - usualS;
     if (delayS > 0.0)
       delays.push_back({startM, endM, delayS});
@@ -147,21 +168,16 @@ double RouteBase::GetJamDelaySec(double fromM, double toM) const
   return res;
 }
 
-double RouteBase::GetTimeAtDistanceSec(double distanceM) const
+void RouteBase::SetCalculatedTimes(std::vector<double> && timesS)
 {
-  auto const it = std::lower_bound(m_routeSegments.begin(), m_routeSegments.end(), distanceM,
-                                   [](RouteSegment const & s, double d) { return s.GetDistFromBeginningMeters() < d; });
-  if (it == m_routeSegments.end())
-    return m_routeSegments.empty() ? 0.0 : m_routeSegments.back().GetTimeFromBeginningSec();
+  CHECK_EQUAL(timesS.size(), m_routeSegments.size(), ());
+  m_calculatedTimesS = std::move(timesS);
+}
 
-  bool const isFirst = it == m_routeSegments.begin();
-  double const startM = isFirst ? 0.0 : std::prev(it)->GetDistFromBeginningMeters();
-  double const startS = isFirst ? 0.0 : std::prev(it)->GetTimeFromBeginningSec();
-  double const lengthM = it->GetDistFromBeginningMeters() - startM;
-  if (lengthM <= 0.0)
-    return it->GetTimeFromBeginningSec();
-  double const share = std::max(0.0, distanceM - startM) / lengthM;
-  return startS + share * (it->GetTimeFromBeginningSec() - startS);
+double RouteBase::GetCalculatedTimeSec(double distanceM) const
+{
+  CHECK(HasCalculatedTimes(), ());
+  return GetTimeAtDistanceSec(distanceM, [this](size_t i) { return m_calculatedTimesS[i]; });
 }
 
 m2::PointD RouteBase::GetMidpoint(size_t beginIdx, size_t endIdx) const

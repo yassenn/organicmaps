@@ -188,6 +188,11 @@ public:
   /// \returns true if a time of the current routes has changed. GUI thread.
   bool SetTrafficJams(std::vector<RouteHighlight> && jams);
 
+  /// What the finished drives have taught about the travel times. It stays on the device.
+  routing::DriveHistory const & GetDriveHistory() const { return *m_driveHistory; }
+  void SetDriveLearningEnabled(bool enabled);
+  void EraseDriveHistory();
+
   /// \brief Hit-tests |mercator| against the alternative-route polylines. If one is closer than
   /// a tap-area threshold (kTapPixels * |mercatorPerPixel|), swaps it to active and returns true.
   /// No-op when navigation is active (alts aren't drawn then) or there are no alternatives.
@@ -429,6 +434,8 @@ private:
   mutable std::mutex m_routeHighlightsMutex;
   // Used on the gui thread.
   std::vector<RouteHighlight> m_trafficJams;
+
+  std::shared_ptr<routing::DriveHistory> m_driveHistory = std::make_shared<routing::DriveHistory>();
 
   std::unique_ptr<location::GpsInfo> m_gpsInfoCache;
 

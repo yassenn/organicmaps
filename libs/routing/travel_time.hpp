@@ -3,6 +3,7 @@
 #include "geometry/point2d.hpp"
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -27,13 +28,16 @@ std::optional<CongestedCity> MakeCongestedCity(m2::PointD const & center, uint64
 /// Traffic at local |hour| [0, 24) of |weekday| (0 = Sunday) as a share of the city's average delay.
 double GetTrafficLevel(int weekday, double hour);
 
-/// Local day and hour of a moment.
-struct WeekMoment
+/// Local date and hour of a moment.
+struct LocalMoment
 {
   int m_weekday = 0;  // 0 = Sunday
   double m_hour = 0.0;
+  int m_monthday = 1;
 };
-WeekMoment ToWeekMoment(int64_t unixTime);
+LocalMoment ToLocalMoment(int64_t unixTime);
+
+class DriveHistory;
 
 /// Adds up the time of a route piece by piece, from its start.
 class TravelTime
@@ -49,26 +53,36 @@ public:
     bool m_hasLightsAtEnd = false;
   };
 
-  TravelTime(std::vector<CongestedCity> cities, WeekMoment const & departure);
+  TravelTime(std::vector<CongestedCity> cities, LocalMoment const & departure,
+             std::shared_ptr<DriveHistory const> history = {});
 
   /// \returns time from the start of the route to the end of |piece|.
   double Add(Piece const & piece);
 
   double GetTimeS() const { return m_timeS; }
+  /// Without what was learned from the drives.
+  double GetCalculatedTimeS() const { return m_calculatedS; }
   size_t GetLightsCount() const { return m_lightsCount; }
 
 private:
   double GetCityDelayShare(m2::PointD const & point) const;
+  LocalMoment GetMoment() const;
 
   std::vector<CongestedCity> const m_cities;
-  WeekMoment const m_departure;
+  LocalMoment const m_departure;
+  std::shared_ptr<DriveHistory const> const m_history;
 
   double m_timeS = 0.0;
+  double m_calculatedS = 0.0;
   double m_distanceM = 0.0;
   size_t m_lightsCount = 0;
   std::optional<double> m_lastLightsM;
   // The share is looked up once per kCityStepM of road.
   double m_delayShare = 0.0;
   double m_nextCityLookupM = 0.0;
+  // What was learned is looked up once per kHistoryStepM.
+  double m_learnedFactor = 1.0;
+  double m_lastHistoryLookupM = 0.0;
+  std::optional<m2::PointD> m_lastHistoryPoint;
 };
 }  // namespace routing

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "routing/async_router.hpp"
+#include "routing/drive_history.hpp"
 #include "routing/following_info.hpp"
 #include "routing/position_accumulator.hpp"
 #include "routing/route.hpp"
@@ -170,6 +171,8 @@ public:
   /// \returns true if a time of the current routes has changed.
   bool SetJamsFinder(JamsFinder && finder);
 
+  void SetDriveRecorder(std::unique_ptr<DriveRecorder> && recorder) { m_driveRecorder = std::move(recorder); }
+
   // TrafficCache overrides:
   /// \note. This method may be called from any thread because it touches only data
   /// protected by mutex in TrafficCache class.
@@ -218,6 +221,7 @@ private:
   // result (including alternative routes) to higher layers.
   std::shared_ptr<RoutesResult> m_lastResult;
   JamsFinder m_jamsFinder;
+  std::unique_ptr<DriveRecorder> m_driveRecorder;
   SessionState m_state;
   bool m_isFollowing;
   // Style of the route the user has picked or, while a route is being built, of the requested one.

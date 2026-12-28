@@ -67,6 +67,7 @@
 
 #include "ge0/url_generator.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -1707,6 +1708,36 @@ JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeSetTrafficJams(JNIEn
 {
   auto jams = ToRouteHighlights(env, latlons, kinds);
   return static_cast<jboolean>(jams && frm()->GetRoutingManager().SetTrafficJams(std::move(*jams)));
+}
+
+JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeIsDriveLearningEnabled(JNIEnv *, jclass)
+{
+  return static_cast<jboolean>(frm()->GetRoutingManager().GetDriveHistory().IsEnabled());
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetDriveLearningEnabled(JNIEnv *, jclass, jboolean enabled)
+{
+  frm()->GetRoutingManager().SetDriveLearningEnabled(enabled);
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeEraseDriveHistory(JNIEnv *, jclass)
+{
+  frm()->GetRoutingManager().EraseDriveHistory();
+}
+
+JNIEXPORT jintArray Java_app_organicmaps_sdk_Framework_nativeGetLearnedTripsSummary(JNIEnv * env, jclass)
+{
+  size_t constexpr kLatestCount = 10;
+  auto const trips = frm()->GetRoutingManager().GetDriveHistory().GetTrips();
+  size_t const latestCount = std::min(trips.size(), kLatestCount);
+  double error = 0.0;
+  for (size_t i = trips.size() - latestCount; i < trips.size(); ++i)
+    error += std::abs(trips[i].m_promisedS - trips[i].m_actualS) / std::max(trips[i].m_actualS, 1.0) / latestCount;
+
+  jint const values[] = {static_cast<jint>(trips.size()), static_cast<jint>(std::lround(error * 100.0))};
+  jintArray result = env->NewIntArray(2);
+  env->SetIntArrayRegion(result, 0, 2, values);
+  return result;
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetParkingMark(JNIEnv * env, jclass, jdoubleArray latlon,

@@ -1150,4 +1150,15 @@
     <!-- Hazards settings: where the radar data comes from (licence attributions). -->
     <string name="pref_hazards_sources_title">Radar data sources</string>
     <string name="pref_hazards_sources_summary">Spain: Dirección General de Tráfico (DGT), nap.dgt.es, CC BY. Catalonia: Generalitat de Catalunya, Servei Català de Trànsit, Llicència oberta d’ús d’informació. Morocco: Bulletin officiel n° 7052 (arrêté 3885.21). Data: Lufop.net and OpenStreetMap contributors, ODbL 1.0. © OpenStreetMap contributors, ODbL 1.0.</string>
+    <!-- Settings: arrival times learn from the finished drives -->
+    <string name="scar_drive_learning_title">Learn arrival times from my drives</string>
+    <string name="scar_drive_learning_summary">Compares the calculated time with the real one by place, day and hour. Stays on this phone.</string>
+    <string name="scar_drive_learning_erase">Erase learned times</string>
+    <string name="scar_drive_learning_erase_message">The app forgets how long your drives really took and starts learning again.</string>
+    <string name="scar_drive_learning_erase_confirm">Erase</string>
+    <string name="scar_drive_learning_no_trips">No finished trips yet</string>
+    <plurals name="scar_drive_learning_trips">
+        <item quantity="one">%1$d finished trip · lately off by %2$d%% on average</item>
+        <item quantity="other">%1$d finished trips · lately off by %2$d%% on average</item>
+    </plurals>
 </resources>

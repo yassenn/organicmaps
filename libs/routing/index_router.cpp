@@ -2029,10 +2029,11 @@ RouterResultCode IndexRouter::ProcessLeapsJoints(std::vector<Segment> const & in
   return RouterResultCode::NoError;
 }
 
-std::vector<double> IndexRouter::CalculateTimes(std::vector<Segment> const & segments, RouteJunctions const & junctions,
-                                                std::vector<m2::PointD> && trafficLights, IndexGraphStarter & starter)
+IndexRouter::Times IndexRouter::CalculateTimes(std::vector<Segment> const & segments, RouteJunctions const & junctions,
+                                               std::vector<m2::PointD> && trafficLights, IndexGraphStarter & starter)
 {
-  std::vector<double> times;
+  Times res;
+  auto & times = res.m_timesS;
   times.reserve(segments.size());
 
   if (m_vehicleType != VehicleType::Car)
@@ -2046,7 +2047,7 @@ std::vector<double> IndexRouter::CalculateTimes(std::vector<Segment> const & seg
       time += starter.CalculateETA(segments[i - 1], segments[i], static_cast<time_t>(time));
       times.emplace_back(time);
     }
-    return times;
+    return res;
   }
 
   base::Timer const timer;
@@ -2054,7 +2055,8 @@ std::vector<double> IndexRouter::CalculateTimes(std::vector<Segment> const & seg
   auto cities = CollectCongestedCities(junctions, m_dataSource);
   size_t const citiesCount = cities.size();
   auto const now = m_currentTimeGetter ? m_currentTimeGetter() : GetCurrentTimestamp();
-  TravelTime travelTime(std::move(cities), ToWeekMoment(now));
+  TravelTime travelTime(std::move(cities), ToLocalMoment(now), m_driveHistory);
+  res.m_calculatedS.reserve(segments.size());
 
   auto const isRoad = [&starter](Segment segment)
   {
@@ -2079,11 +2081,13 @@ std::vector<double> IndexRouter::CalculateTimes(std::vector<Segment> const & seg
     piece.m_hasLightsAtEnd = hasLights[i + 1] && i + 1 < segments.size();
     drivingS += piece.m_drivingS;
     times.emplace_back(travelTime.Add(piece));
+    res.m_calculatedS.emplace_back(travelTime.GetCalculatedTimeS());
   }
 
   LOG(LINFO, ("Driving time:", drivingS, "s, with", travelTime.GetLightsCount(), "traffic lights and", citiesCount,
-              "big cities:", travelTime.GetTimeS(), "s. Took", timer.ElapsedMilliseconds(), "ms."));
-  return times;
+              "big cities:", travelTime.GetCalculatedTimeS(), "s, as learned:", travelTime.GetTimeS(), "s. Took",
+              timer.ElapsedMilliseconds(), "ms."));
+  return res;
 }
 
 RouterResultCode IndexRouter::RedressRoute(std::vector<Segment> const & segments, base::Cancellable const & cancellable,
@@ -2103,10 +2107,10 @@ RouterResultCode IndexRouter::RedressRoute(std::vector<Segment> const & segments
   starter.GetGraph().SetMode(WorldGraphMode::NoLeaps);
 
   auto vertexFeatures = CollectRouteVertexFeatures(segments, junctions, m_dataSource);
-  auto const times = CalculateTimes(segments, junctions, std::move(vertexFeatures.m_trafficLights), starter);
+  auto times = CalculateTimes(segments, junctions, std::move(vertexFeatures.m_trafficLights), starter);
 
   m_directionsEngine->SetVehicleType(m_vehicleType);
-  ReconstructRoute(*m_directionsEngine, roadGraph, cancellable, junctions, times, route);
+  ReconstructRoute(*m_directionsEngine, roadGraph, cancellable, junctions, times.m_timesS, route);
 
   if (cancellable.IsCancelled())
     return RouterResultCode::Cancelled;
@@ -2116,6 +2120,9 @@ RouterResultCode IndexRouter::RedressRoute(std::vector<Segment> const & segments
     LOG(LERROR, ("RedressRoute failed, segmenst count =", segments.size()));
     return RouterResultCode::RouteNotFoundRedressRouteError;
   }
+
+  if (!times.m_calculatedS.empty())
+    route.SetCalculatedTimes(std::move(times.m_calculatedS));
 
   auto & worldGraph = starter.GetGraph();
 

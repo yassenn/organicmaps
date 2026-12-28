@@ -1,5 +1,7 @@
 #include "routing/travel_time.hpp"
 
+#include "routing/drive_history.hpp"
+
 #include "indexer/ftypes_matcher.hpp"
 
 #include "geometry/mercator.hpp"
@@ -23,6 +25,7 @@ double constexpr kLightsWaitS = 10.0;
 // Lights closer than this to the last counted ones belong to the same crossing.
 double constexpr kSameCrossingM = 50.0;
 double constexpr kCityStepM = 500.0;
+double constexpr kHistoryStepM = 100.0;
 // Traffic is as in the city up to this share of its radius, then fades out towards the edge.
 double constexpr kCoreShare = 0.4;
 
@@ -86,7 +89,7 @@ double GetTrafficLevel(int weekday, double hour)
   return Interpolate(day[i], next, pos - static_cast<double>(i));
 }
 
-WeekMoment ToWeekMoment(int64_t unixTime)
+LocalMoment ToLocalMoment(int64_t unixTime)
 {
   auto const t = static_cast<std::time_t>(unixTime);
   std::tm local{};
@@ -95,12 +98,14 @@ WeekMoment ToWeekMoment(int64_t unixTime)
 #else
   localtime_r(&t, &local);
 #endif
-  return {local.tm_wday, local.tm_hour + local.tm_min / 60.0};
+  return {local.tm_wday, local.tm_hour + local.tm_min / 60.0, local.tm_mday};
 }
 
-TravelTime::TravelTime(std::vector<CongestedCity> cities, WeekMoment const & departure)
+TravelTime::TravelTime(std::vector<CongestedCity> cities, LocalMoment const & departure,
+                       std::shared_ptr<DriveHistory const> history)
   : m_cities(std::move(cities))
   , m_departure(departure)
+  , m_history(std::move(history))
 {}
 
 double TravelTime::Add(Piece const & piece)
@@ -123,13 +128,30 @@ double TravelTime::Add(Piece const & piece)
 
   if (piece.m_isRoad && m_delayShare > 0.0)
   {
-    double const hours = m_departure.m_hour + m_timeS / 3600.0;
-    auto const days = static_cast<int>(hours / 24.0);
-    pieceS *= 1.0 + m_delayShare * GetTrafficLevel((m_departure.m_weekday + days) % 7, hours - days * 24.0);
+    auto const moment = GetMoment();
+    pieceS *= 1.0 + m_delayShare * GetTrafficLevel(moment.m_weekday, moment.m_hour);
   }
+  m_calculatedS += pieceS;
 
-  m_timeS += pieceS;
+  if (m_history && !m_lastHistoryPoint)
+  {
+    m_lastHistoryPoint = piece.m_end;
+  }
+  else if (m_history && m_distanceM - m_lastHistoryLookupM >= kHistoryStepM)
+  {
+    m_learnedFactor = m_history->GetFactor(*m_lastHistoryPoint, piece.m_end, GetMoment());
+    m_lastHistoryPoint = piece.m_end;
+    m_lastHistoryLookupM = m_distanceM;
+  }
+  m_timeS += piece.m_isRoad ? pieceS * m_learnedFactor : pieceS;
   return m_timeS;
+}
+
+LocalMoment TravelTime::GetMoment() const
+{
+  double const hours = m_departure.m_hour + m_timeS / 3600.0;
+  auto const days = static_cast<int>(hours / 24.0);
+  return {(m_departure.m_weekday + days) % 7, hours - days * 24.0, m_departure.m_monthday};
 }
 
 double TravelTime::GetCityDelayShare(m2::PointD const & point) const
