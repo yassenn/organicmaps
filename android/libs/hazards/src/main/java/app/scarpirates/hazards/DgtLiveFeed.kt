@@ -86,6 +86,7 @@ object DgtLiveFeed {
           road = road(rec),
           line = line(rec),
           severity = if (type == HazardType.TRAFFIC_JAM) jamSeverity(rec) else null,
+          isBothWays = firstText(rec, "tpegDirection").equals("bothWays", ignoreCase = true).takeIf { it },
         )
       )
     }

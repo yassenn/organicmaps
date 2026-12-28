@@ -45,6 +45,9 @@ double constexpr kRoadNumberRadiusM = 30.0;
 /// kRoadNumberRadiusM there is no other road with another number, nor one alongside without a number.
 std::string SureRoadNumber(std::vector<NumberedRoad> const & roads, m2::PointD const & pt, double bearingDeg);
 
+/// \returns true when two refs, as in the map or in a report ("A7"), have a number in common; European ones do not count.
+bool HaveCommonNumber(std::string const & ref1, std::string const & ref2);
+
 /// \returns |ref| without the networks the map writes before a number: "ES:A-road/A-62;e-road/E 80" is "A-62;E 80".
 std::string PlainNumbers(std::string const & ref);
 

@@ -46,14 +46,14 @@ public final class RoadClosureFeeder
     mLastRefreshMs = SystemClock.elapsedRealtime();
     final Context appContext = context.getApplicationContext();
     mExecutor.execute(() -> {
-      final double[] latLons;
+      final RoadClosures.Result closures;
       final TrafficJams.Result jams;
       final HazardStore store = new HazardStore(appContext);
       try
       {
         final long now = System.currentTimeMillis();
         final String nowUtc = HazardTimes.nowUtc(now);
-        latLons = RoadClosures.latLons(
+        closures = RoadClosures.of(
             store.activeHazardsOfTypeInBox(nowUtc, HazardType.CLOSURE, MIN_LAT, MIN_LON, MAX_LAT, MAX_LON),
             new HazardSettings(appContext).isTypeEnabled(HazardType.CLOSURE));
         jams = TrafficJams.of(
@@ -64,7 +64,10 @@ public final class RoadClosureFeeder
       {
         store.close();
       }
-      mMainHandler.post(() -> apply(appContext, latLons, jams));
+      // The jams do not wait for the maps to be read.
+      mMainHandler.post(() -> applyJams(jams));
+      Framework.nativeReadRoadClosures(closures.latLons, closures.roads, closures.bothWays);
+      mMainHandler.post(() -> applyClosures(appContext, closures));
     });
   }
 
@@ -79,13 +82,18 @@ public final class RoadClosureFeeder
       refresh(context);
   }
 
+  // Before the closures: a route rebuilt because of them counts the jams at once.
   @UiThread
-  private static void apply(@NonNull Context context, @NonNull double[] latLons, @NonNull TrafficJams.Result jams)
+  private static void applyJams(@NonNull TrafficJams.Result jams)
   {
-    // Before the closures: a route rebuilt because of them counts the jams at once.
     if (Framework.nativeSetTrafficJams(jams.latlons, jams.kinds))
       RoutingController.get().refreshRouteTimes();
-    final boolean rerouting = Framework.nativeSetRoadClosures(latLons);
+  }
+
+  @UiThread
+  private static void applyClosures(@NonNull Context context, @NonNull RoadClosures.Result closures)
+  {
+    final boolean rerouting = Framework.nativeSetRoadClosures(closures.latLons, closures.roads, closures.bothWays);
     if (rerouting && RoutingController.get().isNavigating())
       Toast.makeText(context, R.string.scar_road_closed_rerouting, Toast.LENGTH_LONG).show();
   }
