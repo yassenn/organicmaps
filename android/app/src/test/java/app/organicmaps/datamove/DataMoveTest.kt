@@ -25,6 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -64,7 +65,7 @@ class DataMoveTest {
 
     private fun fillApp() {
         bookmark.fill("<kml>Home</kml>")
-        settings.fill("MeasurementUnits=Metric\nStoragePath=/data/app.debug/files/\nNight3d=true\n")
+        settings.fill("MeasurementUnits=Metric\nStoragePath=/data/app.debug/files/\nGpsTrackingEnabled=true\nNight3d=true\n")
         learnedTimes.fill("learned")
         habits.fill("habits")
         File(context.filesDir, "timetables/es.sctt").fill("big")
@@ -73,6 +74,8 @@ class DataMoveTest {
         defaultPrefs.edit().putBoolean("on", true).putInt("int", 7).putLong("long", Long.MAX_VALUE)
             .putFloat("float", 0.1f).putString("text", "ñ\"\n").putStringSet("set", setOf("a", "b")).commit()
         prefs("OrganicMapsPrefs").edit().putString("OsmOAuth2Token", "secret-token").putInt("LaunchNumber", 3).commit()
+        prefs("scar_fuel").edit().putBoolean("state_permission_asked", true).putInt("tank", 40).commit()
+        prefs("hazards_settings").edit().putString("hazards_provider_key_x", "secret-source").commit()
         prefs("secure").edit().putString("key", "secret-key").commit()
     }
 
@@ -90,11 +93,12 @@ class DataMoveTest {
         HazardDirectionStore(context).clear("osm-n1")
         defaultPrefs.edit().clear().putString("other", "x").commit()
         prefs("OrganicMapsPrefs").edit().clear().commit()
+        prefs("scar_fuel").edit().clear().commit()
         prefs("auto_self_install").edit().putBoolean("used", true).commit()
     }
 
     private fun export(versionCode: Int = 100): ByteArray =
-        ByteArrayOutputStream().also { DataMove.export(context, versionCode, "1.0", 1234L, it) }.toByteArray()
+        ByteArrayOutputStream().also { DataMove.export(context, versionCode, "1.0", 1234L) { it } }.toByteArray()
 
     private fun stage(file: ByteArray, versionCode: Int = 100) =
         DataMove.stage(context, versionCode, ByteArrayInputStream(file))
@@ -129,6 +133,7 @@ class DataMoveTest {
         )
         assertEquals(expected, defaultPrefs.all)
         assertEquals(3, prefs("OrganicMapsPrefs").getInt("LaunchNumber", 0))
+        assertEquals(mapOf("tank" to 40), prefs("scar_fuel").all)
     }
 
     @Test
@@ -192,6 +197,7 @@ class DataMoveTest {
         val all = entries.values.joinToString { it.decodeToString() }
         assertFalse("secret-token" in all)
         assertFalse("secret-key" in all)
+        assertFalse("secret-source" in all)
         assertNull(entries["files/timetables/es.sctt"])
         assertTrue("files/bookmarks/My places.kml" in entries)
     }
@@ -218,7 +224,11 @@ class DataMoveTest {
         }
         assertEquals(DataMove.Refusal.DAMAGED, refusalOf(zipOf(entries - "files/drive_times.txt")))
         assertEquals(DataMove.Refusal.DAMAGED, refusalOf(zipOf(entries + ("hazards.db" to ByteArray(5000) { 1 }))))
-        assertEquals(DataMove.Refusal.DAMAGED, refusalOf(zipOf(entries + ("preferences.json" to "{".toByteArray()))))
+        for (preferences in listOf("{", """{"a":1}""", """{"a":{"b":1}}""", """{"a":{"b":["float","x"]}}""",
+            """{"a":{"b":["other",1]}}""")) {
+            val changed = entries + ("preferences.json" to preferences.toByteArray())
+            assertEquals(DataMove.Refusal.DAMAGED, refusalOf(zipOf(changed)))
+        }
         assertEquals(DataMove.Refusal.FROM_NEWER_VERSION, refusalOf(file, versionCode = 99))
         for (length in listOf(file.size / 4, file.size / 2, file.size * 3 / 4)) {
             assertThrows(java.io.IOException::class.java) { stage(file.copyOf(length)) }
@@ -229,12 +239,36 @@ class DataMoveTest {
         assertEquals("learned", learnedTimes.readText())
     }
 
+    @Test
+    fun `an old zip with another alphabet is refused`() {
+        val zip = zipOf(mapOf("xxxx.jpg" to ByteArray(9)))
+        val name = "xxxx.jpg".toByteArray()
+        for (at in 0..zip.size - name.size) {
+            if (zip.copyOfRange(at, at + name.size).contentEquals(name)) zip[at] = 0xE9.toByte()
+        }
+        assertEquals(DataMove.Refusal.NOT_OUR_FILE, refusalOf(zip))
+    }
+
+    @Test
+    fun `an import that fails halfway neither stops the app nor comes back`() {
+        fillApp()
+        stage(export())
+        DataMove.confirm(context)
+        val dir = File(context.noBackupFilesDir, "data_move.confirmed")
+        File(dir, "preferences.json").writeText("{")
+        DataMove.applyConfirmed(context)
+        assertFalse(dir.exists())
+        assertEquals(1, ShadowToast.shownToastCount())
+    }
+
     /** A database that Android finds damaged is deleted by default; the driver's own must never be. */
     @Test
     fun `a damaged database is left where it is`() {
         val database = context.getDatabasePath("hazards.db")
         database.fill("x".repeat(5000))
-        assertThrows(java.io.IOException::class.java) { export() }
+        assertThrows(java.io.IOException::class.java) {
+            DataMove.export(context, 100, "1.0", 0L) { throw AssertionError("An old file must stay as it is") }
+        }
         assertTrue(database.exists())
         SQLiteDatabase.deleteDatabase(database)
     }

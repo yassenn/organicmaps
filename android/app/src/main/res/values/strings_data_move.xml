@@ -13,7 +13,7 @@
     <string name="data_move_load">Bring in data from a file</string>
     <string name="data_move_load_summary">Replaces the places, radars and settings of this app with the ones in the file.</string>
     <string name="data_move_hint_title">Good to know</string>
-    <string name="data_move_hint">Maps are not in the file: download them again in the other app. The file shows your saved places to anyone who opens it, so delete it when you are done.</string>
+    <string name="data_move_hint">Maps are not in the file: download them again in the other app. An OpenStreetMap login, map edits not sent yet and a track being recorded stay here too. The file shows your saved places to anyone who opens it, so delete it when you are done.</string>
     <!-- While it works -->
     <string name="data_move_working">Working…</string>
     <!-- Results -->
@@ -26,5 +26,7 @@
     <string name="data_move_damaged">The file is damaged or incomplete. Nothing was changed. Save it again in the other app.</string>
     <string name="data_move_newer">The file comes from a newer version of the app. Nothing was changed. Update this app first.</string>
     <string name="data_move_load_failed">The file could not be read. Nothing was changed.</string>
-    <string name="data_move_navigating">Stop the navigation first.</string>
+    <string name="data_move_busy">Stop the navigation and the track recording first.</string>
+    <string name="data_move_incomplete">Not everything could be brought in. Bring in the file again.</string>
+    <string name="data_move_no_picker">No app on this phone can choose a file.</string>
 </resources>

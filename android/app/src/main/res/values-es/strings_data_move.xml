@@ -7,7 +7,7 @@
     <string name="data_move_load">Traer datos de un archivo</string>
     <string name="data_move_load_summary">Sustituye los lugares, radares y ajustes de esta aplicación por los del archivo.</string>
     <string name="data_move_hint_title">Conviene saberlo</string>
-    <string name="data_move_hint">Los mapas no van en el archivo: descárgalos otra vez en la otra aplicación. El archivo muestra tus lugares guardados a quien lo abra, así que bórralo al terminar.</string>
+    <string name="data_move_hint">Los mapas no van en el archivo: descárgalos otra vez en la otra aplicación. La sesión de OpenStreetMap, los cambios del mapa sin enviar y un trayecto que se esté grabando también se quedan aquí. El archivo muestra tus lugares guardados a quien lo abra, así que bórralo al terminar.</string>
     <string name="data_move_working">Un momento…</string>
     <string name="data_move_saved">Guardado y comprobado. Abre la otra aplicación y trae allí este archivo.</string>
     <string name="data_move_save_failed">No se pudo guardar el archivo. Comprueba el espacio libre e inténtalo de nuevo.</string>
@@ -17,5 +17,7 @@
     <string name="data_move_damaged">El archivo está dañado o incompleto. No se ha cambiado nada. Guárdalo de nuevo en la otra aplicación.</string>
     <string name="data_move_newer">El archivo es de una versión más nueva de la aplicación. No se ha cambiado nada. Actualiza primero esta aplicación.</string>
     <string name="data_move_load_failed">No se pudo leer el archivo. No se ha cambiado nada.</string>
-    <string name="data_move_navigating">Detén antes la navegación.</string>
+    <string name="data_move_busy">Detén antes la navegación y la grabación del trayecto.</string>
+    <string name="data_move_incomplete">No se ha podido traer todo. Trae el archivo otra vez.</string>
+    <string name="data_move_no_picker">Ninguna aplicación de este teléfono permite elegir un archivo.</string>
 </resources>

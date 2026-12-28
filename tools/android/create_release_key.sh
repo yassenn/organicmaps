@@ -25,8 +25,8 @@ if [[ -e "$KEY" ]]; then
 fi
 
 echo "Create a password in your password manager first, at least $MIN_LENGTH characters. It is not shown here."
-read -rsp "Password: " PASSWORD; echo
-read -rsp "Again:    " AGAIN; echo
+IFS= read -rsp "Password: " PASSWORD; echo
+IFS= read -rsp "Again:    " AGAIN; echo
 [[ "$PASSWORD" == "$AGAIN" ]] || { echo "The two are not the same. Nothing was created." >&2; exit 1; }
 (( ${#PASSWORD} >= MIN_LENGTH )) || { echo "Too short. Nothing was created." >&2; exit 1; }
 unset AGAIN

@@ -4,9 +4,11 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.os.Build
+import android.widget.Toast
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 import androidx.annotation.WorkerThread
+import app.organicmaps.R
 import app.organicmaps.sdk.util.log.Logger
 import java.io.EOFException
 import java.io.File
@@ -51,8 +53,8 @@ object DataMove {
 
     private const val SETTINGS = "settings.ini"
 
-    /** The place of the maps names the other installation's folder. */
-    private const val STORAGE_PATH_LINE = "StoragePath="
+    /** The place of the maps is a folder of the other installation, and a track being recorded stays there. */
+    private val KEPT_SETTINGS = listOf("StoragePath=", "GpsTrackingEnabled=")
 
     /** Files and whole folders under filesDir. What the app can fetch or make again is left out. */
     private val MOVED_FILES = listOf(
@@ -69,8 +71,11 @@ object DataMove {
     private val KEPT_PREFERENCES = setOf("secure", "auto_self_install", "_has_set_default_values")
     private val KEPT_PREFERENCES_PREFIXES = listOf("androidx.", "com.google.", "WebView")
 
-    /** The OpenStreetMap account in the main preferences, see OsmOAuth. A file that travels must not log anyone in. */
-    private const val ACCOUNT_KEY_PREFIX = "Osm"
+    /**
+     * The OpenStreetMap account (OsmOAuth), the keys of paid radar sources (HazardSettings): a file that travels must
+     * not hold them. And whether Android's permission for the car data was asked for (FuelSettings).
+     */
+    private val KEPT_KEY_PREFIXES = listOf("Osm", "hazards_provider_key_", "state_permission_asked")
 
     /** The default preferences are named after the application id, which differs between the two installations. */
     private const val DEFAULT_PREFERENCES = "default"
@@ -83,11 +88,11 @@ object DataMove {
     @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.R)
     fun isAvailable(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
-    /** Writes the file to [output] and closes it. */
+    /** Writes the file. [openOutput] is called once there is something to write, so an old file is not emptied early. */
     @WorkerThread
     @RequiresApi(Build.VERSION_CODES.R)
     @Throws(IOException::class)
-    fun export(context: Context, versionCode: Int, versionName: String, nowMs: Long, output: OutputStream) {
+    fun export(context: Context, versionCode: Int, versionName: String, nowMs: Long, openOutput: () -> OutputStream) {
         val snapshot = File(context.cacheDir, "data_move.db")
         try {
             val entries = LinkedHashMap<String, () -> InputStream>()
@@ -106,7 +111,7 @@ object DataMove {
                 .put("version_name", versionName)
                 .put("created_at_ms", nowMs)
                 .put("entries", JSONArray(entries.keys))
-            ZipOutputStream(output.buffered()).use { zip ->
+            ZipOutputStream(openOutput().buffered()).use { zip ->
                 zip.putNextEntry(ZipEntry(MANIFEST))
                 zip.write(manifest.toString().toByteArray())
                 for ((name, open) in entries) {
@@ -177,14 +182,13 @@ object DataMove {
             }
             val preferences = File(dir, PREFERENCES)
             if (preferences.exists()) {
-                writePreferences(context, JSONObject(preferences.readText()))
+                writePreferences(context, parsePreferences(preferences.readText()))
                 preferences.delete()
             }
             Logger.i(TAG, "The moved data is in place")
-        } catch (e: IOException) {
+        } catch (e: Exception) { // whatever it is, the app must start
             Logger.e(TAG, "The moved data is only partly in place", e)
-        } catch (e: JSONException) {
-            Logger.e(TAG, "The moved data is only partly in place", e)
+            Toast.makeText(context, R.string.data_move_incomplete, Toast.LENGTH_LONG).show()
         }
         // Also after a failure: tried again at a later start, it would undo what the driver did in between.
         dir.deleteRecursively()
@@ -208,9 +212,18 @@ object DataMove {
     private fun isKnownEntry(name: String) = name == PREFERENCES || name == DATABASE || name == HABITS ||
         name.startsWith(FILES) && isMovedFile(name.removePrefix(FILES)) && ".." !in name.split('/')
 
-    private fun movedSettings(file: File): InputStream =
-        file.readLines().filterNot { it.startsWith(STORAGE_PATH_LINE) }.joinToString("") { it + "\n" }
+    private fun movedSettings(file: File): InputStream {
+        // The core rewrites this file in place, so a read can meet half of it.
+        var text = file.readText()
+        while (true) {
+            Thread.sleep(100)
+            val again = file.readText()
+            if (again == text) break
+            text = again
+        }
+        return text.lineSequence().filterNot { line -> KEPT_SETTINGS.any(line::startsWith) }.joinToString("\n")
             .byteInputStream()
+    }
 
     // By default Android deletes a database that it finds damaged.
     private fun open(file: File, flags: Int) = SQLiteDatabase.openDatabase(file.path, null, flags) { }
@@ -237,7 +250,12 @@ object DataMove {
         if (!dir.mkdirs()) throw IOException("Can't create a folder for the import")
         ZipInputStream(input.buffered()).use { zip ->
             // The manifest comes first, so any other file is refused before it is unpacked.
-            if (zip.nextEntry?.name != MANIFEST) throw RefusedException(Refusal.NOT_OUR_FILE)
+            val first = try {
+                zip.nextEntry?.name
+            } catch (_: IllegalArgumentException) { // a name that is not UTF-8
+                null
+            }
+            if (first != MANIFEST) throw RefusedException(Refusal.NOT_OUR_FILE)
             try {
                 val manifest = JSONObject(zip.readBytes().decodeToString())
                 if (manifest.getInt("format") > FORMAT || manifest.getInt("version_code") > versionCode) {
@@ -258,7 +276,7 @@ object DataMove {
                     missing -= name
                 }
                 if (missing.isNotEmpty()) throw RefusedException(Refusal.DAMAGED)
-                JSONObject(File(dir, PREFERENCES).readText())
+                parsePreferences(File(dir, PREFERENCES).readText())
                 checkDatabase(File(dir, DATABASE))
                 return origin
             } catch (e: JSONException) {
@@ -295,7 +313,7 @@ object DataMove {
             if (name in KEPT_PREFERENCES || KEPT_PREFERENCES_PREFIXES.any(name::startsWith)) continue
             val values = JSONObject()
             for ((key, value) in context.getSharedPreferences(name, Context.MODE_PRIVATE).all) {
-                if (key.startsWith(ACCOUNT_KEY_PREFIX)) continue
+                if (KEPT_KEY_PREFIXES.any(key::startsWith)) continue
                 val typed = when (value) {
                     is Boolean -> JSONArray().put("boolean").put(value)
                     is Int -> JSONArray().put("int").put(value)
@@ -312,21 +330,40 @@ object DataMove {
         return result
     }
 
-    @Throws(IOException::class, JSONException::class)
-    private fun writePreferences(context: Context, preferences: JSONObject) {
-        for (name in preferences.keys()) {
-            val values = preferences.getJSONObject(name)
+    /** The reverse of [readPreferences]: {name: {key: value}}. */
+    @Throws(JSONException::class)
+    private fun parsePreferences(text: String): Map<String, Map<String, Any>> {
+        val json = JSONObject(text)
+        return json.keys().asSequence().associateWith { name ->
+            val values = json.getJSONObject(name)
+            values.keys().asSequence().associateWith { parsePreference(values.getJSONArray(it)) }
+        }
+    }
+
+    @Throws(JSONException::class)
+    private fun parsePreference(typed: JSONArray): Any = when (val type = typed.getString(0)) {
+        "boolean" -> typed.getBoolean(1)
+        "int" -> typed.getInt(1)
+        "long" -> typed.getLong(1)
+        "float" -> typed.getString(1).toFloatOrNull() ?: throw JSONException("Not a number")
+        "string" -> typed.getString(1)
+        "set" -> typed.getJSONArray(1).let { List(it.length(), it::getString) }.toSet()
+        else -> throw JSONException("Unknown type $type")
+    }
+
+    @Throws(IOException::class)
+    private fun writePreferences(context: Context, preferences: Map<String, Map<String, Any>>) {
+        for ((name, values) in preferences) {
             val file = if (name == DEFAULT_PREFERENCES) defaultPreferencesName(context) else name
             val editor = context.getSharedPreferences(file, Context.MODE_PRIVATE).edit().clear()
-            for (key in values.keys()) {
-                val typed = values.getJSONArray(key)
-                when (typed.getString(0)) {
-                    "boolean" -> editor.putBoolean(key, typed.getBoolean(1))
-                    "int" -> editor.putInt(key, typed.getInt(1))
-                    "long" -> editor.putLong(key, typed.getLong(1))
-                    "float" -> editor.putFloat(key, typed.getString(1).toFloat())
-                    "string" -> editor.putString(key, typed.getString(1))
-                    "set" -> editor.putStringSet(key, typed.getJSONArray(1).let { List(it.length(), it::getString) }.toSet())
+            for ((key, value) in values) {
+                when (value) {
+                    is Boolean -> editor.putBoolean(key, value)
+                    is Int -> editor.putInt(key, value)
+                    is Long -> editor.putLong(key, value)
+                    is Float -> editor.putFloat(key, value)
+                    is String -> editor.putString(key, value)
+                    is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
                 }
             }
             // Now, not later: the staged copy is deleted next.
