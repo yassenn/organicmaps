@@ -13,7 +13,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 
-/** Cameras of the other carriageway: known from the shipped directions, or from a section's own line. */
+/** Cameras of the other carriageway: known from the shipped directions. */
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [34])
 class OppositeCarriagewayTest {
@@ -75,52 +75,28 @@ class OppositeCarriagewayTest {
     assertEquals(listOf(cam), HazardRouteFilter.filter(listOf(cam), north, overrides = ours))
   }
 
+  /** 4 km north; its camera stands at the start, in the middle or at the end. */
+  private fun section(lat: Double) = camera("tramo", lat, -3.0, line = listOf(listOf(40.0045, -3.0), listOf(40.0315, -3.0)))
+
   @Test
-  fun aSectionCountsOnlyTheWayItsLineRuns() {
-    // No heading, or a wrong one: the line tells.
-    val line = listOf(listOf(40.0045, -3.0), listOf(40.0315, -3.0))
-    for (heading in listOf(null, 180)) {
-      val section = camera("tramo", 40.018, -3.0, heading, line)
-      assertEquals(0, section.watchedHeading)
-      assertEquals(listOf(section), HazardRouteFilter.filter(listOf(section), north))
-      assertTrue(HazardRouteFilter.filter(listOf(section), back).isEmpty())
-      assertEquals("out and back", listOf(section), HazardRouteFilter.filter(listOf(section), back + north))
-      assertFalse(HazardRouteFilter.needsDirectionAnswer(section, emptyMap()))
-      // An answer of the driver keeps it either way.
-      assertEquals(listOf(section), HazardRouteFilter.filter(listOf(section), back, overrides = mapOf("tramo" to UserDirection.OURS)))
+  fun aSectionKnownToWatchOneWayCountsOnlyThatWay() {
+    val t0 = HazardTimes.parseOrNull("2026-12-26T10:00:00Z")!!
+    for (lat in listOf(40.0045, 40.018, 40.0315)) {
+      val tramo = known("tramo $lat -3.0 0").applyTo(section(lat))
+      assertEquals(listOf(tramo), HazardRouteFilter.filter(listOf(tramo), north))
+      assertTrue(HazardRouteFilter.filter(listOf(tramo), back).isEmpty())
+      assertEquals("out and back", listOf(tramo), HazardRouteFilter.filter(listOf(tramo), back + north))
+      assertEquals("tramo", HazardAlertEngine().onLocation(HazardFix(lat - 0.003, -3.0, 0.0, 25.0), t0, listOf(tramo))?.hazard?.id)
+      assertNull(HazardAlertEngine().onLocation(HazardFix(lat + 0.003, -3.0, 180.0, 25.0), t0, listOf(tramo)))
     }
   }
 
   @Test
-  fun aSectionOnABendyRoadIsKeptWhereTheRoadRunsBackwards() {
-    // East, then back west past the camera, then east again: at the camera the road runs against the line.
-    val route = doubleArrayOf(40.0, -3.0, 40.0, -2.98, 40.004, -2.98, 40.004, -2.995, 40.008, -2.995, 40.008, -2.96)
-    val section = camera("tramo", 40.004, -2.988, line = listOf(listOf(40.0, -3.0), listOf(40.008, -2.96)))
-    assertEquals(listOf(section), HazardRouteFilter.filter(listOf(section), route))
-    val home = route.toList().chunked(2).reversed().flatten().toDoubleArray()
-    assertTrue(HazardRouteFilter.filter(listOf(section), home).isEmpty())
-  }
-
-  @Test
-  fun aSectionWarnsWhereTheRoadRunsBackwards() {
-    val section = camera("tramo", 40.004, -2.988, line = listOf(listOf(40.0, -3.0), listOf(40.008, -2.96)))
-    val t0 = HazardTimes.parseOrNull("2026-12-26T10:00:00Z")!!
-    assertEquals("tramo", HazardAlertEngine().onLocation(HazardFix(40.004, -2.984, 270.0, 25.0), t0, listOf(section))?.hazard?.id)
-  }
-
-  @Test
-  fun aRouteThatJoinsASectionMidwayGoesByItsBearing() {
-    val section = camera("tramo", 40.018, -3.0, line = listOf(listOf(39.98, -3.0), listOf(40.0315, -3.0)))
-    assertEquals(listOf(section), HazardRouteFilter.filter(listOf(section), north))
-    assertTrue(HazardRouteFilter.filter(listOf(section), back).isEmpty())
-  }
-
-  @Test
-  fun withoutARouteTheOtherWaysSectionIsQuiet() {
-    val section = camera("tramo", 40.018, -3.0, line = listOf(listOf(40.0045, -3.0), listOf(40.0315, -3.0)))
-    val t0 = HazardTimes.parseOrNull("2026-12-26T10:00:00Z")!!
-    assertNull(HazardAlertEngine().onLocation(HazardFix(40.021, -3.0, 180.0, 25.0), t0, listOf(section)))
-    assertEquals("tramo", HazardAlertEngine().onLocation(HazardFix(40.015, -3.0, 0.0, 25.0), t0, listOf(section))?.hazard?.id)
+  fun aSectionOnlyItsLineSpeaksForStaysBothWays() {
+    // OpenStreetMap often has a section each way on the same cameras, and a row keeps one line.
+    val tramo = section(40.018)
+    assertEquals(listOf(tramo), HazardRouteFilter.filter(listOf(tramo), north))
+    assertEquals(listOf(tramo), HazardRouteFilter.filter(listOf(tramo), back))
   }
 
   @Test
@@ -131,7 +107,6 @@ class OppositeCarriagewayTest {
       val (id, _, _, heading) = l.split(' ')
       val row = pack[id] ?: error("$id is not in the pack")
       assertTrue(id, row.type == HazardType.FIXED_CAMERA || row.type == HazardType.RED_LIGHT_CAMERA)
-      assertNull("$id is a section: its line tells", row.line)
       assertEquals(id, heading.toInt().takeIf { it >= 0 }, shipped.applyTo(row).heading)
     }
   }

@@ -35,19 +35,6 @@ data class Hazard @JvmOverloads constructor(
   /** Set on a zone whose place is an estimate: how far off it may be, metres. Null: the place is confirmed. */
   @SerializedName("approx_m") val approxM: Int? = null,
 ) {
-  /**
-   * The direction of traffic a camera watches, degrees; null when unknown. An average-speed section
-   * watches the way its line runs, whatever the row's heading says.
-   */
-  val watchedHeading: Int?
-    get() {
-      val l = line?.takeIf { type == HazardType.FIXED_CAMERA && it.size >= 2 && LineBounds.isUsable(it) } ?: return heading
-      val a = l.first()
-      val b = l.last()
-      if (a[0] == b[0] && a[1] == b[1]) return heading
-      return Math.round(HazardRouteFilter.initialBearingDeg(a[0], a[1], b[0], b[1])).toInt() % 360
-    }
-
   /** A zone the driver is told is approximate. */
   val isApproximate: Boolean get() = approxM != null
 

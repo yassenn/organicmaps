@@ -401,21 +401,6 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
       WatchedZone.project(route[i], route[i + 1], route[i + 2], route[i + 3], lat, lon).takeIf { it.distanceM <= radiusM }?.bearingDeg
     }
 
-  /**
-   * Whether the route drives an average-speed section the way its line runs; null when [camera] is
-   * no section or the route does not come by both its ends, clearly apart.
-   */
-  fun drivesSection(camera: Hazard): Boolean? {
-    val line = camera.line?.takeIf { camera.type == HazardType.FIXED_CAMERA && it.size >= 2 && LineBounds.isUsable(it) } ?: return null
-    val a = line.first()
-    val b = line.last()
-    if (WatchedZone.meters(a[0], a[1], b[0], b[1]) <= 2 * WatchedZone.END_CORRIDOR_METERS) return null
-    val entries = passings(a)
-    val exits = passings(b)
-    if (entries.isEmpty() || exits.isEmpty()) return null
-    return exits.max() > entries.min()
-  }
-
   /** Whether the route's own filter leaves [mark] to warn. */
   fun warnsOf(mark: Hazard, answers: Map<String, UserDirection>): Boolean =
     HazardRouteFilter.filter(listOf(mark), route, overrides = answers).isNotEmpty()

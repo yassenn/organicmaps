@@ -8,7 +8,8 @@ import java.io.Reader
  * Which direction of traffic a camera watches, where its own source does not say or says it wrong:
  * the DGT and the Catalan lists carry no direction, and an OpenStreetMap camera tag may give the way
  * the camera looks instead. Worked out beforehand from OpenStreetMap's enforcement relations and the
- * carriageway the camera stands at (hazard-service research/camera-directions).
+ * carriageway the camera stands at (hazard-service research/camera-directions). An average-speed
+ * section is in it when only one direction is watched: its line alone does not prove that.
  *
  * Applied to every row the store reads, whichever source wrote it last: a region bundle or a feed
  * that knows no direction must not bring a camera of the other carriageway back onto the route.
