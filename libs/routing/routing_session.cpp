@@ -144,8 +144,12 @@ void RoutingSession::RebuildRouteOnTrafficUpdate()
 
     case SessionState::RouteBuilding:
     case SessionState::RouteNotStarted:
-    case SessionState::RouteNoFollowing:
-    case SessionState::RouteRebuilding: startPoint = m_checkpoints.GetPointFrom(); break;
+    case SessionState::RouteNoFollowing: startPoint = m_checkpoints.GetPointFrom(); break;
+
+    case SessionState::RouteRebuilding:
+      // On the way the old route may begin far behind.
+      startPoint = m_isFollowing && m_userCurrentPositionValid ? m_userCurrentPosition : m_checkpoints.GetPointFrom();
+      break;
 
     case SessionState::OnRoute:
     case SessionState::RouteNeedRebuild: break;
@@ -156,8 +160,7 @@ void RoutingSession::RebuildRouteOnTrafficUpdate()
   }
 
   RebuildRoute(startPoint, m_rebuildReadyCallback, nullptr /* needMoreMapsCallback */,
-               nullptr /* removeRouteCallback */, RouterDelegate::kNoTimeout, SessionState::RouteRebuilding,
-               false /* adjustToPrevRoute */);
+               m_rebuildFailedCallback, RouterDelegate::kNoTimeout, SessionState::RouteRebuilding, false /* adjustToPrevRoute */);
 }
 
 bool RoutingSession::IsActive() const
@@ -183,6 +186,12 @@ bool RoutingSession::IsBuilding() const
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
   return (m_state == SessionState::RouteBuilding || m_state == SessionState::RouteRebuilding);
+}
+
+bool RoutingSession::IsCalculating() const
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  return m_router && m_router->IsCalculating();
 }
 
 bool RoutingSession::IsBuildingOnly() const
@@ -837,6 +846,12 @@ void RoutingSession::SetRoutingCallbacks(ReadyCallback const & buildReadyCallbac
   m_rebuildReadyCallback = rebuildReadyCallback;
   m_needMoreMapsCallback = needMoreMapsCallback;
   m_removeRouteCallback = removeRouteCallback;
+}
+
+void RoutingSession::SetRebuildFailedCallback(RemoveRouteCallback const & rebuildFailedCallback)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  m_rebuildFailedCallback = rebuildFailedCallback;
 }
 
 void RoutingSession::SetSpeedCamShowCallback(SpeedCameraShowCallback && callback)

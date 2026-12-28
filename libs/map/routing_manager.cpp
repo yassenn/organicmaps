@@ -423,6 +423,7 @@ RoutingManager::RoutingManager(Callbacks && callbacks, Delegate & delegate)
   }, [this](uint64_t routeId, storage::CountriesSet const & absentCountries)
   { OnNeedMoreMaps(routeId, absentCountries); }, [this](RouterResultCode code) { OnRemoveRoute(code); });
 
+  m_routingSession.SetRebuildFailedCallback([this](RouterResultCode code) { CheckRoadBlocks(code); });
   m_routingSession.SetExtraRouteCallback([this](RoutesResult const & result) { OnExtraRouteReady(result); });
 
   m_routingSession.SetCheckpointCallback([this](size_t passedCheckpointIdx)
@@ -655,7 +656,7 @@ bool RoutingManager::SetRoadBlocks(traffic::AllMwmTrafficInfo && blocks)
 
   // A route that is being built is not started again: that would take longer, and from where the old one began.
   // CheckRoadBlocks looks at it when it is there.
-  bool const isBuilding = m_routingSession.IsBuilding();
+  bool const isBuilding = m_routingSession.IsCalculating();
   if (isBuilding)
     m_routeBlocks.OnChangeWhileBuilding(m_roadBlocks);
   m_roadBlocks = std::move(blocks);
@@ -666,12 +667,16 @@ bool RoutingManager::SetRoadBlocks(traffic::AllMwmTrafficInfo && blocks)
 
 void RoutingManager::CheckRoadBlocks(RouterResultCode code)
 {
-  if (!m_routeBlocks.OnRouteReady(m_roadBlocks, code == RouterResultCode::NoError))
-    return;
+  if (m_routeBlocks.OnRouteReady(m_roadBlocks, code == RouterResultCode::NoError))
+    RebuildIfNewBlockOnRoute();
+}
+
+void RoutingManager::RebuildIfNewBlockOnRoute()
+{
   // After everybody has got the route.
   GetPlatform().RunTask(Platform::Thread::Gui, [this]()
   {
-    if (!m_routingSession.IsBuilding() && HasNewBlockOnRoute())
+    if (!m_routingSession.IsCalculating() && HasNewBlockOnRoute())
       m_routingSession.SetRoadBlocks(m_roadBlocks, true /* rebuild */);
   });
 }
@@ -1288,6 +1293,8 @@ bool RoutingManager::SwapActiveAlternative(size_t idx)
   { hasWarnings = InsertRoute(result); });
   LoadRouteHeights();
   CallRouteBuilded(hasWarnings ? RouterResultCode::HasWarnings : RouterResultCode::NoError, storage::CountriesSet());
+  // The variants that were not active have not been looked at.
+  RebuildIfNewBlockOnRoute();
   return true;
 }
 
@@ -1915,7 +1922,10 @@ void RoutingManager::CheckLocationForRouting(location::GpsInfo const & info)
   {
     m_routingSession.RebuildRoute(mercator::FromLatLon(info.m_latitude, info.m_longitude),
                                   [this](RoutesResult const & result, RouterResultCode code)
-    { OnRebuildRouteReady(result, code); }, nullptr /* needMoreMapsCallback */, nullptr /* removeRouteCallback */,
+    {
+      OnRebuildRouteReady(result, code);
+      CheckRoadBlocks(code);
+    }, nullptr /* needMoreMapsCallback */, [this](RouterResultCode code) { CheckRoadBlocks(code); },
                                   RouterDelegate::kNoTimeout, SessionState::RouteRebuilding,
                                   true /* adjustToPrevRoute */);
   }

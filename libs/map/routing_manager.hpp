@@ -473,7 +473,9 @@ private:
   std::shared_ptr<routing::NumMwmIds> m_numMwmIDs;
   // True when the current route takes a segment that was closed after the route was built.
   bool HasNewBlockOnRoute() const;
+  /// To be called when the building of a route has ended, well or not.
   void CheckRoadBlocks(routing::RouterResultCode code);
+  void RebuildIfNewBlockOnRoute();
 
   traffic::AllMwmTrafficInfo m_roadBlocks;
   road_closure::RouteBlocks<traffic::AllMwmTrafficInfo> m_routeBlocks;

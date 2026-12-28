@@ -56,6 +56,8 @@ public:
   /// Stops searching for more variants and drops the found ones which are not returned yet.
   /// Does nothing until the main route is returned.
   void CancelExtraRoutes();
+  /// The last request has got neither a route nor an error yet.
+  bool IsCalculating();
   /// Drops the last request, whatever is already found for it.
   void CancelRequest();
 
