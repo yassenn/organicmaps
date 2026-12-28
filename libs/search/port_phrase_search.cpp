@@ -209,6 +209,7 @@ private:
   {
     Start,
     WorldTowns,
+    LongerNames,
     AllTowns,
     ShownPort,
     End
@@ -218,20 +219,29 @@ private:
   {
     switch (m_step)
     {
-    case Step::Start:
-      m_step = Step::WorldTowns;
-      m_townQuery.m_isFinished = m_isTownFinished;
-      return MakePlaceSearchParams(m_params, m_townQuery, Mode::Downloader);
+    case Step::Start: m_step = Step::WorldTowns; return MakePlaceSearchParams(m_params, m_townQuery, Mode::Downloader);
 
     case Step::WorldTowns:
       AddTowns();
       if (HasKnownTownNearby(m_towns, GetUserPoints(m_params)))
         return FindPortOfTown();
-      if (IsNotTown())
+      // It is not worth looking for a village with this name in all maps after every letter.
+      if (!m_isTownFinished && !HasFullName())
+      {
+        // "puerto de Algeciras a Sevilla".
+        if (!SplitRoutePhrase(m_townQuery.m_name).empty())
+          return {};
+        m_step = Step::LongerNames;
+        return MakePlaceSearchParams(m_params, GetUnfinishedQuery(), Mode::Downloader);
+      }
+      return FindInAllMaps();
+
+    case Step::LongerNames:
+      // "puerto de Barcel".
+      if (HasKnownTownNearby(GetRoutePlaces(m_results, GetUnfinishedQuery(), m_dataSource, m_infoGetter),
+                             GetUserPoints(m_params), PlaceMatch::Prefix))
         return {};
-      m_step = Step::AllTowns;
-      m_townQuery.m_isFinished = true;
-      return MakePlaceSearchParams(m_params, m_townQuery, Mode::Everywhere);
+      return FindInAllMaps();
 
     case Step::AllTowns: AddTowns(); return FindPortOfTown();
 
@@ -248,14 +258,22 @@ private:
       m_towns.push_back(std::move(town));
   }
 
-  // It is not worth looking for a village with this name in all maps after every letter.
-  bool IsNotTown() const
+  bool HasFullName() const
   {
-    if (base::AnyOf(m_towns, [](RoutePlace const & town) { return town.m_match >= PlaceMatch::Part; }))
-      return false;
-    // "puerto de Barcel" or "puerto de Algeciras a Sevilla".
-    return HasKnownTownNearby(m_towns, GetUserPoints(m_params), PlaceMatch::Prefix) ||
-           !SplitRoutePhrase(m_townQuery.m_name).empty();
+    return base::AnyOf(m_towns, [](RoutePlace const & town) { return town.m_match >= PlaceMatch::Part; });
+  }
+
+  PlaceQuery GetUnfinishedQuery() const
+  {
+    auto query = m_townQuery;
+    query.m_isFinished = false;
+    return query;
+  }
+
+  SearchParams FindInAllMaps()
+  {
+    m_step = Step::AllTowns;
+    return MakePlaceSearchParams(m_params, m_townQuery, Mode::Everywhere);
   }
 
   std::optional<SearchParams> FindPortOfTown()
@@ -324,8 +342,9 @@ private:
                                          m2::PointD const & center, double radius) const
   {
     Retrieval const retrieval(context, m_cancellable);
-    auto const retrieve = [&retrieval](auto const & words)
+    auto const retrieve = [&](auto const & words)
     {
+      BailIfCancelled(m_cancellable);
       SearchTrieRequest<strings::UniStringDFA> request;
       for (auto const & word : words)
         request.m_names.emplace_back(word);
@@ -389,6 +408,7 @@ private:
   {
     std::optional<FeatureID> ferry;
     double best = radius;
+    BailIfCancelled(m_cancellable);
     CategoriesCache cache(FerryTerminals(), m_cancellable);
     cache.Get(context).ForEach([&](uint64_t index)
     {
