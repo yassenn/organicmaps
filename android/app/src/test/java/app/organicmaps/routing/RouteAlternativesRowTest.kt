@@ -72,8 +72,9 @@ class RouteAlternativesRowTest {
     layout()
   }
 
+  /** The app builds the row twice for each finished plan, before the screen is laid out. */
   private fun show(count: Int, active: Int = 0) {
-    row.show(Array(count) { RouteAlt(it, 0, 0.0, it == active, 0.0, 0.0) })
+    repeat(2) { row.show(Array(count) { RouteAlt(it, 0, 0.0, it == active, 0.0, 0.0) }) }
     layout()
     scroll.viewTreeObserver.dispatchOnPreDraw()
   }
@@ -206,6 +207,16 @@ class RouteAlternativesRowTest {
     assertWhollyVisible(0)
     swipeToEnd(RIGHT)
     assertWhollyVisible(2)
+  }
+
+  @Test
+  fun `right to left keeps the active route in view on a new screen and after a wider plan`() {
+    open("ar-ldrtl-w384dp-h832dp-xhdpi")
+    show(3, active = 2)
+    assertWhollyVisible(2)
+    row.hide()
+    show(2)
+    assertWhollyVisible(0)
   }
 
   private companion object {

@@ -8,6 +8,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.OneShotPreDrawListener;
 import app.organicmaps.R;
@@ -37,8 +38,13 @@ final class RouteAlternativesRow
   private final LinearLayout mChips;
   @NonNull
   private final Callback mCallback;
-  // Place of the active variant when it was last scrolled into view.
+  // Place of the active variant that is, or is about to be, scrolled into view.
   private int mRevealed = NONE;
+  private boolean mIsRevealPending;
+  // Width of all the chips when the scroll position was last settled.
+  private int mSettledWidth;
+  @Nullable
+  private OneShotPreDrawListener mSettler;
 
   RouteAlternativesRow(@NonNull View panel, @NonNull Callback callback)
   {
@@ -49,7 +55,6 @@ final class RouteAlternativesRow
 
   void show(@NonNull RouteAlt[] alternatives)
   {
-    final int oldWidth = mChips.getWidth();
     mChips.removeAllViews();
     final LayoutInflater inflater = LayoutInflater.from(mChips.getContext());
     int active = NONE;
@@ -65,11 +70,12 @@ final class RouteAlternativesRow
     if (active != mRevealed)
     {
       mRevealed = active;
-      OneShotPreDrawListener.add(mScroll, this::reveal);
+      mIsRevealPending = true;
     }
-    else if (mScroll.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL)
-      // Scrolling counts from the left, but a longer row grows to the left here.
-      OneShotPreDrawListener.add(mScroll, () -> mScroll.scrollBy(mChips.getWidth() - oldWidth, 0));
+    // The row can be rebuilt several times before it is laid out: settle it once.
+    if (mSettler != null)
+      mSettler.removeListener();
+    mSettler = OneShotPreDrawListener.add(mScroll, this::settleScroll);
   }
 
   void hide()
@@ -79,13 +85,18 @@ final class RouteAlternativesRow
     mRevealed = NONE;
   }
 
-  /** Scrolls just enough to show the whole active variant. */
-  private void reveal()
+  private void settleScroll()
   {
-    final View chip = mChips.getChildAt(mRevealed);
-    if (chip != null)
+    final View active = mChips.getChildAt(mRevealed);
+    if (mIsRevealPending && active != null)
+      // Scrolls just enough to show the whole active variant.
       mScroll.requestChildRectangleOnScreen(
-          mChips, new Rect(chip.getLeft(), chip.getTop(), chip.getRight(), chip.getBottom()), true);
+          mChips, new Rect(active.getLeft(), active.getTop(), active.getRight(), active.getBottom()), true);
+    else if (mScroll.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL)
+      // Scrolling counts from the left, but a longer row grows to the left here.
+      mScroll.scrollBy(mChips.getWidth() - mSettledWidth, 0);
+    mIsRevealPending = false;
+    mSettledWidth = mChips.getWidth();
   }
 
   @NonNull
