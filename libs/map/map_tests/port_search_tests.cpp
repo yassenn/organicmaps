@@ -722,7 +722,7 @@ UNIT_CLASS_TEST(PortSearchTest, PortSearch_Articles)
   auto const elPuerto = City(36.6, -6.23, {{"default", "El Puerto de Santa María"}}, 119);
   auto const elPort = City(42.336, 3.2, {{"default", "El Port de la Selva"}}, 80);
   TestVillage const grove(mercator::FromLatLon(42.49, -8.86), "O Grove", "default", 95);
-  TestVillage const grado(mercator::FromLatLon(36.8, -4.6), "El Grado", "default", 60);
+  TestVillage const grado(mercator::FromLatLon(39.47, -0.376), "El Grado", "default", 60);
   BuildWorld([&](TestMwmBuilder & builder)
   {
     for (auto const & city : {selva, santaMaria, elPuerto, elPort})
@@ -734,11 +734,11 @@ UNIT_CLASS_TEST(PortSearchTest, PortSearch_Articles)
     builder.Add(elPuerto);
     builder.Add(Poi(36.301, -5.701, "Puerto Santa María", {{"leisure", "marina"}}));
   });
-  BuildCountryAt(36.8, -4.6, [&](TestMwmBuilder & builder)
+  BuildCountryAt(39.47, -0.376, [&](TestMwmBuilder & builder)
   {
     builder.Add(grado);
-    builder.Add(Poi(36.81, -4.61, "Puerto del Grado", {{"leisure", "marina"}}));
-    builder.Add(Poi(36.8, -4.6, "Bar Puerto de Grado", {{"amenity", "bar"}}));
+    builder.Add(Poi(39.475, -0.37, "Puerto del Grado", {{"leisure", "marina"}}));
+    builder.Add(Poi(39.47, -0.375, "Bar Puerto de Grado", {{"amenity", "bar"}}));
   });
   BuildCountryAt(42.0, 2.8, [&](TestMwmBuilder & builder)
   {
@@ -754,7 +754,7 @@ UNIT_CLASS_TEST(PortSearchTest, PortSearch_Articles)
   });
 
   // The article of the town is joined with the preposition in the name of its port.
-  SetViewport(36.72, -4.42);
+  SetViewport(39.47, -0.376);
   for (auto const query : {"puerto de Grado", "port of Grado", "puerto de El Grado"})
     CheckFirst(query, "es", "Puerto del Grado|leisure-marina");
   SetViewport(42.49, -8.86);

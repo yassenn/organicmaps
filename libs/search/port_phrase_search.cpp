@@ -1,5 +1,6 @@
 #include "search/port_phrase_search.hpp"
 
+#include "search/cancel_exception.hpp"
 #include "search/categories_cache.hpp"
 #include "search/feature_offset_match.hpp"
 #include "search/mode.hpp"
@@ -46,6 +47,8 @@ namespace search
 namespace
 {
 using Tokens = std::vector<strings::UniString>;
+
+using Clock = std::chrono::steady_clock;
 
 // "Santa Cruz de la Palma" and the like. Longer queries are hardly names of towns.
 size_t constexpr kMaxWords = 8;
@@ -105,6 +108,26 @@ public:
   }
 };
 
+// Settlements and natural places, which may be named like a port: "Port of Spain", mountain pass "Puerto de Málaga".
+class IsPlaceChecker : public ftypes::BaseCheckerEx
+{
+  IsPlaceChecker()
+    : ftypes::BaseCheckerEx({{"place"}, {"boundary", "administrative"}, {"mountain_pass"}, {"natural"}})
+    , m_other({{"place", "square"}, {"natural", "water"}, {"natural", "bay"}})
+  {}
+
+  // Not settlements or parts of a port.
+  ftypes::BaseCheckerEx const m_other;
+
+public:
+  DECLARE_CHECKER_INSTANCE(IsPlaceChecker);
+
+  bool operator()(feature::TypesHolder const & types) const
+  {
+    return base::AnyOf(types, [this](uint32_t type) { return BaseCheckerEx::operator()(type) && !m_other(type); });
+  }
+};
+
 std::vector<uint32_t> FerryTerminals()
 {
   return {classif().GetTypeByPath({"amenity", "ferry_terminal"})};
@@ -130,11 +153,16 @@ public:
              SearchParams params, SearchParams::TimeDurationT maxTime)
     : m_dataSource(dataSource)
     , m_infoGetter(infoGetter)
-    , m_queryTokens(NormalizeAndTokenizeString(params.m_query))
     , m_params(std::move(params))
     , m_maxTime(maxTime)
   {
     m_townQuery.m_name = std::move(town);
+
+    // One or two letters are too few for a beginning of a name.
+    size_t letters = 0;
+    for (auto const & token : NormalizeAndTokenizeString(m_townQuery.m_name))
+      letters += token.size();
+    m_isTownFinished = m_params.m_query.ends_with(' ') || letters < 3;
   }
 
   // Returns the next search of the request, the usual search with |onResults| is the last one.
@@ -143,15 +171,20 @@ public:
     if (m_step == Step::End)
       return {};
     if (m_step == Step::Start)
+    {
       m_timer.Reset();
+      m_deadline = Clock::now() + m_maxTime;
+      m_cancellable.SetDeadline(m_deadline);
+    }
 
     // The port which is already found is taken in any case.
-    if (!m_isCancelled && (m_step == Step::ShownPort || m_timer.TimeElapsed() < m_maxTime))
+    if (!m_isCancelled && (m_step == Step::ShownPort || Clock::now() < m_deadline))
     {
       if (auto params = NextLookup())
       {
         m_results.Clear();
         params->m_onStarted = nullptr;
+        params->m_timeout = std::max(SearchParams::TimeDurationT(0), m_deadline - Clock::now());
         params->m_onResults = [self](Results const & results)
         {
           if (!results.IsEndMarker())
@@ -185,16 +218,20 @@ private:
   {
     switch (m_step)
     {
-    case Step::Start: m_step = Step::WorldTowns; return MakePlaceSearchParams(m_params, m_townQuery, Mode::Downloader);
+    case Step::Start:
+      m_step = Step::WorldTowns;
+      m_townQuery.m_isFinished = m_isTownFinished;
+      return MakePlaceSearchParams(m_params, m_townQuery, Mode::Downloader);
 
     case Step::WorldTowns:
       AddTowns();
-      if (!HasKnownTownNearby(m_towns, GetUserPoints(m_params)))
-      {
-        m_step = Step::AllTowns;
-        return MakePlaceSearchParams(m_params, m_townQuery, Mode::Everywhere);
-      }
-      return FindPortOfTown();
+      if (HasKnownTownNearby(m_towns, GetUserPoints(m_params)))
+        return FindPortOfTown();
+      if (IsNotTown())
+        return {};
+      m_step = Step::AllTowns;
+      m_townQuery.m_isFinished = true;
+      return MakePlaceSearchParams(m_params, m_townQuery, Mode::Everywhere);
 
     case Step::AllTowns: AddTowns(); return FindPortOfTown();
 
@@ -211,12 +248,22 @@ private:
       m_towns.push_back(std::move(town));
   }
 
+  // It is not worth looking for a village with this name in all maps after every letter.
+  bool IsNotTown() const
+  {
+    if (base::AnyOf(m_towns, [](RoutePlace const & town) { return town.m_match >= PlaceMatch::Part; }))
+      return false;
+    // "puerto de Barcel" or "puerto de Algeciras a Sevilla".
+    return HasKnownTownNearby(m_towns, GetUserPoints(m_params), PlaceMatch::Prefix) ||
+           !SplitRoutePhrase(m_townQuery.m_name).empty();
+  }
+
   std::optional<SearchParams> FindPortOfTown()
   {
     auto const town = ChoosePlace(m_towns, GetUserPoints(m_params));
     if (!town || town->m_match < PlaceMatch::Part)
       return {};
-    // A less suitable town must not replace the one without a map.
+    // A smaller or more distant town must not replace the one without a map: the user is offered to download it.
     auto handle =
         m_dataSource.GetMwmHandleById(m_dataSource.GetMwmIdByCountryFile(platform::CountryFile(town->m_countryId)));
     if (!handle.IsAlive() || !handle.GetValue()->HasSearchIndex())
@@ -231,12 +278,21 @@ private:
                                                        ftypes::IsLocalityChecker::Instance().GetType(ft));
     });
 
-    MwmContext const context(std::move(handle));
-    auto found = FindNamedPort(context, townNames, town->m_center, std::max(radius, kMinPortRadiusMeters));
-    if (!found)
+    std::optional<FeatureID> found;
+    try
     {
-      found = FindFerryTerminal(context, town->m_center, std::max(radius, kMinFerryRadiusMeters));
-      m_isNamedPort = false;
+      MwmContext const context(std::move(handle));
+      found = FindNamedPort(context, townNames, town->m_center, std::max(radius, kMinPortRadiusMeters));
+      if (!found)
+      {
+        found = FindFerryTerminal(context, town->m_center, std::max(radius, kMinFerryRadiusMeters));
+        m_isNamedPort = false;
+      }
+    }
+    catch (CancelException const &)
+    {
+      // Out of time.
+      return {};
     }
     if (!found)
       return {};
@@ -267,7 +323,7 @@ private:
   std::optional<FeatureID> FindNamedPort(MwmContext const & context, std::vector<std::string> const & townNames,
                                          m2::PointD const & center, double radius) const
   {
-    Retrieval const retrieval(context, m_neverCancelled);
+    Retrieval const retrieval(context, m_cancellable);
     auto const retrieve = [&retrieval](auto const & words)
     {
       SearchTrieRequest<strings::UniStringDFA> request;
@@ -291,6 +347,9 @@ private:
       strings::Tokenize(townName, ";/", [&](std::string_view name)
       {
         auto tokens = NormalizeAndTokenizeString(name);
+        // "Porto do Grove" is the port of "O Grove".
+        if (tokens.size() > 1 && IsArticle(tokens[0]))
+          tokens.erase(tokens.begin());
         base::EraseIf(tokens, &IsStopWord);
         if (tokens.empty() || !checked.insert(tokens).second)
           return;
@@ -330,7 +389,7 @@ private:
   {
     std::optional<FeatureID> ferry;
     double best = radius;
-    CategoriesCache cache(FerryTerminals(), m_neverCancelled);
+    CategoriesCache cache(FerryTerminals(), m_cancellable);
     cache.Get(context).ForEach([&](uint64_t index)
     {
       LoadFeature(FeatureID(context.GetId(), base::asserted_cast<uint32_t>(index)), [&](FeatureType & ft)
@@ -345,7 +404,8 @@ private:
     return ferry;
   }
 
-  // What is put first is chosen once, when the first results are known: later the list must only grow.
+  // What is put first is chosen once, when the first results are known: later the list must only grow. So a place named
+  // like the query doesn't matter in the next batches.
   void OnOrdinaryResults(Results const & results)
   {
     bool const hasResults =
@@ -362,6 +422,8 @@ private:
       return;
     }
 
+    // The list is not longer than without the port or than the limit.
+    size_t const maxCount = std::max(results.GetCount(), m_params.m_maxNumResults);
     Results res;
     bool isAdded = false;
     auto const addPort = [&]
@@ -374,6 +436,8 @@ private:
     {
       if (!result.IsSuggest())
         addPort();
+      if (res.GetCount() == maxCount)
+        break;
       if (result.GetResultType() != Result::Type::Feature ||
           (result.GetFeatureID() != m_port->GetFeatureID() && !result.IsEqualFeature(*m_port)))
         res.AddResultNoChecks(Result(result));
@@ -388,45 +452,54 @@ private:
 
   void ChooseFirst(Results const & results)
   {
+    std::optional<Result> exactPort;
     for (auto const & result : results)
     {
       if (result.GetResultType() != Result::Type::Feature)
         continue;
 
-      bool isExact = false;
-      bool isPort = false;
+      bool isPlace = false;
       LoadFeature(result.GetFeatureID(), [&](FeatureType & ft)
       {
-        ForEachNamePart(
-            ft, [&](std::string_view name) { isExact = isExact || NormalizeAndTokenizeString(name) == m_queryTokens; });
-        isPort = IsPortChecker::Instance()(feature::TypesHolder(ft));
-      });
-      if (!isExact)
-        continue;
+        // "El Puerto de Santa María" is the exact name for "puerto de Santa María".
+        bool isExact = false;
+        ft.ForEachName([&](int8_t, std::string_view name)
+        { isExact = isExact || MatchPlaceName(name, m_params.m_query, true /* isFinished */) == PlaceMatch::Full; });
+        if (!isExact)
+          return;
 
-      // "Port of Spain" is a city, "Puerto de Málaga" may be a mountain pass.
-      if (!isPort)
+        feature::TypesHolder const types(ft);
+        isPlace = IsPlaceChecker::Instance()(types);
+        if (!isPlace && !exactPort && IsPortChecker::Instance()(types))
+          exactPort = result;
+      });
+      if (isPlace)
+      {
         m_port.reset();
-      else if (!m_port || !m_isNamedPort)
-        m_port = result;
-      return;
+        return;
+      }
     }
+
+    // The port of the nearest town is better than another port with this name, but a ferry terminal is not.
+    if (exactPort && (!m_port || !m_isNamedPort))
+      m_port = exactPort;
   }
 
   DataSource const & m_dataSource;
   storage::CountryInfoGetter const & m_infoGetter;
-  Tokens const m_queryTokens;
   SearchParams m_params;
   SearchParams::TimeDurationT const m_maxTime;
   PlaceQuery m_townQuery;
+  bool m_isTownFinished = true;
 
   Step m_step = Step::Start;
   base::Timer m_timer;
   // Of the last lookup.
   Results m_results;
   bool m_isCancelled = false;
-  // The index is read fast enough.
-  base::Cancellable const m_neverCancelled;
+  // Stops reading of the index in time.
+  base::Cancellable m_cancellable;
+  Clock::time_point m_deadline;
 
   std::vector<RoutePlace> m_towns;
 
