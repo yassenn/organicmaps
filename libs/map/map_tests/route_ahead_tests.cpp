@@ -19,11 +19,11 @@ std::vector<route_ahead::Point> Collect(double behindM, double aheadM, size_t cu
                               [](size_t i) { return i == 3; });
 }
 
-UNIT_TEST(RouteAhead_WholeSegmentsAroundTheCar)
+UNIT_TEST(RouteAhead_AroundTheCar)
 {
   auto const points = Collect(100 /* behindM */, 100 /* aheadM */);
   TEST_EQUAL(points.size(), 4, ());
-  TEST_ALMOST_EQUAL_ABS(points.front().m_point.m_lon, 1.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(points.front().m_point.m_lon, 1.5, 1e-9, ());
   TEST_ALMOST_EQUAL_ABS(points.back().m_point.m_lon, 4.0, 1e-9, ());
   TEST(!points[0].m_isTunnel, ());
   TEST(!points[1].m_isTunnel, ());

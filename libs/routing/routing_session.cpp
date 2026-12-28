@@ -697,8 +697,8 @@ void RoutingSession::ReturnOnRoute(location::GpsInfo const & info)
   if (!IsOnRoute() || !IsRouteValid())
     return;
 
-  // Further than an estimate gets wrong in a long tunnel.
-  double constexpr kMaxBackM = 1500.0;
+  // A car in a jam may be far behind its estimate in a long tunnel.
+  double constexpr kMaxBackM = 12000.0;
   if (m_route->MoveIteratorBack(info, kMaxBackM))
   {
     m_moveAwayCounter = 0;

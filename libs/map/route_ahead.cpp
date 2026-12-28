@@ -25,10 +25,18 @@ std::vector<Point> Collect(std::vector<m2::PointD> const & points, std::vector<d
   while (to + 1 < end && segDistancesM[to] - currentM < aheadM)
     ++to;
 
+  // The first segment may be much longer than |behindM|.
+  double const startM = from > 0 ? segDistancesM[from - 1] : 0.0;
+  double const lengthM = segDistancesM[from] - startM;
+  double const skippedM = currentM - behindM - startM;
+  m2::PointD start = points[from];
+  if (skippedM > 0.0 && skippedM < lengthM)
+    start += (points[from + 1] - points[from]) * (skippedM / lengthM);
+
   std::vector<Point> res;
   res.reserve(to - from + 2);
   for (size_t i = from; i <= to; ++i)
-    res.push_back({mercator::ToLatLon(points[i]), isTunnel(i)});
+    res.push_back({mercator::ToLatLon(i == from ? start : points[i]), isTunnel(i)});
   res.push_back({mercator::ToLatLon(points[to + 1]), false});
   return res;
 }

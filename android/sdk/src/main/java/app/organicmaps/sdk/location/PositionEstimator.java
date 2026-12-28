@@ -59,6 +59,7 @@ final class PositionEstimator
   // The car is slower or faster than its last speed: the bends tell where it is.
   private static final double MAX_WAY_PART = 2.2;
   private static final double MAX_CAR_SPEED = 38;
+  private static final double MAX_JUMP_M = 1000;
   private static final double BY_BENDS_M = 150;
 
   // How far a guess goes.
@@ -193,6 +194,12 @@ final class PositionEstimator
   boolean isWaiting()
   {
     return isEstimating() || (mState == State.IDLE && mLastFix != null && mIsCarSpeedTrusted);
+  }
+
+  /** @return true if the last estimate may be behind the one before: it is placed by the bends of the route. */
+  boolean isMovedBack()
+  {
+    return mState == State.ON_ROUTE && !mIsCarSpeedTrusted && mAlongM < mByBendsUntilM;
   }
 
   /** @return true once the car drives. */
@@ -532,10 +539,11 @@ final class PositionEstimator
     final double farthest =
         Math.min((mAlongM - mStartAlongM) * MAX_WAY_PART, (mTimeS - mLastFix.timeS) * MAX_CAR_SPEED);
     // It may also have stood since the last fix.
-    final double place = mAhead.findBearing(mRouteBearing, LEAVING_DEG, mAlongM, mStartAlongM,
-                                            Geo.clamp(mStartAlongM + farthest, mAlongM, mAhead.length()));
-    if (Double.isNaN(place))
+    final double found = mAhead.findBearing(mRouteBearing, LEAVING_DEG, mAlongM, mStartAlongM,
+                                            Geo.clamp(mStartAlongM + farthest, mAlongM, Math.min(mAhead.length(), mAlongM + MAX_JUMP_M)));
+    if (Double.isNaN(found))
       return false;
+    final double place = Math.min(found, getFarthestM());
     mIsWaitingForBend = place < mAlongM;
     mAlongM = place;
     mByBendsUntilM = mAlongM + BY_BENDS_M;
@@ -594,15 +602,20 @@ final class PositionEstimator
   {
     if (Double.isNaN(mTunnelEndM))
       findTunnel(mAlongM);
+    final double max = getFarthestM();
+    mIsHeld = mAlongM >= max;
+    mAlongM = Math.min(mAlongM, max);
+  }
+
+  private double getFarthestM()
+  {
     double max = mAhead.length();
     if (max < AHEAD_M)
       max -= mIsCarSpeedTrusted ? Geo.clamp(getErrorM(), MIN_BEFORE_STOP_M, BEFORE_STOP_M) : BEFORE_STOP_M;
     if (!Double.isNaN(mTunnelEndM))
       max = Math.min(max, mTunnelEndM + getAfterTunnelM());
     // Never behind the last fix.
-    max = Math.max(max, mStartAlongM);
-    mIsHeld = mAlongM >= max;
-    mAlongM = Math.min(mAlongM, max);
+    return Math.max(max, mStartAlongM);
   }
 
   private void placeOnRoute()

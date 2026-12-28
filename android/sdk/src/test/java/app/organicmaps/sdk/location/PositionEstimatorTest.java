@@ -407,4 +407,38 @@ public class PositionEstimatorTest
     assertFalse(mEstimator.onFix(new PositionEstimator.Fix(mNow - 60, p[0], p[1], 5, SPEED, 0), true, mNow));
     assertAt(500 + 15 * SPEED, 6, drive(5, 0));
   }
+
+  @Test
+  public void aPositionReportedTooLateIsRefused()
+  {
+    start(new Road().add(0, 5000, true));
+    goodFix(500, SPEED);
+    drive(10, 0);
+    final double[] p = mRoad.at(600);
+    assertFalse(mEstimator.onFix(new PositionEstimator.Fix(mNow - 4, p[0], p[1], 5, SPEED, 0), true, mNow));
+    assertTrue(mEstimator.isEstimating());
+  }
+
+  @Test
+  public void theBendsDoNotTakeItPastAStop()
+  {
+    // The stop is right behind the corner.
+    start(new Road().add(0, 600, true).add(90, 20, true));
+    goodFix(0, 10);
+    drive(30, 0);
+    drive(3, 90);
+    assertAt(540, 6, drive(20, 0));
+    assertTrue(mEstimator.isEstimating());
+  }
+
+  @Test
+  public void tellsWhenItGoesBack()
+  {
+    start(new Road().add(0, 1000, true).add(90, 4000, true));
+    goodFix(0, SPEED);
+    drive(55, 0);
+    assertFalse(mEstimator.isMovedBack());
+    drive(20, 0);
+    assertTrue(mEstimator.isMovedBack());
+  }
 }

@@ -229,6 +229,12 @@ public class LocationHelper implements BaseLocationProvider.Listener
     final PositionEstimator.Fix fix = mEstimator.estimate(nowSeconds());
     if (mEstimator.isWaiting())
       mHandler.postDelayed(mEstimateRunnable, ESTIMATE_INTERVAL_MS);
+    else
+    {
+      // No position may come any more to switch it off. It starts again when the car drives.
+      mTurnSensor.stop();
+      mEstimator.setHasGyroscope(false);
+    }
     if (fix == null)
       return;
 
@@ -245,6 +251,10 @@ public class LocationHelper implements BaseLocationProvider.Listener
     // By the clock of the GPS, the one of the phone may be another.
     location.setTime(mLastRealLocation.getTime() + (now - mLastRealLocation.getElapsedRealtimeNanos()) / 1_000_000);
     Logger.d(TAG, "estimated location = " + location);
+
+    // The engine only goes forward on the route and would take the car for lost.
+    if (mEstimator.isMovedBack())
+      Framework.nativeReturnOnRoute(fix.lat, fix.lon, (float) fix.accuracyM, (float) fix.bearing);
 
     mLastEstimateMs = SystemClock.elapsedRealtime();
     mSavedLocation = location;
