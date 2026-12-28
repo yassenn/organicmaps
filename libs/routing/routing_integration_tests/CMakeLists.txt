@@ -29,6 +29,7 @@ set(SRC
   speed_camera_notifications_tests.cpp
   street_names_test.cpp
   transit_route_test.cpp
+  travel_time_real_maps_tests.cpp
   turn_at_junction_tests.cpp
   turn_test.cpp
 )
