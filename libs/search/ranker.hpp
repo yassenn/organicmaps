@@ -77,6 +77,9 @@ public:
   // that may take a considerable amount of time to compute.
   Result MakeResult(RankerResult const & rankerResult, bool needAddress, bool needHighlighting) const;
 
+  // Makes the result for the known feature with the same name, address etc. as the search does.
+  Result MakeResult(FeatureType & ft, std::string const & countryFileName) const;
+
   void SuggestStrings();
 
   virtual void AddPreRankerResults(std::vector<PreRankerResult> && preRankerResults)

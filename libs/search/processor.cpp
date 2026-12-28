@@ -593,7 +593,13 @@ void Processor::Search(SearchParams params)
       // SearchCoordinates() always emits a pin for any coordinate it recognises, but only returns true
       // for an unambiguous coordinate request; an ambiguous one (Irish Grid / ITM) returns false here
       // so the normal search still runs, with the coordinate shown on top.
-      if (!SearchCoordinates() && !SearchDebug())
+      if (params.m_onlyFeature.IsValid())
+      {
+        FeaturesLoaderGuard const guard(m_dataSource, params.m_onlyFeature.m_mwmId);
+        if (auto ft = guard.GetFeatureByIndex(params.m_onlyFeature.m_index))
+          m_emitter.AddResultNoChecks(m_ranker.MakeResult(*ft, guard.GetCountryFileName()));
+      }
+      else if (!SearchCoordinates() && !SearchDebug())
       {
         SearchPlusCode();
         SearchPostcode();
