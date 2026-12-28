@@ -2,20 +2,24 @@
 
 #include "drape_frontend/animation_system.hpp"
 #include "drape_frontend/drape_frontend_tests/visual_params_fixture.hpp"
+#include "drape_frontend/my_position_controller.hpp"
 #include "drape_frontend/navigator.hpp"
 #include "drape_frontend/screen_operations.hpp"
 #include "drape_frontend/tile_utils.hpp"
 #include "drape_frontend/user_event_stream.hpp"
 
 #include "geometry/any_rect2d.hpp"
+#include "geometry/mercator.hpp"
 #include "geometry/screenbase.hpp"
 
+#include "base/logging.hpp"
 #include "base/math.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -73,6 +77,12 @@ public:
   {
     bool modelViewChanged, viewportChanged, activeFrame;
     m_stream.ProcessEvents(modelViewChanged, viewportChanged, activeFrame);
+  }
+
+  template <class Event, class... Args>
+  void Add(Args &&... args)
+  {
+    m_stream.AddEvent(make_unique_dp<Event>(std::forward<Args>(args)...));
   }
 
   template <class Event, class... Args>
@@ -140,11 +150,15 @@ public:
     FinishAnimations();
   }
 
+  void AdvanceTime(double seconds)
+  {
+    Advance(seconds);
+    m_stream.AdvanceAutoTilt(seconds);
+  }
+
   void Frame()
   {
-    double constexpr kFrameSec = 1.0 / 30.0;
-    Advance(kFrameSec);
-    m_stream.AdvanceAutoTilt(kFrameSec);
+    AdvanceTime(1.0 / 30.0);
     Process();
   }
 
@@ -941,5 +955,341 @@ UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_TilesWithinLimit)
       TEST_LESS_OR_EQUAL(driving, most, (azimuth, scale));
     }
   }
+}
+
+/// A phone with a dense screen: the fingers go 30 pixels before a gesture is recognized.
+class PhoneFixture
+{
+public:
+  PhoneFixture() { df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */); }
+};
+
+/// The way of two real fingers: they are not level, not equally fast, not parallel and never still.
+struct Hand
+{
+  char const * m_name;
+  m2::PointD m_between;       // From the first finger to the second one.
+  double m_direction;         // Of the way up, degrees off the vertical.
+  double m_ratio = 1.0;       // The way of the second finger to that of the first one.
+  double m_late = 0.0;        // Seconds from the start of the first finger to that of the second one.
+  double m_spread = 0.0;      // Degrees between the ways.
+  double m_arc = 0.0;         // Degrees of the turn of the way until its end.
+  bool m_isDragFirst = false; // One finger drags the map before the other comes.
+};
+
+m2::PointD Turned(double way, double degrees)
+{
+  double const a = math::DegToRad(degrees);
+  return {way * std::sin(a), -way * std::cos(a)};
+}
+
+/// @return true if it was a tilt.
+template <class AnyMap>
+bool Swipe(AnyMap & map, Hand const & hand, double way = 700.0, double duration = 0.35)
+{
+  double constexpr kFrame = 1.0 / 60.0;
+  m2::PointD start1 = m2::PointD(540, 1500) - hand.m_between * 0.5;
+  m2::PointD const start2 = m2::PointD(540, 1500) + hand.m_between * 0.5;
+  int const tilts = map.m_tilts;
+  int const scales = map.m_scales;
+
+  map.Down({start1});
+  if (hand.m_isDragFirst)
+  {
+    for (int i = 0; i < 4; ++i)
+    {
+      start1.y -= 15.0;
+      map.Touch(TouchEvent::TOUCH_MOVE, {start1});
+      map.Frame();
+    }
+  }
+  map.Down({start1, start2});
+
+  m2::PointD last1 = start1, last2 = start2;
+  int frame = 0;
+  for (double t = kFrame; t < duration + hand.m_late + kFrame; t += kFrame, ++frame)
+  {
+    auto const eased = [&](double time)
+    {
+      double const x = math::Clamp(time / duration, 0.0, 1.0);
+      return x * x * (3.0 - 2.0 * x);
+    };
+    m2::PointD const jitter(1.5 * std::sin(frame * 2.1), 1.5 * std::cos(frame * 1.7));
+    double const k1 = eased(t);
+    double const k2 = eased(t - hand.m_late);
+    last1 = start1 + Turned(way * k1, hand.m_direction - 0.5 * hand.m_spread + hand.m_arc * k1) + jitter;
+    last2 = start2 + Turned(way * hand.m_ratio * k2, hand.m_direction + 0.5 * hand.m_spread + hand.m_arc * k2) - jitter;
+    map.Touch(TouchEvent::TOUCH_MOVE, {last1, last2});
+    map.Frame();
+  }
+  map.Touch(TouchEvent::TOUCH_UP, {last1, last2});
+  map.Touch(TouchEvent::TOUCH_UP, {last1});
+  map.Frame();
+  TEST_EQUAL(map.m_tilts - tilts + map.m_scales - scales, 1, (hand.m_name));
+  return map.m_tilts > tilts;
+}
+
+Hand const kTiltHands[] = {
+    {"level, straight", {300, 0}, 0},
+    {"index and middle finger", {220, -100}, 12, 0.9},
+    {"left hand", {220, 100}, -15, 0.85},
+    {"close fingers", {160, -60}, 5, 0.9},
+    {"thumbs of both hands", {650, 40}, 0, 0.8, 0.03, 10},
+    {"thumb and index finger", {200, -330}, 10, 0.8},
+    {"the second is slower", {260, -60}, 10, 0.6},
+    {"the first is slower", {260, -60}, 10, 1.6},
+    {"the second is late", {260, -60}, 5, 1.0, 0.06},
+    {"the second is later", {260, -60}, 5, 1.0, 0.1},
+    {"the first drags before", {260, -60}, 5, 0.9, 0.0, 0.0, 0.0, true},
+    {"slanting way", {260, -60}, 28, 0.9},
+    {"more slanting way", {260, -60}, 38, 0.9},
+    {"arc of the wrist", {260, -80}, 0, 0.85, 0.0, 0.0, 35},
+    {"not parallel", {260, -60}, 5, 0.9, 0.0, 20},
+};
+
+UNIT_CLASS_TEST(PhoneFixture, Tilt_RealFingers)
+{
+  std::vector<std::string> failed;
+  for (auto const & hand : kTiltHands)
+  {
+    for (double const way : {250.0, 500.0, 900.0})
+    {
+      for (double const duration : {0.12, 0.35, 0.9})
+      {
+        Map map(kStreetScale);
+        bool const isTilt = Swipe(map, hand, way, duration);
+        LOG(LINFO, (hand.m_name, "way", way, "in", duration, "s:", isTilt ? "tilt" : "scale", map.Degrees()));
+        if (!isTilt || map.Degrees() < 3.0)
+          failed.push_back(hand.m_name + std::string(", ") + std::to_string(static_cast<int>(way)) + " px in " +
+                           std::to_string(static_cast<int>(duration * 1000)) + " ms");
+      }
+    }
+  }
+  TEST(failed.empty(), (failed.size(), failed));
+}
+
+UNIT_CLASS_TEST(PhoneFixture, Tilt_ZoomsOfFreeMap)
+{
+  // Width of the map on the screen, km near Barcelona.
+  double const metersPerUnit = 111320.0 * std::cos(math::DegToRad(41.4));
+  for (double const width : {0.3, 1.0, 3.0, 8.0, 15.0, 30.0, 50.0, 70.0, 150.0, 300.0, 1000.0})
+  {
+    Map map(width * 1000.0 / metersPerUnit / kWidth);
+    bool const isTilt = Swipe(map, kTiltHands[0], 1400.0);
+    LOG(LINFO, (width, "km:", isTilt ? "tilt" : "scale", map.Degrees()));
+  }
+}
+
+/// The map without a route, with the real controller of the position and fixes that come during the gestures.
+class FreeMap
+  : public Map
+  , public df::MyPositionController::Listener
+{
+public:
+  FreeMap(location::EMyPositionMode mode, double scale)
+    : Map(scale)
+    , m_controller({mode, 0.0 /* timeInBackground */, {}, false /* isRoutingActive */, false, {}}, nullptr)
+  {
+    m_controller.SetListener(ref_ptr<df::MyPositionController::Listener>(this));
+    m_controller.OnUpdateScreen(Screen());
+    Fix();
+    Wait(3.0);
+    SetScale(scale);
+    Wait(1.0);
+  }
+
+  void Fix()
+  {
+    location::GpsInfo fix;
+    fix.m_latitude = mercator::YToLat(kCenter.y) + 1.0e-4 * m_time;
+    fix.m_longitude = kCenter.x;
+    fix.m_horizontalAccuracy = 5;
+    fix.m_timestamp = 1.0 + m_time;
+    fix.m_speed = 11.0;
+    fix.m_bearing = 10.0;
+    m_controller.OnLocationUpdate(fix, m_controller.IsInRouting(), Screen());
+  }
+
+  /// In the order of FrontendRenderer::RenderFrame.
+  void Frame()
+  {
+    double constexpr kFrame = 1.0 / 60.0;
+    auto const tilt = m_controller.GetAutoTilt();
+    if (tilt != m_autoTilt)
+    {
+      m_autoTilt = tilt;
+      SetAutoTilt(tilt);
+    }
+    Process();
+    m_controller.SetTiltChanging(IsAutoTiltChanging());
+    m_controller.OnUpdateScreen(Screen());
+    m_controller.FollowPosition();
+    AdvanceTime(kFrame);
+    if (++m_frames % 12 == 0)
+      Fix();
+    m_time += kFrame;
+  }
+
+  void Wait(double seconds)
+  {
+    for (double t = 0.0; t < seconds; t += 1.0 / 60.0)
+      Frame();
+  }
+
+  void StartNavigation()
+  {
+    if (!m_controller.IsInRouting())
+      Send<ManualTiltEvent>(ManualTiltEvent::Action::Reset);
+    m_controller.ActivateRouting(17, false /* enableAutoZoom */, true /* isArrowGlued */);
+    Wait(2.0);
+  }
+
+  void EndNavigation()
+  {
+    Send<ManualTiltEvent>(ManualTiltEvent::Action::Reset);
+    m_controller.DeactivateRouting();
+    Wait(2.0);
+  }
+
+  // UserEventStream::Listener, as FrontendRenderer does it.
+  void OnDragStarted() override
+  {
+    Map::OnDragStarted();
+    m_controller.DragStarted();
+  }
+  void OnDragEnded(m2::PointD const & distance) override { m_controller.DragEnded(distance); }
+  void OnScaleStarted() override
+  {
+    Map::OnScaleStarted();
+    m_controller.ScaleStarted();
+  }
+  void OnScaleEnded() override { m_controller.ScaleEnded(); }
+  void OnRotated() override { m_controller.Rotated(); }
+  void OnTiltStarted() override
+  {
+    Map::OnTiltStarted();
+    m_controller.TiltStarted();
+  }
+  void OnTiltEnded() override
+  {
+    Map::OnTiltEnded();
+    m_controller.TiltEnded();
+  }
+  void CorrectScalePoint(m2::PointD & pt) const override { m_controller.CorrectScalePoint(pt); }
+  void CorrectScalePoint(m2::PointD & pt1, m2::PointD & pt2) const override
+  {
+    m_controller.CorrectScalePoint(pt1, pt2);
+  }
+  void CorrectGlobalScalePoint(m2::PointD & pt) const override { m_controller.CorrectGlobalScalePoint(pt); }
+
+  // MyPositionController::Listener.
+  void PositionChanged(m2::PointD const &, bool) override {}
+  void ChangeModelView(m2::PointD const & center, int zoomLevel, df::TAnimationCreator const & creator) override
+  {
+    Add<df::SetCenterEvent>(center, zoomLevel, true, false, creator);
+  }
+  void ChangeModelView(double azimuth, df::TAnimationCreator const & creator) override
+  {
+    Add<df::RotateEvent>(azimuth, true, creator);
+  }
+  void ChangeModelView(m2::RectD const & rect, df::TAnimationCreator const & creator) override
+  {
+    Add<df::SetRectEvent>(rect, true, df::kDoNotChangeZoom, true, false, creator);
+  }
+  void ChangeModelView(m2::PointD const & userPos, double azimuth, m2::PointD const & pxZero, int zoomLevel,
+                       df::Animation::TAction const & onFinish, df::TAnimationCreator const & creator) override
+  {
+    Add<df::FollowAndRotateEvent>(userPos, pxZero, azimuth, zoomLevel, true, onFinish, creator);
+  }
+  void ChangeModelView(double autoScale, m2::PointD const & userPos, double azimuth, m2::PointD const & pxZero,
+                       df::TAnimationCreator const & creator) override
+  {
+    Add<df::FollowAndRotateEvent>(userPos, pxZero, azimuth, autoScale, creator);
+  }
+
+  df::MyPositionController m_controller;
+
+private:
+  AutoTilt m_autoTilt = AutoTilt::Flat;
+  double m_time = 0.0;
+  int m_frames = 0;
+};
+
+UNIT_CLASS_TEST(PhoneFixture, Tilt_StatesOfFreeMap)
+{
+  enum class Before
+  {
+    Nothing,
+    ChosenPosition,
+    ChosenPositionTilted,
+    Navigation,
+    NavigationTilted,
+    FlattenedNavigation,
+    Dragged
+  };
+  std::vector<std::string> failed;
+  for (auto const mode : {location::NotFollow, location::Follow, location::FollowAndRotate})
+  {
+    for (bool const isLook : {false, true})
+    {
+      for (auto const before :
+           {Before::Nothing, Before::ChosenPosition, Before::ChosenPositionTilted, Before::Navigation,
+            Before::NavigationTilted, Before::FlattenedNavigation, Before::Dragged})
+      {
+        FreeMap map(mode, kStreetScale);
+        map.m_controller.EnablePerspectiveInRouting(true);
+        map.m_controller.EnableTiltInFreeDrive(isLook);
+        map.Wait(1.0);
+        switch (before)
+        {
+        case Before::Nothing: break;
+        case Before::ChosenPositionTilted: Swipe(map, kTiltHands[0]); [[fallthrough]];
+        case Before::ChosenPosition:
+          map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Suspend);
+          map.Wait(1.0);
+          map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Resume);
+          map.Wait(1.0);
+          break;
+        case Before::Navigation:
+        case Before::NavigationTilted:
+        case Before::FlattenedNavigation:
+          map.StartNavigation();
+          if (before != Before::Navigation)
+            Swipe(map, kTiltHands[0], before == Before::NavigationTilted ? 700.0 : -900.0);
+          map.Wait(1.0);
+          map.EndNavigation();
+          break;
+        case Before::Dragged:
+          map.Down({{500, 1200}});
+          for (int i = 1; i < 20; ++i)
+          {
+            map.Touch(TouchEvent::TOUCH_MOVE, {{500.0, 1200.0 - 40 * i}});
+            map.Frame();
+          }
+          map.Touch(TouchEvent::TOUCH_UP, {{500, 440}});
+          map.Wait(1.0);
+          break;
+        }
+
+        // To the flat map, then up.
+        auto const current = map.m_controller.GetCurrentMode();
+        double const start = map.Degrees();
+        if (start > 0.0)
+          Swipe(map, kTiltHands[0], -1300.0);
+        map.Wait(0.5);
+        double const flat = map.Degrees();
+        bool const isTilt = Swipe(map, kTiltHands[0], 600.0);
+        double const atEnd = map.Degrees();
+        map.Wait(3.0);
+        double const later = map.Degrees();
+        LOG(LINFO, ("mode", current, "3D look", isLook, "before", static_cast<int>(before), ":", start, "->", flat,
+                    "->", isTilt ? "tilt" : "scale", atEnd, "later", later));
+        if (!isTilt || flat != 0.0 || atEnd < 15.0 || std::fabs(later - atEnd) > 0.01)
+          failed.push_back(DebugPrint(current) + (isLook ? ", 3D look, " : ", ") +
+                           std::to_string(static_cast<int>(before)));
+      }
+    }
+  }
+  TEST(failed.empty(), (failed));
 }
 }  // namespace tilt_tests
