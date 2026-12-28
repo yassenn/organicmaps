@@ -31,7 +31,6 @@ class DataMoveViewModel(private val app: Application) : AndroidViewModel(app) {
     private val mutableState = MutableLiveData<State>(State.Idle)
     val state: LiveData<State> = mutableState
 
-    @Volatile
     private var isCleared = false
 
     fun save(uri: Uri) = work(R.string.data_move_save_failed) {
@@ -75,11 +74,12 @@ class DataMoveViewModel(private val app: Application) : AndroidViewModel(app) {
                 Logger.e(TAG, "Can't read or write the file", e)
                 State.Message(failure)
             }
-            if (isCleared && result is State.Question) DataMove.discard(app)
             UiThread.run {
                 mutableState.value = result
-                // The screen was left meanwhile.
-                if (isCleared && result is State.Message) Toast.makeText(app, result.text, Toast.LENGTH_LONG).show()
+                if (isCleared) { // the screen was left meanwhile
+                    if (result is State.Question) discard()
+                    if (result is State.Message) Toast.makeText(app, result.text, Toast.LENGTH_LONG).show()
+                }
             }
         }
     }

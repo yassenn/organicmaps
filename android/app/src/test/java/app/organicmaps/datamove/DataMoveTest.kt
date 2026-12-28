@@ -92,7 +92,7 @@ class DataMoveTest {
         }
         HazardDirectionStore(context).clear("osm-n1")
         defaultPrefs.edit().clear().putString("other", "x").commit()
-        prefs("OrganicMapsPrefs").edit().clear().commit()
+        prefs("OrganicMapsPrefs").edit().clear().putString("OsmOAuth2Token", "own login").putInt("old", 1).commit()
         prefs("scar_fuel").edit().clear().commit()
         prefs("auto_self_install").edit().putBoolean("used", true).commit()
     }
@@ -151,7 +151,9 @@ class DataMoveTest {
         DataMove.applyConfirmed(context)
 
         assertOldData()
-        assertTrue(prefs("auto_self_install").getBoolean("used", false)) // belongs to the installation
+        // These belong to the installation.
+        assertTrue(prefs("auto_self_install").getBoolean("used", false))
+        assertEquals(mapOf("OsmOAuth2Token" to "own login", "LaunchNumber" to 3), prefs("OrganicMapsPrefs").all)
         // Once only.
         learnedTimes.writeText("newer")
         DataMove.applyConfirmed(context)
@@ -225,7 +227,7 @@ class DataMoveTest {
         assertEquals(DataMove.Refusal.DAMAGED, refusalOf(zipOf(entries - "files/drive_times.txt")))
         assertEquals(DataMove.Refusal.DAMAGED, refusalOf(zipOf(entries + ("hazards.db" to ByteArray(5000) { 1 }))))
         for (preferences in listOf("{", """{"a":1}""", """{"a":{"b":1}}""", """{"a":{"b":["float","x"]}}""",
-            """{"a":{"b":["other",1]}}""")) {
+            """{"a":{"b":["other",1]}}""", """{"a/b":{}}""", """{"secure":{}}""")) {
             val changed = entries + ("preferences.json" to preferences.toByteArray())
             assertEquals(DataMove.Refusal.DAMAGED, refusalOf(zipOf(changed)))
         }

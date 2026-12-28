@@ -189,9 +189,10 @@ object DataMove {
         } catch (e: Exception) { // whatever it is, the app must start
             Logger.e(TAG, "The moved data is only partly in place", e)
             Toast.makeText(context, R.string.data_move_incomplete, Toast.LENGTH_LONG).show()
+        } finally {
+            // Also after a failure: tried again at a later start, it would undo what the driver did in between.
+            dir.deleteRecursively()
         }
-        // Also after a failure: tried again at a later start, it would undo what the driver did in between.
-        dir.deleteRecursively()
     }
 
     @Throws(IOException::class)
@@ -254,6 +255,8 @@ object DataMove {
                 zip.nextEntry?.name
             } catch (_: IllegalArgumentException) { // a name that is not UTF-8
                 null
+            } catch (_: ZipException) { // the same in newer versions of Java
+                null
             }
             if (first != MANIFEST) throw RefusedException(Refusal.NOT_OUR_FILE)
             try {
@@ -302,6 +305,11 @@ object DataMove {
         if (!isSound) throw RefusedException(Refusal.DAMAGED)
     }
 
+    private fun isMovedPreferences(name: String) =
+        '/' !in name && name !in KEPT_PREFERENCES && KEPT_PREFERENCES_PREFIXES.none(name::startsWith)
+
+    private fun isMovedKey(key: String) = KEPT_KEY_PREFIXES.none(key::startsWith)
+
     private fun defaultPreferencesName(context: Context) = context.packageName + "_preferences"
 
     /** Every preference with its type: {name: {key: [type, value]}}. */
@@ -310,10 +318,10 @@ object DataMove {
         val result = JSONObject()
         val files = File(context.dataDir, "shared_prefs").listFiles { file -> file.extension == "xml" }.orEmpty()
         for (name in files.map { it.nameWithoutExtension }.sorted()) {
-            if (name in KEPT_PREFERENCES || KEPT_PREFERENCES_PREFIXES.any(name::startsWith)) continue
+            if (!isMovedPreferences(name)) continue
             val values = JSONObject()
             for ((key, value) in context.getSharedPreferences(name, Context.MODE_PRIVATE).all) {
-                if (KEPT_KEY_PREFIXES.any(key::startsWith)) continue
+                if (!isMovedKey(key)) continue
                 val typed = when (value) {
                     is Boolean -> JSONArray().put("boolean").put(value)
                     is Int -> JSONArray().put("int").put(value)
@@ -335,8 +343,9 @@ object DataMove {
     private fun parsePreferences(text: String): Map<String, Map<String, Any>> {
         val json = JSONObject(text)
         return json.keys().asSequence().associateWith { name ->
+            if (!isMovedPreferences(name)) throw JSONException("Not a file of preferences that is moved")
             val values = json.getJSONObject(name)
-            values.keys().asSequence().associateWith { parsePreference(values.getJSONArray(it)) }
+            values.keys().asSequence().filter(::isMovedKey).associateWith { parsePreference(values.getJSONArray(it)) }
         }
     }
 
@@ -355,7 +364,9 @@ object DataMove {
     private fun writePreferences(context: Context, preferences: Map<String, Map<String, Any>>) {
         for ((name, values) in preferences) {
             val file = if (name == DEFAULT_PREFERENCES) defaultPreferencesName(context) else name
-            val editor = context.getSharedPreferences(file, Context.MODE_PRIVATE).edit().clear()
+            val target = context.getSharedPreferences(file, Context.MODE_PRIVATE)
+            val editor = target.edit()
+            target.all.keys.filter(::isMovedKey).forEach(editor::remove)
             for ((key, value) in values) {
                 when (value) {
                     is Boolean -> editor.putBoolean(key, value)
