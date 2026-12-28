@@ -7,7 +7,7 @@
     <string name="data_move_load">Traer datos de un archivo</string>
     <string name="data_move_load_summary">Sustituye los lugares, radares y ajustes de esta aplicación por los del archivo.</string>
     <string name="data_move_hint_title">Conviene saberlo</string>
-    <string name="data_move_hint">Los mapas no van en el archivo: descárgalos otra vez en la otra aplicación. La sesión de OpenStreetMap, los cambios del mapa sin enviar y un trayecto que se esté grabando también se quedan aquí. El archivo muestra tus lugares guardados a quien lo abra, así que bórralo al terminar.</string>
+    <string name="data_move_hint">Los mapas no van en el archivo: descárgalos otra vez en la otra aplicación. La sesión de OpenStreetMap, los cambios del mapa sin enviar y un trayecto que se esté grabando también se quedan aquí. El archivo muestra tus lugares guardados, trayectos aprendidos y hábitos de conducción a quien lo abra, así que bórralo al terminar.</string>
     <string name="data_move_working">Un momento…</string>
     <string name="data_move_saved">Guardado y comprobado. Abre la otra aplicación y trae allí este archivo.</string>
     <string name="data_move_save_failed">No se pudo guardar el archivo. Comprueba el espacio libre e inténtalo de nuevo.</string>
