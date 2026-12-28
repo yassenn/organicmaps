@@ -100,8 +100,8 @@ object TimetableUpdates {
 
   /** Returns whether to try again soon. */
   @WorkerThread
-  internal fun updateByItself(context: Context, updater: TimetableUpdater, today: Long, isStopped: () -> Boolean):
-      Boolean {
+  internal fun updateByItself(context: Context, updater: TimetableUpdater, today: Long, isFree: () -> Boolean,
+                              isStopped: () -> Boolean): Boolean {
     if (!updater.isDue(today)) return false
     var known = prefs(context).getStringSet(KEY_BAD, null).orEmpty()
     try {
@@ -109,7 +109,7 @@ object TimetableUpdates {
         // The same bad file is not downloaded every week.
         if (file.packedSha256 in known) continue
         try {
-          updater.download(file, isStopped)
+          updater.download(file, isStopped, isFree)
         } catch (e: TimetableUpdater.BadFileException) {
           Logger.w(TAG, "A timetable is not used", e)
           known = known + file.packedSha256
@@ -133,7 +133,7 @@ object TimetableUpdates {
     if (!isEnabled(context) || tries > MAX_TRIES) return false
     // After an update of the app its own files may not be unpacked yet.
     TimetableFiles.of(context).update(PackagedTimetables(context))
-    return updateByItself(context, updater(context), today(), isStopped) && tries < MAX_TRIES
+    return updateByItself(context, updater(context), today(), { !isMetered(context) }, isStopped) && tries < MAX_TRIES
   }
 
   private fun today() = System.currentTimeMillis() / 86_400_000
@@ -209,12 +209,14 @@ object TimetableUpdates {
     var last = Step.UP_TO_DATE
     var total = 0L
     var before = 0L
+    var left = 0L  // What a new try would download, a file that was not right included.
     try {
       val found = updater.check()
       if (found.needsNewerApp) return State(Step.NEEDS_NEWER_APP)
       total = found.newer.sumOf { it.packedSize }
       if (total == 0L) return State(Step.UP_TO_DATE)
       if (!isFree()) return State(Step.ASK, bytes = total)
+      left = total
       var percent = -1
       for (file in found.newer) {
         try {
@@ -226,6 +228,7 @@ object TimetableUpdates {
             }
           }
           ++updated
+          left -= file.packedSize
         } catch (e: TimetableUpdater.BadFileException) {
           Logger.w(TAG, "A timetable is not used", e)
           last = Step.FAILED
@@ -236,7 +239,7 @@ object TimetableUpdates {
       Logger.w(TAG, "The list of timetables is not used", e)
       last = Step.FAILED
     } catch (_: TimetableUpdater.NotFreeException) {
-      return State(Step.ASK, bytes = total - before)
+      return State(Step.ASK, bytes = left)
     } catch (_: TimetableUpdater.NoSpaceException) {
       last = Step.NO_SPACE
     } catch (e: IOException) {

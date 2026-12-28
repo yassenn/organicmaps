@@ -130,7 +130,7 @@ class TimetableUpdater(
       val target = files.getDownload(file.region)
       try {
         val input = server.open(file.name) ?: throw IOException("${file.name} is gone")
-        input.use { unpack(it, file, target, isCancelled, onBytes) }
+        input.use { unpack(it, file, target, isCancelled, isFree, onBytes) }
         val header = TimetableHeader.read(target)
         if (header?.region != file.region || !isReadable(target)) {
           throw BadFileException("${file.name} is not a timetable of ${file.region}")
@@ -147,8 +147,8 @@ class TimetableUpdater(
   }
 
   private fun unpack(input: InputStream, file: ListedTimetable, target: File, isCancelled: () -> Boolean,
-                     onBytes: (Long) -> Unit) {
-    val packed = CheckedInput(input, file.packedSize, isCancelled, onBytes)
+                     isFree: () -> Boolean, onBytes: (Long) -> Unit) {
+    val packed = CheckedInput(input, file.packedSize, isCancelled, isFree, onBytes)
     val digest = MessageDigest.getInstance("SHA-256")
     var size = 0L
     try {
@@ -177,8 +177,10 @@ class TimetableUpdater(
 
   /** Counts and hashes what goes through. */
   private class CheckedInput(input: InputStream, private val limit: Long, private val isCancelled: () -> Boolean,
-                             private val onBytes: (Long) -> Unit) : FilterInputStream(input) {
+                             private val isFree: () -> Boolean, private val onBytes: (Long) -> Unit) :
+      FilterInputStream(input) {
     private val digest = MessageDigest.getInstance("SHA-256")
+    private var nextFreeCheck = FREE_CHECK_BYTES
     var count = 0L
       private set
 
@@ -189,6 +191,11 @@ class TimetableUpdater(
 
     override fun read(b: ByteArray, off: Int, len: Int): Int {
       if (isCancelled()) throw CancelledException()
+      // A VPN can carry a download on over mobile data.
+      if (count >= nextFreeCheck) {
+        if (!isFree()) throw NotFreeException()
+        nextFreeCheck = count + FREE_CHECK_BYTES
+      }
       val size = super.read(b, off, len)
       if (size <= 0) return size
       count += size
@@ -208,6 +215,7 @@ class TimetableUpdater(
     private const val MAX_PACKED_BYTES = 100L shl 20
     private const val MAX_BYTES = 300L shl 20
     private const val BUFFER = 1 shl 16
+    private const val FREE_CHECK_BYTES = 256L shl 10
     private const val MAX_AGE_DAYS = 28
     private const val NEAR_END_DAYS = 14
     private val REGION = Regex("[a-z]{2,8}")

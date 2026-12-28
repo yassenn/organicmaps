@@ -18,6 +18,7 @@ import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPOutputStream
 import kotlin.concurrent.thread
+import kotlin.random.Random
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -237,6 +238,47 @@ class TimetableUpdaterTest {
   }
 
   @Test
+  fun `a download stops when the connection is not free any more`() {
+    val old = timetable("es", "2027-01-01")
+    unpack("es", old)
+    val new = timetable("es", "2027-02-01", extra = 2 shl 20)
+    Random(1).nextBytes(new, 64, new.size)  // Can't be packed.
+    publish(entry("es", "2027-02-01", new))
+    val size = server.answers.getValue("es-20270201.sctt.gz").size.toLong()
+    var isFree = true
+    val percents = mutableListOf<Int>()
+    val state = TimetableUpdates.update(updater(), { isFree }) {
+      percents += it.percent
+      if (it.percent >= 30) isFree = false
+    }
+    assertEquals(TimetableUpdates.State(Step.ASK, bytes = size), state)
+    assertTrue("$percents", percents.last() in 30..60)
+    assertArrayEquals(old, installed())
+    assertNoLeftovers()
+    // By itself: it is free before the download and not during it.
+    var questions = 0
+    assertTrue("Try again later", updateByItself { ++questions == 1 })
+    assertEquals(2, questions)
+    assertArrayEquals(old, installed())
+    assertNoLeftovers()
+    assertEquals(Step.UPDATED, update().step)
+    assertArrayEquals(new, installed())
+  }
+
+  @Test
+  fun `the question has the size of all that yes downloads`() {
+    unpack("ma", timetable("ma", "2027-01-01"))
+    publish(entry("es", "2027-02-01", timetable("es", "2027-02-01"), mapOf("sha256" to "0".repeat(64))),
+        entry("ma", "2027-02-01", timetable("ma", "2027-02-01")))
+    var questions = 0
+    val state = TimetableUpdates.update(updater(), { ++questions <= 2 }) {}
+    assertEquals(Step.ASK, state.step)
+    // The first file was not right, "yes" gets it again.
+    assertEquals(updater().check().newer.sumOf { it.packedSize }, state.bytes)
+    assertEquals(server.answers.filterKeys { it.endsWith(".gz") }.values.sumOf { it.size.toLong() }, state.bytes)
+  }
+
+  @Test
   fun `only regions of this phone are updated`() {
     unpack("ma", timetable("ma", "2027-01-01"))
     publish(entry("fr", "2027-02-01", timetable("fr", "2027-02-01")),
@@ -414,8 +456,9 @@ class TimetableUpdaterTest {
     }
   }
 
-  private fun updateByItself(today: String = "2027-02-01", updater: TimetableUpdater = updater()) =
-      TimetableUpdates.updateByItself(RuntimeEnvironment.getApplication(), updater, day(today)) { false }
+  private fun updateByItself(today: String = "2027-02-01", updater: TimetableUpdater = updater(),
+                             isFree: () -> Boolean = { true }) =
+      TimetableUpdates.updateByItself(RuntimeEnvironment.getApplication(), updater, day(today), isFree) { false }
 
   @Test
   fun `by itself it asks only when it is time`() {

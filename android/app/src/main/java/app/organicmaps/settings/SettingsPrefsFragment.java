@@ -590,7 +590,10 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
   private void onTimetableAnswer(boolean isYes)
   {
     mMayAskForTimetables = false;
-    final Context context = requireContext().getApplicationContext();
+    // The answer may come when the screen is gone.
+    final Context context = getContext();
+    if (context == null)
+      return;
     if (isYes)
       TimetableUpdates.updateNow(context, true /* isMeteredAllowed */);
     else
