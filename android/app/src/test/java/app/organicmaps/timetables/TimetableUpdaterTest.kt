@@ -358,6 +358,7 @@ class TimetableUpdaterTest {
     assertThrows(TimetableUpdater.CancelledException::class.java) { updater().download(file, { true }) }
     assertNoLeftovers()
     // An app that was killed can't clean up, its next start does.
+    folder.mkdirs()
     File(folder, "es.sctt.download").writeText("half")
     TimetableUpdater.removeLeftovers(files)
     assertNoLeftovers()

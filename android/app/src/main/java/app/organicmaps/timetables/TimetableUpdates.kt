@@ -253,7 +253,8 @@ object TimetableUpdates {
 /** Must keep its name: the system remembers it between updates of the app. */
 class TimetableUpdateWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
   override fun doWork(): Result = try {
-    if (TimetableUpdates.runWork(applicationContext, runAttemptCount) { isStopped }) Result.retry() else Result.success()
+    val isAgain = TimetableUpdates.runWork(applicationContext, runAttemptCount) { isStopped }
+    if (isAgain) Result.retry() else Result.success()
   } catch (e: Throwable) {  // Also a missing native library. The timetables on the phone stay as they are.
     Logger.e("TimetableUpdateWorker", "The timetables are not updated", e)
     Result.success()

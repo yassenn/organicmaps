@@ -161,7 +161,7 @@ class TimetableFiles(private val folder: File, private val freeBytes: () -> Long
   }
 
   /** Whether the file of the app package is exactly this one. */
-  internal fun isPacked(region: String, sha256: String) = readVersion("$region$EXTENSION").startsWith("$sha256 ")
+  internal fun isPacked(region: String, sha256: String) = readVersion("$region$EXTENSION") == sha256
 
   private fun isDownloaded(name: String) = readVersion(name).startsWith("$DOWNLOADED ")
 
