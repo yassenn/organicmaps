@@ -90,8 +90,15 @@ UNIT_TEST(Timetable_Path)
 
 UNIT_TEST(Timetable_UsefulUntil)
 {
-  // The one feed of the builder. The ends of several feeds are covered with real files.
-  TEST_EQUAL(MakeSimple().Open()->GetUsefulUntil(), Builder::kFirstDay + 30, ());
+  auto builder = MakeSimple();
+  TEST_EQUAL(builder.Open()->GetUsefulUntil(), Builder::kFirstDay + 30, ());
+  // One operator that ends early is no reason for a new file, a quarter of them is.
+  for (uint32_t const days : {3, 20, 10, 25, 28, 29, 27})
+  {
+    builder.m_feeds.push_back(builder.m_feeds[0]);
+    builder.m_feeds.back().m_validUntil = Builder::kFirstDay + days;
+  }
+  TEST_EQUAL(builder.Open()->GetUsefulUntil(), Builder::kFirstDay + 10, ());
 }
 
 UNIT_TEST(Timetable_DamagedFiles)

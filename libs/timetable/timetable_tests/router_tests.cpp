@@ -176,7 +176,7 @@ UNIT_TEST(TimetableRouter_FileIsReplacedDuringASearch)
   auto const old = store.GetPlanner();
   TEST(old, ());
 
-  Query query;
+  timetable::Query query;
   query.m_from = {40.003, -3.0};
   query.m_to = {40.003, -2.8};
   query.m_time = At(8, 0);
@@ -194,8 +194,8 @@ UNIT_TEST(TimetableRouter_FileIsReplacedDuringASearch)
   };
   auto const during = old->Find(query);
   TEST_GREATER(checks, 0, ());
-  TEST(during.m_status == Status::Ok && !during.m_journeys.empty(), (during.m_status));
-  TEST(store.GetPlanner()->Find(query).m_status == Status::NoStopsNearStart, ());
+  TEST(during.m_status == timetable::Status::Ok && !during.m_journeys.empty(), (during.m_status));
+  TEST(store.GetPlanner()->Find(query).m_status == timetable::Status::NoStopsNearStart, ());
 }
 
 UNIT_TEST(TimetableRouter_StopsWithTheSearchItIsPartOf)
