@@ -25,6 +25,8 @@ public:
   m2::PointD const & GetPoint(size_t pointIdx) const;
   m2::PointD const & GetPointFrom() const;
   m2::PointD const & GetPointTo() const;
+  /// The stops which are not passed yet and the finish.
+  CheckpointsGeometry GetPointsAhead() const;
 
   size_t GetNumSubroutes() const { return m_points.size() - 1; }
   bool IsFinished() const { return m_passedIdx >= GetNumSubroutes(); }

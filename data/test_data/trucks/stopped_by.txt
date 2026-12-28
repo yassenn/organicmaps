@@ -1,0 +1,29 @@
+# Which limits stop a truck. Read by truck_limits_tests.cpp (Profile::IsStoppedBy) and TruckProfileTest.kt
+# (TruckProfile.isStoppedBy): the route and the warnings must follow the same rule.
+# height weight length width axle (centimetres, 10 kg, - = not entered) | kind value | stopped
+400 4000 1650 255 1150 | HEIGHT 399 | yes
+400 4000 1650 255 1150 | HEIGHT 400 | no
+400 4000 1650 255 1150 | HEIGHT 450 | no
+- 4000 1650 255 1150 | HEIGHT 200 | no
+400 4000 1650 255 1150 | WEIGHT 3999 | yes
+400 4000 1650 255 1150 | WEIGHT 4000 | no
+400 - 1650 255 1150 | WEIGHT 350 | no
+400 4000 1650 255 1150 | AXLE 1000 | yes
+400 4000 1650 255 1150 | AXLE 1150 | no
+400 4000 1650 255 - | AXLE 100 | no
+400 4000 1650 255 1150 | LENGTH 1200 | yes
+400 4000 1650 255 1150 | LENGTH 1650 | no
+400 4000 - 255 1150 | LENGTH 600 | no
+400 4000 1650 255 1150 | WIDTH 220 | yes
+400 4000 1650 255 1150 | WIDTH 255 | no
+400 4000 1650 - 1150 | WIDTH 200 | no
+400 4000 1650 255 1150 | BAN 0 | yes
+400 4000 1650 255 1150 | BAN 750 | yes
+400 700 1650 255 1150 | BAN 750 | no
+400 750 1650 255 1150 | BAN 750 | no
+400 - 1650 255 1150 | BAN 750 | yes
+- - - - - | BAN 0 | yes
+- - - - - | WEIGHT 350 | no
+400 4000 1650 255 1150 | UNSUITABLE 0 | yes
+400 4000 1650 255 1150 | UNKNOWN_HEIGHT 0 | no
+400 4000 1650 255 1150 | UNSIGNED_HEIGHT 0 | no

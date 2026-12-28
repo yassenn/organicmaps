@@ -80,6 +80,12 @@ public:
 
   virtual RouteWeight CalcSegmentWeight(Segment const & segment, EdgeEstimator::Purpose purpose) = 0;
 
+  /// Extra weight for coming from |from| (null if unknown) onto a limit of the driver's truck at |to|.
+  /// @see EdgeEstimator::GetTruckEntryPenalty.
+  virtual RouteWeight GetTruckEntryPenalty(Segment const * from, Segment const & to);
+  /// The same with the extra weight of |to| itself.
+  virtual RouteWeight GetTruckPenalty(Segment const * from, Segment const & to);
+
   virtual RouteWeight CalcLeapWeight(ms::LatLon const & from, ms::LatLon const & to, NumMwmId mwmId) const = 0;
 
   virtual RouteWeight CalcOffroadWeight(ms::LatLon const & from, ms::LatLon const & to,

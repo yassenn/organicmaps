@@ -7,9 +7,10 @@
 
 namespace routing
 {
-LeapsGraph::LeapsGraph(IndexGraphStarter & starter, MwmHierarchyHandler && hierarchyHandler)
+LeapsGraph::LeapsGraph(IndexGraphStarter & starter, MwmHierarchyHandler && hierarchyHandler, LegPenalties legPenalties)
   : m_starter(starter)
   , m_hierarchyHandler(std::move(hierarchyHandler))
+  , m_legPenalties(std::move(legPenalties))
 {
   m_startPoint = m_starter.GetPoint(m_starter.GetStartSegment(), true /* front */);
   m_finishPoint = m_starter.GetPoint(m_starter.GetFinishSegment(), true /* front */);
@@ -65,7 +66,11 @@ void LeapsGraph::GetEdgesList(Segment const & segment, bool isOutgoing, EdgeList
     WorldGraph::TwinSegmentsListT twins;
     m_starter.GetGraph().GetTwinsInner(segment, isOutgoing, twins);
     for (auto const & twin : twins)
-      edges.emplace_back(twin, m_hierarchyHandler.GetCrossBorderPenalty(segMwmId, twin.GetMwmId()));
+    {
+      // Both waves count the segment before the border.
+      edges.emplace_back(twin, m_hierarchyHandler.GetCrossBorderPenalty(segMwmId, twin.GetMwmId()) +
+                                   m_starter.GetGraph().GetTruckPenalty(nullptr, isOutgoing ? segment : twin));
+    }
 
     return;
   }
@@ -74,6 +79,21 @@ void LeapsGraph::GetEdgesList(Segment const & segment, bool isOutgoing, EdgeList
     crossMwmGraph.GetOutgoingEdgeList(segment, edges);
   else
     crossMwmGraph.GetIngoingEdgeList(segment, edges);
+
+  if (m_legPenalties.empty())
+    return;
+  for (auto & edge : edges)
+  {
+    auto const & target = edge.GetTarget();
+    auto const penalty = isOutgoing ? GetLegPenalty(segment, target) : GetLegPenalty(target, segment);
+    edge = SegmentEdge(target, edge.GetWeight() + penalty);
+  }
+}
+
+RouteWeight LeapsGraph::GetLegPenalty(Segment const & from, Segment const & to) const
+{
+  auto const it = m_legPenalties.find({from, to});
+  return it == m_legPenalties.end() ? RouteWeight(0.0) : it->second;
 }
 
 void LeapsGraph::GetEdgesListFromStart(EdgeListT & edges) const
@@ -86,7 +106,7 @@ void LeapsGraph::GetEdgesListFromStart(EdgeListT & edges) const
       auto const & exitFrontPoint = m_starter.GetPoint(exit, true /* front */);
       auto const weight = m_starter.GetGraph().CalcLeapWeight(m_startPoint, exitFrontPoint, mwmId);
 
-      edges.emplace_back(exit, weight);
+      edges.emplace_back(exit, weight + GetLegPenalty(m_startSegment, exit));
     });
   }
 }
@@ -101,7 +121,7 @@ void LeapsGraph::GetEdgesListToFinish(EdgeListT & edges) const
       auto const & enterFrontPoint = m_starter.GetPoint(enter, true /* front */);
       auto const weight = m_starter.GetGraph().CalcLeapWeight(enterFrontPoint, m_finishPoint, mwmId);
 
-      edges.emplace_back(enter, weight);
+      edges.emplace_back(enter, weight + GetLegPenalty(enter, m_finishSegment));
     });
   }
 }
@@ -114,6 +134,19 @@ ms::LatLon const & LeapsGraph::GetPoint(Segment const & segment, bool front) con
 RouteWeight LeapsGraph::GetAStarWeightEpsilon()
 {
   return m_starter.GetAStarWeightEpsilon();
+}
+
+// static
+double LeapsGraph::CalcLegDetour(WorldGraph & graph, std::vector<Segment> const & path, RouteWeight const & weight,
+                                 RouteWeight const & expected)
+{
+  CHECK(!path.empty(), ());
+  // The segment before the last may be a fake one, a part of a road at the start, a stop or the finish.
+  size_t const size = path.size();
+  auto const * from = size > 1 && path[size - 2].IsRealSegment() ? &path[size - 2] : nullptr;
+  auto const borderPenalty =
+      path.back().IsRealSegment() ? graph.GetTruckPenalty(from, path.back()) : GetAStarWeightZero<RouteWeight>();
+  return (weight - borderPenalty - expected).GetWeight();
 }
 
 RouteWeight LeapsGraph::CalcMiddleCrossMwmWeight(std::vector<Segment> const & path)
@@ -131,9 +164,16 @@ RouteWeight LeapsGraph::CalcMiddleCrossMwmWeight(std::vector<Segment> const & pa
     ASSERT(fromMwm != kFakeNumMwmId && toMwm != kFakeNumMwmId, ());
 
     if (fromMwm != toMwm)
+    {
       res += m_hierarchyHandler.GetCrossBorderPenalty(fromMwm, toMwm);
-    else
-      res += crossMwmGraph.GetWeightSure(from, to);
+      // The weight of the first leg, calculated by the caller, has it already.
+      if (i != 1)
+        res += m_starter.GetGraph().GetTruckPenalty(nullptr, from);
+      continue;
+    }
+
+    res += crossMwmGraph.GetWeightSure(from, to);
+    res += GetLegPenalty(from, to);
   }
 
   return res;

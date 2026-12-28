@@ -101,6 +101,8 @@ double constexpr kAdjustRangeM = 5000.0;
 double constexpr kMinDistanceToFinishM = 10000;
 // Near MWMs criteria when choosing routing mode.
 double constexpr kCloseMwmPointsDistanceM = 300000;
+// All further searches for other mwm borders because of truck limits may take this or as long as the first one.
+double constexpr kMinLeapsRetryTimeS = 30.0;
 
 double CalcMaxSpeed(NumMwmIds const & numMwmIds, VehicleModelFactoryInterface const & vehicleModelFactory,
                     VehicleType vehicleType)
@@ -558,6 +560,8 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
   {
     SCOPE_GUARD(featureRoadGraphClear, [this] { ClearRouteCalculationState(); });
 
+    UpdateTruckLimits(checkpoints);
+
     // Both the adjustment and the full build below keep the style of the route the user follows.
     SetSearchStyle(m_style);
     // Transit is always rebuilt with the default weights: its alternative also scales the walking weights that
@@ -646,6 +650,46 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
   }
 
   return code;
+}
+
+void IndexRouter::UpdateTruckLimits(Checkpoints const & checkpoints)
+{
+  if (m_vehicleType != VehicleType::Car)
+    return;
+
+  auto const profile = truck::Profile::LoadFromSettings();
+  bool const isSame = m_truckLimits ? profile == m_truckLimits->GetProfile() : !profile;
+  if (!isSame)
+  {
+    // The last routes were made for another truck: nothing to adjust to.
+    m_lastRoutes = {};
+    m_truckLimits.reset();
+    if (profile)
+    {
+      m_truckLimits = std::make_shared<truck::RoadLimits>(*profile, &truck::RoadLimits::LoadAreaFromResources,
+                                                          [this](Segment const & segment)
+      {
+        auto const feature =
+            m_dataSource.GetFeature({m_dataSource.GetMwmId(segment.GetMwmId()), segment.GetFeatureId()});
+        return feature ? feature->GetRef() : std::string();
+      });
+    }
+    m_estimator->SetTruckLimits(m_truckLimits);
+  }
+  if (m_truckLimits)
+  {
+    m_truckLimits->ClearRoads();
+    // Whether a place belongs to a road for deliveries only, its nearest road tells.
+    double constexpr kNearestRoadM = 200.0;
+    std::vector<ms::LatLon> destinations;
+    for (auto const & point : checkpoints.GetPointsAhead())
+    {
+      EdgeProj projection;
+      if (FindClosestProjectionToRoad(point, m2::PointD::Zero(), kNearestRoadM, projection))
+        destinations.push_back(mercator::ToLatLon(projection.m_point));
+    }
+    m_truckLimits->SetDestinations(destinations);
+  }
 }
 
 void IndexRouter::ClearLastRoutesExcept(RouteStyle style)
@@ -1206,6 +1250,68 @@ RouterResultCode IndexRouter::CalculateSubrouteLeapsOnlyMode(Checkpoints const &
                                                              std::shared_ptr<AStarProgress> const & progress,
                                                              std::vector<Segment> & subroute)
 {
+  base::Timer timer;
+  LeapsGraph::LegPenalties legPenalties;
+  // Keeps the legs: a retry calculates only new ones.
+  RoutesCalculator calculator(starter, delegate);
+  RoutingResultT result;
+  bool isLimited = false;
+  auto const code = CalculateLeaps(checkpoints, subrouteIdx, starter, delegate, progress, calculator, legPenalties,
+                                   isLimited, result);
+  if (code != RouterResultCode::NoError)
+    return code;
+
+  // The mwm borders are chosen by precomputed weights without truck limits. If there are limits between the chosen
+  // ones, look for others knowing that.
+  size_t constexpr kMaxRetries = 15;
+  size_t constexpr kMaxUselessRetries = 4;
+  size_t uselessRetries = 0;
+  double const firstSearchS = timer.ElapsedSeconds();
+  double const endS = firstSearchS + std::max(kMinLeapsRetryTimeS, firstSearchS);
+  double retryS = 0.0;
+  calculator.SetSilent();
+  for (size_t i = 0; i < kMaxRetries && uselessRetries < kMaxUselessRetries && isLimited && !delegate.IsCancelled();
+       ++i)
+  {
+    double const startS = timer.ElapsedSeconds();
+    if (startS + retryS > endS)
+      break;
+
+    size_t const knownLegs = legPenalties.size();
+    RoutingResultT other;
+    starter.GetGraph().SetMode(WorldGraphMode::LeapsOnly);
+    if (CalculateLeaps(checkpoints, subrouteIdx, starter, delegate, std::make_shared<AStarProgress>(), calculator,
+                       legPenalties, isLimited, other) != RouterResultCode::NoError)
+    {
+      break;
+    }
+    retryS = timer.ElapsedSeconds() - startS;
+    LOG(LINFO, ("Truck limits, retry", i + 1, "took", retryS, "s, weight", result.m_distance, "->", other.m_distance,
+                "limited legs", knownLegs, "->", legPenalties.size()));
+    if (other.m_distance < result.m_distance)
+    {
+      result = std::move(other);
+      uselessRetries = 0;
+    }
+    else
+    {
+      ++uselessRetries;
+    }
+    // There is no better way.
+    if (legPenalties.size() == knownLegs)
+      break;
+  }
+
+  subroute = std::move(result.m_path);
+  return RouterResultCode::NoError;
+}
+
+RouterResultCode IndexRouter::CalculateLeaps(Checkpoints const & checkpoints, size_t subrouteIdx,
+                                             IndexGraphStarter & starter, RouterDelegate const & delegate,
+                                             std::shared_ptr<AStarProgress> const & progress,
+                                             RoutesCalculator & calculator, LeapsGraph::LegPenalties & legPenalties,
+                                             bool & isLimited, RoutingResultT & result)
+{
   using Vertex = LeapsGraph::Vertex;
   using Edge = LeapsGraph::Edge;
   using Weight = LeapsGraph::Weight;
@@ -1213,9 +1319,11 @@ RouterResultCode IndexRouter::CalculateSubrouteLeapsOnlyMode(Checkpoints const &
   // Get cross-mwm routes-candidates.
   std::vector<RoutingResultT> candidates;
   std::vector<RouteWeight> candidateMidWeights;
+  // The precomputed weights of the legs between mwm borders.
+  LeapsGraph::LegPenalties expectedWeights;
 
   {
-    LeapsGraph leapsGraph(starter, MwmHierarchyHandler(m_numMwmIds, m_countryParentNameGetterFn));
+    LeapsGraph leapsGraph(starter, MwmHierarchyHandler(m_numMwmIds, m_countryParentNameGetterFn), legPenalties);
 
     AStarSubProgress leapsProgress(mercator::ToLatLon(checkpoints.GetPoint(subrouteIdx)),
                                    mercator::ToLatLon(checkpoints.GetPoint(subrouteIdx + 1)), kLeapsStageContribution);
@@ -1231,7 +1339,7 @@ RouterResultCode IndexRouter::CalculateSubrouteLeapsOnlyMode(Checkpoints const &
     using Visitor = JunctionVisitor<LeapsGraph>;
     AStarAlgorithm<Vertex, Edge, Weight>::Params<Visitor, AlwaysTrue> params(
         leapsGraph, leapsGraph.GetStartSegment(), leapsGraph.GetFinishSegment(), delegate.GetCancellable(),
-        Visitor(leapsGraph, delegate, kVisitPeriodForLeaps, progress), AlwaysTrue());
+        Visitor(leapsGraph, delegate, kVisitPeriodForLeaps, calculator.IsSilent() ? nullptr : progress), AlwaysTrue());
 
     params.m_badReducedWeight = [](Weight const &, Weight const &)
     {
@@ -1342,6 +1450,15 @@ RouterResultCode IndexRouter::CalculateSubrouteLeapsOnlyMode(Checkpoints const &
     {
       CollapseForward_ReverseLoops(c.m_path);
       candidateMidWeights.push_back(leapsGraph.CalcMiddleCrossMwmWeight(c.m_path));
+      if (!m_truckLimits)
+        continue;
+      for (size_t i = 1; i + 2 < c.m_path.size(); ++i)
+      {
+        auto const & from = c.m_path[i];
+        auto const & to = c.m_path[i + 1];
+        if (from.GetMwmId() == to.GetMwmId())
+          expectedWeights[{from, to}] = starter.GetGraph().GetCrossMwmGraph().GetWeightSure(from, to);
+      }
     }
   }
 
@@ -1349,7 +1466,6 @@ RouterResultCode IndexRouter::CalculateSubrouteLeapsOnlyMode(Checkpoints const &
   // CrossMwmConnector takes a lot of memory with its weights matrix now.
   starter.GetGraph().GetCrossMwmGraph().Purge();
 
-  RoutesCalculator calculator(starter, delegate);
   RoutingResultT const * bestC = nullptr;
 
   {
@@ -1387,7 +1503,6 @@ RouterResultCode IndexRouter::CalculateSubrouteLeapsOnlyMode(Checkpoints const &
     return RouterResultCode::RouteNotFound;
 
   // Calculate route for the best candidate.
-  RoutingResultT result;
   ProcessLeapsJoints(bestC->m_path, starter, progress, calculator, result);
 
   if (result.Empty())
@@ -1400,7 +1515,74 @@ RouterResultCode IndexRouter::CalculateSubrouteLeapsOnlyMode(Checkpoints const &
   /// adds highway=service detour in this coordinates (53.8782154, 38.0483006) instead of keeping "Дон" motorway.
   //  LeapsPostProcessor leapsPostProcessor(result.m_path, starter);
   //  subroute = leapsPostProcessor.GetProcessedPath();
-  subroute = std::move(result.m_path);
+
+  isLimited = false;
+  if (m_truckLimits)
+  {
+    auto & graph = starter.GetGraph();
+    // Without the limits around |tripEnd|: these have to be passed whatever borders are chosen.
+    auto const getPenalty = [&](std::vector<Segment> const & path, std::optional<ms::LatLon> const & tripEnd)
+    {
+      double constexpr kNearTripEndM = 2000.0;
+      double penalty = 0.0;
+      // LeapsGraph knows the limits at the borders.
+      for (size_t i = 1; i + 1 < path.size(); ++i)
+      {
+        if (!path[i - 1].IsRealSegment() || !path[i].IsRealSegment())
+          continue;
+        auto const p = graph.GetTruckPenalty(&path[i - 1], path[i]).GetWeight();
+        if (p > 0.0 &&
+            (!tripEnd || ms::DistanceOnEarth(*tripEnd, starter.GetPoint(path[i], true /* front */)) > kNearTripEndM))
+        {
+          penalty += p;
+        }
+      }
+      return penalty;
+    };
+    auto const add = [&](Segment const & from, Segment const & to, double penalty)
+    {
+      if (penalty > 0.0)
+        legPenalties[{from, to}] = RouteWeight(penalty);
+      return penalty > 0.0;
+    };
+
+    // Other exits from the first mwm and entrances to the last one may be free, so all known bad ones count.
+    for (auto const & c : candidates)
+    {
+      auto const & p = c.m_path;
+      size_t const sz = p.size();
+      auto const * r1 = calculator.GetCalculated(p[0], p[1]);
+      auto const * r2 = calculator.GetCalculated(p[sz - 2], p[sz - 1]);
+      bool const isLimited1 = r1 && add(p[0], p[1], getPenalty(r1->m_path, starter.GetPoint(p[0], true /* front */)));
+      bool const isLimited2 =
+          r2 && add(p[sz - 2], p[sz - 1], getPenalty(r2->m_path, starter.GetPoint(p[sz - 1], true /* front */)));
+      if (&c == bestC && (isLimited1 || isLimited2))
+        isLimited = true;
+    }
+
+    auto const & leaps = bestC->m_path;
+    bool const isPlain = m_estimator->GetDriveStyle() == drivestyle::DriveStyle::Normal &&
+                         m_estimator->GetStrategy() == EdgeEstimator::Strategy::Normal;
+    for (size_t i = 1; i + 2 < leaps.size(); ++i)
+    {
+      auto const * leg = calculator.GetCalculated(leaps[i], leaps[i + 1]);
+      if (leaps[i].GetMwmId() != leaps[i + 1].GetMwmId() || leg == nullptr)
+        continue;
+      auto penalty = getPenalty(leg->m_path, {});
+      // The leg goes a long way around a limit: with another border the way may be shorter.
+      if (auto const it = expectedWeights.find({leaps[i], leaps[i + 1]});
+          penalty == 0.0 && isPlain && it != expectedWeights.end())
+      {
+        double constexpr kMarginS = 10 * 60.0;
+        double const expected = it->second.GetWeight();
+        double const extra = LeapsGraph::CalcLegDetour(graph, leg->m_path, leg->m_distance, it->second);
+        if (extra > kMarginS + 0.25 * expected)
+          penalty = extra;
+      }
+      if (add(leaps[i], leaps[i + 1], penalty))
+        isLimited = true;
+    }
+  }
 
   return RouterResultCode::NoError;
 }
@@ -1442,8 +1624,15 @@ RouterResultCode IndexRouter::AdjustRoute(Checkpoints const & checkpoints, m2::P
   for (size_t i = rebuiltSubroute.GetBeginSegmentIdx(); i < rebuiltSubroute.GetEndSegmentIdx(); ++i)
   {
     auto const & step = steps[i];
-    prevEdges.emplace_back(step.GetSegment(),
-                           starter.CalcSegmentWeight(step.GetSegment(), EdgeEstimator::Purpose::Weight));
+    auto weight = starter.CalcSegmentWeight(step.GetSegment(), EdgeEstimator::Purpose::Weight);
+    if (i > rebuiltSubroute.GetBeginSegmentIdx())
+    {
+      Segment from = steps[i - 1].GetSegment();
+      Segment to = step.GetSegment();
+      if (starter.ConvertToReal(from) && starter.ConvertToReal(to) && from.IsRealSegment() && to.IsRealSegment())
+        weight += starter.GetGraph().GetTruckEntryPenalty(&from, to);
+    }
+    prevEdges.emplace_back(step.GetSegment(), weight);
   }
 
   using Visitor = JunctionVisitor<IndexGraphStarter>;
@@ -1810,12 +1999,15 @@ IndexRouter::RoutingResultT const * IndexRouter::RoutesCalculator::Calc(Segment 
                                                                         ProgressPtrT const & progress,
                                                                         double progressCoef)
 {
-  auto itCache = m_cache.insert({{beg, end}, {}});
-  auto * res = &itCache.first->second;
+  auto const mode = m_starter.GetGraph().GetMode();
+  if (m_legs.IsFailed(beg, end, mode))
+    return nullptr;
+
+  auto const * res = m_legs.Find(beg, end);
 
   // Actually, we can (should?) append/push-drop progress even if the route is already in cache,
   // but I'd like to avoid this unnecessary actions here.
-  if (itCache.second)
+  if (res == nullptr)
   {
     LOG(LDEBUG, ("Calculating sub-route:", beg, end));
     progress->AppendSubProgress({m_starter.GetPoint(beg, true), m_starter.GetPoint(end, true), progressCoef});
@@ -1831,7 +2023,8 @@ IndexRouter::RoutingResultT const * IndexRouter::RoutesCalculator::Calc(Segment 
     using Visitor = JunctionVisitor<JointsStarter>;
     AStarAlgorithm<Vertex, Edge, Weight>::Params<Visitor, AStarLengthChecker> params(
         jointStarter, jointStarter.GetStartJoint(), jointStarter.GetFinishJoint(), m_delegate.GetCancellable(),
-        Visitor(jointStarter, m_delegate, kVisitPeriod, progress), AStarLengthChecker(m_starter));
+        Visitor(jointStarter, m_delegate, kVisitPeriod, m_isSilent ? nullptr : progress),
+        AStarLengthChecker(m_starter));
 
     RoutingResult<JointSegment, RouteWeight> route;
     using AlgoT = AStarAlgorithm<Vertex, Edge, Weight>;
@@ -1840,8 +2033,10 @@ IndexRouter::RoutingResultT const * IndexRouter::RoutesCalculator::Calc(Segment 
     {
       LOG(LDEBUG, ("Sub-route weight:", route.m_distance));
 
-      res->m_path = ProcessJoints(route.m_path, jointStarter);
-      res->m_distance = route.m_distance;
+      RoutingResultT leg;
+      leg.m_path = ProcessJoints(route.m_path, jointStarter);
+      leg.m_distance = route.m_distance;
+      res = m_legs.Add(beg, end, std::move(leg));
 
       progress->PushAndDropLastSubProgress();
     }
@@ -1849,13 +2044,19 @@ IndexRouter::RoutingResultT const * IndexRouter::RoutesCalculator::Calc(Segment 
     {
       progress->DropLastSubProgress();
 
-      m_cache.erase(itCache.first);
+      m_legs.AddFailed(beg, end, mode);
       return nullptr;
     }
   }
 
   CHECK(!res->Empty(), ());
   return res;
+}
+
+IndexRouter::RoutingResultT const * IndexRouter::RoutesCalculator::GetCalculated(Segment const & beg,
+                                                                                 Segment const & end) const
+{
+  return m_legs.Find(beg, end);
 }
 
 IndexRouter::RoutingResultT const * IndexRouter::RoutesCalculator::Calc2Times(Segment const & beg, Segment const & end,

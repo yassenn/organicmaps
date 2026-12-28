@@ -8,6 +8,7 @@ import androidx.annotation.UiThread
 import androidx.annotation.VisibleForTesting
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.routing.RoutingController
+import app.organicmaps.sdk.routing.RoutingOptions
 import app.organicmaps.sdk.sound.TtsPlayer
 import app.scarpirates.hazards.HazardAlertService
 import app.scarpirates.hazards.HazardFix
@@ -67,6 +68,16 @@ object TruckLimits {
   /** Not for a walk or a bicycle. */
   @VisibleForTesting
   internal var isCarRoute: () -> Boolean = { RoutingController.get().isVehicleRouterType }
+
+  /** Tells the router the truck; true when it had another one. */
+  @VisibleForTesting
+  internal var setRouterTruck: (TruckProfile?) -> Boolean = { truck ->
+    if (truck == null) RoutingOptions.clearTruck()
+    else RoutingOptions.setTruck(truck.height ?: 0, truck.weight ?: 0, truck.length ?: 0, truck.width ?: 0, truck.axle ?: 0)
+  }
+
+  @VisibleForTesting
+  internal var rebuildPlannedRoute: () -> Unit = { RoutingController.get().onRoutingOptionsChanged() }
 
   @JvmStatic fun addReportListener(listener: ReportListener) { reportListeners.add(listener) }
   @JvmStatic fun removeReportListener(listener: ReportListener) { reportListeners.remove(listener) }
@@ -139,14 +150,30 @@ object TruckLimits {
     null
   }
 
-  /** The settings have changed: check again with the truck as it is now. */
+  /** The router keeps its own copy of the truck: brings it in line when the app starts, once the core is ready. */
+  @JvmStatic
+  @UiThread
+  fun onCoreReady(context: Context) {
+    setRouterTruck(TruckSettings(context).profile())
+  }
+
+  /**
+   * The settings have changed: a planned route is built again for the truck as it is now, and checked again.
+   * A route being driven stays until the next reroute.
+   */
   @JvmStatic
   @UiThread
   fun onSettingsChanged(context: Context) {
+    updateRouter(context)
     if (!isEnabled(context)) stop()
     reportForCurrentRoute(context)
     reportListeners.forEach { it.onTruckReportChanged() }
     HazardMapLayer.requestRefresh()
+  }
+
+  @VisibleForTesting
+  internal fun updateRouter(context: Context) {
+    if (setRouterTruck(TruckSettings(context).profile()) && isCarRoute()) rebuildPlannedRoute()
   }
 
   private fun stop() {

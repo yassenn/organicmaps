@@ -101,6 +101,7 @@ set(SRC
   latlon_with_altitude.hpp
   leaps_graph.cpp
   leaps_graph.hpp
+  legs_cache.hpp
   leaps_postprocessor.cpp
   leaps_postprocessor.hpp
   loaded_path_segment.hpp
@@ -191,6 +192,12 @@ set(SRC
   transit_world_graph.hpp
   travel_time.cpp
   travel_time.hpp
+  truck/road_limits.cpp
+  truck/road_limits.hpp
+  truck/truck_area.cpp
+  truck/truck_area.hpp
+  truck/truck_limit.cpp
+  truck/truck_limit.hpp
   turn_candidate.hpp
   turns.cpp
   turns.hpp

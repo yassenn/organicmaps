@@ -4,6 +4,7 @@
 #include "routing/latlon_with_altitude.hpp"
 #include "routing/routing_helpers.hpp"
 #include "routing/traffic_stash.hpp"
+#include "routing/truck/road_limits.hpp"
 
 #include "traffic/speed_groups.hpp"
 
@@ -485,10 +486,42 @@ double CarEstimator::CalcSegmentWeight(Segment const & segment, RoadGeometry con
     result *= drivestyle::CalcWeightFactor(GetDriveStyle(), traits);
   }
 
-  return ApplyStrategy(purpose, result, distanceM);
+  result = ApplyStrategy(purpose, result, distanceM);
+  // After the strategy, which derives the speed from the weight.
+  if (purpose == Purpose::Weight)
+    result += GetTruckPenalty(segment, road);
+  return result;
 }
 
 // EdgeEstimator -----------------------------------------------------------------------------------
+double EdgeEstimator::CalcTruckPenalty(Segment const & segment, RoadGeometry const & road) const
+{
+  double constexpr kSecPerMeter = 20 * 60 / 1000.0;
+  auto const stops = m_truckLimits->GetStops(segment, [&road]() -> RoadGeometry const & { return road; });
+  return stops == 0 ? 0.0 : road.GetDistance(segment.GetSegmentIdx()) * kSecPerMeter;
+}
+
+double EdgeEstimator::GetTruckEntryPenalty(Segment const * from, Segment const & to, RoadGetter const & getRoad) const
+{
+  if (!m_truckLimits)
+    return 0.0;
+
+  // More than a sensible detour takes, but finite: there may be no other way.
+  double constexpr kForbiddenSec = 3 * 60 * 60;
+  double constexpr kTooBigSec = 10 * 60 * 60;
+
+  auto const getStops = [&](Segment const & s)
+  {
+    return m_truckLimits->GetStops(s, [&]() -> RoadGeometry const & { return getRoad(s); });
+  };
+  uint8_t stops = getStops(to);
+  if (stops != 0 && from != nullptr)
+    stops &= ~getStops(*from);
+  if (stops == 0)
+    return 0.0;
+  return truck::RoadLimits::IsTooBig(stops) ? kTooBigSec : kForbiddenSec;
+}
+
 // static
 double EdgeEstimator::CalcCarTurnPenaltySec(double turnAngleDeg)
 {

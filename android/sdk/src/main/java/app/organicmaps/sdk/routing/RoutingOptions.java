@@ -42,6 +42,22 @@ public final class RoutingOptions
     nativeSetRouteOptimizationEnabled(enabled);
   }
 
+  /**
+   * The truck car routes must be passable for: centimetres and units of 10 kg, 0 = not entered.
+   * Call only after the core is initialized.
+   * @return whether it was another one before.
+   */
+  public static boolean setTruck(int height, int weight, int length, int width, int axle)
+  {
+    return nativeSetTruck(height, weight, length, width, axle);
+  }
+
+  /** No truck: routes don't care about truck limits. See {@link #setTruck}. */
+  public static boolean clearTruck()
+  {
+    return nativeClearTruck();
+  }
+
   @NonNull
   public static Set<RoadType> getActiveRoadTypes()
   {
@@ -67,4 +83,8 @@ public final class RoutingOptions
   private static native boolean nativeIsRouteOptimizationEnabled();
 
   private static native void nativeSetRouteOptimizationEnabled(boolean enabled);
+
+  private static native boolean nativeSetTruck(int height, int weight, int length, int width, int axle);
+
+  private static native boolean nativeClearTruck();
 }

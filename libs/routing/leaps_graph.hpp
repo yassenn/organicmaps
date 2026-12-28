@@ -8,16 +8,23 @@
 
 #include "geometry/latlon.hpp"
 
+#include <map>
+#include <utility>
 #include <vector>
 
 namespace routing
 {
 class IndexGraphStarter;
+class WorldGraph;
 
 class LeapsGraph : public AStarGraph<Segment, SegmentEdge, RouteWeight>
 {
 public:
-  LeapsGraph(IndexGraphStarter & starter, MwmHierarchyHandler && hierarchyHandler);
+  /// Extra weights of legs between mwm borders, the start and the finish, by the first and the last segment.
+  using LegPenalties = std::map<std::pair<Segment, Segment>, RouteWeight>;
+
+  /// The precomputed weights of the legs know nothing about truck limits: |legPenalties| are what was found on them.
+  LeapsGraph(IndexGraphStarter & starter, MwmHierarchyHandler && hierarchyHandler, LegPenalties legPenalties = {});
 
   // AStarGraph overrides:
   // @{
@@ -31,11 +38,17 @@ public:
   Segment const & GetFinishSegment() const { return m_finishSegment; }
   ms::LatLon const & GetPoint(Segment const & segment, bool front) const;
 
+  /// \returns by how many seconds a found leg between two mwm borders is longer than its precomputed weight |expected|.
+  /// The limits of the last segment do not count: they are the border's, see GetEdgesList().
+  static double CalcLegDetour(WorldGraph & graph, std::vector<Segment> const & path, RouteWeight const & weight,
+                              RouteWeight const & expected);
+
   RouteWeight CalcMiddleCrossMwmWeight(std::vector<Segment> const & path);
 
 private:
   void GetEdgesList(Segment const & segment, bool isOutgoing, EdgeListT & edges);
 
+  RouteWeight GetLegPenalty(Segment const & from, Segment const & to) const;
   void GetEdgesListFromStart(EdgeListT & edges) const;
   void GetEdgesListToFinish(EdgeListT & edges) const;
 
@@ -49,5 +62,7 @@ private:
   IndexGraphStarter & m_starter;
 
   MwmHierarchyHandler m_hierarchyHandler;
+
+  LegPenalties const m_legPenalties;
 };
 }  // namespace routing

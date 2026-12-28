@@ -7,6 +7,7 @@
 
 #include "routing/lanes/lane_info.hpp"
 #include "routing/routing_options.hpp"
+#include "routing/truck/truck_limit.hpp"
 #include "routing/turns.hpp"
 
 #include "indexer/road_shields_parser.hpp"
@@ -15,6 +16,8 @@
 
 #include "base/assert.hpp"
 
+#include <cstdint>
+#include <optional>
 #include <string>
 
 namespace routing_jni
@@ -361,6 +364,15 @@ jobjectArray CreateRouteMarkDataArray(JNIEnv * env, std::vector<RouteMarkData> c
                           mercator::XToLon(data.m_position.x));
   });
 }
+
+/// \returns true if |truck| differs from the saved one.
+bool SaveTruck(std::optional<routing::truck::Profile> const & truck)
+{
+  if (routing::truck::Profile::LoadFromSettings() == truck)
+    return false;
+  routing::truck::Profile::SaveToSettings(truck);
+  return true;
+}
 }  // namespace routing_jni
 
 extern "C"
@@ -400,5 +412,24 @@ JNIEXPORT void Java_app_organicmaps_sdk_routing_RoutingOptions_nativeSetRouteOpt
                                                                                                  jboolean enabled)
 {
   routing::RoutingOptions::SaveRouteOptimizationToSettings(enabled);
+}
+
+JNIEXPORT jboolean Java_app_organicmaps_sdk_routing_RoutingOptions_nativeSetTruck(JNIEnv *, jclass, jint height,
+                                                                                  jint weight, jint length, jint width,
+                                                                                  jint axle)
+{
+  auto const entered = [](jint value) -> std::optional<uint32_t>
+  {
+    if (value <= 0)
+      return {};
+    return static_cast<uint32_t>(value);
+  };
+  return static_cast<jboolean>(routing_jni::SaveTruck(
+      routing::truck::Profile{entered(height), entered(weight), entered(length), entered(width), entered(axle)}));
+}
+
+JNIEXPORT jboolean Java_app_organicmaps_sdk_routing_RoutingOptions_nativeClearTruck(JNIEnv *, jclass)
+{
+  return static_cast<jboolean>(routing_jni::SaveTruck({}));
 }
 }

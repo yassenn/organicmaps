@@ -11,12 +11,15 @@
 #include "routing/fake_ending.hpp"
 #include "routing/features_road_graph.hpp"
 #include "routing/guides_connections.hpp"
+#include "routing/leaps_graph.hpp"
+#include "routing/legs_cache.hpp"
 #include "routing/nearest_edge_finder.hpp"
 #include "routing/regions_decl.hpp"
 #include "routing/router.hpp"
 #include "routing/routing_callbacks.hpp"
 #include "routing/segment.hpp"
 #include "routing/segmented_route.hpp"
+#include "routing/truck/road_limits.hpp"
 
 #include "routing_common/num_mwm_id.hpp"
 #include "routing_common/vehicle_model.hpp"
@@ -138,6 +141,8 @@ private:
                                                   IndexGraphStarter & starter, RouterDelegate const & delegate,
                                                   std::shared_ptr<AStarProgress> const & progress,
                                                   std::vector<Segment> & subroute);
+  /// Takes the driver's truck from the settings.
+  void UpdateTruckLimits(Checkpoints const & checkpoints);
 
   /// Adds the routes of the other styles to |result|, which holds the main route.
   /// Every one is reported to |delegate| as soon as it is found.
@@ -228,11 +233,16 @@ private:
   using RoutingResultT = RoutingResult<Segment, RouteWeight>;
   class RoutesCalculator
   {
-    std::map<std::pair<Segment, Segment>, RoutingResultT> m_cache;
+    LegsCache m_legs;
     IndexGraphStarter & m_starter;
     RouterDelegate const & m_delegate;
+    bool m_isSilent = false;
 
   public:
+    /// No more progress for the user: it has been at the end already.
+    void SetSilent() { m_isSilent = true; }
+    bool IsSilent() const { return m_isSilent; }
+
     RoutesCalculator(IndexGraphStarter & starter, RouterDelegate const & delegate)
       : m_starter(starter)
       , m_delegate(delegate)
@@ -244,7 +254,17 @@ private:
     // Makes JointSingleMwm first and Joints then, if first attempt was failed.
     RoutingResultT const * Calc2Times(Segment const & beg, Segment const & end, ProgressPtrT const & progress,
                                       double progressCoef);
+    /// \returns what is calculated already or nullptr.
+    RoutingResultT const * GetCalculated(Segment const & beg, Segment const & end) const;
   };
+
+  /// One search of the above.
+  /// \param legPenalties what truck limits cost on the legs found by the searches before; adds what this one finds.
+  /// \param isLimited there is a reason to search again with the new |legPenalties|.
+  RouterResultCode CalculateLeaps(Checkpoints const & checkpoints, size_t subrouteIdx, IndexGraphStarter & starter,
+                                  RouterDelegate const & delegate, std::shared_ptr<AStarProgress> const & progress,
+                                  RoutesCalculator & calculator, LeapsGraph::LegPenalties & legPenalties,
+                                  bool & isLimited, RoutingResultT & result);
 
   // Input route may contains 'leaps': shortcut edges from mwm border enter to exit.
   // ProcessLeaps replaces each leap with calculated route through mwm.
@@ -325,6 +345,8 @@ private:
   FeaturesRoadGraphBase m_roadGraph;
 
   std::shared_ptr<EdgeEstimator> m_estimator;
+  // Null if the truck limits are off.
+  std::shared_ptr<truck::RoadLimits> m_truckLimits;
   std::unique_ptr<DirectionsEngine> m_directionsEngine;
   // The last found route of every style, so AdjustRoute on an off-route rebuild adjusts to the route the user is
   // following, whichever variant it is.
