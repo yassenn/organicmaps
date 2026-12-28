@@ -53,9 +53,9 @@ public:
     return (stops & (GetStop(LimitKind::Height) | GetStop(LimitKind::Width))) != 0;
   }
 
-  /// The ends of the trip and the stops on it. Limits which let trucks with a destination there pass do not stop the
-  /// truck around an end that is on such a road. Call it after ClearRoads().
-  void SetTripEnds(std::vector<ms::LatLon> const & ends);
+  /// The finish and the stops ahead. Limits which let trucks with a destination there pass do not stop the truck
+  /// around a destination that is on such a road. Call it after ClearRoads().
+  void SetDestinations(std::vector<ms::LatLon> const & destinations);
 
   /// |getRoad()| returns the geometry of the road with |segment|, it is asked for once per road.
   template <class GetRoadFn>

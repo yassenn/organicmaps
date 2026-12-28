@@ -558,12 +558,12 @@ UNIT_TEST(Truck_DestinationZone)
   auto const get = [&line](std::vector<LimitedRoad> const & roads, m2::PointD const & end)
   {
     auto const limits = MakeLimits(roads);
-    limits->SetTripEnds({At(end)});
+    limits->SetDestinations({At(end)});
     return GetStopped(*limits, line);
   };
-  TEST_EQUAL(get(deliveries, {100, 20}), "2+ 2-", ("The far end is a way through"));
-  TEST_EQUAL(get(deliveries, {100, 200}), "0+ 0- 1+ 1- 2+ 2-", ("Not on that road"));
-  TEST_EQUAL(get({{{kLowBridge}, line}}, {100, 20}), "0+ 0- 1+ 1- 2+ 2-", ("Deliveries do not fit either"));
+  TEST_EQUAL(get(deliveries, {100, 15}), "2+ 2-", ("The far end is a way through"));
+  TEST_EQUAL(get(deliveries, {100, 30}), "0+ 0- 1+ 1- 2+ 2-", ("Not on that road"));
+  TEST_EQUAL(get({{{kLowBridge}, line}}, {100, 15}), "0+ 0- 1+ 1- 2+ 2-", ("Deliveries do not fit either"));
 }
 
 UNIT_TEST(Truck_DamagedCoordinates)

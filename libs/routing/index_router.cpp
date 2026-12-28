@@ -679,10 +679,10 @@ void IndexRouter::UpdateTruckLimits(Checkpoints const & checkpoints)
   if (m_truckLimits)
   {
     m_truckLimits->ClearRoads();
-    std::vector<ms::LatLon> ends;
-    for (auto const & point : checkpoints.GetPoints())
-      ends.push_back(mercator::ToLatLon(point));
-    m_truckLimits->SetTripEnds(ends);
+    std::vector<ms::LatLon> destinations;
+    for (size_t i = checkpoints.GetPassedIdx() + 1; i < checkpoints.GetPoints().size(); ++i)
+      destinations.push_back(mercator::ToLatLon(checkpoints.GetPoint(i)));
+    m_truckLimits->SetDestinations(destinations);
   }
 }
 
@@ -1569,8 +1569,9 @@ RouterResultCode IndexRouter::CalculateLeaps(Checkpoints const & checkpoints, si
       {
         double constexpr kMarginS = 10 * 60.0;
         double const expected = it->second.GetWeight();
-        double const extra =
-            (leg->m_distance - graph.GetTruckPenalty(&leaps[i + 1], leaps[i + 1])).GetWeight() - expected;
+        auto const & path = leg->m_path;
+        auto const * beforeLast = path.size() > 1 ? &path[path.size() - 2] : nullptr;
+        double const extra = (leg->m_distance - graph.GetTruckPenalty(beforeLast, leaps[i + 1])).GetWeight() - expected;
         if (extra > kMarginS + 0.25 * expected)
           penalty = extra;
       }
@@ -1995,7 +1996,8 @@ IndexRouter::RoutingResultT const * IndexRouter::RoutesCalculator::Calc(Segment 
                                                                         double progressCoef)
 {
   auto const mode = m_starter.GetGraph().GetMode();
-  if (m_failed.count({beg, end, mode}) != 0)
+  // A leg found in another mode is as good.
+  if (m_failed.count({beg, end, mode}) != 0 && GetCalculated(beg, end) == nullptr)
     return nullptr;
 
   auto itCache = m_cache.insert({{beg, end}, {}});

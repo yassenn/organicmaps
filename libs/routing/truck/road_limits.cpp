@@ -37,7 +37,7 @@ double const kShortCos = std::cos(math::DegToRad(45.0));
 double constexpr kMetersPerDegree = 111'320.0;
 
 // A place this near to a road for deliveries only is a destination there, and which roads around it may be driven.
-double constexpr kDestinationM = 40.0;
+double constexpr kDestinationM = 20.0;
 double constexpr kDestinationZoneM = 1000.0;
 
 // A spot this far beyond the end of a road is on the next one.
@@ -295,12 +295,12 @@ void RoadLimits::ClearRoads()
   m_destinations.clear();
 }
 
-void RoadLimits::SetTripEnds(std::vector<ms::LatLon> const & ends)
+void RoadLimits::SetDestinations(std::vector<ms::LatLon> const & destinations)
 {
   m_destinations.clear();
-  for (auto const & end : ends)
-    if (IsOnDestinationRoad(end))
-      m_destinations.push_back(end);
+  for (auto const & destination : destinations)
+    if (IsOnDestinationRoad(destination))
+      m_destinations.push_back(destination);
 }
 
 bool RoadLimits::IsOnDestinationRoad(ms::LatLon const & point)
