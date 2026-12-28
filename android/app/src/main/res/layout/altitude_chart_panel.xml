@@ -192,18 +192,28 @@
     tools:visibility="visible" />
 
   <!-- Planning-only: route alternatives offered by the engine (ETA + distance per variant). Populated
-       from code; hidden when there is no alternative (single route) or while navigating. -->
-  <LinearLayout
-    android:id="@+id/route_alternatives"
+       from code; hidden when there is no alternative (single route) or while navigating. Scrolls sideways:
+       three variants of a long route are wider than a phone, and the faded edge shows that there is more. -->
+  <HorizontalScrollView
+    android:id="@+id/route_alternatives_scroll"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginTop="@dimen/margin_half"
-    android:orientation="horizontal"
-    android:paddingStart="@dimen/routing_plan_horizontal_padding"
-    android:paddingEnd="@dimen/routing_plan_horizontal_padding"
+    android:fadingEdgeLength="@dimen/margin_base_plus"
+    android:requiresFadingEdge="horizontal"
+    android:scrollbars="none"
     android:visibility="gone"
-    tools:ignore="UselessParent"
-    tools:visibility="visible" />
+    tools:visibility="visible">
+
+    <LinearLayout
+      android:id="@+id/route_alternatives"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:orientation="horizontal"
+      android:paddingStart="@dimen/routing_plan_horizontal_padding"
+      android:paddingEnd="@dimen/routing_plan_horizontal_padding" />
+
+  </HorizontalScrollView>
 
   <LinearLayout
     android:id="@+id/altitude_chart_container"

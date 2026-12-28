@@ -15,9 +15,7 @@ import android.text.style.AbsoluteSizeSpan;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
 import android.text.style.TypefaceSpan;
-import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
@@ -104,10 +102,9 @@ final class RoutingBottomMenuController
   private final View mManageRoutePanel;
   @Nullable
   private ManageRouteController mManageRouteController;
-  // Planning-only row of engine-provided route alternatives (ETA + distance per variant). Lives in the
-  // chart panel; null if that layout has no such row. Hidden when there is no alternative to show.
-  @Nullable
-  private final LinearLayout mRouteAlternatives;
+  // Planning-only row of engine-provided route alternatives. Hidden when there is no alternative to show.
+  @NonNull
+  private final RouteAlternativesRow mRouteAlternatives;
 
   @NonNull
   private final RoutingBottomMenuListener mListener;
@@ -191,7 +188,27 @@ final class RoutingBottomMenuController
         new DotDividerItemDecoration(dividerDrawable, res.getDimensionPixelSize(R.dimen.margin_base),
                                      res.getDimensionPixelSize(R.dimen.margin_half));
     mManageRoutePanel = mContext.findViewById(R.id.manage_route_panel);
-    mRouteAlternatives = altitudeChartFrame.findViewById(R.id.route_alternatives);
+    mRouteAlternatives = new RouteAlternativesRow(altitudeChartFrame, new RouteAlternativesRow.Callback() {
+      @NonNull
+      @Override
+      public CharSequence getEta(@NonNull RouteAlt alternative)
+      {
+        return Utils.formatRoutingTime(mContext, alternative.getEtaSec(), R.dimen.text_size_routing_number);
+      }
+
+      @NonNull
+      @Override
+      public String getDistance(@NonNull RouteAlt alternative)
+      {
+        return StringUtils.nativeFormatDistance(alternative.getDistM()).toString(mContext);
+      }
+
+      @Override
+      public void onSelected(@NonNull RouteAlt alternative)
+      {
+        RoutingController.get().swapActiveAlternative(alternative.getIdx());
+      }
+    });
     mTruckSummary = altitudeChartFrame.findViewById(R.id.truck_summary);
     mTruckSummary.setOnClickListener(v -> SettingsActivity.startForHazards(mContext));
     if (mManageRoutePanel != null)
@@ -319,44 +336,12 @@ final class RoutingBottomMenuController
    */
   void refreshRouteAlternatives()
   {
-    if (mRouteAlternatives == null)
-      return;
-
     final RoutingController controller = RoutingController.get();
     final RouteAlt[] alternatives = controller.getCachedRouteAlternatives();
     if (!controller.isPlanning() || alternatives == null || alternatives.length < 2)
-    {
-      mRouteAlternatives.removeAllViews();
-      UiUtils.hide(mRouteAlternatives);
-      return;
-    }
-
-    mRouteAlternatives.removeAllViews();
-    final LayoutInflater inflater = LayoutInflater.from(mContext);
-    for (final RouteAlt alt : alternatives)
-    {
-      final TextView chip = (TextView) inflater.inflate(R.layout.route_alternative_item, mRouteAlternatives, false);
-      final CharSequence eta = Utils.formatRoutingTime(mContext, alt.getEtaSec(), R.dimen.text_size_routing_number);
-      final String distance = StringUtils.nativeFormatDistance(alt.getDistM()).toString(mContext);
-      chip.setText(eta + "\u00A0• " + distance);
-
-      final boolean active = alt.isActive();
-      chip.setBackgroundResource(
-          active ? R.drawable.route_alternative_chip_bg_active : R.drawable.route_alternative_chip_bg);
-      // SCA-228 (spec check 4) — the active chip is a filled Purple500 pill, so its label is white
-      // (white on #963EFF = 4.74:1) instead of the 3.44:1 blue-on-tint it used to be.
-      chip.setTextColor(active ? ContextCompat.getColor(mContext, R.color.on_accent)
-                                : ThemeUtils.getColor(mContext, android.R.attr.textColorPrimary));
-      chip.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
-      chip.setContentDescription(eta + ", " + distance);
-      chip.setOnClickListener(v ->
-      {
-        if (!alt.isActive())
-          RoutingController.get().swapActiveAlternative(alt.getIdx());
-      });
-      mRouteAlternatives.addView(chip);
-    }
-    UiUtils.show(mRouteAlternatives);
+      mRouteAlternatives.hide();
+    else
+      mRouteAlternatives.show(alternatives);
   }
 
   void onExtraRouteAdded()
@@ -367,14 +352,16 @@ final class RoutingBottomMenuController
 
   void hideAltitudeChartAndRoutingDetails()
   {
+    mRouteAlternatives.hide();
+    hideRouteDetails();
+  }
+
+  /** Keeps the route alternatives: hiding them would lose the place the user scrolled to. */
+  private void hideRouteDetails()
+  {
     UiUtils.hide(mAltitudeChart, mTimeVehicle, mTimeElevationLine, mTransitTime, mTimeRuler, mTransitRecyclerView,
                  mTruckSummary);
     mTimetablePanel.hide();
-    if (mRouteAlternatives != null)
-    {
-      mRouteAlternatives.removeAllViews();
-      UiUtils.hide(mRouteAlternatives);
-    }
     notifyVisibilityChanged();
   }
 
@@ -523,7 +510,7 @@ final class RoutingBottomMenuController
 
   private void showRouteAltitudeChart()
   {
-    hideAltitudeChartAndRoutingDetails();
+    hideRouteDetails();
     final RouteAltitudeData data = Framework.nativeGetRouteAltitudeData();
     if (data == null || data.getSize() == 0)
     {
@@ -555,7 +542,7 @@ final class RoutingBottomMenuController
     // A car route has no heights until they are read.
     if (RoutingController.get().isVehicleRouterType() && !UiUtils.isVisible(mAltitudeChart))
     {
-      hideAltitudeChartAndRoutingDetails();
+      hideRouteDetails();
       UiUtils.show(mTimeVehicle);
       mTimeVehicle.setText(spanned);
     }
