@@ -92,7 +92,7 @@ internal class HabitMeter(private val limitAt: (DrivingFix) -> Double?) {
         }
         from = fix
         val isDriving = max(start.speedMps!!, fix.speedMps!!) >= MIN_DRIVING_MPS
-        var now = if (isDriving) totals.driven(step.speedMps * step.seconds) else totals
+        var now = if (isDriving) totals.driven(step.speedMps * step.seconds, step.seconds) else totals
         // Back to where it was: neither the way there nor the way back was real.
         val isSpeedNoise = isUndone(Habit.BRAKING, step) || isUndone(Habit.ACCELERATION, step)
         for (habit in EVENT_HABITS) {

@@ -34,25 +34,26 @@ class DrivingHabitsFile(private val file: File) {
     }
 
     private fun format(habits: DrivingHabits): String = with(habits.totals) {
-        val numbers = listOf(countedKm, km, brakes, corners, launches, limitS, speedingS)
+        val numbers = listOf(countedKm, km, brakes, corners, launches, limitS, speedingS, drivingS)
         (listOf(HEADER) + numbers + listOf(habits.nickname?.name ?: NONE, habits.seen?.name ?: NONE, END))
             .joinToString("\n")
     }
 
     private fun parse(text: String): DrivingHabits? {
         val lines = text.lines()
-        if (lines.size != 11 || lines.first() != HEADER || lines.last() != END) return null
-        val n = lines.subList(1, 8).map { line ->
+        if (lines.size != 12 || lines.first() != HEADER || lines.last() != END) return null
+        val n = lines.subList(1, 9).map { line ->
             line.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 } ?: return null
         }
-        val (nickname, seen) = lines.subList(8, 10).map { line ->
+        val (nickname, seen) = lines.subList(9, 11).map { line ->
             if (line == NONE) null else Nickname.entries.find { it.name == line } ?: return null
         }
-        return DrivingHabits(HabitTotals(n[0], n[1], n[2], n[3], n[4], n[5], n[6]), nickname, seen)
+        return DrivingHabits(HabitTotals(n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7]), nickname, seen)
     }
 
     private companion object {
-        const val HEADER = "driving-habits 1"
+        /** Another number is another content: such a file is a fresh start. */
+        const val HEADER = "driving-habits 2"
         const val NONE = "-"
         const val END = "end"
     }

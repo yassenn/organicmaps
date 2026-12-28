@@ -62,7 +62,8 @@ object DrivingNames {
 
     /** What is missing before the first nickname. */
     fun missing(context: Context, habits: DrivingHabits): String = if (habits.kmLeft > 0) {
-        context.getString(R.string.driving_nickname_km_left, ceil(habits.kmLeft).toInt())
+        val km = ceil(habits.kmLeft).toInt()
+        context.resources.getQuantityString(R.plurals.driving_nickname_km_left, km, km)
     } else {
         context.getString(R.string.driving_nickname_after_trip)
     }

@@ -42,8 +42,10 @@ data class HabitTotals(
     val limitS: Double = 0.0,
     /** The part of it over the limit, weighed by how far over. */
     val speedingS: Double = 0.0,
+    /** Time in motion. */
+    val drivingS: Double = 0.0,
 ) {
-    fun driven(meters: Double): HabitTotals {
+    fun driven(meters: Double, seconds: Double): HabitTotals {
         val left = 0.5.pow(meters / 1000 / HALF_LIFE_KM)
         return HabitTotals(
             countedKm + meters / 1000,
@@ -53,6 +55,7 @@ data class HabitTotals(
             launches * left,
             limitS * left,
             speedingS * left,
+            drivingS * left + seconds,
         )
     }
 
@@ -66,12 +69,15 @@ data class HabitTotals(
     /** 0 is calm and 100 fully wild; more than 100 is possible. */
     fun wildness(habit: Habit): Double = when (habit) {
         Habit.SPEED -> 100 * speedingS / max(limitS, MIN_LIMIT_S) / WILD_SPEEDING
-        Habit.BRAKING -> perDistance(brakes, WILD_BRAKES)
-        Habit.CORNERING -> perDistance(corners, WILD_CORNERS)
-        Habit.ACCELERATION -> perDistance(launches, WILD_LAUNCHES)
+        Habit.BRAKING -> perExposure(brakes, WILD_BRAKES)
+        Habit.CORNERING -> perExposure(corners, WILD_CORNERS)
+        Habit.ACCELERATION -> perExposure(launches, WILD_LAUNCHES)
     }
 
-    private fun perDistance(events: Double, wild: Double) = 100 * (events / max(km, 1.0) * 100) / wild
+    private fun perExposure(events: Double, wild: Double) = 100 * (events / exposureKm * 100) / wild
+
+    /** How much driving the events are held against. An hour in town has far more reasons to brake than its few km say. */
+    private val exposureKm get() = max(km, drivingS / 3600 * EXPOSURE_KMH) + EXTRA_KM
 
     /** Mostly the wildest habit, so that one bad habit is enough for a wild nickname. */
     fun score(): Double {
@@ -82,13 +88,22 @@ data class HabitTotals(
     companion object {
         const val HALF_LIFE_KM = 500.0
 
-        // Hard events per 100 km that count as fully wild: a calm driver has one or two.
+        /** Time in motion counts as this many km per hour, unless he drove faster. */
+        const val EXPOSURE_KMH = 60.0
+
+        /** Always added, so that one or two events in a short time do not make a reckless driver. */
+        const val EXTRA_KM = 20.0
+
+        // Hard events per 100 km of exposure that count as fully wild: a calm driver has one or two.
         const val WILD_BRAKES = 15.0
         const val WILD_CORNERS = 20.0
         const val WILD_LAUNCHES = 12.0
 
-        /** Weighed speeding time per time with a known limit: 1.0 is always slightly over. */
-        const val WILD_SPEEDING = 1.5
+        /**
+         * Weighed speeding time per time with a known limit. Always slightly over is 1.0 and stays at level 3;
+         * always 25 km/h over is 4.0 and fully wild.
+         */
+        const val WILD_SPEEDING = 2.2
 
         /** A few seconds on the only road with a known limit say little. */
         const val MIN_LIMIT_S = 300.0

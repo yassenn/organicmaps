@@ -961,9 +961,13 @@
 
     <!-- Driving nickname (settings page and the card on the map after a trip) -->
     <string name="driving_nickname">Apodo al volante</string>
-    <string name="driving_nickname_on_summary">Aprende cómo conduces por la velocidad y las curvas del GPS. Todo se queda en este teléfono: no se envía nada ni se guardan lugares.</string>
+    <string name="driving_nickname_on_summary">Aprende cómo conduces a partir de la velocidad y los giros que mide el GPS. Todo se queda en este teléfono: no se envía nada ni se guardan lugares. Desactívalo cuando conduzca otra persona o vayas en autobús o en tren.</string>
     <string name="driving_nickname_learning">Aún te estamos conociendo</string>
-    <string name="driving_nickname_km_left">Faltan %d km de conducción para tu apodo</string>
+    <plurals name="driving_nickname_km_left">
+        <item quantity="one">Falta %d km de conducción para tu apodo</item>
+        <item quantity="many">Faltan %d km de conducción para tu apodo</item>
+        <item quantity="other">Faltan %d km de conducción para tu apodo</item>
+    </plurals>
     <string name="driving_nickname_after_trip">Tu apodo llega después de este viaje</string>
     <string name="driving_nickname_habits">De tranquilo a salvaje</string>
     <string name="driving_nickname_habits_after_trip">Se vuelve a mostrar después de este viaje</string>

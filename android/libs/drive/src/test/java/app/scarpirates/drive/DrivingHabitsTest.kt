@@ -205,31 +205,41 @@ class DrivingHabitsTest {
     }
 
     @Test
-    fun poorAndImpossibleFixesAddNothing() {
+    fun eachPoorOrImpossibleFixIsLeftOut() {
+        val bad = mapOf<String, (DrivingFix) -> DrivingFix>(
+            "poor accuracy" to { it.copy(accuracyM = 60.0) },
+            "no accuracy" to { it.copy(accuracyM = null) },
+            "poor speed accuracy" to { it.copy(speedAccuracyMps = 4.0) },
+            "no speed" to { it.copy(speedMps = null) },
+            "speed is no number" to { it.copy(speedMps = Double.NaN) },
+            "speed of a plane" to { it.copy(speedMps = 120.0) },
+            "bearing is no number" to { it.copy(bearingDeg = Double.NaN) },
+            "place is no number" to { it.copy(lat = Double.NaN) },
+        )
+        for ((name, spoil) in bad) {
+            val car = Car()
+            car.drive(1.0)
+            repeat(3) {
+                val before = car.totals
+                car.move()
+                car.send(spoil(car.fix()))
+                assertEquals(name, before, car.totals)
+                // The good fixes around it are two seconds apart and still belong together.
+                car.step()
+                assertEquals(name, before.countedKm + 0.05, car.totals.countedKm, 0.001)
+                car.step()
+                assertEquals(name, before.countedKm + 0.075, car.totals.countedKm, 0.001)
+            }
+        }
+    }
+
+    @Test
+    fun impossibleBrakingIsAMistake() {
         val car = Car()
         car.drive(1.0)
-        val before = car.totals
-        val bad = listOf<(DrivingFix) -> DrivingFix>(
-            { it.copy(accuracyM = 60.0) },
-            { it.copy(accuracyM = null) },
-            { it.copy(speedAccuracyMps = 4.0) },
-            { it.copy(speedMps = null) },
-            { it.copy(speedMps = Double.NaN) },
-            { it.copy(speedMps = 120.0) },
-            { it.copy(bearingDeg = Double.NaN) },
-            { it.copy(lat = Double.NaN) },
-        )
-        for (spoil in bad) {
-            car.move()
-            car.send(spoil(car.fix()))
-        }
-        assertEquals(before, car.totals)
-        // 90 to 30 km/h in a second is a crash or a mistake.
-        car.cruise(3)
-        val events = car.totals.brakes
-        car.step(30.0)
+        car.step(30.0) // from 90 km/h, in one second
         car.cruise(5)
-        assertEquals(events, car.totals.brakes, 0.0)
+        assertEquals(0.0, car.totals.brakes, 0.0)
     }
 
     @Test
@@ -364,7 +374,7 @@ class DrivingHabitsTest {
 
     @Test
     fun levelsFollowTheScore() {
-        val levels = listOf(0.0, 3.0, 7.0, 10.0, 15.0).map { brakes ->
+        val levels = listOf(0.0, 5.0, 9.0, 13.0, 17.0).map { brakes ->
             learned(totals = calmTotals.copy(brakes = brakes)).named().nickname!!.level
         }
         assertEquals(listOf(1, 2, 3, 4, 5), levels)
@@ -372,7 +382,7 @@ class DrivingHabitsTest {
 
     @Test
     fun levelDoesNotFlipAtABorder() {
-        fun scoring(score: Double) = calmTotals.copy(brakes = score / 0.775 * 0.15)
+        fun scoring(score: Double) = calmTotals.copy(brakes = score / 0.775 * 0.15 * 1.2)
         assertEquals(50.0, scoring(50.0).score(), 0.001)
         var habits = learned(totals = scoring(49.0)).named()
         assertEquals(3, habits.nickname!!.level)
@@ -403,13 +413,15 @@ class DrivingHabitsTest {
     @Test
     fun oldDrivingFades() {
         val wild = HabitTotals(1_000.0, 100.0, 20.0, 20.0, 20.0, 1_000.0, 500.0)
-        val half = wild.driven(500_000.0)
+        val half = wild.driven(500_000.0, 18_000.0)
         assertEquals(10.0, half.brakes, 0.001)
         assertEquals(250.0, half.speedingS, 0.001)
         assertEquals(1_500.0, half.countedKm, 0.001)
         // The same in one piece or metre by metre.
         var steps = wild
-        repeat(5_000) { steps = steps.driven(100.0) }
+        repeat(5_000) { steps = steps.driven(100.0, 3.6) }
+        // Time fades like the km: what was driven here is 100 km/h all the way.
+        assertEquals((steps.km - 50) * 36, steps.drivingS, 0.001)
         assertEquals(half.brakes, steps.brakes, 0.001)
 
         val car = Car(learned(Nickname.TYRE_SLAYER, totals = wild), limitKmh = 130.0)
@@ -431,6 +443,115 @@ class DrivingHabitsTest {
         car.park()
         assertEquals(0.0, car.tracker.habits.kmLeft, 0.0)
         assertEquals(Nickname.ICE_VEINS, car.card)
+    }
+
+    // --- realistic drivers -------------------------------------------------------------------------
+
+    private fun Car.finish(name: String): Int {
+        park()
+        val level = tracker.habits.nickname!!.level
+        println("SCORE $name: ${"%.0f".format(totals.score())} level $level ${tracker.habits.nickname} $totals")
+        return level
+    }
+
+    /** One stretch between two traffic lights, with a bend, and half a minute at the red light. */
+    private fun Car.block(meters: Double, topKmh: Double, brake: Double, launch: Double, turnDeg: Double) {
+        changeTo(topKmh, launch)
+        cruise((meters / 2 / (topKmh / 3.6)).toInt())
+        changeTo(30.0, minOf(brake, 2.0))
+        repeat(4) { step(turnDeg = turnDeg) }
+        changeTo(topKmh, minOf(launch, 2.0))
+        cruise((meters / 2 / (topKmh / 3.6)).toInt())
+        changeTo(0.0, brake)
+        cruise(30)
+    }
+
+    @Test
+    fun normalCityDriverIsNotReckless() {
+        val car = Car(limitKmh = 50.0)
+        var block = 0
+        while (car.totals.countedKm < 31) {
+            block++
+            // Four hard stops, two sharp corners and one quick start; a third of the blocks slightly over 50.
+            car.block(
+                meters = 400.0,
+                topKmh = if (block % 3 == 0) 58.0 else 48.0,
+                brake = if (block % 13 == 5) 4.5 else 2.0,
+                launch = if (block == 20) 3.8 else 1.8,
+                turnDeg = if (block % 25 == 7) 35.0 else 15.0,
+            )
+        }
+        assertTrue("${car.totals}", car.totals.brakes > 2.5 && car.totals.corners > 1 && car.totals.launches > 0.5)
+        assertTrue("${car.totals}", car.totals.speedingS > 100)
+        assertTrue(car.finish("city") <= 3)
+    }
+
+    @Test
+    fun alwaysSevenOverOnTheMotorwayIsNotReckless() {
+        val car = Car(limitKmh = 120.0)
+        car.drive(60.0, 127.0)
+        assertTrue(car.totals.speedingS > 0.9 * car.totals.limitS)
+        assertTrue(car.finish("motorway at 127") <= 3)
+    }
+
+    @Test
+    fun calmMotorwayDriverIsLevelOne() {
+        val car = Car(limitKmh = 120.0)
+        repeat(8) {
+            car.drive(5.0, 115.0)
+            car.changeTo(95.0, 1.0)
+            repeat(20) { car.step(turnDeg = 1.5) }
+        }
+        assertEquals(1, car.finish("calm motorway"))
+    }
+
+    @Test
+    fun wildCityDriverIsLevelFive() {
+        val car = Car(limitKmh = 50.0)
+        var block = 0
+        while (car.totals.countedKm < 31) {
+            block++
+            // A hard stop every 2 km, a sharp corner every 2 km and 75 in the city every other block.
+            car.block(
+                meters = 400.0,
+                topKmh = if (block % 2 == 0) 75.0 else 50.0,
+                brake = if (block % 4 == 0) 5.5 else 2.5,
+                launch = if (block % 6 == 0) 4.0 else 2.0,
+                turnDeg = if (block % 4 == 1) 35.0 else 15.0,
+            )
+        }
+        assertEquals(5, car.finish("wild city"))
+    }
+
+    @Test
+    fun wildMotorwayDriverIsReckless() {
+        val car = Car(limitKmh = 120.0)
+        repeat(12) {
+            car.drive(4.0, if (it % 3 == 0) 160.0 else 145.0)
+            car.changeTo(100.0, 4.5)
+            car.cruise(20)
+        }
+        assertTrue(car.finish("wild motorway") >= 4)
+    }
+
+    @Test
+    fun speedingAloneGivesTheRightLevel() {
+        fun level(over: Double, weighed: Double) =
+            learned(totals = calmTotals.copy(speedingS = calmTotals.limitS * weighed)).named().nickname!!.level.also {
+                println("SCORE speeding $over weighed $weighed: level $it")
+            }
+        assertEquals(3, level(7.0, 1.0))
+        assertEquals(4, level(25.0, 4.0 / 6 + 5.0 / 6))
+        assertEquals(5, level(25.0, 4.0))
+    }
+
+    @Test
+    fun fewEventsInAShortTimeDoNotSwingIt() {
+        // 30 km in town in an hour of driving, as the review of the first version had it.
+        val city = HabitTotals(30.0, 30.0, 3.0, 0.0, 0.0, 3_000.0, 0.0, 3_600.0)
+        assertTrue(learned(totals = city).named().nickname!!.level <= 3)
+        val livelier = city.copy(brakes = 4.0, corners = 2.0, launches = 1.0, speedingS = 900.0)
+        assertTrue(learned(totals = livelier).named().nickname!!.level <= 3)
     }
 
     // --- the card ----------------------------------------------------------------------------------
@@ -617,7 +738,7 @@ class DrivingHabitsTest {
     fun fileKeepsEverything() {
         val file = DrivingHabitsFile(folder.root.resolve("habits"))
         assertEquals(DrivingHabits(), file.read())
-        val habits = DrivingHabits(HabitTotals(31.5, 30.25, 1.0, 2.0, 3.0, 400.0, 1e-9), Nickname.LEAD_FOOT, null)
+        val habits = DrivingHabits(HabitTotals(31.5, 30.25, 1.0, 2.0, 3.0, 400.0, 1e-9, 2_000.0), Nickname.LEAD_FOOT, null)
         file.write(habits)
         assertEquals(habits, file.read())
         val seen = habits.copy(seen = Nickname.LEAD_FOOT)
@@ -638,7 +759,7 @@ class DrivingHabitsTest {
         val damaged = listOf(
             "",
             good.dropLast(4),
-            good.replace("driving-habits 1", "driving-habits 2"),
+            good.replace("driving-habits 2", "driving-habits 1"),
             good.replace("ICE_VEINS", "NOBODY"),
             good.replaceFirst("100.0", "NaN"),
             good.replaceFirst("100.0", "-1"),

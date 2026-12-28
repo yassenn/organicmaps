@@ -1153,9 +1153,12 @@
 
     <!-- Driving nickname (settings page and the card on the map after a trip) -->
     <string name="driving_nickname">Driving nickname</string>
-    <string name="driving_nickname_on_summary">Learns from GPS speed and bends how you drive. It all stays on this phone: nothing is sent, and no places are kept.</string>
+    <string name="driving_nickname_on_summary">Learns from GPS speed and bends how you drive. It all stays on this phone: nothing is sent, and no places are kept. Switch it off when someone else drives, or on a bus or train.</string>
     <string name="driving_nickname_learning">Still getting to know you</string>
-    <string name="driving_nickname_km_left">%d km of driving to go until your nickname</string>
+    <plurals name="driving_nickname_km_left">
+        <item quantity="one">%d km of driving to go until your nickname</item>
+        <item quantity="other">%d km of driving to go until your nickname</item>
+    </plurals>
     <string name="driving_nickname_after_trip">Your nickname comes after this trip</string>
     <string name="driving_nickname_habits">Calm to wild</string>
     <string name="driving_nickname_habits_after_trip">Shown again after this trip</string>

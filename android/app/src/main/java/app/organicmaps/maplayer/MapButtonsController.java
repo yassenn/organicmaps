@@ -150,6 +150,11 @@ public class MapButtonsController extends Fragment
   private TruckWarningCard mTruckWarning;
   @Nullable
   private DrivingNicknameCard mNicknameCard;
+  private final Observer<LayoutMode> mNicknameLayoutObserver = mode ->
+  {
+    if (mNicknameCard != null)
+      mNicknameCard.update();
+  };
 
   private MapButtonClickListener mMapButtonClickListener;
   private PlacePageViewModel mPlacePageViewModel;
@@ -1059,7 +1064,10 @@ public class MapButtonsController extends Fragment
     if (mTruckWarning != null)
       mTruckWarning.start();
     if (mNicknameCard != null)
+    {
       mNicknameCard.start();
+      mMapButtonsViewModel.getLayoutMode().observe(viewLifecycleOwner, mNicknameLayoutObserver);
+    }
   }
 
   @Override

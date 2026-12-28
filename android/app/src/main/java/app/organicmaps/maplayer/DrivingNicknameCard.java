@@ -95,7 +95,8 @@ final class DrivingNicknameCard
     return UiUtils.isVisible(mCard) ? mCard : null;
   }
 
-  private void update()
+  /** Also when route planning opens or closes: the service is not told of that. */
+  void update()
   {
     final boolean wasShown = getShown() != null;
     final Nickname nickname = mIsStarted && !mIsCovered ? DrivingHabitsService.getCard() : null;

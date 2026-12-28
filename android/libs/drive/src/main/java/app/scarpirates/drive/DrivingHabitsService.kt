@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.UiThread
+import androidx.annotation.VisibleForTesting
 import androidx.core.location.LocationCompat
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.location.LocationHelper
@@ -58,6 +59,11 @@ object DrivingHabitsService {
     /** The last limit read for the free-drive speedometer, and when. */
     private var sharedLimitMps = 0.0
     private var sharedLimitAtMs: Long? = null
+
+    /** Reads the map. */
+    @VisibleForTesting
+    internal var limitLookup: (lat: Double, lon: Double, bearing: Double) -> Double =
+        Framework::nativeGetRoadSpeedLimitMps
 
     private val locationListener = object : LocationListener {
         override fun onLocationUpdated(location: Location) = onLocation(location)
@@ -176,7 +182,8 @@ object DrivingHabitsService {
     private fun Location.atMs() = elapsedRealtimeNanos / 1_000_000
 
     /** The limit navigation shows, or without a route the one of the road under the car. */
-    private fun roadLimit(fix: DrivingFix): Double? = try {
+    @VisibleForTesting
+    internal fun roadLimit(fix: DrivingFix): Double? = try {
         if (RoutingController.get().isNavigating) {
             Framework.nativeGetRouteFollowingInfo()?.speedLimitMps
         } else {
@@ -185,7 +192,7 @@ object DrivingHabitsService {
                 sharedAt != null && fix.atMs - sharedAt in 0 until HabitMeter.LIMIT_LOOKUP_MS -> sharedLimitMps
                 // Without a direction it may be the road that crosses.
                 fix.bearingDeg == null -> null
-                else -> Framework.nativeGetRoadSpeedLimitMps(fix.lat, fix.lon, fix.bearingDeg)
+                else -> limitLookup(fix.lat, fix.lon, fix.bearingDeg)
             }
         }
     } catch (_: Throwable) { // no native library, or a map that cannot be read

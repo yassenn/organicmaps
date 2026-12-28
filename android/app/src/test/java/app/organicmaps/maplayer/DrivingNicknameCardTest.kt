@@ -21,6 +21,7 @@ import androidx.preference.PreferenceScreen
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import app.organicmaps.R
+import app.organicmaps.sdk.routing.RoutingController
 import app.organicmaps.settings.DrivingNames
 import app.organicmaps.settings.HabitPreference
 import app.scarpirates.drive.DrivingFix
@@ -165,6 +166,39 @@ class DrivingNicknameCardTest {
         card!!.setCovered(true)
         card!!.setCovered(false)
         assertNull(card!!.shown)
+    }
+
+    @Test
+    fun routePlanningHidesIt() {
+        parked(DrivingHabits(HabitTotals(countedKm = 10.0), Nickname.LEAD_FOOT))
+        show("en-w384dp-h832dp-xhdpi")
+        assertNotNull(card!!.shown)
+        val routing = RoutingController.get()
+        val state = RoutingController::class.java.getDeclaredField("mState").apply { isAccessible = true }
+        val before = state.get(routing)
+        try {
+            state.set(routing, state.type.enumConstants!!.first { it.toString() == "PREPARE" })
+            assertTrue(routing.isPlanning)
+            card!!.update()
+            assertNull(card!!.shown)
+        } finally {
+            state.set(routing, before)
+        }
+        card!!.update()
+        assertNotNull(card!!.shown)
+    }
+
+    @Test
+    fun missingKmAgreeWithTheirNumber() {
+        fun missing(km: Double) = DrivingNames.missing(
+            RuntimeEnvironment.getApplication(),
+            DrivingHabits(HabitTotals(countedKm = DrivingHabits.LEARNING_KM - km)),
+        )
+        RuntimeEnvironment.setQualifiers("es")
+        assertEquals("Falta 1 km de conducción para tu apodo", missing(0.4))
+        assertEquals("Faltan 5 km de conducción para tu apodo", missing(5.0))
+        RuntimeEnvironment.setQualifiers("en")
+        assertEquals("1 km of driving to go until your nickname", missing(1.0))
     }
 
     @Test
