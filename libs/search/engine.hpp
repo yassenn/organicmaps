@@ -4,6 +4,7 @@
 #include "search/suggest.hpp"
 
 #include "indexer/categories_holder.hpp"
+#include "indexer/feature_decl.hpp"
 
 #include "base/macros.hpp"
 #include "base/thread.hpp"
@@ -91,10 +92,20 @@ public:
   // Posts search request to the queue and returns its handle.
   std::weak_ptr<ProcessorHandle> Search(SearchParams params);
 
+  // One search of a sequence.
+  struct SequenceSearch : SearchParams
+  {
+    SequenceSearch(SearchParams params) : SearchParams(std::move(params)) {}
+
+    // Valid if this feature is already known to be the only result: nothing is searched, |m_query| is used to choose
+    // its shown name.
+    FeatureID m_onlyFeature;
+  };
+
   // Posts a request that consists of several searches, there are no other requests between them.
   // |next| is called on the search thread before every search and returns nothing after the last one.
   // The handle cancels the current search and all the next ones: they still run, but end as cancelled at once.
-  using NextSearch = std::function<std::optional<SearchParams>()>;
+  using NextSearch = std::function<std::optional<SequenceSearch>()>;
   std::weak_ptr<ProcessorHandle> SearchSequence(NextSearch next);
 
   // Sets default locale on all query processors.
@@ -169,7 +180,8 @@ private:
   template <typename... Args>
   void PostMessage(Args &&... args);
 
-  void DoSearch(SearchParams params, std::shared_ptr<ProcessorHandle> const & handle, Processor & processor);
+  void DoSearch(SearchParams params, std::shared_ptr<ProcessorHandle> const & handle, Processor & processor,
+                FeatureID const & onlyFeature = {});
 
   std::vector<Suggest> m_suggests;
 

@@ -4,8 +4,6 @@
 #include "search/filtering_params.hpp"
 #include "search/mode.hpp"
 
-#include "indexer/feature_decl.hpp"
-
 #include "geometry/point2d.hpp"
 #include "geometry/rect2d.hpp"
 
@@ -95,10 +93,6 @@ struct SearchParams
 
   // True if you need *pure* category results only, without names/addresses/etc matching.
   bool m_categorialRequest = false;
-
-  // Valid if this feature is already known to be the only result: nothing is searched, |m_query| is used to choose its
-  // shown name.
-  FeatureID m_onlyFeature;
 
   // Set to true for debug logs and tests.
 #ifdef DEBUG

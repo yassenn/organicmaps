@@ -122,8 +122,11 @@ std::weak_ptr<ProcessorHandle> Engine::SearchSequence(NextSearch next)
   std::shared_ptr<ProcessorHandle> handle(new ProcessorHandle());
   PostMessage(Message::TYPE_TASK, [this, next = std::move(next), handle](Processor & processor)
   {
-    while (auto params = next())
-      DoSearch(std::move(*params), handle, processor);
+    while (auto search = next())
+    {
+      auto const onlyFeature = search->m_onlyFeature;
+      DoSearch(std::move(*search), handle, processor, onlyFeature);
+    }
   });
   return handle;
 }
@@ -270,7 +273,8 @@ void Engine::PostMessage(Args &&... args)
   m_cv.notify_one();
 }
 
-void Engine::DoSearch(SearchParams params, std::shared_ptr<ProcessorHandle> const & handle, Processor & processor)
+void Engine::DoSearch(SearchParams params, std::shared_ptr<ProcessorHandle> const & handle, Processor & processor,
+                      FeatureID const & onlyFeature)
 {
   LOG(LINFO, ("Search started:", params.m_mode, params.m_viewport));
   base::Timer timer;
@@ -280,6 +284,6 @@ void Engine::DoSearch(SearchParams params, std::shared_ptr<ProcessorHandle> cons
   handle->Attach(processor);
   SCOPE_GUARD(detach, [&handle] { handle->Detach(); });
 
-  processor.Search(std::move(params));
+  processor.Search(std::move(params), onlyFeature);
 }
 }  // namespace search

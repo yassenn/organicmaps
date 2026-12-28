@@ -166,7 +166,7 @@ public:
   }
 
   // Returns the next search of the request, the usual search with |onResults| is the last one.
-  std::optional<SearchParams> Next(std::shared_ptr<PortSearch> const & self)
+  std::optional<Engine::SequenceSearch> Next(std::shared_ptr<PortSearch> const & self)
   {
     if (m_step == Step::End)
       return {};
@@ -215,7 +215,7 @@ private:
     End
   };
 
-  std::optional<SearchParams> NextLookup()
+  std::optional<Engine::SequenceSearch> NextLookup()
   {
     switch (m_step)
     {
@@ -276,7 +276,7 @@ private:
     return MakePlaceSearchParams(m_params, m_townQuery, Mode::Everywhere);
   }
 
-  std::optional<SearchParams> FindPortOfTown()
+  std::optional<Engine::SequenceSearch> FindPortOfTown()
   {
     auto const town = ChoosePlace(m_towns, GetUserPoints(m_params));
     if (!town || town->m_match < PlaceMatch::Part)
@@ -317,9 +317,9 @@ private:
 
     // The search engine makes the result as it is shown to the user: the name in the right language, the address etc.
     m_step = Step::ShownPort;
-    auto params = m_params;
-    params.m_onlyFeature = *found;
-    return params;
+    Engine::SequenceSearch search(m_params);
+    search.m_onlyFeature = *found;
+    return search;
   }
 
   void TakeShownPort()

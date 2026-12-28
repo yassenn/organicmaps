@@ -262,7 +262,7 @@ protected:
   }
 
   // Runs one search till its end.
-  Results Run(SearchParams params)
+  Results Run(Engine::SequenceSearch params)
   {
     std::promise<void> ended;
     Results res;
@@ -274,8 +274,17 @@ protected:
       res = results;
       ended.set_value();
     };
-    m_api.GetEngine().Search(std::move(params));
+    std::optional<Engine::SequenceSearch> next = std::move(params);
+    m_api.GetEngine().SearchSequence([&next] { return std::exchange(next, {}); });
     ended.get_future().wait();
+    // The search thread has finished with |next| after this one.
+    std::promise<void> finished;
+    m_api.GetEngine().SearchSequence([&finished]() -> std::optional<Engine::SequenceSearch>
+    {
+      finished.set_value();
+      return {};
+    });
+    finished.get_future().wait();
     return res;
   }
 
@@ -372,6 +381,8 @@ public:
       builder.Add(cities[6]);
       builder.Add(Poi(39.44, -0.31, "Terminal Lejana", {{"amenity", "ferry_terminal"}}));
       builder.Add(Poi(39.455, -0.325, "Estació Marítima", {{"amenity", "ferry_terminal"}}));
+      // Nearer, but not a port.
+      builder.Add(Poi(39.462, -0.34, "Mundo Marino Catamaranes", {{"amenity", "ferry_terminal"}}));
       builder.Add(Poi(39.47, -0.375, "Bar Puerto de Valencia Centro", {{"amenity", "bar"}}));
     });
     BuildCountryAt(35.777, -5.804, [&](TestMwmBuilder & builder)
@@ -577,7 +588,7 @@ UNIT_CLASS_TEST(PortsOfSpainTest, PortSearch_SequenceIsCancelled)
   std::promise<void> started;
   std::promise<void> ended;
   std::vector<bool> cancelled;
-  auto const run = [&, canStart = started.get_future().share()]() -> std::optional<SearchParams>
+  auto const run = [&, canStart = started.get_future().share()]() -> std::optional<Engine::SequenceSearch>
   {
     canStart.wait();
     if (cancelled.size() == 3)
@@ -829,6 +840,57 @@ UNIT_CLASS_TEST(PortSearchTest, PortSearch_VillageNamedLikeRoute)
   });
   SetViewport(36.13, -5.45);
   CheckFirst("puerto de Cala a Mare ", "es", "Porto Cala a Mare|leisure-marina");
+}
+
+// Without a named port only a terminal with a suitable name is taken, not every stop of a city boat.
+UNIT_CLASS_TEST(PortSearchTest, PortSearch_NamesOfFerryTerminals)
+{
+  struct Case
+  {
+    char const * m_town;
+    char const * m_terminal;
+    bool m_isPort;
+  };
+  std::vector<Case> const cases = {{"Alfara", "Pío Baroja plaza", false},
+                                   {"Bermeo", "Mundo Marino Catamaranes", false},
+                                   {"Carboneras", "Carbonerasko geltokia", false},
+                                   {"Denia", "Denia", true},
+                                   {"El Hierro", "Ferry Hierro - La Gomera", true},
+                                   {"Formentera", "Terminal portuaria", true},
+                                   {"Getaria", "FRS Terminal", true},
+                                   {"Huelva", "Gare Maritime", true},
+                                   {"Ibiza", "Estación Marítima", true},
+                                   {"Jandia", "Harbour ferries", true}};
+  auto const getCenter = [](size_t i) { return ms::LatLon(37.1 + 0.1 * (i / 5), -5.9 + 0.1 * (i % 5)); };
+  auto const addTowns = [&](TestMwmBuilder & builder)
+  {
+    for (size_t i = 0; i < cases.size(); ++i)
+    {
+      auto const center = getCenter(i);
+      builder.Add(City(center.m_lat, center.m_lon, {{"default", cases[i].m_town}}, 100));
+    }
+  };
+  BuildWorld(addTowns);
+  BuildCountryAt(37.1, -5.9, [&](TestMwmBuilder & builder)
+  {
+    addTowns(builder);
+    for (size_t i = 0; i < cases.size(); ++i)
+    {
+      auto const center = getCenter(i);
+      builder.Add(Poi(center.m_lat + 0.001, center.m_lon, cases[i].m_terminal, {{"amenity", "ferry_terminal"}}));
+      builder.Add(
+          Poi(center.m_lat, center.m_lon + 0.001, string("Port of ") + cases[i].m_town + " Bar", {{"amenity", "bar"}}));
+    }
+  });
+  SetViewport(37.1, -5.9);
+  for (auto const & [town, terminal, isPort] : cases)
+  {
+    auto const query = string("port of ") + town;
+    if (isPort)
+      CheckFirst(query, "en", string(terminal) + "|amenity-ferry_terminal");
+    else
+      CheckSame(query, "en");
+  }
 }
 
 // The best town has no map: a smaller one with the same name must not replace it.

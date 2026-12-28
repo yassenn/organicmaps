@@ -13,6 +13,7 @@
 
 #include "ge0/geo_url_parser.hpp"
 
+#include "indexer/feature_decl.hpp"
 #include "indexer/string_slice.hpp"
 
 #include "coding/string_utf8_multilang.hpp"
@@ -61,7 +62,8 @@ public:
   void SetInputLocale(std::string const & locale);
   void SetQuery(std::string const & query, bool categorialRequest = false);
 
-  void Search(SearchParams params);
+  // If |onlyFeature| is valid, it is the only result and nothing is searched, see Engine::SequenceSearch.
+  void Search(SearchParams params, FeatureID const & onlyFeature = {});
 
   /// Tries to parse a custom debugging command from |m_query|.
   /// @return True if can stop further search.
