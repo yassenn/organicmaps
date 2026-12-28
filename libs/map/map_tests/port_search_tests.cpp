@@ -683,7 +683,7 @@ public:
   {}
 
 protected:
-  bool BelongsToRegion(m2::PointD const & pt, storage::RegionId id) const override
+  bool BelongsToRegion(m2::PointD const & pt, RegionId id) const override
   {
     std::this_thread::sleep_for(m_delay);
     return storage::CountryInfoGetterForTesting::BelongsToRegion(pt, id);
