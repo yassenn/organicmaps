@@ -383,7 +383,15 @@ public class PositionEstimatorTest
     start(new Road().add(0, 500, true));
     mEstimator.onCarSpeed(20, mNow);
     goodFix(100, SPEED);
-    assertAt(446, 6, drive(60, 0));
+    assertAt(420, 6, drive(20, 0));
+    // It waits there, also when the speed changes.
+    for (int speed = 20; speed >= 0; --speed)
+    {
+      mEstimator.onCarSpeed(speed, mNow);
+      final PositionEstimator.Fix fix = drive(1, 0);
+      assertAt(420, 6, fix);
+      assertEquals(0, fix.speed, 0);
+    }
   }
 
   @Test

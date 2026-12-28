@@ -43,9 +43,8 @@ final class PositionEstimator
   private static final double BACK_ON_ROUTE_M = 15;
   private static final double BACK_ON_ROUTE_DEG = 20;
   private static final double BACK_ON_ROUTE_AFTER_S = 5;
-  /** The car does not arrive because of a guess. */
+  /** The car does not arrive because of a guess. The engine carries a position on for up to 2 seconds. */
   private static final double BEFORE_STOP_M = 80;
-  private static final double MIN_BEFORE_STOP_M = 30;
 
   // Leaving the route.
   private static final double LEAVING_DEG = 12;
@@ -617,11 +616,7 @@ final class PositionEstimator
   {
     double max = mAhead.length();
     if (max < AHEAD_M)
-    {
-      // The engine carries every position on for about a second.
-      final double min = MIN_BEFORE_STOP_M + 1.2 * Math.min(mCarSpeed, MAX_CAR_SPEED);
-      max -= mIsCarSpeedTrusted ? Geo.clamp(getErrorM(), min, BEFORE_STOP_M) : BEFORE_STOP_M;
-    }
+      max -= BEFORE_STOP_M;
     if (!Double.isNaN(mTunnelEndM))
       max = Math.min(max, mTunnelEndM + getAfterTunnelM());
     // Never behind the last fix.

@@ -98,9 +98,9 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private final TurnSensor mTurnSensor;
   @Nullable
   private Location mLastRealLocation;
-  private long mLastDrivingMs;
   private long mLastEstimateMs = -RETURN_ON_ROUTE_MS;
   private final Runnable mEstimateRunnable = this::estimateLocation;
+  private final Runnable mGyroscopeOffRunnable = this::stopGyroscopeIfIdle;
 
   @NonNull
   private final GnssStatusCompat.Callback mGnssStatusCallback = new GnssStatusCompat.Callback() {
@@ -192,13 +192,9 @@ public class LocationHelper implements BaseLocationProvider.Listener
     final long now = SystemClock.elapsedRealtime();
     if (mEstimator.needsGyroscope())
     {
-      mLastDrivingMs = now;
       mEstimator.setHasGyroscope(mTurnSensor.start());
-    }
-    else if (now - mLastDrivingMs > GYROSCOPE_OFF_MS)
-    {
-      mTurnSensor.stop();
-      mEstimator.setHasGyroscope(false);
+      mHandler.removeCallbacks(mGyroscopeOffRunnable);
+      mHandler.postDelayed(mGyroscopeOffRunnable, GYROSCOPE_OFF_MS);
     }
     mHandler.removeCallbacks(mEstimateRunnable);
     // Without navigation the positions may be asked for more rarely.
@@ -209,11 +205,26 @@ public class LocationHelper implements BaseLocationProvider.Listener
     return true;
   }
 
+  private void stopGyroscope()
+  {
+    mHandler.removeCallbacks(mGyroscopeOffRunnable);
+    mTurnSensor.stop();
+    mEstimator.setHasGyroscope(false);
+  }
+
+  private void stopGyroscopeIfIdle()
+  {
+    // A long tunnel.
+    if (mEstimator.isEstimating())
+      mHandler.postDelayed(mGyroscopeOffRunnable, GYROSCOPE_OFF_MS);
+    else
+      stopGyroscope();
+  }
+
   private void stopEstimation()
   {
     mHandler.removeCallbacks(mEstimateRunnable);
-    mTurnSensor.stop();
-    mEstimator.setHasGyroscope(false);
+    stopGyroscope();
     mEstimator.reset();
     mLastRealLocation = null;
   }
@@ -230,11 +241,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
     if (mEstimator.isWaiting())
       mHandler.postDelayed(mEstimateRunnable, ESTIMATE_INTERVAL_MS);
     else if (mEstimator.hasGivenUp())
-    {
-      // No position may come any more to switch it off. It starts again when the car drives.
-      mTurnSensor.stop();
-      mEstimator.setHasGyroscope(false);
-    }
+      stopGyroscope();
     if (fix == null)
       return;
 
