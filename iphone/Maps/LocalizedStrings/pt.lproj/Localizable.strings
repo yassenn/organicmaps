@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Desmarcar tudo";
-"transit_not_found" = "A navegação de metropolitano ainda não está disponível nesta região";
-"dialog_pedestrian_route_is_long_header" = "Não foi encontrada nenhuma rota de metro";
-"dialog_pedestrian_route_is_long_message" = "Escolha um ponto inicial ou final do percurso próximo da estação de metropolitano";
+"transit_not_found" = "A navegação em transportes públicos ainda não está disponível nesta região";
+"dialog_pedestrian_route_is_long_header" = "Não foi encontrada nenhuma rota em transportes públicos";
+"dialog_pedestrian_route_is_long_message" = "Escolha um ponto inicial ou final do percurso mais próximo de uma paragem de transportes públicos";
 "button_layer_isolines" = "Terreno";
 "isolines_activation_error_dialog" = "Para ativar e usar a camada Terreno, por favor atualize ou descarregue o mapa da área";
 "isolines_location_error_dialog" = "A camada Terreno ainda não está disponível nesta área";

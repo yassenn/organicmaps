@@ -970,4 +970,56 @@
         <item quantity="many">%1$d de viajes terminados · error medio reciente del %2$d %%</item>
         <item quantity="other">%1$d viajes terminados · error medio reciente del %2$d %%</item>
     </plurals>
+
+    <!-- Driving nickname (settings page and the card on the map after a trip) -->
+    <string name="driving_nickname">Apodo al volante</string>
+    <string name="driving_nickname_on_summary">Aprende cómo conduces a partir de la velocidad y los giros que mide el GPS. Todo se queda en este teléfono: no se envía nada ni se guardan lugares. Desactívalo cuando conduzca otra persona o vayas en autobús o en tren.</string>
+    <string name="driving_nickname_learning">Aún te estamos conociendo</string>
+    <plurals name="driving_nickname_km_left">
+        <item quantity="one">Falta %d km de conducción para tu apodo</item>
+        <item quantity="many">Faltan %d km de conducción para tu apodo</item>
+        <item quantity="other">Faltan %d km de conducción para tu apodo</item>
+    </plurals>
+    <string name="driving_nickname_after_trip">Tu apodo llega después de este viaje</string>
+    <string name="driving_nickname_habits">De tranquilo a salvaje</string>
+    <string name="driving_nickname_habits_after_trip">Se vuelve a mostrar después de este viaje</string>
+    <string name="driving_nickname_speed">Velocidad</string>
+    <string name="driving_nickname_braking">Frenadas</string>
+    <string name="driving_nickname_cornering">Curvas</string>
+    <string name="driving_nickname_acceleration">Acelerones</string>
+    <string name="driving_nickname_calm">Con calma</string>
+    <string name="driving_nickname_relaxed">Suave</string>
+    <string name="driving_nickname_lively">Con brío</string>
+    <string name="driving_nickname_wild">Salvaje</string>
+    <string name="driving_nickname_counted">Conducción contada</string>
+    <string name="driving_nickname_km">%d km</string>
+    <string name="driving_nickname_erase">Borrar lo aprendido</string>
+    <string name="driving_nickname_erase_question">¿Borrar tu apodo y todo lo aprendido sobre tu conducción? No se puede deshacer.</string>
+    <string name="driving_nickname_erase_yes">Borrar</string>
+    <string name="driving_nickname_card_first">Tu apodo al volante</string>
+    <string name="driving_nickname_card_new">Tu nuevo apodo al volante</string>
+    <string name="driving_nickname_card_note">Aprendido solo en este teléfono. Puedes desactivarlo en Configuración.</string>
+    <string name="driving_nickname_card_dismiss">Entendido</string>
+    <string name="driving_name_ice_veins">Sangre Fría</string>
+    <string name="driving_line_ice_veins">Tu café duerme en todas las curvas.</string>
+    <string name="driving_name_smooth_operator">Guante de Seda</string>
+    <string name="driving_line_smooth_operator">Quien va contigo se duerme y luego te da las gracias.</string>
+    <string name="driving_name_road_captain">Lobo de Carretera</string>
+    <string name="driving_line_road_captain">Pulso firme y rumbo claro. El asfalto te saluda.</string>
+    <string name="driving_name_lead_foot">A Todo Gas</string>
+    <string name="driving_line_lead_foot">Tu pie derecho pesa más que el coche. Afloja la velocidad.</string>
+    <string name="driving_name_brake_burner">Quemafrenos</string>
+    <string name="driving_line_brake_burner">Tus frenos han pedido vacaciones. Afloja con los frenazos.</string>
+    <string name="driving_name_corner_hunter">Cazacurvas</string>
+    <string name="driving_line_corner_hunter">Las curvas se esconden cuando te oyen llegar. Afloja en las curvas.</string>
+    <string name="driving_name_launch_control">Salida de Parrilla</string>
+    <string name="driving_line_launch_control">Semáforo en verde y despegue. Afloja con los acelerones.</string>
+    <string name="driving_name_warp_menace">Amenaza Supersónica</string>
+    <string name="driving_line_warp_menace">Cuando conduces, las estrellas se vuelven rayas. Afloja la velocidad.</string>
+    <string name="driving_name_tyre_slayer">Verdugo de Neumáticos</string>
+    <string name="driving_line_tyre_slayer">Tus ruedas ya han hecho testamento. Afloja con los frenazos.</string>
+    <string name="driving_name_drift_demon">Demonio del Derrape</string>
+    <string name="driving_line_drift_demon">Ves la carretera por la ventanilla. Afloja en las curvas.</string>
+    <string name="driving_name_redline_maniac">Alma de Dragster</string>
+    <string name="driving_line_redline_maniac">El cuentarrevoluciones ya tiene abogado. Afloja con los acelerones.</string>
 </resources>

@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Poništi odabir";
-"transit_not_found" = "Navigacija podzemnom željeznicom u ovom području još nije dostupna";
-"dialog_pedestrian_route_is_long_header" = "Nije pronađena ruta podzemne željeznice";
-"dialog_pedestrian_route_is_long_message" = "Molimo odaberite početnu ili završnu točku bliže stanici metroa";
+"transit_not_found" = "Navigacija javnim prijevozom u ovom području još nije dostupna";
+"dialog_pedestrian_route_is_long_header" = "Nije pronađena ruta javnim prijevozom";
+"dialog_pedestrian_route_is_long_message" = "Molimo odaberite početnu ili završnu točku bliže stajalištu javnog prijevoza";
 "button_layer_isolines" = "Izohipse";
 "isolines_activation_error_dialog" = "Aktiviranje izohipsa zahtijeva preuzimanje podataka karte za ovo područje";
 "isolines_location_error_dialog" = "Izohipse još nisu dostupne za ovo područje";

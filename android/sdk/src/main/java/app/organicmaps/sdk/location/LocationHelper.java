@@ -265,6 +265,12 @@ public class LocationHelper implements BaseLocationProvider.Listener
     mLocationProvider.start(mInterval);
   }
 
+  /** The positions come from a simulated drive along the route, not from the phone. */
+  public boolean isRouteSimulated()
+  {
+    return mLocationProvider instanceof RouteSimulationProvider;
+  }
+
   // RouteSimulationProvider doesn't really require location permissions.
   @SuppressLint("MissingPermission")
   public void startNavigationSimulation(JunctionInfo[] points)

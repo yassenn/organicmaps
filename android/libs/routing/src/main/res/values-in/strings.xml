@@ -41,7 +41,19 @@
     <string name="ok">Oke</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Navigasi kereta bawah tanah di wilayah ini belum tersedia</string>
-    <string name="dialog_pedestrian_route_is_long_header">Jalur kereta bawah tanah tidak ditemukan</string>
-    <string name="dialog_pedestrian_route_is_long_message">Silakan pilih titik awal atau akhir yang lebih dekat ke stasiun kereta bawah tanah</string>
+    <string name="timetable_leave_now">Berangkat sekarang</string>
+    <string name="timetable_departure">Berangkat</string>
+    <string name="timetable_arrival">Tiba</string>
+    <string name="timetable_valid_until">Jadwal berlaku hingga %s</string>
+    <string name="timetable_times_unknown">Jam kapal tidak diketahui, tanyakan ke operator</string>
+    <string name="timetable_estimates">Waktu adalah perkiraan, bukan dari jadwal</string>
+    <string name="timetable_out_of_date">Jadwal sudah kedaluwarsa</string>
+    <string name="timetable_sources">Sumber jadwal</string>
+    <string name="timetable_every">kira-kira setiap %d mnt</string>
+    <string name="timetable_unofficial">Jadwal tidak resmi</string>
+    <string name="timetable_changes">Pindah: %d</string>
+    <string name="timetable_stops">Halte: %d</string>
+    <string name="transit_not_found">Navigasi transportasi umum di wilayah ini belum tersedia</string>
+    <string name="dialog_pedestrian_route_is_long_header">Rute transportasi umum tidak ditemukan</string>
+    <string name="dialog_pedestrian_route_is_long_message">Silakan pilih titik awal atau akhir yang lebih dekat ke halte transportasi umum</string>
 </resources>

@@ -41,7 +41,19 @@
     <string name="ok">Gerai</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Metro navigacija šiame regione dar negalima</string>
-    <string name="dialog_pedestrian_route_is_long_header">Metro maršrutas nerastas</string>
-    <string name="dialog_pedestrian_route_is_long_message">Pasirinkite pradžios ar pabaigos tašką, esančius arčiau metro stotelės</string>
+    <string name="timetable_leave_now">Išvykti dabar</string>
+    <string name="timetable_departure">Išvykimas</string>
+    <string name="timetable_arrival">Atvykimas</string>
+    <string name="timetable_valid_until">Tvarkaraštis galioja iki %s</string>
+    <string name="timetable_times_unknown">Plaukimo laikai nežinomi, pasitikslinkite pas vežėją</string>
+    <string name="timetable_estimates">Laikai apytiksliai, ne iš tvarkaraščio</string>
+    <string name="timetable_out_of_date">Tvarkaraštis pasenęs</string>
+    <string name="timetable_sources">Tvarkaraščių šaltiniai</string>
+    <string name="timetable_every">maždaug kas %d min.</string>
+    <string name="timetable_unofficial">Neoficialus tvarkaraštis</string>
+    <string name="timetable_changes">Persėdimai: %d</string>
+    <string name="timetable_stops">Stotelės: %d</string>
+    <string name="transit_not_found">Navigacija viešuoju transportu šiame regione dar negalima</string>
+    <string name="dialog_pedestrian_route_is_long_header">Viešojo transporto maršrutas nerastas</string>
+    <string name="dialog_pedestrian_route_is_long_message">Pasirinkite pradžios ar pabaigos tašką, esantį arčiau viešojo transporto stotelės</string>
 </resources>

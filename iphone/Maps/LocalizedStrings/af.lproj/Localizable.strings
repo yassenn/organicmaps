@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Ontkies alles";
-"transit_not_found" = "Moltreinnavigasie is nog nie in hierdie streek beskikbaar nie";
-"dialog_pedestrian_route_is_long_header" = "Moltreinroete nie gevind";
-"dialog_pedestrian_route_is_long_message" = "Kies asb. ’n begin- of eindpunt nader aan die moltreinstasie";
+"transit_not_found" = "Navigasie met openbare vervoer is nog nie in hierdie streek beskikbaar nie";
+"dialog_pedestrian_route_is_long_header" = "Geen roete met openbare vervoer gevind nie";
+"dialog_pedestrian_route_is_long_message" = "Kies asb. ’n begin- of eindpunt nader aan ’n halte vir openbare vervoer";
 "button_layer_isolines" = "Kontoerlyne";
 "isolines_activation_error_dialog" = "Om kontoerlyne te aktiveer moet u kaartdata vir hierdie area aflaai";
 "isolines_location_error_dialog" = "Die kontoerlyne is nog nie in hierdie area beskikbaar nie";

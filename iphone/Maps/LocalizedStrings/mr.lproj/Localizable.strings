@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "निवड रद्द करा";
-"transit_not_found" = "या प्रदेशात मेट्रोचे मार्गनिर्देशन अद्याप उपलब्ध नाही";
-"dialog_pedestrian_route_is_long_header" = "मेट्रो मार्ग सापडला नाही";
-"dialog_pedestrian_route_is_long_message" = "कृपया मेट्रो स्थानकाजवळचा प्रारंभ किंवा शेवटचा बिंदू निवडा";
+"transit_not_found" = "या प्रदेशात सार्वजनिक वाहतूक नेव्हिगेशन अद्याप उपलब्ध नाही";
+"dialog_pedestrian_route_is_long_header" = "सार्वजनिक वाहतूक मार्ग सापडला नाही";
+"dialog_pedestrian_route_is_long_message" = "कृपया सार्वजनिक वाहतूक थांब्याजवळचा प्रारंभ किंवा शेवटचा बिंदू निवडा";
 "button_layer_isolines" = "भूप्रदेश";
 "isolines_activation_error_dialog" = "भूस्वरूप स्तर वापरण्यासाठी कृपया नकाशा डाउनलोड किंवा अद्ययावत करा";
 "isolines_location_error_dialog" = "या भागात भूस्वरूप स्तर अद्याप उपलब्ध नाही";

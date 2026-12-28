@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Tühista valik";
-"transit_not_found" = "Tee juhatamine metroos ei ole selles piirkonnas veel saadaval";
-"dialog_pedestrian_route_is_long_header" = "Metroo marsruuti ei leidu";
-"dialog_pedestrian_route_is_long_message" = "Palun vali metroojaamale lähemal asuv alg- või lõpp-punkt";
+"transit_not_found" = "Tee juhatamine ühistranspordiga ei ole selles piirkonnas veel saadaval";
+"dialog_pedestrian_route_is_long_header" = "Ühistranspordi marsruuti ei leitud";
+"dialog_pedestrian_route_is_long_message" = "Palun vali ühistranspordi peatusele lähemal asuv algus- või lõpp-punkt";
 "button_layer_isolines" = "Kontuurjooned";
 "isolines_activation_error_dialog" = "Topograafilise kihi aktiveerimiseks ja kasutamiseks laadi alla piirkonna kaart";
 "isolines_location_error_dialog" = "Topograafiline kiht ei ole selles piirkonnas veel saadaval";

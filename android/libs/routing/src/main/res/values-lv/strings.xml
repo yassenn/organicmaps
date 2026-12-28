@@ -41,7 +41,19 @@
     <string name="ok">Labi</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Metro navigācija šajā reģionā nav pieejama</string>
-    <string name="dialog_pedestrian_route_is_long_header">Metro maršruts nav atrasts</string>
-    <string name="dialog_pedestrian_route_is_long_message">Izvēlieties sākuma un beigu punktu tuvāk metro stacijai</string>
+    <string name="timetable_leave_now">Doties tagad</string>
+    <string name="timetable_departure">Atiešana</string>
+    <string name="timetable_arrival">Pienākšana</string>
+    <string name="timetable_valid_until">Saraksts derīgs līdz %s</string>
+    <string name="timetable_times_unknown">Kuģa laiki nav zināmi, jautājiet pārvadātājam</string>
+    <string name="timetable_estimates">Laiki ir aptuveni, nav no saraksta</string>
+    <string name="timetable_out_of_date">Saraksts ir novecojis</string>
+    <string name="timetable_sources">Sarakstu avoti</string>
+    <string name="timetable_every">aptuveni ik pēc %d min</string>
+    <string name="timetable_unofficial">Neoficiāls saraksts</string>
+    <string name="timetable_changes">Pārsēšanās: %d</string>
+    <string name="timetable_stops">Pieturas: %d</string>
+    <string name="transit_not_found">Navigācija ar sabiedrisko transportu šajā reģionā vēl nav pieejama</string>
+    <string name="dialog_pedestrian_route_is_long_header">Sabiedriskā transporta maršruts nav atrasts</string>
+    <string name="dialog_pedestrian_route_is_long_message">Izvēlieties sākuma vai beigu punktu tuvāk sabiedriskā transporta pieturai</string>
 </resources>

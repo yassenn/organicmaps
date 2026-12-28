@@ -1,6 +1,7 @@
 package app.organicmaps.sdk.routing;
 
 import androidx.annotation.DrawableRes;
+import androidx.annotation.NonNull;
 import app.organicmaps.sdk.R;
 
 public enum TransitStepType
@@ -16,14 +17,14 @@ public enum TransitStepType
   MONORAIL(R.drawable.ic_20px_route_planning_monorail),
   TRAM(R.drawable.ic_20px_route_planning_tram),
   BUS(R.drawable.ic_20px_route_planning_bus),
-  // TODO: proper icons for the types below (they are not produced by the OSM transit data for now).
-  FERRY(R.drawable.ic_20px_route_planning_bus),
+  FERRY(R.drawable.ic_20px_route_planning_ferry),
   CABLE_TRAM(R.drawable.ic_20px_route_planning_tram),
-  AERIAL_LIFT(R.drawable.ic_20px_route_planning_lightrail),
+  AERIAL_LIFT(R.drawable.ic_20px_route_planning_transit_other),
   FUNICULAR(R.drawable.ic_20px_route_planning_lightrail),
   TROLLEYBUS(R.drawable.ic_20px_route_planning_bus),
-  AIR_SERVICE(R.drawable.ic_20px_route_planning_bus),
-  WATER_SERVICE(R.drawable.ic_20px_route_planning_bus),
+  AIR_SERVICE(R.drawable.ic_20px_route_planning_transit_other),
+  WATER_SERVICE(R.drawable.ic_20px_route_planning_ferry),
+  UNKNOWN(R.drawable.ic_20px_route_planning_transit_other),
   RULER(R.drawable.ic_ruler_route);
 
   @DrawableRes
@@ -32,6 +33,14 @@ public enum TransitStepType
   TransitStepType(@DrawableRes int drawable)
   {
     mDrawable = drawable;
+  }
+
+  /// Never fails: a type this enum doesn't have is UNKNOWN.
+  @NonNull
+  public static TransitStepType fromCore(int type)
+  {
+    final TransitStepType[] types = values();
+    return type >= 0 && type < types.length ? types[type] : UNKNOWN;
   }
 
   @DrawableRes

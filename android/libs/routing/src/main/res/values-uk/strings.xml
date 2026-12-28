@@ -41,7 +41,19 @@
     <string name="ok">Ок</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Навігація на метро ще недоступна в цьому регіоні</string>
-    <string name="dialog_pedestrian_route_is_long_header">Жодного маршруту метро не знайдено</string>
-    <string name="dialog_pedestrian_route_is_long_message">Виберіть початкову чи кінцеву точку маршруту ближче до станції метро</string>
+    <string name="timetable_leave_now">Вирушити зараз</string>
+    <string name="timetable_departure">Відправлення</string>
+    <string name="timetable_arrival">Прибуття</string>
+    <string name="timetable_valid_until">Розклад дійсний до %s</string>
+    <string name="timetable_times_unknown">Час відплиття невідомий, уточніть у перевізника</string>
+    <string name="timetable_estimates">Час приблизний, не з розкладу</string>
+    <string name="timetable_out_of_date">Розклад застарів</string>
+    <string name="timetable_sources">Джерела розкладів</string>
+    <string name="timetable_every">приблизно кожні %d хв</string>
+    <string name="timetable_unofficial">Неофіційний розклад</string>
+    <string name="timetable_changes">Пересадки: %d</string>
+    <string name="timetable_stops">Зупинки: %d</string>
+    <string name="transit_not_found">Навігація громадським транспортом ще недоступна в цьому регіоні</string>
+    <string name="dialog_pedestrian_route_is_long_header">Жодного маршруту громадським транспортом не знайдено</string>
+    <string name="dialog_pedestrian_route_is_long_message">Виберіть початкову чи кінцеву точку маршруту ближче до зупинки громадського транспорту</string>
 </resources>

@@ -11,6 +11,21 @@
 
 namespace routing
 {
+/// Is also cancelled when the parent is, which must outlive it.
+class LinkedCancellable : public base::Cancellable
+{
+public:
+  void SetParent(base::Cancellable const & parent) { m_parent = &parent; }
+  Status CancellationStatus() const override
+  {
+    auto const status = Cancellable::CancellationStatus();
+    return status == Status::Active && m_parent ? m_parent->CancellationStatus() : status;
+  }
+
+private:
+  base::Cancellable const * m_parent = nullptr;
+};
+
 class RouterDelegate
 {
 public:
@@ -30,6 +45,8 @@ public:
   void SetPointCheckCallback(PointCheckCallback const & pointCallback);
 
   void SetTimeout(uint32_t timeoutSec);
+  /// For a part of a longer search: stops with |parent| too, which must outlive this one.
+  void SetParent(RouterDelegate const & parent) { m_cancellable.SetParent(parent.m_cancellable); }
 
   base::Cancellable const & GetCancellable() const { return m_cancellable; }
   void Reset() { return m_cancellable.Reset(); }
@@ -41,6 +58,6 @@ private:
   PointCheckCallback m_pointCallback;
   RouteCallback m_routeAddedCallback;
 
-  base::Cancellable m_cancellable;
+  LinkedCancellable m_cancellable;
 };
 }  //  namespace routing

@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Odznacz wszystko";
-"transit_not_found" = "Nawigacja metrem nie jest jeszcze tutaj dostępna";
-"dialog_pedestrian_route_is_long_header" = "Nie znaleziono trasy metra";
-"dialog_pedestrian_route_is_long_message" = "Wybierz punkt początkowy lub końcowy trasy najbliżej do stacji metra";
+"transit_not_found" = "Nawigacja transportem publicznym w tym regionie nie jest jeszcze dostępna";
+"dialog_pedestrian_route_is_long_header" = "Nie znaleziono trasy transportem publicznym";
+"dialog_pedestrian_route_is_long_message" = "Wybierz punkt początkowy lub końcowy trasy bliżej przystanku transportu publicznego";
 "button_layer_isolines" = "Poziomice";
 "isolines_activation_error_dialog" = "Do skorzystania z poziomic, pobierz mapę tego obszaru.";
 "isolines_location_error_dialog" = "Poziomice nie są jeszcze dostępne w tym regionie";

@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Deseleziona tutto";
-"transit_not_found" = "La navigazione in metropolitana in questa regione non è ancora disponibile";
-"dialog_pedestrian_route_is_long_header" = "Percorso della metro non trovato";
-"dialog_pedestrian_route_is_long_message" = "Scegli un punto di partenza o di arrivo più vicino a una stazione della metropolitana";
+"transit_not_found" = "La navigazione con i trasporti pubblici in questa regione non è ancora disponibile";
+"dialog_pedestrian_route_is_long_header" = "Percorso con i trasporti pubblici non trovato";
+"dialog_pedestrian_route_is_long_message" = "Scegli un punto di partenza o di arrivo più vicino a una fermata dei trasporti pubblici";
 "button_layer_isolines" = "Curve di livello";
 "isolines_activation_error_dialog" = "Per attivare le curve di livello devi aggiornare o scaricare la mappa dell'area interessata";
 "isolines_location_error_dialog" = "Le curve di livello per questa regione non sono ancora disponibili";

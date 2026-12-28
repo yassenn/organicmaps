@@ -446,6 +446,22 @@ public class Framework
 
   @NonNull
   public static native TransitRouteInfo nativeGetTransitRouteInfo();
+
+  /**
+   * Trips of the offline timetables for the current public transport route as JSON (libs/map/timetable_json.cpp),
+   * or an empty string when the route has nothing to do with timetables. Without a route only the time of travel
+   * and the state of the timetables are known.
+   */
+  @NonNull
+  public static native String nativeGetTimetableTrips(boolean isRouteFound);
+
+  /** Who made the timetables on the phone, as JSON. May read files: call it on a background thread. */
+  @NonNull
+  public static native String nativeGetTimetableSources();
+
+  /** When the next public transport route starts, or ends with {@code isArriveBy}. The time is ignored for now. */
+  public static native void nativeSetTimetableTime(boolean isNow, boolean isArriveBy, long utcSeconds);
+
   /**
    * Registers all maps(.mwms). Adds them to the models, generates indexes and does all necessary stuff.
    */

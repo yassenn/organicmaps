@@ -16,6 +16,7 @@ import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.util.StringUtils;
 import app.organicmaps.sdk.widgets.speedlimit.SpeedLimitView;
 import app.organicmaps.util.UiUtils;
+import app.scarpirates.drive.DrivingHabitsService;
 import app.scarpirates.hazards.FreeDriveSpeed;
 
 /**
@@ -41,8 +42,12 @@ public final class FreeDriveSpeedPanel
     final double speedMps = location.hasSpeed() ? location.getSpeed() : 0.0;
     double limitMps = -1.0;
     if (panel != null && !navigating && speedMps >= LOOKUP_MIN_SPEED_MPS)
+    {
       limitMps = Framework.nativeGetRoadSpeedLimitMps(location.getLatitude(), location.getLongitude(),
                                                       location.hasBearing() ? location.getBearing() : -1.0);
+      if (location.hasBearing())
+        DrivingHabitsService.shareRoadLimit(location, limitMps);
+    }
     final FreeDriveSpeed.State state = mSpeed.update(speedMps, limitMps, navigating);
     if (panel == null)
       return;

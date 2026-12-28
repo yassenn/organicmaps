@@ -12,6 +12,7 @@
 #include "routing/router.hpp"
 #include "routing/routing_callbacks.hpp"
 #include "routing/routing_session.hpp"
+#include "routing/timetable_store.hpp"
 #include "routing/speed_camera_manager.hpp"
 
 #include "storage/storage_defines.hpp"
@@ -207,6 +208,13 @@ public:
   void GetRouteFollowingInfo(routing::FollowingInfo & info) const { m_routingSession.GetRouteFollowingInfo(info); }
 
   TransitRouteInfo GetTransitRouteInfo() const;
+
+  /// Trips of the timetables on the phone for the current public transport route, see timetable_json.hpp.
+  std::string GetTimetableJson(bool isRouteFound) const;
+  /// Who the timetables on the phone come from. May read files, so not for the ui thread.
+  std::string GetTimetableSourcesJson() const;
+  /// Is used by the next route.
+  void SetTimetableTime(routing::TimetableTime const & time) { m_timetables->SetTime(time); }
 
   m2::PointD GetRouteEndPoint() const { return m_routingSession.GetEndPoint(); }
   /// Returns the most situable router engine type.
@@ -440,6 +448,7 @@ private:
   std::unique_ptr<location::GpsInfo> m_gpsInfoCache;
 
   TransitRouteInfo m_transitRouteInfo;
+  std::shared_ptr<routing::TimetableStore> m_timetables;
   // Warnings of all shown routes. Used on the gui thread.
   RoadWarningsCollection m_roadWarnings;
 

@@ -23,6 +23,7 @@ import android.location.Location;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.text.method.LinkMovementMethod;
 import android.view.KeyEvent;
@@ -48,6 +49,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.app.ActivityCompat;
 import androidx.core.graphics.Insets;
+import androidx.core.os.BundleCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -154,6 +156,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.ArrayList;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 public class MwmActivity extends BaseMwmFragmentActivity
     implements PlacePageActivationListener, MapRenderingListener, RoutingController.Container, LocationListener,
@@ -603,6 +606,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     // A Home/Work/Favourite set-up sheet restored after a rotation needs its place before it builds its rows.
     if (savedInstanceState != null)
       mPlaceSetupKind = PlaceButtons.kindFromSaved(savedInstanceState.getString(PLACE_SETUP_KIND));
+    if (savedInstanceState != null)
+      restorePendingSheets(savedInstanceState);
     mIntentConsumed = isIntentConsumed(savedInstanceState, getIntent());
 
     setContentView(R.layout.activity_map);
@@ -1049,6 +1054,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     outState.putBoolean(EXTRA_CONSUMED, mIntentConsumed);
     if (mPlaceSetupKind != null)
       outState.putString(PLACE_SETUP_KIND, mPlaceSetupKind.name());
+    savePendingSheets(outState);
     super.onSaveInstanceState(outState);
   }
 
@@ -2679,6 +2685,43 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Nullable
   private HazardType mPendingType;
 
+  /** Where the driver was when the report sheet was opened: by the last tap the car is some way on. */
+  @Nullable
+  private double[] mReportPosition;
+  /** When that fix came, and when the sheet was opened, since the phone was started. */
+  private long mReportFixAtMs;
+  private long mReportOpenedAtMs;
+
+  private static final String PENDING_CATEGORY = "PENDING_REPORT_CATEGORY";
+  private static final String PENDING_TYPE = "PENDING_REPORT_TYPE";
+  private static final String PENDING_POSITION = "PENDING_REPORT_POSITION";
+  private static final String PENDING_TIMES = "PENDING_REPORT_TIMES";
+  private static final String PENDING_DRIVE_STYLE = "PENDING_DRIVE_STYLE";
+
+  /** The report and random drive sheets come back after a rotation: keep what was picked in the steps before. */
+  private void savePendingSheets(@NonNull Bundle outState)
+  {
+    outState.putSerializable(PENDING_CATEGORY, mPendingCategory);
+    outState.putSerializable(PENDING_TYPE, mPendingType);
+    outState.putDoubleArray(PENDING_POSITION, mReportPosition);
+    outState.putLongArray(PENDING_TIMES, new long[] {mReportFixAtMs, mReportOpenedAtMs});
+    outState.putSerializable(PENDING_DRIVE_STYLE, mPendingDriveStyle);
+  }
+
+  private void restorePendingSheets(@NonNull Bundle state)
+  {
+    mPendingCategory = BundleCompat.getSerializable(state, PENDING_CATEGORY, HazardReportCategory.class);
+    mPendingType = BundleCompat.getSerializable(state, PENDING_TYPE, HazardType.class);
+    final long[] times = state.getLongArray(PENDING_TIMES);
+    if (times != null && times.length == 2)
+    {
+      mReportPosition = state.getDoubleArray(PENDING_POSITION);
+      mReportFixAtMs = times[0];
+      mReportOpenedAtMs = times[1];
+    }
+    mPendingDriveStyle = BundleCompat.getSerializable(state, PENDING_DRIVE_STYLE, DriveStyle.class);
+  }
+
   // ---- SCA-306 / SCA-309: Random Drive (Fun / Relaxing round-trip loops) -----------------------
 
   /** The drive flavour carried from the style sheet to the duration sheet. */
@@ -2876,7 +2919,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
     final HazardType type = mPendingType;
     if (type == null)
       return;
-    final double[] position = currentReportPosition();
+    final double[] opened = ReportPosition.atOpening(mReportPosition, mReportFixAtMs, mReportOpenedAtMs,
+                                                     SystemClock.elapsedRealtime());
+    final double[] position = opened != null ? opened : currentReportPosition();
     if (position == null)
     {
       // No fix yet: say so and keep the confirm sheet up so the driver can send again in a moment.
@@ -2886,6 +2931,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     }
     mPendingCategory = null;
     mPendingType = null;
+    mReportPosition = null;
     reportHazard(type, position[0], position[1]);
   }
 
@@ -2902,6 +2948,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
   private void cancelHazardReport()
   {
+    mReportPosition = null;
     mPendingCategory = null;
     mPendingType = null;
   }
@@ -2912,6 +2959,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
     closeFloatingPanels();
     mPendingCategory = null;
     mPendingType = null;
+    final Location fix = MwmApplication.from(this).getLocationHelper().getSavedLocation();
+    mReportPosition = fix == null ? null : new double[] {fix.getLatitude(), fix.getLongitude()};
+    mReportFixAtMs = fix == null ? 0 : TimeUnit.NANOSECONDS.toMillis(fix.getElapsedRealtimeNanos());
+    mReportOpenedAtMs = SystemClock.elapsedRealtime();
     showBottomSheet(HAZARD_REPORT_ID);
   }
 

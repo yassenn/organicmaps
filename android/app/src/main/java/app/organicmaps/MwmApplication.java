@@ -20,6 +20,7 @@ import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ProcessLifecycleOwner;
 import androidx.preference.PreferenceManager;
 import app.organicmaps.background.OsmUploadWork;
+import app.scarpirates.drive.DrivingHabitsService;
 import app.scarpirates.hazards.HazardAlertService;
 import app.scarpirates.hazards.HazardBootstrap;
 import app.scarpirates.hazards.RegionBundleWatcher;
@@ -43,6 +44,7 @@ import app.organicmaps.sdk.util.Config;
 import app.organicmaps.sdk.util.log.Logger;
 import app.organicmaps.sdk.wear.WearBridge;
 import app.organicmaps.selfinstall.AutoSelfInstaller;
+import app.organicmaps.timetables.TimetableFiles;
 import app.organicmaps.util.ThemeSwitcher;
 import app.organicmaps.util.Utils;
 import java.io.IOException;
@@ -142,6 +144,8 @@ public class MwmApplication extends Application implements Application.ActivityL
     // the phone UI and the car session). Idempotent; never breaks startup.
     HazardBootstrap.onAppCreate(this);
     HazardAlertService.start(this, getLocationHelper());
+    // Driving nickname: learned from the same fixes, kept on this phone only.
+    DrivingHabitsService.start(this, getLocationHelper());
     // The bundled sample fuel/SOS file is gone: this only deletes its rows from existing installs.
     SqliteNearbyPlaceStore.migrate(this);
     // Car data, low-fuel warning and fuel prices (:libs:fuel). Idempotent; never breaks startup.
@@ -177,6 +181,7 @@ public class MwmApplication extends Application implements Application.ActivityL
       // Radar/surveillance bundle per downloaded map region: fetched when a map is downloaded
       // or updated, dropped with the map. Optional backend; local data is the fallback.
       RegionBundleWatcher.attach(this);
+      TimetableFiles.updateInBackground(this);
       ProcessLifecycleOwner.get().getLifecycle().addObserver(mProcessLifecycleObserver);
       if (onComplete != null)
         onComplete.run();

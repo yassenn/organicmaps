@@ -243,6 +243,8 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
 
     if (controller.isBuilt())
       setRoutingContentActive(true);
+    else if (controller.isTransitType() && controller.isErrorEncountered())
+      mChartPanel.setAlpha(1.0f);
   }
 
   private void updateSheetVisible()
@@ -306,7 +308,12 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
     // Peek excludes the scrollable steps/list: it ends at the steps' top (or the full header when there are
     // none), while setMaxHeight caps a long list to scroll inside the sheet instead of covering the map.
     final boolean stepsVisible = mTransitStepsView.getVisibility() == View.VISIBLE;
-    final int chartHeader = stepsVisible ? mTransitStepsView.getTop() : mChartPanel.getHeight();
+    final Integer timetableBottom = mRoutingBottomMenuController.getTimetablePeekBottom();
+    final int chartHeader;
+    if (timetableBottom != null)
+      chartHeader = timetableBottom;
+    else
+      chartHeader = stepsVisible ? mTransitStepsView.getTop() : mChartPanel.getHeight();
     // An unfinished plan is waiting for its start and destination: keep both rows in sight of the collapsed sheet.
     final int emptySlotRows = mRoutingBottomMenuController.hasEmptyRouteSlot() ? 2 * mRouteRowHeight : 0;
     final int peekHeight = mRoutingTypesContainer.getHeight() + chartHeader + emptySlotRows + mBottomButtonsMaxHeight
@@ -345,6 +352,13 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
   {
     mRoutingBottomMenuController.updateSaveButton();
     final RoutingController controller = RoutingController.get();
+    if (controller.isTransitType() && controller.isErrorEncountered())
+    {
+      mRoutingBottomMenuController.showTimetableWithoutRoute();
+      mChartPanel.setAlpha(1.0f); // Another time may have a trip, so its button must not look disabled.
+      return;
+    }
+
     if (controller.getBuildState() != RoutingController.BuildState.BUILT)
     {
       mRoutingBottomMenuController.hideAltitudeChartAndRoutingDetails();

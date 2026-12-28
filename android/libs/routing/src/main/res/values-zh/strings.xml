@@ -41,7 +41,19 @@
     <string name="ok">好的</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">本区域的地铁导航目前不可用</string>
-    <string name="dialog_pedestrian_route_is_long_header">未找到地铁路线图</string>
-    <string name="dialog_pedestrian_route_is_long_message">选择地铁站附近的起点和终点</string>
+    <string name="timetable_leave_now">现在出发</string>
+    <string name="timetable_departure">出发</string>
+    <string name="timetable_arrival">到达</string>
+    <string name="timetable_valid_until">时刻表有效期至 %s</string>
+    <string name="timetable_times_unknown">开船时间未知，请向运营商查询</string>
+    <string name="timetable_estimates">时间为估计值，并非来自时刻表</string>
+    <string name="timetable_out_of_date">时刻表已过期</string>
+    <string name="timetable_sources">时刻表来源</string>
+    <string name="timetable_every">约每 %d 分钟一班</string>
+    <string name="timetable_unofficial">非官方时刻表</string>
+    <string name="timetable_changes">换乘：%d</string>
+    <string name="timetable_stops">站数：%d</string>
+    <string name="transit_not_found">本区域的公共交通导航目前不可用</string>
+    <string name="dialog_pedestrian_route_is_long_header">未找到公共交通路线</string>
+    <string name="dialog_pedestrian_route_is_long_message">请选择离公共交通站点更近的起点或终点</string>
 </resources>

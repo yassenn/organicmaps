@@ -62,7 +62,7 @@ object DgtLiveSync {
     if (!HazardSettings(app).isLiveDgtEnabled()) return false
     val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val now = System.currentTimeMillis()
-    if (!force && now - prefs.getLong(KEY_LAST_POLL, 0L) < MIN_INTERVAL_MS) return false
+    if (!force && now - prefs.getLong(KEY_LAST_POLL, 0L) in 0 until MIN_INTERVAL_MS) return false
     if (!running.compareAndSet(false, true)) return false
     var changed = false
     val store = HazardStore(app)

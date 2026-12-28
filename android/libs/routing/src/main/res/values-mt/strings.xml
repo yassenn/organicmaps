@@ -41,7 +41,19 @@
     <string name="ok">OK</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">In-navigazzjoni tas-subway f’ dan ir-reġjun għadha mhix disponibbli</string>
-    <string name="dialog_pedestrian_route_is_long_header">Ma nstabet l-ebda rotta tas-subway</string>
-    <string name="dialog_pedestrian_route_is_long_message">Agħżel punt tal-bidu jew tat-tmiem eqreb lejn stazzjon tas-subway</string>
+    <string name="timetable_leave_now">Itlaq issa</string>
+    <string name="timetable_departure">Tluq</string>
+    <string name="timetable_arrival">Wasla</string>
+    <string name="timetable_valid_until">Skeda valida sa %s</string>
+    <string name="timetable_times_unknown">Il-ħinijiet tal-vapur mhumiex magħrufa, iċċekkja mal-operatur</string>
+    <string name="timetable_estimates">Il-ħinijiet huma stimi, mhux minn skeda</string>
+    <string name="timetable_out_of_date">L-iskeda skadiet</string>
+    <string name="timetable_sources">Sorsi tal-iskedi</string>
+    <string name="timetable_every">madwar kull %d min</string>
+    <string name="timetable_unofficial">Skeda mhux uffiċjali</string>
+    <string name="timetable_changes">Tibdiliet: %d</string>
+    <string name="timetable_stops">Waqfiet: %d</string>
+    <string name="transit_not_found">In-navigazzjoni bit-trasport pubbliku f\'dan ir-reġjun għadha mhix disponibbli</string>
+    <string name="dialog_pedestrian_route_is_long_header">Ma nstabet l-ebda rotta bit-trasport pubbliku</string>
+    <string name="dialog_pedestrian_route_is_long_message">Agħżel punt tal-bidu jew tat-tmiem eqreb lejn waqfa tat-trasport pubbliku</string>
 </resources>

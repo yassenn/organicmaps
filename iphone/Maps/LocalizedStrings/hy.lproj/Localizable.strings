@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Չեղարկել ընտրությունը";
-"transit_not_found" = "Մետրոյով երթևեկությունը այս տարածաշրջանում դեռ հասանելի չէ";
-"dialog_pedestrian_route_is_long_header" = "Մետրոյի երթուղի չի գտնվել";
-"dialog_pedestrian_route_is_long_message" = "Խնդրում ենք ընտրել մետրոյի կայարանին ավելի մոտ սկզբնակետ կամ վերջնակետ";
+"transit_not_found" = "Հասարակական տրանսպորտով երթևեկությունը այս տարածաշրջանում դեռ հասանելի չէ";
+"dialog_pedestrian_route_is_long_header" = "Հասարակական տրանսպորտի երթուղի չի գտնվել";
+"dialog_pedestrian_route_is_long_message" = "Խնդրում ենք ընտրել հասարակական տրանսպորտի կանգառին ավելի մոտ սկզբնակետ կամ վերջնակետ";
 "button_layer_isolines" = "Հորիզոնականներ";
 "isolines_activation_error_dialog" = "Հորիզոնականների ակտիվացումը պահանջում է ներբեռնել այս տարածքի քարտեզի տվյալները";
 "isolines_location_error_dialog" = "Հորիզոնականները դեռ հասանելի չեն այս տարածքում";

@@ -1,0 +1,12 @@
+{
+ "region": "ma",
+ "days": 200,
+ "feeds": [
+  {"id": "oncf", "name": "ONCF, Supratours", "unofficial": true, "licence": "ODbL 1.0",
+   "licence_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+   "credit": "ONCF, Supratours, oncf-gtfs-unofficial, © OpenStreetMap contributors",
+   "credit_url": "https://github.com/orhazal/oncf-gtfs-unofficial",
+   "sources": [{"url": "https://raw.githubusercontent.com/orhazal/oncf-gtfs-unofficial/refs/heads/master/oncf-gtfs.zip"},
+               {"url": "https://files.mobilitydatabase.org/mdb-3715/latest.zip"}]}
+ ]
+}

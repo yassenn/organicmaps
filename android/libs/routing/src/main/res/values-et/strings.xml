@@ -41,7 +41,19 @@
     <string name="ok">Sobib</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Tee juhatamine metroos ei ole selles piirkonnas veel saadaval</string>
-    <string name="dialog_pedestrian_route_is_long_header">Metroo marsruuti ei leidu</string>
-    <string name="dialog_pedestrian_route_is_long_message">Palun vali metroojaamale lähemal asuv alg- või lõpp-punkt</string>
+    <string name="timetable_leave_now">Välju kohe</string>
+    <string name="timetable_departure">Väljumine</string>
+    <string name="timetable_arrival">Saabumine</string>
+    <string name="timetable_valid_until">Sõiduplaan kehtib kuni %s</string>
+    <string name="timetable_times_unknown">Laevaajad pole teada, küsi vedajalt</string>
+    <string name="timetable_estimates">Ajad on hinnangulised, mitte sõiduplaanist</string>
+    <string name="timetable_out_of_date">Sõiduplaan on aegunud</string>
+    <string name="timetable_sources">Sõiduplaanide allikad</string>
+    <string name="timetable_every">umbes iga %d min järel</string>
+    <string name="timetable_unofficial">Mitteametlik sõiduplaan</string>
+    <string name="timetable_changes">Ümberistumised: %d</string>
+    <string name="timetable_stops">Peatused: %d</string>
+    <string name="transit_not_found">Tee juhatamine ühistranspordiga ei ole selles piirkonnas veel saadaval</string>
+    <string name="dialog_pedestrian_route_is_long_header">Ühistranspordi marsruuti ei leitud</string>
+    <string name="dialog_pedestrian_route_is_long_message">Palun vali ühistranspordi peatusele lähemal asuv algus- või lõpp-punkt</string>
 </resources>

@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Fravælg alle";
-"transit_not_found" = "Metro-navigation er endnu ikke tilgængelig i denne region";
-"dialog_pedestrian_route_is_long_header" = "Ingen undergrundsrute fundet";
-"dialog_pedestrian_route_is_long_message" = "Vælg venligst et start- eller stoppunkt tættere på en metrostation";
+"transit_not_found" = "Navigation med offentlig transport er endnu ikke tilgængelig i denne region";
+"dialog_pedestrian_route_is_long_header" = "Ingen rute med offentlig transport fundet";
+"dialog_pedestrian_route_is_long_message" = "Vælg venligst et start- eller slutpunkt tættere på et stoppested for offentlig transport";
 "button_layer_isolines" = "Konturlinjer";
 "isolines_activation_error_dialog" = "Aktivering af konturlinjer kræver download af kortdata for dette område";
 "isolines_location_error_dialog" = "Konturlinjer er endnu ikke tilgængelige i dette område";
