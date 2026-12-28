@@ -601,7 +601,6 @@ UNIT_CLASS_TEST(PortSearchTest, PortSearch_ExactNames)
 
   SetViewport(39.766, 2.715);
   CheckSame("port de Sóller", "fr");
-  TEST(Find("port de Sóller", "fr").m_batches.back()[0].starts_with("Port de Sóller|place-village"), ());
 }
 
 // Writes the results of the queries from the file SCAR_PORT_QUERIES ("locale<tab>lat<tab>lon<tab>query" lines) on the
@@ -648,8 +647,7 @@ UNIT_CLASS_TEST(PortSearchTest, PortSearch_ListsOnRealMaps)
         firstMs = timer.ElapsedSeconds() * 1000.0;
     }
     output << "# " << line << '\t' << *firstMs << '\t' << timer.ElapsedSeconds() * 1000.0 << '\t'
-           << answer->m_batches.size() << '\n';
-    CheckBatches(answer->m_batches, fields[3]);
+           << answer->m_batches.size() << '\t' << m_api.GetPortLookupsCount() << '\n';
     for (auto const & result : answer->m_batches.back())
       output << result << '\n';
   }

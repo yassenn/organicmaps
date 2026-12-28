@@ -1,8 +1,12 @@
 #include "search/port_phrase_search.hpp"
 
+#include "search/categories_cache.hpp"
+#include "search/feature_offset_match.hpp"
 #include "search/mode.hpp"
+#include "search/mwm_context.hpp"
 #include "search/ranking_utils.hpp"
 #include "search/result.hpp"
+#include "search/retrieval.hpp"
 #include "search/route_phrase_finder.hpp"
 
 #include "storage/country_info_getter.hpp"
@@ -10,6 +14,7 @@
 #include "indexer/classificator.hpp"
 #include "indexer/data_source.hpp"
 #include "indexer/feature.hpp"
+#include "indexer/feature_algo.hpp"
 #include "indexer/feature_data.hpp"
 #include "indexer/feature_impl.hpp"
 #include "indexer/ftypes_matcher.hpp"
@@ -19,6 +24,10 @@
 
 #include "geometry/mercator.hpp"
 
+#include "coding/string_utf8_multilang.hpp"
+
+#include "base/cancellable.hpp"
+#include "base/checked_cast.hpp"
 #include "base/logging.hpp"
 #include "base/stl_helpers.hpp"
 #include "base/string_utils.hpp"
@@ -27,8 +36,8 @@
 #include <algorithm>
 #include <chrono>
 #include <initializer_list>
-#include <limits>
 #include <optional>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -46,6 +55,10 @@ auto constexpr kMaxLookupTime = std::chrono::milliseconds(1500);
 double constexpr kMinPortRadiusMeters = 5000.0;
 // A ferry terminal has its own name, so it must be really in the town.
 double constexpr kMinFerryRadiusMeters = 2500.0;
+
+double constexpr kShownPortRectMeters = 50.0;
+
+std::initializer_list<std::string_view> constexpr kPortWords = {"port", "puerto", "porto", "harbour", "harbor"};
 
 bool IsOneOf(strings::UniString const & word, std::initializer_list<std::string_view> words)
 {
@@ -96,19 +109,16 @@ public:
   }
 };
 
-class IsFerryTerminalChecker : public ftypes::BaseCheckerEx
+std::vector<uint32_t> FerryTerminals()
 {
-  IsFerryTerminalChecker() : ftypes::BaseCheckerEx({{"amenity", "ferry_terminal"}}) {}
-
-public:
-  DECLARE_CHECKER_INSTANCE(IsFerryTerminalChecker);
-};
+  return {classif().GetTypeByPath({"amenity", "ferry_terminal"})};
+}
 
 // "Puerto de Algeciras", "Port d'Algésiras": a word for a port and the whole name of the town.
 bool IsPortName(std::string_view name, std::vector<std::string> const & townNames)
 {
   auto const tokens = NormalizeAndTokenizeString(name);
-  if (tokens.size() < 2 || !IsOneOf(tokens[0], {"port", "puerto", "porto", "harbour", "harbor"}))
+  if (tokens.size() < 2 || !base::IsExist(kPortWords, strings::ToUtf8(tokens[0])))
     return false;
   size_t const start = IsOneOf(tokens[1], {"of", "de", "d", "del", "du", "do", "da", "di"}) ? 2 : 1;
   auto const town = Join(tokens.begin() + start, tokens.end());
@@ -169,8 +179,7 @@ private:
     Start,
     WorldTowns,
     AllTowns,
-    Ports,
-    Ferries,
+    ShownPort,
     End
   };
 
@@ -187,16 +196,11 @@ private:
         m_step = Step::AllTowns;
         return MakePlaceSearchParams(m_params, m_townQuery, Mode::Everywhere);
       }
-      return StartPorts();
+      return FindPortOfTown();
 
-    case Step::AllTowns: AddTowns(); return StartPorts();
+    case Step::AllTowns: AddTowns(); return FindPortOfTown();
 
-    case Step::Ports: m_port = FindPort(); return m_port ? std::nullopt : NextPort();
-
-    case Step::Ferries:
-      m_port = FindFerryTerminal();
-      m_isNamedPort = false;
-      return {};
+    case Step::ShownPort: TakeShownPort(); return {};
 
     case Step::End: break;
     }
@@ -209,138 +213,157 @@ private:
       m_towns.push_back(std::move(town));
   }
 
-  std::optional<SearchParams> StartPorts()
+  std::optional<SearchParams> FindPortOfTown()
   {
     auto const town = ChoosePlace(m_towns, GetUserPoints(m_params));
     if (!town || town->m_match < PlaceMatch::Part)
       return {};
     // A less suitable town must not replace the one without a map.
-    if (!m_dataSource.GetMwmIdByCountryFile(platform::CountryFile(town->m_countryId)).IsAlive())
+    auto handle =
+        m_dataSource.GetMwmHandleById(m_dataSource.GetMwmIdByCountryFile(platform::CountryFile(town->m_countryId)));
+    if (!handle.IsAlive() || !handle.GetValue()->HasSearchIndex())
       return {};
 
-    FeaturesLoaderGuard const loader(m_dataSource, town->m_featureId.m_mwmId);
-    auto ft = loader.GetFeatureByIndex(town->m_featureId.m_index);
-    if (!ft)
-      return {};
-
-    m_townCenter = town->m_center;
-    m_townRadius = ftypes::GetRadiusByPopulationForRouting(ftypes::GetPopulation(*ft),
-                                                           ftypes::IsLocalityChecker::Instance().GetType(*ft));
-    ft->ForEachName([this](int8_t, std::string_view name) { m_townNames.emplace_back(name); });
-
-    // The port has the local name of the town, or rarely the typed one.
-    std::vector<std::string> names;
-    auto const addName = [&names](std::string_view name)
+    std::vector<std::string> townNames;
+    double radius = 0.0;
+    LoadFeature(town->m_featureId, [&](FeatureType & ft)
     {
-      auto const tokens = NormalizeAndTokenizeString(name);
-      auto joined = Join(tokens.begin(), tokens.end());
-      if (!joined.empty() && !base::IsExist(names, joined))
-        names.push_back(std::move(joined));
-    };
-    strings::Tokenize(ft->GetName(StringUtf8Multilang::kDefaultCode), ";/", addName);
-    addName(m_townQuery.m_name);
+      ft.ForEachName([&townNames](int8_t, std::string_view name) { townNames.emplace_back(name); });
+      radius = ftypes::GetRadiusByPopulationForRouting(ftypes::GetPopulation(ft),
+                                                       ftypes::IsLocalityChecker::Instance().GetType(ft));
+    });
 
-    // The local word is the first.
-    std::vector<std::string_view> words = {"port", "puerto", "porto"};
-    if (town->m_countryId.starts_with("Spain"))
-      std::swap(words[0], words[1]);
-    // The last one is taken first.
-    for (auto word = words.rbegin(); word != words.rend(); ++word)
-      for (auto name = names.rbegin(); name != names.rend(); ++name)
-        m_portQueries.push_back(std::string(*word) + ' ' + *name + ' ');
-
-    m_step = Step::Ports;
-    return NextPort();
-  }
-
-  std::optional<SearchParams> NextPort()
-  {
-    if (m_portQueries.empty())
+    MwmContext const context(std::move(handle));
+    auto found = FindNamedPort(context, townNames, town->m_center, std::max(radius, kMinPortRadiusMeters));
+    if (!found)
     {
-      m_step = Step::Ferries;
-      auto params = MakeTownParams("ferry ", GetFerryRadius());
-      params.m_categorialRequest = true;
-      return params;
+      found = FindFerryTerminal(context, town->m_center, std::max(radius, kMinFerryRadiusMeters));
+      m_isNamedPort = false;
     }
-    auto params = MakeTownParams(std::move(m_portQueries.back()), GetPortRadius());
-    m_portQueries.pop_back();
-    return params;
-  }
+    if (!found)
+      return {};
 
-  double GetPortRadius() const { return std::max(m_townRadius, kMinPortRadiusMeters); }
-  double GetFerryRadius() const { return std::max(m_townRadius, kMinFerryRadiusMeters); }
-
-  // The result is shown to the user, so it has the address and so on.
-  SearchParams MakeTownParams(std::string query, double radius) const
-  {
+    // The usual search makes the result as it is shown to the user: the name in the right language, the address etc.
+    m_step = Step::ShownPort;
+    m_shownId = found->m_id;
     auto params = m_params;
-    params.m_query = std::move(query);
+    params.m_query = found->m_name + ' ';
     params.m_mode = Mode::Viewport;
-    params.m_viewport = mercator::RectByCenterXYAndSizeInMeters(m_townCenter, radius);
+    params.m_viewport = mercator::RectByCenterXYAndSizeInMeters(found->m_center, kShownPortRectMeters);
     params.m_maxNumResults = SearchParams::kDefaultNumResultsInViewport;
     params.m_minDistanceOnMapBetweenResults = {0, 0};
     params.m_suggestsEnabled = false;
     return params;
   }
 
-  // Calls |fn(result, feature, distance to the center)| for features not farther than |radius|.
-  template <typename Fn>
-  void ForEachFeature(double radius, Fn && fn) const
+  void TakeShownPort()
   {
     for (auto const & result : m_results)
-    {
-      if (result.GetResultType() != Result::Type::Feature)
-        continue;
-      double const distance = mercator::DistanceOnEarth(result.GetFeatureCenter(), m_townCenter);
-      if (distance > radius)
-        continue;
-      LoadFeature(result, [&](FeatureType & ft) { fn(result, ft, distance); });
-    }
+      if (result.GetResultType() == Result::Type::Feature && result.GetFeatureID() == m_shownId)
+        m_port = result;
   }
 
-  template <typename Fn>
-  void LoadFeature(Result const & result, Fn && fn) const
+  struct FoundPort
   {
-    auto const & id = result.GetFeatureID();
+    FeatureID m_id;
+    m2::PointD m_center;
+    std::string m_name;
+  };
+
+  template <typename Fn>
+  void LoadFeature(FeatureID const & id, Fn && fn) const
+  {
     FeaturesLoaderGuard const loader(m_dataSource, id.m_mwmId);
     if (auto ft = loader.GetFeatureByIndex(id.m_index))
       fn(*ft);
   }
 
-  // The most important type, then the nearest one.
-  std::optional<Result> FindPort() const
+  // The most important type, then the nearest one. Reads the search index directly: a search in the rect of a big town
+  // takes almost as long as the usual one.
+  std::optional<FoundPort> FindNamedPort(MwmContext const & context, std::vector<std::string> const & townNames,
+                                         m2::PointD const & center, double radius) const
   {
-    std::optional<Result> port;
-    std::pair<size_t, double> best;
-    ForEachFeature(GetPortRadius(), [&](Result const & result, FeatureType & ft, double distance)
+    Retrieval const retrieval(context, m_neverCancelled);
+    auto const retrieve = [&retrieval](auto const & words)
     {
-      auto const order = IsPortChecker::Instance().GetOrder(feature::TypesHolder(ft));
-      if (!order)
-        return;
-      std::pair<size_t, double> const current(*order, distance);
-      if (port && !(current < best))
-        return;
-      bool isNamed = false;
-      ForEachNamePart(ft, [&](std::string_view name) { isNamed = isNamed || IsPortName(name, m_townNames); });
-      if (!isNamed)
-        return;
-      best = current;
-      port = result;
-    });
+      SearchTrieRequest<strings::UniStringDFA> request;
+      for (auto const & word : words)
+        request.m_names.emplace_back(word);
+      for (int8_t lang = 0; lang < StringUtf8Multilang::kMaxSupportedLanguages; ++lang)
+        request.m_langs.insert(lang);
+      return retrieval.RetrieveAddressFeatures(request).m_features;
+    };
+
+    Tokens portWords;
+    for (auto const word : kPortWords)
+      portWords.push_back(NormalizeAndSimplifyString(word));
+    auto const ports = retrieve(portWords);
+
+    std::optional<FoundPort> port;
+    std::pair<size_t, double> best;
+    std::set<Tokens> checked;
+    for (auto const & townName : townNames)
+    {
+      strings::Tokenize(townName, ";/", [&](std::string_view name)
+      {
+        auto tokens = NormalizeAndTokenizeString(name);
+        base::EraseIf(tokens, &IsStopWord);
+        if (tokens.empty() || !checked.insert(tokens).second)
+          return;
+
+        auto features = ports;
+        for (auto const & token : tokens)
+        {
+          if (features.IsEmpty())
+            return;
+          features = features.Intersect(retrieve(Tokens{token}));
+        }
+        features.ForEach([&](uint64_t index)
+        {
+          LoadFeature(FeatureID(context.GetId(), base::asserted_cast<uint32_t>(index)), [&](FeatureType & ft)
+          {
+            auto const order = IsPortChecker::Instance().GetOrder(feature::TypesHolder(ft));
+            if (!order)
+              return;
+            auto const ftCenter = feature::GetCenter(ft);
+            std::pair<size_t, double> const current(*order, mercator::DistanceOnEarth(ftCenter, center));
+            if (current.second > radius || (port && !(current < best)))
+              return;
+            std::string portName;
+            ForEachNamePart(ft, [&](std::string_view n)
+            {
+              if (portName.empty() && IsPortName(n, townNames))
+                portName = n;
+            });
+            if (portName.empty())
+              return;
+            best = current;
+            port = {ft.GetID(), ftCenter, std::move(portName)};
+          });
+        });
+      });
+    }
     return port;
   }
 
-  std::optional<Result> FindFerryTerminal() const
+  // The nearest one.
+  std::optional<FoundPort> FindFerryTerminal(MwmContext const & context, m2::PointD const & center, double radius) const
   {
-    std::optional<Result> ferry;
-    double best = std::numeric_limits<double>::max();
-    ForEachFeature(GetFerryRadius(), [&](Result const & result, FeatureType & ft, double distance)
+    std::optional<FoundPort> ferry;
+    double best = radius;
+    CategoriesCache cache(FerryTerminals(), m_neverCancelled);
+    cache.Get(context).ForEach([&](uint64_t index)
     {
-      if (distance >= best || result.GetString().empty() ||
-          !IsFerryTerminalChecker::Instance()(feature::TypesHolder(ft)))
-        return;
-      best = distance;
-      ferry = result;
+      LoadFeature(FeatureID(context.GetId(), base::asserted_cast<uint32_t>(index)), [&](FeatureType & ft)
+      {
+        auto const ftCenter = feature::GetCenter(ft);
+        double const distance = mercator::DistanceOnEarth(ftCenter, center);
+        auto const name = ft.GetReadableName();
+        if (distance > best || name.empty())
+          return;
+        best = distance;
+        ferry = {ft.GetID(), ftCenter, std::string(name)};
+      });
     });
     return ferry;
   }
@@ -395,7 +418,7 @@ private:
 
       bool isExact = false;
       bool isPort = false;
-      LoadFeature(result, [&](FeatureType & ft)
+      LoadFeature(result.GetFeatureID(), [&](FeatureType & ft)
       {
         ForEachNamePart(
             ft, [&](std::string_view name) { isExact = isExact || NormalizeAndTokenizeString(name) == m_queryTokens; });
@@ -424,12 +447,11 @@ private:
   // Of the last lookup.
   Results m_results;
   bool m_isCancelled = false;
+  // The index is read fast enough.
+  base::Cancellable const m_neverCancelled;
 
   std::vector<RoutePlace> m_towns;
-  std::vector<std::string> m_townNames;
-  m2::PointD m_townCenter;
-  double m_townRadius = 0.0;
-  std::vector<std::string> m_portQueries;
+  FeatureID m_shownId;
 
   // What is shown first.
   std::optional<Result> m_port;
