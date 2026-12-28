@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto">
+  <Preference
+    android:key="@string/pref_data_move_save"
+    android:title="@string/data_move_save"
+    android:summary="@string/data_move_save_summary"
+    android:persistent="false"
+    app:singleLineTitle="false" />
+  <Preference
+    android:key="@string/pref_data_move_load"
+    android:title="@string/data_move_load"
+    android:summary="@string/data_move_load_summary"
+    android:persistent="false"
+    app:singleLineTitle="false" />
+  <Preference
+    android:title="@string/data_move_hint_title"
+    android:summary="@string/data_move_hint"
+    android:persistent="false"
+    android:selectable="false"
+    app:singleLineTitle="false" />
+</androidx.preference.PreferenceScreen>

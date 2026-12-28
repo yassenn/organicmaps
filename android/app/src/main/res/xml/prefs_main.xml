@@ -165,6 +165,14 @@
       app:singleLineTitle="false"
       android:persistent="false"
       android:order="24"/>
+    <Preference
+      android:key="@string/pref_data_move_screen"
+      android:title="@string/data_move_title"
+      android:summary="@string/data_move_summary"
+      app:singleLineTitle="false"
+      app:isPreferenceVisible="false"
+      android:persistent="false"
+      android:order="25"/>
   </androidx.preference.PreferenceCategory>
 
   <androidx.preference.PreferenceCategory
