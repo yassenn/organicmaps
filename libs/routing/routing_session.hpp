@@ -21,6 +21,7 @@
 
 #include "base/thread_checker.hpp"
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -163,6 +164,12 @@ public:
   /// around them when |rebuild| is true.
   void SetRoadBlocks(traffic::AllMwmTrafficInfo const & blocks, bool rebuild);
 
+  /// Finds the live traffic jams on a route.
+  using JamsFinder = std::function<std::vector<RouteBase::Jam>(RouteBase const &)>;
+  /// The time of the current route and of all the following ones includes the jams found by |finder|.
+  /// \returns true if a time of the current routes has changed.
+  bool SetJamsFinder(JamsFinder && finder);
+
   // TrafficCache overrides:
   /// \note. This method may be called from any thread because it touches only data
   /// protected by mutex in TrafficCache class.
@@ -210,6 +217,7 @@ private:
   // Latest delivered RoutesResult. Kept alongside m_route so callbacks can pass the whole
   // result (including alternative routes) to higher layers.
   std::shared_ptr<RoutesResult> m_lastResult;
+  JamsFinder m_jamsFinder;
   SessionState m_state;
   bool m_isFollowing;
   // Style of the route the user has picked or, while a route is being built, of the requested one.

@@ -1080,6 +1080,36 @@ void RoutingManager::SetRouteHighlights(std::vector<RouteHighlight> && highlight
     m_routingSession.RouteCall([this](RoutesResult const & result) { InsertRoute(result); });
 }
 
+bool RoutingManager::SetTrafficJams(std::vector<RouteHighlight> && jams)
+{
+  if (m_trafficJams == jams)
+    return false;
+  m_trafficJams = std::move(jams);
+
+  bool const changed = m_routingSession.SetJamsFinder([this](RouteBase const & route)
+  {
+    if (m_currentRouterType != RouterType::Vehicle || !route.IsValid())
+      return std::vector<RouteBase::Jam>();
+    auto const & segments = route.GetRouteSegments();
+    std::vector<m2::PointD> polyline;
+    polyline.reserve(segments.size() + 1);
+    polyline.push_back(route.GetSubroutes().front().GetStart().GetPoint());
+    for (auto const & s : segments)
+      polyline.push_back(s.GetJunction().GetPoint());
+    return route_highlights::FindJams(polyline, m_trafficJams);
+  });
+
+  if (changed && !m_routingSession.IsFollowing())
+  {
+    m_routingSession.RouteCall([this](RoutesResult const & result)
+    {
+      if (result.m_routes.size() >= 2)
+        CreateRouteAltMarks(result);
+    });
+  }
+  return changed;
+}
+
 bool RoutingManager::SwapActiveAlternative(size_t idx)
 {
   if (!m_routingSession.SwapActiveAlternative(idx))

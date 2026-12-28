@@ -184,6 +184,10 @@ public:
   /// Kept across rebuilds; the route is redrawn only when the set changes. GUI thread.
   void SetRouteHighlights(std::vector<RouteHighlight> && highlights);
 
+  /// Jams going on now: the times of all car routes, built or to be built, include the delay in them.
+  /// \returns true if a time of the current routes has changed. GUI thread.
+  bool SetTrafficJams(std::vector<RouteHighlight> && jams);
+
   /// \brief Hit-tests |mercator| against the alternative-route polylines. If one is closer than
   /// a tap-area threshold (kTapPixels * |mercatorPerPixel|), swaps it to active and returns true.
   /// No-op when navigation is active (alts aren't drawn then) or there are no alternatives.
@@ -423,6 +427,8 @@ private:
 
   std::vector<RouteHighlight> m_routeHighlights;
   mutable std::mutex m_routeHighlightsMutex;
+  // Used on the gui thread.
+  std::vector<RouteHighlight> m_trafficJams;
 
   std::unique_ptr<location::GpsInfo> m_gpsInfoCache;
 

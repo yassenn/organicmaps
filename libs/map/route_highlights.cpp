@@ -126,41 +126,23 @@ m2::PointD PointAt(std::vector<m2::PointD> const & polyline, std::vector<double>
   }
   return polyline.back();
 }
-}  // namespace
 
-bool RedrawOnChange(bool isCarRoute, bool hasRouteResult)
+std::vector<double> CumulativeLengths(std::vector<m2::PointD> const & polyline)
 {
-  return isCarRoute && hasRouteResult;
-}
-
-std::string const & GetColor(RouteHighlight::Kind kind)
-{
-  switch (kind)
-  {
-  case RouteHighlight::Kind::SectionCamera:
-  case RouteHighlight::Kind::HeavyJam: return kRed;
-  case RouteHighlight::Kind::ModerateJam: return kYellow;
-  case RouteHighlight::Kind::Roadworks: return kOrange;
-  case RouteHighlight::Kind::PossibleRadar: return kPurple;
-  case RouteHighlight::Kind::Count: UNREACHABLE();
-  }
-  UNREACHABLE();
-}
-
-std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & polyline,
-                                              std::vector<RouteHighlight> const & highlights)
-{
-  if (polyline.size() < 2 || highlights.empty())
-    return {};
-
-  std::vector<double> cumulativeM(polyline.size(), 0.0);
-  m2::RectD bounds;
-  bounds.Add(polyline[0]);
+  std::vector<double> res(polyline.size(), 0.0);
   for (size_t i = 1; i < polyline.size(); ++i)
-  {
-    cumulativeM[i] = cumulativeM[i - 1] + mercator::DistanceOnEarth(polyline[i - 1], polyline[i]);
-    bounds.Add(polyline[i]);
-  }
+    res[i] = res[i - 1] + mercator::DistanceOnEarth(polyline[i - 1], polyline[i]);
+  return res;
+}
+
+// Calls |fn| with every highlight and each stretch of |polyline| it covers, in metres from the beginning.
+template <class Fn>
+void ForEachStretch(std::vector<m2::PointD> const & polyline, std::vector<double> const & cumulativeM,
+                    std::vector<RouteHighlight> const & highlights, Fn && fn)
+{
+  m2::RectD bounds;
+  for (auto const & p : polyline)
+    bounds.Add(p);
   auto const nearBounds = [&bounds](m2::PointD const & p)
   {
     double const margin = MatchMarginMerc(p);
@@ -168,8 +150,6 @@ std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & po
            p.y <= bounds.maxY() + margin;
   };
 
-  std::vector<std::string> colors(polyline.size() - 1);
-  bool any = false;
   for (auto const & h : highlights)
   {
     m2::PointD const to = mercator::FromLatLon(h.m_to);
@@ -177,18 +157,7 @@ std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & po
     if (!nearBounds(to) && !nearBounds(from))
       continue;
 
-    auto const paint = [&](double startM, double endM)
-    {
-      std::string const & color = GetColor(h.m_kind);
-      for (size_t i = 0; i + 1 < polyline.size(); ++i)
-      {
-        if (cumulativeM[i + 1] <= startM || cumulativeM[i] >= endM)
-          continue;
-        if (Priority(color) > Priority(colors[i]))
-          colors[i] = color;
-        any = true;
-      }
-    };
+    auto const paint = [&](double startM, double endM) { fn(h, startM, endM); };
 
     if (h.m_kind == RouteHighlight::Kind::PossibleRadar && !(h.m_from == h.m_to))
     {
@@ -299,8 +268,69 @@ std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & po
 
     paint(startM, endM);
   }
+}
+}  // namespace
+
+bool RedrawOnChange(bool isCarRoute, bool hasRouteResult)
+{
+  return isCarRoute && hasRouteResult;
+}
+
+std::string const & GetColor(RouteHighlight::Kind kind)
+{
+  switch (kind)
+  {
+  case RouteHighlight::Kind::SectionCamera:
+  case RouteHighlight::Kind::HeavyJam: return kRed;
+  case RouteHighlight::Kind::ModerateJam: return kYellow;
+  case RouteHighlight::Kind::Roadworks: return kOrange;
+  case RouteHighlight::Kind::PossibleRadar: return kPurple;
+  case RouteHighlight::Kind::Count: UNREACHABLE();
+  }
+  UNREACHABLE();
+}
+
+std::vector<std::string> ComputeSegmentColors(std::vector<m2::PointD> const & polyline,
+                                              std::vector<RouteHighlight> const & highlights)
+{
+  if (polyline.size() < 2 || highlights.empty())
+    return {};
+
+  auto const cumulativeM = CumulativeLengths(polyline);
+  std::vector<std::string> colors(polyline.size() - 1);
+  bool any = false;
+  ForEachStretch(polyline, cumulativeM, highlights, [&](RouteHighlight const & h, double startM, double endM)
+  {
+    std::string const & color = GetColor(h.m_kind);
+    for (size_t i = 0; i + 1 < polyline.size(); ++i)
+    {
+      if (cumulativeM[i + 1] <= startM || cumulativeM[i] >= endM)
+        continue;
+      if (Priority(color) > Priority(colors[i]))
+        colors[i] = color;
+      any = true;
+    }
+  });
   if (!any)
     return {};
   return colors;
+}
+
+std::vector<routing::RouteBase::Jam> FindJams(std::vector<m2::PointD> const & polyline,
+                                              std::vector<RouteHighlight> const & highlights)
+{
+  std::vector<routing::RouteBase::Jam> jams;
+  if (polyline.size() < 2 || highlights.empty())
+    return jams;
+
+  ForEachStretch(polyline, CumulativeLengths(polyline), highlights,
+                 [&jams](RouteHighlight const & h, double startM, double endM)
+  {
+    if (h.m_kind == RouteHighlight::Kind::HeavyJam)
+      jams.push_back({startM, endM, kHeavyJamSpeedMpS});
+    else if (h.m_kind == RouteHighlight::Kind::ModerateJam)
+      jams.push_back({startM, endM, kModerateJamSpeedMpS});
+  });
+  return jams;
 }
 }  // namespace route_highlights

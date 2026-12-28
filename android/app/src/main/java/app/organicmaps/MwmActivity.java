@@ -1610,6 +1610,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
   }
 
   @Override
+  public void onRouteTimesChanged()
+  {
+    if (getSupportFragmentManager().findFragmentByTag(RoutingPlanFragment.TAG) instanceof RoutingPlanFragment plan)
+      plan.onRouteBuilt();
+  }
+
+  @Override
   public void onRouteHeightsReady()
   {
     if (getSupportFragmentManager().findFragmentByTag(RoutingPlanFragment.TAG) instanceof RoutingPlanFragment plan)

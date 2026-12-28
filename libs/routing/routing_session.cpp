@@ -554,6 +554,10 @@ void RoutingSession::AssignRoute(std::shared_ptr<RoutesResult> const & result, R
   SetState(SessionState::RouteNotStarted);
   m_lastCompletionPercent = 0;
 
+  if (m_jamsFinder)
+    for (auto & r : result->m_routes)
+      r.SetJams(m_jamsFinder(r));
+
   // Promote the active alternative (RouteBase) to a followed Route.
   auto route = std::make_shared<Route>(result->GetActive());
   m_checkpoints.SetPointFrom(route->GetPoly().Front());
@@ -581,9 +585,28 @@ void RoutingSession::AddExtraRoute(uint64_t routesId, RouteBase const & route,
   if (mainDiffMidpoint)
     m_lastResult->m_routes.front().SetDiffMidpoint(*mainDiffMidpoint);
   m_lastResult->m_routes.push_back(route);
+  if (m_jamsFinder)
+    m_lastResult->m_routes.back().SetJams(m_jamsFinder(route));
 
   if (m_extraRouteCallback)
     m_extraRouteCallback(*m_lastResult);
+}
+
+bool RoutingSession::SetJamsFinder(JamsFinder && finder)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  m_jamsFinder = std::move(finder);
+
+  auto const update = [this](RouteBase & route)
+  { return route.SetJams(m_jamsFinder ? m_jamsFinder(route) : std::vector<RouteBase::Jam>()); };
+
+  bool changed = false;
+  if (m_lastResult)
+    for (auto & route : m_lastResult->m_routes)
+      changed = update(route) || changed;
+  if (IsRouteValid())
+    changed = update(*m_route) || changed;
+  return changed;
 }
 
 bool RoutingSession::SwapActiveAlternative(size_t idx)

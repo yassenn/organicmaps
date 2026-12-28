@@ -337,7 +337,21 @@ public:
   std::optional<m2::PointD> const & GetDiffMidpoint() const { return m_diffMidpoint; }
   void SetDiffMidpoint(m2::PointD const & pt) { m_diffMidpoint = pt; }
 
+  /// Includes the delay in the traffic jams set by SetJams().
   double GetTotalTimeSec() const;
+
+  /// Live traffic jam on the route, in metres from its beginning.
+  struct Jam
+  {
+    double m_startM = 0.0;
+    double m_endM = 0.0;
+    double m_speedMpS = 0.0;
+  };
+  /// Replaces the jams which make the route longer than usual.
+  /// \returns true if the delays have changed.
+  bool SetJams(std::vector<Jam> const & jams);
+  /// \returns seconds lost in jams between two distances from the beginning.
+  double GetJamDelaySec(double fromM, double toM) const;
 
   m2::RectD GetLimitRect() const;
 
@@ -414,6 +428,21 @@ protected:
 
   // Pivot for the alternative-route ETA balloon — midpoint of the longest segment span.
   std::optional<m2::PointD> m_diffMidpoint;
+
+  struct JamDelay
+  {
+    double m_startM = 0.0;
+    double m_endM = 0.0;
+    double m_delayS = 0.0;
+
+    bool operator==(JamDelay const &) const = default;
+  };
+  // Sorted, without overlaps.
+  std::vector<JamDelay> m_jamDelays;
+
+private:
+  /// \returns usual time to get |distanceM| from the beginning.
+  double GetTimeAtDistanceSec(double distanceM) const;
 };
 
 /// \brief A RouteBase that the user is actively following: adds the matched position on the polyline,

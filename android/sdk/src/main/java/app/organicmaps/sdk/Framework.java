@@ -125,6 +125,14 @@ public class Framework
    */
   public static native boolean nativeSetRoadClosures(@NonNull double[] latLons);
 
+  /**
+   * The jams going on now, which make the times of the car routes longer. Same arrays as in
+   * {@link #nativeSetRouteHighlights}, kinds 1 and 2 only. Call on the UI thread.
+   *
+   * @return true when a time of the current route or of its variants has changed.
+   */
+  public static native boolean nativeSetTrafficJams(@NonNull double[] latlons, @NonNull int[] kinds);
+
   public static native void nativePokeSearchInViewport();
 
   @Size(2)
