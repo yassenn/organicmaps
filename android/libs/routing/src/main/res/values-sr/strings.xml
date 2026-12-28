@@ -41,7 +41,19 @@
     <string name="ok">ОК</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Навигација у метроу у овом региону још није доступна</string>
-    <string name="dialog_pedestrian_route_is_long_header">Није пронађена метро рута</string>
-    <string name="dialog_pedestrian_route_is_long_message">Молим вас изаберите почетну и крајњу тачку ближе метро станицама</string>
+    <string name="timetable_leave_now">Крени сада</string>
+    <string name="timetable_departure">Полазак</string>
+    <string name="timetable_arrival">Долазак</string>
+    <string name="timetable_valid_until">Ред вожње важи до %s</string>
+    <string name="timetable_times_unknown">Времена пловидбе нису позната, проверите код превозника</string>
+    <string name="timetable_estimates">Времена су процене, нису из реда вожње</string>
+    <string name="timetable_out_of_date">Ред вожње је застарео</string>
+    <string name="timetable_sources">Извори редова вожње</string>
+    <string name="timetable_every">отприлике сваких %d мин</string>
+    <string name="timetable_unofficial">Незванични ред вожње</string>
+    <string name="timetable_changes">Преседања: %d</string>
+    <string name="timetable_stops">Стајалишта: %d</string>
+    <string name="transit_not_found">Навигација јавним превозом у овом региону још није доступна</string>
+    <string name="dialog_pedestrian_route_is_long_header">Није пронађена рута јавним превозом</string>
+    <string name="dialog_pedestrian_route_is_long_message">Молимо вас изаберите почетну или крајњу тачку ближе стајалишту јавног превоза</string>
 </resources>

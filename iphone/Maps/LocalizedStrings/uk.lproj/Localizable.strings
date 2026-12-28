@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Скасувати вибір";
-"transit_not_found" = "Навігація на метро ще недоступна в цьому регіоні";
-"dialog_pedestrian_route_is_long_header" = "Жодного маршруту метро не знайдено";
-"dialog_pedestrian_route_is_long_message" = "Виберіть початкову чи кінцеву точку маршруту ближче до станції метро";
+"transit_not_found" = "Навігація громадським транспортом ще недоступна в цьому регіоні";
+"dialog_pedestrian_route_is_long_header" = "Жодного маршруту громадським транспортом не знайдено";
+"dialog_pedestrian_route_is_long_message" = "Виберіть початкову чи кінцеву точку маршруту ближче до зупинки громадського транспорту";
 "button_layer_isolines" = "Висоти";
 "isolines_activation_error_dialog" = "Щоб скористатися лініями висот, оновіть чи завантажте мапу потрібної місцевості";
 "isolines_location_error_dialog" = "Лінії висот ще недоступні в цьому регіоні";

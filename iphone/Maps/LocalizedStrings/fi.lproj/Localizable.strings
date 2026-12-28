@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Poista valinnat";
-"transit_not_found" = "Metron reittiohjeet eivät ole vielä saatavilla tällä alueella";
-"dialog_pedestrian_route_is_long_header" = "Metroreittiä ei löytynyt";
-"dialog_pedestrian_route_is_long_message" = "Valitse reitin aloitus- tai loppupiste lähemmäksi metroasemaa";
+"transit_not_found" = "Joukkoliikenteen reittiohjeet eivät ole vielä saatavilla tällä alueella";
+"dialog_pedestrian_route_is_long_header" = "Joukkoliikennereittiä ei löytynyt";
+"dialog_pedestrian_route_is_long_message" = "Valitse reitin aloitus- tai loppupiste lähempää joukkoliikenteen pysäkkiä";
 "button_layer_isolines" = "Maasto";
 "isolines_activation_error_dialog" = "Päivitä tai lataa haluamasi alueen kartta käyttääksesi korkeuskäyriä";
 "isolines_location_error_dialog" = "Korkeuskäyrät eivät ole vielä saatavilla tällä alueella";

@@ -41,7 +41,19 @@
     <string name="ok">Oké</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Metro-navigatie is nog niet beschikbaar in deze regio</string>
-    <string name="dialog_pedestrian_route_is_long_header">Geen metroroute gevonden</string>
-    <string name="dialog_pedestrian_route_is_long_message">Kies een begin- of eindpunt dichter bij het metrostation</string>
+    <string name="timetable_leave_now">Nu vertrekken</string>
+    <string name="timetable_departure">Vertrek</string>
+    <string name="timetable_arrival">Aankomst</string>
+    <string name="timetable_valid_until">Dienstregeling geldig tot %s</string>
+    <string name="timetable_times_unknown">Afvaarttijden niet bekend, vraag de rederij</string>
+    <string name="timetable_estimates">Tijden zijn schattingen, niet uit een dienstregeling</string>
+    <string name="timetable_out_of_date">De dienstregeling is verouderd</string>
+    <string name="timetable_sources">Bronnen van dienstregelingen</string>
+    <string name="timetable_every">ongeveer elke %d min</string>
+    <string name="timetable_unofficial">Onofficiële dienstregeling</string>
+    <string name="timetable_changes">Overstappen: %d</string>
+    <string name="timetable_stops">Haltes: %d</string>
+    <string name="transit_not_found">Navigatie met het openbaar vervoer is in deze regio nog niet beschikbaar</string>
+    <string name="dialog_pedestrian_route_is_long_header">Geen route met het openbaar vervoer gevonden</string>
+    <string name="dialog_pedestrian_route_is_long_message">Kies een begin- of eindpunt dichter bij een halte van het openbaar vervoer</string>
 </resources>

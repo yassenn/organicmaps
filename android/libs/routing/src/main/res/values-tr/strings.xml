@@ -41,7 +41,19 @@
     <string name="ok">Tamam</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Metro navigasyonu henüz bu bölgede kullanılamaz</string>
-    <string name="dialog_pedestrian_route_is_long_header">Metro rotası bulunamadı</string>
-    <string name="dialog_pedestrian_route_is_long_message">Metro istasyonuna en yakın rotanın başlangıç veya bitiş noktasını seçin</string>
+    <string name="timetable_leave_now">Şimdi çık</string>
+    <string name="timetable_departure">Kalkış</string>
+    <string name="timetable_arrival">Varış</string>
+    <string name="timetable_valid_until">Tarife %s tarihine kadar geçerli</string>
+    <string name="timetable_times_unknown">Sefer saatleri bilinmiyor, işletmeciye danışın</string>
+    <string name="timetable_estimates">Saatler tahminidir, tarifeden alınmamıştır</string>
+    <string name="timetable_out_of_date">Tarife güncel değil</string>
+    <string name="timetable_sources">Tarife kaynakları</string>
+    <string name="timetable_every">yaklaşık %d dakikada bir</string>
+    <string name="timetable_unofficial">Resmî olmayan tarife</string>
+    <string name="timetable_changes">Aktarma: %d</string>
+    <string name="timetable_stops">Durak: %d</string>
+    <string name="transit_not_found">Toplu taşıma navigasyonu henüz bu bölgede kullanılamaz</string>
+    <string name="dialog_pedestrian_route_is_long_header">Toplu taşıma rotası bulunamadı</string>
+    <string name="dialog_pedestrian_route_is_long_message">Toplu taşıma durağına daha yakın bir başlangıç veya bitiş noktası seçin</string>
 </resources>

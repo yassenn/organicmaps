@@ -32,7 +32,8 @@ class OpenAreaCache(private val file: File, private val ttlMs: Long = TimeUnit.D
   /** True when this tile needs no request now: fetched recently, or backing off after failures. */
   fun skip(source: String, tile: GeoBox, now: Long): Boolean {
     val e = entries[k(source, tile)] ?: return false
-    return now - e.okAt < ttlMs || now < e.retryAt
+    // A time later than now was noted before the clock was set back: it tells nothing. No backoff is longer than a day.
+    return now - e.okAt in 0 until ttlMs || e.retryAt - now in 1..TimeUnit.DAYS.toMillis(1)
   }
 
   fun markOk(source: String, tile: GeoBox, now: Long) {
@@ -234,5 +235,8 @@ class OpenAreaFetcher(
 
     /** Catalonia, Aragon, Navarre and the Basque Country inside that box: Spain, not France. */
     private val SPAIN_NORTH = GeoBox(41.3, -5.2, 42.3, 3.35)
+
+    /** True when [allowed] may need to know the map region for points of this tile. */
+    fun needsRegion(tile: GeoBox): Boolean = tile.intersects(FRANCE_BOX)
   }
 }

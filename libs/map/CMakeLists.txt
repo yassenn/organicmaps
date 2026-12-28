@@ -82,6 +82,8 @@ set(SRC
   track.hpp
   track_statistics.cpp
   track_statistics.hpp
+  timetable_json.cpp
+  timetable_json.hpp
   track_mark.cpp
   track_mark.hpp
   traffic_manager.cpp

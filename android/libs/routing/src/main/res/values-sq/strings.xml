@@ -41,7 +41,19 @@
     <string name="ok">OK</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Lundrimi me metro në këtë rajon nuk është ende i disponueshëm</string>
-    <string name="dialog_pedestrian_route_is_long_header">Nuk u gjet asnjë rrugë metroje</string>
-    <string name="dialog_pedestrian_route_is_long_message">Ju lutemi zgjidhni një pikë fillimi ose fundi më afër një stacioni metroje</string>
+    <string name="timetable_leave_now">Nisu tani</string>
+    <string name="timetable_departure">Nisja</string>
+    <string name="timetable_arrival">Mbërritja</string>
+    <string name="timetable_valid_until">Orari i vlefshëm deri më %s</string>
+    <string name="timetable_times_unknown">Oraret e lundrimit nuk dihen, pyesni operatorin</string>
+    <string name="timetable_estimates">Kohët janë të përafërta, jo nga një orar</string>
+    <string name="timetable_out_of_date">Orari ka skaduar</string>
+    <string name="timetable_sources">Burimet e orareve</string>
+    <string name="timetable_every">afërsisht çdo %d min</string>
+    <string name="timetable_unofficial">Orar jozyrtar</string>
+    <string name="timetable_changes">Ndërrime: %d</string>
+    <string name="timetable_stops">Ndalesa: %d</string>
+    <string name="transit_not_found">Lundrimi me transport publik në këtë rajon nuk është ende i disponueshëm</string>
+    <string name="dialog_pedestrian_route_is_long_header">Nuk u gjet asnjë rrugë me transport publik</string>
+    <string name="dialog_pedestrian_route_is_long_message">Ju lutemi zgjidhni një pikë fillimi ose fundi më afër një stacioni të transportit publik</string>
 </resources>

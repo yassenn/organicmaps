@@ -75,6 +75,7 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
 
   /** The driver's own answers about cameras; they follow a camera whose row is replaced ([carryAnswers]). */
   private val directions = HazardDirectionStore(context)
+  private val cameraDirections by lazy { CameraDirections.of(context) }
 
   // The adapter-aware Gson is required on BOTH sides: plain Gson would write
   // enum names ("FIXED_CAMERA") instead of wire names ("fixed_camera").
@@ -205,7 +206,7 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
   private fun write(db: SQLiteDatabase, hazards: Collection<Hazard>, carried: MutableList<Carry>) {
     if (hazards.isEmpty()) return
     run {
-      val plan = CameraTwins.plan(hazards) { storedNear(db, it) }
+      val plan = CameraTwins.plan(hazards.map(cameraDirections::applyTo)) { storedNear(db, it) }
       val leaving = answeredRows(db, plan.deleteIds, merged = true)
       plan.deleteIds.forEach { db.delete("hazards", "id = ?", arrayOf(it)) }
       val stmt = db.compileStatement(SQL_UPSERT)
@@ -466,7 +467,7 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
   }
 
   /** Every row any part of the app reads comes through here, so a broken line stops here ([LineBounds.sane]). */
-  private fun rowToHazard(c: Cursor): Hazard = LineBounds.sane(gson.fromJson(c.getString(11), Hazard::class.java))
+  private fun rowToHazard(c: Cursor): Hazard = cameraDirections.applyTo(LineBounds.sane(gson.fromJson(c.getString(11), Hazard::class.java)))
 
   /**
    * Every [HazardStore] has its own helper, and several open at app start. Android reads the database

@@ -33,10 +33,16 @@ enum class TransitType : uint32_t
   Funicular,
   Trolleybus,
   AirService,
-  WaterService
+  WaterService,
+  // A vehicle type the app doesn't know, drawn in a neutral way.
+  Unknown
 };
 
 extern std::map<TransitType, std::string> const kTransitSymbols;
+
+// Converts a line type from the transit section. Never fails: data can be newer than the app.
+TransitType GetTransitType(std::string const & type);
+TransitType GetTransitType(timetable::Kind kind);
 
 std::string DebugPrint(TransitType type);
 
@@ -147,6 +153,9 @@ public:
                       std::map<std::string, m2::PointF> const & transitSymbolSizes);
 
   bool ProcessSubroute(std::vector<routing::RouteSegment> const & segments, df::Subroute & subroute);
+  /// The same for a trip from a timetable, which brings its own way and stops.
+  bool ProcessTimetableTrip(routing::TimetableTrip const & trip, std::vector<routing::RouteSegment> const & segments,
+                            df::Subroute & subroute);
   void CreateTransitMarks();
 
   TransitRouteInfo const & GetRouteInfo();

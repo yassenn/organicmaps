@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Ondoa uteuzi";
-"transit_not_found" = "Uabiri wa njia ya chini kwa chini katika mkoa huu haupatikani bado";
-"dialog_pedestrian_route_is_long_header" = "Njia ya chini kwa chini haipatikani";
-"dialog_pedestrian_route_is_long_message" = "Chagua nyota au alama ya mwisho karibu ya kituo cha njia ya chini kwa chini";
+"transit_not_found" = "Uabiri wa usafiri wa umma katika mkoa huu haupatikani bado";
+"dialog_pedestrian_route_is_long_header" = "Njia ya usafiri wa umma haipatikani";
+"dialog_pedestrian_route_is_long_message" = "Chagua mahali pa kuanzia au pa mwisho karibu na kituo cha usafiri wa umma";
 "button_layer_isolines" = "Topografia";
 "isolines_activation_error_dialog" = "Kuamilisha na kutumia tabaka la nchi tafadhali sasisha au pakua ramani ya eneo hilo";
 "isolines_location_error_dialog" = "Mistari ya mwinuko bado haipatikani katika eneo hili";

@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Deseleccionar todo";
-"transit_not_found" = "Navegación por metro aún no disponible en esta región";
-"dialog_pedestrian_route_is_long_header" = "No se ha encontrado ninguna ruta de metro";
-"dialog_pedestrian_route_is_long_message" = "Por favor, elija un punto de inicio o final más cercano a una estación de metro";
+"transit_not_found" = "Navegación en transporte público aún no disponible en esta región";
+"dialog_pedestrian_route_is_long_header" = "No se ha encontrado ninguna ruta en transporte público";
+"dialog_pedestrian_route_is_long_message" = "Por favor, elija un punto de inicio o final más cercano a una parada de transporte público";
 "button_layer_isolines" = "Líneas de contorno";
 "isolines_activation_error_dialog" = "Para usar la altitud de relieve, actualice o descargue el mapa del área deseada";
 "isolines_location_error_dialog" = "La altitud de relieve no está aún disponible en esta región";

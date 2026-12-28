@@ -41,7 +41,19 @@
     <string name="ok">Goed</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Moltreinnavigasie is nog nie in hierdie streek beskikbaar nie</string>
-    <string name="dialog_pedestrian_route_is_long_header">Moltreinroete nie gevind</string>
-    <string name="dialog_pedestrian_route_is_long_message">Kies asb. ’n begin- of eindpunt nader aan die moltreinstasie</string>
+    <string name="timetable_leave_now">Vertrek nou</string>
+    <string name="timetable_departure">Vertrek</string>
+    <string name="timetable_arrival">Aankoms</string>
+    <string name="timetable_valid_until">Rooster geldig tot %s</string>
+    <string name="timetable_times_unknown">Vaartye onbekend, vra die operateur</string>
+    <string name="timetable_estimates">Tye is skattings, nie uit ’n rooster nie</string>
+    <string name="timetable_out_of_date">Die rooster is verouderd</string>
+    <string name="timetable_sources">Roosterbronne</string>
+    <string name="timetable_every">omtrent elke %d min</string>
+    <string name="timetable_unofficial">Nie-amptelike rooster</string>
+    <string name="timetable_changes">Oorstappe: %d</string>
+    <string name="timetable_stops">Haltes: %d</string>
+    <string name="transit_not_found">Navigasie met openbare vervoer is nog nie in hierdie streek beskikbaar nie</string>
+    <string name="dialog_pedestrian_route_is_long_header">Geen roete met openbare vervoer gevind nie</string>
+    <string name="dialog_pedestrian_route_is_long_message">Kies asb. ’n begin- of eindpunt nader aan ’n halte vir openbare vervoer</string>
 </resources>

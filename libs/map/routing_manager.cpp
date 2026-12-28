@@ -1,6 +1,7 @@
 #include "routing_manager.hpp"
 
 #include "map/routing_mark.hpp"
+#include "map/timetable_json.hpp"
 
 #include "routing/absent_regions_finder.hpp"
 #include "routing/checkpoint_predictor.hpp"
@@ -8,6 +9,7 @@
 #include "routing/route.hpp"
 #include "routing/routing_callbacks.hpp"
 #include "routing/ruler_router.hpp"
+#include "routing/timetable_router.hpp"
 #include "routing/speed_camera.hpp"
 
 #include "storage/country_info_getter.hpp"
@@ -328,6 +330,7 @@ RoutingManager::RoutingManager(Callbacks && callbacks, Delegate & delegate)
   : m_callbacks(std::move(callbacks))
   , m_delegate(delegate)
   , m_extrapolator([this](location::GpsInfo const & gpsInfo) { this->OnExtrapolatedLocationUpdate(gpsInfo); })
+  , m_timetables(std::make_shared<TimetableStore>(GetPlatform().SettingsDir() + "timetables"))
 {
   m_routingSession.Init(
 #ifdef SHOW_ROUTE_DEBUG_MARKS
@@ -656,9 +659,18 @@ void RoutingManager::SetRouterImpl(RouterType type)
     auto const getMwmRectByName = [this](std::string const & countryId)
     { return m_callbacks.m_countryInfoGetter().GetLimitRectForLeaf(countryId); };
 
-    router = std::make_unique<IndexRouter>(vehicleType, m_loadAltitudes, m_callbacks.m_countryParentNameGetterFn,
-                                           countryFileGetter, getMwmRectByName, m_numMwmIDs, m_numMwmTree,
-                                           m_routingSession, dataSource);
+    auto const makeIndexRouter = [this, countryFileGetter, getMwmRectByName, &dataSource](VehicleType vehicle)
+    {
+      return std::make_unique<IndexRouter>(vehicle, vehicle != VehicleType::Car,
+                                           m_callbacks.m_countryParentNameGetterFn, countryFileGetter, getMwmRectByName,
+                                           m_numMwmIDs, m_numMwmTree, m_routingSession, dataSource);
+    };
+    router = makeIndexRouter(vehicleType);
+    if (type == RouterType::Transit)
+    {
+      router = std::make_unique<TimetableRouter>(
+          m_timetables, std::move(router), [makeIndexRouter] { return makeIndexRouter(VehicleType::Pedestrian); });
+    }
     absentFinder = std::make_unique<AbsentRegionsFinder>(countryFileGetter, localFileChecker, m_numMwmIDs, dataSource);
   }
 
@@ -934,7 +946,9 @@ bool RoutingManager::InsertRoute(RoutesResult const & result)
   // In follow (navigation) mode only the active route is drawn — alternatives and ETA balloons
   // would clutter the moving map and the ETA is shown in the navigation UI instead.
   bool const isFollowing = m_routingSession.IsFollowing();
-  if (!isFollowing)
+  // The trips of a timetable are in a list with their times, on the map they would only cover each other.
+  bool const isTimetable = result.m_timetableStatus == TimetableStatus::Trips;
+  if (!isFollowing && !isTimetable)
   {
     for (size_t i = 0; i < result.m_routes.size(); ++i)
     {
@@ -952,7 +966,7 @@ bool RoutingManager::InsertRoute(RoutesResult const & result)
   // The offset must exceed the per-route subroute count (count is typically 1, so 10 is plenty).
   InsertSingleRoute(result.GetActive(), true /* isActive */, 10.0 /* depthOffset */, transitRouteDisplay, roadWarnings);
 
-  if (!isFollowing && m_currentRouterType != RouterType::Ruler && result.m_routes.size() >= 2)
+  if (!isFollowing && !isTimetable && m_currentRouterType != RouterType::Ruler && result.m_routes.size() >= 2)
     CreateRouteAltMarks(result);
 
   {
@@ -1030,8 +1044,12 @@ void RoutingManager::InsertSingleRoute(RouteBase const & route, bool isActive, d
     case RouterType::Transit:
     {
       subroute->m_routeType = df::RouteType::Transit;
-      if (!transitRouteDisplay->ProcessSubroute(segments, *subroute.get()))
+      auto const & trip = route.GetTimetableTrip();
+      if (!(trip ? transitRouteDisplay->ProcessTimetableTrip(*trip, segments, *subroute)
+                 : transitRouteDisplay->ProcessSubroute(segments, *subroute)))
+      {
         continue;
+      }
       break;
     }
     case RouterType::Pedestrian:
@@ -1135,6 +1153,26 @@ routing::RoutesResult const * RoutingManager::GetRoutesResult() const
   return result;
 }
 
+std::string RoutingManager::GetTimetableJson(bool isRouteFound) const
+{
+  if (!isRouteFound)
+  {
+    // The time of travel can still be changed, and the timetable may be the reason.
+    routing::RoutesResult nothing;
+    if (m_currentRouterType == RouterType::Transit)
+      nothing.m_timetableStatus = m_timetables->GetLastStatus();
+    return ::GetTimetableJson(nothing, m_timetables->GetTime());
+  }
+  auto const * result = GetRoutesResult();
+  return result && m_currentRouterType == RouterType::Transit ? ::GetTimetableJson(*result, m_timetables->GetTime())
+                                                              : std::string();
+}
+
+std::string RoutingManager::GetTimetableSourcesJson() const
+{
+  return ::GetTimetableSourcesJson(m_timetables->GetFeeds());
+}
+
 bool RoutingManager::TryTapOnAlternativeRoute(m2::PointD const & mercator, double mercatorPerPixel)
 {
   // Alts aren't drawn during navigation and the active route shouldn't be tap-swappable.
@@ -1147,6 +1185,10 @@ bool RoutingManager::TryTapOnAlternativeRoute(m2::PointD const & mercator, doubl
   double const tapMerc = kTapPixels * df::VisualParams::Instance().GetVisualScale() * mercatorPerPixel;
   double const tapMercSq = tapMerc * tapMerc;
   m2::RectD const tapRect(mercator, tapMerc, tapMerc);
+
+  // Only the chosen trip of a timetable is drawn, the others are in the list.
+  if (auto const * result = GetRoutesResult(); result && result->m_timetableStatus == routing::TimetableStatus::Trips)
+    return false;
 
   int targetIdx = -1;
   double bestSq = tapMercSq;
@@ -1197,6 +1239,7 @@ void RoutingManager::CloseRouting(bool removeRoutePoints)
   {
     m_bmManager->GetEditSession().ClearGroup(UserMark::Type::ROUTING);
     CancelRecommendation(Recommendation::RebuildAfterPointsLoading);
+    m_timetables->SetTime({});  // The next trip is for now again.
   }
 }
 
@@ -1715,6 +1758,10 @@ bool RoutingManager::DisableFollowMode()
 void RoutingManager::CheckLocationForRouting(location::GpsInfo const & info)
 {
   if (!IsRoutingActive())
+    return;
+
+  // A trip by the clock is a plan, it must not be replaced by another one while the user moves.
+  if (auto const * result = GetRoutesResult(); result && result->m_timetableStatus == routing::TimetableStatus::Trips)
     return;
 
   SessionState const state = m_routingSession.OnLocationPositionChanged(info);

@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Atšaukti pasirinkimą";
-"transit_not_found" = "Metro navigacija šiame regione dar negalima";
-"dialog_pedestrian_route_is_long_header" = "Metro maršrutas nerastas";
-"dialog_pedestrian_route_is_long_message" = "Pasirinkite pradžios ar pabaigos tašką, esančius arčiau metro stotelės";
+"transit_not_found" = "Navigacija viešuoju transportu šiame regione dar negalima";
+"dialog_pedestrian_route_is_long_header" = "Viešojo transporto maršrutas nerastas";
+"dialog_pedestrian_route_is_long_message" = "Pasirinkite pradžios ar pabaigos tašką, esantį arčiau viešojo transporto stotelės";
 "button_layer_isolines" = "Reljefas";
 "isolines_activation_error_dialog" = "Atsisiųskite vietovės žemėlapį, jei norite aktyvinti ir naudoti reljefo sluoksnį";
 "isolines_location_error_dialog" = "Reljefo sluoksnis šiai vietovei dar neprieinamas";

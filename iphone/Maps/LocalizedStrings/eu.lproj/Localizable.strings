@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Kendu hautapena";
-"transit_not_found" = "Metroko nabigazioa oraindik ez dago erabilgarri eskualde honetan";
-"dialog_pedestrian_route_is_long_header" = "Ez da aurkitu metroko ibilbiderik";
-"dialog_pedestrian_route_is_long_message" = "Aukeratu metrotik hurbilen dagoen ibilbidearen hasiera edo amaiera puntua";
+"transit_not_found" = "Garraio publikoko nabigazioa oraindik ez dago erabilgarri eskualde honetan";
+"dialog_pedestrian_route_is_long_header" = "Ez da aurkitu garraio publikoko ibilbiderik";
+"dialog_pedestrian_route_is_long_message" = "Aukeratu garraio publikoko geltoki batetik hurbilago dagoen hasiera- edo amaiera-puntua";
 "button_layer_isolines" = "Sestra kurbak";
 "isolines_activation_error_dialog" = "Sestra kurbak erabiltzeko, eguneratu edo deskargatu nahi duzun eremuko mapa";
 "isolines_location_error_dialog" = "Erliebearen altitudea oraindik ez dago eskuragarri eskualde honetan";

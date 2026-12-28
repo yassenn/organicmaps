@@ -41,7 +41,19 @@
     <string name="ok">Bine</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Navigarea pentru metrou nu este încă disponibilă în această regiune</string>
-    <string name="dialog_pedestrian_route_is_long_header">Traseul metroului nu a fost găsit</string>
-    <string name="dialog_pedestrian_route_is_long_message">Alege un punct de plecare sau de sosire mai aproape de o stație de metrou</string>
+    <string name="timetable_leave_now">Pleacă acum</string>
+    <string name="timetable_departure">Plecare</string>
+    <string name="timetable_arrival">Sosire</string>
+    <string name="timetable_valid_until">Orar valabil până la %s</string>
+    <string name="timetable_times_unknown">Orele de plecare ale navei nu sunt cunoscute, verificați la operator</string>
+    <string name="timetable_estimates">Orele sunt estimate, nu dintr-un orar</string>
+    <string name="timetable_out_of_date">Orarul este expirat</string>
+    <string name="timetable_sources">Sursele orarelor</string>
+    <string name="timetable_every">aproximativ la fiecare %d min</string>
+    <string name="timetable_unofficial">Orar neoficial</string>
+    <string name="timetable_changes">Schimbări: %d</string>
+    <string name="timetable_stops">Opriri: %d</string>
+    <string name="transit_not_found">Navigarea cu transportul public nu este încă disponibilă în această regiune</string>
+    <string name="dialog_pedestrian_route_is_long_header">Nu a fost găsit niciun traseu cu transportul public</string>
+    <string name="dialog_pedestrian_route_is_long_message">Alege un punct de plecare sau de sosire mai aproape de o stație de transport public</string>
 </resources>

@@ -19,4 +19,15 @@ class ReportPositionTest {
   fun noPositionYetMeansNoReport() {
     assertNull(ReportPosition.pick(null, null, null, null))
   }
+
+  @Test
+  fun thePlaceWhereTheSheetWasOpenedCountsWhileItIsFresh() {
+    val opened = doubleArrayOf(40.3, -3.7)
+    assertArrayEquals(opened, ReportPosition.atOpening(opened, 99_000, 100_000, 115_000), 0.0)
+    assertNull(ReportPosition.atOpening(opened, 40_000, 100_000, 115_000)) // an old fix
+    assertNull(ReportPosition.atOpening(opened, null, 100_000, 115_000))
+    assertNull(ReportPosition.atOpening(opened, 99_000, 100_000, 400_000)) // open for long
+    assertNull(ReportPosition.atOpening(opened, 99_000, 100_000, 5_000)) // restarted since
+    assertNull(ReportPosition.atOpening(null, 99_000, 100_000, 115_000))
+  }
 }

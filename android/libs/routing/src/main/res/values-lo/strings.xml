@@ -41,7 +41,19 @@
     <string name="ok">ຕົກລົງ</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">ການນຳທາງດ້ວຍລົດໄຟໃຕ້ດິນໃນພາກພື້ນນີ້ຍັງບໍ່ທັນມີເທື່ອ</string>
-    <string name="dialog_pedestrian_route_is_long_header">ບໍ່ພົບເສັ້ນທາງລົດໄຟໃຕ້ດິນ</string>
-    <string name="dialog_pedestrian_route_is_long_message">ກະລຸນາເລືອກຈຸດເລີ່ມຕົ້ນ ຫຼື ປາຍທາງໃຫ້ໃກ້ກັບສະຖານີລົດໄຟໃຕ້ດິນ</string>
+    <string name="timetable_leave_now">ອອກເດີນທາງດຽວນີ້</string>
+    <string name="timetable_departure">ອອກເດີນທາງ</string>
+    <string name="timetable_arrival">ມາຮອດ</string>
+    <string name="timetable_valid_until">ຕາຕະລາງໃຊ້ໄດ້ຮອດ %s</string>
+    <string name="timetable_times_unknown">ບໍ່ຮູ້ເວລາເຮືອອອກ, ກະລຸນາຖາມຜູ້ໃຫ້ບໍລິການ</string>
+    <string name="timetable_estimates">ເວລາເປັນການຄາດຄະເນ, ບໍ່ແມ່ນຈາກຕາຕະລາງ</string>
+    <string name="timetable_out_of_date">ຕາຕະລາງໝົດອາຍຸແລ້ວ</string>
+    <string name="timetable_sources">ແຫຼ່ງຂໍ້ມູນຕາຕະລາງ</string>
+    <string name="timetable_every">ປະມານທຸກໆ %d ນາທີ</string>
+    <string name="timetable_unofficial">ຕາຕະລາງບໍ່ເປັນທາງການ</string>
+    <string name="timetable_changes">ປ່ຽນລົດ: %d</string>
+    <string name="timetable_stops">ປ້າຍ: %d</string>
+    <string name="transit_not_found">ການນຳທາງດ້ວຍຂົນສົ່ງສາທາລະນະໃນພາກພື້ນນີ້ຍັງບໍ່ມີໃຫ້ໃຊ້ເທື່ອ</string>
+    <string name="dialog_pedestrian_route_is_long_header">ບໍ່ພົບເສັ້ນທາງຂົນສົ່ງສາທາລະນະ</string>
+    <string name="dialog_pedestrian_route_is_long_message">ກະລຸນາເລືອກຈຸດເລີ່ມຕົ້ນ ຫຼື ປາຍທາງໃຫ້ໃກ້ກັບປ້າຍຂົນສົ່ງສາທາລະນະ</string>
 </resources>

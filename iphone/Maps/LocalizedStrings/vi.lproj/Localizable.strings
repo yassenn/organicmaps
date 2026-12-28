@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Bỏ chọn tất cả";
-"transit_not_found" = "Điều hướng đến Metro hiện chưa khả dụng cho khu vực này";
-"dialog_pedestrian_route_is_long_header" = "Không tìm thấy tuyến Metro";
-"dialog_pedestrian_route_is_long_message" = "Hãy chọn điểm đầu hoặc điểm cuối của tuyến gần với bến Metro";
+"transit_not_found" = "Điều hướng bằng phương tiện công cộng hiện chưa khả dụng cho khu vực này";
+"dialog_pedestrian_route_is_long_header" = "Không tìm thấy tuyến phương tiện công cộng";
+"dialog_pedestrian_route_is_long_message" = "Hãy chọn điểm đầu hoặc điểm cuối gần trạm phương tiện công cộng hơn";
 "button_layer_isolines" = "Độ cao";
 "isolines_activation_error_dialog" = "Để sử dụng các đường chỉ độ cao, hãy cập nhật hoặc tải xuống bản đồ của khu vực bạn mong muốn";
 "isolines_location_error_dialog" = "Đường hiển thị độ cao hiện chưa khả dụng tại khu vực này";

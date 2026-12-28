@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Зняць вылучэнне";
-"transit_not_found" = "Для гэтага рэгіёна навігацыя па метро яшчэ недаступна";
-"dialog_pedestrian_route_is_long_header" = "Маршрут на метро не знойдзены";
-"dialog_pedestrian_route_is_long_message" = "Выберыце пункт адпраўлення альбо прызначэння бліжэй да станцыі метро";
+"transit_not_found" = "Для гэтага рэгіёна навігацыя на грамадскім транспарце яшчэ недаступна";
+"dialog_pedestrian_route_is_long_header" = "Маршрут на грамадскім транспарце не знойдзены";
+"dialog_pedestrian_route_is_long_message" = "Выберыце пункт адпраўлення альбо прызначэння бліжэй да прыпынку грамадскага транспарту";
 "button_layer_isolines" = "Рэльеф";
 "isolines_activation_error_dialog" = "Каб задзейнічаць лініі рэльефу, трэба абнавіць мапу гэтага рэгіёна";
 "isolines_location_error_dialog" = "Для гэтага рэгіёна мапы рэльефу яшчэ недаступны";

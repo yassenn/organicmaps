@@ -173,6 +173,11 @@ set(SRC
   speed_camera_prohibition.hpp
   speed_camera_ser_des.cpp
   speed_camera_ser_des.hpp
+  timetable_router.cpp
+  timetable_router.hpp
+  timetable_store.cpp
+  timetable_store.hpp
+  timetable_trip.hpp
   traffic_stash.cpp
   traffic_stash.hpp
   transit_graph.cpp
@@ -211,6 +216,7 @@ target_link_libraries(${PROJECT_NAME}
     routing_common
     platform
     traffic
+    timetable
     transit
     opening_hours
 )

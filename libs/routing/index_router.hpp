@@ -93,6 +93,7 @@ public:
                                    EdgeProj & proj) override;
 
   void SetRouteStyle(RouteStyle style) override { m_style = style; }
+  void KeepGraph(bool isKept) override;
 
   bool GetBestOutgoingEdges(m2::PointD const & checkpoint, WorldGraph & graph, std::vector<Edge> & edges);
 
@@ -334,6 +335,9 @@ private:
     bool m_startIsCodirectional = false;
   };
   std::optional<RequestCache> m_requestCache;
+  // See KeepGraph().
+  bool m_isGraphKept = false;
+  std::unique_ptr<WorldGraph> m_keptGraph;
   // Style of the main route: the one the user follows. Adjustments and full rebuilds use it, see issue #13205.
   RouteStyle m_style = RouteStyle::Main;
   // Style of the search which is running now.

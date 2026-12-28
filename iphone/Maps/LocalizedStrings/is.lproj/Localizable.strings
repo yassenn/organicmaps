@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Afvelja allt";
-"transit_not_found" = "Leiðsögn í neðanjarðarlestum er ekki tiltæk í augnablikinu á þessu svæði";
-"dialog_pedestrian_route_is_long_header" = "Engin neðanjarðarlestarleið fannst";
-"dialog_pedestrian_route_is_long_message" = "Veldu upphafs- eða endastað sem er nær neðanjarðarlestarstöð";
+"transit_not_found" = "Leiðsögn með almenningssamgöngum er ekki tiltæk í augnablikinu á þessu svæði";
+"dialog_pedestrian_route_is_long_header" = "Engin leið með almenningssamgöngum fannst";
+"dialog_pedestrian_route_is_long_message" = "Veldu upphafs- eða endastað sem er nær stoppistöð almenningssamgangna";
 "button_layer_isolines" = "Hæðarlínur";
 "isolines_activation_error_dialog" = "Til að virkja hæðarlínur þarf að sækja kortagögn fyrir þetta svæði";
 "isolines_location_error_dialog" = "Hæðarlínur eru ennþá ekki tiltækar á þessu svæði";

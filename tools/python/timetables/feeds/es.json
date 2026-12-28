@@ -1,0 +1,1759 @@
+{
+ "region": "es",
+ "days": 200,
+ "feeds": [
+  {
+   "id": "renfe_ld",
+   "name": "Renfe (AVE, larga y media distancia)",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://data.renfe.com/legal",
+   "credit": "Origen de los datos: Renfe Operadora",
+   "credit_url": "https://data.renfe.com",
+   "sources": [
+    {
+     "url": "https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip"
+    }
+   ]
+  },
+  {
+   "id": "renfe_cer",
+   "name": "Renfe Cercanías",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://data.renfe.com/legal",
+   "credit": "Origen de los datos: Renfe Operadora",
+   "credit_url": "https://data.renfe.com",
+   "sources": [
+    {
+     "url": "https://ssl.renfe.com/ftransit/Fichero_CER_FOMENTO/fomento_transit.zip"
+    }
+   ]
+  },
+  {
+   "id": "tussam",
+   "name": "TUSSAM Sevilla",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit": "TUSSAM. Datos procesados. Powered by MITRAMS",
+   "credit_url": "https://www.transportes.gob.es//",
+   "sources": [
+    {
+     "url": "https://files.mobilitydatabase.org/mdb-2770/latest.zip"
+    }
+   ]
+  },
+  {
+   "id": "metrosev",
+   "name": "Metro de Sevilla",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit": "Metro de Sevilla. Datos procesados. Powered by MITRAMS",
+   "credit_url": "https://www.transportes.gob.es//",
+   "sources": [
+    {
+     "url": "https://files.mobilitydatabase.org/mdb-2781/latest.zip"
+    }
+   ]
+  },
+  {
+   "id": "alsa_autobuses",
+   "name": "ALSA autobuses",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "ALSA autobuses. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_ALSA-autobuses.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "alavabus",
+   "name": "Alavabus",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Alavabus. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Alavabus.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "alvarez_travelers_coaches",
+   "name": "Alvarez Travelers Coaches",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Alvarez Travelers Coaches. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Alvarez-Travelers-Coaches.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "ancebus",
+   "name": "Ancebus",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Ancebus. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Ancebus.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobuses_empresa_casas",
+   "name": "Autobuses Empresa Casas",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobuses Empresa Casas. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-Empresa-Casas.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobuses_la_union_alu",
+   "name": "Autobuses La Unión (ALU)",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobuses La Unión (ALU). Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-La-Uni%C3%B3n-%28ALU%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobuses_sarbus",
+   "name": "Autobuses Sarbus",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobuses Sarbus. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-Sarbus.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobuses_tcc_barcelona",
+   "name": "Autobuses TCC Barcelona",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobuses TCC Barcelona. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-TCC-Barcelona.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobuses_urbanos_de_ciudad_real",
+   "name": "Autobuses Urbanos de Ciudad Real",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobuses Urbanos de Ciudad Real. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-Urbanos-de-Ciudad-Real.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobuses_xunta_de_galicia",
+   "name": "Autobuses Xunta de Galicia",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobuses Xunta de Galicia. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-Xunta-de-Galicia.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobuses_del_gobierno_de_aragon",
+   "name": "Autobuses del Gobierno de Aragón",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobuses del Gobierno de Aragón. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-del-Gobierno-de-Arag%C3%B3n.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobuses_del_area_de_la_serrania_de_alb",
+   "name": "Autobuses del Área de la Serranía de Albarracín con Teruel (C10)",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobuses del Área de la Serranía de Albarracín con Teruel (C10). Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-del-%C3%81rea-de-la-Serran%C3%ADa-de-Albarrac%C3%ADn-con-Teruel-%28C10%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobuses_interurbanos_de_la_comunidad_d",
+   "name": "Autobuses interurbanos de la Comunidad de Madrid",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobuses interurbanos de la Comunidad de Madrid. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-interurbanos-de-la-Comunidad-de-Madrid.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobuses_urbanos_de_alicante",
+   "name": "Autobuses urbanos de Alicante",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobuses urbanos de Alicante. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-urbanos-de-Alicante.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobuses_urbanos_de_burgos",
+   "name": "Autobuses urbanos de Burgos",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobuses urbanos de Burgos. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-urbanos-de-Burgos.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobusos_de_lleida",
+   "name": "Autobusos de Lleida",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobusos de Lleida. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobusos-de-Lleida.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_comarca_de_pamplona",
+   "name": "Autobús Comarca de Pamplona",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús Comarca de Pamplona. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-Comarca-de-Pamplona.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_principado_de_asturias",
+   "name": "Autobús Principado de Asturias",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús Principado de Asturias. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-Principado-de-Asturias.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_de_la_isla_de_ibiza",
+   "name": "Autobús de la isla de Ibiza",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús de la isla de Ibiza. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-de-la-isla-de-Ibiza.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_de_la_isla_de_menorca",
+   "name": "Autobús de la isla de Menorca",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús de la isla de Menorca. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-de-la-isla-de-Menorca.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_en_cantabria",
+   "name": "Autobús en Cantabria",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús en Cantabria. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-en-Cantabria.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_interurbano_comunidad_valenciana",
+   "name": "Autobús interurbano Comunidad Valenciana",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús interurbano Comunidad Valenciana. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-interurbano-Comunidad-Valenciana.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_interurbano_de_cataluna",
+   "name": "Autobús interurbano de Cataluña",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús interurbano de Cataluña. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-interurbano-de-Catalu%C3%B1a.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_interurbano_de_tenerife",
+   "name": "Autobús interurbano de Tenerife",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús interurbano de Tenerife. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-interurbano-de-Tenerife.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_metropolitano_barcelona",
+   "name": "Autobús metropolitano Barcelona",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús metropolitano Barcelona. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-metropolitano-Barcelona.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_castellon_de_la_plana",
+   "name": "Autobús urbano de Castellón de la Plana",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús urbano de Castellón de la Plana. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Castell%C3%B3n-de-la-Plana.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_caceres",
+   "name": "Autobús urbano de Cáceres",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús urbano de Cáceres. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-C%C3%A1ceres.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_cordoba",
+   "name": "Autobús urbano de Córdoba",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús urbano de Córdoba. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-C%C3%B3rdoba.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_girona",
+   "name": "Autobús urbano de Girona",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús urbano de Girona. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Girona.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_granada",
+   "name": "Autobús urbano de Granada",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús urbano de Granada. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Granada.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_las_palmas_de_gran_can",
+   "name": "Autobús urbano de Las Palmas de Gran Canaria",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús urbano de Las Palmas de Gran Canaria. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Las-Palmas-de-Gran-Canaria.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_madrid_crtm",
+   "name": "Autobús urbano de Madrid (CRTM)",
+   "licence": "LDA CRTM",
+   "licence_url": "https://www.crtm.es/licencia-de-uso",
+   "credit": "CRTM. Datos procesados. Powered by CRTM",
+   "credit_url": "http://www.crtm.es/",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Madrid-%28CRTM%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_mataro",
+   "name": "Autobús urbano de Mataró",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús urbano de Mataró. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Matar%C3%B3.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_palma_de_mallorca",
+   "name": "Autobús urbano de Palma de Mallorca",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús urbano de Palma de Mallorca. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Palma-de-Mallorca.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_santiago_de_compostela",
+   "name": "Autobús urbano de Santiago de Compostela",
+   "licence": "CC BY-SA 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+   "credit": "Autobús urbano de Santiago de Compostela",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Santiago-de-Compostela.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_soria",
+   "name": "Autobús urbano de Soria",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús urbano de Soria. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Soria.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_tarrasa",
+   "name": "Autobús urbano de Tarrasa",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús urbano de Tarrasa. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Tarrasa.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_valladolid",
+   "name": "Autobús urbano de Valladolid",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús urbano de Valladolid. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Valladolid.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_vic",
+   "name": "Autobús urbano de Vic",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús urbano de Vic. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Vic.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_la_coruna",
+   "name": "Autobús urbano de la Coruña",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobús urbano de la Coruña. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-la-Coru%C3%B1a.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autocares_autocorb",
+   "name": "Autocares Autocorb",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autocares Autocorb. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autocares-Autocorb.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autocares_baraza",
+   "name": "Autocares Baraza",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autocares Baraza. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autocares-Baraza.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autocares_rias_baixas_rias_baixas_coache",
+   "name": "Autocares Rías Baixas (Rías Baixas Coaches)",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autocares Rías Baixas (Rías Baixas Coaches). Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autocares-R%C3%ADas-Baixas-%28R%C3%ADas-Baixas-Coaches%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "bermibusa",
+   "name": "Bermibusa",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "Bermibusa",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Bermibusa.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "bilbobus",
+   "name": "Bilbobus",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Bilbobus. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Bilbobus.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "consorcio_regional_de_transportes_de_mad",
+   "name": "Consorcio Regional de Transportes de Madrid CRTM L",
+   "licence": "LDA CRTM",
+   "licence_url": "https://www.crtm.es/licencia-de-uso",
+   "credit": "CRTM. Datos procesados. Powered by CRTM",
+   "credit_url": "http://www.crtm.es/",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Consorcio-Regional-de-Transportes-de-Madrid-CRTM-L.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "cots_alsina",
+   "name": "Cots Alsina",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Cots Alsina. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Cots-Alsina.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "direxis_masats",
+   "name": "Direxis Masats",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Direxis Masats. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Direxis-Masats.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "direxis_tgo_transportes_generales_de_ole",
+   "name": "Direxis TGO (Transportes Generales de Olesa)",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Direxis TGO (Transportes Generales de Olesa). Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Direxis-TGO-%28Transportes-Generales-de-Olesa%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "donostiabus_dbus",
+   "name": "Donostiabus (Dbus)",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Donostiabus (Dbus). Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Donostiabus-%28Dbus%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "emt_tarragona",
+   "name": "EMT Tarragona",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "EMT Tarragona. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_EMT-Tarragona.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "emt_valencia",
+   "name": "EMT Valencia",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "EMT Valencia, Ajuntament de València",
+   "credit_url": "https://opendata.vlci.valencia.es",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_EMT-Valencia.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "erandio_city_council_erandio_busa",
+   "name": "Erandio City Council (Erandio! Busa)",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Erandio City Council (Erandio! Busa). Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Erandio-City-Council-%28Erandio%21-Busa%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "erandiobus",
+   "name": "ErandioBus",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "ErandioBus",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_ErandioBus.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "euskotren",
+   "name": "Euskotren",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Euskotren. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Euskotren.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "ferry_fred_olsen",
+   "name": "Ferry Fred.Olsen",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Ferry Fred.Olsen. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Ferry-Fred.Olsen.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "funicular_de_artxanda",
+   "name": "Funicular de Artxanda",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Funicular de Artxanda. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Funicular-de-Artxanda.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "kbus_barakaldo_urban",
+   "name": "Kbus (Barakaldo urban)",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Kbus (Barakaldo urban). Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Kbus-%28Barakaldo-urban%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "la_veloz_sa",
+   "name": "La Veloz SA",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "La Veloz SA. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_La-Veloz-SA.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "lurraldebus_arrasate",
+   "name": "Lurraldebus Arrasate",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Lurraldebus Arrasate. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Lurraldebus-Arrasate.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "lurraldebus_eibar",
+   "name": "Lurraldebus Eibar",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Lurraldebus Eibar. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Lurraldebus-Eibar.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "lurraldebus_ekialdebus",
+   "name": "Lurraldebus Ekialdebus",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Lurraldebus Ekialdebus. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Lurraldebus-Ekialdebus.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "lurraldebus_euskotren_bus",
+   "name": "Lurraldebus Euskotren bus",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Lurraldebus Euskotren bus. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Lurraldebus-Euskotren-bus.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "lurraldebus_goierrialdea",
+   "name": "Lurraldebus Goierrialdea",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Lurraldebus Goierrialdea. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Lurraldebus-Goierrialdea.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "lurraldebus_guipuzcoana",
+   "name": "Lurraldebus Guipuzcoana",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Lurraldebus Guipuzcoana. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Lurraldebus-Guipuzcoana.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "lurraldebus_hernani",
+   "name": "Lurraldebus Hernani",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Lurraldebus Hernani. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Lurraldebus-Hernani.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "lurraldebus_lasarte",
+   "name": "Lurraldebus Lasarte",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Lurraldebus Lasarte. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Lurraldebus-Lasarte.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "lurraldebus_oiartzun",
+   "name": "Lurraldebus Oiartzun",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Lurraldebus Oiartzun. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Lurraldebus-Oiartzun.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "lurraldebus_pesa",
+   "name": "Lurraldebus Pesa",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Lurraldebus Pesa. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Lurraldebus-Pesa.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "lurraldebus_renteria",
+   "name": "Lurraldebus Rentería",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Lurraldebus Rentería. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Lurraldebus-Renter%C3%ADa.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "lurraldebus_tbh_interurbano_tolosa_burun",
+   "name": "Lurraldebus TBH (Interurbano Tolosa Buruntzaldea)",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Lurraldebus TBH (Interurbano Tolosa Buruntzaldea). Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Lurraldebus-TBH-%28Interurbano-Tolosa-Buruntzaldea%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "lurraldebus_tolosaldea",
+   "name": "Lurraldebus Tolosaldea",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Lurraldebus Tolosaldea. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Lurraldebus-Tolosaldea.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "lurraldebus_zarautz",
+   "name": "Lurraldebus Zarautz",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Lurraldebus Zarautz. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Lurraldebus-Zarautz.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "lurraldebus_auif",
+   "name": "Lurraldebus auif",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Lurraldebus auif. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Lurraldebus-auif.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "metro_bilbao",
+   "name": "Metro Bilbao",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "Metro Bilbao",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Metro-Bilbao.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "metro_de_granada",
+   "name": "Metro de Granada",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Metro de Granada. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Metro-de-Granada.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "metro_de_valencia",
+   "name": "Metro de Valencia",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Metro de Valencia. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Metro-de-Valencia.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "ouigo",
+   "name": "Ouigo",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Ouigo. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Ouigo.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "onati_urban_onatiko_herribusa",
+   "name": "Oñati urban (Oñatiko herribusa)",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Oñati urban (Oñatiko herribusa). Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_O%C3%B1ati-urban-%28O%C3%B1atiko-herribusa%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "pujol_autobuses",
+   "name": "Pujol autobuses",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Pujol autobuses. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Pujol-autobuses.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "reus_transport",
+   "name": "Reus Transport",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Reus Transport. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Reus-Transport.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "rodil",
+   "name": "Rodil",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Rodil. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Rodil.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "salamanca_de_transportes_s_a",
+   "name": "Salamanca de Transportes S.A.",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Salamanca de Transportes S.A.. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Salamanca-de-Transportes-S.A.-.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "sarfa_autobuses",
+   "name": "Sarfa autobuses",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Sarfa autobuses. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Sarfa-autobuses.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "tolosa_city_council_urbano_de_tolosa",
+   "name": "Tolosa City Council (Urbano de Tolosa)",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Tolosa City Council (Urbano de Tolosa). Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Tolosa-City-Council-%28Urbano-de-Tolosa%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "transporte_metropolitano_andalucia",
+   "name": "Transporte metropolitano Andalucía",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Transporte metropolitano Andalucía. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Transporte-metropolitano-Andaluc%C3%ADa.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "transporte_publico_de_la_isla_de_mallorc",
+   "name": "Transporte público de la Isla de Mallorca",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Transporte público de la Isla de Mallorca. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Transporte-p%C3%BAblico-de-la-Isla-de-Mallorca.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "transporte_urbano_de_zaragoza",
+   "name": "Transporte urbano de Zaragoza",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Transporte urbano de Zaragoza. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Transporte-urbano-de-Zaragoza.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "transportes_urbanos_de_linares",
+   "name": "Transportes Urbanos de Linares",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Transportes Urbanos de Linares. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Transportes-Urbanos-de-Linares.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "transportes_de_murcia",
+   "name": "Transportes de Murcia",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Transportes de Murcia. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Transportes-de-Murcia.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "tranvia_metropolitano_barcelona",
+   "name": "Tranvía Metropolitano Barcelona",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Tranvía Metropolitano Barcelona. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Tranv%C3%ADa-Metropolitano-Barcelona.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "tranvia_metropolitano_besos_barcelona",
+   "name": "Tranvía Metropolitano Besós Barcelona",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Tranvía Metropolitano Besós Barcelona. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Tranv%C3%ADa-Metropolitano-Bes%C3%B3s-Barcelona.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "tranvia_de_murcia",
+   "name": "Tranvía de Murcia",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Tranvía de Murcia. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Tranv%C3%ADa-de-Murcia.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "tranvia_de_zaragoza",
+   "name": "Tranvía de Zaragoza",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Tranvía de Zaragoza. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Tranv%C3%ADa-de-Zaragoza.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "trenes_y_tranvias_de_alicante_y_costa_bl",
+   "name": "Trenes y tranvías de Alicante y Costa Blanca",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Trenes y tranvías de Alicante y Costa Blanca. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Trenes-y-tranv%C3%ADas-de-Alicante-y-Costa-Blanca.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "unauto",
+   "name": "Unauto",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Unauto. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Unauto.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "viagon_coaches",
+   "name": "Viagón Coaches",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Viagón Coaches. Datos procesados. Powered by MITRAMS",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Viag%C3%B3n-Coaches.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "osm_ferries",
+   "type": "osm_ferries",
+   "name": "OpenStreetMap",
+   "zone": "Europe/Madrid",
+   "zone_boxes": {
+    "Atlantic/Canary": [
+     27,
+     -18.8,
+     29.6,
+     -13.3
+    ],
+    "Africa/Casablanca": [
+     27.6,
+     -13.2,
+     35.93,
+     -5.4
+    ],
+    "Europe/Lisbon": [
+     36.95,
+     -9.6,
+     42.1,
+     -7.42
+    ]
+   },
+   "licence": "ODbL 1.0",
+   "licence_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+   "credit": "© OpenStreetMap contributors",
+   "credit_url": "https://www.openstreetmap.org/copyright",
+   "sources": [
+    {
+     "url": "https://overpass-api.de/api/interpreter"
+    },
+    {
+     "url": "https://overpass.private.coffee/api/interpreter"
+    },
+    {
+     "url": "https://overpass.kumi.systems/api/interpreter"
+    }
+   ],
+   "queries": [
+    "[out:json][timeout:80]; (way[\"route\"=\"ferry\"](27.0,-18.8,44.2,5.2);relation[\"route\"=\"ferry\"](27.0,-18.8,44.2,5.2);); out body geom;",
+    "[out:json][timeout:90]; (way[\"route\"=\"ferry\"](27.0,-18.8,44.2,5.2);relation[\"route\"=\"ferry\"](27.0,-18.8,44.2,5.2);way(r);); way._;node(w:1,-1)->.e; node[\"place\"~\"^(city|town|village|island|islet|hamlet|suburb|neighbourhood)$\"][\"name\"](around.e:9000); out tags center qt;"
+   ],
+   "zone_names": {
+    "Nador": "Africa/Casablanca",
+    "Alhucemas": "Africa/Casablanca"
+   }
+  },
+  {
+   "id": "aecfa_slots",
+   "name": "AECFA slots",
+   "skip": "withdrawn from the list of Transitous, last file of 08-Mar-2025",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_AECFA-slots.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_madrid_aranda_de_duero_burgo_de_",
+   "name": "Autobus Madrid Aranda de Duero Burgo de Osma",
+   "skip": "withdrawn from the list of Transitous, last file of 12-Oct-2024",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobus-Madrid-Aranda-de-Duero-Burgo-de-Osma.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobuses_junta_de_extremadura",
+   "name": "Autobuses Junta de Extremadura",
+   "skip": "withdrawn from the list of Transitous, last file of 19-Jul-2025",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-Junta-de-Extremadura.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobuses_samar",
+   "name": "Autobuses Samar",
+   "skip": "withdrawn from the list of Transitous, last file of 28-Jul-2026",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-Samar.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobuses_urbanos_dos_hermanas",
+   "name": "Autobuses Urbanos Dos Hermanas",
+   "skip": "withdrawn from the list of Transitous, last file of 25-Feb-2025",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-Urbanos-Dos-Hermanas.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobuses_urbanos_de_san_vicente_del_ras",
+   "name": "Autobuses urbanos de San Vicente del Raspeig",
+   "skip": "withdrawn from the list of Transitous, last file of 12-Oct-2024",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-urbanos-de-San-Vicente-del-Raspeig.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_interurbano_de_navarra",
+   "name": "Autobús interurbano de Navarra",
+   "skip": "withdrawn from the list of Transitous, last file of 28-Nov-2025",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-interurbano-de-Navarra.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_fuengirola",
+   "name": "Autobús urbano de Fuengirola",
+   "skip": "withdrawn from the list of Transitous, last file of 28-Apr-2025",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Fuengirola.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_huesca",
+   "name": "Autobús urbano de Huesca",
+   "skip": "withdrawn from the list of Transitous, last file of 31-Oct-2026",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Huesca.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_ourense",
+   "name": "Autobús urbano de Ourense",
+   "skip": "withdrawn from the list of Transitous, last file of 12-Oct-2024",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Ourense.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "autobus_urbano_de_avila",
+   "name": "Autobús urbano de Ávila",
+   "skip": "withdrawn from the list of Transitous, last file of 19-Jul-2025",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-%C3%81vila.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "bizkaibus",
+   "name": "Bizkaibus",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "Bizkaibus, Consorcio de Transportes de Bizkaia. Datos procesados",
+   "credit_url": "https://data.ctb.eus/",
+   "sources": [
+    {
+     "url": "https://ctb-gtfs.s3.eu-south-2.amazonaws.com/bizkaibus.zip"
+    },
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Bizkaibus.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "bus_urbano_de_segovia",
+   "name": "Bus urbano de Segovia",
+   "skip": "withdrawn from the list of Transitous, last file of 10-Jan-2025",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Bus-urbano-de-Segovia.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "cercanias_madrid",
+   "name": "Cercanías Madrid",
+   "skip": "withdrawn from the list of Transitous, last file of 05-Feb-2025",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Cercan%C3%ADas-Madrid.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "consorcio_regional_de_transportes_de_mad",
+   "name": "Consorcio Regional de Transportes de Madrid",
+   "skip": "withdrawn from the list of Transitous, last file of 30-Jul-2026",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Consorcio-Regional-de-Transportes-de-Madrid.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "emtf",
+   "name": "EMTF",
+   "note": "no stated licence",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_EMTF.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "empresa_malaguena_de_transportes_emt",
+   "name": "Empresa Malagueña de Transportes (EMT)",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "Empresa Malagueña de Transportes, Ayuntamiento de Málaga. Datos procesados",
+   "credit_url": "https://datosabiertos.malaga.eu/dataset/lineas-y-horarios-bus-google-transit",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Empresa-Malague%C3%B1a-de-Transportes-%28EMT%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "etxebarribus",
+   "name": "EtxebarriBus",
+   "skip": "withdrawn from the list of Transitous, last file of 12-Oct-2025",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_EtxebarriBus.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "ferrocarriles_de_la_generalitat_de_catal",
+   "name": "Ferrocarriles de la Generalitat de Cataluña",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "Ferrocarrils de la Generalitat de Catalunya. Datos procesados",
+   "credit_url": "https://dadesobertes.fgc.cat/explore/dataset/gtfs_zip/",
+   "sources": [
+    {
+     "url": "https://www.fgc.cat/google/google_transit.zip"
+    },
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Ferrocarriles-de-la-Generalitat-de-Catalu%C3%B1a.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "feve",
+   "name": "Feve",
+   "skip": "withdrawn from the list of Transitous, last file of 15-Apr-2026",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Feve.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "la_burundesa_s_a",
+   "name": "La Burundesa S.A.",
+   "note": "no stated licence",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_La-Burundesa-S.A..gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "la_regional_vallisoletana_s_a",
+   "name": "La Regional Vallisoletana S.A",
+   "note": "no stated licence",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_La-Regional-Vallisoletana-S.A.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "leioabus",
+   "name": "LeioaBus",
+   "skip": "withdrawn from the list of Transitous, last file of 12-Oct-2025",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_LeioaBus.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "metro_de_madrid",
+   "name": "Metro de Madrid",
+   "skip": "withdrawn from the list of Transitous, last file of 30-May-2025",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Metro-de-Madrid.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "metro_de_malaga",
+   "name": "Metro de Málaga",
+   "note": "own licence page could not be read: https://metromalaga.es/GTFS/ACCESO%20A%20DATOS%20P%C3%9ABLICOS%20DE%20METRO%20M%C3%81LAGA%20LICENCIA%20Y%20CONDICIONES%20DE%20USO.pdf",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Metro-de-M%C3%A1laga.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "metrotenerife",
+   "name": "Metrotenerife",
+   "skip": "withdrawn from the list of Transitous, last file of 08-Mar-2025",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Metrotenerife.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "puente_colgante_bizkaia",
+   "name": "Puente Colgante Bizkaia",
+   "skip": "withdrawn from the list of Transitous, last file of 05-Nov-2025",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Puente-Colgante-Bizkaia.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "sopela_town_hall",
+   "name": "Sopela Town Hall",
+   "skip": "withdrawn from the list of Transitous, last file of 29-May-2026",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Sopela-Town-Hall.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "sopelbus",
+   "name": "Sopelbus",
+   "skip": "withdrawn from the list of Transitous, last file of 28-May-2026",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Sopelbus.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "transbordador_puente_bizkaia",
+   "name": "Transbordador Puente Bizkaia",
+   "skip": "withdrawn from the list of Transitous, last file of 07-Nov-2025",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Transbordador-Puente-Bizkaia.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "transporte_metropolitano_de_barcelona_bu",
+   "name": "Transporte metropolitano de Barcelona (Bus y Metro)",
+   "skip": "withdrawn from the list of Transitous, last file of 30-Apr-2026",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Transporte-metropolitano-de-Barcelona-%28Bus-y-Metro%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "transportes_urbanos_de_santander",
+   "name": "Transportes Urbanos de Santander",
+   "skip": "withdrawn from the list of Transitous, last file of 24-Dec-2025",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Transportes-Urbanos-de-Santander.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "transports_metropolitans_de_barcelona_tm",
+   "name": "Transports Metropolitans de Barcelona (TMB)",
+   "note": "own licence page could not be read: https://developer.tmb.cat/",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Transports-Metropolitans-de-Barcelona-%28TMB%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "trasnportes_insular_de_la_palma_tilp",
+   "name": "Trasnportes Insular de La Palma (TILP)",
+   "skip": "withdrawn from the list of Transitous, last file of 29-Dec-2024",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_Trasnportes-Insular-de-La-Palma-%28TILP%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "vac_124_huesca_lleida_con_hijuelas",
+   "name": "VAC 124. Huesca Lleida con hijuelas",
+   "skip": "withdrawn from the list of Transitous, last file of 12-Oct-2024",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_VAC-124.-Huesca-Lleida-con-hijuelas.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "vac_231_madrid_piedrabuena_ciudad_real_y",
+   "name": "VAC 231. Madrid, Piedrabuena (Ciudad Real) y Agudo (Ciudad Real)",
+   "skip": "withdrawn from the list of Transitous, last file of 12-Oct-2024",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_VAC-231.-Madrid%2C-Piedrabuena-%28Ciudad-Real%29-y-Agudo-%28Ciudad-Real%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "vac_232_madrid_malaga_y_algeciras_cadiz",
+   "name": "VAC 232. Madrid, Málaga y Algeciras (Cádiz)",
+   "skip": "withdrawn from the list of Transitous, last file of 12-Oct-2024",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_VAC-232.-Madrid%2C-M%C3%A1laga-y-Algeciras-%28C%C3%A1diz%29.gtfs.zip"
+    }
+   ]
+  },
+  {
+   "id": "vac_245_huesca_barcelona",
+   "name": "VAC 245. Huesca Barcelona",
+   "skip": "withdrawn from the list of Transitous, last file of 12-Oct-2024",
+   "sources": [
+    {
+     "url": "https://api.transitous.org/source-data/processed/es_VAC-245.-Huesca-Barcelona.gtfs.zip"
+    }
+   ]
+  }
+ ]
+}

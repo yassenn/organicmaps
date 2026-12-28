@@ -41,7 +41,19 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Navigácia metra v tejto oblasti ešte nie je k dispozícii</string>
-    <string name="dialog_pedestrian_route_is_long_header">Trasa metra sa nenašla</string>
-    <string name="dialog_pedestrian_route_is_long_message">Vyberte počiatočný alebo konečný bod bližšie k stanici metra</string>
+    <string name="timetable_leave_now">Vyraziť hneď</string>
+    <string name="timetable_departure">Odchod</string>
+    <string name="timetable_arrival">Príchod</string>
+    <string name="timetable_valid_until">Cestovný poriadok platí do %s</string>
+    <string name="timetable_times_unknown">Časy plavby nie sú známe, overte si ich u dopravcu</string>
+    <string name="timetable_estimates">Časy sú odhady, nie z cestovného poriadku</string>
+    <string name="timetable_out_of_date">Cestovný poriadok je zastaraný</string>
+    <string name="timetable_sources">Zdroje cestovných poriadkov</string>
+    <string name="timetable_every">približne každých %d min</string>
+    <string name="timetable_unofficial">Neoficiálny cestovný poriadok</string>
+    <string name="timetable_changes">Prestupy: %d</string>
+    <string name="timetable_stops">Zastávky: %d</string>
+    <string name="transit_not_found">Navigácia hromadnou dopravou v tejto oblasti ešte nie je k dispozícii</string>
+    <string name="dialog_pedestrian_route_is_long_header">Trasa hromadnou dopravou sa nenašla</string>
+    <string name="dialog_pedestrian_route_is_long_message">Vyberte počiatočný alebo konečný bod bližšie k zastávke hromadnej dopravy</string>
 </resources>
