@@ -101,8 +101,8 @@ double constexpr kAdjustRangeM = 5000.0;
 double constexpr kMinDistanceToFinishM = 10000;
 // Near MWMs criteria when choosing routing mode.
 double constexpr kCloseMwmPointsDistanceM = 300000;
-// No more searches for other mwm borders because of truck limits if they may end later than this.
-double constexpr kMaxLeapsRetryTimeS = 30.0;
+// All further searches for other mwm borders because of truck limits may take this or as long as the first one.
+double constexpr kMinLeapsRetryTimeS = 30.0;
 
 double CalcMaxSpeed(NumMwmIds const & numMwmIds, VehicleModelFactoryInterface const & vehicleModelFactory,
                     VehicleType vehicleType)
@@ -1240,31 +1240,48 @@ RouterResultCode IndexRouter::CalculateSubrouteLeapsOnlyMode(Checkpoints const &
 {
   base::Timer timer;
   LeapsGraph::LegPenalties legPenalties;
+  // Keeps the legs: a retry calculates only new ones.
+  RoutesCalculator calculator(starter, delegate);
   RoutingResultT result;
-  auto const code = CalculateLeaps(checkpoints, subrouteIdx, starter, delegate, progress, legPenalties, result);
+  auto const code =
+      CalculateLeaps(checkpoints, subrouteIdx, starter, delegate, progress, calculator, legPenalties, result);
   if (code != RouterResultCode::NoError)
     return code;
 
   // The mwm borders are chosen by precomputed weights without truck limits. If there are limits between the chosen
   // ones, look for others knowing that.
-  size_t constexpr kMaxRetries = 2;
+  size_t constexpr kMaxRetries = 15;
+  size_t constexpr kMaxUselessRetries = 4;
+  size_t uselessRetries = 0;
   double const firstSearchS = timer.ElapsedSeconds();
-  for (size_t i = 0; i < kMaxRetries && !legPenalties.empty() && !delegate.IsCancelled(); ++i)
+  double const endS = firstSearchS + std::max(kMinLeapsRetryTimeS, firstSearchS);
+  double retryS = 0.0;
+  for (size_t i = 0; i < kMaxRetries && uselessRetries < kMaxUselessRetries && !legPenalties.empty() && !delegate.IsCancelled(); ++i)
   {
-    // A retry must not use up the time of the route which is found already.
-    if (timer.ElapsedSeconds() + firstSearchS > kMaxLeapsRetryTimeS)
+    double const startS = timer.ElapsedSeconds();
+    if (startS + retryS > endS)
       break;
 
     size_t const knownLegs = legPenalties.size();
     RoutingResultT other;
     starter.GetGraph().SetMode(WorldGraphMode::LeapsOnly);
-    if (CalculateLeaps(checkpoints, subrouteIdx, starter, delegate, std::make_shared<AStarProgress>(), legPenalties,
-                       other) != RouterResultCode::NoError)
+    if (CalculateLeaps(checkpoints, subrouteIdx, starter, delegate, std::make_shared<AStarProgress>(), calculator,
+                       legPenalties, other) != RouterResultCode::NoError)
     {
       break;
     }
+    retryS = timer.ElapsedSeconds() - startS;
+    LOG(LINFO, ("Truck limits, retry", i + 1, "took", retryS, "s, weight", result.m_distance, "->", other.m_distance,
+                "limited legs", knownLegs, "->", legPenalties.size()));
     if (other.m_distance < result.m_distance)
+    {
       result = std::move(other);
+      uselessRetries = 0;
+    }
+    else
+    {
+      ++uselessRetries;
+    }
     // Either there are no limits left or there is no better way.
     if (legPenalties.size() == knownLegs)
       break;
@@ -1277,7 +1294,8 @@ RouterResultCode IndexRouter::CalculateSubrouteLeapsOnlyMode(Checkpoints const &
 RouterResultCode IndexRouter::CalculateLeaps(Checkpoints const & checkpoints, size_t subrouteIdx,
                                              IndexGraphStarter & starter, RouterDelegate const & delegate,
                                              std::shared_ptr<AStarProgress> const & progress,
-                                             LeapsGraph::LegPenalties & legPenalties, RoutingResultT & result)
+                                             RoutesCalculator & calculator, LeapsGraph::LegPenalties & legPenalties,
+                                             RoutingResultT & result)
 {
   using Vertex = LeapsGraph::Vertex;
   using Edge = LeapsGraph::Edge;
@@ -1422,7 +1440,6 @@ RouterResultCode IndexRouter::CalculateLeaps(Checkpoints const & checkpoints, si
   // CrossMwmConnector takes a lot of memory with its weights matrix now.
   starter.GetGraph().GetCrossMwmGraph().Purge();
 
-  RoutesCalculator calculator(starter, delegate);
   RoutingResultT const * bestC = nullptr;
 
   {

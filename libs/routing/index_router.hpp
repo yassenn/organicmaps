@@ -140,11 +140,6 @@ private:
                                                   IndexGraphStarter & starter, RouterDelegate const & delegate,
                                                   std::shared_ptr<AStarProgress> const & progress,
                                                   std::vector<Segment> & subroute);
-  /// One search of the above. Adds to |legPenalties| what truck limits cost on the found legs between mwm borders.
-  RouterResultCode CalculateLeaps(Checkpoints const & checkpoints, size_t subrouteIdx, IndexGraphStarter & starter,
-                                  RouterDelegate const & delegate, std::shared_ptr<AStarProgress> const & progress,
-                                  LeapsGraph::LegPenalties & legPenalties, RoutingResult<Segment, RouteWeight> & result);
-
   /// Takes the driver's truck from the settings.
   void UpdateTruckLimits();
 
@@ -256,6 +251,12 @@ private:
     /// \returns what is calculated already or nullptr.
     RoutingResultT const * GetCalculated(Segment const & beg, Segment const & end) const;
   };
+
+  /// One search of the above. Adds to |legPenalties| what truck limits cost on the found legs between mwm borders.
+  RouterResultCode CalculateLeaps(Checkpoints const & checkpoints, size_t subrouteIdx, IndexGraphStarter & starter,
+                                  RouterDelegate const & delegate, std::shared_ptr<AStarProgress> const & progress,
+                                  RoutesCalculator & calculator, LeapsGraph::LegPenalties & legPenalties,
+                                  RoutingResultT & result);
 
   // Input route may contains 'leaps': shortcut edges from mwm border enter to exit.
   // ProcessLeaps replaces each leap with calculated route through mwm.

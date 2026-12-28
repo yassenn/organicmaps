@@ -482,6 +482,19 @@ UNIT_CLASS_TEST(TruckRouteTest, Truck_StartsOnLimitedRoad)
   }
 }
 
+// "Except for deliveries": not a way through, but a trip that starts or ends there has a route.
+UNIT_CLASS_TEST(TruckRouteTest, Truck_DestinationOnly)
+{
+  auto const bans = OnDirectRoad({LimitKind::Ban, 0, 0, false, true /* exceptDestination */});
+  for (bool const isForward : {true, false})
+  {
+    TEST_EQUAL(Calc(MakeLimits(bans), isForward).m_roads, Roads({1, 2, 3}), (isForward));
+    auto const res = Calc(MakeLimits(bans), isForward, true /* hasWayAround */, {1000, 0} /* start */,
+                          0 /* startRoad */, 1 /* startSegment */);
+    TEST_EQUAL(res.m_roads, Roads({0, 3}), (isForward));
+  }
+}
+
 // A limit costs once, however many points its road has and wherever the road is split.
 UNIT_TEST(Truck_EveryLimitCostsOnce)
 {
