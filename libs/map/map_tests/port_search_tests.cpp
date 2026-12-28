@@ -625,10 +625,10 @@ UNIT_CLASS_TEST(PortSearchTest, PortSearch_DelayedUntilViewport)
 UNIT_CLASS_TEST(PortsOfSpainTest, PortSearch_LookupsOfUnfinishedNames)
 {
   // The World map is enough to know that it is a beginning of a town's name or two towns.
-  for (auto const & [query, expected] : {std::pair("puerto de alge", 1),
+  for (auto const & [query, expected] : {std::pair("puerto de alge", 2),
                                          {"puerto de Algeciras a Barcelona", 1},
                                          {"puerto de Algeciras", 2},
-                                         {"puerto de Vell", 2},
+                                         {"puerto de Vell", 3},
                                          {"puerto de alge ", 2}})
   {
     auto const lookup = MakeLookup(query);
@@ -656,6 +656,63 @@ UNIT_CLASS_TEST(PortsOfSpainTest, PortSearch_LookupTimeout)
   auto const ordinary = Run(*params);
   TEST_EQUAL(ToLines(*lookup.m_results), ToLines(ordinary), ());
   TEST(!lookup.m_next(), ());
+}
+
+// The time is over when the search of the town has just started.
+UNIT_CLASS_TEST(PortsOfSpainTest, PortSearch_TimeoutDuringSearch)
+{
+  string const query = "puerto de Algeciras";
+  auto const lookup = MakeLookup(query);
+  auto params = lookup.m_next();
+  TEST(params, ());
+  params->m_onStarted = [timeout = params->m_timeout] { std::this_thread::sleep_for(timeout); };
+  Run(*params);
+
+  params = lookup.m_next();
+  TEST(params && params->m_query == query && !params->m_onlyFeature.IsValid(), ());
+  auto const ordinary = Run(*params);
+  TEST_EQUAL(ToLines(*lookup.m_results), ToLines(ordinary), ());
+}
+
+class SlowInfoGetter : public storage::CountryInfoGetterForTesting
+{
+public:
+  SlowInfoGetter(storage::CountryDef const & country, SearchParams::TimeDurationT delay)
+    : storage::CountryInfoGetterForTesting({country})
+    , m_delay(delay)
+  {}
+
+protected:
+  bool BelongsToRegion(m2::PointD const & pt, storage::RegionId id) const override
+  {
+    std::this_thread::sleep_for(m_delay);
+    return storage::CountryInfoGetterForTesting::BelongsToRegion(pt, id);
+  }
+
+private:
+  SearchParams::TimeDurationT const m_delay;
+};
+
+// The time is over after the town is found, before its port is read from the index.
+UNIT_CLASS_TEST(PortsOfSpainTest, PortSearch_TimeoutDuringIndexRead)
+{
+  auto const center = mercator::FromLatLon(36.13, -5.45);
+  storage::CountryDef const country(m_infoGetter->GetRegionCountryId(center),
+                                    m2::RectD(center - m2::PointD(1, 1), center + m2::PointD(1, 1)));
+  auto const isPortFound = [&](SearchParams::TimeDurationT delay, SearchParams::TimeDurationT maxTime)
+  {
+    SlowInfoGetter const infoGetter(country, delay);
+    SearchParams p;
+    p.m_query = "puerto de Algeciras";
+    p.m_inputLocale = "es";
+    p.m_viewport = m_viewport;
+    p.m_onResults = [](Results const &) {};
+    auto const next = MakePortSearch(m_dataSource, infoGetter, GetPortTown(p.m_query), p, maxTime);
+    Run(*next());
+    return next()->m_onlyFeature.IsValid();
+  };
+  TEST(isPortFound(std::chrono::seconds(0), std::chrono::minutes(1)), ());
+  TEST(!isPortFound(std::chrono::seconds(1), std::chrono::seconds(1)), ());
 }
 
 UNIT_CLASS_TEST(PortsOfSpainTest, PortSearch_ViewportIsAdjusted)
@@ -697,6 +754,81 @@ UNIT_CLASS_TEST(PortSearchTest, PortSearch_MaxNumResults)
   lines.erase(lines.begin());
   ordinary.resize(lines.size());
   TEST_EQUAL(lines, ordinary, ());
+}
+
+// The suggestions are counted too.
+UNIT_CLASS_TEST(PortSearchTest, PortSearch_MaxNumResultsWithSuggests)
+{
+  auto const tarifa = City(36.014, -5.605, {{"default", "Tarifa"}}, 103);
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(tarifa); });
+  BuildCountryAt(36.014, -5.605, [&](TestMwmBuilder & builder)
+  {
+    builder.Add(tarifa);
+    builder.Add(Poi(36.009, -5.604, "Puerto Tarifa", {{"leisure", "marina"}}));
+    for (size_t i = 0; i < 60; ++i)
+    {
+      double const lat = 36.013 + 0.0005 * i;
+      auto const number = strings::to_string(i);
+      builder.Add(Poi(lat, -5.605, "Port of Tarifa Bar " + number, {{"amenity", "bar"}}));
+      builder.Add(TestStreet({mercator::FromLatLon(lat, -5.606), mercator::FromLatLon(lat, -5.607)},
+                             "Port of Tarifana " + number, "default"));
+    }
+  });
+  SetViewport(36.014, -5.605);
+
+  auto const ordinary = FindOrdinary("port of Tarifa", "en").m_batches.back();
+  auto const isSuggest = [](string const & line) { return line.find("|SuggestFromFeature|") != string::npos; };
+  size_t const suggestsCount = std::count_if(ordinary.begin(), ordinary.end(), isSuggest);
+  TEST_GREATER(suggestsCount, 0, (ordinary));
+
+  auto const answer = Start("port of Tarifa", "en");
+  Wait(*answer);
+  auto const & lines = answer->m_batches.back();
+  TEST_EQUAL(lines.size(), std::max(ordinary.size(), SearchParams::kDefaultNumResultsEverywhere), ());
+  TEST(std::equal(ordinary.begin(), ordinary.begin() + suggestsCount, lines.begin()), (lines));
+  TEST(lines[suggestsCount].starts_with("Puerto Tarifa|leisure-marina"), (lines));
+}
+
+// There are many bigger towns with names that start like the whole name of this one.
+UNIT_CLASS_TEST(PortSearchTest, PortSearch_ShortNameOfTown)
+{
+  std::vector<TestCity> cities;
+  for (auto const name :
+       {"Barcelona", "Bari", "Barnaul", "Barakaldo", "Barinas", "Barletta", "Barranquilla", "Barreiro", "Barnsley",
+        "Bareilly", "Barueri", "Bardejov", "Barcelos", "Barysaw", "Barquisimeto"})
+    cities.push_back(City(40.0 + 0.1 * cities.size(), -3.7, {{"default", name}}, 140));
+  auto const bar = City(36.13, -5.45, {{"default", "Bar"}}, 95);
+  BuildWorld([&](TestMwmBuilder & builder)
+  {
+    for (auto const & city : cities)
+      builder.Add(city);
+    builder.Add(bar);
+  });
+  BuildCountryAt(36.13, -5.45, [&](TestMwmBuilder & builder)
+  {
+    builder.Add(bar);
+    builder.Add(Poi(36.13, -5.44, "Port Bar", {{"leisure", "marina"}}));
+    builder.Add(Poi(36.13, -5.45, "Port of Bar Cafe", {{"amenity", "cafe"}}));
+  });
+  SetViewport(40.42, -3.7);
+  for (auto const query : {"port of Bar", "port of Bar "})
+    CheckFirst(query, "en", "Port Bar|leisure-marina");
+}
+
+// The name of the village looks like a route.
+UNIT_CLASS_TEST(PortSearchTest, PortSearch_VillageNamedLikeRoute)
+{
+  auto const cala = City(36.7, -5.0, {{"default", "Cala"}}, 130);
+  TestVillage const village(mercator::FromLatLon(36.13, -5.45), "Cala a Mare", "default", 60);
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(cala); });
+  BuildCountryAt(36.13, -5.45, [&](TestMwmBuilder & builder)
+  {
+    builder.Add(village);
+    builder.Add(Poi(36.13, -5.44, "Porto Cala a Mare", {{"leisure", "marina"}}));
+    builder.Add(Poi(36.13, -5.45, "Bar Puerto de Cala a Mare", {{"amenity", "bar"}}));
+  });
+  SetViewport(36.13, -5.45);
+  CheckFirst("puerto de Cala a Mare ", "es", "Porto Cala a Mare|leisure-marina");
 }
 
 // The best town has no map: a smaller one with the same name must not replace it.
