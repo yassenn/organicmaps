@@ -181,6 +181,32 @@ class CameraSectionTest {
     assertEquals(40.0545, said[0].second, 0.0011)
   }
 
+  /** As the store gives it: its source says one way, camera-directions.txt says both or unclear. */
+  private val listedAsBoth =
+    CameraDirections.parse("dgt-s-mid 40.05 -3.0 -1\n".reader()).applyTo(straight.copy(heading = 180))
+
+  @Test
+  fun aSectionListedAsBothWarnsOnceEachWay() {
+    assertNull(listedAsBoth.heading)
+    val north = doubleArrayOf(39.99, -3.0, 40.05, -3.0, 40.11, -3.0)
+    val south = doubleArrayOf(40.11, -3.0, 40.05, -3.0, 39.99, -3.0)
+    for (onRoute in listOf(false, true)) {
+      freshEngine()
+      warnedOnceAtTheEntry(drive(listOf(listedAsBoth), 40.0, 40.1, north.takeIf { onRoute }))
+      freshEngine()
+      val said = drive(listOf(listedAsBoth), 40.1, 40.0, south.takeIf { onRoute })
+      assertEquals("route: $onRoute", listOf("dgt-s-mid"), said.map { it.first })
+      assertEquals(40.0545, said[0].second, 0.0011) // about 500 m before its own point
+    }
+  }
+
+  @Test
+  fun aSectionListedAsBothWarnsOnTheWayOutAndOnTheWayBack() {
+    warnedOnceAtTheEntry(drive(listOf(listedAsBoth), 40.0, 40.12))
+    val back = drive(listOf(listedAsBoth), 40.12, 40.0, startMs = 1_800_000_484_000L)
+    assertEquals(listOf("dgt-s-mid"), back.map { it.first })
+  }
+
   @Test
   fun aSectionStandingAtItsEntryIsLeftAsItIs() {
     assertNull(CameraSection.atEntry(section.copy(lat = 40.0205, lon = -3.0)))
