@@ -48,8 +48,11 @@ import java.util.Locale;
 
 public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements LanguagesFragment.Listener
 {
+  private static final String STATE_MAY_ASK_FOR_TIMETABLES = "may_ask_for_timetables";
   @Nullable
   private AlertDialog mTimetableDialog;
+  /// From the tap on "Update now" until the question about mobile data is answered.
+  private boolean mMayAskForTimetables;
 
   @Override
   protected int getXmlResources()
@@ -67,7 +70,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     initZoomPrefsCallbacks();
     initMapStylePrefsCallbacks();
     initAutoDownloadPrefsCallbacks();
-    initTimetablePrefsCallbacks();
+    initTimetablePrefsCallbacks(savedInstanceState);
     initLargeFontSizePrefsCallbacks();
     initTransliterationPrefsCallbacks();
     init3dModePrefsCallbacks();
@@ -549,7 +552,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     });
   }
 
-  private void initTimetablePrefsCallbacks()
+  private void initTimetablePrefsCallbacks(@Nullable Bundle savedInstanceState)
   {
     final Context context = requireContext().getApplicationContext();
     final TwoStatePreference auto = getPreference(getString(R.string.pref_timetable_auto_update));
@@ -561,30 +564,49 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
 
     final Preference now = getPreference(getString(R.string.pref_timetable_update_now));
     now.setOnPreferenceClickListener(preference -> {
+      mMayAskForTimetables = true;
       TimetableUpdates.updateNow(context, false /* isMeteredAllowed */);
       return true;
     });
+    if (savedInstanceState != null)
+      mMayAskForTimetables = savedInstanceState.getBoolean(STATE_MAY_ASK_FOR_TIMETABLES);
     TimetableUpdates.getState().observe(getViewLifecycleOwner(), state -> {
       now.setSummary(TimetableUpdates.getText(requireContext(), state));
-      if (state.getStep() == TimetableUpdates.Step.ASK)
+      if (state.getStep() == TimetableUpdates.Step.ASK && mMayAskForTimetables)
         askForTimetablesOverMobile(state.getBytes());
     });
-    TimetableUpdates.refresh(context);
+    // A result stays when the screen is turned.
+    if (savedInstanceState == null || TimetableUpdates.getState().getValue() == null)
+      TimetableUpdates.refresh(context);
+  }
+
+  @Override
+  public void onSaveInstanceState(@NonNull Bundle outState)
+  {
+    super.onSaveInstanceState(outState);
+    outState.putBoolean(STATE_MAY_ASK_FOR_TIMETABLES, mMayAskForTimetables);
+  }
+
+  private void onTimetableAnswer(boolean isYes)
+  {
+    mMayAskForTimetables = false;
+    final Context context = requireContext().getApplicationContext();
+    if (isYes)
+      TimetableUpdates.updateNow(context, true /* isMeteredAllowed */);
+    else
+      TimetableUpdates.refresh(context);
   }
 
   private void askForTimetablesOverMobile(long bytes)
   {
     if (mTimetableDialog != null && mTimetableDialog.isShowing())
       return;
-    final Context context = requireContext().getApplicationContext();
     mTimetableDialog = new MaterialAlertDialogBuilder(requireActivity(), R.style.MwmTheme_AlertDialog)
                            .setTitle(R.string.download_over_mobile_header)
-                           .setMessage(Formatter.formatShortFileSize(context, bytes))
-                           .setPositiveButton(R.string.download,
-                                              (dialog, which)
-                                                  -> TimetableUpdates.updateNow(context, true /* isMeteredAllowed */))
-                           .setNegativeButton(R.string.cancel, (dialog, which) -> TimetableUpdates.refresh(context))
-                           .setOnCancelListener(dialog -> TimetableUpdates.refresh(context))
+                           .setMessage(Formatter.formatShortFileSize(requireContext(), bytes))
+                           .setPositiveButton(R.string.download, (dialog, which) -> onTimetableAnswer(true))
+                           .setNegativeButton(R.string.cancel, (dialog, which) -> onTimetableAnswer(false))
+                           .setOnCancelListener(dialog -> onTimetableAnswer(false))
                            .show();
   }
 

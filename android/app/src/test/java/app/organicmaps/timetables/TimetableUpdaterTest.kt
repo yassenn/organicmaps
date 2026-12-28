@@ -14,6 +14,8 @@ import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPOutputStream
 import kotlin.concurrent.thread
 import org.junit.After
@@ -174,6 +176,64 @@ class TimetableUpdaterTest {
     publish(entry("es", "2027-02-02", timetable("es", "2027-02-01")))
     assertEquals(Step.UPDATED, update().step)
     assertEquals(Step.UP_TO_DATE, update().step)
+  }
+
+  @Test
+  fun `the packed file is not downloaded again`() {
+    val data = timetable("es", "2027-02-01")
+    unpack("es", data)
+    // The same file, listed the day after.
+    publish(entry("es", "2027-02-02", data))
+    assertEquals(Step.UP_TO_DATE, update().step)
+    // Another one of the same time is kept at the next start of the app.
+    val other = timetable("es", "2027-02-01", extra = 6000)
+    publish(entry("es", "2027-02-02", other))
+    assertEquals(Step.UPDATED, update().step)
+    assertEquals(0, unpack("es", data))
+    assertArrayEquals(other, installed())
+    assertEquals(Step.UP_TO_DATE, update().step)
+  }
+
+  @Test
+  fun `an old file with a new date in the list is not used`() {
+    val data = timetable("es", "2027-02-01")
+    unpack("es", data)
+    publish(entry("es", "2027-03-01", timetable("es", "2027-01-01")))
+    assertEquals(Step.FAILED, update().step)
+    assertArrayEquals(data, installed())
+  }
+
+  @Test
+  fun `two updates at once download once`() {
+    unpack("es", timetable("es", "2027-01-01"))
+    publish(entry("es", "2027-02-01", timetable("es", "2027-02-01")))
+    val steps = CopyOnWriteArrayList<Step>()
+    // Both know the list before one of them starts.
+    val barrier = CyclicBarrier(2)
+    (1..2).map {
+      thread { steps += TimetableUpdates.update(updater(), object : () -> Boolean {
+        private var isFirst = true
+        override fun invoke(): Boolean {
+          if (isFirst) barrier.await(20, TimeUnit.SECONDS)
+          isFirst = false
+          return true
+        }
+      }) {}.step }
+    }.forEach { it.join() }
+    assertEquals(listOf(Step.UPDATED, Step.UPDATED), steps)
+    assertEquals(1, server.requests.count { "GET /es-" in it })
+  }
+
+  @Test
+  fun `a connection that is not free any more asks for the rest`() {
+    unpack("ma", timetable("ma", "2027-01-01"))
+    publish(entry("es", "2027-02-01", timetable("es", "2027-02-01")),
+        entry("ma", "2027-02-01", timetable("ma", "2027-02-01")))
+    var questions = 0
+    val state = TimetableUpdates.update(updater(), { ++questions <= 2 }) {}
+    assertEquals(Step.ASK, state.step)
+    assertEquals(server.answers.getValue("ma-20270201.sctt.gz").size.toLong(), state.bytes)
+    assertEquals(mapOf("es" to day("2027-02-01"), "ma" to day("2027-01-01")), files.getMadeDays())
   }
 
   @Test
@@ -412,6 +472,8 @@ class TimetableUpdaterTest {
     val texts = Step.entries.map { TimetableUpdates.getText(context, TimetableUpdates.State(it, 40, 5, days)) }
     assertEquals("ASK and IDLE only show the dates", Step.entries.size - 1, texts.toSet().size)
     assertTrue("$texts", texts.all { "Jan 5, 2027 – Feb 1, 2027" in it })
-    assertTrue(TimetableUpdates.getText(context, TimetableUpdates.State(Step.IDLE)).isNotEmpty())
+    assertTrue(TimetableUpdates.getText(context, TimetableUpdates.State(Step.IDLE, madeDays = listOf())).isNotEmpty())
+    // Nothing wrong is said before the dates are known.
+    assertEquals("", TimetableUpdates.getText(context, TimetableUpdates.State(Step.IDLE)))
   }
 }

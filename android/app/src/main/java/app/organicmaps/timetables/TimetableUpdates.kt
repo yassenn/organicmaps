@@ -2,6 +2,8 @@ package app.organicmaps.timetables
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.WorkerThread
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -42,8 +44,11 @@ object TimetableUpdates {
     FAILED,
   }
 
-  /** [bytes] is the size of the whole download, [madeDays] are the days of the timetables in use since 1970. */
-  data class State(val step: Step, val percent: Int = 0, val bytes: Long = 0, val madeDays: List<Long> = listOf())
+  /**
+   * [bytes] is the size of the whole download, [madeDays] are the days of the timetables in use since 1970, null while
+   * they are not known.
+   */
+  data class State(val step: Step, val percent: Int = 0, val bytes: Long = 0, val madeDays: List<Long>? = null)
 
   private const val TAG = "TimetableUpdates"
   private const val WORK = "UpdateTimetables"
@@ -122,8 +127,14 @@ object TimetableUpdates {
     return false
   }
 
-  internal fun runWork(context: Context, tries: Int, isStopped: () -> Boolean): Boolean =
-      isEnabled(context) && updateByItself(context, updater(context), today(), isStopped) && tries < MAX_TRIES
+  @WorkerThread
+  internal fun runWork(context: Context, tries: Int, isStopped: () -> Boolean): Boolean {
+    // A stopped work is started again without asking its result, so the tries are also counted here.
+    if (!isEnabled(context) || tries > MAX_TRIES) return false
+    // After an update of the app its own files may not be unpacked yet.
+    TimetableFiles.of(context).update(PackagedTimetables(context))
+    return updateByItself(context, updater(context), today(), isStopped) && tries < MAX_TRIES
+  }
 
   private fun today() = System.currentTimeMillis() / 86_400_000
 
@@ -134,7 +145,7 @@ object TimetableUpdates {
     val app = context.applicationContext
     thread(name = "timetable dates") {
       val days = getDays(app)
-      if (!isRunning.get()) mutableState.postValue(State(Step.IDLE, madeDays = days))
+      onMainThread { if (!isRunning.get()) mutableState.value = State(Step.IDLE, madeDays = days) }
     }
   }
 
@@ -154,11 +165,16 @@ object TimetableUpdates {
     }
     val format = DateFormat.getDateInstance(DateFormat.MEDIUM).apply { timeZone = TimeZone.getTimeZone("UTC") }
     // Two dates when the regions differ.
-    val dates = listOfNotNull(state.madeDays.firstOrNull(), state.madeDays.lastOrNull()).distinct()
+    val dates = listOfNotNull(state.madeDays?.firstOrNull(), state.madeDays?.lastOrNull()).distinct()
         .joinToString(" – ") { format.format(Date(it * 86_400_000)) }
-    val inUse = if (dates.isEmpty()) context.getString(RoutingR.string.timetable_update_none)
+    val inUse = if (state.madeDays == null) null
+        else if (dates.isEmpty()) context.getString(RoutingR.string.timetable_update_none)
         else context.getString(RoutingR.string.timetable_update_date, dates)
     return listOfNotNull(step, inUse).joinToString("\n")
+  }
+
+  private fun onMainThread(work: () -> Unit) {
+    Handler(Looper.getMainLooper()).post(work)
   }
 
   private fun getDays(context: Context) = TimetableFiles.of(context).getMadeDays().values.distinct().sorted()
@@ -168,7 +184,7 @@ object TimetableUpdates {
   fun updateNow(context: Context, isMeteredAllowed: Boolean) {
     val app = context.applicationContext
     if (!isRunning.compareAndSet(false, true)) return
-    val days = mutableState.value?.madeDays.orEmpty()
+    val days = mutableState.value?.madeDays
     mutableState.value = State(Step.CHECKING, madeDays = days)  // At once, so that a tap is answered.
     thread(name = "timetable update") {
       val last = try {
@@ -178,8 +194,10 @@ object TimetableUpdates {
         State(Step.FAILED)
       }
       val newDays = getDays(app)
-      isRunning.set(false)
-      mutableState.postValue(last.copy(madeDays = newDays))
+      onMainThread {
+        isRunning.set(false)
+        mutableState.value = last.copy(madeDays = newDays)
+      }
     }
   }
 
@@ -187,24 +205,25 @@ object TimetableUpdates {
   internal fun update(updater: TimetableUpdater, isFree: () -> Boolean, show: (State) -> Unit): State {
     var updated = 0
     var last = Step.UP_TO_DATE
+    var total = 0L
+    var before = 0L
     try {
       val found = updater.check()
       if (found.needsNewerApp) return State(Step.NEEDS_NEWER_APP)
-      val total = found.newer.sumOf { it.packedSize }
+      total = found.newer.sumOf { it.packedSize }
       if (total == 0L) return State(Step.UP_TO_DATE)
       if (!isFree()) return State(Step.ASK, bytes = total)
-      var before = 0L
       var percent = -1
       for (file in found.newer) {
         try {
-          val isInstalled = updater.download(file, { false }) { bytes ->
+          updater.download(file, { false }, isFree) { bytes ->
             val now = ((before + bytes) * 100 / total).toInt()
             if (now != percent) {
               percent = now
               show(State(Step.DOWNLOADING, now, total))
             }
           }
-          if (isInstalled) ++updated
+          ++updated
         } catch (e: TimetableUpdater.BadFileException) {
           Logger.w(TAG, "A timetable is not used", e)
           last = Step.FAILED
@@ -214,6 +233,8 @@ object TimetableUpdates {
     } catch (e: TimetableUpdater.BadFileException) {
       Logger.w(TAG, "The list of timetables is not used", e)
       last = Step.FAILED
+    } catch (_: TimetableUpdater.NotFreeException) {
+      return State(Step.ASK, bytes = total - before)
     } catch (_: TimetableUpdater.NoSpaceException) {
       last = Step.NO_SPACE
     } catch (e: IOException) {

@@ -81,6 +81,9 @@ class TimetableUpdater(
 
   class NoSpaceException : IOException("Not enough free space")
 
+  /** The connection costs money now. */
+  class NotFreeException : IOException("Not a free connection")
+
   class CancelledException : IOException("Cancelled")
 
   data class Found(val newer: List<ListedTimetable>, val needsNewerApp: Boolean = false)
@@ -101,33 +104,47 @@ class TimetableUpdater(
   fun check(): Found {
     val text = server.open(LIST)?.use { String(readAll(it, MAX_LIST_BYTES), Charsets.UTF_8) } ?: return Found(listOf())
     val list = parse(text) ?: return Found(listOf(), needsNewerApp = true)
-    val days = files.getMadeDays()
     val regions = getRegions()
-    return Found(list.filter { file ->
-      val made = days[file.region]
-      file.region in regions &&
-          (made == null || file.madeDay > made || validUntil(files.getFile(file.region)) == null)
-    })
+    return Found(list.filter { it.region in regions && isNewer(it) })
   }
 
-  /** Downloads one file and puts it into use. [onBytes] gets the downloaded bytes so far. */
-  fun download(file: ListedTimetable, isCancelled: () -> Boolean, onBytes: (Long) -> Unit = {}): Boolean =
-      DOWNLOAD_LOCK.withLock {
-        files.removeDownloads()
-        if (!files.hasSpaceFor(file.size)) throw NoSpaceException()
-        val target = files.getDownload(file.region)
-        try {
-          val input = server.open(file.name) ?: throw IOException("${file.name} is gone")
-          input.use { unpack(it, file, target, isCancelled, onBytes) }
-          if (TimetableHeader.read(target)?.region != file.region || validUntil(target) == null) {
-            throw BadFileException("${file.name} is not a timetable of ${file.region}")
-          }
-          val isCurrentReadable = validUntil(files.getFile(file.region)) != null
-          files.install(file.region, file.madeDay, isForced = !isCurrentReadable)
-        } finally {
-          target.delete()
+  private fun isNewer(file: ListedTimetable): Boolean {
+    val made = files.getMadeDays()[file.region] ?: return true
+    return (file.madeDay > made && !files.isPacked(file.region, file.sha256)) || !isReadable(files.getFile(file.region))
+  }
+
+  private fun isReadable(file: File) = validUntil(file) != null
+
+  /**
+   * Downloads one file and puts it into use, unless that has happened while this call waited for another download.
+   * [onBytes] gets the downloaded bytes so far.
+   */
+  fun download(file: ListedTimetable, isCancelled: () -> Boolean, isFree: () -> Boolean = { true },
+               onBytes: (Long) -> Unit = {}) {
+    DOWNLOAD_LOCK.withLock {
+      if (!isNewer(file)) return
+      if (isCancelled()) throw CancelledException()
+      if (!isFree()) throw NotFreeException()
+      files.removeDownloads()
+      if (!files.hasSpaceFor(file.size)) throw NoSpaceException()
+      val target = files.getDownload(file.region)
+      try {
+        val input = server.open(file.name) ?: throw IOException("${file.name} is gone")
+        input.use { unpack(it, file, target, isCancelled, onBytes) }
+        val header = TimetableHeader.read(target)
+        if (header?.region != file.region || !isReadable(target)) {
+          throw BadFileException("${file.name} is not a timetable of ${file.region}")
         }
+        val current = files.getFile(file.region)
+        if (header.built < (TimetableHeader.read(current)?.built ?: 0) && isReadable(current)) {
+          throw BadFileException("${file.name} is older than the list says")
+        }
+        files.install(file.region, file.madeDay, ::isReadable)
+      } finally {
+        target.delete()
       }
+    }
+  }
 
   private fun unpack(input: InputStream, file: ListedTimetable, target: File, isCancelled: () -> Boolean,
                      onBytes: (Long) -> Unit) {

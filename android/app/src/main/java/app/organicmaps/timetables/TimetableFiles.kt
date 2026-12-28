@@ -99,7 +99,10 @@ class TimetableFiles(private val folder: File, private val freeBytes: () -> Long
         val current = TimetableHeader.read(file)
         if (current != null) {
           val packed = source.open(name).use { TimetableHeader.read(it) }
-          if (packed != null && packed.built < current.built) continue
+          // At the same time it is mostly the same file, and the day of the list is worth keeping.
+          val isKept = packed != null &&
+              (packed.built < current.built || (packed.built == current.built && isDownloaded(name)))
+          if (isKept) continue
         }
         folder.mkdirs()
         if (freeBytes() < info.size + SPARE_BYTES) throw IOException("Not enough free space")
@@ -148,14 +151,17 @@ class TimetableFiles(private val folder: File, private val freeBytes: () -> Long
     return freeBytes() >= size + SPARE_BYTES
   }
 
-  /** Puts a checked download into use, unless the app has unpacked a newer file meanwhile. [isForced]: in any case. */
-  internal fun install(region: String, madeDay: Long, isForced: Boolean): Boolean = synchronized(LOCK) {
-    if (!isForced && (getMadeDays()[region] ?: -1) >= madeDay) return false
+  /** Puts a checked download into use, unless the app has unpacked a newer file meanwhile. */
+  internal fun install(region: String, madeDay: Long, isReadable: (File) -> Boolean): Boolean = synchronized(LOCK) {
     val file = getFile(region)
+    if ((getMadeDays()[region] ?: -1) >= madeDay && isReadable(file)) return false
     if (!getDownload(region).renameTo(file)) throw IOException("Can't replace ${file.name}")
     File(folder, "${file.name}$VERSION").writeText("$DOWNLOADED $madeDay")
     true
   }
+
+  /** Whether the file of the app package is exactly this one. */
+  internal fun isPacked(region: String, sha256: String) = readVersion("$region$EXTENSION").startsWith("$sha256 ")
 
   private fun isDownloaded(name: String) = readVersion(name).startsWith("$DOWNLOADED ")
 
