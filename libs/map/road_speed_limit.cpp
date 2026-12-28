@@ -156,6 +156,13 @@ std::string SureRoadNumber(std::vector<NumberedRoad> const & roads, m2::PointD c
   return mine.m_ref;
 }
 
+bool HaveCommonNumber(std::string const & ref1, std::string const & ref2)
+{
+  auto const refs1 = ReadRefs(ref1);
+  auto const refs2 = ReadRefs(ref2);
+  return std::find_first_of(refs1.begin(), refs1.end(), refs2.begin(), refs2.end()) != refs1.end();
+}
+
 std::string PlainNumbers(std::string const & ref)
 {
   std::string numbers;

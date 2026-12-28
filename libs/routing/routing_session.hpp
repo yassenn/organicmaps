@@ -68,6 +68,8 @@ public:
   /// \returns true if a new route is in process of building rebuilding or
   /// if a route is being rebuilt in case the user left the route, and false otherwise.
   bool IsBuilding() const;
+  /// Unlike IsBuilding() it stays true while the user goes on along the old route: that makes the state OnRoute.
+  bool IsCalculating() const;
   bool IsBuildingOnly() const;
   bool IsRebuildingOnly() const;
   bool IsFinished() const;
@@ -131,6 +133,9 @@ public:
   void SetRoutingCallbacks(ReadyCallback const & buildReadyCallback, ReadyCallback const & rebuildReadyCallback,
                            NeedMoreMapsCallback const & needMoreMapsCallback,
                            RemoveRouteCallback const & removeRouteCallback);
+  /// \brief Sets a callback which is called when a route could not be rebuilt because of road blocks. The former
+  /// route stays.
+  void SetRebuildFailedCallback(RemoveRouteCallback const & rebuildFailedCallback);
   void SetProgressCallback(ProgressCallback const & progressCallback);
   /// \brief Sets a callback which is called when one more variant is added to the end of the shown result.
   /// The active route is still the same then.
@@ -253,6 +258,7 @@ private:
   ReadyCallback m_rebuildReadyCallback;
   NeedMoreMapsCallback m_needMoreMapsCallback;
   RemoveRouteCallback m_removeRouteCallback;
+  RemoveRouteCallback m_rebuildFailedCallback;
   ProgressCallback m_progressCallback;
   RouteCallback m_extraRouteCallback;
   CheckpointCallback m_checkpointCallback;

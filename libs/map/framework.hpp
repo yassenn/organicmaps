@@ -10,6 +10,7 @@
 #include "map/position_provider.hpp"
 #include "map/power_management/power_management_schemas.hpp"
 #include "map/power_management/power_manager.hpp"
+#include "map/road_closure.hpp"
 #include "map/routing_manager.hpp"
 #include "map/routing_mark.hpp"
 #include "map/hazard_mark.hpp"
@@ -62,6 +63,7 @@
 #include "std/target_os.hpp"
 
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <map>
 #include <memory>
@@ -719,20 +721,16 @@ public:
   /// The numbers of all roads within 100 m of |ll|, separated by ';'. Any thread, like GetRoadNumber.
   std::string GetRoadNumbersAround(ms::LatLon const & ll) const;
 
-  /// Closes, for the car router, the road segment nearest to each of |closures| (both directions).
+  /// Finds the roads of |closures| in the maps for SetRoadClosures, for |budget| of time (see road_closure::Finder).
+  /// Any thread but the UI one. \returns false when there are more to find.
+  bool ReadRoadClosures(std::vector<road_closure::Closure> const & closures, std::chrono::milliseconds budget);
+
+  /// Closes the roads of |closures| found so far for the car router.
   /// \returns true when the current route crossed a newly closed segment and is being rebuilt.
-  bool SetRoadClosures(std::vector<ms::LatLon> const & closures);
+  bool SetRoadClosures(std::vector<road_closure::Closure> const & closures);
 
 private:
-  struct ClosureSnap
-  {
-    FeatureID m_featureId;
-    uint16_t m_segmentIdx = 0;
-  };
-  // Road segment each closure position snapped to (nullopt: no car road near). Snapping reads map
-  // features, so it runs once per position for the maps registered at m_closureSnapsGeneration.
-  std::map<std::pair<double, double>, std::optional<ClosureSnap>> m_closureSnaps;
-  uint64_t m_closureSnapsGeneration = 0;
+  road_closure::Finder m_roadClosureFinder{road_closure::MakeReader(m_featuresFetcher.GetDataSource())};
   // Bumped whenever a map is registered or deregistered (any thread).
   std::atomic<uint64_t> m_mapsGeneration{1};
 

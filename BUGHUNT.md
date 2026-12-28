@@ -32,6 +32,7 @@ On top of the fixes above, for a later version.
 | Id | Severity | Problem | Fix | Test |
 |---|---|---|---|---|
 | BUG-011 | wrong warnings | Average-speed sections warned at their stored point, for DGT the middle, kilometres after the entry and sometimes off the road, so not at all on a route | They warn at the entry, whatever was answered about the camera's side. A camera or another row of the section standing there speaks for both. A driver who joins later is told at the stored point | `CameraSectionTest` |
+| BUG-012 | wrong route | A side road could lead a route into the middle of a closed stretch, as only its two ends were blocked | The map engine follows the numbered road from one end to the other and blocks it in the closed direction, which is now read from the feeds. Where it cannot (no number on the way, or the direction of a dual carriageway is unknown), that road is blocked at the two ends. Each closure is read from the maps once, off the UI thread | `road_closure_tests.cpp`, `RoadClosuresTest` |
 | BUG-013 | wrong place | A report was placed where the car was at the last tap | It is placed where the car was when the sheet was opened, if that fix was fresh and the sheet was not open for minutes | the choice: `ReportPositionTest` |
 | BUG-014 | display | The report and random drive sheets came back empty after a rotation | What was picked is saved with the screen | no test |
 | BUG-015 | stale data | After the clock is set back, stored areas and the DGT lists counted as fresh until the old time | A time in the future counts as no time | areas: yes, DGT lists: no |
@@ -39,13 +40,11 @@ On top of the fixes above, for a later version.
 
 An independent review of this round found cases in which the first version of BUG-011 kept silent (turning
 round near the entry, an "other side" answer, parked near the entry, a camera at the entry that had spoken). They
-are fixed and tested. It also stopped BUG-012, see below.
+are fixed and tested. It also stopped the first fix of BUG-012, which guessed points on the straight line between the
+ends and could block the open carriageway or a road that crosses.
 
 ## Open
 
-- BUG-012: a side road can lead a route into the middle of a closed stretch, as only its two ends are blocked.
-  Points between the ends were tried and taken out: placed by the straight line, they could block the open
-  carriageway or a road that crosses. It needs the map engine to block the numbered road in the closed direction.
 - A section without a heading still warns at its stored point to who drives the other way, so a road with a section
   each way can warn twice.
 - Live incidents without an end time stay while the phone is offline. A plain expiry would also remove them

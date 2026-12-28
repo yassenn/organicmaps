@@ -54,6 +54,8 @@ set(SRC
   power_management/power_management_schemas.hpp
   raster_tile_provider.cpp
   raster_tile_provider.hpp
+  road_closure.cpp
+  road_closure.hpp
   road_speed_limit.cpp
   road_speed_limit.hpp
   route_highlights.cpp

@@ -740,6 +740,8 @@ struct RouterSteps
   End m_end = End::Ok;
   // Fail to find even the main route. Waits for one Allow().
   atomic<bool> m_noRoute{false};
+  // Of the last request. Read it when that is finished.
+  m2::PointD m_start;
 };
 
 // Router which returns the main route at once and |extraCount| variants one by one, when the test allows.
@@ -757,11 +759,12 @@ public:
     m_steps->m_style = style;
   }
 
-  RouterResultCode CalculateRoute(Checkpoints const & /* checkpoints */, m2::PointD const & /* startDirection */,
+  RouterResultCode CalculateRoute(Checkpoints const & checkpoints, m2::PointD const & /* startDirection */,
                                   bool /* adjust */, bool /* needAlternatives */, RouterDelegate const & delegate,
                                   RoutesResult & result) override
   {
     m_isCalculating = true;
+    m_steps->m_start = checkpoints.GetStart();
     ++m_steps->m_started;
     auto const code = Calculate(delegate, result);
     m_isCalculating = false;
@@ -1167,6 +1170,63 @@ UNIT_CLASS_TEST(ExtraRoutesTest, ExtraRoutes_PickKeptIfRoadBlockRebuildFails)
   TEST_EQUAL(m_steps->m_clears, clears + 1, ());
   TEST_EQUAL(m_steps->m_style.load(), RouteStyle::Alternative, ());
   OnGui([&] { m_session->RouteCall([](RoutesResult const & result) { TEST_EQUAL(result.m_activeIdx, 1, ()); }); });
+}
+
+// The user goes on along the old route while a new one is calculated because of closed roads.
+UNIT_CLASS_TEST(ExtraRoutesTest, RoadBlocks_CalculationIsSeenWhileMoving)
+{
+  Init(0 /* extraCount */);
+  m_steps->Allow(1);
+  WaitFor([&] { return m_steps->m_finished == 1; });
+
+  int failed = 0;
+  m2::PointD const position(0., 2.);
+  m_steps->m_noRoute = true;
+  OnGui([&]
+  {
+    TEST(!m_session->IsCalculating(), ());
+    m_session->SetRebuildFailedCallback([&](RouterResultCode code)
+    {
+      TEST_EQUAL(code, RouterResultCode::RouteNotFound, ());
+      TEST(!m_session->IsCalculating(), ());
+      ++failed;
+    });
+    TEST(m_session->EnableFollowMode(), ());
+    m_session->SetRoadBlocks({}, true /* rebuild */);
+    TEST(m_session->IsCalculating(), ());
+
+    location::GpsInfo info;
+    info.m_horizontalAccuracy = 5;
+    info.m_latitude = mercator::YToLat(kTestRoute.front().y);
+    info.m_longitude = mercator::XToLon(kTestRoute.front().x);
+    m_session->SetUserCurrentPosition(kTestRoute.front());
+    m_session->OnLocationPositionChanged(info);
+    TEST(m_session->IsOnRoute(), ());
+    TEST(!m_session->IsBuilding(), ());
+    TEST(m_session->IsCalculating(), ());
+  });
+  m_steps->Allow(1);
+  WaitFor([&] { return failed == 1; });
+
+  // Once more, and again before the next position comes: from where the user is, not where the old route began.
+  OnGui([&]
+  {
+    m_session->SetRoadBlocks({}, true /* rebuild */);
+    m_session->SetUserCurrentPosition(position);
+  });
+  m_steps->Allow(1);
+  WaitFor([&] { return failed == 2; });
+  OnGui([&]
+  {
+    TEST(m_session->IsRebuildingOnly(), ());
+    m_session->SetRoadBlocks({}, true /* rebuild */);
+  });
+  m_steps->Allow(1);
+  WaitFor([&] { return failed == 3; });
+  TEST_EQUAL(m_steps->m_start, position, ());
+  TEST_EQUAL(m_removed, 0, ());
+
+  OnGui([&] { m_session->SetRebuildFailedCallback(nullptr); });
 }
 
 // The main route is queued for the busy gui thread when the whole request is dropped.

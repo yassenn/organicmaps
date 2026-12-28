@@ -34,6 +34,11 @@ data class Hazard @JvmOverloads constructor(
   @SerializedName("severity") val severity: String? = null,
   /** Set on a zone whose place is an estimate: how far off it may be, metres. Null: the place is confirmed. */
   @SerializedName("approx_m") val approxM: Int? = null,
+  /**
+   * On a live incident: true when it is for both directions of its road, false when it is only for who drives from
+   * the first point of [line] to the last, null when the source does not say.
+   */
+  @SerializedName("both_ways") val isBothWays: Boolean? = null,
   /** An average-speed section placed at its entry to warn there ([CameraSection]); never stored. */
   @Transient val isSectionEntry: Boolean = false,
 ) {

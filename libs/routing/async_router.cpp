@@ -235,6 +235,12 @@ void AsyncRouter::CancelExtraRoutes()
     m_delegateProxy->CancelExtraRoutes();
 }
 
+bool AsyncRouter::IsCalculating()
+{
+  lock_guard ul(m_guard);
+  return m_delegateProxy && !m_delegateProxy->IsAnswered();
+}
+
 void AsyncRouter::CancelRequest()
 {
   lock_guard ul(m_guard);

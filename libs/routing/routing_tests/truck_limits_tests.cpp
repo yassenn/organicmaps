@@ -5,11 +5,15 @@
 #include "routing/edge_estimator.hpp"
 #include "routing/geometry.hpp"
 #include "routing/index_graph_starter.hpp"
+#include "routing/traffic_stash.hpp"
 #include "routing/truck/road_limits.hpp"
 #include "routing/truck/truck_area.hpp"
 #include "routing/truck/truck_limit.hpp"
 
 #include "routing_common/maxspeed_conversion.hpp"
+
+#include "traffic/traffic_cache.hpp"
+#include "traffic/traffic_info.hpp"
 
 #include "indexer/classificator_loader.hpp"
 
@@ -304,6 +308,7 @@ UNIT_TEST(Truck_NoData)
   TEST_EQUAL(GetStopped(damaged, {{0, 0}, {300, 0}}), "", ());
 }
 
+//      *-------4-------*        2500 m to the north, only if asked for
 //      *-------1-------*        1500 m to the north
 //      |               |
 // *-2--*-------0-------*--3--*
@@ -317,11 +322,25 @@ public:
     case 0: return {{0, 0}, {900, 0}, {1100, 0}, {2000, 0}};
     case 1: return {{0, 0}, {0, 1500}, {2000, 1500}, {2000, 0}};
     case 2: return {{-500, 0}, {0, 0}};
+    case 4: return {{0, 0}, {-10, 2500}, {2010, 2500}, {2000, 0}};
     default: return {{2000, 0}, {2500, 0}};
     }
   }
 
   TruckRouteTest() { classificator::Load(); }
+
+  // Closes road 0 in both directions, as RoutingManager::SetRoadBlocks does.
+  void CloseDirectRoad()
+  {
+    traffic::TrafficInfo::Coloring coloring;
+    for (uint16_t i = 0; i < 3; ++i)
+      for (uint8_t const dir : {traffic::TrafficInfo::RoadSegmentId::kForwardDirection,
+                                traffic::TrafficInfo::RoadSegmentId::kReverseDirection})
+        coloring[{0 /* fid */, i, dir}] = traffic::SpeedGroup::TempBlock;
+    auto numMwmIds = std::make_shared<NumMwmIds>();
+    m_closures = std::make_shared<TrafficStash>(m_trafficCache, numMwmIds);
+    m_closures->SetColoring(kTestNumMwmId, std::make_shared<traffic::TrafficInfo::Coloring const>(coloring));
+  }
 
   struct Result
   {
@@ -333,7 +352,7 @@ public:
               m2::PointD const & start = {-400, 0}, uint32_t startRoad = 2, uint32_t startSegment = 0)
   {
     auto loader = std::make_unique<TestGeometryLoader>();
-    for (uint32_t id = 0; id < 4; ++id)
+    for (uint32_t id = 0; id < (m_hasThirdWay ? 5 : 4); ++id)
     {
       RoadGeometry::Points points;
       for (auto const & p : GetPoints(hasWayAround || id != 1 ? id : 0))
@@ -346,8 +365,13 @@ public:
                                  MakeJoint({{3, 1}})};
     if (hasWayAround)
       joints[1] = MakeJoint({{0, 3}, {1, 3}, {3, 0}});
+    if (m_hasThirdWay)
+    {
+      joints[0] = MakeJoint({{0, 0}, {1, 0}, {2, 1}, {4, 0}});
+      joints[1] = MakeJoint({{0, 3}, {1, 3}, {3, 0}, {4, 3}});
+    }
 
-    auto const estimator = CreateEstimatorForCar(nullptr /* trafficStash */);
+    auto const estimator = CreateEstimatorForCar(m_closures);
     estimator->SetTruckLimits(std::move(limits));
     auto graph = BuildWorldGraph(std::move(loader), estimator, joints);
 
@@ -378,6 +402,15 @@ public:
   }
 
   static std::vector<LimitedRoad> OnDirectRoad(Limit const & limit) { return {{{limit}, {{900, 0}, {1100, 0}}}}; }
+
+  static std::vector<LimitedRoad> OnSecondRoad(Limit const & limit) { return {{{limit}, {{0, 1500}, {2000, 1500}}}}; }
+
+protected:
+  bool m_hasThirdWay = false;
+
+private:
+  traffic::TrafficCache m_trafficCache;
+  std::shared_ptr<TrafficStash> m_closures;
 };
 
 using Roads = std::set<uint32_t>;
@@ -411,6 +444,22 @@ UNIT_CLASS_TEST(TruckRouteTest, Truck_BanRatherThanLowBridge)
   TEST_EQUAL(Calc(MakeLimits(OnBothRoads(kLowBridge, ban))).m_roads, Roads({1, 2, 3}), ());
   TEST_EQUAL(Calc(MakeLimits(OnBothRoads(kLowBridge, ban)), false /* isForward */).m_roads, Roads({1, 2, 3}), ());
   TEST_EQUAL(Calc(MakeLimits(OnBothRoads(ban, kLowBridge))).m_roads, Roads({0, 2, 3}), ());
+}
+
+// One road is closed and another has a low bridge, on the same trip.
+UNIT_CLASS_TEST(TruckRouteTest, Truck_ClosedRoadAndLowBridge)
+{
+  auto const bridge = OnSecondRoad(kLowBridge);
+  m_hasThirdWay = true;
+  TEST_EQUAL(Calc(MakeLimits(bridge)).m_roads, Roads({0, 2, 3}), ("Nothing is closed"));
+  CloseDirectRoad();
+  TEST_EQUAL(Calc(nullptr).m_roads, Roads({1, 2, 3}), ("Not a truck"));
+  for (bool const isForward : {true, false})
+    TEST_EQUAL(Calc(MakeLimits(bridge), isForward).m_roads, Roads({2, 3, 4}), (isForward));
+
+  // Without a third way there is still a route, and not through the closure.
+  m_hasThirdWay = false;
+  TEST_EQUAL(Calc(MakeLimits(bridge)).m_roads, Roads({1, 2, 3}), ());
 }
 
 UNIT_CLASS_TEST(TruckRouteTest, Truck_NoWayAround)

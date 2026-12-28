@@ -86,6 +86,7 @@ object DgtLiveFeed {
           road = road(rec),
           line = line(rec),
           severity = if (type == HazardType.TRAFFIC_JAM) jamSeverity(rec) else null,
+          isBothWays = isBothWays(rec),
         )
       )
     }
@@ -227,6 +228,21 @@ object DgtLiveFeed {
       if (from != null && to != null && from != to) return listOf(from, to)
     }
     return null
+  }
+
+  /**
+   * Catalonia says "bothWays" or a compass direction. DGT says "both", "positive" (the kilometres go up) or "negative"
+   * in a field of its own; one that does not fit the kilometres of the two ends leaves it open which side is meant.
+   */
+  private fun isBothWays(rec: Element): Boolean? {
+    val onRoad = firstText(rec, "tpegDirectionRoad")?.lowercase()
+    if (onRoad == "both" || firstText(rec, "tpegDirection").equals("bothWays", ignoreCase = true)) return true
+    if (onRoad == "positive" || onRoad == "negative") {
+      val from = all(rec, "from").firstNotNullOfOrNull { firstText(it, "kilometerPoint") }?.toDoubleOrNull()
+      val to = all(rec, "to").firstNotNullOfOrNull { firstText(it, "kilometerPoint") }?.toDoubleOrNull()
+      return if (from != null && to != null && from != to && (from < to) == (onRoad == "positive")) false else null
+    }
+    return if (heading(rec) != null) false else null
   }
 
   /** Same as import_dgt_live._severity: stopped/queuing traffic is "heavy", the rest "moderate". */

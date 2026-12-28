@@ -48,6 +48,7 @@
 
 #include <algorithm>
 #include <map>
+#include <set>
 
 using namespace routing;
 
@@ -412,10 +413,17 @@ RoutingManager::RoutingManager(Callbacks && callbacks, Delegate & delegate)
       std::make_unique<DriveRecorder>(*m_driveHistory, [this]() { SaveDriveHistory(m_driveHistory); }));
 
   m_routingSession.SetRoutingCallbacks([this](RoutesResult const & result, RouterResultCode code)
-  { OnBuildRouteReady(result, code); }, [this](RoutesResult const & result, RouterResultCode code)
-  { OnRebuildRouteReady(result, code); }, [this](uint64_t routeId, storage::CountriesSet const & absentCountries)
+  {
+    OnBuildRouteReady(result, code);
+    CheckRoadBlocks(code);
+  }, [this](RoutesResult const & result, RouterResultCode code)
+  {
+    OnRebuildRouteReady(result, code);
+    CheckRoadBlocks(code);
+  }, [this](uint64_t routeId, storage::CountriesSet const & absentCountries)
   { OnNeedMoreMaps(routeId, absentCountries); }, [this](RouterResultCode code) { OnRemoveRoute(code); });
 
+  m_routingSession.SetRebuildFailedCallback([this](RouterResultCode code) { CheckRoadBlocks(code); });
   m_routingSession.SetExtraRouteCallback([this](RoutesResult const & result) { OnExtraRouteReady(result); });
 
   m_routingSession.SetCheckpointCallback([this](size_t passedCheckpointIdx)
@@ -643,40 +651,75 @@ bool RoutingManager::SetRoadBlocks(traffic::AllMwmTrafficInfo && blocks)
       std::equal(blocks.begin(), blocks.end(), m_roadBlocks.begin(),
                  [&](auto const & a, auto const & b) { return a.first == b.first && sameColoring(a, b); }))
   {
-    return false;  // Unchanged: no rebuild, even when the route cannot avoid a closure.
+    return false;
   }
+
+  // A route that is being built is not started again: that would take longer, and from where the old one began.
+  // CheckRoadBlocks looks at it when it is there.
+  bool const isBuilding = m_routingSession.IsCalculating();
+  if (isBuilding)
+    m_routeBlocks.OnChangeWhileBuilding(m_roadBlocks);
   m_roadBlocks = std::move(blocks);
+  bool const isRebuildNeeded = !isBuilding && HasNewBlockOnRoute();
+  m_routingSession.SetRoadBlocks(m_roadBlocks, isRebuildNeeded);
+  return isRebuildNeeded;
+}
 
-  bool crossesBlock = false;
-  if (auto const * route = m_routingSession.GetRoute(); route && m_numMwmIDs)
+void RoutingManager::CheckRoadBlocks(RouterResultCode code)
+{
+  if (m_routeBlocks.OnRouteReady(m_roadBlocks, code == RouterResultCode::NoError))
+    RebuildIfNewBlockOnRoute();
+}
+
+void RoutingManager::RebuildIfNewBlockOnRoute()
+{
+  // After everybody has got the route.
+  GetPlatform().RunTask(Platform::Thread::Gui, [this]()
   {
-    // Closed segments by country name, as route segments carry the router's NumMwmId.
-    std::map<std::string, traffic::TrafficInfo::Coloring const *> byCountry;
-    for (auto const & [mwmId, coloring] : m_roadBlocks)
-      if (mwmId.IsAlive())
-        byCountry[mwmId.GetInfo()->GetCountryName()] = coloring.get();
+    if (!m_routingSession.IsCalculating() && HasNewBlockOnRoute())
+      m_routingSession.SetRoadBlocks(m_roadBlocks, true /* rebuild */);
+  });
+}
 
-    for (auto const & routeSegment : route->GetRouteSegments())
-    {
-      auto const & segment = routeSegment.GetSegment();
-      if (!m_numMwmIDs->ContainsFileForMwm(segment.GetMwmId()))
-        continue;
-      auto const it = byCountry.find(m_numMwmIDs->GetFile(segment.GetMwmId()).GetName());
-      if (it == byCountry.end())
-        continue;
-      traffic::TrafficInfo::RoadSegmentId const id(
-          segment.GetFeatureId(), static_cast<uint16_t>(segment.GetSegmentIdx()),
-          segment.IsForward() ? traffic::TrafficInfo::RoadSegmentId::kForwardDirection
-                              : traffic::TrafficInfo::RoadSegmentId::kReverseDirection);
-      if (it->second->count(id) != 0)
-      {
-        crossesBlock = true;
-        break;
-      }
-    }
+bool RoutingManager::HasNewBlockOnRoute() const
+{
+  auto const route = m_routingSession.GetRoute();
+  if (!route || !m_numMwmIDs)
+    return false;
+
+  // Closed segments by country name, as route segments carry the router's NumMwmId.
+  using Blocks = std::map<std::string, traffic::TrafficInfo::Coloring const *>;
+  auto const byCountry = [](traffic::AllMwmTrafficInfo const & blocks)
+  {
+    Blocks res;
+    for (auto const & [mwmId, coloring] : blocks)
+      if (mwmId.IsAlive())
+        res[mwmId.GetInfo()->GetCountryName()] = coloring.get();
+    return res;
+  };
+  auto const now = byCountry(m_roadBlocks);
+  auto const before = byCountry(m_routeBlocks.BuiltWith());
+  auto const isClosed = [](Blocks const & blocks, std::string const & country,
+                           traffic::TrafficInfo::RoadSegmentId const & segment)
+  {
+    auto const it = blocks.find(country);
+    return it != blocks.end() && it->second->count(segment) != 0;
+  };
+
+  for (auto const & routeSegment : route->GetRouteSegments())
+  {
+    auto const & segment = routeSegment.GetSegment();
+    if (!m_numMwmIDs->ContainsFileForMwm(segment.GetMwmId()))
+      continue;
+    auto const & country = m_numMwmIDs->GetFile(segment.GetMwmId()).GetName();
+    traffic::TrafficInfo::RoadSegmentId const id(segment.GetFeatureId(), static_cast<uint16_t>(segment.GetSegmentIdx()),
+                                                 segment.IsForward()
+                                                     ? traffic::TrafficInfo::RoadSegmentId::kForwardDirection
+                                                     : traffic::TrafficInfo::RoadSegmentId::kReverseDirection);
+    if (isClosed(now, country, id) && !isClosed(before, country, id))
+      return true;
   }
-  m_routingSession.SetRoadBlocks(m_roadBlocks, crossesBlock);
-  return crossesBlock;
+  return false;
 }
 
 void RoutingManager::Init(std::shared_ptr<routing::NumMwmIds> ptr)
@@ -1250,6 +1293,8 @@ bool RoutingManager::SwapActiveAlternative(size_t idx)
   { hasWarnings = InsertRoute(result); });
   LoadRouteHeights();
   CallRouteBuilded(hasWarnings ? RouterResultCode::HasWarnings : RouterResultCode::NoError, storage::CountriesSet());
+  // The variants that were not active have not been looked at.
+  RebuildIfNewBlockOnRoute();
   return true;
 }
 
@@ -1877,7 +1922,10 @@ void RoutingManager::CheckLocationForRouting(location::GpsInfo const & info)
   {
     m_routingSession.RebuildRoute(mercator::FromLatLon(info.m_latitude, info.m_longitude),
                                   [this](RoutesResult const & result, RouterResultCode code)
-    { OnRebuildRouteReady(result, code); }, nullptr /* needMoreMapsCallback */, nullptr /* removeRouteCallback */,
+    {
+      OnRebuildRouteReady(result, code);
+      CheckRoadBlocks(code);
+    }, nullptr /* needMoreMapsCallback */, [this](RouterResultCode code) { CheckRoadBlocks(code); },
                                   RouterDelegate::kNoTimeout, SessionState::RouteRebuilding,
                                   true /* adjustToPrevRoute */);
   }

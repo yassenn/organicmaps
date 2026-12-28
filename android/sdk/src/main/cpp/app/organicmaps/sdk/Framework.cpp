@@ -70,6 +70,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -808,6 +809,41 @@ void Framework::OnPowerSchemeChanged(power_management::Scheme const actualScheme
  *             \/
  */
 
+namespace
+{
+// RoadClosures.Result.directions
+road_closure::Direction ToDirection(jint direction)
+{
+  switch (direction)
+  {
+  case 1: return road_closure::Direction::OneWay;
+  case 2: return road_closure::Direction::BothWays;
+  default: return road_closure::Direction::Unknown;
+  }
+}
+
+std::vector<road_closure::Closure> ToRoadClosures(JNIEnv * env, jdoubleArray jLatLons, jobjectArray jRoads,
+                                                  jintArray jDirections)
+{
+  jsize const count = std::min({env->GetArrayLength(jLatLons) / 4, env->GetArrayLength(jRoads), env->GetArrayLength(jDirections)});
+  std::vector<jdouble> latLons(count * 4);
+  env->GetDoubleArrayRegion(jLatLons, 0, count * 4, latLons.data());
+  std::vector<jint> directions(count);
+  env->GetIntArrayRegion(jDirections, 0, count, directions.data());
+
+  std::vector<road_closure::Closure> closures;
+  closures.reserve(count);
+  for (jsize i = 0; i < count; ++i)
+  {
+    jni::TScopedLocalRef const road(env, env->GetObjectArrayElement(jRoads, i));
+    double const * p = &latLons[i * 4];
+    closures.push_back({ms::LatLon(p[0], p[1]), ms::LatLon(p[2], p[3]),
+                        jni::ToNativeString(env, static_cast<jstring>(road.get())), ToDirection(directions[i])});
+  }
+  return closures;
+}
+}  // namespace
+
 extern "C"
 {
 void CallRoutingListener(std::shared_ptr<jobject> listener, int errorCode, storage::CountriesSet const & absentMaps)
@@ -1206,17 +1242,18 @@ JNIEXPORT jstring Java_app_organicmaps_sdk_Framework_nativeGetRoadNumbersAround(
   return jni::ToJavaString(env, frm()->GetRoadNumbersAround(ms::LatLon(lat, lon)));
 }
 
-JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeSetRoadClosures(JNIEnv * env, jclass,
-                                                                           jdoubleArray jLatLons)
+JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeReadRoadClosures(JNIEnv * env, jclass, jdoubleArray latLons,
+                                                                             jobjectArray roads, jintArray directions,
+                                                                             jint budgetMs)
 {
-  jsize const count = env->GetArrayLength(jLatLons);
-  std::vector<jdouble> latLons(count);
-  env->GetDoubleArrayRegion(jLatLons, 0, count, latLons.data());
-  std::vector<ms::LatLon> closures;
-  closures.reserve(count / 2);
-  for (jsize i = 0; i + 1 < count; i += 2)
-    closures.emplace_back(latLons[i], latLons[i + 1]);
-  return static_cast<jboolean>(frm()->SetRoadClosures(closures));
+  return static_cast<jboolean>(
+      frm()->ReadRoadClosures(ToRoadClosures(env, latLons, roads, directions), std::chrono::milliseconds(budgetMs)));
+}
+
+JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeSetRoadClosures(JNIEnv * env, jclass, jdoubleArray latLons,
+                                                                            jobjectArray roads, jintArray directions)
+{
+  return static_cast<jboolean>(frm()->SetRoadClosures(ToRoadClosures(env, latLons, roads, directions)));
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativePokeSearchInViewport(JNIEnv * env, jclass)

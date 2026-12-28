@@ -63,6 +63,36 @@ class DgtLiveFeedTest {
     assertTrue(sct.any { it.line != null })
   }
 
+  @Test
+  fun readsWhichDirectionIsMeant() {
+    val dgt = DgtLiveFeed.parse(sample("dgt_situation_sample.xml"), DgtLiveFeed.SOURCE_DGT, now)
+    assertEquals(12, dgt.count { it.isBothWays == true })
+    assertEquals(7, dgt.count { it.isBothWays == false })
+    val closed = dgt.filter { it.type == HazardType.CLOSURE }
+    assertEquals(setOf("A-8005", "HU-883"), closed.map { it.road }.toSet())
+    assertTrue(closed.all { it.isBothWays == true })
+    val sct = DgtLiveFeed.parse(sample("sct_situation_sample.xml"), DgtLiveFeed.SOURCE_SCT, now)
+    assertTrue(sct.any { it.isBothWays == true })
+    assertTrue(sct.filter { it.heading != null }.all { it.isBothWays == false })
+  }
+
+  @Test
+  fun aDirectionAgainstTheKilometresIsUnknown() {
+    fun way(direction: String, fromKm: String, toKm: String): Boolean? {
+      fun point(tag: String, lat: Double, km: String) = "<$tag><pointCoordinates><latitude>$lat</latitude><longitude>-3.0</longitude>" +
+        "</pointCoordinates><x><kilometerPoint>$km</kilometerPoint></x></$tag>"
+      val xml = "<x><situationRecord id=\"a\"><tpegLinearLocation><tpegDirection>unknown</tpegDirection>" +
+        point("to", 40.1, toKm) + point("from", 40.0, fromKm) + "<tpegDirectionRoad>$direction</tpegDirectionRoad>" +
+        "</tpegLinearLocation></situationRecord></x>"
+      return DgtLiveFeed.parse(xml.toByteArray(), DgtLiveFeed.SOURCE_DGT, now).single().isBothWays
+    }
+    assertEquals(false, way("positive", "10.0", "12.5"))
+    assertEquals(false, way("negative", "12.5", "10.0"))
+    assertNull(way("positive", "12.5", "10.0"))
+    assertNull(way("negative", "10.0", "12.5"))
+    assertEquals(true, way("both", "12.5", "10.0"))
+  }
+
   @Test(expected = IllegalArgumentException::class)
   fun rejectsNonDatex() {
     DgtLiveFeed.parse("<html><body>maintenance</body></html>".toByteArray(), "dgt-live", now)

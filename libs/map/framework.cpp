@@ -2239,43 +2239,22 @@ void CollectCarRoads(DataSource const & dataSource, m2::PointD const & pt, doubl
 }
 }  // namespace
 
-bool Framework::SetRoadClosures(std::vector<ms::LatLon> const & closures)
+bool Framework::ReadRoadClosures(std::vector<road_closure::Closure> const & closures, std::chrono::milliseconds budget)
 {
-  // Reported positions are a few metres off the road; farther than this there is no road to close.
-  double constexpr kSnapRadiusM = 40.0;
-  using traffic::TrafficInfo;
-  // The same closures come back every minute while a route is planned or followed: snap each
-  // position once (a feature read on the UI thread), until the set of maps changes.
-  size_t constexpr kMaxCachedSnaps = 4096;
-  auto const generation = m_mapsGeneration.load();
-  if (generation != m_closureSnapsGeneration || m_closureSnaps.size() > kMaxCachedSnaps)
-  {
-    m_closureSnaps.clear();
-    m_closureSnapsGeneration = generation;
-  }
+  return m_roadClosureFinder.Read(closures, m_mapsGeneration.load(), budget);
+}
 
+bool Framework::SetRoadClosures(std::vector<road_closure::Closure> const & closures)
+{
+  using traffic::TrafficInfo;
   std::map<MwmSet::MwmId, TrafficInfo::Coloring> colorings;
-  for (auto const & ll : closures)
+  for (auto const & [id, segmentIdx, isForward] : m_roadClosureFinder.Get(closures))
   {
-    auto const [it, isNew] = m_closureSnaps.try_emplace(std::make_pair(ll.m_lat, ll.m_lon));
-    if (isNew)
-    {
-      m2::PointD const pt = mercator::FromLatLon(ll);
-      std::vector<road_speed_limit::Road> roads;
-      std::vector<FeatureID> ids;
-      CollectCarRoads(m_featuresFetcher.GetDataSource(), pt, kSnapRadiusM, roads, ids);
-      auto const match = road_speed_limit::PickNearestRoad(roads, pt, -1.0 /* bearing */, kSnapRadiusM);
-      if (match)
-        it->second = ClosureSnap{ids[match->m_index], static_cast<uint16_t>(match->m_segmentIdx)};
-    }
-    if (!it->second)
-      continue;
-    FeatureID const & fid = it->second->m_featureId;
-    auto & coloring = colorings[fid.m_mwmId];
-    auto const segmentIdx = it->second->m_segmentIdx;
-    coloring[TrafficInfo::RoadSegmentId(fid.m_index, segmentIdx, TrafficInfo::RoadSegmentId::kForwardDirection)] =
-        traffic::SpeedGroup::TempBlock;
-    coloring[TrafficInfo::RoadSegmentId(fid.m_index, segmentIdx, TrafficInfo::RoadSegmentId::kReverseDirection)] =
+    if (!id.m_mwmId.IsAlive())
+      continue;  // Read again with the maps of now by the next refresh.
+    auto const direction =
+        isForward ? TrafficInfo::RoadSegmentId::kForwardDirection : TrafficInfo::RoadSegmentId::kReverseDirection;
+    colorings[id.m_mwmId][TrafficInfo::RoadSegmentId(id.m_index, segmentIdx, direction)] =
         traffic::SpeedGroup::TempBlock;
   }
 

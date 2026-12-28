@@ -118,12 +118,26 @@ public class Framework
   public static native String nativeGetRoadNumbersAround(double lat, double lon);
 
   /**
-   * Closes for the car router the road segment nearest to each point of {@code latLons}
-   * ({@code [lat0, lon0, lat1, lon1, …]}), so routes go around them. Call on the UI thread.
+   * Finds the roads of the closures in the maps, once for each while the maps stay the same, for
+   * {@link #nativeSetRoadClosures}. Takes a while: not on the UI thread. Same parameters.
    *
+   * @param budgetMs stops after this time.
+   * @return false when there are more to find.
+   */
+  public static native boolean nativeReadRoadClosures(@NonNull double[] latLons, @NonNull String[] roads,
+                                                      @NonNull int[] directions, int budgetMs);
+
+  /**
+   * Closes roads for the car router, so routes go around them: those that {@link #nativeReadRoadClosures} has
+   * found so far. Call on the UI thread.
+   *
+   * @param latLons    4 coordinates per closure (fromLat, fromLon, toLat, toLon), both the same for a closed place.
+   * @param roads      the number of each closed road, which is followed from one end to the other; empty when unknown.
+   * @param directions 0 unknown, 1 closed from the first end to the second, 2 closed both ways.
    * @return true when the current route crossed a newly closed road and is being rebuilt.
    */
-  public static native boolean nativeSetRoadClosures(@NonNull double[] latLons);
+  public static native boolean nativeSetRoadClosures(@NonNull double[] latLons, @NonNull String[] roads,
+                                                     @NonNull int[] directions);
 
   /**
    * The jams going on now, which make the times of the car routes longer. Same arrays as in

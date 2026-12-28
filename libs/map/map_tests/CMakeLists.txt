@@ -32,6 +32,7 @@ set(SRC
   transit_display_tests.cpp
   transliteration_test.cpp
   relation_track_tests.cpp
+  road_closure_tests.cpp
   road_number_real_maps_tests.cpp
   route_phrase_search_tests.cpp
   road_speed_limit_tests.cpp
