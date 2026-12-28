@@ -34,8 +34,8 @@ uint32_t constexpr kWidth = 1080;
 uint32_t constexpr kHeight = 2340;
 double constexpr kStreetScale = 1.0e-5;
 double constexpr kTownScale = 5.0e-5;
-double constexpr kDistrictScale = 2.0e-4;
-double constexpr kRegionScale = 1.0e-3;
+double constexpr kCountryScale = 3.0e-2;
+double constexpr kWorldScale = 6.0e-2;
 m2::PointD const kCenter(-3.7, 45.0);
 m2::PointD const kScreenCenter(kWidth / 2.0, kHeight / 2.0);
 
@@ -158,9 +158,9 @@ public:
     m_stream.AdvanceTwoFingers(seconds);
   }
 
-  void Frame()
+  void Frame(double seconds = 1.0 / 30.0)
   {
-    AdvanceTime(1.0 / 30.0);
+    AdvanceTime(seconds);
     Process();
   }
 
@@ -573,13 +573,13 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_ReducedByZoomOut)
   Map map;
   map.Swipe(-600);
   double const tilt = map.Degrees();
-  map.SetScale(kDistrictScale);
+  map.SetScale(kCountryScale);
   double const reduced = map.Degrees();
   TEST_LESS(reduced, tilt, ());
   TEST_GREATER(reduced, 0.0, ());
   // A way up at the limit does not forget the larger tilt.
   map.Swipe(-300);
-  map.SetScale(kRegionScale);
+  map.SetScale(kWorldScale);
   TEST_EQUAL(map.Degrees(), 0.0, ());
 
   // There is nothing to tilt here, the gesture moves the map.
@@ -959,7 +959,7 @@ UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_TilesWithinLimit)
       screen.SetFromParams(kCenter, azimuth, scale);
       most = std::max(most, countTiles(screen));
     }
-    for (double scale = 1.0e-6; scale < 1.0e-3; scale *= 1.03)
+    for (double scale = 1.0e-6; scale < kWorldScale; scale *= 1.03)
     {
       screen.SetFromParams(kCenter, azimuth, scale);
       screen.SetAutoTilt({.m_driving = 1.0});
@@ -1015,7 +1015,7 @@ bool Swipe(AnyMap & map, Hand const & hand, double way = 700.0, double duration 
     {
       start1.y -= 15.0;
       map.Touch(TouchEvent::TOUCH_MOVE, {start1});
-      map.Frame();
+      map.Frame(1.0 / 60.0);
     }
   }
   map.Down({start1, start2});
@@ -1035,11 +1035,11 @@ bool Swipe(AnyMap & map, Hand const & hand, double way = 700.0, double duration 
     last1 = start1 + Turned(way * k1, hand.m_direction - 0.5 * hand.m_spread + hand.m_arc * k1) + jitter;
     last2 = start2 + Turned(way * hand.m_ratio * k2, hand.m_direction + 0.5 * hand.m_spread + hand.m_arc * k2) - jitter;
     map.Touch(TouchEvent::TOUCH_MOVE, {last1, last2});
-    map.Frame();
+    map.Frame(1.0 / 60.0);
   }
   map.Touch(TouchEvent::TOUCH_UP, {last1, last2});
   map.Touch(TouchEvent::TOUCH_UP, {last1});
-  map.Frame();
+  map.Frame(1.0 / 60.0);
   TEST_EQUAL(map.m_tilts - tilts + map.m_scales - scales, 1, (hand.m_name));
   return map.m_tilts > tilts;
 }
@@ -1136,7 +1136,7 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_RealFingersNotForOtherGestures)
             m2::PointD const jitter(1.5 * std::sin(i * 2.1), 1.5 * std::cos(i * 1.7));
             map.Touch(TouchEvent::TOUCH_MOVE, {start1 + at(base + g.m_direction1, way * k) + jitter,
                                                start2 + at(base + g.m_direction2, way * g.m_ratio * k) - jitter});
-            map.Frame();
+            map.Frame(1.0 / 60.0);
           }
           TEST_EQUAL(map.m_tilts, 0, (g.m_name, "slope", slope, "way", way, "in", duration));
           TEST_EQUAL(map.m_scales, 1, (g.m_name, "slope", slope, "way", way, "in", duration));
@@ -1155,6 +1155,34 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_ZoomsOfFreeMap)
     Map map(width * 1000.0 / metersPerUnit / kWidth);
     bool const isTilt = Swipe(map, kTiltHands[0], 1400.0);
     LOG(LINFO, (width, "km:", isTilt ? "tilt" : "scale", map.Degrees()));
+    TEST(isTilt, (width));
+    TEST_GREATER(map.Degrees(), 40.0 - 1e-6, (width));
+  }
+}
+
+UNIT_CLASS_TEST(PhoneFixture, Tilt_StaysInTheWorld)
+{
+  // The enlarged plane stays between the poles by itself, otherwise the map is moved while it is tilted.
+  for (double const lat : {-55.0, 0.0, 41.4, 65.0})
+  {
+    for (double const azimuth : {0.0, 0.8, 1.6, 3.14, 4.0})
+    {
+      for (double scale = 1.0e-4; scale < kWorldScale; scale *= 1.1)
+      {
+        ScreenBase screen;
+        screen.OnSize(0, 0, kWidth, kHeight);
+        screen.SetFromParams(m2::PointD(2.2, mercator::LatToY(lat)), azimuth, scale);
+        // The flat map itself reaches the pole.
+        if (screen.ClipRect().maxY() > df::GetWorldRect().maxY() || screen.ClipRect().minY() < df::GetWorldRect().minY())
+          continue;
+        df::Navigator navigator;
+        navigator.OnSize(kWidth, kHeight);
+        navigator.SetFromScreen(screen);
+        m2::PointD const center = navigator.Screen().GetViewportCenter();
+        navigator.SetManualTilt(ScreenBase::GetMaxManualTilt(), kScreenCenter);
+        TEST_LESS(PixelOf(navigator.Screen(), center).Length(kScreenCenter), 1.0, (lat, azimuth, scale));
+      }
+    }
   }
 }
 
@@ -1189,9 +1217,8 @@ public:
   }
 
   /// In the order of FrontendRenderer::RenderFrame.
-  void Frame()
+  void Frame(double seconds = 1.0 / 60.0)
   {
-    double constexpr kFrame = 1.0 / 60.0;
     auto const tilt = m_controller.GetAutoTilt();
     if (tilt != m_autoTilt)
     {
@@ -1202,10 +1229,10 @@ public:
     m_controller.SetTiltChanging(IsAutoTiltChanging());
     m_controller.OnUpdateScreen(Screen());
     m_controller.FollowPosition();
-    AdvanceTime(kFrame);
+    AdvanceTime(seconds);
     if (++m_frames % 12 == 0)
       Fix();
-    m_time += kFrame;
+    m_time += seconds;
   }
 
   void Wait(double seconds)
