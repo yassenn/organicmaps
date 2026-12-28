@@ -384,6 +384,8 @@ double constexpr kStretchM = 500.0;
 double constexpr kMaxLightsS = 100.0;
 // Even longer: a break at a fuel station, a shop or a parking lot. The trip says nothing about the traffic.
 double constexpr kBreakS = 240.0;
+// Longer than extrapolation::Extrapolator predicts.
+double constexpr kMaxPredictionS = 3.0;
 double constexpr kSamePlaceM = 30.0;
 double constexpr kDepartureM = 300.0;
 double constexpr kDepartureS = 60.0;
@@ -401,13 +403,16 @@ DriveRecorder::DriveRecorder(DriveHistory & history, std::function<void()> && on
 
 void DriveRecorder::OnPosition(Route const * route, m2::PointD const & position, double unixTime)
 {
-  // Neither a position without a time nor the one sent again says anything.
-  if (unixTime <= 0.0 || unixTime < m_lastMoveTime)
+  // Without a time, or the clock was set back.
+  if (unixTime <= 0.0 || unixTime < m_lastMoveTime - kMaxPredictionS)
   {
     m_stretch.reset();
     m_lastMoveTime = 0.0;
     return;
   }
+  // Positions are also predicted between the measured ones, and the last of them may be ahead of the next measured one.
+  if (unixTime < m_lastMoveTime)
+    return;
 
   if (m_lastMoveTime == 0.0)
   {

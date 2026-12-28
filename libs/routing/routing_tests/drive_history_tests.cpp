@@ -458,6 +458,27 @@ UNIT_TEST(DriveRecorder_EstimatedPositionsInTunnel)
   TEST_EQUAL(drive.m_history.GetTrips().size(), 1, ());
 }
 
+UNIT_TEST(DriveRecorder_PredictedPositions)
+{
+  Drive drive;
+  drive.Send();
+  double constexpr kSpeedMpS = 5.0;
+  while (drive.m_atM < 4900.0)
+  {
+    drive.MoveTo(drive.m_atM + kSpeedMpS, kSpeedMpS);
+    // The next measured position comes a bit late, after a prediction for a later moment.
+    double const atM = drive.m_atM;
+    double const time = drive.m_time;
+    drive.m_atM += kSpeedMpS * 1.05;
+    drive.m_time += 1.05;
+    drive.Send();
+    drive.m_atM = atM;
+    drive.m_time = time;
+  }
+  // As much as without predictions: no stretch is lost.
+  TEST_GREATER(drive.GetFactorHere(), 1.1, ());
+}
+
 UNIT_TEST(DriveRecorder_ShortStopsTeachNothing)
 {
   Drive drive;

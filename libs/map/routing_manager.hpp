@@ -12,8 +12,8 @@
 #include "routing/router.hpp"
 #include "routing/routing_callbacks.hpp"
 #include "routing/routing_session.hpp"
-#include "routing/timetable_store.hpp"
 #include "routing/speed_camera_manager.hpp"
+#include "routing/timetable_store.hpp"
 
 #include "storage/storage_defines.hpp"
 
@@ -429,6 +429,8 @@ private:
   df::DrapeEngineSafePtr m_drapeEngine;
   routing::RouterType m_currentRouterType = routing::RouterType::Count;
   bool m_loadAltitudes = false;
+  // Before the session, which uses it until the end.
+  std::shared_ptr<routing::DriveHistory> m_driveHistory = std::make_shared<routing::DriveHistory>();
   routing::RoutingSession m_routingSession;
   Delegate & m_delegate;
 
@@ -442,8 +444,6 @@ private:
   mutable std::mutex m_routeHighlightsMutex;
   // Used on the gui thread.
   std::vector<RouteHighlight> m_trafficJams;
-
-  std::shared_ptr<routing::DriveHistory> m_driveHistory = std::make_shared<routing::DriveHistory>();
 
   std::unique_ptr<location::GpsInfo> m_gpsInfoCache;
 
