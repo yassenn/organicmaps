@@ -20,7 +20,7 @@ import kotlin.math.hypot
  * phone too, or the same camera warns twice. Rows the pack never brought stay.
  *
  * Old pack: the 7,879-row pack of 2026-12-22 (test resource until the next pack ships, then the two
- * are simply two consecutive packs). New pack: the 7,233-row pack of 2026-12-26 the app ships (the ids of 2026-12-25 and 36 approximate zones), with the backend job's lists of the ids that left and changed type.
+ * are simply two consecutive packs). New pack: the 7,236-row pack of 2026-12-28 the app ships (the ids of 2026-12-25, 36 approximate zones and 3 radars from street photos), with the backend job's lists of the ids that left and changed type.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [34])
@@ -31,7 +31,7 @@ class TripPackUpgradeTest {
   private fun pack(name: String): List<Hazard> = File(name).inputStream().use { TripPack.read(it) }!!.rows
 
   private val old by lazy { pack("src/test/resources/trip-es-ma-2026-12-22.hazards") }
-  private val new by lazy { pack("src/test/resources/trip-es-ma-2026-12-26-old-n1.hazards") }
+  private val new by lazy { pack("src/test/resources/trip-es-ma-2026-12-28-street-photos.hazards") }
 
   private val lists by lazy {
     com.google.gson.JsonParser.parseString(File("src/test/resources/trip-es-ma-2026-12-25.ids.json").readText()).asJsonObject

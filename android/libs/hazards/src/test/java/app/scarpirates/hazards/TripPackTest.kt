@@ -86,6 +86,15 @@ class TripPackTest {
     // One device, one row: no Lufop point within 60 m of another camera in the pack.
     val cams = rows().filter { it.type == HazardType.FIXED_CAMERA && it.line == null && !it.id.startsWith("lufop-") }
     for (l in lufop) assertTrue(l.id, cams.none { metres(it.lat, it.lon, l.lat, l.lon) < 60.0 })
+    // Three radar boxes in Rabat known from street photos only: no heading, so they warn both ways.
+    val photos = rows().filter { it.id.startsWith("mapillary-") }
+    val photoIds = setOf("mapillary-766571140724433", "mapillary-205869464514781", "mapillary-327540022137965")
+    assertEquals(photoIds, photos.map { it.id }.toSet())
+    assertTrue(photos.all { it.type == HazardType.FIXED_CAMERA && it.heading == null && it.line == null })
+    assertTrue(photos.all { it.road != null })
+    assertTrue(photos.all { inBox(it, 33.95, -6.89, 34.02, -6.82) && HazardAlertEngine.isPublishedRow(it) })
+    val others = rows().filter { it.type == HazardType.FIXED_CAMERA && it.line == null && it.id !in photoIds }
+    for (p in photos) assertTrue(p.id, others.none { metres(it.lat, it.lon, p.lat, p.lon) < 60.0 })
     // The decree's 16 motorway stretches, and the 41 stretches on numbered roads: 5 placed, 36 approximately.
     val decree = ma.filter { it.id.startsWith("ma-bo7052-") }
     assertEquals(57, decree.size)

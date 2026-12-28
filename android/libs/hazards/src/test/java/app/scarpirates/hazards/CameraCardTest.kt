@@ -274,7 +274,7 @@ class CameraCardTest {
 
   @Test
   fun onlyAHazardIdIsTakenForACamera() {
-    for (id in listOf("osm-n123", "dgt-0a1b-mid", "sct-AP-7@343.000", "madrid-1", "lufop-9", "r-55", "local-0c",
+    for (id in listOf("osm-n123", "dgt-0a1b-mid", "sct-AP-7@343.000", "madrid-1", "lufop-9", "mapillary-1", "r-55", "local-0c",
       "madrid-redlight-3", "nvdb-section-1", "nsw-redlight-a", "act-1", "dc-1", "toronto-1", "calgary-1", "quebec-1",
       "bottrop-1", "lisbon-1", "taiwan-1", "hk-redlight-1", "fr-1", "qa-1")) {
       assertTrue(id, CameraCard.isCameraId(id, false))
@@ -357,6 +357,7 @@ class CameraCardTest {
     assertEquals(CameraCard.Source.SCT, CameraCard.sourceOf("sct-1"))
     assertEquals(CameraCard.Source.MADRID, CameraCard.sourceOf("madrid-1"))
     assertEquals(CameraCard.Source.LUFOP, CameraCard.sourceOf("lufop-1"))
+    assertEquals(CameraCard.Source.MAPILLARY, CameraCard.sourceOf("mapillary-1"))
     assertEquals(CameraCard.Source.DRIVER, CameraCard.sourceOf("local-1"))
     assertEquals(CameraCard.Source.REPORT, CameraCard.sourceOf("r-1"))
     assertNull(CameraCard.sourceOf("other-1"))
