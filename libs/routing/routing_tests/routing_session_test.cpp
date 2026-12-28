@@ -2,18 +2,21 @@
 
 #include "routing/routing_tests/tools.hpp"
 
+#include "routing/drive_history.hpp"
 #include "routing/route.hpp"
 #include "routing/router.hpp"
 #include "routing/routing_callbacks.hpp"
 #include "routing/routing_helpers.hpp"
 #include "routing/routing_session.hpp"
 
+#include "geometry/mercator.hpp"
 #include "geometry/point2d.hpp"
 #include "geometry/point_with_altitude.hpp"
 
 #include "base/exception.hpp"
 #include "base/logging.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <initializer_list>
@@ -1314,6 +1317,155 @@ UNIT_CLASS_TEST(RouteStyleSessionTest, Jams_CountOnEveryRoute)
     testTimes(105.0);
     TEST(m_session->SetJamsFinder([](RouteBase const &) { return vector<RouteBase::Jam>(); }), ());
     testTimes(15.0);
+  });
+}
+
+int64_t constexpr kDeparture = 1800000000;
+
+// A made-up straight road to the north.
+m2::PointD RoadPoint(double metres)
+{
+  return mercator::FromLatLon(41.0 + metres / 111195.0, 1.0);
+}
+
+// 5 km to the north at the calculated speed of 10 m/s.
+class StraightRoadRouter : public IRouter
+{
+public:
+  string GetName() const override { return "straight road"; }
+  void ClearState() override {}
+  void SetGuides(GuidesTracks && /* guides */) override {}
+
+  RouterResultCode CalculateRoute(Checkpoints const & /* checkpoints */, m2::PointD const & /* startDirection */,
+                                  bool /* adjust */, bool /* needAlternatives */, RouterDelegate const & /* delegate */,
+                                  RoutesResult & result) override
+  {
+    vector<m2::PointD> points = {RoadPoint(0)};
+    vector<double> times;
+    for (int i = 0; i <= 50; ++i)
+    {
+      // As in the real routes the first segment is only a point.
+      points.push_back(RoadPoint(100.0 * i));
+      times.push_back(10.0 * i);
+    }
+    vector<RouteSegment> segments;
+    RouteSegmentsFrom({}, points, {}, {}, segments);
+    FillSegmentInfo(times, segments);
+
+    Route route;
+    route.SetGeometry(points.begin(), points.end());
+    route.SetSubroutes(vector<Route::SubrouteAttrs>(
+        {Route::SubrouteAttrs(geometry::PointWithAltitude(points.front(), 0),
+                              geometry::PointWithAltitude(points.back(), 0), 0, segments.size())}));
+    route.SetRouteSegments(std::move(segments));
+    route.SetCalculatedTimes(std::move(times), kDeparture);
+    result.MakeFrom(GetName(), std::move(route));
+    return RouterResultCode::NoError;
+  }
+
+  bool FindClosestProjectionToRoad(m2::PointD const &, m2::PointD const &, double, EdgeProj &) override
+  {
+    return false;
+  }
+};
+
+class LearningSessionTest : public ExtraRoutesTest
+{
+public:
+  // The recorder uses |m_history|, which is destroyed before the session.
+  ~LearningSessionTest()
+  {
+    OnGui([this] { m_session->SetDriveRecorder(nullptr); });
+  }
+
+  void Start()
+  {
+    OnGui([this]
+    {
+      InitRoutingSession();
+      m_session->SetRouter(make_unique<StraightRoadRouter>(), nullptr);
+      m_session->SetRoutingSettings(GetRoutingSettings(VehicleType::Car));
+      m_session->SetDriveRecorder(make_unique<DriveRecorder>(m_history, [] {}));
+      m_session->SetRoutingCallbacks([this](RoutesResult const &, RouterResultCode) { ++m_ready; },
+                                     nullptr /* rebuildReadyCallback */, nullptr /* needMoreMapsCallback */,
+                                     nullptr /* removeRouteCallback */);
+      m_session->BuildRoute(Checkpoints(RoadPoint(0), RoadPoint(5000)), RouterDelegate::kNoTimeout);
+    });
+    WaitFor([this] { return m_ready == 1; });
+    OnGui([this] { TEST(m_session->EnableFollowMode(), ()); });
+  }
+
+  location::GpsInfo MakeInfo(location::TLocationSource source) const
+  {
+    auto const point = RoadPoint(m_atM);
+    location::GpsInfo info;
+    info.m_source = source;
+    info.m_latitude = mercator::YToLat(point.y);
+    info.m_longitude = mercator::XToLon(point.x);
+    info.m_horizontalAccuracy = 5;
+    info.m_bearing = 0;
+    info.m_timestamp = m_time;
+    return info;
+  }
+
+  // Call it on the gui thread. A position every second.
+  void MoveTo(double metres, double speedMpS, location::TLocationSource source)
+  {
+    while (m_atM < metres)
+    {
+      m_atM = min(metres, m_atM + speedMpS);
+      m_time += 1.0;
+      m_session->OnLocationPositionChanged(MakeInfo(source));
+    }
+  }
+
+  DriveHistory m_history;
+  double m_atM = 0.0;
+  double m_time = kDeparture;
+};
+
+UNIT_CLASS_TEST(LearningSessionTest, DriveRecorder_SessionLearnsNothingFromEstimates)
+{
+  Start();
+  OnGui([this]
+  {
+    MoveTo(1100, 10.0, location::EAndroidNative);
+    string const before = m_history.Serialize();
+
+    // Into a tunnel. The estimate is slow and yet too far: the car is found 1 km behind it.
+    MoveTo(3000, 4.0, location::EPredictor);
+    TEST_EQUAL(m_history.Serialize(), before, ());
+    m_atM = 2000;
+    m_time += 1.0;
+    auto const found = MakeInfo(location::EAndroidNative);
+    m_session->ReturnOnRoute(found);
+    TEST_ALMOST_EQUAL_ABS(m_session->GetRoute()->GetCurrentDistanceFromBeginMeters(), 2000.0, 1.0, ());
+    m_session->OnLocationPositionChanged(found);
+    TEST_EQUAL(m_history.Serialize(), before, ());
+
+    // The measured rest teaches again, at its own speed.
+    MoveTo(3500, 5.0, location::EAndroidNative);
+    TEST_NOT_EQUAL(m_history.Serialize(), before, ());
+    auto const factor = [this](double atM)
+    { return m_history.GetFactor(RoadPoint(atM), RoadPoint(atM + 500.0), ToLocalMoment(static_cast<int64_t>(m_time))); };
+    TEST_GREATER(factor(2500), 1.05, ());
+
+    // The trip has measured times at both ends.
+    MoveTo(5000, 10.0, location::EAndroidNative);
+    TEST_EQUAL(m_history.GetTrips().size(), 1, ());
+  });
+}
+
+// The same drive with measured positions only, so that the test above can't pass for another reason.
+UNIT_CLASS_TEST(LearningSessionTest, DriveRecorder_SessionLearnsFromMeasuredPositions)
+{
+  Start();
+  OnGui([this]
+  {
+    MoveTo(1100, 10.0, location::EAndroidNative);
+    string const before = m_history.Serialize();
+    MoveTo(3000, 4.0, location::EAndroidNative);
+    TEST_NOT_EQUAL(m_history.Serialize(), before, ());
   });
 }
 
