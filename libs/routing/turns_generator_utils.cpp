@@ -5,6 +5,8 @@
 
 #include "geometry/mercator.hpp"
 
+#include <algorithm>
+
 namespace routing
 {
 namespace turns
@@ -171,6 +173,29 @@ RoutePointIndex GetLastIngoingPointIndex(TUnpackedPathSegments const & segments,
 m2::PointD GetPointByIndex(TUnpackedPathSegments const & segments, RoutePointIndex const & index)
 {
   return segments[index.m_segmentIndex].m_path[index.m_pathIndex].GetPoint();
+}
+
+bool IsFakePartWithoutDirection(LoadedPathSegment const & segment)
+{
+  // A direction calculated from doubles is precise enough (0.001 degree) starting from about 0.1 mm, and rounding
+  // errors are about 1e-6 mm. 1 cm is well above both, and it is below the precision of the map coordinates.
+  double constexpr kMinLengthM = 0.01;
+
+  auto const & path = segment.m_path;
+  if (path.size() < 2 || segment.m_segments.empty())
+    return false;
+
+  // Whole road edges are never skipped, even very short ones.
+  if (std::any_of(segment.m_segments.begin(), segment.m_segments.end(),
+                  [](Segment const & s) { return s.IsRealSegment(); }))
+  {
+    return false;
+  }
+
+  double lengthM = 0.0;
+  for (size_t i = 1; i < path.size(); ++i)
+    lengthM += mercator::DistanceOnEarth(path[i - 1].GetPoint(), path[i].GetPoint());
+  return lengthM < kMinLengthM;
 }
 
 double CalcOneSegmentTurnAngle(TurnInfo const & turnInfo)

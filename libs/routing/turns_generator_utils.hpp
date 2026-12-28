@@ -98,6 +98,12 @@ RoutePointIndex GetFirstOutgoingPointIndex(size_t const outgoingSegmentIndex);
 
 RoutePointIndex GetLastIngoingPointIndex(TUnpackedPathSegments const & segments, size_t const outgoingSegmentIndex);
 
+/// \brief A route begins and ends with a fake part of a real road: the part between the projection of a route point
+/// and a road vertex. When the projection falls on the vertex, this part has no real length (it is zero or a rounding
+/// error of about 1e-9 meters), so its direction is random and can't be used to make a turn instruction.
+/// \returns true if |segment| is such a part. Always returns false for a segment with a whole road edge.
+bool IsFakePartWithoutDirection(LoadedPathSegment const & segment);
+
 double CalcOneSegmentTurnAngle(TurnInfo const & turnInfo);
 double CalcPathTurnAngle(LoadedPathSegment const & segment, size_t const pathIndex);
 

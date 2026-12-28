@@ -360,6 +360,12 @@ bool GetTurnInfo(IRoutingResult const & result, size_t const outgoingSegmentInde
   if (PathIsFakeLoop(segments[outgoingSegmentIndex].m_path))
     return false;
 
+  // The route starts from a stop right at this junction. Don't look past the part without length, because there is
+  // the way from the stop to the road, which isn't a road to turn from.
+  auto const & prevSegment = segments[outgoingSegmentIndex - 1];
+  if (prevSegment.m_segmentRange.GetFeature().IsValid() && IsFakePartWithoutDirection(prevSegment))
+    return false;
+
   bool const isStartFakeLoop = PathIsFakeLoop(segments[outgoingSegmentIndex - 1].m_path);
 
   if (isStartFakeLoop && outgoingSegmentIndex < 2)
@@ -369,6 +375,10 @@ bool GetTurnInfo(IRoutingResult const & result, size_t const outgoingSegmentInde
   turnInfo = TurnInfo(&segments[prevIndex], &segments[outgoingSegmentIndex]);
 
   if (!turnInfo.IsSegmentsValid() || turnInfo.m_ingoing->m_segmentRange.IsEmpty())
+    return false;
+
+  // The route starts, ends or has a stop right at this junction, so there is no road to turn from or to.
+  if (IsFakePartWithoutDirection(*turnInfo.m_ingoing) || IsFakePartWithoutDirection(*turnInfo.m_outgoing))
     return false;
 
   if (isStartFakeLoop)
