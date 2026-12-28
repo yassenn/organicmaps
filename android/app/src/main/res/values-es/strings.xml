@@ -958,6 +958,18 @@
     <string name="scar_phrase_route">Ruta: de %1$s a %2$s</string>
     <string name="scar_phrase_route_regions">%1$s → %2$s</string>
     <string name="scar_phrase_route_missing_map">Falta un mapa para ir de %1$s a %2$s. Para descargarlo hace falta internet.</string>
+    <!-- Settings: arrival times learn from the finished drives -->
+    <string name="scar_drive_learning_title">Aprender las horas de llegada de mis viajes</string>
+    <string name="scar_drive_learning_summary">Compara el tiempo calculado con el real según el lugar, el día y la hora. No sale de este teléfono.</string>
+    <string name="scar_drive_learning_erase">Borrar los tiempos aprendidos</string>
+    <string name="scar_drive_learning_erase_message">La aplicación olvida cuánto duraron de verdad tus viajes y empieza a aprender de nuevo.</string>
+    <string name="scar_drive_learning_erase_confirm">Borrar</string>
+    <string name="scar_drive_learning_no_trips">Todavía no hay viajes terminados</string>
+    <plurals name="scar_drive_learning_trips">
+        <item quantity="one">%1$d viaje terminado · error medio reciente del %2$d %%</item>
+        <item quantity="many">%1$d de viajes terminados · error medio reciente del %2$d %%</item>
+        <item quantity="other">%1$d viajes terminados · error medio reciente del %2$d %%</item>
+    </plurals>
 
     <!-- Driving nickname (settings page and the card on the map after a trip) -->
     <string name="driving_nickname">Apodo al volante</string>

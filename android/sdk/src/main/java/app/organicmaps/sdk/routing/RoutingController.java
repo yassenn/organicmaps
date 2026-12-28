@@ -76,6 +76,8 @@ public class RoutingController
     default void onBuiltRoute() {}
     /** One more variant can be chosen. The selected route is the same, so its data must not be calculated again. */
     default void onExtraRouteAdded() {}
+    /** The same routes in the plan take more or less time than before. */
+    default void onRouteTimesChanged() {}
     /** The elevation chart of the current car route can be shown. */
     default void onRouteHeightsReady() {}
     default void onDrivingOptionsWarning() {}
@@ -188,6 +190,18 @@ public class RoutingController
     mCachedRouteAlternatives = alternatives;
     if (mContainer != null)
       mContainer.onExtraRouteAdded();
+  }
+
+  /** Reads the times of the planned routes again. While navigating they are read with every position anyway. */
+  @MainThread
+  public void refreshRouteTimes()
+  {
+    if (!isPlanning() || !isBuilt())
+      return;
+    mCachedRoutingInfo = Framework.nativeGetRouteFollowingInfo();
+    mCachedRouteAlternatives = Framework.nativeGetRouteAlternatives();
+    if (mContainer != null)
+      mContainer.onRouteTimesChanged();
   }
 
   @SuppressWarnings("FieldCanBeLocal")

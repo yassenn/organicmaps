@@ -55,6 +55,8 @@ set(SRC
   drive_style/round_trip_planner.hpp
   drive_style/scenic_classifier.cpp
   drive_style/scenic_classifier.hpp
+  drive_history.cpp
+  drive_history.hpp
   edge_estimator.cpp
   edge_estimator.hpp
   fake_edges_container.hpp
@@ -187,6 +189,8 @@ set(SRC
   transit_info.hpp
   transit_world_graph.cpp
   transit_world_graph.hpp
+  travel_time.cpp
+  travel_time.hpp
   turn_candidate.hpp
   turns.cpp
   turns.hpp

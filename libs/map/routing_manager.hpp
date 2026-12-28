@@ -13,8 +13,8 @@
 #include "routing/router.hpp"
 #include "routing/routing_callbacks.hpp"
 #include "routing/routing_session.hpp"
-#include "routing/timetable_store.hpp"
 #include "routing/speed_camera_manager.hpp"
+#include "routing/timetable_store.hpp"
 
 #include "storage/storage_defines.hpp"
 
@@ -185,6 +185,15 @@ public:
   /// Stretches (tramo camera sections, traffic jams) painted red/yellow over the active car route.
   /// Kept across rebuilds; the route is redrawn only when the set changes. GUI thread.
   void SetRouteHighlights(std::vector<RouteHighlight> && highlights);
+
+  /// Jams going on now: the times of all car routes, built or to be built, include the delay in them.
+  /// \returns true if a time of the current routes has changed. GUI thread.
+  bool SetTrafficJams(std::vector<RouteHighlight> && jams);
+
+  /// What the finished drives have taught about the travel times. It stays on the device.
+  routing::DriveHistory const & GetDriveHistory() const { return *m_driveHistory; }
+  void SetDriveLearningEnabled(bool enabled);
+  void EraseDriveHistory();
 
   /// \brief Hit-tests |mercator| against the alternative-route polylines. If one is closer than
   /// a tap-area threshold (kTapPixels * |mercatorPerPixel|), swaps it to active and returns true.
@@ -428,6 +437,8 @@ private:
   df::DrapeEngineSafePtr m_drapeEngine;
   routing::RouterType m_currentRouterType = routing::RouterType::Count;
   bool m_loadAltitudes = false;
+  // Before the session, which uses it until the end.
+  std::shared_ptr<routing::DriveHistory> m_driveHistory = std::make_shared<routing::DriveHistory>();
   routing::RoutingSession m_routingSession;
   Delegate & m_delegate;
 
@@ -439,6 +450,8 @@ private:
 
   std::vector<RouteHighlight> m_routeHighlights;
   mutable std::mutex m_routeHighlightsMutex;
+  // Used on the gui thread.
+  std::vector<RouteHighlight> m_trafficJams;
 
   std::unique_ptr<location::GpsInfo> m_gpsInfoCache;
 

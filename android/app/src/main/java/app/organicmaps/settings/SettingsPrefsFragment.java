@@ -78,6 +78,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     initScreenSleepEnabledPrefsCallbacks();
     initShowOnLockScreenPrefsCallbacks();
     initNightNavigationPrefsCallbacks();
+    initDriveLearningPrefsCallbacks();
   }
 
   private void updateVoiceInstructionsPrefsSummary()
@@ -326,6 +327,40 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
         }
       });
     }
+  }
+
+  private void initDriveLearningPrefsCallbacks()
+  {
+    final TwoStatePreference learning = getPreference(getString(R.string.pref_drive_learning));
+    learning.setChecked(Framework.nativeIsDriveLearningEnabled());
+    learning.setOnPreferenceChangeListener((preference, newValue) -> {
+      Framework.nativeSetDriveLearningEnabled((Boolean) newValue);
+      return true;
+    });
+
+    final Preference erase = getPreference(getString(R.string.pref_drive_learning_erase));
+    updateLearnedTripsSummary(erase);
+    erase.setOnPreferenceClickListener(preference -> {
+      new MaterialAlertDialogBuilder(requireActivity(), R.style.MwmTheme_AlertDialog)
+          .setTitle(R.string.scar_drive_learning_erase)
+          .setMessage(R.string.scar_drive_learning_erase_message)
+          .setNegativeButton(R.string.cancel, null)
+          .setPositiveButton(R.string.scar_drive_learning_erase_confirm,
+                             (dialog, which) -> {
+                               Framework.nativeEraseDriveHistory();
+                               updateLearnedTripsSummary(preference);
+                             })
+          .show();
+      return true;
+    });
+  }
+
+  private void updateLearnedTripsSummary(@NonNull Preference preference)
+  {
+    final int[] trips = Framework.nativeGetLearnedTripsSummary();
+    preference.setSummary(trips[0] == 0 ? getString(R.string.scar_drive_learning_no_trips)
+                                        : getResources().getQuantityString(R.plurals.scar_drive_learning_trips,
+                                                                           trips[0], trips[0], trips[1]));
   }
 
   private void initSearchPrivacyPrefsCallbacks()

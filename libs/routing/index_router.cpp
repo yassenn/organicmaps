@@ -22,6 +22,7 @@
 #include "routing/speed_camera_prohibition.hpp"
 #include "routing/traffic_stash.hpp"
 #include "routing/transit_world_graph.hpp"
+#include "routing/travel_time.hpp"
 #include "routing/vehicle_mask.hpp"
 
 #include "routing_common/bicycle_model.hpp"
@@ -33,6 +34,7 @@
 #include "indexer/feature.hpp"
 #include "indexer/feature_covering.hpp"
 #include "indexer/feature_data.hpp"
+#include "indexer/ftypes_matcher.hpp"
 #include "indexer/scales.hpp"
 
 #include "platform/settings.hpp"
@@ -48,6 +50,7 @@
 #include "base/logging.hpp"
 #include "base/scope_guard.hpp"
 #include "base/stl_helpers.hpp"
+#include "base/timer.hpp"
 
 #include "defines.hpp"
 
@@ -210,10 +213,17 @@ bool IsDeadEndCached(Segment const & segment, bool isOutgoing, bool useRoutingOp
   return false;
 }
 
-// Finds point-like barrier features (barrier=gate / barrier=lift_gate / ...) sitting exactly on a
-// route vertex and returns them as RouteWarning-s. Runs on the routing worker thread (once per route),
-// so the feature reads don't block the GUI thread. The UI layer decides which barrier types to show.
-std::vector<RouteWarning> CollectRouteWarnings(std::vector<Segment> const & segments, RouteJunctions const & junctions,
+struct RouteVertexFeatures
+{
+  std::vector<RouteWarning> m_warnings;
+  std::vector<m2::PointD> m_trafficLights;
+};
+
+// Finds point-like features on the route: barrier=gate / barrier=lift_gate / ... sitting exactly on a
+// route vertex, and traffic lights near the route (see MarkVerticesWithLights). Runs on the routing
+// worker thread (once per route), so the feature reads don't block the GUI thread. The UI layer decides
+// which barrier types to show.
+RouteVertexFeatures CollectRouteVertexFeatures(std::vector<Segment> const & segments, RouteJunctions const & junctions,
                                                MwmDataSource & dataSource)
 {
   ASSERT_EQUAL(junctions.size(), segments.size() + 1, ());
@@ -237,8 +247,9 @@ std::vector<RouteWarning> CollectRouteWarnings(std::vector<Segment> const & segm
     return {};
 
   uint32_t const barrierRoot = classif().GetTypeByPath({"barrier"});
+  uint32_t const lightsType = classif().GetTypeByPath({"highway", "traffic_signals"});
 
-  std::vector<RouteWarning> warnings;
+  RouteVertexFeatures result;
   for (auto const & [mwmId, vertices] : verticesByMwm)
   {
     covering::AggCovering covering(scales::GetUpperScale());
@@ -253,11 +264,12 @@ std::vector<RouteWarning> CollectRouteWarnings(std::vector<Segment> const & segm
       // Keep only barrier nodes; the UI layer maps the concrete type (gate/lift_gate/...) to an icon.
       uint32_t barrierType = 0;
       for (uint32_t const t : feature::TypesHolder(ft))
-        if (ftype::Trunc(t, 1) == barrierRoot)
-        {
+      {
+        if (t == lightsType)
+          result.m_trafficLights.push_back(ft.GetCenter());
+        if (barrierType == 0 && ftype::Trunc(t, 1) == barrierRoot)
           barrierType = t;
-          break;
-        }
+      }
 
       if (barrierType == 0)
         return;
@@ -268,11 +280,67 @@ std::vector<RouteWarning> CollectRouteWarnings(std::vector<Segment> const & segm
                        [&center](m2::PointD const & v) { return center.EqualDxDy(v, mercator::kPointEqualityEps); }))
         return;
 
-      warnings.emplace_back(center, ft.GetID(), barrierType);
+      result.m_warnings.emplace_back(center, ft.GetID(), barrierType);
     }, covering, mwmId);
   }
 
-  return warnings;
+  return result;
+}
+
+// Marks the route vertices with traffic lights exactly on them.
+std::vector<bool> MarkVerticesWithLights(RouteJunctions const & junctions, std::vector<m2::PointD> lights)
+{
+  std::vector<bool> marks(junctions.size(), false);
+  if (lights.empty())
+    return marks;
+
+  double constexpr kEps = mercator::kPointEqualityEps;
+  std::sort(lights.begin(), lights.end());
+  for (size_t i = 0; i < junctions.size(); ++i)
+  {
+    auto const & v = junctions[i].GetPoint();
+    for (auto it = std::lower_bound(lights.begin(), lights.end(), v.x - kEps,
+                                    [](m2::PointD const & p, double x) { return p.x < x; });
+         it != lights.end() && it->x <= v.x + kEps; ++it)
+    {
+      if (it->EqualDxDy(v, kEps))
+      {
+        marks[i] = true;
+        break;
+      }
+    }
+  }
+  return marks;
+}
+
+// Big cities whose usual traffic slows the route down.
+std::vector<CongestedCity> CollectCongestedCities(RouteJunctions const & junctions, MwmDataSource const & dataSource)
+{
+  // The radius of the biggest cities is about 60 km.
+  double constexpr kMaxCityRadiusM = 60000.0;
+  double constexpr kStepM = 20000.0;
+
+  covering::AggCovering covering(scales::GetUpperWorldScale());
+  std::optional<m2::PointD> last;
+  for (auto const & junction : junctions)
+  {
+    auto const & p = junction.GetPoint();
+    if (last && mercator::DistanceOnEarth(*last, p) < kStepM)
+      continue;
+    covering.Add(mercator::RectByCenterXYAndSizeInMeters(p, kMaxCityRadiusM + kStepM));
+    last = p;
+  }
+
+  std::vector<CongestedCity> cities;
+  dataSource.ForEachInWorld([&cities](FeatureType & ft)
+  {
+    if (ft.GetGeomType() != feature::GeomType::Point ||
+        ftypes::IsLocalityChecker::Instance().GetType(ft) != ftypes::LocalityType::City)
+      return;
+    if (auto city = MakeCongestedCity(ft.GetCenter(), ftypes::GetPopulation(ft)))
+      cities.push_back(std::move(*city));
+  }, covering);
+  return cities;
 }
 }  // namespace
 
@@ -594,11 +662,18 @@ void IndexRouter::CalculateExtraRoutes(Checkpoints const & checkpoints, m2::Poin
   auto const activeStyle = result.GetActive().GetStyle();
   ClearLastRoutesExcept(activeStyle);
 
-  double const activeTotalTimeSec = result.GetActive().GetTotalTimeSec();
+  // What was learned from the drives must not change which variants are offered.
+  auto const getTimeS = [](RouteBase const & route)
+  {
+    if (!route.HasCalculatedTimes())
+      return route.GetTotalTimeSec();
+    return route.GetCalculatedTimeSec(route.GetRouteSegments().back().GetDistFromBeginningMeters());
+  };
+  double const activeTimeS = getTimeS(result.GetActive());
   auto const isAcceptable = [&](RouterResultCode code, Route const & route)
   {
     return (code == RouterResultCode::NoError || code == RouterResultCode::HasWarnings) && route.IsValid() &&
-           IsAlternativeEtaAcceptable(m_vehicleType, activeTotalTimeSec, route.GetTotalTimeSec());
+           IsAlternativeEtaAcceptable(m_vehicleType, activeTimeS, getTimeS(route));
   };
 
   // The main route is already found (and probably shown), so a failure here must not spoil the request.
@@ -1980,6 +2055,68 @@ RouterResultCode IndexRouter::ProcessLeapsJoints(std::vector<Segment> const & in
   return RouterResultCode::NoError;
 }
 
+IndexRouter::Times IndexRouter::CalculateTimes(std::vector<Segment> const & segments, RouteJunctions const & junctions,
+                                               std::vector<m2::PointD> && trafficLights, IndexGraphStarter & starter)
+{
+  Times res;
+  auto & times = res.m_timesS;
+  times.reserve(segments.size());
+
+  if (m_vehicleType != VehicleType::Car)
+  {
+    // Time at first route point - weight of first segment.
+    double time = starter.CalculateETAWithoutPenalty(segments.front());
+    times.emplace_back(time);
+
+    for (size_t i = 1; i < segments.size(); ++i)
+    {
+      time += starter.CalculateETA(segments[i - 1], segments[i], static_cast<time_t>(time));
+      times.emplace_back(time);
+    }
+    return res;
+  }
+
+  base::Timer const timer;
+  auto const hasLights = MarkVerticesWithLights(junctions, std::move(trafficLights));
+  auto cities = CollectCongestedCities(junctions, m_dataSource);
+  size_t const citiesCount = cities.size();
+  auto const now = m_currentTimeGetter ? m_currentTimeGetter() : GetCurrentTimestamp();
+  TravelTime travelTime(std::move(cities), ToLocalMoment(now), m_driveHistory);
+  res.m_calculatedS.reserve(segments.size());
+  res.m_departure = now;
+
+  auto const isRoad = [&starter](Segment segment)
+  {
+    if (!starter.ConvertToReal(segment))
+      return false;
+    auto const type =
+        starter.GetGraph().GetIndexGraph(segment.GetMwmId()).GetRoadGeometry(segment.GetFeatureId()).GetHighwayType();
+    return type != HighwayType::RouteFerry && type != HighwayType::RouteShuttleTrain;
+  };
+
+  double drivingS = 0.0;
+  for (size_t i = 0; i < segments.size(); ++i)
+  {
+    TravelTime::Piece piece;
+    piece.m_end = junctions[i + 1].GetPoint();
+    piece.m_lengthM = mercator::DistanceOnEarth(junctions[i].GetPoint(), piece.m_end);
+    piece.m_drivingS =
+        i == 0 ? starter.CalculateETAWithoutPenalty(segments[i])
+               : starter.CalculateETA(segments[i - 1], segments[i], static_cast<time_t>(travelTime.GetTimeS()));
+    piece.m_isRoad = isRoad(segments[i]);
+    // Nobody waits at the lights the route ends at.
+    piece.m_hasLightsAtEnd = hasLights[i + 1] && i + 1 < segments.size();
+    drivingS += piece.m_drivingS;
+    times.emplace_back(travelTime.Add(piece));
+    res.m_calculatedS.emplace_back(travelTime.GetCalculatedTimeS());
+  }
+
+  LOG(LINFO, ("Driving time:", drivingS, "s, with", travelTime.GetLightsCount(), "traffic lights and", citiesCount,
+              "big cities:", travelTime.GetCalculatedTimeS(), "s, as learned:", travelTime.GetTimeS(), "s. Took",
+              timer.ElapsedMilliseconds(), "ms."));
+  return res;
+}
+
 RouterResultCode IndexRouter::RedressRoute(std::vector<Segment> const & segments, base::Cancellable const & cancellable,
                                            IndexGraphStarter & starter, Route & route)
 {
@@ -1996,21 +2133,11 @@ RouterResultCode IndexRouter::RedressRoute(std::vector<Segment> const & segments
   IndexRoadGraph roadGraph(starter, segments, junctions, m_dataSource);
   starter.GetGraph().SetMode(WorldGraphMode::NoLeaps);
 
-  std::vector<double> times;
-  times.reserve(segments.size());
-
-  // Time at first route point - weight of first segment.
-  double time = starter.CalculateETAWithoutPenalty(segments.front());
-  times.emplace_back(time);
-
-  for (size_t i = 1; i < segments.size(); ++i)
-  {
-    time += starter.CalculateETA(segments[i - 1], segments[i], static_cast<time_t>(time));
-    times.emplace_back(time);
-  }
+  auto vertexFeatures = CollectRouteVertexFeatures(segments, junctions, m_dataSource);
+  auto times = CalculateTimes(segments, junctions, std::move(vertexFeatures.m_trafficLights), starter);
 
   m_directionsEngine->SetVehicleType(m_vehicleType);
-  ReconstructRoute(*m_directionsEngine, roadGraph, cancellable, junctions, times, route);
+  ReconstructRoute(*m_directionsEngine, roadGraph, cancellable, junctions, times.m_timesS, route);
 
   if (cancellable.IsCancelled())
     return RouterResultCode::Cancelled;
@@ -2020,6 +2147,9 @@ RouterResultCode IndexRouter::RedressRoute(std::vector<Segment> const & segments
     LOG(LERROR, ("RedressRoute failed, segmenst count =", segments.size()));
     return RouterResultCode::RouteNotFoundRedressRouteError;
   }
+
+  if (!times.m_calculatedS.empty())
+    route.SetCalculatedTimes(std::move(times.m_calculatedS), times.m_departure);
 
   auto & worldGraph = starter.GetGraph();
 
@@ -2082,7 +2212,7 @@ RouterResultCode IndexRouter::RedressRoute(std::vector<Segment> const & segments
   FillSpeedCamProhibitedMwms(segments, speedCamProhibited);
   route.SetMwmsPartlyProhibitedForSpeedCams(std::move(speedCamProhibited));
 
-  route.SetWarnings(CollectRouteWarnings(segments, junctions, m_dataSource));
+  route.SetWarnings(std::move(vertexFeatures.m_warnings));
 
   return RouterResultCode::NoError;
 }

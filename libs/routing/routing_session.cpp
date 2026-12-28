@@ -68,6 +68,8 @@ void RoutingSession::BuildRoute(Checkpoints const & checkpoints, uint32_t timeou
   m_router->ClearState();
 
   m_isFollowing = false;
+  if (m_driveRecorder)
+    m_driveRecorder->OnStopped();
   m_routingRebuildCount = -1;  // -1 for the first rebuild.
   m_routingRebuildAnnounceCount = 0;
 
@@ -230,6 +232,8 @@ void RoutingSession::Reset()
 
   m_passedDistanceOnRouteMeters = 0.0;
   m_isFollowing = false;
+  if (m_driveRecorder)
+    m_driveRecorder->OnStopped();
   m_routeStyle = RouteStyle::Main;
   m_lastCompletionPercent = 0;
 
@@ -267,7 +271,16 @@ SessionState RoutingSession::OnLocationPositionChanged(GpsInfo const & info)
   m_turnNotificationsMgr.SetSpeedMetersPerSecond(info.m_speed);
 
   auto const formerIter = m_route->GetCurrentIteratorTurn();
-  if (m_route->MoveIterator(info))
+  bool const isOnRoute = m_route->MoveIterator(info);
+  if (m_driveRecorder && m_isFollowing)
+  {
+    // An estimated position, e.g. in a tunnel, says nothing about the real speed.
+    bool const isMeasured = info.m_source != location::EPredictor;
+    m_driveRecorder->OnPosition(isOnRoute && isMeasured ? m_route.get() : nullptr,
+                                mercator::FromLatLon(info.m_latitude, info.m_longitude), info.m_timestamp);
+  }
+
+  if (isOnRoute)
   {
     m_moveAwayCounter = 0;
     m_lastDistance = 0.0;
@@ -278,6 +291,8 @@ SessionState RoutingSession::OnLocationPositionChanged(GpsInfo const & info)
     {
       m_passedDistanceOnRouteMeters += m_route->GetTotalDistanceMeters();
       SetState(SessionState::RouteFinished);
+      if (m_driveRecorder && m_isFollowing)
+        m_driveRecorder->OnArrived(info.m_timestamp);
     }
     else
     {
@@ -554,11 +569,17 @@ void RoutingSession::AssignRoute(std::shared_ptr<RoutesResult> const & result, R
   SetState(SessionState::RouteNotStarted);
   m_lastCompletionPercent = 0;
 
+  if (m_jamsFinder)
+    for (auto & r : result->m_routes)
+      r.SetJams(m_jamsFinder(r));
+
   // Promote the active alternative (RouteBase) to a followed Route.
   auto route = std::make_shared<Route>(result->GetActive());
   m_checkpoints.SetPointFrom(route->GetPoly().Front());
   route->SetRoutingSettings(m_routingSettings);
   m_route = route;
+  if (m_driveRecorder)
+    m_driveRecorder->OnRouteChanged();
 
   m_lastResult = result;
   // The router may have found no route of the requested style and returned the main one.
@@ -581,9 +602,28 @@ void RoutingSession::AddExtraRoute(uint64_t routesId, RouteBase const & route,
   if (mainDiffMidpoint)
     m_lastResult->m_routes.front().SetDiffMidpoint(*mainDiffMidpoint);
   m_lastResult->m_routes.push_back(route);
+  if (m_jamsFinder)
+    m_lastResult->m_routes.back().SetJams(m_jamsFinder(route));
 
   if (m_extraRouteCallback)
     m_extraRouteCallback(*m_lastResult);
+}
+
+bool RoutingSession::SetJamsFinder(JamsFinder && finder)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  m_jamsFinder = std::move(finder);
+
+  auto const update = [this](RouteBase & route)
+  { return route.SetJams(m_jamsFinder ? m_jamsFinder(route) : std::vector<RouteBase::Jam>()); };
+
+  bool changed = false;
+  if (m_lastResult)
+    for (auto & route : m_lastResult->m_routes)
+      changed = update(route) || changed;
+  if (IsRouteValid())
+    changed = update(*m_route) || changed;
+  return changed;
 }
 
 bool RoutingSession::SwapActiveAlternative(size_t idx)
@@ -725,6 +765,8 @@ bool RoutingSession::DisableFollowMode()
   {
     SetState(SessionState::RouteNoFollowing);
     m_isFollowing = false;
+    if (m_driveRecorder)
+      m_driveRecorder->OnStopped();
     return true;
   }
   return false;

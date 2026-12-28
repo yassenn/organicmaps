@@ -23,6 +23,9 @@ object DgtLiveSync {
   /** Refuse a suspiciously small body (outage page) instead of wiping live incidents. */
   private const val MIN_FEED_BYTES = 1000
 
+  /** The feeds refresh every couple of minutes; older incidents say nothing sure about the traffic now. */
+  private const val MAX_FRESH_AGE_MS = 20 * 60_000L
+
   private val running = AtomicBoolean(false)
 
   private val client: OkHttpClient by lazy {
@@ -36,6 +39,17 @@ object DgtLiveSync {
     DgtLiveFeed.SOURCE_DGT to DgtLiveFeed.DGT_URL,
     DgtLiveFeed.SOURCE_SCT to DgtLiveFeed.SCT_URL,
   )
+
+  internal val FEED_SOURCES: List<String> = FEEDS.map { it.first }
+
+  /** The feeds whose incidents in the store were confirmed by the server lately. */
+  @JvmStatic
+  fun freshFeeds(context: Context, nowMs: Long): Set<String> {
+    val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    return FEED_SOURCES.filterTo(HashSet()) { isFresh(prefs.getLong("read_ms_$it", 0L), nowMs) }
+  }
+
+  internal fun isFresh(readMs: Long, nowMs: Long): Boolean = nowMs - readMs in 0..MAX_FRESH_AGE_MS
 
   /**
    * Polls both feeds if the last poll is older than the throttle (or [force]). Blocking — call
@@ -57,11 +71,16 @@ object DgtLiveSync {
       val nowUtc = HazardTimes.nowUtc(now)
       for ((source, url) in FEEDS) {
         try {
-          val got = fetch(prefs, source, url) ?: continue // 304: unchanged
+          val got = fetch(prefs, source, url)
+          if (got == null) { // 304: unchanged
+            prefs.edit().putLong("read_ms_$source", now).apply()
+            continue
+          }
           val hazards = DgtLiveFeed.parse(got.body, source, nowUtc)
           store.replaceLiveSource("$source-", hazards)
           // Validators only after a successful apply, so a failed parse retries a full GET.
-          prefs.edit().putString("etag_$source", got.etag).putString("lm_$source", got.lastModified).apply()
+          prefs.edit().putString("etag_$source", got.etag).putString("lm_$source", got.lastModified)
+            .putLong("read_ms_$source", now).apply()
           changed = true
           Log.i(TAG, "$source: ${hazards.size} live incidents applied")
         } catch (e: Exception) {

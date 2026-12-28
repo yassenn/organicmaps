@@ -15,6 +15,7 @@ set(SRC
   cross_mwm_connector_test.cpp
   cumulative_restriction_test.cpp
   drive_style_tests.cpp
+  drive_history_tests.cpp
   edge_estimator_tests.cpp
   fake_graph_test.cpp
   followed_polyline_test.cpp
@@ -44,6 +45,7 @@ set(SRC
   speed_cameras_tests.cpp
   tools.cpp
   tools.hpp
+  travel_time_tests.cpp
   turns_generator_test.cpp
   turns_sound_test.cpp
   turns_tts_text_tests.cpp

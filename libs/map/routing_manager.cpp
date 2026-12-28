@@ -5,12 +5,13 @@
 
 #include "routing/absent_regions_finder.hpp"
 #include "routing/checkpoint_predictor.hpp"
+#include "routing/drive_history.hpp"
 #include "routing/index_router.hpp"
 #include "routing/route.hpp"
 #include "routing/routing_callbacks.hpp"
 #include "routing/ruler_router.hpp"
-#include "routing/timetable_router.hpp"
 #include "routing/speed_camera.hpp"
+#include "routing/timetable_router.hpp"
 
 #include "storage/country_info_getter.hpp"
 #include "storage/routing_helpers.hpp"
@@ -33,7 +34,9 @@
 #include "geometry/mercator.hpp"  // kPointEqualityEps
 #include "geometry/parametrized_segment.hpp"
 
+#include "coding/file_reader.hpp"
 #include "coding/file_writer.hpp"
+#include "coding/internal/file_data.hpp"
 
 #include "base/logging.hpp"
 #include "base/scope_guard.hpp"
@@ -326,6 +329,60 @@ drape_ptr<df::Subroute> CreateDrapeSubroute(std::vector<RouteSegment> const & se
 }
 }  // namespace
 
+namespace
+{
+std::string_view constexpr kLearnFromDrivesKey = "LearnFromDrives";
+
+std::string GetDriveHistoryPath()
+{
+  return GetPlatform().SettingsPathForFile("drive_times.txt");
+}
+
+void SaveDriveHistory(std::shared_ptr<routing::DriveHistory const> const & history)
+{
+  GetPlatform().RunTask(Platform::Thread::File, [history]()
+  {
+    auto const data = history->Serialize();
+    base::WriteToTempAndRenameToFile(GetDriveHistoryPath(), [&data](std::string const & path)
+    {
+      try
+      {
+        FileWriter writer(path);
+        writer.Write(data.data(), data.size());
+        return true;
+      }
+      catch (RootException const & e)
+      {
+        LOG(LWARNING, ("Can't save the drive history:", e.Msg()));
+        return false;
+      }
+    });
+  });
+}
+
+void LoadDriveHistory(std::shared_ptr<routing::DriveHistory> const & history)
+{
+  GetPlatform().RunTask(Platform::Thread::File, [history]()
+  {
+    auto const path = GetDriveHistoryPath();
+    if (!Platform::IsFileExistsByFullPath(path))
+      return;
+    std::string data;
+    try
+    {
+      FileReader(path).ReadAsString(data);
+    }
+    catch (RootException const & e)
+    {
+      LOG(LWARNING, ("Can't read the drive history:", e.Msg()));
+      return;
+    }
+    if (!history->Deserialize(data))
+      LOG(LWARNING, ("The drive history is broken, starting a new one."));
+  });
+}
+}  // namespace
+
 RoutingManager::RoutingManager(Callbacks && callbacks, Delegate & delegate)
   : m_callbacks(std::move(callbacks))
   , m_delegate(delegate)
@@ -346,6 +403,13 @@ RoutingManager::RoutingManager(Callbacks && callbacks, Delegate & delegate)
       nullptr
 #endif
   );
+
+  bool learnFromDrives = true;
+  settings::TryGet(kLearnFromDrivesKey, learnFromDrives);
+  m_driveHistory->SetEnabled(learnFromDrives);
+  LoadDriveHistory(m_driveHistory);
+  m_routingSession.SetDriveRecorder(
+      std::make_unique<DriveRecorder>(*m_driveHistory, [this]() { SaveDriveHistory(m_driveHistory); }));
 
   m_routingSession.SetRoutingCallbacks([this](RoutesResult const & result, RouterResultCode code)
   { OnBuildRouteReady(result, code); }, [this](RoutesResult const & result, RouterResultCode code)
@@ -576,8 +640,8 @@ bool RoutingManager::SetRoadBlocks(traffic::AllMwmTrafficInfo && blocks)
 {
   auto const sameColoring = [](auto const & a, auto const & b) { return *a.second == *b.second; };
   if (blocks.size() == m_roadBlocks.size() &&
-      std::equal(blocks.begin(), blocks.end(), m_roadBlocks.begin(), [&](auto const & a, auto const & b)
-  { return a.first == b.first && sameColoring(a, b); }))
+      std::equal(blocks.begin(), blocks.end(), m_roadBlocks.begin(),
+                 [&](auto const & a, auto const & b) { return a.first == b.first && sameColoring(a, b); }))
   {
     return false;  // Unchanged: no rebuild, even when the route cannot avoid a closure.
   }
@@ -661,9 +725,11 @@ void RoutingManager::SetRouterImpl(RouterType type)
 
     auto const makeIndexRouter = [this, countryFileGetter, getMwmRectByName, &dataSource](VehicleType vehicle)
     {
-      return std::make_unique<IndexRouter>(vehicle, vehicle != VehicleType::Car,
-                                           m_callbacks.m_countryParentNameGetterFn, countryFileGetter, getMwmRectByName,
-                                           m_numMwmIDs, m_numMwmTree, m_routingSession, dataSource);
+      auto indexRouter = std::make_unique<IndexRouter>(
+          vehicle, vehicle != VehicleType::Car, m_callbacks.m_countryParentNameGetterFn, countryFileGetter,
+          getMwmRectByName, m_numMwmIDs, m_numMwmTree, m_routingSession, dataSource);
+      indexRouter->SetDriveHistory(m_driveHistory);
+      return indexRouter;
     };
     router = makeIndexRouter(vehicleType);
     if (type == RouterType::Transit)
@@ -1127,6 +1193,48 @@ void RoutingManager::SetRouteHighlights(std::vector<RouteHighlight> && highlight
   m_routingSession.RouteCall([&hasRoute](RoutesResult const &) { hasRoute = true; });
   if (route_highlights::RedrawOnChange(m_currentRouterType == RouterType::Vehicle, hasRoute))
     m_routingSession.RouteCall([this](RoutesResult const & result) { InsertRoute(result); });
+}
+
+bool RoutingManager::SetTrafficJams(std::vector<RouteHighlight> && jams)
+{
+  if (m_trafficJams == jams)
+    return false;
+  m_trafficJams = std::move(jams);
+
+  bool const changed = m_routingSession.SetJamsFinder([this](RouteBase const & route)
+  {
+    if (m_currentRouterType != RouterType::Vehicle || !route.IsValid())
+      return std::vector<RouteBase::Jam>();
+    auto const & segments = route.GetRouteSegments();
+    std::vector<m2::PointD> polyline;
+    polyline.reserve(segments.size() + 1);
+    polyline.push_back(route.GetSubroutes().front().GetStart().GetPoint());
+    for (auto const & s : segments)
+      polyline.push_back(s.GetJunction().GetPoint());
+    return route_highlights::FindJams(polyline, m_trafficJams);
+  });
+
+  if (changed && !m_routingSession.IsFollowing())
+  {
+    m_routingSession.RouteCall([this](RoutesResult const & result)
+    {
+      if (result.m_routes.size() >= 2)
+        CreateRouteAltMarks(result);
+    });
+  }
+  return changed;
+}
+
+void RoutingManager::SetDriveLearningEnabled(bool enabled)
+{
+  settings::Set(kLearnFromDrivesKey, enabled);
+  m_driveHistory->SetEnabled(enabled);
+}
+
+void RoutingManager::EraseDriveHistory()
+{
+  m_driveHistory->Erase();
+  SaveDriveHistory(m_driveHistory);
 }
 
 bool RoutingManager::SwapActiveAlternative(size_t idx)

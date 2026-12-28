@@ -557,4 +557,50 @@ UNIT_TEST(RouteBase_FindMaxDiffMidpoint_AboveThreshold)
   TEST_ALMOST_EQUAL_ABS(mid->x, 4.0, 1e-6, (*mid));
   TEST_ALMOST_EQUAL_ABS(mid->y, 0.0, 1e-6, (*mid));
 }
+
+UNIT_TEST(Route_Jams)
+{
+  Route route;
+  route.SetRoutingSettings(GetRoutingSettings(VehicleType::Car));
+  vector<RouteSegment> routeSegments;
+  GetTestRouteSegments(kTestGeometry, kTestTurns, kTestNames, kTestTimes, routeSegments);
+  route.SetGeometry(kTestGeometry.begin(), kTestGeometry.end());
+  route.SetSubroutes(vector<Route::SubrouteAttrs>(
+      {Route::SubrouteAttrs(geometry::PointWithAltitude(kTestGeometry.front(), 0),
+                            geometry::PointWithAltitude(kTestGeometry.back(), 0), 0, kTestSegments.size())}));
+  route.SetRouteSegments(std::move(routeSegments));
+  double constexpr kEps = 0.01;
+
+  double const usualS = route.GetTotalTimeSec();
+  auto const & segments = route.GetRouteSegments();
+  double const startM = segments[1].GetDistFromBeginningMeters();
+  double const endM = segments[3].GetDistFromBeginningMeters();
+  double const middleM = (startM + endM) / 2;
+  double const usualInJamS = segments[3].GetTimeFromBeginningSec() - segments[1].GetTimeFromBeginningSec();
+
+  // 100 seconds instead of the usual time.
+  RouteBase::Jam const jam{startM, endM, (endM - startM) / 100.0};
+  TEST(route.SetJams({jam}), ());
+  TEST(!route.SetJams({jam}), ("Nothing has changed"));
+  double const delayS = 100.0 - usualInJamS;
+  TEST_ALMOST_EQUAL_ABS(route.GetTotalTimeSec(), usualS + delayS, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(route.GetCurrentTimeToEndSec(), usualS + delayS, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(route.GetJamDelaySec(middleM, endM), delayS / 2, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(route.GetJamDelaySec(endM, endM + 1000.0), 0.0, kEps, ());
+
+  // The same jam from two sources counts once.
+  TEST(!route.SetJams({jam, jam}), ());
+
+  // Where two jams overlap the slower one counts.
+  RouteBase::Jam const faster{startM, endM, 2 * jam.m_speedMpS};
+  TEST(!route.SetJams({faster, jam}), ());
+
+  // A jam faster than the usual time takes nothing off.
+  TEST(route.SetJams({{startM, endM, 2 * (endM - startM) / usualInJamS}}), ());
+  TEST_ALMOST_EQUAL_ABS(route.GetTotalTimeSec(), usualS, kEps, ());
+
+  TEST(route.SetJams({jam}), ());
+  TEST(route.SetJams({}), ());
+  TEST_ALMOST_EQUAL_ABS(route.GetTotalTimeSec(), usualS, kEps, ());
+}
 }  // namespace route_tests

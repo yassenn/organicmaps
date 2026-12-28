@@ -67,9 +67,11 @@
 
 #include "ge0/url_generator.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -112,6 +114,33 @@ RouteMarkData MakeRouteMarkData(JNIEnv * env, jstring title, jstring subtitle, R
 android::AndroidVulkanContextFactory * CastFactory(drape_ptr<dp::GraphicsContextFactory> const & f)
 {
   return dynamic_cast<android::AndroidVulkanContextFactory *>(f.get());
+}
+
+// |latlons| holds the two ends of every stretch. Stretches of an unknown kind are skipped.
+std::optional<std::vector<RouteHighlight>> ToRouteHighlights(JNIEnv * env, jdoubleArray latlons, jintArray kinds)
+{
+  jsize const count = env->GetArrayLength(kinds);
+  if (env->GetArrayLength(latlons) != 4 * count)
+  {
+    LOG(LERROR, ("Need 4 coordinates per highlight"));
+    return {};
+  }
+  std::vector<jdouble> coords(4 * count);
+  std::vector<jint> kindValues(count);
+  env->GetDoubleArrayRegion(latlons, 0, 4 * count, coords.data());
+  env->GetIntArrayRegion(kinds, 0, count, kindValues.data());
+
+  std::vector<RouteHighlight> highlights;
+  highlights.reserve(count);
+  for (jsize i = 0; i < count; ++i)
+  {
+    if (kindValues[i] < 0 || kindValues[i] >= static_cast<jint>(RouteHighlight::Kind::Count))
+      continue;
+    highlights.push_back({ms::LatLon(coords[4 * i], coords[4 * i + 1]),
+                          ms::LatLon(coords[4 * i + 2], coords[4 * i + 3]),
+                          static_cast<RouteHighlight::Kind>(kindValues[i])});
+  }
+  return highlights;
 }
 }  // namespace
 
@@ -1701,28 +1730,45 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetHasCameraCards(JNIEnv
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetRouteHighlights(JNIEnv * env, jclass, jdoubleArray latlons,
                                                                            jintArray kinds)
 {
-  jsize const count = env->GetArrayLength(kinds);
-  if (env->GetArrayLength(latlons) != 4 * count)
-  {
-    LOG(LERROR, ("nativeSetRouteHighlights: need 4 coordinates per highlight"));
-    return;
-  }
-  std::vector<jdouble> coords(4 * count);
-  std::vector<jint> kindValues(count);
-  env->GetDoubleArrayRegion(latlons, 0, 4 * count, coords.data());
-  env->GetIntArrayRegion(kinds, 0, count, kindValues.data());
+  if (auto highlights = ToRouteHighlights(env, latlons, kinds))
+    frm()->GetRoutingManager().SetRouteHighlights(std::move(*highlights));
+}
 
-  std::vector<RouteHighlight> highlights;
-  highlights.reserve(count);
-  for (jsize i = 0; i < count; ++i)
-  {
-    if (kindValues[i] < 0 || kindValues[i] >= static_cast<jint>(RouteHighlight::Kind::Count))
-      continue;
-    highlights.push_back({ms::LatLon(coords[4 * i], coords[4 * i + 1]),
-                          ms::LatLon(coords[4 * i + 2], coords[4 * i + 3]),
-                          static_cast<RouteHighlight::Kind>(kindValues[i])});
-  }
-  frm()->GetRoutingManager().SetRouteHighlights(std::move(highlights));
+JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeSetTrafficJams(JNIEnv * env, jclass, jdoubleArray latlons,
+                                                                           jintArray kinds)
+{
+  auto jams = ToRouteHighlights(env, latlons, kinds);
+  return static_cast<jboolean>(jams && frm()->GetRoutingManager().SetTrafficJams(std::move(*jams)));
+}
+
+JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeIsDriveLearningEnabled(JNIEnv *, jclass)
+{
+  return static_cast<jboolean>(frm()->GetRoutingManager().GetDriveHistory().IsEnabled());
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetDriveLearningEnabled(JNIEnv *, jclass, jboolean enabled)
+{
+  frm()->GetRoutingManager().SetDriveLearningEnabled(enabled);
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeEraseDriveHistory(JNIEnv *, jclass)
+{
+  frm()->GetRoutingManager().EraseDriveHistory();
+}
+
+JNIEXPORT jintArray Java_app_organicmaps_sdk_Framework_nativeGetLearnedTripsSummary(JNIEnv * env, jclass)
+{
+  size_t constexpr kLatestCount = 10;
+  auto const trips = frm()->GetRoutingManager().GetDriveHistory().GetTrips();
+  size_t const latestCount = std::min(trips.size(), kLatestCount);
+  double error = 0.0;
+  for (size_t i = trips.size() - latestCount; i < trips.size(); ++i)
+    error += std::abs(trips[i].m_promisedS - trips[i].m_actualS) / std::max(trips[i].m_actualS, 1.0) / latestCount;
+
+  jint const values[] = {static_cast<jint>(trips.size()), static_cast<jint>(std::lround(error * 100.0))};
+  jintArray result = env->NewIntArray(2);
+  env->SetIntArrayRegion(result, 0, 2, values);
+  return result;
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetParkingMark(JNIEnv * env, jclass, jdoubleArray latlon,

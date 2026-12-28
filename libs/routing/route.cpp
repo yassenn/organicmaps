@@ -67,6 +67,7 @@ void RouteSegment::MergeLanes(RouteSegment & from)
 void RouteBase::SetRouteSegments(std::vector<RouteSegment> && routeSegments)
 {
   m_routeSegments = std::move(routeSegments);
+  m_calculatedTimesS.clear();
   // The altitude is the default one on the whole route if they were not loaded or the maps do not have them.
   m_haveAltitudes = false;
   for (auto const & s : m_routeSegments)
@@ -94,7 +95,96 @@ RouteBase::SubrouteAttrs const & RouteBase::GetFirstNonEmptySubroute() const
 
 double RouteBase::GetTotalTimeSec() const
 {
-  return m_routeSegments.empty() ? 0.0 : m_routeSegments.back().GetTimeFromBeginningSec();
+  if (m_routeSegments.empty())
+    return 0.0;
+  auto const & last = m_routeSegments.back();
+  return last.GetTimeFromBeginningSec() + GetJamDelaySec(0.0, last.GetDistFromBeginningMeters());
+}
+
+template <class GetTimeFn>
+double RouteBase::GetTimeAtDistanceSec(double distanceM, GetTimeFn && getTimeS) const
+{
+  if (m_routeSegments.empty())
+    return 0.0;
+  auto const it = std::lower_bound(m_routeSegments.begin(), m_routeSegments.end(), distanceM,
+                                   [](RouteSegment const & s, double d) { return s.GetDistFromBeginningMeters() < d; });
+  if (it == m_routeSegments.end())
+    return getTimeS(m_routeSegments.size() - 1);
+
+  auto const i = static_cast<size_t>(std::distance(m_routeSegments.begin(), it));
+  double const startM = i == 0 ? 0.0 : m_routeSegments[i - 1].GetDistFromBeginningMeters();
+  double const startS = i == 0 ? 0.0 : getTimeS(i - 1);
+  double const lengthM = it->GetDistFromBeginningMeters() - startM;
+  if (lengthM <= 0.0)
+    return getTimeS(i);
+  return startS + std::max(0.0, distanceM - startM) / lengthM * (getTimeS(i) - startS);
+}
+
+bool RouteBase::SetJams(std::vector<Jam> const & jams)
+{
+  auto const getTimeS = [this](size_t i) { return m_routeSegments[i].GetTimeFromBeginningSec(); };
+  std::vector<double> ends;
+  for (auto const & jam : jams)
+  {
+    ASSERT_GREATER(jam.m_speedMpS, 0.0, ());
+    ends.push_back(jam.m_startM);
+    ends.push_back(jam.m_endM);
+  }
+  std::sort(ends.begin(), ends.end());
+
+  // Several sources may report the same jam: every metre counts once, at the lowest speed.
+  std::vector<JamDelay> delays;
+  for (size_t i = 1; i < ends.size(); ++i)
+  {
+    double const startM = ends[i - 1];
+    double const endM = ends[i];
+    double slowestMpS = 0.0;
+    for (auto const & jam : jams)
+      if (jam.m_startM <= startM && jam.m_endM >= endM && (slowestMpS == 0.0 || jam.m_speedMpS < slowestMpS))
+        slowestMpS = jam.m_speedMpS;
+    if (endM <= startM || slowestMpS == 0.0)
+      continue;
+    double const usualS = GetTimeAtDistanceSec(endM, getTimeS) - GetTimeAtDistanceSec(startM, getTimeS);
+    double const delayS = (endM - startM) / slowestMpS - usualS;
+    if (delayS > 0.0)
+      delays.push_back({startM, endM, delayS});
+  }
+
+  if (delays == m_jamDelays)
+    return false;
+  m_jamDelays = std::move(delays);
+  return true;
+}
+
+double RouteBase::GetJamDelaySec(double fromM, double toM) const
+{
+  double res = 0.0;
+  for (auto const & jam : m_jamDelays)
+  {
+    double const aheadM = std::min(toM, jam.m_endM) - std::max(fromM, jam.m_startM);
+    if (aheadM > 0.0)
+      res += jam.m_delayS * aheadM / (jam.m_endM - jam.m_startM);
+  }
+  return res;
+}
+
+void RouteBase::SetCalculatedTimes(std::vector<double> && timesS, int64_t departure)
+{
+  CHECK_EQUAL(timesS.size(), m_routeSegments.size(), ());
+  m_calculatedTimesS = std::move(timesS);
+  m_departure = departure;
+}
+
+double RouteBase::GetPlannedTime(double distanceM) const
+{
+  return m_departure +
+         GetTimeAtDistanceSec(distanceM, [this](size_t i) { return m_routeSegments[i].GetTimeFromBeginningSec(); });
+}
+
+double RouteBase::GetCalculatedTimeSec(double distanceM) const
+{
+  CHECK(HasCalculatedTimes(), ());
+  return GetTimeAtDistanceSec(distanceM, [this](size_t i) { return m_calculatedTimesS[i]; });
 }
 
 m2::PointD RouteBase::GetMidpoint(size_t beginIdx, size_t endIdx) const
@@ -423,7 +513,9 @@ double Route::GetCurrentTimeToSegmentSec(size_t segIdx) const
   double const endTimeSec = m_routeSegments[segIdx].GetTimeFromBeginningSec();
   double const passedTimeSec = GetCurrentTimeFromBeginSec();
 
-  return endTimeSec - passedTimeSec;
+  double const jamDelaySec =
+      GetJamDelaySec(GetCurrentDistanceFromBeginMeters(), m_routeSegments[segIdx].GetDistFromBeginningMeters());
+  return endTimeSec - passedTimeSec + jamDelaySec;
 }
 
 SpeedInUnits Route::GetCurrentSpeedLimit() const

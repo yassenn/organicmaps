@@ -367,4 +367,28 @@ UNIT_TEST(RouteHighlights_EveryOtherColourWinsOverPurple)
     TEST_EQUAL(colors[9], purple, ());
   }
 }
+
+UNIT_TEST(RouteHighlights_FindJams)
+{
+  using Kind = RouteHighlight::Kind;
+  ms::LatLon const south(41.002, 2.0);
+  ms::LatLon const north(41.005, 2.0);
+  auto const jams = route_highlights::FindJams(Road(), {{south, north, Kind::HeavyJam},
+                                                        {south, north, Kind::ModerateJam},
+                                                        {south, north, Kind::Roadworks},
+                                                        {south, north, Kind::SectionCamera},
+                                                        {north, south, Kind::HeavyJam}});
+  // The last one is on the other carriageway.
+  TEST_EQUAL(jams.size(), 2, ());
+  for (auto const & jam : jams)
+  {
+    TEST_ALMOST_EQUAL_ABS(jam.m_startM, 222.4, 2.0, ());
+    TEST_ALMOST_EQUAL_ABS(jam.m_endM, 556.0, 2.0, ());
+  }
+  TEST_EQUAL(jams[0].m_speedMpS, route_highlights::kHeavyJamSpeedMpS, ());
+  TEST_EQUAL(jams[1].m_speedMpS, route_highlights::kModerateJamSpeedMpS, ());
+
+  TEST(route_highlights::FindJams(Road(), {}).empty(), ());
+  TEST(route_highlights::FindJams({}, {{south, north, Kind::HeavyJam}}).empty(), ());
+}
 }  // namespace route_highlights_tests

@@ -77,7 +77,8 @@ unique_ptr<IndexRouter> CreateVehicleRouter(DataSource & dataSource, storage::Co
     auto const & countryFile = f.GetCountryFile();
     auto const mwmId = dataSource.GetMwmIdByCountryFile(countryFile);
 
-    if (!mwmId.IsAlive())
+    // World.mwm is not a part of the road graph.
+    if (!mwmId.IsAlive() || countryFile.GetName() == WORLD_FILE_NAME)
       continue;
 
     if (countryParentGetter->GetStorageForTesting().IsLeaf(countryFile.GetName()))
