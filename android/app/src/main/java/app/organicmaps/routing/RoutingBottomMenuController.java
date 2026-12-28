@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Resources;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
@@ -17,12 +18,15 @@ import android.text.style.StyleSpan;
 import android.text.style.TypefaceSpan;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.recyclerview.widget.RecyclerView;
 import app.organicmaps.MwmActivity;
 import app.organicmaps.R;
@@ -60,6 +64,7 @@ final class RoutingBottomMenuController
   private static final String STATE_ALTITUDE_CHART_SHOWN = "altitude_chart_shown";
   private static final String STATE_ERROR = "error";
   private static final float SAVE_BUTTON_DISABLED_ALPHA = 0.5f;
+  private static final int NO_ALTERNATIVE = -1;
 
   @NonNull
   private final Activity mContext;
@@ -106,6 +111,10 @@ final class RoutingBottomMenuController
   // chart panel; null if that layout has no such row. Hidden when there is no alternative to show.
   @Nullable
   private final LinearLayout mRouteAlternatives;
+  @Nullable
+  private final HorizontalScrollView mRouteAlternativesScroll;
+  // Place of the active variant in the row when it was last scrolled into view.
+  private int mRevealedAlternative = NO_ALTERNATIVE;
 
   @NonNull
   private final RoutingBottomMenuListener mListener;
@@ -190,6 +199,7 @@ final class RoutingBottomMenuController
                                      res.getDimensionPixelSize(R.dimen.margin_half));
     mManageRoutePanel = mContext.findViewById(R.id.manage_route_panel);
     mRouteAlternatives = altitudeChartFrame.findViewById(R.id.route_alternatives);
+    mRouteAlternativesScroll = altitudeChartFrame.findViewById(R.id.route_alternatives_scroll);
     mTruckSummary = altitudeChartFrame.findViewById(R.id.truck_summary);
     mTruckSummary.setOnClickListener(v -> SettingsActivity.startForHazards(mContext));
     if (mManageRoutePanel != null)
@@ -308,20 +318,20 @@ final class RoutingBottomMenuController
    */
   void refreshRouteAlternatives()
   {
-    if (mRouteAlternatives == null)
+    if (mRouteAlternatives == null || mRouteAlternativesScroll == null)
       return;
 
     final RoutingController controller = RoutingController.get();
     final RouteAlt[] alternatives = controller.getCachedRouteAlternatives();
     if (!controller.isPlanning() || alternatives == null || alternatives.length < 2)
     {
-      mRouteAlternatives.removeAllViews();
-      UiUtils.hide(mRouteAlternatives);
+      hideRouteAlternatives();
       return;
     }
 
     mRouteAlternatives.removeAllViews();
     final LayoutInflater inflater = LayoutInflater.from(mContext);
+    int activeAlternative = NO_ALTERNATIVE;
     for (final RouteAlt alt : alternatives)
     {
       final TextView chip = (TextView) inflater.inflate(R.layout.route_alternative_item, mRouteAlternatives, false);
@@ -330,6 +340,8 @@ final class RoutingBottomMenuController
       chip.setText(eta + "\u00A0• " + distance);
 
       final boolean active = alt.isActive();
+      if (active)
+        activeAlternative = mRouteAlternatives.getChildCount();
       chip.setBackgroundResource(
           active ? R.drawable.route_alternative_chip_bg_active : R.drawable.route_alternative_chip_bg);
       // SCA-228 (spec check 4) — the active chip is a filled Purple500 pill, so its label is white
@@ -345,7 +357,34 @@ final class RoutingBottomMenuController
       });
       mRouteAlternatives.addView(chip);
     }
-    UiUtils.show(mRouteAlternatives);
+    UiUtils.show(mRouteAlternativesScroll);
+    // The row is also rebuilt when a variant or the heights arrive late: leave it where the user scrolled it then.
+    if (activeAlternative != mRevealedAlternative)
+    {
+      mRevealedAlternative = activeAlternative;
+      revealAlternative(mRouteAlternativesScroll, mRouteAlternatives, activeAlternative);
+    }
+  }
+
+  private void hideRouteAlternatives()
+  {
+    if (mRouteAlternatives == null || mRouteAlternativesScroll == null)
+      return;
+    mRouteAlternatives.removeAllViews();
+    UiUtils.hide(mRouteAlternativesScroll);
+    mRevealedAlternative = NO_ALTERNATIVE;
+  }
+
+  /** Scrolls the row, once it is laid out, just enough to show the whole variant at {@code position}. */
+  @VisibleForTesting
+  static void revealAlternative(@NonNull HorizontalScrollView scroll, @NonNull LinearLayout row, int position)
+  {
+    OneShotPreDrawListener.add(scroll, () -> {
+      final View chip = row.getChildAt(position);
+      if (chip != null)
+        scroll.requestChildRectangleOnScreen(
+            row, new Rect(chip.getLeft(), chip.getTop(), chip.getRight(), chip.getBottom()), true);
+    });
   }
 
   void onExtraRouteAdded()
@@ -358,11 +397,7 @@ final class RoutingBottomMenuController
   {
     UiUtils.hide(mAltitudeChart, mTimeVehicle, mTimeElevationLine, mTransitTime, mTimeRuler, mTransitRecyclerView,
                  mTruckSummary);
-    if (mRouteAlternatives != null)
-    {
-      mRouteAlternatives.removeAllViews();
-      UiUtils.hide(mRouteAlternatives);
-    }
+    hideRouteAlternatives();
     notifyVisibilityChanged();
   }
 
