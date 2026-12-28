@@ -8,6 +8,10 @@ without a connection. `feeds/` lists the feeds of each region with their licence
     ./refresh.sh ~/timetables    # All regions, with new downloads. Do this at least once a month.
     python3 -m unittest test_timetables
 
+`publish.py` packs the results for the update inside the app. A monthly GitHub job (`timetables.yaml`, on the default
+branch) runs `refresh.sh`, then puts the files in the release `timetables`. The list goes up last, so an app never sees a
+file that isn't there yet.
+
 * Downloads and results stay outside the repository. `-PtimetablesDir=<folder with the .sctt files>` packs them into the
   app; without it the app has no timetables.
 * A feed without a licence is listed, never included. An expired feed or one that repeats another is left out.

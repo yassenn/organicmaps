@@ -337,14 +337,29 @@ class Feed:
                   default=first)
         return first, min(end, self.config.get("max_days", self.days) - 1)
 
-    def signatures(self):
+    def signature(self, trip):
         """What a trip looks like whoever publishes it: kind, first and last place within about a kilometre, times."""
-        result = set()
-        for route, _, _, _, _, start, _, stops, profile in self.trips:
-            a, b = self.stops[stops[0][0]], self.stops[stops[-1][0]]
-            result.add((tf.kind_of(self.routes[route][3]), a[0] // 10000, a[1] // 10000, b[0] // 10000, b[1] // 10000,
-                        start, profile[-1]))
-        return result
+        route, _, _, _, _, start, _, stops, profile = trip
+        a, b = self.stops[stops[0][0]], self.stops[stops[-1][0]]
+        return (tf.kind_of(self.routes[route][3]), a[0] // 10000, a[1] // 10000, b[0] // 10000, b[1] // 10000, start,
+                profile[-1])
+
+    def signatures(self):
+        return {self.signature(trip) for trip in self.trips}
+
+    def leave_out_known_operators(self, seen):
+        """For a feed that collects many operators: keeps those that no feed before it has. Raises when none is left."""
+        by_agency = collections.defaultdict(set)
+        for trip in self.trips:
+            by_agency[self.routes[trip[0]][0]].add(self.signature(trip))
+        known = {a for a, trips in by_agency.items() if 2 * sum(x in seen for x in trips) > len(trips)}
+        kept = [t for t in self.trips if self.routes[t[0]][0] not in known]
+        self.dropped["trips of operators in other feeds"] += len(self.trips) - len(kept)
+        if not kept:
+            raise fetch.FeedError("duplicate: other feeds have all of its operators")
+        self.trips = kept
+        self.valid_of = {a: v for a, v in self.valid_of.items() if a not in known}
+        self.valid = (min(v[0] for v in self.valid_of.values()), max(v[1] for v in self.valid_of.values()))
 
     def shapes(self, wanted):
         """The lines on the map. Without them a trip is drawn from stop to stop."""
@@ -579,6 +594,8 @@ def build(config, folder, out, today, refresh=False, only=None):
                     raise fetch.FeedError("unusable: %s: %s" % (type(error).__name__, error))
             if feed.valid[1] < (today - EPOCH).days:
                 raise fetch.FeedError("expired: valid until %s" % iso(feed.valid[1]))
+            if feed_config.get("collection"):
+                feed.leave_out_known_operators(seen)
             signatures = feed.signatures()
             twins = collections.Counter(seen[x] for x in signatures if x in seen)
             twin = twins.most_common(1)[0] if twins else None

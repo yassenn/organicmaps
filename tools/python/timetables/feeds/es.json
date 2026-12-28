@@ -367,6 +367,20 @@
    ]
   },
   {
+   "id": "atm_catalunya",
+   "name": "Autoritat del Transport Metropolità (ATM), Catalunya",
+   "collection": true,
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit": "ATM (Autoritat del Transport Metropolità). Datos procesados. Powered by MITRAMS",
+   "credit_url": "https://www.transportes.gob.es//",
+   "sources": [
+    {
+     "url": "https://files.mobilitydatabase.org/mdb-2832/latest.zip"
+    }
+   ]
+  },
+  {
    "id": "autobus_metropolitano_barcelona",
    "name": "Autobús metropolitano Barcelona",
    "licence": "NAP (MITRAMS)",
@@ -1698,12 +1712,12 @@
   {
    "id": "transports_metropolitans_de_barcelona_tm",
    "name": "Transports Metropolitans de Barcelona (TMB)",
-   "note": "own licence page could not be read: https://developer.tmb.cat/",
    "sources": [
     {
      "url": "https://api.transitous.org/source-data/processed/es_Transports-Metropolitans-de-Barcelona-%28TMB%29.gtfs.zip"
     }
-   ]
+   ],
+   "skip": "its own licence could not be read, atm_catalunya has the same lines"
   },
   {
    "id": "trasnportes_insular_de_la_palma_tilp",

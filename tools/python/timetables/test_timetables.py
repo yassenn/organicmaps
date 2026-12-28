@@ -1,12 +1,12 @@
 """python3 -m unittest test_timetables (from this folder)"""
 
 import datetime
+import gzip
 import json
 import os
 import sys
 import tempfile
 import unittest
-import unittest.mock
 import unittest.mock
 import zipfile
 import zoneinfo
@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_timetable as bt  # noqa: E402
 import fetch  # noqa: E402
 import osm_ferries  # noqa: E402
+import publish  # noqa: E402
 import ttformat as tf  # noqa: E402
 
 TODAY = datetime.date(2026, 6, 1)  # Monday.
@@ -152,6 +153,21 @@ class TimetableTest(unittest.TestCase):
         reasons = {s["id"]: s["reason"].split(":")[0] for s in report["skipped"]}
         self.assertEqual(reasons, {"copy": "duplicate", "old": "expired"})
         self.assertEqual([s["id"] for s in report["no_licence"]], ["free"])
+
+    def test_a_collection_gives_only_the_operators_that_are_missing(self):
+        self.zip("a")
+        more = {"agency": BASE["agency.txt"] + "B,Metro,https://b.example,Europe/Madrid\n",
+                "routes": BASE["routes.txt"] + "S,B,L1,Line L1,1,00FF00\n",
+                "trips": BASE["trips.txt"] + "S,W,T2,Zed\n",
+                "stop_times": BASE["stop_times.txt"] + "T2,09:00:00,09:00:00,X,1\nT2,09:20:00,09:20:00,Z,2\n"}
+        self.zip("all", **more)
+        self.zip("same")
+        report, t = self.build(self.feed("a"), self.feed("all", collection=True), self.feed("same", collection=True))
+        self.assertEqual([u["id"] for u in report["used"]], ["a", "all"])
+        self.assertEqual(report["used"][1]["lines"], {"subway": 1})
+        self.assertEqual(report["used"][1]["other"], {"trips of operators in other feeds": 1})
+        self.assertEqual((report["trips"], len(t[b"LINE"]), len(t[b"AGCY"])), (2, 2, 2))
+        self.assertEqual([s["reason"].split(":")[0] for s in report["skipped"]], ["duplicate"])
 
     def test_stray_trips_far_ahead_do_not_count(self):
         header = BASE["calendar.txt"].split("\n")[0]
@@ -362,6 +378,70 @@ class TimetableTest(unittest.TestCase):
                          [90, 90, 90, None, None, None])
         self.assertEqual(osm_ferries.ends_of_name("Tanger - Tarifa / طنجة - طريفة"), ["Tanger", "Tarifa"])
         self.assertIsNone(osm_ferries.ends_of_name("Ferry"))
+
+
+class PublishTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.made, self.out = os.path.join(folder.name, "made"), os.path.join(folder.name, "out")
+        os.mkdir(self.made)
+        os.mkdir(self.out)
+
+    def make(self, region, trips, data=b"data"):
+        with open(os.path.join(self.made, region + ".sctt"), "wb") as out:
+            out.write(data)
+        with open(os.path.join(self.made, region + ".report.json"), "w", encoding="utf-8") as out:
+            json.dump({"trips": trips}, out)
+
+    def test_packs_and_lists_the_files(self):
+        self.make("es", 100, b"spain" * 100)
+        self.make("ma", 10)
+        result, problems = publish.pack(self.made, self.out, TODAY)
+        self.assertEqual((problems, [f["region"] for f in result["files"]]), ([], ["es", "ma"]))
+        spain = result["files"][0]
+        self.assertEqual((spain["name"], spain["made"], spain["size"]), ("es-20260601.sctt.gz", "2026-06-01", 500))
+        with open(os.path.join(self.out, spain["name"]), "rb") as source:
+            packed = source.read()
+        self.assertEqual((len(packed), publish.digest(packed)), (spain["packed_size"], spain["packed_sha256"]))
+        self.assertEqual(publish.digest(gzip.decompress(packed)), spain["sha256"])
+        with open(os.path.join(self.out, publish.LIST), encoding="utf-8") as source:
+            self.assertEqual(json.load(source), result)
+
+    def test_a_broken_region_keeps_its_last_file(self):
+        self.make("es", 100)
+        self.make("ma", 10)
+        last, _ = publish.pack(self.made, self.out, TODAY)
+        later = TODAY + datetime.timedelta(31)
+        self.make("es", 60)
+        result, problems = publish.pack(self.made, self.out, later, last)
+        self.assertEqual([f["made"] for f in result["files"]], ["2026-06-01", "2026-07-02"])
+        self.assertEqual(len(problems), 1)
+        result, problems = publish.pack(self.made, self.out, later, last, accept_smaller=True)
+        self.assertEqual((problems, result["files"][0]["trips"]), ([], 60))
+        os.remove(os.path.join(self.made, "ma.sctt"))
+        self.make("es", 100)
+        result, problems = publish.pack(self.made, self.out, later, last)
+        self.assertEqual((result["files"][1], len(problems)), (last["files"][1], 1))
+        os.remove(os.path.join(self.made, "es.sctt"))
+        with self.assertRaises(SystemExit):
+            publish.pack(self.made, self.out, later, last)
+
+    def test_files_of_another_layout_are_not_listed_again(self):
+        self.make("es", 1)
+        last = {"format": tf.VERSION - 1, "files": [{"region": "ma", "trips": 5}, {"region": "es", "trips": 100}]}
+        result, problems = publish.pack(self.made, self.out, TODAY, last)
+        self.assertEqual(([f["region"] for f in result["files"]], problems), (["es"], []))
+
+    def test_removes_only_old_packed_files(self):
+        names = ["es-20260601.sctt.gz", "es-20260701.sctt.gz", "es-20260801.sctt.gz", "ma-20260101.sctt.gz",
+                 "timetables.json", "other.zip"]
+        self.assertEqual(publish.outdated(names), ["es-20260601.sctt.gz"])
+
+    def test_credits_name_every_source_in_use(self):
+        text = publish.credits_text(os.path.join(os.path.dirname(os.path.abspath(__file__)), "feeds"))
+        for part in ("Renfe Operadora", "MITRAMS", "ODbL"):
+            self.assertIn(part, text)
 
 
 if __name__ == "__main__":
