@@ -8,9 +8,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
-import androidx.core.view.OneShotPreDrawListener;
 import app.organicmaps.R;
 import app.organicmaps.sdk.routing.RouteAlt;
 import app.organicmaps.util.ThemeUtils;
@@ -41,20 +39,27 @@ final class RouteAlternativesRow
   // Place of the active variant that is, or is about to be, scrolled into view.
   private int mRevealed = NONE;
   private boolean mIsRevealPending;
-  // Width of all the chips when the scroll position was last settled.
-  private int mSettledWidth;
-  @Nullable
-  private OneShotPreDrawListener mSettler;
+  // The chips were rebuilt and are not laid out yet.
+  private boolean mIsSettlePending;
+  // Right-to-left only: how far the scroll position was from the row's right end, where it starts.
+  private int mDistanceToRightEnd;
 
   RouteAlternativesRow(@NonNull View panel, @NonNull Callback callback)
   {
     mScroll = panel.findViewById(R.id.route_alternatives_scroll);
     mChips = panel.findViewById(R.id.route_alternatives);
     mCallback = callback;
+    // Not a pre-draw listener: the route list detaches and re-attaches the panel right after a rebuild.
+    mScroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> settleScroll());
   }
 
   void show(@NonNull RouteAlt[] alternatives)
   {
+    // The row can be rebuilt several times before it is laid out: only the first time has the user's position.
+    if (!mIsSettlePending)
+      mDistanceToRightEnd = mChips.getWidth() - mScroll.getScrollX();
+    mIsSettlePending = true;
+
     mChips.removeAllViews();
     final LayoutInflater inflater = LayoutInflater.from(mChips.getContext());
     int active = NONE;
@@ -72,10 +77,6 @@ final class RouteAlternativesRow
       mRevealed = active;
       mIsRevealPending = true;
     }
-    // The row can be rebuilt several times before it is laid out: settle it once.
-    if (mSettler != null)
-      mSettler.removeListener();
-    mSettler = OneShotPreDrawListener.add(mScroll, this::settleScroll);
   }
 
   void hide()
@@ -87,16 +88,18 @@ final class RouteAlternativesRow
 
   private void settleScroll()
   {
+    if (!mIsSettlePending)
+      return;
+    mIsSettlePending = false;
+
     final View active = mChips.getChildAt(mRevealed);
     if (mIsRevealPending && active != null)
       // Scrolls just enough to show the whole active variant.
       mScroll.requestChildRectangleOnScreen(
           mChips, new Rect(active.getLeft(), active.getTop(), active.getRight(), active.getBottom()), true);
     else if (mScroll.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL)
-      // Scrolling counts from the left, but a longer row grows to the left here.
-      mScroll.scrollBy(mChips.getWidth() - mSettledWidth, 0);
+      mScroll.scrollTo(mChips.getWidth() - mDistanceToRightEnd, 0);
     mIsRevealPending = false;
-    mSettledWidth = mChips.getWidth();
   }
 
   @NonNull

@@ -8,7 +8,6 @@ import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
-import android.view.View.MeasureSpec
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -18,7 +17,9 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import app.organicmaps.R
 import app.organicmaps.sdk.routing.RouteAlt
+import java.time.Duration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,16 +42,26 @@ class RouteAlternativesRowTest {
   private lateinit var chips: LinearLayout
   private lateinit var row: RouteAlternativesRow
   private var tapped: Int? = null
+  private var detachments = 0
 
   /** The plan panel inside the vertical list that hosts it in the app. */
   private fun open(qualifiers: String = "w384dp-h832dp-xhdpi") {
     RuntimeEnvironment.setQualifiers(qualifiers)
-    val activity = Robolectric.buildActivity(Activity::class.java).get()
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
     val context = ContextThemeWrapper(activity, R.style.MwmTheme_MainActivity)
     root = FrameLayout(context)
     root.layoutDirection = context.resources.configuration.layoutDirection
     val panel = LayoutInflater.from(context).inflate(R.layout.altitude_chart_panel, root, false)
     scroll = panel.findViewById(R.id.route_alternatives_scroll)
+    scroll.addOnAttachStateChangeListener(
+      object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) = Unit
+
+        override fun onViewDetachedFromWindow(v: View) {
+          detachments++
+        }
+      },
+    )
     chips = panel.findViewById(R.id.route_alternatives)
     row = RouteAlternativesRow(
       panel,
@@ -69,14 +80,29 @@ class RouteAlternativesRowTest {
     // The rows below make the list scroll up and down, as with many stops.
     list.adapter = ConcatAdapter(ChartHeaderAdapter(panel), Fillers())
     root.addView(list, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    // In a real window: the list detaches the panel only then.
+    activity.setContentView(root)
     layout()
   }
 
-  /** The app builds the row twice for each finished plan, before the screen is laid out. */
+  private fun build(count: Int, active: Int) =
+    row.show(Array(count) { RouteAlt(it, 0, 0.0, it == active, 0.0, 0.0) })
+
+  /** As the app does for a finished plan or late heights: the row is built twice, and the list detaches the panel. */
   private fun show(count: Int, active: Int = 0) {
-    repeat(2) { row.show(Array(count) { RouteAlt(it, 0, 0.0, it == active, 0.0, 0.0) }) }
+    repeat(2) {
+      build(count, active)
+      list.adapter!!.notifyDataSetChanged()
+    }
+    val detached = detachments
     layout()
-    scroll.viewTreeObserver.dispatchOnPreDraw()
+    assertTrue("the list detaches the panel", detachments > detached)
+  }
+
+  /** As the app does for a late variant: only the row changes. */
+  private fun showLate(count: Int, active: Int = 0) {
+    build(count, active)
+    layout()
   }
 
   private class Fillers : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -89,12 +115,8 @@ class RouteAlternativesRowTest {
   }
 
   private fun layout() {
-    val screen = root.resources.displayMetrics
-    root.measure(
-      MeasureSpec.makeMeasureSpec(screen.widthPixels, MeasureSpec.EXACTLY),
-      MeasureSpec.makeMeasureSpec(screen.heightPixels, MeasureSpec.EXACTLY),
-    )
-    root.layout(0, 0, screen.widthPixels, screen.heightPixels)
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+    assertFalse("laid out", root.isLayoutRequested)
   }
 
   /** A finger put down on the visible part of the row and moved by [dx], [dy] pixels, through the whole view tree. */
@@ -172,6 +194,8 @@ class RouteAlternativesRowTest {
     assertTrue(swiped > 0)
     show(3)
     assertEquals(swiped, scroll.scrollX)
+    showLate(3)
+    assertEquals(swiped, scroll.scrollX)
   }
 
   @Test
@@ -183,6 +207,7 @@ class RouteAlternativesRowTest {
     assertWhollyVisible(0)
 
     swipeToEnd(LEFT)
+    build(3, 0)
     row.hide()
     assertEquals(View.GONE, scroll.visibility)
     assertEquals(0, chips.childCount)
@@ -203,10 +228,18 @@ class RouteAlternativesRowTest {
     open("ar-ldrtl-w384dp-h832dp-xhdpi")
     show(2)
     assertWhollyVisible(0)
+    showLate(3)
+    assertWhollyVisible(0)
     show(3)
     assertWhollyVisible(0)
+    show(2)
+    assertWhollyVisible(0)
+    show(3)
     swipeToEnd(RIGHT)
     assertWhollyVisible(2)
+    val swiped = scroll.scrollX
+    show(3)
+    assertEquals(swiped, scroll.scrollX)
   }
 
   @Test
