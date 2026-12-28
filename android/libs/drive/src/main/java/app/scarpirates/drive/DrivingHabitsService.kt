@@ -13,6 +13,7 @@ import androidx.core.location.LocationCompat
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.LocationListener
+import app.organicmaps.sdk.location.LocationUtils
 import app.organicmaps.sdk.routing.RoutingController
 import java.io.File
 import java.util.concurrent.CopyOnWriteArraySet
@@ -34,9 +35,6 @@ object DrivingHabitsService {
     private const val KEY_ON = "on"
     private const val FILE = "driving_habits.txt"
     private const val TICK_MS = 30_000L
-
-    /** LocationUtils.isEstimated() of work/tunnel-dead-reckoning, once that is merged. */
-    private const val ESTIMATED_PROVIDER = "estimated"
 
     private val handler = Handler(Looper.getMainLooper())
     private val disk = Executors.newSingleThreadExecutor { Thread(it, "DrivingHabits") }
@@ -162,7 +160,7 @@ object DrivingHabitsService {
     }
 
     /** The one place that refuses positions nobody measured: estimated in a tunnel, a simulated route, a fake GPS. */
-    private fun isMeasured(location: Location) = location.provider != ESTIMATED_PROVIDER &&
+    private fun isMeasured(location: Location) = !LocationUtils.isEstimated(location) &&
         !locationHelper.isRouteSimulated && !LocationCompat.isMock(location)
 
     private fun Location.toFix() = DrivingFix(
