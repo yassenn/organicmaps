@@ -56,4 +56,14 @@
     <string name="transit_not_found">Navigasie met openbare vervoer is nog nie in hierdie streek beskikbaar nie</string>
     <string name="dialog_pedestrian_route_is_long_header">Geen roete met openbare vervoer gevind nie</string>
     <string name="dialog_pedestrian_route_is_long_message">Kies asb. ’n begin- of eindpunt nader aan ’n halte vir openbare vervoer</string>
+    <string name="timetable_update_auto">Werk roosters self by</string>
+    <string name="timetable_update_auto_hint">Een keer per maand oor Wi-Fi</string>
+    <string name="timetable_update_now">Werk roosters nou by</string>
+    <string name="timetable_update_date">Roosters van %s</string>
+    <string name="timetable_update_none">Nog geen roosters op hierdie foon nie</string>
+    <string name="timetable_update_checking">Soek tans nuwer roosters…</string>
+    <string name="timetable_update_no_newer">Daar is geen nuwer roosters nie</string>
+    <string name="timetable_update_done">Die roosters is bygewerk</string>
+    <string name="timetable_update_failed">Die roosters kon nie bygewerk word nie. Probeer later weer.</string>
+    <string name="timetable_update_app">Werk die toep by om nuwer roosters te kry</string>
 </resources>

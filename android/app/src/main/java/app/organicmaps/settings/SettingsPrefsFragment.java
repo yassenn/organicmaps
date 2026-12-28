@@ -1,12 +1,15 @@
 package app.organicmaps.settings;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.format.Formatter;
 import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
@@ -36,6 +39,7 @@ import app.organicmaps.sdk.util.SharedPropertiesUtils;
 import app.organicmaps.sdk.util.log.LogsManager;
 import app.organicmaps.selfinstall.AutoSelfInstaller;
 import app.organicmaps.selfinstall.AutoState;
+import app.organicmaps.timetables.TimetableUpdates;
 import app.organicmaps.util.ThemeSwitcher;
 import app.organicmaps.util.Utils;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -45,6 +49,12 @@ import java.util.Locale;
 
 public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements LanguagesFragment.Listener
 {
+  private static final String STATE_MAY_ASK_FOR_TIMETABLES = "may_ask_for_timetables";
+  @Nullable
+  private AlertDialog mTimetableDialog;
+  /// From the tap on "Update now" until the question about mobile data is answered.
+  private boolean mMayAskForTimetables;
+
   @Override
   protected int getXmlResources()
   {
@@ -61,6 +71,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     initZoomPrefsCallbacks();
     initMapStylePrefsCallbacks();
     initAutoDownloadPrefsCallbacks();
+    initTimetablePrefsCallbacks(savedInstanceState);
     initLargeFontSizePrefsCallbacks();
     initTransliterationPrefsCallbacks();
     init3dModePrefsCallbacks();
@@ -545,6 +556,76 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
 
       return true;
     });
+  }
+
+  private void initTimetablePrefsCallbacks(@Nullable Bundle savedInstanceState)
+  {
+    final Context context = requireContext().getApplicationContext();
+    final TwoStatePreference auto = getPreference(getString(R.string.pref_timetable_auto_update));
+    auto.setChecked(TimetableUpdates.isEnabled(context));
+    auto.setOnPreferenceChangeListener((preference, newValue) -> {
+      TimetableUpdates.setEnabled(context, (Boolean) newValue);
+      return true;
+    });
+
+    final Preference now = getPreference(getString(R.string.pref_timetable_update_now));
+    now.setOnPreferenceClickListener(preference -> {
+      mMayAskForTimetables = true;
+      TimetableUpdates.updateNow(context, false /* isMeteredAllowed */);
+      return true;
+    });
+    if (savedInstanceState != null)
+      mMayAskForTimetables = savedInstanceState.getBoolean(STATE_MAY_ASK_FOR_TIMETABLES);
+    TimetableUpdates.getState().observe(getViewLifecycleOwner(), state -> {
+      now.setSummary(TimetableUpdates.getText(requireContext(), state));
+      if (state.getStep() == TimetableUpdates.Step.ASK && mMayAskForTimetables)
+        askForTimetablesOverMobile(state.getBytes());
+    });
+    // A result stays when the screen is turned.
+    if (savedInstanceState == null || TimetableUpdates.getState().getValue() == null)
+      TimetableUpdates.refresh(context);
+  }
+
+  @Override
+  public void onSaveInstanceState(@NonNull Bundle outState)
+  {
+    super.onSaveInstanceState(outState);
+    outState.putBoolean(STATE_MAY_ASK_FOR_TIMETABLES, mMayAskForTimetables);
+  }
+
+  private void onTimetableAnswer(boolean isYes)
+  {
+    mMayAskForTimetables = false;
+    // The answer may come when the screen is gone.
+    final Context context = getContext();
+    if (context == null)
+      return;
+    if (isYes)
+      TimetableUpdates.updateNow(context, true /* isMeteredAllowed */);
+    else
+      TimetableUpdates.refresh(context);
+  }
+
+  private void askForTimetablesOverMobile(long bytes)
+  {
+    if (mTimetableDialog != null && mTimetableDialog.isShowing())
+      return;
+    mTimetableDialog = new MaterialAlertDialogBuilder(requireActivity(), R.style.MwmTheme_AlertDialog)
+                           .setTitle(R.string.download_over_mobile_header)
+                           .setMessage(Formatter.formatShortFileSize(requireContext(), bytes))
+                           .setPositiveButton(R.string.download, (dialog, which) -> onTimetableAnswer(true))
+                           .setNegativeButton(R.string.cancel, (dialog, which) -> onTimetableAnswer(false))
+                           .setOnCancelListener(dialog -> onTimetableAnswer(false))
+                           .show();
+  }
+
+  @Override
+  public void onDestroyView()
+  {
+    if (mTimetableDialog != null)
+      mTimetableDialog.dismiss();
+    mTimetableDialog = null;
+    super.onDestroyView();
   }
 
   private void initMapStylePrefsCallbacks()

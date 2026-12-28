@@ -56,4 +56,14 @@
     <string name="transit_not_found">Uabiri wa usafiri wa umma katika mkoa huu haupatikani bado</string>
     <string name="dialog_pedestrian_route_is_long_header">Njia ya usafiri wa umma haipatikani</string>
     <string name="dialog_pedestrian_route_is_long_message">Chagua mahali pa kuanzia au pa mwisho karibu na kituo cha usafiri wa umma</string>
+    <string name="timetable_update_auto">Sasisha ratiba kiotomatiki</string>
+    <string name="timetable_update_auto_hint">Mara moja kwa mwezi kupitia Wi-Fi</string>
+    <string name="timetable_update_now">Sasisha ratiba sasa</string>
+    <string name="timetable_update_date">Ratiba za %s</string>
+    <string name="timetable_update_none">Bado hakuna ratiba kwenye simu hii</string>
+    <string name="timetable_update_checking">Inatafuta ratiba mpya zaidi…</string>
+    <string name="timetable_update_no_newer">Hakuna ratiba mpya zaidi</string>
+    <string name="timetable_update_done">Ratiba zimesasishwa</string>
+    <string name="timetable_update_failed">Ratiba hazikuweza kusasishwa. Jaribu tena baadaye.</string>
+    <string name="timetable_update_app">Sasisha programu ili kupata ratiba mpya zaidi</string>
 </resources>

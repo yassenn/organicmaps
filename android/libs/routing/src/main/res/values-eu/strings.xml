@@ -56,4 +56,14 @@
     <string name="transit_not_found">Garraio publikoko nabigazioa oraindik ez dago erabilgarri eskualde honetan</string>
     <string name="dialog_pedestrian_route_is_long_header">Ez da aurkitu garraio publikoko ibilbiderik</string>
     <string name="dialog_pedestrian_route_is_long_message">Aukeratu garraio publikoko geltoki batetik hurbilago dagoen hasiera- edo amaiera-puntua</string>
+    <string name="timetable_update_auto">Eguneratu ordutegiak automatikoki</string>
+    <string name="timetable_update_auto_hint">Hilean behin Wi-Fi bidez</string>
+    <string name="timetable_update_now">Eguneratu ordutegiak orain</string>
+    <string name="timetable_update_date">Ordutegien data: %s</string>
+    <string name="timetable_update_none">Oraindik ez dago ordutegirik telefono honetan</string>
+    <string name="timetable_update_checking">Ordutegi berriagoak bilatzen…</string>
+    <string name="timetable_update_no_newer">Ez dago ordutegi berriagorik</string>
+    <string name="timetable_update_done">Ordutegiak eguneratu dira</string>
+    <string name="timetable_update_failed">Ezin izan dira ordutegiak eguneratu. Saiatu berriro geroago.</string>
+    <string name="timetable_update_app">Eguneratu aplikazioa ordutegi berriagoak jasotzeko</string>
 </resources>

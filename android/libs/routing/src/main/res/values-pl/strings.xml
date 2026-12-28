@@ -56,4 +56,14 @@
     <string name="transit_not_found">Nawigacja transportem publicznym w tym regionie nie jest jeszcze dostępna</string>
     <string name="dialog_pedestrian_route_is_long_header">Nie znaleziono trasy transportem publicznym</string>
     <string name="dialog_pedestrian_route_is_long_message">Wybierz punkt początkowy lub końcowy trasy bliżej przystanku transportu publicznego</string>
+    <string name="timetable_update_auto">Aktualizuj rozkłady jazdy automatycznie</string>
+    <string name="timetable_update_auto_hint">Raz w miesiącu przez Wi-Fi</string>
+    <string name="timetable_update_now">Aktualizuj rozkłady jazdy teraz</string>
+    <string name="timetable_update_date">Rozkłady jazdy z %s</string>
+    <string name="timetable_update_none">Na tym telefonie nie ma jeszcze rozkładów jazdy</string>
+    <string name="timetable_update_checking">Szukanie nowszych rozkładów jazdy…</string>
+    <string name="timetable_update_no_newer">Nie ma nowszych rozkładów jazdy</string>
+    <string name="timetable_update_done">Rozkłady jazdy są zaktualizowane</string>
+    <string name="timetable_update_failed">Nie udało się zaktualizować rozkładów jazdy. Spróbuj ponownie później.</string>
+    <string name="timetable_update_app">Zaktualizuj aplikację, aby otrzymać nowsze rozkłady jazdy</string>
 </resources>

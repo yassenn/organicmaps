@@ -56,4 +56,14 @@
     <string name="transit_not_found">A tömegközlekedési navigáció ebben a régióban még nem érhető el</string>
     <string name="dialog_pedestrian_route_is_long_header">Nem található tömegközlekedési útvonal</string>
     <string name="dialog_pedestrian_route_is_long_message">Válasszon egy tömegközlekedési megállóhoz közelebb eső kiindulási pontot vagy úti célt</string>
+    <string name="timetable_update_auto">Menetrendek automatikus frissítése</string>
+    <string name="timetable_update_auto_hint">Havonta egyszer Wi-Fi-n</string>
+    <string name="timetable_update_now">Menetrendek frissítése most</string>
+    <string name="timetable_update_date">Menetrendek dátuma: %s</string>
+    <string name="timetable_update_none">Még nincsenek menetrendek ezen a telefonon</string>
+    <string name="timetable_update_checking">Újabb menetrendek keresése…</string>
+    <string name="timetable_update_no_newer">Nincsenek újabb menetrendek</string>
+    <string name="timetable_update_done">A menetrendek frissültek</string>
+    <string name="timetable_update_failed">A menetrendeket nem sikerült frissíteni. Próbáld újra később.</string>
+    <string name="timetable_update_app">Frissítsd az alkalmazást az újabb menetrendekhez</string>
 </resources>

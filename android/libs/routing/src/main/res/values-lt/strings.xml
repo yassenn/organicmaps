@@ -56,4 +56,14 @@
     <string name="transit_not_found">Navigacija viešuoju transportu šiame regione dar negalima</string>
     <string name="dialog_pedestrian_route_is_long_header">Viešojo transporto maršrutas nerastas</string>
     <string name="dialog_pedestrian_route_is_long_message">Pasirinkite pradžios ar pabaigos tašką, esantį arčiau viešojo transporto stotelės</string>
+    <string name="timetable_update_auto">Atnaujinti tvarkaraščius automatiškai</string>
+    <string name="timetable_update_auto_hint">Kartą per mėnesį per Wi-Fi</string>
+    <string name="timetable_update_now">Atnaujinti tvarkaraščius dabar</string>
+    <string name="timetable_update_date">Tvarkaraščių data: %s</string>
+    <string name="timetable_update_none">Šiame telefone dar nėra tvarkaraščių</string>
+    <string name="timetable_update_checking">Ieškoma naujesnių tvarkaraščių…</string>
+    <string name="timetable_update_no_newer">Naujesnių tvarkaraščių nėra</string>
+    <string name="timetable_update_done">Tvarkaraščiai atnaujinti</string>
+    <string name="timetable_update_failed">Nepavyko atnaujinti tvarkaraščių. Bandykite vėliau.</string>
+    <string name="timetable_update_app">Atnaujinkite programą, kad gautumėte naujesnius tvarkaraščius</string>
 </resources>

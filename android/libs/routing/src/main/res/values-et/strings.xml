@@ -56,4 +56,14 @@
     <string name="transit_not_found">Tee juhatamine ühistranspordiga ei ole selles piirkonnas veel saadaval</string>
     <string name="dialog_pedestrian_route_is_long_header">Ühistranspordi marsruuti ei leitud</string>
     <string name="dialog_pedestrian_route_is_long_message">Palun vali ühistranspordi peatusele lähemal asuv algus- või lõpp-punkt</string>
+    <string name="timetable_update_auto">Uuenda sõiduplaane automaatselt</string>
+    <string name="timetable_update_auto_hint">Kord kuus Wi-Fi kaudu</string>
+    <string name="timetable_update_now">Uuenda sõiduplaane kohe</string>
+    <string name="timetable_update_date">Sõiduplaanid: %s</string>
+    <string name="timetable_update_none">Selles telefonis pole veel sõiduplaane</string>
+    <string name="timetable_update_checking">Uuemate sõiduplaanide otsimine…</string>
+    <string name="timetable_update_no_newer">Uuemaid sõiduplaane pole</string>
+    <string name="timetable_update_done">Sõiduplaanid on uuendatud</string>
+    <string name="timetable_update_failed">Sõiduplaane ei saanud uuendada. Proovi hiljem uuesti.</string>
+    <string name="timetable_update_app">Uuemate sõiduplaanide saamiseks uuenda rakendust</string>
 </resources>

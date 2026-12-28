@@ -56,4 +56,14 @@
     <string name="transit_not_found">Navigácia hromadnou dopravou v tejto oblasti ešte nie je k dispozícii</string>
     <string name="dialog_pedestrian_route_is_long_header">Trasa hromadnou dopravou sa nenašla</string>
     <string name="dialog_pedestrian_route_is_long_message">Vyberte počiatočný alebo konečný bod bližšie k zastávke hromadnej dopravy</string>
+    <string name="timetable_update_auto">Aktualizovať cestovné poriadky automaticky</string>
+    <string name="timetable_update_auto_hint">Raz za mesiac cez Wi-Fi</string>
+    <string name="timetable_update_now">Aktualizovať cestovné poriadky teraz</string>
+    <string name="timetable_update_date">Cestovné poriadky z %s</string>
+    <string name="timetable_update_none">V tomto telefóne zatiaľ nie sú cestovné poriadky</string>
+    <string name="timetable_update_checking">Hľadajú sa novšie cestovné poriadky…</string>
+    <string name="timetable_update_no_newer">Novšie cestovné poriadky nie sú k dispozícii</string>
+    <string name="timetable_update_done">Cestovné poriadky sú aktualizované</string>
+    <string name="timetable_update_failed">Cestovné poriadky sa nepodarilo aktualizovať. Skúste to neskôr.</string>
+    <string name="timetable_update_app">Ak chcete novšie cestovné poriadky, aktualizujte aplikáciu</string>
 </resources>

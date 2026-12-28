@@ -56,4 +56,14 @@
     <string name="transit_not_found">Հասարակական տրանսպորտով երթևեկությունը այս տարածաշրջանում դեռ հասանելի չէ</string>
     <string name="dialog_pedestrian_route_is_long_header">Հասարակական տրանսպորտի երթուղի չի գտնվել</string>
     <string name="dialog_pedestrian_route_is_long_message">Խնդրում ենք ընտրել հասարակական տրանսպորտի կանգառին ավելի մոտ սկզբնակետ կամ վերջնակետ</string>
+    <string name="timetable_update_auto">Ինքնաշխատ թարմացնել չվացուցակները</string>
+    <string name="timetable_update_auto_hint">Ամիսը մեկ անգամ Wi-Fi-ով</string>
+    <string name="timetable_update_now">Թարմացնել չվացուցակները հիմա</string>
+    <string name="timetable_update_date">Չվացուցակներ՝ %s</string>
+    <string name="timetable_update_none">Այս հեռախոսում դեռ չվացուցակներ չկան</string>
+    <string name="timetable_update_checking">Նոր չվացուցակների որոնում…</string>
+    <string name="timetable_update_no_newer">Ավելի նոր չվացուցակներ չկան</string>
+    <string name="timetable_update_done">Չվացուցակները թարմացվել են</string>
+    <string name="timetable_update_failed">Չհաջողվեց թարմացնել չվացուցակները։ Փորձեք ավելի ուշ։</string>
+    <string name="timetable_update_app">Թարմացրեք հավելվածը՝ ավելի նոր չվացուցակներ ստանալու համար</string>
 </resources>

@@ -56,4 +56,14 @@
     <string name="transit_not_found">本區域的大眾運輸導航目前不可用</string>
     <string name="dialog_pedestrian_route_is_long_header">未找到大眾運輸路線</string>
     <string name="dialog_pedestrian_route_is_long_message">請選擇離大眾運輸站點更近的起點或終點</string>
+    <string name="timetable_update_auto">自動更新時刻表</string>
+    <string name="timetable_update_auto_hint">每月一次，透過 Wi-Fi</string>
+    <string name="timetable_update_now">立即更新時刻表</string>
+    <string name="timetable_update_date">%s 的時刻表</string>
+    <string name="timetable_update_none">此手機上還沒有時刻表</string>
+    <string name="timetable_update_checking">正在尋找較新的時刻表…</string>
+    <string name="timetable_update_no_newer">沒有較新的時刻表</string>
+    <string name="timetable_update_done">時刻表已更新</string>
+    <string name="timetable_update_failed">無法更新時刻表。請稍後再試。</string>
+    <string name="timetable_update_app">請更新應用程式以取得較新的時刻表</string>
 </resources>

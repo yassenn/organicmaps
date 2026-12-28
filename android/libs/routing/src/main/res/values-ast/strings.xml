@@ -25,4 +25,14 @@
     <string name="timetable_changes">Tresbordos: %d</string>
     <string name="timetable_stops">Paraes: %d</string>
     <string name="transit_not_found">La navegación en tresporte públicu nesta rexón tovía nun ta disponible</string>
+    <string name="timetable_update_auto">Anovar los horarios automáticamente</string>
+    <string name="timetable_update_auto_hint">Una vegada al mes per Wi-Fi</string>
+    <string name="timetable_update_now">Anovar los horarios agora</string>
+    <string name="timetable_update_date">Horarios del %s</string>
+    <string name="timetable_update_none">Entá nun hai horarios nesti teléfonu</string>
+    <string name="timetable_update_checking">Buscando horarios más nuevos…</string>
+    <string name="timetable_update_no_newer">Nun hai horarios más nuevos</string>
+    <string name="timetable_update_done">Los horarios tán anovaos</string>
+    <string name="timetable_update_failed">Nun se pudieron anovar los horarios. Vuelvi tentalo más sero.</string>
+    <string name="timetable_update_app">Anueva l’aplicación pa recibir horarios más nuevos</string>
 </resources>

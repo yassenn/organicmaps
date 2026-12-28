@@ -56,4 +56,14 @@
     <string name="transit_not_found">In-navigazzjoni bit-trasport pubbliku f\'dan ir-reġjun għadha mhix disponibbli</string>
     <string name="dialog_pedestrian_route_is_long_header">Ma nstabet l-ebda rotta bit-trasport pubbliku</string>
     <string name="dialog_pedestrian_route_is_long_message">Agħżel punt tal-bidu jew tat-tmiem eqreb lejn waqfa tat-trasport pubbliku</string>
+    <string name="timetable_update_auto">Aġġorna l-iskedi awtomatikament</string>
+    <string name="timetable_update_auto_hint">Darba fix-xahar bil-Wi-Fi</string>
+    <string name="timetable_update_now">Aġġorna l-iskedi issa</string>
+    <string name="timetable_update_date">Skedi ta’ %s</string>
+    <string name="timetable_update_none">Għad m’hemmx skedi fuq dan it-telefon</string>
+    <string name="timetable_update_checking">Qed jitfittxu skedi aktar ġodda…</string>
+    <string name="timetable_update_no_newer">M’hemmx skedi aktar ġodda</string>
+    <string name="timetable_update_done">L-iskedi ġew aġġornati</string>
+    <string name="timetable_update_failed">L-iskedi ma setgħux jiġu aġġornati. Erġa’ pprova aktar tard.</string>
+    <string name="timetable_update_app">Aġġorna l-app biex tikseb skedi aktar ġodda</string>
 </resources>

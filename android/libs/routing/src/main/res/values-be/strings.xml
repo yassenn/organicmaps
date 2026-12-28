@@ -56,4 +56,14 @@
     <string name="transit_not_found">Для гэтага рэгіёна навігацыя на грамадскім транспарце яшчэ недаступна</string>
     <string name="dialog_pedestrian_route_is_long_header">Маршрут на грамадскім транспарце не знойдзены</string>
     <string name="dialog_pedestrian_route_is_long_message">Выберыце пункт адпраўлення альбо прызначэння бліжэй да прыпынку грамадскага транспарту</string>
+    <string name="timetable_update_auto">Абнаўляць расклады аўтаматычна</string>
+    <string name="timetable_update_auto_hint">Раз на месяц праз Wi-Fi</string>
+    <string name="timetable_update_now">Абнавіць расклады зараз</string>
+    <string name="timetable_update_date">Расклады ад %s</string>
+    <string name="timetable_update_none">На гэтым тэлефоне яшчэ няма раскладаў</string>
+    <string name="timetable_update_checking">Пошук навейшых раскладаў…</string>
+    <string name="timetable_update_no_newer">Навейшых раскладаў няма</string>
+    <string name="timetable_update_done">Расклады абноўлены</string>
+    <string name="timetable_update_failed">Не ўдалося абнавіць расклады. Паспрабуйце пазней.</string>
+    <string name="timetable_update_app">Абнавіце праграму, каб атрымаць навейшыя расклады</string>
 </resources>

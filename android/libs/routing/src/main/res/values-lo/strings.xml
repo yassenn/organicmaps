@@ -56,4 +56,14 @@
     <string name="transit_not_found">ການນຳທາງດ້ວຍຂົນສົ່ງສາທາລະນະໃນພາກພື້ນນີ້ຍັງບໍ່ມີໃຫ້ໃຊ້ເທື່ອ</string>
     <string name="dialog_pedestrian_route_is_long_header">ບໍ່ພົບເສັ້ນທາງຂົນສົ່ງສາທາລະນະ</string>
     <string name="dialog_pedestrian_route_is_long_message">ກະລຸນາເລືອກຈຸດເລີ່ມຕົ້ນ ຫຼື ປາຍທາງໃຫ້ໃກ້ກັບປ້າຍຂົນສົ່ງສາທາລະນະ</string>
+    <string name="timetable_update_auto">ອັບເດດຕາຕະລາງເວລາອັດຕະໂນມັດ</string>
+    <string name="timetable_update_auto_hint">ເດືອນລະຄັ້ງຜ່ານ Wi-Fi</string>
+    <string name="timetable_update_now">ອັບເດດຕາຕະລາງເວລາດຽວນີ້</string>
+    <string name="timetable_update_date">ຕາຕະລາງເວລາຂອງ %s</string>
+    <string name="timetable_update_none">ຍັງບໍ່ມີຕາຕະລາງເວລາໃນໂທລະສັບນີ້</string>
+    <string name="timetable_update_checking">ກຳລັງຊອກຫາຕາຕະລາງເວລາໃໝ່ກວ່າ…</string>
+    <string name="timetable_update_no_newer">ບໍ່ມີຕາຕະລາງເວລາໃໝ່ກວ່າ</string>
+    <string name="timetable_update_done">ອັບເດດຕາຕະລາງເວລາແລ້ວ</string>
+    <string name="timetable_update_failed">ບໍ່ສາມາດອັບເດດຕາຕະລາງເວລາໄດ້. ກະລຸນາລອງໃໝ່ພາຍຫຼັງ.</string>
+    <string name="timetable_update_app">ອັບເດດແອັບເພື່ອຮັບຕາຕະລາງເວລາໃໝ່ກວ່າ</string>
 </resources>

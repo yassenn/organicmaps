@@ -88,6 +88,19 @@ UNIT_TEST(Timetable_Path)
   TEST_EQUAL(builder.Open()->GetPath(0, 0, 2).size(), 3, ());  // No shape: straight between the stops.
 }
 
+UNIT_TEST(Timetable_UsefulUntil)
+{
+  auto builder = MakeSimple();
+  TEST_EQUAL(builder.Open()->GetUsefulUntil(), Builder::kFirstDay + 30, ());
+  // One operator that ends early is no reason for a new file, a quarter of them is.
+  for (uint32_t const days : {3, 20, 10, 25, 28, 29, 27})
+  {
+    builder.m_feeds.push_back(builder.m_feeds[0]);
+    builder.m_feeds.back().m_validUntil = Builder::kFirstDay + days;
+  }
+  TEST_EQUAL(builder.Open()->GetUsefulUntil(), Builder::kFirstDay + 10, ());
+}
+
 UNIT_TEST(Timetable_DamagedFiles)
 {
   auto const good = MakeSimple().Build();

@@ -56,4 +56,14 @@
     <string name="transit_not_found">Toplu taşıma navigasyonu henüz bu bölgede kullanılamaz</string>
     <string name="dialog_pedestrian_route_is_long_header">Toplu taşıma rotası bulunamadı</string>
     <string name="dialog_pedestrian_route_is_long_message">Toplu taşıma durağına daha yakın bir başlangıç veya bitiş noktası seçin</string>
+    <string name="timetable_update_auto">Tarifeleri otomatik güncelle</string>
+    <string name="timetable_update_auto_hint">Ayda bir kez Wi-Fi ile</string>
+    <string name="timetable_update_now">Tarifeleri şimdi güncelle</string>
+    <string name="timetable_update_date">Tarife tarihi: %s</string>
+    <string name="timetable_update_none">Bu telefonda henüz tarife yok</string>
+    <string name="timetable_update_checking">Daha yeni tarifeler aranıyor…</string>
+    <string name="timetable_update_no_newer">Daha yeni tarife yok</string>
+    <string name="timetable_update_done">Tarifeler güncellendi</string>
+    <string name="timetable_update_failed">Tarifeler güncellenemedi. Daha sonra tekrar deneyin.</string>
+    <string name="timetable_update_app">Daha yeni tarifeler için uygulamayı güncelleyin</string>
 </resources>

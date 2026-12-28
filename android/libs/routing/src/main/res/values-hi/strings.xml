@@ -56,4 +56,14 @@
     <string name="transit_not_found">इस क्षेत्र में सार्वजनिक परिवहन नेविगेशन अभी उपलब्ध नहीं है</string>
     <string name="dialog_pedestrian_route_is_long_header">सार्वजनिक परिवहन मार्ग नहीं मिला</string>
     <string name="dialog_pedestrian_route_is_long_message">कृपया सार्वजनिक परिवहन स्टॉप के निकट प्रारंभ या समाप्ति बिंदु चुनें</string>
+    <string name="timetable_update_auto">समय-सारणी अपने आप अपडेट करें</string>
+    <string name="timetable_update_auto_hint">महीने में एक बार Wi-Fi पर</string>
+    <string name="timetable_update_now">समय-सारणी अभी अपडेट करें</string>
+    <string name="timetable_update_date">%s की समय-सारणी</string>
+    <string name="timetable_update_none">इस फ़ोन पर अभी कोई समय-सारणी नहीं है</string>
+    <string name="timetable_update_checking">नई समय-सारणी खोजी जा रही है…</string>
+    <string name="timetable_update_no_newer">कोई नई समय-सारणी नहीं है</string>
+    <string name="timetable_update_done">समय-सारणी अपडेट हो गई है</string>
+    <string name="timetable_update_failed">समय-सारणी अपडेट नहीं हो सकी। बाद में फिर कोशिश करें।</string>
+    <string name="timetable_update_app">नई समय-सारणी पाने के लिए ऐप अपडेट करें</string>
 </resources>

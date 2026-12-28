@@ -56,4 +56,14 @@
     <string name="transit_not_found">Навигација јавним превозом у овом региону још није доступна</string>
     <string name="dialog_pedestrian_route_is_long_header">Није пронађена рута јавним превозом</string>
     <string name="dialog_pedestrian_route_is_long_message">Молимо вас изаберите почетну или крајњу тачку ближе стајалишту јавног превоза</string>
+    <string name="timetable_update_auto">Аутоматски ажурирај редове вожње</string>
+    <string name="timetable_update_auto_hint">Једном месечно преко Wi-Fi мреже</string>
+    <string name="timetable_update_now">Ажурирај редове вожње сада</string>
+    <string name="timetable_update_date">Редови вожње од %s</string>
+    <string name="timetable_update_none">На овом телефону још нема редова вожње</string>
+    <string name="timetable_update_checking">Тражење новијих редова вожње…</string>
+    <string name="timetable_update_no_newer">Нема новијих редова вожње</string>
+    <string name="timetable_update_done">Редови вожње су ажурирани</string>
+    <string name="timetable_update_failed">Ажурирање редова вожње није успело. Покушајте поново касније.</string>
+    <string name="timetable_update_app">Ажурирајте апликацију да бисте добили новије редове вожње</string>
 </resources>

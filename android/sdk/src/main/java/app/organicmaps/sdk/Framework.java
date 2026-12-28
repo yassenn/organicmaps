@@ -473,6 +473,12 @@ public class Framework
   @NonNull
   public static native String nativeGetTimetableSources();
 
+  /**
+   * The day since 1970 until which most of a timetable file is valid, -1 for a file that can't be used. Checks the
+   * whole file: call it on a background thread. Works without the map engine.
+   */
+  public static native long nativeGetTimetableEnd(@NonNull String path);
+
   /** When the next public transport route starts, or ends with {@code isArriveBy}. The time is ignored for now. */
   public static native void nativeSetTimetableTime(boolean isNow, boolean isArriveBy, long utcSeconds);
 

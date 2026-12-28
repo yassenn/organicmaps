@@ -56,4 +56,14 @@
     <string name="transit_not_found">La navegación en transporte público aún no está disponible en esta región</string>
     <string name="dialog_pedestrian_route_is_long_header">No se encontró ninguna ruta en transporte público</string>
     <string name="dialog_pedestrian_route_is_long_message">Elija un punto de inicio o fin de ruta más cercano a una parada de transporte público</string>
+    <string name="timetable_update_auto">Actualizar los horarios automáticamente</string>
+    <string name="timetable_update_auto_hint">Una vez al mes por Wi-Fi</string>
+    <string name="timetable_update_now">Actualizar los horarios ahora</string>
+    <string name="timetable_update_date">Horarios del %s</string>
+    <string name="timetable_update_none">Aún no hay horarios en este teléfono</string>
+    <string name="timetable_update_checking">Buscando horarios más recientes…</string>
+    <string name="timetable_update_no_newer">No hay horarios más recientes</string>
+    <string name="timetable_update_done">Los horarios están actualizados</string>
+    <string name="timetable_update_failed">No se han podido actualizar los horarios. Inténtalo más tarde.</string>
+    <string name="timetable_update_app">Actualiza la aplicación para recibir horarios más recientes</string>
 </resources>
