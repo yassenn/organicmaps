@@ -24,6 +24,8 @@ object CameraCard {
     SCT("sct-", "Servei Català de Trànsit"),
     MADRID("madrid-"),
     LUFOP("lufop-", "Lufop.net"),
+    /** Seen in a street photo: the id names the photo. */
+    MAPILLARY("mapillary-", "Mapillary"),
     NORWAY("nvdb-", "Statens vegvesen (NVDB)"),
     NEW_SOUTH_WALES("nsw-", "Transport for NSW"),
     CANBERRA("act-", "ACT Government"),

@@ -704,7 +704,7 @@ class HazardAlertEngine(
     /** No position, or no move, for this long: a new trip, zones warn again. */
     const val NEW_TRIP_MS = 2 * 3_600_000L
     /** Rows that come from a publisher's data (pack, bundles, the app's own fetch), and the driver's marks, by id. */
-    val PUBLISHED_PREFIXES = listOf("osm-", "dgt-", "sct-", "madrid-", "lufop-", RadarHere.MARK_PREFIX)
+    val PUBLISHED_PREFIXES = listOf("osm-", "dgt-", "sct-", "madrid-", "lufop-", "mapillary-", RadarHere.MARK_PREFIX)
 
     internal fun isPublishedRow(h: Hazard): Boolean = PUBLISHED_PREFIXES.any { h.id.startsWith(it) }
   }
