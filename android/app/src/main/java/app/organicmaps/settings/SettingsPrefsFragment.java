@@ -13,6 +13,7 @@ import androidx.preference.PreferenceCategory;
 import androidx.preference.TwoStatePreference;
 import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
+import app.organicmaps.datamove.DataMove;
 import app.organicmaps.downloader.OnmapDownloader;
 import app.organicmaps.editor.LanguagesFragment;
 import app.organicmaps.editor.ProfileActivity;
@@ -135,6 +136,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     updateRoutingSettingsPrefsSummary();
     updateMapLanguageCodeSummary();
     updateAndroidAutoPref();
+    getPreference(getString(R.string.pref_data_move_screen)).setVisible(DataMove.isAvailable());
     getPreference(getString(R.string.pref_driving_nickname_screen))
         .setSummary(DrivingNames.summary(requireContext()));
   }
@@ -163,6 +165,10 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
       {
         getSettingsActivity().stackFragment(DrivingNicknameSettingsFragment.class,
                                             getString(R.string.driving_nickname), null);
+      }
+      else if (key.equals(getString(R.string.pref_data_move_screen)))
+      {
+        getSettingsActivity().stackFragment(DataMoveSettingsFragment.class, getString(R.string.data_move_title), null);
       }
       else if (key.equals(getString(R.string.pref_android_auto_screen)))
       {

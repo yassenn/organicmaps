@@ -26,6 +26,7 @@ import app.scarpirates.hazards.HazardBootstrap;
 import app.scarpirates.hazards.RegionBundleWatcher;
 import app.scarpirates.fuel.FuelCenter;
 import app.scarpirates.nearby.SqliteNearbyPlaceStore;
+import app.organicmaps.datamove.DataMove;
 import app.organicmaps.downloader.DownloaderNotifier;
 import app.organicmaps.location.TrackRecordingService;
 import app.organicmaps.routing.NavigationService;
@@ -133,6 +134,8 @@ public class MwmApplication extends Application implements Application.ActivityL
 
     sInstance = this;
 
+    // Before anything reads a setting: data moved here from another installation takes its place now.
+    DataMove.applyConfirmed(this);
     PreferenceManager.setDefaultValues(this, R.xml.prefs_main, false);
     mOrganicMaps = new OrganicMaps(getApplicationContext(), BuildConfig.FLAVOR, BuildConfig.APPLICATION_ID,
                                    BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME);
