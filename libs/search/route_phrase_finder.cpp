@@ -62,14 +62,6 @@ bool IsFromPreposition(std::string_view word)
   return IsOneOf(word, {"from", "de", "desde"});
 }
 
-bool IsArticle(strings::UniString const & word)
-{
-  auto const s = strings::ToUtf8(word);
-  return base::IsExist(std::initializer_list<std::string_view>{"the", "el", "la", "los", "las", "l", "le", "les", "a",
-                                                               "o", "as", "os", "al"},
-                       s);
-}
-
 template <typename Iter>
 std::string Join(Iter begin, Iter end)
 {
@@ -185,6 +177,14 @@ double GetScore(RoutePlace const & from, RoutePlace const & to, std::vector<m2::
 }
 }  // namespace
 
+bool IsArticle(strings::UniString const & word)
+{
+  auto const s = strings::ToUtf8(word);
+  return base::IsExist(std::initializer_list<std::string_view>{"the", "el", "la", "los", "las", "l", "le", "les", "a",
+                                                               "o", "as", "os", "al"},
+                       s);
+}
+
 std::vector<RoutePlace> GetRoutePlaces(Results const & results, PlaceQuery const & query, DataSource const & dataSource,
                                        storage::CountryInfoGetter const & infoGetter)
 {
@@ -254,11 +254,12 @@ SearchParams MakePlaceSearchParams(SearchParams params, PlaceQuery const & query
   return params;
 }
 
-bool HasKnownTownNearby(std::vector<RoutePlace> const & places, std::vector<m2::PointD> const & userPoints)
+bool HasKnownTownNearby(std::vector<RoutePlace> const & places, std::vector<m2::PointD> const & userPoints,
+                        PlaceMatch match)
 {
-  return base::AnyOf(places, [&userPoints](RoutePlace const & place)
+  return base::AnyOf(places, [&userPoints, match](RoutePlace const & place)
   {
-    return place.m_match == PlaceMatch::Full && place.m_rank >= feature::PopulationToRank(kKnownTownPopulation) &&
+    return place.m_match == match && place.m_rank >= feature::PopulationToRank(kKnownTownPopulation) &&
            GetDistanceToUser(place, userPoints) < kNearMeters;
   });
 }

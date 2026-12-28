@@ -7,6 +7,7 @@
 #include "map/search_api.hpp"
 #include "map/viewport_search_params.hpp"
 
+#include "search/port_phrase_search.hpp"
 #include "search/result.hpp"
 
 #include "storage/country_info_getter.hpp"
@@ -241,6 +242,56 @@ protected:
     TEST_EQUAL(Find(query, locale).m_batches.back(), FindOrdinary(query, locale).m_batches.back(), (query, locale));
   }
 
+  // Lookup of the port of |town| without the engine's queue. |m_results| is what the user gets.
+  struct Lookup
+  {
+    Engine::NextSearch m_next;
+    std::shared_ptr<Results> m_results = std::make_shared<Results>();
+  };
+
+  Lookup MakeLookup(string const & query, SearchParams::TimeDurationT maxTime = kMaxPortLookupTime)
+  {
+    SearchParams p;
+    p.m_query = query;
+    p.m_inputLocale = "es";
+    p.m_viewport = m_viewport;
+    Lookup lookup;
+    p.m_onResults = [res = lookup.m_results](Results const & results) { *res = results; };
+    lookup.m_next = MakePortSearch(m_dataSource, *m_infoGetter, GetPortTown(query), std::move(p), maxTime);
+    return lookup;
+  }
+
+  // Runs one search till its end.
+  Results Run(SearchParams params)
+  {
+    std::promise<void> ended;
+    Results res;
+    params.m_onResults = [&, onResults = params.m_onResults](Results const & results)
+    {
+      onResults(results);
+      if (!results.IsEndMarker())
+        return;
+      res = results;
+      ended.set_value();
+    };
+    m_api.GetEngine().Search(std::move(params));
+    ended.get_future().wait();
+    return res;
+  }
+
+  // Runs the lookup, returns the ordinary search that must be the next.
+  SearchParams RunLookup(Lookup const & lookup, string const & query, size_t & count)
+  {
+    for (count = 0;; ++count)
+    {
+      auto params = lookup.m_next();
+      TEST(params, (query));
+      if (params->m_query == query && !params->m_onlyFeature.IsValid())
+        return *params;
+      Run(*params);
+    }
+  }
+
   storage::Storage m_storage;
   std::unique_ptr<storage::CountryInfoGetter> m_infoGetter;
   UiDelegate m_delegate;
@@ -382,8 +433,9 @@ UNIT_CLASS_TEST(PortsOfSpainTest, PortSearch_FerryTerminal)
 UNIT_CLASS_TEST(PortsOfSpainTest, PortSearch_NothingChanges)
 {
   // No port, no map, a misprint, not a town, unfinished names.
-  for (auto const query : {"puerto de Melilla", "port of Melilla", "puerto de La Coruña", "port of Algesira",
-                           "port of Vell", "port of alge", "port of algecira", "puerto de barcel"})
+  for (auto const query :
+       {"puerto de Melilla", "port of Melilla", "puerto de La Coruña", "port of Algesira", "port of Vell",
+        "port of alge", "port of algecira", "puerto de barcel", "puerto de Algeciras a Barcelona"})
     CheckSame(query, "en");
 }
 
@@ -570,6 +622,153 @@ UNIT_CLASS_TEST(PortSearchTest, PortSearch_DelayedUntilViewport)
   TEST(!lines.empty() && lines[0].starts_with("Puerto de Tarifa|leisure-marina"), (lines));
 }
 
+UNIT_CLASS_TEST(PortsOfSpainTest, PortSearch_LookupsOfUnfinishedNames)
+{
+  // The World map is enough to know that it is a beginning of a town's name or two towns.
+  for (auto const & [query, expected] : {std::pair("puerto de alge", 1),
+                                         {"puerto de Algeciras a Barcelona", 1},
+                                         {"puerto de Algeciras", 2},
+                                         {"puerto de Vell", 2},
+                                         {"puerto de alge ", 2}})
+  {
+    auto const lookup = MakeLookup(query);
+    size_t count = 0;
+    RunLookup(lookup, query, count);
+    TEST_EQUAL(count, expected, (query));
+  }
+}
+
+UNIT_CLASS_TEST(PortsOfSpainTest, PortSearch_LookupTimeout)
+{
+  string const query = "puerto de Algeciras";
+  auto constexpr kMaxTime = std::chrono::milliseconds(200);
+  auto const lookup = MakeLookup(query, kMaxTime);
+
+  auto params = lookup.m_next();
+  TEST(params && params->m_query != query, ());
+  TEST_LESS_OR_EQUAL(params->m_timeout, kMaxTime, ());
+  std::this_thread::sleep_for(kMaxTime);
+  Run(*params);
+
+  params = lookup.m_next();
+  TEST(params && params->m_query == query && !params->m_onlyFeature.IsValid(), ());
+  TEST(params->m_timeout == SearchParams::kDefaultTimeout, ());
+  auto const ordinary = Run(*params);
+  TEST_EQUAL(ToLines(*lookup.m_results), ToLines(ordinary), ());
+  TEST(!lookup.m_next(), ());
+}
+
+UNIT_CLASS_TEST(PortsOfSpainTest, PortSearch_ViewportIsAdjusted)
+{
+  auto const lookup = MakeLookup("port of Algeciras");
+  size_t count = 0;
+  Run(RunLookup(lookup, "port of Algeciras", count));
+  auto const & results = *lookup.m_results;
+  TEST_GREATER(results.GetCount(), 1, ());
+  TEST_EQUAL(results[0].GetString(), "Puerto de Algeciras", ());
+  TEST_EQUAL(results[0].GetErrorsMade().m_errorsMade, 0, ());
+
+  m2::AnyRectD viewport(mercator::RectByCenterLatLonAndSizeInMeters(40.42, -3.7, 10000.0));
+  TEST(AdjustViewportToSearchResults(results, viewport), ());
+  TEST(viewport.IsPointInside(results[0].GetFeatureCenter()), ());
+}
+
+UNIT_CLASS_TEST(PortSearchTest, PortSearch_MaxNumResults)
+{
+  auto const tarifa = City(36.014, -5.605, {{"default", "Tarifa"}}, 103);
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(tarifa); });
+  BuildCountryAt(36.014, -5.605, [&](TestMwmBuilder & builder)
+  {
+    builder.Add(tarifa);
+    builder.Add(Poi(36.009, -5.604, "Puerto Tarifa", {{"leisure", "marina"}}));
+    for (size_t i = 0; i < 60; ++i)
+      builder.Add(
+          Poi(36.013 + 0.0005 * i, -5.605, "Port of Tarifa Bar " + strings::to_string(i), {{"amenity", "bar"}}));
+  });
+  SetViewport(36.014, -5.605);
+
+  auto ordinary = FindOrdinary("port of Tarifa", "en").m_batches.back();
+  TEST_EQUAL(ordinary.size(), SearchParams::kDefaultNumResultsEverywhere, ());
+  // Batches are checked in Find().
+  auto lines = Find("port of Tarifa", "en").m_batches.back();
+  TEST_EQUAL(lines.size(), SearchParams::kDefaultNumResultsEverywhere, ());
+  TEST(lines[0].starts_with("Puerto Tarifa|leisure-marina"), (lines));
+  std::erase(ordinary, lines[0]);
+  lines.erase(lines.begin());
+  ordinary.resize(lines.size());
+  TEST_EQUAL(lines, ordinary, ());
+}
+
+// The best town has no map: a smaller one with the same name must not replace it.
+UNIT_CLASS_TEST(PortSearchTest, PortSearch_NamesakeWithoutMap)
+{
+  auto const big = City(43.46, -3.81, {{"default", "Santander"}}, 126);
+  TestVillage const small(mercator::FromLatLon(36.2, -5.5), "Santander", "default", 60);
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(big); });
+  BuildCountryAt(36.2, -5.5, [&](TestMwmBuilder & builder)
+  {
+    builder.Add(small);
+    builder.Add(Poi(36.2, -5.49, "Puerto Santander", {{"leisure", "marina"}}));
+    builder.Add(Poi(36.2, -5.5, "Puerto de Santander Bar", {{"amenity", "bar"}}));
+  });
+  SetViewport(36.13, -5.45);
+  CheckSame("puerto de Santander", "es");
+}
+
+UNIT_CLASS_TEST(PortSearchTest, PortSearch_Articles)
+{
+  auto const selva = City(42.0, 2.8, {{"default", "La Selva"}}, 90);
+  auto const santaMaria = City(36.3, -5.7, {{"default", "Santa María"}}, 90);
+  auto const elPuerto = City(36.6, -6.23, {{"default", "El Puerto de Santa María"}}, 119);
+  auto const elPort = City(42.336, 3.2, {{"default", "El Port de la Selva"}}, 80);
+  TestVillage const grove(mercator::FromLatLon(42.49, -8.86), "O Grove", "default", 95);
+  TestVillage const grado(mercator::FromLatLon(36.8, -4.6), "El Grado", "default", 60);
+  BuildWorld([&](TestMwmBuilder & builder)
+  {
+    for (auto const & city : {selva, santaMaria, elPuerto, elPort})
+      builder.Add(city);
+  });
+  BuildCountryAt(36.3, -5.7, [&](TestMwmBuilder & builder)
+  {
+    builder.Add(santaMaria);
+    builder.Add(elPuerto);
+    builder.Add(Poi(36.301, -5.701, "Puerto Santa María", {{"leisure", "marina"}}));
+  });
+  BuildCountryAt(36.8, -4.6, [&](TestMwmBuilder & builder)
+  {
+    builder.Add(grado);
+    builder.Add(Poi(36.81, -4.61, "Puerto del Grado", {{"leisure", "marina"}}));
+    builder.Add(Poi(36.8, -4.6, "Bar Puerto de Grado", {{"amenity", "bar"}}));
+  });
+  BuildCountryAt(42.0, 2.8, [&](TestMwmBuilder & builder)
+  {
+    builder.Add(selva);
+    builder.Add(elPort);
+    builder.Add(Poi(42.001, 2.801, "Port La Selva", {{"leisure", "marina"}}));
+  });
+  BuildCountryAt(42.49, -8.86, [&](TestMwmBuilder & builder)
+  {
+    builder.Add(grove);
+    builder.Add(Poi(42.495, -8.86, "Porto do Grove", {{"leisure", "marina"}}));
+    builder.Add(Poi(42.49, -8.861, "Bar Puerto de Grove", {{"amenity", "bar"}}));
+  });
+
+  // The article of the town is joined with the preposition in the name of its port.
+  SetViewport(36.72, -4.42);
+  for (auto const query : {"puerto de Grado", "port of Grado", "puerto de El Grado"})
+    CheckFirst(query, "es", "Puerto del Grado|leisure-marina");
+  SetViewport(42.49, -8.86);
+  for (auto const query : {"puerto de Grove", "port of O Grove"})
+    CheckFirst(query, "es", "Porto do Grove|leisure-marina");
+
+  // These are names of towns.
+  SetViewport(36.3, -5.7);
+  CheckSame("puerto de Santa María", "es");
+  CheckFirst("port of Santa María", "es", "Puerto Santa María|leisure-marina");
+  SetViewport(42.0, 2.8);
+  CheckSame("port de la Selva", "es");
+}
+
 // Ordinary results named exactly like the query.
 UNIT_CLASS_TEST(PortSearchTest, PortSearch_ExactNames)
 {
@@ -584,6 +783,10 @@ UNIT_CLASS_TEST(PortSearchTest, PortSearch_ExactNames)
     builder.Add(lobo);
     builder.Add(Poi(36.71, -4.415, "Puerto de Málaga", {{"landuse", "industrial"}}));
     builder.Add(Poi(36.9, -4.3, "Puerto de Málaga", {{"mountain_pass"}}));
+    builder.Add(Poi(36.721, -4.421, "Port of Málaga", {{"highway", "bus_stop"}}));
+    builder.Add(Poi(36.722, -4.421, "Port of Málaga", {{"shop", "gift"}}));
+    builder.Add(TestStreet({mercator::FromLatLon(36.72, -4.42), mercator::FromLatLon(36.721, -4.42)}, "Port of Málaga",
+                           "default"));
     // A pass, while the lookup finds the marina.
     builder.Add(Poi(36.81, -4.61, "Puerto del Lobo", {{"leisure", "marina"}}));
     builder.Add(Poi(36.85, -4.5, "Puerto de Lobo", {{"mountain_pass"}}));
@@ -596,8 +799,37 @@ UNIT_CLASS_TEST(PortSearchTest, PortSearch_ExactNames)
   });
 
   SetViewport(36.72, -4.42);
-  CheckFirst("puerto de Málaga", "es", "Puerto de Málaga|landuse-industrial");
+  // The pass has this name.
+  CheckSame("puerto de Málaga", "es");
   CheckSame("puerto de Lobo", "es");
+  // It is found by the lookup.
+  CheckFirst("port of Lobo", "es", "Puerto del Lobo|leisure-marina");
+  // The bus stop, the shop and the street don't matter.
+  CheckFirst("port of Málaga", "es", "Puerto de Málaga|landuse-industrial");
+
+  for (bool const isPassFirst : {true, false})
+  {
+    string const query = "puerto de Málaga";
+    auto const lookup = MakeLookup(query);
+    size_t count = 0;
+    auto const params = RunLookup(lookup, query, count);
+    auto ordinary = params;
+    ordinary.m_onResults = [](Results const &) {};
+    std::vector<Result> exact;
+    for (auto const & result : Run(ordinary))
+      if (result.GetString() == "Puerto de Málaga")
+        exact.push_back(result);
+    TEST_EQUAL(exact.size(), 2, ());
+    auto const pass = classif().GetTypeByPath({"mountain_pass"});
+    if ((exact[0].GetFeatureType() == pass) != isPassFirst)
+      std::swap(exact[0], exact[1]);
+    Results results;
+    for (auto const & result : exact)
+      results.AddResultNoChecks(Result(result));
+    results.SetEndMarker(false /* isCancelled */);
+    params.m_onResults(results);
+    TEST_EQUAL(ToLines(*lookup.m_results), ToLines(results), ());
+  }
 
   SetViewport(39.766, 2.715);
   CheckSame("port de Sóller", "fr");

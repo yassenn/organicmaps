@@ -49,8 +49,6 @@ using Tokens = std::vector<strings::UniString>;
 
 // "Santa Cruz de la Palma" and the like. Longer queries are hardly names of towns.
 size_t constexpr kMaxWords = 8;
-// The usual search must not wait longer on a slow device.
-auto constexpr kMaxLookupTime = std::chrono::milliseconds(1500);
 // The port of a big town is some kilometers away from its center, the port named after a small one may be there too.
 double constexpr kMinPortRadiusMeters = 5000.0;
 // A ferry terminal has its own name, so it must be really in the town.
@@ -129,11 +127,12 @@ class PortSearch
 {
 public:
   PortSearch(DataSource const & dataSource, storage::CountryInfoGetter const & infoGetter, std::string town,
-             SearchParams params)
+             SearchParams params, SearchParams::TimeDurationT maxTime)
     : m_dataSource(dataSource)
     , m_infoGetter(infoGetter)
     , m_queryTokens(NormalizeAndTokenizeString(params.m_query))
     , m_params(std::move(params))
+    , m_maxTime(maxTime)
   {
     m_townQuery.m_name = std::move(town);
   }
@@ -147,7 +146,7 @@ public:
       m_timer.Reset();
 
     // The port which is already found is taken in any case.
-    if (!m_isCancelled && (m_step == Step::ShownPort || m_timer.TimeElapsed() < kMaxLookupTime))
+    if (!m_isCancelled && (m_step == Step::ShownPort || m_timer.TimeElapsed() < m_maxTime))
     {
       if (auto params = NextLookup())
       {
@@ -418,6 +417,7 @@ private:
   storage::CountryInfoGetter const & m_infoGetter;
   Tokens const m_queryTokens;
   SearchParams m_params;
+  SearchParams::TimeDurationT const m_maxTime;
   PlaceQuery m_townQuery;
 
   Step m_step = Step::Start;
@@ -453,11 +453,17 @@ std::string GetPortTown(std::string_view query)
   return Join(town, tokens.end());
 }
 
+Engine::NextSearch MakePortSearch(DataSource const & dataSource, storage::CountryInfoGetter const & infoGetter,
+                                  std::string town, SearchParams params, SearchParams::TimeDurationT maxTime)
+{
+  auto const search = std::make_shared<PortSearch>(dataSource, infoGetter, std::move(town), std::move(params), maxTime);
+  return [search] { return search->Next(search); };
+}
+
 std::weak_ptr<ProcessorHandle> SearchWithPort(Engine & engine, DataSource const & dataSource,
                                               storage::CountryInfoGetter const & infoGetter, std::string town,
                                               SearchParams params)
 {
-  auto const search = std::make_shared<PortSearch>(dataSource, infoGetter, std::move(town), std::move(params));
-  return engine.SearchSequence([search] { return search->Next(search); });
+  return engine.SearchSequence(MakePortSearch(dataSource, infoGetter, std::move(town), std::move(params)));
 }
 }  // namespace search

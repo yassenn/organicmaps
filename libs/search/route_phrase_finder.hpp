@@ -10,6 +10,8 @@
 
 #include "geometry/point2d.hpp"
 
+#include "base/string_utils.hpp"
+
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -57,6 +59,8 @@ enum class PlaceMatch : uint8_t
   Full
 };
 
+bool IsArticle(strings::UniString const & word);
+
 // |name| may have several names separated by ';' or '/'. Case, diacritics and the article of |name| don't matter.
 PlaceMatch MatchPlaceName(std::string_view name, std::string_view typed, bool isFinished);
 
@@ -86,8 +90,9 @@ SearchParams MakePlaceSearchParams(SearchParams params, PlaceQuery const & query
 std::vector<RoutePlace> GetRoutePlaces(Results const & results, PlaceQuery const & query, DataSource const & dataSource,
                                        storage::CountryInfoGetter const & infoGetter);
 std::vector<m2::PointD> GetUserPoints(SearchParams const & params);
-// No need to look for villages with this name.
-bool HasKnownTownNearby(std::vector<RoutePlace> const & places, std::vector<m2::PointD> const & userPoints);
+// A known town with the name matched like |match|. If it is the full name, there is no need to look for villages.
+bool HasKnownTownNearby(std::vector<RoutePlace> const & places, std::vector<m2::PointD> const & userPoints,
+                        PlaceMatch match = PlaceMatch::Full);
 // The biggest and nearest one, by the same rules as in ChooseRoute().
 std::optional<RoutePlace> ChoosePlace(std::vector<RoutePlace> const & places,
                                       std::vector<m2::PointD> const & userPoints);
