@@ -59,6 +59,35 @@ UNIT_TEST(DriveHistory_SameRoadAndHour)
     last = factor;
   }
   TEST_GREATER(last, 1.8, ());
+
+  for (int i = 0; i < 300; ++i)
+  {
+    history.Learn(MakeStretch(0, kTuesdayRush, 2.0));
+    TEST_ALMOST_EQUAL_ABS(GetFactor(history, 0, kTuesdayRush), 2.0, 0.1, (i));
+  }
+}
+
+UNIT_TEST(DriveHistory_SlowRoadAmongFastOnes)
+{
+  DriveHistory history;
+  for (int i = 0; i < 200; ++i)
+  {
+    history.Learn(MakeStretch(0, kTuesdayRush, 3.0));
+    for (int road = 1; road < 8; ++road)
+      history.Learn(MakeStretch(600.0 * road, kTuesdayNoon, 1.0));
+  }
+  TEST_ALMOST_EQUAL_ABS(GetFactor(history, 0, kTuesdayRush), 3.0, 0.15, ());
+  TEST_ALMOST_EQUAL_ABS(GetFactor(history, 1200, kTuesdayNoon), 1.0, 0.05, ());
+}
+
+UNIT_TEST(DriveHistory_OneAccident)
+{
+  DriveHistory history;
+  for (int i = 0; i < 10; ++i)
+    history.Learn(MakeStretch(300.0 * i, kTuesdayRush, 3.0));
+  // Another street in the same area.
+  TEST_LESS(GetFactor(history, 4200, kTuesdayRush), 1.5, ());
+  TEST_LESS(GetFactor(history, 4200, kTuesdayNoon), 1.4, ());
 }
 
 UNIT_TEST(DriveHistory_HoursAndWeekdays)
@@ -342,6 +371,19 @@ UNIT_TEST(DriveRecorder_WaitBeforeDeparture)
   TEST_ALMOST_EQUAL_ABS(trips[0].m_actualS, 487.0, 5.0, ());
 }
 
+UNIT_TEST(DriveRecorder_WaitInFrontOfTheGarage)
+{
+  Drive drive;
+  drive.Send();
+  drive.MoveTo(60, 5.0);
+  drive.Stay(600);
+  drive.MoveTo(4900, 10.0);
+  drive.m_recorder.OnArrived(drive.m_time);
+  auto const trips = drive.m_history.GetTrips();
+  TEST_EQUAL(trips.size(), 1, ());
+  TEST_ALMOST_EQUAL_ABS(trips[0].m_actualS, 481.0, 5.0, ());
+}
+
 UNIT_TEST(DriveRecorder_ShortStopsTeachNothing)
 {
   Drive drive;
@@ -363,7 +405,8 @@ UNIT_TEST(DriveRecorder_RedLightCounts)
   drive.MoveTo(1200, 10.0);
   drive.Stay(80);
   drive.MoveTo(4900, 10.0);
-  TEST_GREATER(drive.GetFactorHere(), 1.05, ());
+  // The stretch with the light.
+  TEST_GREATER(GetFactor(drive.m_history, 1040.0, ToLocalMoment(kDeparture)), 1.2, ());
 }
 
 UNIT_TEST(DriveRecorder_PlannedForAnotherHour)
