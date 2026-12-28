@@ -395,7 +395,13 @@ internal class RoutePath(private val route: DoubleArray, roads: RouteRoads? = nu
     return out
   }
 
-  /** Whether the route's own filter leaves [mark] to warn: on a road driven both ways it may keep one way only. */
+  /** The route's direction of travel, degrees, on each of its segments within [radiusM] of a position. */
+  fun bearingsNear(lat: Double, lon: Double, radiusM: Double): List<Double> =
+    index.segmentsNear(lat, lon, lat, lon, radiusM).toList().mapNotNull { i ->
+      WatchedZone.project(route[i], route[i + 1], route[i + 2], route[i + 3], lat, lon).takeIf { it.distanceM <= radiusM }?.bearingDeg
+    }
+
+  /** Whether the route's own filter leaves [mark] to warn. */
   fun warnsOf(mark: Hazard, answers: Map<String, UserDirection>): Boolean =
     HazardRouteFilter.filter(listOf(mark), route, overrides = answers).isNotEmpty()
 
