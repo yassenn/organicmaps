@@ -1110,6 +1110,19 @@ Result Ranker::MakeResult(RankerResult const & rankerResult, bool needAddress, b
   return res;
 }
 
+Result Ranker::MakeResult(FeatureType & ft, std::string const & countryFileName) const
+{
+  std::string name;
+  GetBestMatchName(ft, name);
+
+  RankerResult res(ft, feature::GetCenter(ft), std::move(name), countryFileName);
+  res.FillDetails(ft, m_typeResolver.m_isBuilding(res.GetTypes()), m_typeResolver.m_isHotel(res.GetTypes()));
+  auto result = MakeResult(res, m_params.m_needAddress, m_params.m_needHighlighting);
+  // The query was not matched, so there is nothing to count misprints in.
+  result.SetErrorsMade(ErrorsMade(0));
+  return result;
+}
+
 void Ranker::SuggestStrings()
 {
   // Prefix is only empty when tokens exceeds the max allowed. No point in giving suggestions then.

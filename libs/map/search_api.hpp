@@ -97,6 +97,9 @@ public:
 
   search::Engine & GetEngine() { return m_engine; }
 
+  // Number of searches that looked for the port of a town, see search/port_phrase_search.hpp. Used in tests.
+  size_t GetPortLookupsCount() const { return m_portLookupsCount; }
+
   // When search in viewport is active or delayed, restarts search in
   // viewport. When |forceSearch| is false, request is skipped when it
   // is similar to the previous request in the current
@@ -183,6 +186,8 @@ private:
 
   // Uses the intent of Mode::Downloader and is dropped together with it. UI thread only.
   std::shared_ptr<PlaceMapSearch> m_placeMapSearch;
+
+  size_t m_portLookupsCount = 0;
 
   m2::RectD m_viewport;
   bool m_isViewportInitialized = false;

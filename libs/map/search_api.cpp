@@ -4,6 +4,7 @@
 #include "map/everywhere_search_params.hpp"
 
 #include "search/geometry_utils.hpp"
+#include "search/port_phrase_search.hpp"
 #include "search/utils.hpp"
 
 #include "storage/downloader_search_params.hpp"
@@ -491,7 +492,19 @@ void SearchAPI::Search(SearchIntent & intent)
     return;
   }
 
-  intent.m_handle = m_engine.Search(intent.m_params);
+  auto const & params = intent.m_params;
+  std::string town;
+  if (params.m_mode == Mode::Everywhere && !params.m_categorialRequest)
+    town = GetPortTown(params.m_query);
+  if (town.empty())
+  {
+    intent.m_handle = m_engine.Search(params);
+  }
+  else
+  {
+    ++m_portLookupsCount;
+    intent.m_handle = SearchWithPort(m_engine, m_dataSource, m_infoGetter, std::move(town), params);
+  }
   intent.m_isDelayed = false;
 }
 

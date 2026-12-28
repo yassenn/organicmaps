@@ -17,6 +17,7 @@ set(SRC
   mem_search_index_tests.cpp
   place_map_finder_tests.cpp
   point_rect_matcher_tests.cpp
+  port_phrase_search_tests.cpp
   query_saver_tests.cpp
   ranking_tests.cpp
   results_tests.cpp
