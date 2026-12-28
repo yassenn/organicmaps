@@ -70,6 +70,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private static final long ESTIMATE_INTERVAL_MS = 1000;
   // A few real positions, in case the engine was still busy with an estimated one.
   private static final long RETURN_ON_ROUTE_MS = 5000;
+  // The car is parked, or stands in a long jam.
+  private static final long GYROSCOPE_OFF_MS = 5 * 60 * 1000;
 
   @NonNull
   private final PositionEstimator mEstimator = new PositionEstimator(new PositionEstimator.Route() {
@@ -96,6 +98,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private final TurnSensor mTurnSensor;
   @Nullable
   private Location mLastRealLocation;
+  private long mLastDrivingMs;
   private long mLastEstimateMs = -RETURN_ON_ROUTE_MS;
   private final Runnable mEstimateRunnable = this::estimateLocation;
 
@@ -152,7 +155,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
       @Override
       public double getSpeed()
       {
-        return mEstimator.getSpeed();
+        return mEstimator.getSureSpeed();
       }
     });
     CarSpeed.setListener(speedMps -> mEstimator.onCarSpeed(speedMps, nowSeconds()));
@@ -186,13 +189,23 @@ public class LocationHelper implements BaseLocationProvider.Listener
       return false;
 
     mLastRealLocation = location;
+    final long now = SystemClock.elapsedRealtime();
     if (mEstimator.needsGyroscope())
+    {
+      mLastDrivingMs = now;
       mEstimator.setHasGyroscope(mTurnSensor.start());
+    }
+    else if (now - mLastDrivingMs > GYROSCOPE_OFF_MS)
+    {
+      mTurnSensor.stop();
+      mEstimator.setHasGyroscope(false);
+    }
     mHandler.removeCallbacks(mEstimateRunnable);
     // Without navigation the positions may be asked for more rarely.
     mHandler.postDelayed(mEstimateRunnable, (long) (PositionEstimator.LOST_AFTER_S * Math.max(1000, mInterval)));
-    if (SystemClock.elapsedRealtime() - mLastEstimateMs < RETURN_ON_ROUTE_MS)
-      Framework.nativeReturnOnRoute(location.getLatitude(), location.getLongitude(), location.getAccuracy());
+    if (now - mLastEstimateMs < RETURN_ON_ROUTE_MS)
+      Framework.nativeReturnOnRoute(location.getLatitude(), location.getLongitude(), location.getAccuracy(),
+                                    location.hasBearing() ? location.getBearing() : -1);
     return true;
   }
 

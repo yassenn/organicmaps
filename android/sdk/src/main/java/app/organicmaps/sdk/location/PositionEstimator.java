@@ -21,6 +21,8 @@ final class PositionEstimator
   private static final double MIN_FREE_SPEED = 7;
   private static final double MIN_CHECKED_SPEED = 5;
   private static final double MAX_FIX_AGE_S = 3;
+  /** Until then an estimate has begun, or there is none. */
+  private static final double REFUSE_BEFORE_ESTIMATE_S = 6;
   private static final double POOR_ACCURACY_M = 60;
   private static final double GOOD_ACCURACY_M = 35;
   private static final double WAITING_ACCURACY_M = 100;
@@ -42,7 +44,8 @@ final class PositionEstimator
   private static final double BACK_ON_ROUTE_DEG = 20;
   private static final double BACK_ON_ROUTE_AFTER_S = 5;
   /** The car does not arrive because of a guess. */
-  private static final double BEFORE_FINISH_M = 80;
+  private static final double BEFORE_STOP_M = 80;
+  private static final double MIN_BEFORE_STOP_M = 30;
 
   // Leaving the route.
   private static final double LEAVING_DEG = 12;
@@ -54,8 +57,8 @@ final class PositionEstimator
   private static final double MAX_BEND_SLACK_M = 400;
 
   // The car is slower or faster than its last speed: the bends tell where it is.
-  private static final double MIN_WAY_PART = 0.4;
-  private static final double MAX_WAY_PART = 1.2;
+  private static final double MAX_WAY_PART = 2.2;
+  private static final double MAX_CAR_SPEED = 38;
   private static final double BY_BENDS_M = 150;
 
   // How far a guess goes.
@@ -198,6 +201,12 @@ final class PositionEstimator
     return mLastFix != null && mLastFix.speed >= MIN_CHECKED_SPEED;
   }
 
+  /** For the limits of physics: the car may be slower than its last fix. */
+  double getSureSpeed()
+  {
+    return mIsCarSpeedTrusted ? getSpeed() : getSpeed() / 2;
+  }
+
   double getSpeed()
   {
     if (mIsHeld)
@@ -242,8 +251,11 @@ final class PositionEstimator
   {
     if (mLastFix == null || mState == State.GAVE_UP)
       return true;
+    // Such ones come after the location was switched on again.
+    if (fix.timeS < mLastFix.timeS || (isEstimating() && nowS - fix.timeS > MAX_FIX_AGE_S))
+      return false;
     final boolean isDriving = mLastFix.speed >= MIN_CHECKED_SPEED;
-    if (!isEstimating() && (!isDriving || !canEstimate()))
+    if (!isEstimating() && (!isDriving || !canEstimate() || nowS - mLastFix.timeS > REFUSE_BEFORE_ESTIMATE_S))
       return true;
 
     final boolean hasSpeed = fix.speed >= 0;
@@ -403,12 +415,10 @@ final class PositionEstimator
   {
     if (mState == State.FREE)
     {
-      final double max =
-          !mHasGyroscope ? MAX_STRAIGHT_S : (mIsCarSpeedTrusted ? MAX_FREE_CAR_SPEED_S : MAX_FREE_S);
+      final double max = !mHasGyroscope ? MAX_STRAIGHT_S : (mIsCarSpeedTrusted ? MAX_FREE_CAR_SPEED_S : MAX_FREE_S);
       return nowS - mFreeSinceS > max;
     }
-    final double max =
-        isInTunnel() ? MAX_TUNNEL_S : (mIsCarSpeedTrusted ? MAX_ROUTE_CAR_SPEED_S : MAX_ROUTE_S);
+    final double max = isInTunnel() ? MAX_TUNNEL_S : (mIsCarSpeedTrusted ? MAX_ROUTE_CAR_SPEED_S : MAX_ROUTE_S);
     return nowS - mLastFix.timeS > max;
   }
 
@@ -416,22 +426,28 @@ final class PositionEstimator
   private boolean attachToRoute(double maxDistanceM, double maxDegrees)
   {
     mRouteVersion = mRoute.getVersion();
-    final RouteAhead ahead = RouteAhead.parse(mRoute.getAhead(BEHIND_M, AHEAD_M));
-    if (ahead == null)
-      return false;
-
     // From the fix, not from the estimate: the road may have turned since.
     final boolean isFromFix = mState == State.IDLE;
     final double lat = isFromFix ? mLastFix.lat : mLat;
     final double lon = isFromFix ? mLastFix.lon : mLon;
     final double bearing = isFromFix ? mLastFix.bearing : mBearing;
-    final RouteAhead.Projection place = ahead.project(lat, lon, 0, Math.min(ahead.length(), 2 * BEHIND_M));
+    final boolean hasBearing = bearing >= 0 || !isFromFix;
+    // A car that left the route is asked about it every second: read more of it only when it is back.
+    RouteAhead ahead = RouteAhead.parse(mRoute.getAhead(BEHIND_M, isFromFix ? AHEAD_M : BEHIND_M));
+    if (ahead == null)
+      return false;
+    final RouteAhead.Projection place = ahead.project(lat, lon, hasBearing ? bearing : Double.NaN, maxDegrees, 0,
+                                                      Math.min(ahead.length(), 2 * BEHIND_M));
     if (place.distanceM > maxDistanceM)
       return false;
     final double routeBearing = ahead.bearingAt(place.alongM);
-    final double difference = bearing < 0 && isFromFix ? 0 : Geo.turn(routeBearing, bearing);
-    if (Math.abs(difference) > maxDegrees)
-      return false;
+    final double difference = hasBearing ? Geo.turn(routeBearing, bearing) : 0;
+    if (!isFromFix)
+    {
+      ahead = RouteAhead.parse(mRoute.getAhead(BEHIND_M, AHEAD_M));
+      if (ahead == null)
+        return false;
+    }
 
     mAhead = ahead;
     // The gyroscope counted from the fix on.
@@ -482,9 +498,9 @@ final class PositionEstimator
 
     mIsWaitingForBend = false;
     final boolean isByBends = !mIsCarSpeedTrusted && mAlongM < mByBendsUntilM;
-    final double slack = isByBends ? 0
-                                   : Geo.clamp(MIN_BEND_SLACK_M + mDistanceM * getDistanceError(), MIN_BEND_SLACK_M,
-                                               MAX_BEND_SLACK_M);
+    final double slack =
+        isByBends ? 0
+                  : Geo.clamp(MIN_BEND_SLACK_M + mDistanceM * getDistanceError(), MIN_BEND_SLACK_M, MAX_BEND_SLACK_M);
     final double error = mAhead.bearingError(mRouteBearing, mAlongM - slack, mAlongM + slack);
     if (error <= LEAVING_DEG)
     {
@@ -513,9 +529,11 @@ final class PositionEstimator
   /** The bend is not where the car should have come to it, so its speed was not the last one known. */
   private boolean moveToSameBearing()
   {
-    final double way = mAlongM - mStartAlongM;
-    final double place = mAhead.findBearing(mRouteBearing, LEAVING_DEG, mAlongM, mStartAlongM + way * MIN_WAY_PART,
-                                            Math.min(mAhead.length(), mStartAlongM + way * MAX_WAY_PART));
+    final double farthest =
+        Math.min((mAlongM - mStartAlongM) * MAX_WAY_PART, (mTimeS - mLastFix.timeS) * MAX_CAR_SPEED);
+    // It may also have stood since the last fix.
+    final double place = mAhead.findBearing(mRouteBearing, LEAVING_DEG, mAlongM, mStartAlongM,
+                                            Geo.clamp(mStartAlongM + farthest, mAlongM, mAhead.length()));
     if (Double.isNaN(place))
       return false;
     mIsWaitingForBend = place < mAlongM;
@@ -548,9 +566,9 @@ final class PositionEstimator
     if (ahead != null)
     {
       final RouteAhead.Projection place =
-          ahead.project(point[0], point[1], 0, Math.min(ahead.length(), 3 * BEHIND_M));
+          ahead.project(point[0], point[1], bearing, ON_ROUTE_DEG, 0, Math.min(ahead.length(), 3 * BEHIND_M));
       final double difference = Geo.turn(bearing, ahead.bearingAt(place.alongM));
-      if (place.distanceM <= ON_ROUTE_M && Math.abs(difference) <= ON_ROUTE_DEG)
+      if (place.distanceM <= ON_ROUTE_M)
       {
         mRouteBearing += ahead.bearingAt(place.alongM) - bearing - difference;
         mAhead = ahead;
@@ -569,16 +587,16 @@ final class PositionEstimator
   }
 
   /**
-   * After a tunnel the GPS comes back in seconds. If it does not, the car is still inside, slower than believed: wait at
-   * the end. The same before the finish.
+   * After a tunnel the GPS comes back in seconds. If it does not, the car is still inside, slower than believed: wait
+   * at the end. The same before a stop or the finish.
    */
   private void holdAtTunnelEnd()
   {
     if (Double.isNaN(mTunnelEndM))
       findTunnel(mAlongM);
     double max = mAhead.length();
-    if (max < AHEAD_M && !mIsCarSpeedTrusted)
-      max -= BEFORE_FINISH_M;
+    if (max < AHEAD_M)
+      max -= mIsCarSpeedTrusted ? Geo.clamp(getErrorM(), MIN_BEFORE_STOP_M, BEFORE_STOP_M) : BEFORE_STOP_M;
     if (!Double.isNaN(mTunnelEndM))
       max = Math.min(max, mTunnelEndM + getAfterTunnelM());
     // Never behind the last fix.

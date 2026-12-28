@@ -30,9 +30,10 @@ struct Point
 
 /// \param segDistancesM from the beginning of the route to the end of each of its segments.
 /// \param current is the segment the car is on, \param currentM is its distance from the beginning.
+/// \param end is the segment after the last one to return.
 /// \returns whole segments from |behindM| behind the car to |aheadM| ahead of it, fewer at the ends of the route.
 std::vector<Point> Collect(std::vector<m2::PointD> const & points, std::vector<double> const & segDistancesM,
-                           size_t current, double currentM, double behindM, double aheadM,
+                           size_t end, size_t current, double currentM, double behindM, double aheadM,
                            std::function<bool(size_t)> const & isTunnel);
 
 /// Tells the tunnels of a route by the types of its roads. For segments in the order of the route.

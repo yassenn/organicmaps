@@ -1298,12 +1298,14 @@ JNIEXPORT jdoubleArray Java_app_organicmaps_sdk_Framework_nativeGetRouteAhead(JN
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeReturnOnRoute(JNIEnv *, jclass, jdouble lat, jdouble lon,
-                                                                      jfloat accuracyM)
+                                                                      jfloat accuracyM, jfloat bearing)
 {
   location::GpsInfo info;
   info.m_latitude = lat;
   info.m_longitude = lon;
   info.m_horizontalAccuracy = accuracyM;
+  if (bearing >= 0)
+    info.m_bearing = bearing;
   frm()->GetRoutingManager().ReturnOnRoute(info);
 }
 

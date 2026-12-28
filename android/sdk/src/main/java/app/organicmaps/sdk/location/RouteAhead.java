@@ -3,7 +3,9 @@ package app.organicmaps.sdk.location;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-/** The part of the route around the car as a measured line, with its directions and tunnels. Distances are in meters. */
+/**
+ * The part of the route around the car as a measured line, with its directions and tunnels. Distances are in meters.
+ */
 final class RouteAhead
 {
   /** Shorter pieces have no direction worth comparing with. */
@@ -128,8 +130,8 @@ final class RouteAhead
   }
 
   /**
-   * @return the place closest to alongM, between the two distances, where the road has this direction, or NaN if it has
-   *     it nowhere there.
+   * @return the place closest to alongM, between the two distances, where the road has this direction or turns through
+   *     it, or NaN if there is none.
    */
   double findBearing(double bearing, double maxError, double alongM, double fromM, double toM)
   {
@@ -137,24 +139,34 @@ final class RouteAhead
     final int to = segmentAt(toM);
     for (int i = segmentAt(fromM); i <= to; ++i)
     {
-      if (Math.abs(mBearings[i] - bearing) > maxError)
+      final double place;
+      if (Math.abs(mBearings[i] - bearing) <= maxError)
+        place = Geo.clamp(Geo.clamp(alongM, mDistances[i], mDistances[i + 1]), fromM, toM);
+      else if (i > 0 && mDistances[i] >= fromM && (mBearings[i - 1] < bearing) != (mBearings[i] < bearing))
+        place = mDistances[i];
+      else
         continue;
-      final double place = Geo.clamp(Geo.clamp(alongM, mDistances[i], mDistances[i + 1]), fromM, toM);
       if (Double.isNaN(best) || Math.abs(place - alongM) < Math.abs(best - alongM))
         best = place;
     }
     return best;
   }
 
-  /** The closest place of the route between the two distances. */
+  /**
+   * @param bearing only the parts of the route in about this direction count: it may come back along the same road. Any
+   *                part if NaN.
+   * @return the closest place of the route between the two distances, infinitely far if there is none.
+   */
   @NonNull
-  Projection project(double lat, double lon, double fromM, double toM)
+  Projection project(double lat, double lon, double bearing, double maxError, double fromM, double toM)
   {
     double bestAlong = fromM;
-    double best = Double.MAX_VALUE;
+    double best = Double.POSITIVE_INFINITY;
     final int to = segmentAt(toM);
     for (int i = segmentAt(fromM); i <= to; ++i)
     {
+      if (Math.abs(Geo.turn(mBearings[i], bearing)) > maxError)
+        continue;
       final double length = mDistances[i + 1] - mDistances[i];
       final double toPoint = Geo.distance(mLats[i], mLons[i], lat, lon);
       final double angle = Math.toRadians(Geo.bearing(mLats[i], mLons[i], lat, lon) - mBearings[i]);

@@ -317,4 +317,94 @@ public class PositionEstimatorTest
     assertAt(800, 6, fix);
     assertEquals(90, fix.bearing, 0.01);
   }
+
+  @Test
+  public void aFasterCarIsFoundAtTheBend()
+  {
+    // In dense traffic at the entrance, then twice as fast.
+    start(new Road().add(0, 600, true).add(60, 3000, true));
+    goodFix(0, 10);
+    drive(30, 0);
+    drive(4, 60);
+    final PositionEstimator.Fix fix = drive(5, 0);
+    assertTrue(mEstimator.isEstimating());
+    assertEquals(60, fix.bearing, 0.01);
+    assertAt(650, 60, fix);
+  }
+
+  @Test
+  public void aCarStandingInACurvedTunnelStaysOnTheRoute()
+  {
+    final Road road = new Road();
+    for (int i = 0; i < 150; ++i)
+      road.add(i * 0.4, 10, true);
+    start(road.add(60, 3000, true));
+    goodFix(0, SPEED);
+    for (int i = 0; i < 300; ++i)
+    {
+      final PositionEstimator.Fix fix = drive(1, 0);
+      assertNotNull(fix);
+      final RouteAhead ahead = RouteAhead.parse(road.getAhead(0, 0));
+      assertEquals(0, ahead.project(fix.lat, fix.lon, Double.NaN, 0, 0, ahead.length()).distanceM, 1);
+    }
+  }
+
+  @Test
+  public void aSlowTurnInACornerIsNotLeavingTheRoute()
+  {
+    start(new Road().add(0, 1000, true).add(90, 4000, true));
+    goodFix(0, SPEED);
+    drive(70, 0);
+    drive(9, 90);
+    final PositionEstimator.Fix fix = drive(2, 0);
+    assertEquals(90, fix.bearing, 0.01);
+    assertAt(1030, 60, fix);
+  }
+
+  @Test
+  public void withoutTheSpeedOfTheCarATurnOffIsNoticedToo()
+  {
+    start(new Road().add(0, 5000, true));
+    goodFix(0, SPEED);
+    drive(20, 0);
+    drive(4, 90);
+    final PositionEstimator.Fix fix = drive(10, 0);
+    assertEquals(90, fix.bearing, 1);
+    assertTrue(fix.lon > LON + 0.001);
+  }
+
+  @Test
+  public void neverPassesTheEndOfTheRoute()
+  {
+    start(new Road().add(0, 500, true));
+    goodFix(100, SPEED);
+    assertAt(420, 6, drive(60, 0));
+
+    start(new Road().add(0, 500, true));
+    mEstimator.onCarSpeed(20, mNow);
+    goodFix(100, SPEED);
+    assertAt(470, 11, drive(60, 0));
+  }
+
+  @Test
+  public void onTheWayBackOnTheSameRoadItGoesBack()
+  {
+    start(new Road().add(0, 200, false).add(180, 2000, false));
+    final double[] p = mRoad.at(300);
+    assertTrue(fix(p[0], p[1], 5, SPEED, 180));
+    final PositionEstimator.Fix fix = drive(5, 0);
+    assertEquals(180, fix.bearing, 0.01);
+    assertAt(400, 6, fix);
+  }
+
+  @Test
+  public void anOldPositionIsRefused()
+  {
+    start(new Road().add(0, 5000, true));
+    goodFix(500, SPEED);
+    drive(10, 0);
+    final double[] p = mRoad.at(0);
+    assertFalse(mEstimator.onFix(new PositionEstimator.Fix(mNow - 60, p[0], p[1], 5, SPEED, 0), true, mNow));
+    assertAt(500 + 15 * SPEED, 6, drive(5, 0));
+  }
 }

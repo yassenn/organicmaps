@@ -618,7 +618,9 @@ bool Route::MoveIteratorBack(location::GpsInfo const & info, double maxBackM)
       info.m_longitude, info.m_latitude, std::max(m_routingSettings.m_matchingThresholdM, info.m_horizontalAccuracy));
   size_t const startIdx =
       m_currentSubrouteIdx < m_subrouteAttrs.size() ? GetSubrouteAttrs(m_currentSubrouteIdx).GetBeginSegmentIdx() : 0;
-  return m_poly.StepBack(rect, startIdx, maxBackM);
+  double const angle = math::DegToRad(info.m_bearing);
+  m2::PointD const direction = info.HasBearing() ? m2::PointD(std::sin(angle), std::cos(angle)) : m2::PointD::Zero();
+  return m_poly.StepBack(rect, direction, startIdx, maxBackM);
 }
 
 double Route::GetPolySegAngle(size_t ind) const

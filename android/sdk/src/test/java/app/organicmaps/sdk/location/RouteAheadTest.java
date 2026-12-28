@@ -52,7 +52,9 @@ public class RouteAheadTest
     assertEquals(0, route.bearingError(100, 50, 150), 0.1);
     assertEquals(30, route.bearingError(150, 50, 150), 0.1);
     assertEquals(200, route.findBearing(240, 10, 50, 0, 500), 1);
-    assertTrue(Double.isNaN(route.findBearing(180, 10, 50, 0, 500)));
+    // Between two directions it is in the corner.
+    assertEquals(200, route.findBearing(180, 10, 50, 0, 500), 1);
+    assertTrue(Double.isNaN(route.findBearing(-60, 10, 50, 0, 500)));
   }
 
   @Test
@@ -60,7 +62,7 @@ public class RouteAheadTest
   {
     final RouteAhead route = route(new double[] {0, 100, 0}, new double[] {90, 100, 0});
     final double lat = Geo.moveLat(LAT, 90);
-    final RouteAhead.Projection place = route.project(lat, Geo.moveLon(lat, LON, 50), 0, 200);
+    final RouteAhead.Projection place = route.project(lat, Geo.moveLon(lat, LON, 50), Double.NaN, 0, 0, 200);
     assertEquals(150, place.alongM, 0.5);
     assertEquals(10, place.distanceM, 0.5);
     assertEquals(lat, route.pointAt(90)[0], 1e-6);
@@ -69,9 +71,8 @@ public class RouteAheadTest
   @Test
   public void tunnelsCloseToEachOtherAreOne()
   {
-    final RouteAhead route =
-        route(new double[] {0, 400, 0}, new double[] {0, 500, 1}, new double[] {0, 100, 0}, new double[] {0, 300, 1},
-              new double[] {0, 1000, 0}, new double[] {0, 200, 1});
+    final RouteAhead route = route(new double[] {0, 400, 0}, new double[] {0, 500, 1}, new double[] {0, 100, 0},
+                                   new double[] {0, 300, 1}, new double[] {0, 1000, 0}, new double[] {0, 200, 1});
     assertTrue(Double.isNaN(route.tunnelEnd(0, 300, 150)));
     assertEquals(1300, route.tunnelEnd(200, 300, 150), 1);
     assertEquals(900, route.tunnelEnd(200, 300, 50), 1);

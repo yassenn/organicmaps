@@ -301,8 +301,8 @@ public:
   /// \return Nullopt if the route is invalid.
   std::optional<m2::PointD> GetRoutePointAtDistance(double distanceMeters) const;
 
-  /// \returns the route from |behindM| behind the car to |aheadM| ahead of it with its tunnels, nothing if there is no
-  /// route.
+  /// \returns the route from |behindM| behind the car to |aheadM| ahead of it with its tunnels, but not
+  /// beyond the next stop. Nothing if there is no route.
   std::vector<route_ahead::Point> GetRouteAhead(double behindM, double aheadM) const;
 
   /// \brief The first real position after estimated ones, see RoutingSession::ReturnOnRoute().

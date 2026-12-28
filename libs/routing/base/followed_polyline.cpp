@@ -162,23 +162,41 @@ bool FollowedPolyline::UpdateMatchingProjection(m2::RectD const & posRect)
   return false;
 }
 
-bool FollowedPolyline::StepBack(m2::RectD const & posRect, size_t startIdx, double maxBackM)
+bool FollowedPolyline::StepBack(m2::RectD const & posRect, m2::PointD const & direction, size_t startIdx,
+                                double maxBackM)
 {
   if (!IsValid() || m_current.m_ind >= m_segProj.size() || startIdx > m_current.m_ind)
     return false;
 
-  double const currentM = GetDistanceFromStartMeters();
-  size_t from = m_current.m_ind;
-  while (from > startIdx && currentM - m_segDistance[from - 1] < maxBackM)
-    --from;
+  m2::PointD const pos = posRect.Center();
+  auto const isSameWay = [&](size_t i)
+  { return m2::DotProduct(m_poly.GetPoint(i + 1) - m_poly.GetPoint(i), direction) >= 0.0; };
 
-  auto const back = GetClosestMatchingProjectionInInterval(posRect, from, m_current.m_ind + 1);
+  double const currentM = GetDistanceFromStartMeters();
+  Iter back;
+  double backM = 0.0;
+  // The first place on the way back that fits, not the best of all: the route may pass here more than once.
+  for (size_t i = m_current.m_ind + 1; i-- > startIdx;)
+  {
+    if (i < m_current.m_ind && currentM - m_segDistance[i] >= maxBackM)
+      break;
+
+    Iter const it(m_segProj[i].ClosestPointTo(pos), i);
+    double const distM = mercator::DistanceOnEarth(it.m_pt, pos);
+    bool const fits = posRect.IsPointInside(it.m_pt) && isSameWay(i);
+    if (back.IsValid() && (!fits || distM > backM))
+      break;
+    if (fits)
+    {
+      back = it;
+      backM = distM;
+    }
+  }
   if (!back.IsValid())
     return false;
 
-  m2::PointD const pos = posRect.Center();
   auto const ahead = GetBestMatchingProjection(posRect);
-  if (ahead.IsValid() && mercator::DistanceOnEarth(ahead.m_pt, pos) <= mercator::DistanceOnEarth(back.m_pt, pos))
+  if (ahead.IsValid() && isSameWay(ahead.m_ind) && mercator::DistanceOnEarth(ahead.m_pt, pos) <= backM)
     return false;
 
   m_current = back;

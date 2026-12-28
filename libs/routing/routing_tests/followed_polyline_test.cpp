@@ -137,16 +137,35 @@ UNIT_TEST(FollowedPolylineStepBack)
   TEST(!polyline.UpdateMatchingProjection(rect(0.0015)), ());
 
   // Not so far, not before the first segment allowed, not off the route.
-  TEST(!polyline.StepBack(rect(0.0015), 0 /* startIdx */, 50.0 /* maxBackM */), ());
-  TEST(!polyline.StepBack(rect(0.0015), 2 /* startIdx */, 1000.0 /* maxBackM */), ());
-  TEST(!polyline.StepBack(mercator::RectByCenterXYAndSizeInMeters({0.0015, 0.01}, 20.0), 0, 1000.0), ());
+  TEST(!polyline.StepBack(rect(0.0015), {} /* direction */, 0 /* startIdx */, 50.0 /* maxBackM */), ());
+  TEST(!polyline.StepBack(rect(0.0015), {} /* direction */, 2 /* startIdx */, 1000.0 /* maxBackM */), ());
+  TEST(!polyline.StepBack(mercator::RectByCenterXYAndSizeInMeters({0.0015, 0.01}, 20.0), {}, 0, 1000.0), ());
   TEST_EQUAL(polyline.GetCurrentIter().m_ind, 3, ());
 
-  TEST(polyline.StepBack(rect(0.0015), 0 /* startIdx */, 1000.0 /* maxBackM */), ());
+  TEST(polyline.StepBack(rect(0.0015), {} /* direction */, 0 /* startIdx */, 1000.0 /* maxBackM */), ());
   TEST_EQUAL(polyline.GetCurrentIter().m_ind, 1, ());
   TEST(polyline.UpdateMatchingProjection(rect(0.0016)), ());
 
   // Ahead there is nothing to go back for.
-  TEST(!polyline.StepBack(rect(0.0025), 0 /* startIdx */, 1000.0 /* maxBackM */), ());
+  TEST(!polyline.StepBack(rect(0.0025), {} /* direction */, 0 /* startIdx */, 1000.0 /* maxBackM */), ());
+}
+UNIT_TEST(FollowedPolylineStepBackOnTheSameRoad)
+{
+  // There and back again.
+  std::vector<m2::PointD> const points = {{0.0, 0.0}, {0.002, 0.0}, {0.004, 0.0}, {0.002, 0.0}, {0.0, 0.0}};
+  auto const rect = [](double x) { return mercator::RectByCenterXYAndSizeInMeters({x, 0.0}, 20.0); };
+  FollowedPolyline polyline(points.begin(), points.end());
+  TEST(polyline.UpdateMatchingProjection(rect(0.0035)), ());
+  polyline.SetNextCheckpointIndex(4);
+  TEST(polyline.UpdateMatchingProjection(rect(0.001)), ());
+  size_t const ahead = polyline.GetCurrentIter().m_ind;
+  TEST_EQUAL(ahead, 3, ());
+
+  // The nearest place on the way back, not the first time the route was here.
+  TEST(polyline.StepBack(rect(0.0025), {-1.0, 0.0}, 0 /* startIdx */, 2000.0 /* maxBackM */), ());
+  TEST_EQUAL(polyline.GetCurrentIter().m_ind, 2, ());
+  // Going the other way it was the first time.
+  TEST(polyline.StepBack(rect(0.0025), {1.0, 0.0}, 0 /* startIdx */, 2000.0 /* maxBackM */), ());
+  TEST_EQUAL(polyline.GetCurrentIter().m_ind, 1, ());
 }
 }  // namespace followed_polyline_test

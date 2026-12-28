@@ -12,17 +12,17 @@
 namespace route_ahead
 {
 std::vector<Point> Collect(std::vector<m2::PointD> const & points, std::vector<double> const & segDistancesM,
-                           size_t current, double currentM, double behindM, double aheadM,
+                           size_t end, size_t current, double currentM, double behindM, double aheadM,
                            std::function<bool(size_t)> const & isTunnel)
 {
-  if (points.size() < 2 || segDistancesM.size() + 1 != points.size() || current >= segDistancesM.size())
+  if (points.size() < 2 || segDistancesM.size() + 1 != points.size() || end > segDistancesM.size() || current >= end)
     return {};
 
   size_t from = current;
   while (from > 0 && currentM - segDistancesM[from - 1] < behindM)
     --from;
   size_t to = current;
-  while (to + 1 < segDistancesM.size() && segDistancesM[to] - currentM < aheadM)
+  while (to + 1 < end && segDistancesM[to] - currentM < aheadM)
     ++to;
 
   std::vector<Point> res;

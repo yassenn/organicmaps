@@ -5,8 +5,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The speed of the wheels, when a connected car shares it. Written by the car session and read by {@link LocationHelper}
- * while there is no GPS.
+ * The speed of the wheels, when a connected car shares it. Written by the car session and read by {@link
+ * LocationHelper} while there is no GPS.
  */
 @MainThread
 public final class CarSpeed
@@ -33,6 +33,7 @@ public final class CarSpeed
   public static void set(@Nullable Float speedMps)
   {
     if (sListener != null)
-      sListener.onCarSpeed(speedMps == null || speedMps.isNaN() || speedMps.isInfinite() ? UNKNOWN : Math.abs(speedMps));
+      sListener.onCarSpeed(speedMps == null || speedMps.isNaN() || speedMps.isInfinite() ? UNKNOWN
+                                                                                         : Math.abs(speedMps));
   }
 }

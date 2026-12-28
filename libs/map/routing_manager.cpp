@@ -886,9 +886,19 @@ std::vector<route_ahead::Point> RoutingManager::GetRouteAhead(double behindM, do
   route_ahead::TunnelReader tunnels(m_callbacks.m_dataSourceGetter(), [this](NumMwmId id)
   { return m_numMwmIDs->ContainsFileForMwm(id) ? GetMwmId(id) : MwmSet::MwmId(); });
 
-  return route_ahead::Collect(route->GetPoly().GetPoints(), route->GetSegDistanceMeters(),
-                              route->GetCurrentIter().m_ind, route->GetCurrentDistanceFromBeginMeters(), behindM, aheadM,
-                              [&](size_t i) { return i < segments.size() && tunnels.IsTunnel(segments[i].GetSegment()); });
+  // Up to the next stop: an estimate must not pass it.
+  size_t end = segments.size();
+  size_t const current = route->GetCurrentIter().m_ind;
+  if (route->GetCurrentSubrouteIdx() < route->GetSubrouteCount())
+  {
+    size_t const stop = route->GetSubrouteAttrs(route->GetCurrentSubrouteIdx()).GetEndSegmentIdx();
+    if (stop > current)
+      end = std::min(end, stop);
+  }
+
+  return route_ahead::Collect(route->GetPoly().GetPoints(), route->GetSegDistanceMeters(), end, current,
+                              route->GetCurrentDistanceFromBeginMeters(), behindM, aheadM, [&](size_t i)
+  { return i < segments.size() && tunnels.IsTunnel(segments[i].GetSegment()); });
 }
 
 void RoutingManager::ReturnOnRoute(location::GpsInfo const & info)
