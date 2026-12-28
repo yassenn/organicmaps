@@ -243,7 +243,7 @@
     <string name="pref_truck_not_set">Not set</string>
     <string name="pref_truck_check_value">Check the number, for example 3.8</string>
     <string name="pref_truck_sources_title">Where truck limits come from</string>
-    <string name="pref_truck_sources_summary">All countries: © OpenStreetMap contributors, ODbL. France: IGN, BD TOPO, Licence Ouverte 2.0. Finland: Digiroad, Finnish Transport Infrastructure Agency, CC BY 4.0. Norway: Inneholder data under norsk lisens for offentlige data (NLOD) tilgjengeliggjort av Statens vegvesen. Data of December 2026, adapted for this app. Road signs always come first.</string>
+    <string name="pref_truck_sources_summary">All countries: © OpenStreetMap contributors, ODbL. France: IGN, BD TOPO, Licence Ouverte 2.0. Finland: Digiroad, Finnish Transport Infrastructure Agency, CC BY 4.0. Norway: Inneholder data under norsk lisens for offentlige data (NLOD) tilgjengeliggjort av Statens vegvesen. Netherlands: Rijkswaterstaat, Wegkenmerkendatabase. Austria: Datenquelle: gip.gv.at, CC BY 4.0. Data of December 2026, adapted for this app. Road signs always come first.</string>
     <string name="pref_hazards_voice_title">Voice alerts</string>
     <string name="pref_hazards_voice_summary">Speak a warning when approaching a hazard ahead</string>
     <string name="pref_hazards_route_only_title">Show icons only on a route</string>
