@@ -102,6 +102,13 @@ class OppositeCarriagewayTest {
   }
 
   @Test
+  fun aSectionWarnsWhereTheRoadRunsBackwards() {
+    val section = camera("tramo", 40.004, -2.988, line = listOf(listOf(40.0, -3.0), listOf(40.008, -2.96)))
+    val t0 = HazardTimes.parseOrNull("2026-12-26T10:00:00Z")!!
+    assertEquals("tramo", HazardAlertEngine().onLocation(HazardFix(40.004, -2.984, 270.0, 25.0), t0, listOf(section))?.hazard?.id)
+  }
+
+  @Test
   fun aRouteThatJoinsASectionMidwayGoesByItsBearing() {
     val section = camera("tramo", 40.018, -3.0, line = listOf(listOf(39.98, -3.0), listOf(40.0315, -3.0)))
     assertEquals(listOf(section), HazardRouteFilter.filter(listOf(section), north))
