@@ -45,7 +45,7 @@ public class RouteAheadTest
   {
     final RouteAhead route = route(new double[] {0, 100, 0}, new double[] {120, 100, 0}, new double[] {240, 100, 0},
                                    new double[] {0, 100, 0}, new double[] {120, 100, 0});
-    assertEquals(400, route.length(), 1);
+    assertEquals(500, route.length(), 1);
     assertEquals(0, route.bearingAt(50), 0.1);
     assertEquals(360, route.bearingAt(350), 0.1);
     assertEquals(480, route.bearingAt(450), 0.1);
