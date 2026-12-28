@@ -274,7 +274,9 @@ SessionState RoutingSession::OnLocationPositionChanged(GpsInfo const & info)
   bool const isOnRoute = m_route->MoveIterator(info);
   if (m_driveRecorder && m_isFollowing)
   {
-    m_driveRecorder->OnPosition(isOnRoute ? m_route.get() : nullptr,
+    // An estimated position, e.g. in a tunnel, says nothing about the real speed.
+    bool const isMeasured = info.m_source != location::EPredictor;
+    m_driveRecorder->OnPosition(isOnRoute && isMeasured ? m_route.get() : nullptr,
                                 mercator::FromLatLon(info.m_latitude, info.m_longitude), info.m_timestamp);
   }
 

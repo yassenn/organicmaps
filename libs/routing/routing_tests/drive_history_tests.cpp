@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -104,6 +105,14 @@ UNIT_TEST(DriveHistory_ForgetsRareRoads)
   for (int i = 0; i < 5; ++i)
     history.Learn(MakeStretch(0, kTuesdayRush, 2.0));
   double const before = GetFactor(history, 0, kTuesdayRush);
+  auto const countRoads = [&history]
+  {
+    std::string const data = history.Serialize();
+    size_t count = 0;
+    for (size_t pos = data.find("road "); pos != std::string::npos; pos = data.find("road ", pos + 1))
+      ++count;
+    return count;
+  };
   // More roads than are kept, each driven once.
   for (int i = 0; i < 60000; ++i)
   {
@@ -111,6 +120,9 @@ UNIT_TEST(DriveHistory_ForgetsRareRoads)
     history.Learn({from, from + m2::PointD(0.0, 0.001), kTuesdayNoon, 60.0, 60.0});
   }
   TEST_ALMOST_EQUAL_ABS(GetFactor(history, 0, kTuesdayRush), before, 0.05, ());
+  // Only the half with the least driving goes, not every road driven once.
+  TEST_GREATER(countRoads(), 20000, ());
+  TEST_LESS(countRoads(), 60000, ());
 }
 
 UNIT_TEST(DriveHistory_OneAccident)
@@ -320,13 +332,13 @@ public:
     , m_recorder(m_history, [this]() { ++m_savesCount; })
   {}
 
-  void MoveTo(double metres, double speedMpS)
+  void MoveTo(double metres, double speedMpS, bool isOnRoute = true)
   {
     while (m_atM < metres)
     {
       m_atM = std::min(metres, m_atM + speedMpS);
       m_time += 1.0;
-      Send();
+      Send(isOnRoute);
     }
   }
 
@@ -415,6 +427,35 @@ UNIT_TEST(DriveRecorder_WaitInFrontOfTheGarage)
   auto const trips = drive.m_history.GetTrips();
   TEST_EQUAL(trips.size(), 1, ());
   TEST_ALMOST_EQUAL_ABS(trips[0].m_actualS, 481.0, 5.0, ());
+}
+
+UNIT_TEST(DriveRecorder_LongStopLaterNearTheStart)
+{
+  Drive drive;
+  drive.Send();
+  // A slow start: the stop begins long after the departure, although still near it.
+  drive.MoveTo(200, 2.0);
+  drive.Stay(600);
+  drive.MoveTo(4900, 10.0);
+  drive.m_recorder.OnArrived(drive.m_time);
+  // A break and not a new departure, so the trip isn't kept.
+  TEST(drive.m_history.GetTrips().empty(), ());
+}
+
+UNIT_TEST(DriveRecorder_EstimatedPositionsInTunnel)
+{
+  Drive drive;
+  drive.Send();
+  drive.MoveTo(1000, 10.0);
+  double const before = drive.GetFactorHere();
+  // The session passes no route with the estimated positions, however slow they are.
+  drive.MoveTo(3000, 4.0, false /* isOnRoute */);
+  TEST_ALMOST_EQUAL_ABS(drive.GetFactorHere(), before, 0.001, ());
+  drive.MoveTo(4900, 10.0);
+  drive.m_recorder.OnArrived(drive.m_time);
+  TEST_ALMOST_EQUAL_ABS(drive.GetFactorHere(), 1.0, 0.03, ());
+  // The trip itself has real times at both ends.
+  TEST_EQUAL(drive.m_history.GetTrips().size(), 1, ());
 }
 
 UNIT_TEST(DriveRecorder_ShortStopsTeachNothing)
