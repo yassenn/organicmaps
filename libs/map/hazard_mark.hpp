@@ -35,6 +35,10 @@ public:
     Surveillance,
     // Stretch of road where an official text allows radar checks: never a device position.
     PossibleRadar,
+    // Only on a planned route, for the truck entered in the settings: a limit it exceeds, and a
+    // bridge whose height nobody recorded.
+    TruckLimit,
+    BridgeWithoutHeight,
     Count
   };
 
@@ -72,7 +76,11 @@ public:
   bool IsMarkAboveText() const override { return true; }
   bool IsSymbolSelectable() const override { return true; }
   uint16_t GetPriority() const override { return static_cast<uint16_t>(Priority::SpeedCamera); }
-  int GetMinZoom() const override { return kMinZoom; }
+  int GetMinZoom() const override
+  {
+    // Quiet: many on a long route, and none of them a warning.
+    return m_hazardType == Type::BridgeWithoutHeight ? kBridgeMinZoom : kMinZoom;
+  }
 
   drape_ptr<df::UserPointMark::SymbolNameZoomInfo> GetSymbolNames() const override;
 
@@ -89,6 +97,7 @@ public:
 private:
   // SCA-54 §5: plates-only city view — hazards visible from z7.
   static int constexpr kMinZoom = 7;
+  static int constexpr kBridgeMinZoom = 11;
 
   Type m_hazardType = Type::FixedCamera;
   int m_heading = -1;

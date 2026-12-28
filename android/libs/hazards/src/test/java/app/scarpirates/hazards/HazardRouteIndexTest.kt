@@ -50,7 +50,7 @@ class HazardRouteIndexTest {
   }
 
   private fun fullScan(hazards: List<Hazard>, route: DoubleArray): List<Hazard> {
-    // The pre-index behaviour: nearest segment by scanning the whole route for every hazard.
+    // No index: scans the whole route for every hazard.
     return hazards.filter { h ->
       val seg = HazardRouteFilter.nearestSegment(h.lat, h.lon, route) ?: return@filter true
       val limit = if (HazardRouteFilter.isCamera(h.type)) {
@@ -59,10 +59,16 @@ class HazardRouteIndexTest {
         HazardRouteFilter.DEFAULT_CORRIDOR_METERS
       }
       if (seg.distanceM > limit) return@filter false
-      val heading = h.heading
-      heading == null ||
-        HazardRouteFilter.headingDeltaDeg(heading.toDouble(), seg.bearingDeg) <=
-        HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG
+      val heading = h.heading?.toDouble() ?: return@filter true
+      val fits = { bearing: Double ->
+        HazardRouteFilter.headingDeltaDeg(heading, bearing) <= HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG
+      }
+      // Turned down by the nearest segment: the route may cross or come back here the other way.
+      fits(seg.bearingDeg) || (0..route.size - 4 step 2).any { i ->
+        val one = HazardRouteFilter.nearestSegment(h.lat, h.lon, route.copyOfRange(i, i + 4))!!
+        one.distanceM <= limit && HazardRouteFilter.headingDeltaDeg(one.bearingDeg, seg.bearingDeg) > 120.0 &&
+          fits(one.bearingDeg)
+      }
     }
   }
 

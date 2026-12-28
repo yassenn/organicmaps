@@ -21,6 +21,7 @@ object RegionBundleWatcher {
   @JvmStatic
   fun attach(context: Context) {
     val app = context.applicationContext
+    MapEngine.isReady = true
     if (slot != 0) return
     slot = MapManager.nativeSubscribe(object : MapManager.StorageCallback {
       override fun onStatusChanged(data: List<MapManager.StorageCallbackData>) {

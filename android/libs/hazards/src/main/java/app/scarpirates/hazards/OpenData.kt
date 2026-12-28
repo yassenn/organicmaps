@@ -256,7 +256,11 @@ class OverpassSource(
      * A red-light relation's row beside a red-light camera node is the same junction and is dropped.
      */
     fun parse(json: String, nowUtc: String): List<OpenPoint> {
-      val els = JsonParser.parseString(json).asJsonObject.getAsJsonArray("elements")
+      val root = JsonParser.parseString(json).asJsonObject
+      // A query that ran out of time or memory still answers HTTP 200, with what it had so far or nothing.
+      val remark = root.get("remark")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+      check(!remark.contains("runtime error", ignoreCase = true)) { remark }
+      val els = root.getAsJsonArray("elements")
         ?: error("no elements")
       val nodes = HashMap<Long, JsonObject>()
       val out = LinkedHashMap<String, OpenPoint>()

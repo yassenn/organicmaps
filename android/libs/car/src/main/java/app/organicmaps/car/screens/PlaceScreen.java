@@ -9,6 +9,7 @@ import android.text.SpannableString;
 import android.text.TextUtils;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.car.app.CarContext;
 import androidx.car.app.CarToast;
 import androidx.car.app.model.Action;
@@ -42,6 +43,8 @@ import app.organicmaps.sdk.car.screens.BaseMapScreen;
 import app.organicmaps.sdk.routing.RoutingController;
 import app.organicmaps.sdk.routing.RoutingInfo;
 import app.organicmaps.sdk.util.Config;
+import app.scarpirates.trucks.TruckLimits;
+import java.util.List;
 import java.util.Objects;
 
 public class PlaceScreen extends BaseMapScreen implements OnBackPressedCallback.Callback, RoutingController.Container
@@ -57,6 +60,9 @@ public class PlaceScreen extends BaseMapScreen implements OnBackPressedCallback.
   @NonNull
   private final OnBackPressedCallback mOnBackPressedCallback;
 
+  // One instance: a fresh method reference in onStop would not remove the one added in onStart.
+  @NonNull
+  private final TruckLimits.ReportListener mTruckReportListener = this::invalidate;
 
   private PlaceScreen(@NonNull Builder builder)
   {
@@ -120,6 +126,20 @@ public class PlaceScreen extends BaseMapScreen implements OnBackPressedCallback.
   }
 
   @Override
+  public void onStart(@NonNull LifecycleOwner owner)
+  {
+    super.onStart(owner);
+    TruckLimits.addReportListener(mTruckReportListener);
+  }
+
+  @Override
+  public void onStop(@NonNull LifecycleOwner owner)
+  {
+    super.onStop(owner);
+    TruckLimits.removeReportListener(mTruckReportListener);
+  }
+
+  @Override
   public void onDestroy(@NonNull LifecycleOwner owner)
   {
     super.onDestroy(owner);
@@ -162,6 +182,12 @@ public class PlaceScreen extends BaseMapScreen implements OnBackPressedCallback.
     builder.addRow(getPlaceDescription());
     if (routingInfo != null)
       builder.addRow(getPlaceRouteInfo(routingInfo));
+    if (mRoutingController.isBuilt())
+    {
+      final Row truckLimits = createTruckRow(TruckLimits.summaryForCurrentRoute(getCarContext()));
+      if (truckLimits != null)
+        builder.addRow(truckLimits);
+    }
 
     final Row placeOpeningHours =
         UiHelpers.getPlaceOpeningHoursRow(Objects.requireNonNull(mMapObject), getCarContext());
@@ -170,6 +196,21 @@ public class PlaceScreen extends BaseMapScreen implements OnBackPressedCallback.
 
     createPaneActions(builder);
 
+    return builder.build();
+  }
+
+  /** Truck limits on the route; null when there is nothing to say. A row takes a title and two more lines. */
+  @VisibleForTesting
+  @Nullable
+  static Row createTruckRow(@NonNull List<String> lines)
+  {
+    if (lines.isEmpty())
+      return null;
+    final Row.Builder builder = new Row.Builder().setTitle(lines.get(0));
+    if (lines.size() > 1)
+      builder.addText(lines.get(1));
+    if (lines.size() > 2)
+      builder.addText(TextUtils.join(" · ", lines.subList(2, lines.size())));
     return builder.build();
   }
 

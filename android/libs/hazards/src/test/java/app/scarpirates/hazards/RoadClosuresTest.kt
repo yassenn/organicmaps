@@ -27,10 +27,10 @@ class RoadClosuresTest {
   }
 
   @Test
-  fun aClosedStretchBlocksItsEndsToo() {
+  fun aClosedStretchBlocksItsEnds() {
     val hazards = listOf(hazard("dgt-1", HazardType.CLOSURE, 40.1, -3.1, listOf(listOf(40.0, -3.0), listOf(40.2, -3.2))))
     assertArrayEquals(
-      doubleArrayOf(40.1, -3.1, 40.0, -3.0, 40.2, -3.2),
+      doubleArrayOf(40.0, -3.0, 40.2, -3.2),
       RoadClosures.latLons(hazards, enabled = true),
       0.0,
     )

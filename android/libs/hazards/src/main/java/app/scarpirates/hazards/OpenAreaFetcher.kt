@@ -234,5 +234,8 @@ class OpenAreaFetcher(
 
     /** Catalonia, Aragon, Navarre and the Basque Country inside that box: Spain, not France. */
     private val SPAIN_NORTH = GeoBox(41.3, -5.2, 42.3, 3.35)
+
+    /** True when [allowed] may need to know the map region for points of this tile. */
+    fun needsRegion(tile: GeoBox): Boolean = tile.intersects(FRANCE_BOX)
   }
 }

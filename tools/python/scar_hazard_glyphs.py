@@ -51,10 +51,32 @@ def _possible_radar(d, s):
     d.ellipse((c - 1.4 * s, 17.3 * s - 1.4 * s, c + 1.4 * s, 17.3 * s + 1.4 * s), fill=255)
 
 
+def _truck_limit(d, s):
+    """Truck from the side."""
+    d.rounded_rectangle((1.5 * s, 5 * s, 14 * s, 16.5 * s), radius=s, fill=255)
+    d.polygon([(15 * s, 8 * s), (19 * s, 8 * s), (22.5 * s, 12 * s), (22.5 * s, 16.5 * s), (15 * s, 16.5 * s)], fill=255)
+    for x in (6.5, 18):
+        d.ellipse((x * s - 3.4 * s, 17 * s - 3.4 * s, x * s + 3.4 * s, 17 * s + 3.4 * s), fill=0)
+        d.ellipse((x * s - 2.4 * s, 17 * s - 2.4 * s, x * s + 2.4 * s, 17 * s + 2.4 * s), fill=255)
+
+
+def _bridge_height(d, s):
+    """Bridge deck on two piers with a question mark under it: nobody recorded the height."""
+    d.rectangle((1.5 * s, 3.5 * s, 22.5 * s, 7 * s), fill=255)
+    d.rectangle((3 * s, 7 * s, 5.5 * s, 21 * s), fill=255)
+    d.rectangle((18.5 * s, 7 * s, 21 * s, 21 * s), fill=255)
+    q, w = 2.3 * s, round(1.9 * s)
+    d.arc((12 * s - q - w / 2, 12 * s - q - w / 2, 12 * s + q + w / 2, 12 * s + q + w / 2), 180, 450, fill=255, width=w)
+    d.rectangle((12 * s - w / 2, 13.4 * s, 12 * s + w / 2, 16.8 * s), fill=255)
+    d.ellipse((12 * s - 1.2 * s, 19.3 * s - 1.2 * s, 12 * s + 1.2 * s, 19.3 * s + 1.2 * s), fill=255)
+
+
 GLYPHS = {
     "scar-hazard-danger_zone": _danger_zone,
     "scar-hazard-surveillance": _surveillance,
     "scar-hazard-possible_radar": _possible_radar,
+    "scar-hazard-truck_limit": _truck_limit,
+    "scar-hazard-bridge_height": _bridge_height,
 }
 
 SVGS = {
@@ -69,6 +91,14 @@ SVGS = {
         '<path d="M4.34 5.57a10 10 0 0 0 0 12.86M19.66 5.57a10 10 0 0 1 0 12.86'
         'M8.8 8.5a3.2 3.2 0 1 1 3.2 3.2V14" fill="none" stroke="#FFFFFF" stroke-width="2.2"/>'
         '<circle cx="12" cy="17.3" r="1.4" fill="#FFFFFF"/>'),
+    "scar-hazard-truck_limit": (
+        '<path d="M2.5 5h10.5a1 1 0 0 1 1 1v10.5H9.86a3.4 3.4 0 0 0 -6.72 0H1.5V6a1 1 0 0 1 1 -1z'
+        'M15 8h4l3.5 4v4.5h-1.14a3.4 3.4 0 0 0 -6.36 -1z" fill="#FFFFFF"/>'
+        '<circle cx="6.5" cy="17" r="2.4" fill="#FFFFFF"/><circle cx="18" cy="17" r="2.4" fill="#FFFFFF"/>'),
+    "scar-hazard-bridge_height": (
+        '<path d="M1.5 3.5h21V7H21v14h-2.5V7h-13v14H3V7H1.5z" fill="#FFFFFF"/>'
+        '<path d="M9.7 12a2.3 2.3 0 1 1 2.3 2.3V16.8" fill="none" stroke="#FFFFFF" stroke-width="1.9"/>'
+        '<circle cx="12" cy="19.3" r="1.2" fill="#FFFFFF"/>'),
 }
 
 

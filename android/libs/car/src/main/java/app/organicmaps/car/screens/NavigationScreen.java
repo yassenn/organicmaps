@@ -76,6 +76,7 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
     mRoutingController = RoutingController.get();
     mNavigationManager = builder.mCarContext.getCarService(NavigationManager.class);
     setMarker(MARKER);
+    new TruckWarningAlert(this);
   }
 
   @NonNull

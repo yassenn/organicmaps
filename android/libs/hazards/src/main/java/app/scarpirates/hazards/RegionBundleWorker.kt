@@ -35,11 +35,15 @@ class RegionBundleWorker(context: Context, params: WorkerParameters) : Coroutine
       val outcome = sync.onMapReady(regionId)
       android.util.Log.i("ScarHazard", "region bundle $regionId: $outcome")
       if (outcome == BundleSyncOutcome.UPDATED) HazardMapLayer.requestRefresh()
-      val hasBackend = HazardSettings(applicationContext).bundleBaseUrls().isNotEmpty()
+      val settings = HazardSettings(applicationContext)
+      val hasBackend = settings.bundleBaseUrls().isNotEmpty()
       val retry = outcome == BundleSyncOutcome.OFFLINE && hasBackend && runAttemptCount < MAX_ATTEMPTS
       // Nothing from us for this region (none published, no backend, or it stayed unreachable):
       // get the open data directly. Tiles fetched in the last week are not asked for again.
       if (outcome == BundleSyncOutcome.NO_BUNDLE || (outcome == BundleSyncOutcome.OFFLINE && !retry)) {
+        // The region's outline comes from the map engine, which may not be up yet. Past the limit,
+        // the next app start asks again for a region without a bundle ([RegionBundleWatcher]).
+        if (!MapEngine.isReady && settings.isOpenSourcesEnabled() && runAttemptCount < MAX_ENGINE_WAITS) return Result.retry()
         OpenAreaWorker.fetchRegion(applicationContext, regionId)
       }
       return if (retry) Result.retry() else Result.success()
@@ -56,6 +60,7 @@ class RegionBundleWorker(context: Context, params: WorkerParameters) : Coroutine
     private const val KEY_REGION = "region_id"
     private const val KEY_DELETE = "delete"
     private const val MAX_ATTEMPTS = 6
+    internal const val MAX_ENGINE_WAITS = MAX_ATTEMPTS + 4
 
     fun create(context: Context, store: RegionBundleStore): RegionBundleSync {
       // Public server first, then LAN; none configured = cached/bundled data only.

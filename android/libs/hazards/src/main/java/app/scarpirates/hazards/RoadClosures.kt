@@ -7,8 +7,9 @@ package app.scarpirates.hazards
  */
 object RoadClosures {
   /**
-   * Flat `[lat0, lon0, lat1, lon1, …]` of every point to block: each closure's position and, for a
-   * closed stretch, both of its ends. Empty when the driver switched closures off.
+   * Flat `[lat0, lon0, lat1, lon1, …]` of every point to block: each closure's position or, for a
+   * closed stretch, its ends. The position of a stretch is the middle between them: off the road where
+   * it bends, and the router would close whatever other road runs there. Empty when the driver switched closures off.
    */
   @JvmStatic
   fun latLons(hazards: List<Hazard>, enabled: Boolean): DoubleArray {
@@ -16,13 +17,10 @@ object RoadClosures {
     val points = ArrayList<Double>()
     for (hazard in hazards) {
       if (hazard.type != HazardType.CLOSURE) continue
-      points += hazard.lat
-      points += hazard.lon
-      hazard.line?.forEach { point ->
-        if (point.size >= 2) {
-          points += point[0]
-          points += point[1]
-        }
+      val ends = hazard.line?.filter { it.size >= 2 }.orEmpty()
+      for (point in ends.ifEmpty { listOf(listOf(hazard.lat, hazard.lon)) }) {
+        points += point[0]
+        points += point[1]
       }
     }
     return points.toDoubleArray()

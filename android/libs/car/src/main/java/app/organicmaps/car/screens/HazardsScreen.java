@@ -157,12 +157,14 @@ public class HazardsScreen extends BaseMapScreen
   }
 
   @NonNull
-  private static String typeName(@NonNull HazardType type)
+  @VisibleForTesting
+  static String typeName(@NonNull HazardType type)
   {
     switch (type)
     {
       case FIXED_CAMERA: return "Speed camera";
       case MOBILE_CAMERA: return "Mobile camera";
+      case RED_LIGHT_CAMERA: return "Red-light camera";
       case POLICE: return "Police";
       case ACCIDENT: return "Accident";
       case TRAFFIC_JAM: return "Traffic jam";

@@ -10,6 +10,10 @@ android {
 
   // libscarhazards.so, built from rust/ by the cargoBuildHazards task below.
   sourceSets.main.jniLibs.srcDir layout.buildDirectory.dir('rustJniLibs').get().asFile
+
+  testOptions {
+    unitTests.includeAndroidResources = true  // TruckWarnerTest reads the real texts
+  }
 }
 
 dependencies {

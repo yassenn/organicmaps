@@ -33,4 +33,10 @@ public class HazardsScreenTest
     assertEquals(context.getString(app.scarpirates.fuel.R.string.fuel_waiting_location),
                  list.getNoItemsMessage().toString());
   }
+
+  @Test
+  public void aRedLightCameraIsNamed()
+  {
+    assertEquals("Red-light camera", HazardsScreen.typeName(app.scarpirates.hazards.HazardType.RED_LIGHT_CAMERA));
+  }
 }

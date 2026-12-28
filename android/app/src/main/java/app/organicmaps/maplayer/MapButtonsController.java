@@ -146,6 +146,8 @@ public class MapButtonsController extends Fragment
   /** One tap declares the radar of the zone being driven. */
   @Nullable
   private RadarHereButton mRadarHere;
+  @Nullable
+  private TruckWarningCard mTruckWarning;
 
   private MapButtonClickListener mMapButtonClickListener;
   private PlacePageViewModel mPlacePageViewModel;
@@ -188,6 +190,7 @@ public class MapButtonsController extends Fragment
     mAlertCard = null;
     mDirectionCard = null;
     mRadarHere = RadarHereButton.create(mFrame, this::updateBuildVersion);
+    mTruckWarning = TruckWarningCard.create(mFrame);
 
     mInnerLeftButtonsFrame = mFrame.findViewById(R.id.map_buttons_inner_left);
     mInnerRightButtonsFrame = mFrame.findViewById(R.id.map_buttons_inner_right);
@@ -1044,6 +1047,8 @@ public class MapButtonsController extends Fragment
     HazardAlertService.addListener(mHazardAlertListener);
     if (mRadarHere != null)
       mRadarHere.start();
+    if (mTruckWarning != null)
+      mTruckWarning.start();
   }
 
   @Override
@@ -1065,7 +1070,11 @@ public class MapButtonsController extends Fragment
     HazardAlertService.removeListener(mHazardAlertListener);
     if (mRadarHere != null)
       mRadarHere.stop();
+    if (mTruckWarning != null)
+      mTruckWarning.stop();
+    // The timer that ends the warning goes with it, or it would still stand there when the map comes back.
     mCapsuleHandler.removeCallbacksAndMessages(null);
+    resetHazardCapsule();
     hideHazardAlerter();
     hideDirectionCard();
     if (mBlinkingAnimator != null)

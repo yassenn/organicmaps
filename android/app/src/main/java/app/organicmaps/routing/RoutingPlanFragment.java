@@ -27,6 +27,7 @@ import app.organicmaps.sdk.routing.RoutingOptions;
 import app.organicmaps.sdk.routing.TransitRouteInfo;
 import app.organicmaps.settings.DrivingOptionsActivity;
 import app.organicmaps.util.UiUtils;
+import app.scarpirates.trucks.TruckLimits;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -54,6 +55,7 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
   private View mRoutingTypesContainer;
   private MapButtonsController.MapButtonClickListener mMapButtonClickListener;
   private RoutingPlanController mRoutingPlanController;
+  private final TruckLimits.ReportListener mTruckReportListener = this::onTruckReportChanged;
   private BottomSheetBehavior<View> mSheetBehavior;
   private int mBottomButtonsMaxHeight;
   private int mPeekHeightMargins;
@@ -203,6 +205,22 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
         mViewModel.setRoutingBottomDistanceToTop(bottomSheet.getTop());
       }
     });
+  }
+
+  @Override
+  public void onStart()
+  {
+    super.onStart();
+    TruckLimits.addReportListener(mTruckReportListener);
+    // The truck may have been changed in the settings meanwhile.
+    onTruckReportChanged();
+  }
+
+  @Override
+  public void onStop()
+  {
+    super.onStop();
+    TruckLimits.removeReportListener(mTruckReportListener);
   }
 
   @Override
@@ -411,6 +429,14 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
     if (mRoutingBottomMenuController == null || getView() == null)
       return;
     updateProgressLabels();
+  }
+
+  private void onTruckReportChanged()
+  {
+    final RoutingController controller = RoutingController.get();
+    if (mRoutingBottomMenuController != null && getView() != null && controller.isVehicleRouterType()
+        && controller.isBuilt())
+      mRoutingBottomMenuController.onTruckReportChanged();
   }
 
   /** One more route variant can be chosen: only the variants row changes. */

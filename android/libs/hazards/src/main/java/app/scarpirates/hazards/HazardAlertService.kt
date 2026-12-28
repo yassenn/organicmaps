@@ -12,6 +12,7 @@ import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.LocationListener
 import app.organicmaps.sdk.sound.TtsPlayer
+import app.scarpirates.trucks.TruckLimits
 import app.scarpirates.voice.SharedPrefsCustomPromptStore
 import app.scarpirates.voice.SharedPrefsVoiceProfileStore
 import app.scarpirates.voice.SpeechSink
@@ -229,6 +230,11 @@ object HazardAlertService {
     } finally {
       trackWarning(context, fix, raised, atMillis)
     }
+    try {
+      TruckLimits.onFix(context, fix, route, roads)
+    } catch (_: Exception) {
+      // As above: the next fix tries again.
+    }
   }
 
   /** Keeps [currentWarning] up to date with one fix and the warning raised for it, if any. Off the main thread. */
@@ -278,6 +284,7 @@ object HazardAlertService {
   internal fun onLocationLost() {
     isLocationLost = true
     publishWarning(null)
+    TruckLimits.onLocationLost()
   }
 
   @UiThread
@@ -327,6 +334,7 @@ object HazardAlertService {
     accuracyM: Float? = null,
   ): HazardAlert? {
     val settings = HazardSettings(context)
+    synchronized(engineLock) { engine.setDistanceFactor(settings.distanceFactor().toDouble()) }
     val store = HazardStore(context)
     try {
       val hasRoute = route != null && route.size >= 4
@@ -482,9 +490,9 @@ object HazardAlertService {
     tracker.clear()
   }
 
-  /** Re-applies the settings distance factor after a settings change. */
-  @JvmStatic
-  fun applyDistanceFactor(factor: Float) {
+  /** A fresh engine for a test. In the app every fix takes the factor from the settings ([nextAlert]). */
+  @VisibleForTesting
+  internal fun applyDistanceFactor(factor: Float) {
     synchronized(engineLock) { engine = HazardAlertEngine(HazardAlertThresholds(distanceFactor = factor.toDouble())) }
   }
 
