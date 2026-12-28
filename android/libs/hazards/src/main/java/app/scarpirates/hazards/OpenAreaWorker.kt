@@ -11,7 +11,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.organicmaps.sdk.Framework
-import app.organicmaps.sdk.downloader.MapManager
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -34,6 +33,10 @@ class OpenAreaWorker(context: Context, params: WorkerParameters) : CoroutineWork
     val settings = HazardSettings(app)
     if (!settings.isOpenSourcesEnabled()) return Result.success()
     val flat = inputData.getDoubleArray(KEY_TILES) ?: return Result.success()
+    // The job can start before the map engine: come back a little later (WorkManager doubles the
+    // wait from 30 s). Past the limit it runs with the map regions unknown: it may ask for areas a
+    // bundle covers, and it leaves out cameras in and around France, where showing them is banned.
+    if (!MapEngine.isReady && runAttemptCount < MAX_ENGINE_WAITS) return Result.retry()
     var tiles = (0 until flat.size / 4).map { GeoBox(flat[4 * it], flat[4 * it + 1], flat[4 * it + 2], flat[4 * it + 3]) }
     val reason = inputData.getString(KEY_REASON) ?: "area"
     val dir = File(app.filesDir, "open_data")
@@ -43,12 +46,12 @@ class OpenAreaWorker(context: Context, params: WorkerParameters) : CoroutineWork
       if (reason == REASON_ROUTE) tiles = tiles.filterNot { coveredByFreshBundle(app, store, it, urls) }
       if (tiles.isEmpty()) return Result.success()
       if (tiles.any { it.intersects(SPAIN) }) DgtCameraSync.syncIfDue(app) // DGT has its own weekly client
-      val http = OkOpenHttp
+      val http = http
       val sources = listOf(OverpassSource(http), SctRadarSource(http)) + KeyedProviders.enabled(settings::providerKey, http)
       val uploader = ContributionUploader(http, urls, File(dir, "pending"))
       val fetcher = OpenAreaFetcher(
         sources, OpenAreaCache(File(dir, "tiles.json")), store, uploader,
-        regionAt = { lat, lon -> runCatching { MapManager.nativeFindCountry(lat, lon) }.getOrNull() },
+        regionAt = MapEngine::countryAt,
       )
       val s = fetcher.fetch(tiles, MAX_REQUESTS)
       Log.i(TAG, "$reason: ${tiles.size} tiles, $s")
@@ -66,9 +69,7 @@ class OpenAreaWorker(context: Context, params: WorkerParameters) : CoroutineWork
   /** True when a region bundle from our backend, fetched in the last week, covers this tile's centre. */
   private fun coveredByFreshBundle(context: Context, store: HazardStore, tile: GeoBox, urls: List<String>): Boolean {
     if (urls.isEmpty()) return false
-    val region = runCatching {
-      MapManager.nativeFindCountry((tile.minLat + tile.maxLat) / 2, (tile.minLon + tile.maxLon) / 2)
-    }.getOrNull() ?: return false
+    val region = MapEngine.countryAt((tile.minLat + tile.maxLat) / 2, (tile.minLon + tile.maxLon) / 2) ?: return false
     val meta = RegionBundleCache(File(context.filesDir, "hazard_bundles")).meta(region) ?: return false
     return store.hasRegionBundle(region) && System.currentTimeMillis() - meta.fetchedAtMillis < FRESH_MS
   }
@@ -78,18 +79,22 @@ class OpenAreaWorker(context: Context, params: WorkerParameters) : CoroutineWork
     private const val KEY_TILES = "tiles"
     private const val KEY_REASON = "reason"
     private const val REASON_ROUTE = "route"
+    internal const val MAX_ENGINE_WAITS = 5
     private const val MAX_REQUESTS = 40
     private const val MAX_TILES = 250 // WorkManager input stays under its 10 KB limit
     private val FRESH_MS = TimeUnit.DAYS.toMillis(7)
     private val SPAIN = GeoBox(27.5, -18.5, 44.5, 4.5)
     private val background = Executors.newSingleThreadExecutor()
 
+    /** Replaced in tests. */
+    internal var http: OpenHttp = OkOpenHttp
+
     /** A map region has no fresh bundle from us (none published, or no backend reachable). */
     @JvmStatic
     fun fetchRegion(context: Context, regionId: String) {
       val app = context.applicationContext
       if (!HazardSettings(app).isOpenSourcesEnabled()) return
-      val rect = runCatching { MapManager.nativeGetLeafRect(regionId) }.getOrNull() ?: return
+      val rect = MapEngine.rectOf(regionId) ?: return
       enqueue(app, OpenAreaTiles.tilesFor(GeoBox(rect[0], rect[1], rect[2], rect[3])), "region $regionId")
     }
 
