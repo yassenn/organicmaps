@@ -80,6 +80,10 @@ public:
 
   /// Sets the style of the main route for the next CalculateRoute() calls. Is not called during a calculation.
   virtual void SetRouteStyle(RouteStyle /* style */) {}
+
+  /// Keeps the loaded road graph from one CalculateRoute() to the next: loading it takes most of the time of a short
+  /// route. Only for several routes in a row, since the graph must not outlive a change of the maps or the options.
+  virtual void KeepGraph(bool /* isKept */) {}
 };
 
 }  // namespace routing

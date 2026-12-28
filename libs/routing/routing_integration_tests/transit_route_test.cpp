@@ -445,6 +445,7 @@ public:
   std::string GetName() const override { return m_router.GetName(); }
   void ClearState() override { m_router.ClearState(); }
   void SetGuides(GuidesTracks && guides) override { m_router.SetGuides(std::move(guides)); }
+  void KeepGraph(bool isKept) override { m_router.KeepGraph(isKept); }
   RouterResultCode CalculateRoute(Checkpoints const & checkpoints, m2::PointD const & direction, bool adjust,
                                   bool needAlternatives, RouterDelegate const & delegate,
                                   RoutesResult & result) override

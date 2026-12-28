@@ -6,6 +6,7 @@
 #include "geometry/mercator.hpp"
 
 #include "base/logging.hpp"
+#include "base/scope_guard.hpp"
 #include "base/stl_helpers.hpp"
 #include "base/timer.hpp"
 
@@ -24,7 +25,7 @@ namespace
 double constexpr kMinMeasuredWalkM = 30.0;
 // A platform may have no way on the map to a stop next to it, although people simply walk there.
 double constexpr kSurelyWalkableM = 150.0;
-size_t constexpr kMaxSearches = 5;
+size_t constexpr kMaxSearches = 12;
 double constexpr kMaxMeasureSec = 8.0;
 uint32_t constexpr kMaxOneWalkSec = 3;
 // The local lines of a city without a timetable may be faster than what the timetables know.
@@ -157,7 +158,10 @@ std::optional<TimetableRouter::MeasuredWalk> TimetableRouter::MeasureWalk(m2::Po
                                                                           RouterDelegate const & parent)
 {
   if (!m_pedestrian)
+  {
     m_pedestrian = m_makePedestrian();
+    m_pedestrian->KeepGraph(true);
+  }
 
   // Not the delegate of the whole search: neither the progress nor the route of a walk is for the user.
   RouterDelegate delegate;
@@ -188,6 +192,14 @@ Result TimetableRouter::FindTrips(Planner const & planner, Query & query, Measur
 {
   base::Timer timer;
   auto result = planner.Find(query);
+  // The walks of one search share the road graph, the next search loads it anew.
+  SCOPE_GUARD(dropGraph, [this]
+  {
+    if (m_pedestrian)
+      m_pedestrian->KeepGraph(false);
+  });
+  if (m_pedestrian)
+    m_pedestrian->KeepGraph(true);
   // The search estimates the walks. The ones it wants to use are measured on the map and it searches again, so that
   // the first vehicle can really be caught.
   for (size_t i = 1; i < kMaxSearches && result.m_status == Status::Ok; ++i)

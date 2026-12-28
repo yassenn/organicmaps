@@ -365,11 +365,21 @@ void IndexRouter::ClearRouteCalculationState()
 {
   m_roadGraph.ClearState();
   m_directionsEngine->Clear();
+  // The kept graph reads from the open maps.
+  if (!m_isGraphKept)
+    m_dataSource.FreeHandles();
+}
+
+void IndexRouter::KeepGraph(bool isKept)
+{
+  m_isGraphKept = isKept;
+  m_keptGraph.reset();
   m_dataSource.FreeHandles();
 }
 
 void IndexRouter::ClearState()
 {
+  KeepGraph(false);
   ClearRouteCalculationState();
 
   // Drop the adjust-cache for both the active and the alternative route so a later (re)build
@@ -512,8 +522,16 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
       // Guides attach their own edges to the graph and transit bakes the alternative's factors
       // into its graph, so only plain road searches share it.
       if (m_vehicleType != VehicleType::Transit && !m_guides.IsActive())
+      {
         m_requestCache.emplace();
-      SCOPE_GUARD(dropRequestCache, [this] { m_requestCache.reset(); });
+        m_requestCache->m_graph = std::move(m_keptGraph);
+      }
+      SCOPE_GUARD(dropRequestCache, [this]
+      {
+        if (m_requestCache && m_isGraphKept)
+          m_keptGraph = std::move(m_requestCache->m_graph);
+        m_requestCache.reset();
+      });
 
       auto const requestedStyle = m_vehicleType == VehicleType::Transit ? RouteStyle::Main : m_style;
       SetSearchStyle(requestedStyle);
@@ -544,6 +562,7 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
   }
   catch (RootException const & e)
   {
+    m_keptGraph.reset();
     LOG(LERROR, ("Can't find path from", mercator::ToLatLon(startPoint), "to", mercator::ToLatLon(finalPoint), ":\n ",
                  e.what()));
     return RouterResultCode::InternalError;
