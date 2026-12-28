@@ -107,13 +107,18 @@ data class HazardAlert(
  * No Android types: fully unit-testable. Callers own display and TTS.
  */
 class HazardAlertEngine(
-  private val thresholds: HazardAlertThresholds = HazardAlertThresholds(),
+  private var thresholds: HazardAlertThresholds = HazardAlertThresholds(),
 ) {
   /** Distance beyond a hazard the driver must travel before it can re-alert. */
   var exitSlackM: Double = 200.0
 
   /** Time after which an alerted hazard may warn again even if never exited. */
   var rearmS: Double = 600.0
+
+  /** The driver's warning distance (Near, Normal, Far). What was warned about already stays so. */
+  fun setDistanceFactor(factor: Double) {
+    if (thresholds.distanceFactor != factor) thresholds = thresholds.copy(distanceFactor = factor)
+  }
 
   private var lastFix: HazardFix? = null
   private var lastBearing: Double? = null
@@ -227,8 +232,9 @@ class HazardAlertEngine(
       val distance = distanceMeters(fix.lat, fix.lon, hazard.lat, hazard.lon)
       val threshold = thresholds.forType(hazard.type, fix.speedMps)
       if (distance > threshold) {
-        // Outside the alert radius: leaving it re-arms the hazard.
-        if (distance > threshold + exitSlackM) {
+        // Outside the alert radius: leaving it re-arms the hazard. The radius of a fast car, or braking
+        // in front of a hazard would count as leaving it.
+        if (distance > thresholds.forType(hazard.type, null) + exitSlackM) {
           lastAlertedAtMs.remove(hazard.id)
         }
         continue

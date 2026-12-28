@@ -35,6 +35,13 @@ public final class HazardLayerController {
   private Context mTruckContext;
 
   private static final long RETRY_MS = 1000L;
+  /** One thread for all repaints: {@link RoutePath} keeps the measured route per thread. */
+  private static final java.util.concurrent.ExecutorService REPAINTS =
+      java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        final Thread thread = new Thread(r, "ScarHazardRepaint");
+        thread.setDaemon(true);
+        return thread;
+      });
   private final java.util.concurrent.atomic.AtomicLong mGeneration = new java.util.concurrent.atomic.AtomicLong();
 
   /** Shared empty route: "no route" -> the layer shows every hazard in view. */
@@ -101,7 +108,10 @@ public final class HazardLayerController {
     // Each request gets a generation; only the newest one may reach the map, so a slow,
     // older query (old viewport / old route) can never overwrite a newer result.
     final long generation = mGeneration.incrementAndGet();
-    new Thread(() -> {
+    REPAINTS.execute(() -> {
+      // A newer request waits already: its result is the one that counts.
+      if (mGeneration.get() != generation)
+        return;
       // Nothing thrown while working out the repaint may end the app: an uncaught exception on this thread would.
       try {
       final List<Hazard> hazards = new ArrayList<>();
@@ -148,7 +158,7 @@ public final class HazardLayerController {
       } catch (final Throwable t) {
         android.util.Log.e("ScarHazard", "map repaint failed, marks left as they were", t);
       }
-    }).start();
+    });
   }
 
   /**

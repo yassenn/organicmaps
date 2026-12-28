@@ -97,16 +97,16 @@ class HazardSync(
     maxLon: Double,
     since: String?,
   ): String? {
-    var lastServerTime: String? = null
+    var firstServerTime: String? = null
     HazardRegions.tileBoundingBox(minLat, minLon, maxLat, maxLon).forEach { tile ->
       val result = api.syncRegion(tile[0], tile[1], tile[2], tile[3], since)
       val success = result as? RegionSyncResult.Success ?: return null
       if (success.hazards.isNotEmpty()) store.upsert(success.hazards)
-      // Rows are authoritative by id, so any tile's server_time can advance the
-      // stored cursor; the latest tile wins.
-      lastServerTime = success.serverTime
+      // The next delta goes on from the first answer: a row that reached the server while the later
+      // tiles were fetched may lie in an earlier one. Fetching a row twice is harmless.
+      if (firstServerTime == null) firstServerTime = success.serverTime
     }
-    return lastServerTime
+    return firstServerTime
   }
 
   private companion object {

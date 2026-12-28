@@ -14,7 +14,8 @@ import kotlin.math.sin
  *  - no route -> keep EVERYTHING (the whole viewport is shown);
  *  - route active -> keep only the hazards that (a) lie within [DEFAULT_CORRIDOR_METERS] of the
  *    route polyline AND (b) do not monitor the opposite carriageway, i.e. whose known heading
- *    points the same way the route travels there (within [DEFAULT_MAX_HEADING_OFFSET_DEG]).
+ *    points the same way the route travels there (within [DEFAULT_MAX_HEADING_OFFSET_DEG]). A route
+ *    that comes by more than once, out and back on one road, keeps it when any of its ways fits.
  *    Cameras with NO heading are never dropped (a missed radar costs a fine): they show and
  *    trigger the approach card, where the driver says "my side" / "other side". An "other side"
  *    answer keeps the camera on the map, drawn green ([isOtherSide]), so a wrong answer can be
@@ -40,6 +41,9 @@ object HazardRouteFilter {
 
   /** Corridor for camera-type hazards: radars on parallel roads / slip roads stay hidden. */
   const val CAMERA_CORRIDOR_METERS = 60.0
+
+  /** Two directions farther apart than this are two ways of the route, not one way round a bend. */
+  private const val OTHER_WAY_DEG = 120.0
 
   /**
    * A point's relation to the nearest route segment: perpendicular distance (m), the route's
@@ -131,10 +135,23 @@ object HazardRouteFilter {
         continue
       }
       // NaN: the hazard could not be measured against the route -> never hide it.
-      if (dist[i].isNaN() || keep(h, dist[i], bearing[i], corridor, maxHeadingOffsetDeg, overrides)) kept.add(h)
+      if (dist[i].isNaN() || keep(h, dist[i], bearing[i], corridor, maxHeadingOffsetDeg, overrides)) {
+        kept.add(h)
+        continue
+      }
+      // Near the route and turned down for its direction: the route may come by again the other way.
+      // A mere bend near the hazard is not another way.
+      val width = corridorOf(h, corridor)
+      if (dist[i] > width) continue
+      val otherWay = path.bearingsNear(h.lat, h.lon, width).any {
+        headingDeltaDeg(it, bearing[i]) > OTHER_WAY_DEG && keep(h, dist[i], it, corridor, maxHeadingOffsetDeg, overrides)
+      }
+      if (otherWay) kept.add(h)
     }
     return kept
   }
+
+  private fun corridorOf(h: Hazard, corridor: Double) = if (isCamera(h.type)) minOf(corridor, CAMERA_CORRIDOR_METERS) else corridor
 
   private fun keep(
     h: Hazard,
@@ -144,8 +161,7 @@ object HazardRouteFilter {
     maxHeadingOffsetDeg: Double,
     overrides: Map<String, UserDirection>,
   ): Boolean {
-    val camera = isCamera(h.type)
-    if (distanceM > (if (camera) minOf(corridor, CAMERA_CORRIDOR_METERS) else corridor)) return false
+    if (distanceM > corridorOf(h, corridor)) return false
     return when (overrides[h.id]) {
       // Driver's answers always keep the camera: "other side" is drawn green, not hidden.
       UserDirection.OPPOSITE, UserDirection.OURS -> true
