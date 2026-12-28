@@ -12,6 +12,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <queue>
 #include <string>
 #include <vector>
@@ -46,13 +47,13 @@ private:
 
   // Attaches the handle to a |processor|. If there was or will be a
   // cancel signal, this signal will be propagated to |processor|.
-  // This method is called only once, when search engine starts
-  // the processor this handle corresponds to.
+  // This method is called when search engine starts the processor
+  // this handle corresponds to, once for every search of the request.
   void Attach(Processor & processor);
 
-  // Detaches handle from a processor. This method is called only
-  // once, when search engine completes processing of the query
-  // that this handle corresponds to.
+  // Detaches handle from a processor. This method is called when
+  // search engine completes processing of the query that this handle
+  // corresponds to, once for every search of the request.
   void Detach();
 
   Processor * m_processor;
@@ -89,6 +90,12 @@ public:
 
   // Posts search request to the queue and returns its handle.
   std::weak_ptr<ProcessorHandle> Search(SearchParams params);
+
+  // Posts a request that consists of several searches, there are no other requests between them.
+  // |next| is called on the search thread before every search and returns nothing after the last one.
+  // The handle cancels the current search and all the next ones: they still run, but end as cancelled at once.
+  using NextSearch = std::function<std::optional<SearchParams>()>;
+  std::weak_ptr<ProcessorHandle> SearchSequence(NextSearch next);
 
   // Sets default locale on all query processors.
   void SetLocale(std::string const & locale);
@@ -162,7 +169,7 @@ private:
   template <typename... Args>
   void PostMessage(Args &&... args);
 
-  void DoSearch(SearchParams params, std::shared_ptr<ProcessorHandle> handle, Processor & processor);
+  void DoSearch(SearchParams params, std::shared_ptr<ProcessorHandle> const & handle, Processor & processor);
 
   std::vector<Suggest> m_suggests;
 

@@ -117,6 +117,17 @@ std::weak_ptr<ProcessorHandle> Engine::Search(SearchParams params)
   return handle;
 }
 
+std::weak_ptr<ProcessorHandle> Engine::SearchSequence(NextSearch next)
+{
+  std::shared_ptr<ProcessorHandle> handle(new ProcessorHandle());
+  PostMessage(Message::TYPE_TASK, [this, next = std::move(next), handle](Processor & processor)
+  {
+    while (auto params = next())
+      DoSearch(std::move(*params), handle, processor);
+  });
+  return handle;
+}
+
 void Engine::SetLocale(std::string const & locale)
 {
   PostMessage(Message::TYPE_BROADCAST, [locale](Processor & processor) { processor.SetPreferredLocale(locale); });
@@ -259,7 +270,7 @@ void Engine::PostMessage(Args &&... args)
   m_cv.notify_one();
 }
 
-void Engine::DoSearch(SearchParams params, std::shared_ptr<ProcessorHandle> handle, Processor & processor)
+void Engine::DoSearch(SearchParams params, std::shared_ptr<ProcessorHandle> const & handle, Processor & processor)
 {
   LOG(LINFO, ("Search started:", params.m_mode, params.m_viewport));
   base::Timer timer;

@@ -1,8 +1,12 @@
 #pragma once
 
 #include "search/engine.hpp"
+#include "search/mode.hpp"
+#include "search/search_params.hpp"
 
 #include "storage/storage_defines.hpp"
+
+#include "indexer/feature_decl.hpp"
 
 #include "geometry/point2d.hpp"
 
@@ -64,7 +68,29 @@ struct RoutePlace
   // Rank (population) of the place.
   uint8_t m_rank = 0;
   PlaceMatch m_match = PlaceMatch::None;
+  FeatureID m_featureId;
 };
+
+// What is looked up for one end of the route.
+struct PlaceQuery
+{
+  std::string m_name;
+  std::string m_nameWithPreposition;
+  bool m_isFinished = true;
+};
+
+// The parts of the lookup of one town, also used to find its port. Towns of the whole world are in the World map
+// (Mode::Downloader), villages are only in the downloaded ones (Mode::Everywhere).
+SearchParams MakePlaceSearchParams(SearchParams params, PlaceQuery const & query, Mode mode);
+// Called on the search thread.
+std::vector<RoutePlace> GetRoutePlaces(Results const & results, PlaceQuery const & query, DataSource const & dataSource,
+                                       storage::CountryInfoGetter const & infoGetter);
+std::vector<m2::PointD> GetUserPoints(SearchParams const & params);
+// No need to look for villages with this name.
+bool HasKnownTownNearby(std::vector<RoutePlace> const & places, std::vector<m2::PointD> const & userPoints);
+// The biggest and nearest one, by the same rules as in ChooseRoute().
+std::optional<RoutePlace> ChoosePlace(std::vector<RoutePlace> const & places,
+                                      std::vector<m2::PointD> const & userPoints);
 
 struct PhraseRoute
 {

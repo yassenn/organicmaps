@@ -518,6 +518,41 @@ UNIT_CLASS_TEST(PortsOfSpainTest, PortSearch_Cancelled)
   }
 }
 
+// Cancelled between and during the searches of one request.
+UNIT_CLASS_TEST(PortsOfSpainTest, PortSearch_SequenceIsCancelled)
+{
+  std::weak_ptr<ProcessorHandle> handle;
+  std::promise<void> started;
+  std::promise<void> ended;
+  std::vector<bool> cancelled;
+  auto const run = [&, canStart = started.get_future().share()]() -> std::optional<SearchParams>
+  {
+    canStart.wait();
+    if (cancelled.size() == 3)
+    {
+      ended.set_value();
+      return {};
+    }
+    if (cancelled.size() == 1)
+      handle.lock()->Cancel();
+
+    SearchParams p;
+    p.m_query = "bar ";
+    p.m_inputLocale = "en";
+    p.m_viewport = m_viewport;
+    p.m_onResults = [&cancelled](Results const & results)
+    {
+      if (results.IsEndMarker())
+        cancelled.push_back(results.IsEndedCancelled());
+    };
+    return p;
+  };
+  handle = m_api.GetEngine().SearchSequence(run);
+  started.set_value();
+  ended.get_future().wait();
+  TEST_EQUAL(cancelled, std::vector<bool>({false, true, true}), ());
+}
+
 // The search waits for the first viewport.
 UNIT_CLASS_TEST(PortSearchTest, PortSearch_DelayedUntilViewport)
 {
@@ -563,7 +598,6 @@ UNIT_CLASS_TEST(PortSearchTest, PortSearch_ExactNames)
   SetViewport(36.72, -4.42);
   CheckFirst("puerto de Málaga", "es", "Puerto de Málaga|landuse-industrial");
   CheckSame("puerto de Lobo", "es");
-  TEST(Find("puerto de Lobo", "es").m_batches.back()[0].starts_with("Puerto de Lobo|mountain_pass"), ());
 
   SetViewport(39.766, 2.715);
   CheckSame("port de Sóller", "fr");

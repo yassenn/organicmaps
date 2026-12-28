@@ -127,64 +127,6 @@ bool IsTooShort(Tokens const & typed)
   return count < kMinUnfinishedLatinLetters;
 }
 
-// What is looked up for one end of the route.
-struct PlaceQuery
-{
-  std::string m_name;
-  std::string m_nameWithPreposition;
-  bool m_isFinished = true;
-};
-
-// Called on the search thread.
-std::vector<RoutePlace> GetRoutePlaces(Results const & results, PlaceQuery const & query, DataSource const & dataSource,
-                                       storage::CountryInfoGetter const & infoGetter)
-{
-  std::vector<RoutePlace> places;
-  std::vector<RoutePlace> placesWithPreposition;
-  for (auto const & result : results)
-  {
-    if (result.GetResultType() != Result::Type::Feature)
-      continue;
-
-    auto const & id = result.GetFeatureID();
-    FeaturesLoaderGuard const loader(dataSource, id.m_mwmId);
-    auto ft = loader.GetFeatureByIndex(id.m_index);
-    if (!ft)
-      continue;
-
-    auto const type = ftypes::IsLocalityChecker::Instance().GetType(*ft);
-    if (type != ftypes::LocalityType::City && type != ftypes::LocalityType::Town &&
-        type != ftypes::LocalityType::Village)
-      continue;
-
-    auto match = PlaceMatch::None;
-    bool matchedWithPreposition = false;
-    ft->ForEachName([&](int8_t, std::string_view name)
-    {
-      match = std::max(match, MatchPlaceName(name, query.m_name, query.m_isFinished));
-      if (!query.m_nameWithPreposition.empty() && !matchedWithPreposition)
-        matchedWithPreposition =
-            MatchPlaceName(name, query.m_nameWithPreposition, true /* isFinished */) == PlaceMatch::Full;
-    });
-    if (match == PlaceMatch::None && !matchedWithPreposition)
-      continue;
-
-    auto countryId = infoGetter.GetRegionCountryId(result.GetFeatureCenter());
-    if (!storage::IsCountryIdValid(countryId))
-      continue;
-
-    RoutePlace place{result.GetString(), result.GetFeatureCenter(), std::move(countryId), ft->GetRank(), match};
-    if (matchedWithPreposition)
-    {
-      place.m_match = PlaceMatch::Full;
-      placesWithPreposition.push_back(std::move(place));
-    }
-    else
-      places.push_back(std::move(place));
-  }
-  return placesWithPreposition.empty() ? places : placesWithPreposition;
-}
-
 bool IsSamePlace(RoutePlace const & lhs, RoutePlace const & rhs)
 {
   return mercator::DistanceOnEarth(lhs.m_center, rhs.m_center) < kSamePlaceMeters;
@@ -223,14 +165,6 @@ double GetDistanceToUser(RoutePlace const & place, std::vector<m2::PointD> const
   return distance;
 }
 
-std::vector<m2::PointD> GetUserPoints(SearchParams const & params)
-{
-  std::vector<m2::PointD> points = {params.m_viewport.Center()};
-  if (params.m_position)
-    points.push_back(*params.m_position);
-  return points;
-}
-
 // Rank (logarithm of the population) that is lost with the distance.
 double GetDistancePenalty(double meters)
 {
@@ -250,6 +184,97 @@ double GetScore(RoutePlace const & from, RoutePlace const & to, std::vector<m2::
   return score;
 }
 }  // namespace
+
+std::vector<RoutePlace> GetRoutePlaces(Results const & results, PlaceQuery const & query, DataSource const & dataSource,
+                                       storage::CountryInfoGetter const & infoGetter)
+{
+  std::vector<RoutePlace> places;
+  std::vector<RoutePlace> placesWithPreposition;
+  for (auto const & result : results)
+  {
+    if (result.GetResultType() != Result::Type::Feature)
+      continue;
+
+    auto const & id = result.GetFeatureID();
+    FeaturesLoaderGuard const loader(dataSource, id.m_mwmId);
+    auto ft = loader.GetFeatureByIndex(id.m_index);
+    if (!ft)
+      continue;
+
+    auto const type = ftypes::IsLocalityChecker::Instance().GetType(*ft);
+    if (type != ftypes::LocalityType::City && type != ftypes::LocalityType::Town &&
+        type != ftypes::LocalityType::Village)
+      continue;
+
+    auto match = PlaceMatch::None;
+    bool matchedWithPreposition = false;
+    ft->ForEachName([&](int8_t, std::string_view name)
+    {
+      match = std::max(match, MatchPlaceName(name, query.m_name, query.m_isFinished));
+      if (!query.m_nameWithPreposition.empty() && !matchedWithPreposition)
+        matchedWithPreposition =
+            MatchPlaceName(name, query.m_nameWithPreposition, true /* isFinished */) == PlaceMatch::Full;
+    });
+    if (match == PlaceMatch::None && !matchedWithPreposition)
+      continue;
+
+    auto countryId = infoGetter.GetRegionCountryId(result.GetFeatureCenter());
+    if (!storage::IsCountryIdValid(countryId))
+      continue;
+
+    RoutePlace place{result.GetString(), result.GetFeatureCenter(), std::move(countryId), ft->GetRank(), match, id};
+    if (matchedWithPreposition)
+    {
+      place.m_match = PlaceMatch::Full;
+      placesWithPreposition.push_back(std::move(place));
+    }
+    else
+      places.push_back(std::move(place));
+  }
+  return placesWithPreposition.empty() ? places : placesWithPreposition;
+}
+
+std::vector<m2::PointD> GetUserPoints(SearchParams const & params)
+{
+  std::vector<m2::PointD> points = {params.m_viewport.Center()};
+  if (params.m_position)
+    points.push_back(*params.m_position);
+  return points;
+}
+
+SearchParams MakePlaceSearchParams(SearchParams params, PlaceQuery const & query, Mode mode)
+{
+  params.m_mode = mode;
+  // The search treats the last word as an unfinished one if there is no space after it.
+  params.m_query = query.m_isFinished ? query.m_name + ' ' : query.m_name;
+  params.m_suggestsEnabled = false;
+  params.m_needAddress = false;
+  params.m_needHighlighting = false;
+  params.m_categorialRequest = false;
+  return params;
+}
+
+bool HasKnownTownNearby(std::vector<RoutePlace> const & places, std::vector<m2::PointD> const & userPoints)
+{
+  return base::AnyOf(places, [&userPoints](RoutePlace const & place)
+  {
+    return place.m_match == PlaceMatch::Full && place.m_rank >= feature::PopulationToRank(kKnownTownPopulation) &&
+           GetDistanceToUser(place, userPoints) < kNearMeters;
+  });
+}
+
+std::optional<RoutePlace> ChoosePlace(std::vector<RoutePlace> const & places,
+                                      std::vector<m2::PointD> const & userPoints)
+{
+  auto const best = GetBestMatches(places);
+  auto const getScore = [&userPoints](RoutePlace const & place)
+  { return GetWeight(place) - GetDistancePenalty(GetDistanceToUser(place, userPoints)); };
+  auto const it = std::max_element(best.begin(), best.end(), [&getScore](auto const & lhs, auto const & rhs)
+  { return getScore(lhs) < getScore(rhs); });
+  if (it == best.end())
+    return {};
+  return *it;
+}
 
 std::vector<RoutePhrase> SplitRoutePhrase(std::string_view query)
 {
@@ -418,14 +443,7 @@ void RoutePhraseFinder::SearchNext()
     query.m_nameWithPreposition = phrase.m_fromWithPreposition;
   }
 
-  SearchParams params = m_request->m_params;
-  params.m_mode = Request::kModes[m_request->m_mode];
-  // The search treats the last word as an unfinished one if there is no space after it.
-  params.m_query = query.m_isFinished ? query.m_name + ' ' : query.m_name;
-  params.m_suggestsEnabled = false;
-  params.m_needAddress = false;
-  params.m_needHighlighting = false;
-  params.m_categorialRequest = false;
+  SearchParams params = MakePlaceSearchParams(m_request->m_params, query, Request::kModes[m_request->m_mode]);
 
   std::weak_ptr<Request> const weak = m_request;
   params.m_onResults = [this, weak, query = std::move(query), runUITask = m_runUITask, &dataSource = m_dataSource,
@@ -452,11 +470,7 @@ void RoutePhraseFinder::OnPlacesFound(std::vector<RoutePlace> && places)
   std::optional<PhraseRoute> route;
   // No need to search all downloaded maps for a well known town. A small or a distant one may have a namesake nearby.
   auto const userPoints = GetUserPoints(request.m_params);
-  bool const isFound = base::AnyOf(found, [&userPoints](RoutePlace const & place)
-  {
-    return place.m_match == PlaceMatch::Full && place.m_rank >= feature::PopulationToRank(kKnownTownPopulation) &&
-           GetDistanceToUser(place, userPoints) < kNearMeters;
-  });
+  bool const isFound = HasKnownTownNearby(found, userPoints);
   if (isFound || ++request.m_mode == std::size(Request::kModes))
   {
     request.m_mode = 0;
