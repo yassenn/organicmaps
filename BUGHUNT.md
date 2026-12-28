@@ -31,15 +31,23 @@ On top of the fixes above, for a later version.
 
 | Id | Severity | Problem | Fix | Test |
 |---|---|---|---|---|
-| BUG-011 | wrong warnings | Average-speed sections warned at their stored point, for DGT the middle, kilometres after the entry and sometimes off the road, so not at all on a route | They warn once at the entry. A camera standing within 300 m of the entry speaks for both. A driver who joins later is still told at the stored point | `CameraSectionTest`, seen failing |
-| BUG-012 | wrong route | A side road could lead a route into the middle of a closed stretch (left by the fix of BUG-006) | Points between the ends, 500 m apart, are closed where the map is sure that the closed road runs there. Rows without a road number still close at the ends only | `RoadClosuresTest` |
-| BUG-013 | wrong place | A report was placed where the car was at the last tap | It is placed where the car was when the sheet was opened | no test |
+| BUG-011 | wrong warnings | Average-speed sections warned at their stored point, for DGT the middle, kilometres after the entry and sometimes off the road, so not at all on a route | They warn at the entry, whatever was answered about the camera's side. A camera or another row of the section standing there speaks for both. A driver who joins later is told at the stored point | `CameraSectionTest` |
+| BUG-013 | wrong place | A report was placed where the car was at the last tap | It is placed where the car was when the sheet was opened, if that fix was fresh and the sheet was not open for minutes | the choice: `ReportPositionTest` |
 | BUG-014 | display | The report and random drive sheets came back empty after a rotation | What was picked is saved with the screen | no test |
 | BUG-015 | stale data | After the clock is set back, stored areas and the DGT lists counted as fresh until the old time | A time in the future counts as no time | areas: yes, DGT lists: no |
 | BUG-016 | missed warning | A recording of the driver that fails while it plays left silence, and one that fails to start kept its player | The standard phrase is spoken, the player is released | no test |
 
+An independent review of this round found cases in which the first version of BUG-011 kept silent (turning
+round near the entry, an "other side" answer, parked near the entry, a camera at the entry that had spoken). They
+are fixed and tested. It also stopped BUG-012, see below.
+
 ## Open
 
+- BUG-012: a side road can lead a route into the middle of a closed stretch, as only its two ends are blocked.
+  Points between the ends were tried and taken out: placed by the straight line, they could block the open
+  carriageway or a road that crosses. It needs the map engine to block the numbered road in the closed direction.
+- A section without a heading still warns at its stored point to who drives the other way, so a road with a section
+  each way can warn twice.
 - Live incidents without an end time stay while the phone is offline. A plain expiry would also remove them
   while the feed answers "not changed", so it needs a time of last contact.
 - The live DGT setting has no switch on the settings screen.

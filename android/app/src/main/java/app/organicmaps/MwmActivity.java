@@ -23,6 +23,7 @@ import android.location.Location;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.text.method.LinkMovementMethod;
 import android.view.KeyEvent;
@@ -155,6 +156,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.ArrayList;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 public class MwmActivity extends BaseMwmFragmentActivity
     implements PlacePageActivationListener, MapRenderingListener, RoutingController.Container, LocationListener,
@@ -2679,10 +2681,14 @@ public class MwmActivity extends BaseMwmFragmentActivity
   /** Where the driver was when the report sheet was opened: by the last tap the car is some way on. */
   @Nullable
   private double[] mReportPosition;
+  /** When that fix came, and when the sheet was opened, since the phone was started. */
+  private long mReportFixAtMs;
+  private long mReportOpenedAtMs;
 
   private static final String PENDING_CATEGORY = "PENDING_REPORT_CATEGORY";
   private static final String PENDING_TYPE = "PENDING_REPORT_TYPE";
   private static final String PENDING_POSITION = "PENDING_REPORT_POSITION";
+  private static final String PENDING_TIMES = "PENDING_REPORT_TIMES";
   private static final String PENDING_DRIVE_STYLE = "PENDING_DRIVE_STYLE";
 
   /** The report and random drive sheets come back after a rotation: keep what was picked in the steps before. */
@@ -2691,6 +2697,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     outState.putSerializable(PENDING_CATEGORY, mPendingCategory);
     outState.putSerializable(PENDING_TYPE, mPendingType);
     outState.putDoubleArray(PENDING_POSITION, mReportPosition);
+    outState.putLongArray(PENDING_TIMES, new long[] {mReportFixAtMs, mReportOpenedAtMs});
     outState.putSerializable(PENDING_DRIVE_STYLE, mPendingDriveStyle);
   }
 
@@ -2698,7 +2705,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     mPendingCategory = BundleCompat.getSerializable(state, PENDING_CATEGORY, HazardReportCategory.class);
     mPendingType = BundleCompat.getSerializable(state, PENDING_TYPE, HazardType.class);
-    mReportPosition = state.getDoubleArray(PENDING_POSITION);
+    final long[] times = state.getLongArray(PENDING_TIMES);
+    if (times != null && times.length == 2)
+    {
+      mReportPosition = state.getDoubleArray(PENDING_POSITION);
+      mReportFixAtMs = times[0];
+      mReportOpenedAtMs = times[1];
+    }
     mPendingDriveStyle = BundleCompat.getSerializable(state, PENDING_DRIVE_STYLE, DriveStyle.class);
   }
 
@@ -2899,7 +2912,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
     final HazardType type = mPendingType;
     if (type == null)
       return;
-    final double[] position = mReportPosition != null ? mReportPosition : currentReportPosition();
+    final double[] opened = ReportPosition.atOpening(mReportPosition, mReportFixAtMs, mReportOpenedAtMs,
+                                                     SystemClock.elapsedRealtime());
+    final double[] position = opened != null ? opened : currentReportPosition();
     if (position == null)
     {
       // No fix yet: say so and keep the confirm sheet up so the driver can send again in a moment.
@@ -2937,7 +2952,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
     closeFloatingPanels();
     mPendingCategory = null;
     mPendingType = null;
-    mReportPosition = currentReportPosition();
+    final Location fix = MwmApplication.from(this).getLocationHelper().getSavedLocation();
+    mReportPosition = fix == null ? null : new double[] {fix.getLatitude(), fix.getLongitude()};
+    mReportFixAtMs = fix == null ? 0 : TimeUnit.NANOSECONDS.toMillis(fix.getElapsedRealtimeNanos());
+    mReportOpenedAtMs = SystemClock.elapsedRealtime();
     showBottomSheet(HAZARD_REPORT_ID);
   }
 

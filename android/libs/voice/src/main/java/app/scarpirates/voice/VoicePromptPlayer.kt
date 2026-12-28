@@ -24,8 +24,9 @@ class VoicePromptPlayer(private val sink: SpeechSink) {
     }
 
     private fun playFile(file: File, fallbackText: String): Boolean {
-        val player = MediaPlayer()
+        var player: MediaPlayer? = null
         return try {
+            player = MediaPlayer()
             player.setDataSource(file.absolutePath)
             player.setOnCompletionListener { it.release() }
             player.prepare()
@@ -39,7 +40,7 @@ class VoicePromptPlayer(private val sink: SpeechSink) {
             true
         } catch (e: Exception) {
             Log.w(TAG, "Custom prompt playback failed, falling back to TTS", e)
-            player.release()
+            player?.release()
             false
         }
     }

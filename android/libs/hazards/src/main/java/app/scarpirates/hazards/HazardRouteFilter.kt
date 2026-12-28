@@ -351,10 +351,13 @@ object HazardRouteFilter {
     }
   }
 
-  /** True when the driver marked this camera as watching the other side (draw it green). */
+  /**
+   * True when the driver marked this camera as watching the other side (draw it green). His answer was about the
+   * camera's own point, passed in either direction: a section's entry is only told to who drives into it.
+   */
   @JvmStatic
   fun isOtherSide(h: Hazard, overrides: Map<String, UserDirection>): Boolean =
-    isCamera(h.type) && !WatchedZone.isZone(h) && overrides[h.id] == UserDirection.OPPOSITE
+    isCamera(h.type) && !h.isSectionEntry && !WatchedZone.isZone(h) && overrides[h.id] == UserDirection.OPPOSITE
 
   /**
    * True when the app cannot tell which side this camera enforces and should ask the driver on

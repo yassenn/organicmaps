@@ -155,7 +155,8 @@ class HazardAlertEngine(
   /** Average-speed sections already warned about, by id, until the driver is clear of them. */
   private val warnedSections = HashMap<String, WarnedSection>()
 
-  private class WarnedSection(val entry: Hazard, val atMs: Long)
+  /** [backFrom]: where he began to drive against the section, null while he goes along it. */
+  private class WarnedSection(val entry: Hazard, val atMs: Long, var backFrom: HazardFix? = null)
 
   /**
    * The last pass over each zone that is done with, on the active route: warned about, or joined
@@ -217,7 +218,8 @@ class HazardAlertEngine(
     }
     lastFix = fix
     warnedZones.values.removeAll { isClearOf(fix, it) }
-    warnedSections.values.removeAll { isClearOf(fix, it) }
+    // Driving back against a section, he may turn round and come to its entry again.
+    warnedSections.values.removeAll { isClearOf(fix, it) || drivesBack(fix, bearing, it) }
     if (nearestToEnds.isNotEmpty()) {
       val around = hazards.mapTo(HashSet(hazards.size)) { it.id }
       nearestToEnds.keys.retainAll { it in around || it in heldBack }
@@ -230,19 +232,19 @@ class HazardAlertEngine(
     for (entry in entries.values) {
       if (entry.isExpired(nowUtc)) continue
       val distance = distanceMeters(fix.lat, fix.lon, entry.lat, entry.lon)
-      if (distance > thresholds.forType(entry.type, fix.speedMps) || isBehind(fix, entry, bearing, answers)) continue
-      // Back at the entry without having been clear of the section: another round, or a very long queue.
-      val warned = warnedSections[entry.id]
-      if (warned != null && nowMs - warned.atMs < rearmS * 1000) continue
-      // A camera standing at the entry warns of both.
-      if (hazards.any { isAtEntry(it, entry, answers) && !it.isExpired(nowUtc) && !isBehind(fix, it, bearing, answers) }) continue
+      if (distance > thresholds.forType(entry.type, fix.speedMps) || isBehind(fix, entry, bearing, emptyMap())) continue
+      if (isSectionTold(entry.id, nowMs)) continue
+      // A camera standing at the entry warns of both, unless it has had its say already.
+      if (hazards.any {
+          it.id !in entries && isAtEntry(it, entry, answers) && isDue(it.id, nowMs) && !it.isExpired(nowUtc) && !isBehind(fix, it, bearing, answers)
+        }) continue
       if (best == null || distance < best!!.distanceM) best = HazardAlert(entry, distance)
     }
     for (hazard in hazards) {
       if (hazard.isExpired(nowUtc)) continue
       // Told at its entry, or about to be.
       val entry = entries[hazard.id]
-      if (entry != null && (hazard.id in warnedSections || !isBehind(fix, entry, bearing, answers))) continue
+      if (entry != null && (isSectionTold(hazard.id, nowMs) || !isBehind(fix, entry, bearing, emptyMap()))) continue
       if (WatchedZone.isZone(hazard)) {
         // One row that cannot be measured must never cost the driver the other warnings.
         val alert = (try {
@@ -278,9 +280,14 @@ class HazardAlertEngine(
     if (best != null) {
       lastAlertedAtMs[best.hazard.id] = nowMs
       for (entry in entries.values) {
-        if (entry.id == best.hazard.id || (isAtEntry(best.hazard, entry, answers) && !isBehind(fix, entry, bearing, answers))) {
+        // Told at the row's own point, perhaps on the way against the section, is not told at the entry.
+        if (entry === best.hazard || (isAtEntry(best.hazard, entry, answers) && !isBehind(fix, entry, bearing, emptyMap()))) {
           warnedSections[entry.id] = WarnedSection(entry, nowMs)
         }
+      }
+      // The same section stored twice, once with its own point at the entry.
+      if (best.hazard.isSectionEntry) for (other in hazards) {
+        if (other.line != null && other.id !in entries && isAtEntry(other, best.hazard, answers)) lastAlertedAtMs[other.id] = nowMs
       }
       // The same camera stored twice (two DGT cabins at one point, a junction mapped twice in
       // OpenStreetMap) is one warning: its other rows count as warned with it.
@@ -377,13 +384,45 @@ class HazardAlertEngine(
   private fun isSameCamera(a: Hazard, b: Hazard): Boolean =
     isPublishedRow(a) && isPublishedRow(b) && CameraTwins.areTwins(a, b)
 
-  /** [camera] is a camera of its own that stands at the way into the section of [entry], for the same direction. */
+  /** Told of the section at its entry a short while ago. Not for ever: he may have parked beside it since. */
+  private fun isSectionTold(id: String, nowMs: Long): Boolean =
+    warnedSections[id]?.let { nowMs - it.atMs in 0 until (rearmS * 1000).toLong() } ?: false
+
+  private fun isDue(id: String, nowMs: Long): Boolean =
+    lastAlertedAtMs[id]?.let { nowMs - it >= rearmS * 1000 } ?: true
+
+  /**
+   * He has driven from the exit towards the entry of [warned] for a while. A loop of a junction, a roundabout, a
+   * bend of the section or one bad bearing is no way back.
+   */
+  private fun drivesBack(fix: HazardFix, bearing: Double?, warned: WarnedSection): Boolean {
+    if (bearing == null) return false
+    val off = HazardRouteFilter.headingDeltaDeg(warned.entry.heading!!.toDouble(), bearing)
+    if (off <= HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG) {
+      warned.backFrom = null
+      return false
+    }
+    val from = warned.backFrom ?: fix.also { warned.backFrom = it }
+    return distanceMeters(from.lat, from.lon, fix.lat, fix.lon) > WAY_BACK_M
+  }
+
+  /**
+   * [camera] speaks where the section of [entry] begins, for the same direction: a camera of its own standing
+   * there, or another row of a section that begins there.
+   */
   private fun isAtEntry(camera: Hazard, entry: Hazard, answers: Map<String, UserDirection>): Boolean {
-    if (camera.type != HazardType.FIXED_CAMERA || camera.line != null) return false
-    if ((answers[camera.id] == UserDirection.OPPOSITE) != (answers[entry.id] == UserDirection.OPPOSITE)) return false
+    if (camera.type != HazardType.FIXED_CAMERA || HazardRouteFilter.isOtherSide(camera, answers)) return false
     if (distanceMeters(camera.lat, camera.lon, entry.lat, entry.lon) > ENTRY_CAMERA_M) return false
-    val heading = camera.heading ?: return true
-    return HazardRouteFilter.headingDeltaDeg(heading.toDouble(), entry.heading!!.toDouble()) <= 90.0
+    val line = camera.line
+    var heading = camera.heading?.toDouble()
+    if (line != null) {
+      if (line.size < 2 || !LineBounds.isUsable(line)) return false
+      val from = line.first()
+      val to = line.last()
+      if (distanceMeters(from[0], from[1], entry.lat, entry.lon) > ENTRY_CAMERA_M) return false
+      heading = initialBearingDeg(from[0], from[1], to[0], to[1])
+    }
+    return heading == null || HazardRouteFilter.headingDeltaDeg(heading, entry.heading!!.toDouble()) <= 90.0
   }
 
   /** Outside the circle around the two ends, where the road between them can bend, and too far to warn. */
@@ -720,6 +759,9 @@ class HazardAlertEngine(
   internal companion object {
     /** A camera this close to the entry of a section stands at it. */
     const val ENTRY_CAMERA_M = 300.0
+
+    /** Farther than any loop of a junction is wide. */
+    const val WAY_BACK_M = 200.0
     /** Stretches of one road that begin this near to each other are one warning. */
     const val JOIN_M = 300.0
     /** How far past the way in a zone that was kept quiet about still speaks. */

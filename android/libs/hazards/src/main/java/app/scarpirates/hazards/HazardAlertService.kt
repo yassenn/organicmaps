@@ -395,7 +395,7 @@ object HazardAlertService {
       onRoute(HazardRouteFilter.filter(nearby, route, overrides = answers, roads = roads), route, roads, fix, passes)
     else nearby
     var entries = nearby.mapNotNull(CameraSection::atEntry)
-    if (route != null && route.size >= 4 && entries.isNotEmpty()) entries = HazardRouteFilter.filter(entries, route, overrides = answers)
+    if (route != null && route.size >= 4 && entries.isNotEmpty()) entries = HazardRouteFilter.filter(entries, route)
     zonesNow = candidates.filter(WatchedZone::isZone)
     passesNow = passes
     return synchronized(engineLock) { engine.onLocation(fix, atMillis, candidates, answers, passes, entries.associateBy { it.id }) }
