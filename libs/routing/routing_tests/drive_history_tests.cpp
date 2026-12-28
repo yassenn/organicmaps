@@ -80,6 +80,39 @@ UNIT_TEST(DriveHistory_SlowRoadAmongFastOnes)
   TEST_ALMOST_EQUAL_ABS(GetFactor(history, 1200, kTuesdayNoon), 1.0, 0.05, ());
 }
 
+UNIT_TEST(DriveHistory_AlwaysSlowRoadInRush)
+{
+  DriveHistory history;
+  for (int i = 0; i < 40; ++i)
+  {
+    history.Learn(MakeStretch(0, kTuesdayNoon, 2.0));
+    for (int road = 1; road < 8; ++road)
+    {
+      history.Learn(MakeStretch(600.0 * road, kTuesdayNoon, 1.0));
+      history.Learn(MakeStretch(600.0 * road, kTuesdayRush, 2.0));
+    }
+  }
+  // Never driven in the rush hour: slower than at noon, but not twice as slow as the others.
+  double const factor = GetFactor(history, 0, kTuesdayRush);
+  TEST_GREATER(factor, 2.0, ());
+  TEST_LESS(factor, 3.1, ());
+}
+
+UNIT_TEST(DriveHistory_ForgetsRareRoads)
+{
+  DriveHistory history;
+  for (int i = 0; i < 5; ++i)
+    history.Learn(MakeStretch(0, kTuesdayRush, 2.0));
+  double const before = GetFactor(history, 0, kTuesdayRush);
+  // More roads than are kept, each driven once.
+  for (int i = 0; i < 60000; ++i)
+  {
+    auto const from = m2::PointD(-89.997 + 0.006 * (i % 300), -59.998 + 0.006 * (i / 300));
+    history.Learn({from, from + m2::PointD(0.0, 0.001), kTuesdayNoon, 60.0, 60.0});
+  }
+  TEST_ALMOST_EQUAL_ABS(GetFactor(history, 0, kTuesdayRush), before, 0.05, ());
+}
+
 UNIT_TEST(DriveHistory_OneAccident)
 {
   DriveHistory history;

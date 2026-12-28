@@ -26,7 +26,7 @@ double constexpr kAreaPriorS = 3600.0;
 double constexpr kAreaHourPriorS = 1800.0;
 double constexpr kRoadPriorS = 300.0;
 double constexpr kRoadHourPriorS = 200.0;
-double constexpr kMonthPriorS = 7200.0;
+double constexpr kMonthPriorS = 14400.0;
 
 // The ratio of a road follows about so many of its latest seconds of driving.
 double constexpr kRoadMemoryS = 400.0;
@@ -38,6 +38,7 @@ double constexpr kMaxTrustS = 3600.0;
 double constexpr kElsewhereShare = 0.5;
 double constexpr kMaxElsewhereChange = 0.15;
 double constexpr kMaxMonthChange = 0.15;
+double constexpr kMaxMonthRatio = 1.5;
 double constexpr kMinFactor = 0.5;
 double constexpr kMaxFactor = 4.0;
 
@@ -211,8 +212,9 @@ double DriveHistory::GetPlaceFactor(Key key) const
             area.m_actualS - areaHour.m_actualS - road.m_actualS + roadHour.m_actualS, elsewhere, kAreaPriorS);
   double const otherRoadsNow = blendRest(areaHour, roadHour, otherRoads, kAreaHourPriorS);
   double const otherHours = blendRest(road, roadHour, otherRoads, kRoadPriorS);
-  // The hour changes this road as it changes the others.
-  double const now = otherHours * otherRoadsNow / otherRoads;
+  // The hour adds to this road as much as to the others. A road that is always slow is not slowed down
+  // by the rush hour in the same proportion.
+  double const now = std::clamp(otherHours + otherRoadsNow - otherRoads, kMinFactor, kMaxFactor);
   double const otherDays = blendRest(roadHour, today, now, kRoadHourPriorS);
   return blend(today.m_calculatedS, today.m_actualS, otherDays, kRoadHourPriorS);
 }
@@ -230,14 +232,23 @@ void DriveHistory::Learn(Stretch const & stretch)
 
   auto const key = MakeKey(stretch.m_from, stretch.m_to, stretch.m_moment);
   // The part of the month explains only what the place and the hour do not.
-  Update(m_monthParts[GetMonthPart(stretch.m_moment)], calculatedS * GetPlaceFactor(key), actualS, kMonthMemoryS);
+  // An accident is no feature of it either.
+  double const expectedS = calculatedS * GetPlaceFactor(key);
+  Update(m_monthParts[GetMonthPart(stretch.m_moment)], expectedS,
+         std::clamp(actualS, expectedS / kMaxMonthRatio, expectedS * kMaxMonthRatio), kMonthMemoryS);
   AddToSums(key, Update(m_roads[key], calculatedS, actualS, kRoadMemoryS));
 
   if (m_roads.size() <= kMaxRoads)
     return;
-  // The roads with the least driving go first.
-  for (double minS = 60.0; m_roads.size() > kMaxRoads / 2; minS *= 2.0)
-    std::erase_if(m_roads, [minS](auto const & item) { return item.second.m_calculatedS < minS; });
+  // The half with the least driving goes.
+  std::vector<std::pair<double, Key>> roads;
+  roads.reserve(m_roads.size());
+  for (auto const & [k, times] : m_roads)
+    roads.emplace_back(times.m_calculatedS, k);
+  auto const middle = roads.begin() + roads.size() / 2;
+  std::nth_element(roads.begin(), middle, roads.end());
+  for (auto it = roads.begin(); it != middle; ++it)
+    m_roads.erase(it->second);
   RebuildSums();
 }
 
@@ -375,6 +386,7 @@ double constexpr kMaxLightsS = 100.0;
 double constexpr kBreakS = 240.0;
 double constexpr kSamePlaceM = 30.0;
 double constexpr kDepartureM = 300.0;
+double constexpr kDepartureS = 60.0;
 double constexpr kMinTripS = 120.0;
 size_t constexpr kSaveEachStretches = 20;
 // The usual traffic is calculated for the hour the route was built at. Driven at another hour, the
@@ -417,7 +429,8 @@ void DriveRecorder::OnPosition(Route const * route, m2::PointD const & position,
   {
     m_stretch.reset();
     // Still at the start, e.g. in front of the garage.
-    if (m_trip && mercator::DistanceOnEarth(position, m_tripPlace) < kDepartureM)
+    if (m_trip && unixTime - standingS - m_tripStart < kDepartureS &&
+        mercator::DistanceOnEarth(position, m_tripPlace) < kDepartureM)
       m_trip.reset();
   }
   if (standingS > kBreakS && m_trip)
