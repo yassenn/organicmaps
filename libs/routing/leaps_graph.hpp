@@ -8,6 +8,8 @@
 
 #include "geometry/latlon.hpp"
 
+#include <map>
+#include <utility>
 #include <vector>
 
 namespace routing
@@ -17,7 +19,11 @@ class IndexGraphStarter;
 class LeapsGraph : public AStarGraph<Segment, SegmentEdge, RouteWeight>
 {
 public:
-  LeapsGraph(IndexGraphStarter & starter, MwmHierarchyHandler && hierarchyHandler);
+  /// Extra weights of legs between mwm borders, by the first and the last segment.
+  using LegPenalties = std::map<std::pair<Segment, Segment>, RouteWeight>;
+
+  /// The precomputed weights of the legs know nothing about truck limits: |legPenalties| are what was found on them.
+  LeapsGraph(IndexGraphStarter & starter, MwmHierarchyHandler && hierarchyHandler, LegPenalties legPenalties = {});
 
   // AStarGraph overrides:
   // @{
@@ -49,5 +55,7 @@ private:
   IndexGraphStarter & m_starter;
 
   MwmHierarchyHandler m_hierarchyHandler;
+
+  LegPenalties const m_legPenalties;
 };
 }  // namespace routing

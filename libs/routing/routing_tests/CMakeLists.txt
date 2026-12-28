@@ -46,6 +46,7 @@ set(SRC
   tools.cpp
   tools.hpp
   travel_time_tests.cpp
+  truck_limits_tests.cpp
   turns_generator_test.cpp
   turns_sound_test.cpp
   turns_tts_text_tests.cpp

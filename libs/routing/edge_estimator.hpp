@@ -12,11 +12,16 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 
 class DataSource;
 
 namespace routing
 {
+namespace truck
+{
+class RoadLimits;
+}
 class RoadGeometry;
 class TrafficStash;
 
@@ -71,6 +76,15 @@ public:
   /// normal weight for Purpose::Weight only. Independent of Strategy — Normal means "no bias".
   void SetDriveStyle(drivestyle::DriveStyle style) { m_driveStyle = style; }
   drivestyle::DriveStyle GetDriveStyle() const { return m_driveStyle; }
+
+  /// Makes roads which the driver's truck may not pass a last resort, for Purpose::Weight only. Null for no truck.
+  void SetTruckLimits(std::shared_ptr<truck::RoadLimits> limits) { m_truckLimits = std::move(limits); }
+  bool HasTruckLimits() const { return m_truckLimits != nullptr; }
+  /// Extra weight in seconds of a segment the truck may not pass, 0 for others. |road| is the segment's road.
+  double GetTruckPenalty(Segment const & segment, RoadGeometry const & road) const
+  {
+    return m_truckLimits ? CalcTruckPenalty(segment, road) : 0.0;
+  }
 
   /// \brief Transit alternative route bias, applied to the routing weight only (Purpose::Weight,
   /// ETA stays the real time): scales walking legs and adds a fixed penalty per boarding, to favour
@@ -147,6 +161,8 @@ protected:
   }
 
 private:
+  double CalcTruckPenalty(Segment const & segment, RoadGeometry const & road) const;
+
   // ~72 km/h: a commonly cited real-world fuel-efficiency sweet spot for a car (EPA/DOE city-vs-
   // highway data puts the knee of the curve around 50-80 km/h; aero drag then grows with speed^2).
   static double constexpr kFuelEfficientSpeedMpS = 20.0;
@@ -160,6 +176,7 @@ private:
   Strategy m_strategy = Strategy::Normal;
   drivestyle::DriveStyle m_driveStyle = drivestyle::DriveStyle::Normal;
   bool m_tightHeuristicAllowed = true;
+  std::shared_ptr<truck::RoadLimits> m_truckLimits;
   double m_transitWalkWeightFactor = 1.0;
   double m_transitAltBoardingPenaltyS = 0.0;
 

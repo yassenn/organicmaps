@@ -80,6 +80,9 @@ public:
 
   virtual RouteWeight CalcSegmentWeight(Segment const & segment, EdgeEstimator::Purpose purpose) = 0;
 
+  /// Extra weight of a segment which the driver's truck may not pass, a part of CalcSegmentWeight().
+  virtual RouteWeight GetTruckPenalty(Segment const & segment);
+
   virtual RouteWeight CalcLeapWeight(ms::LatLon const & from, ms::LatLon const & to, NumMwmId mwmId) const = 0;
 
   virtual RouteWeight CalcOffroadWeight(ms::LatLon const & from, ms::LatLon const & to,

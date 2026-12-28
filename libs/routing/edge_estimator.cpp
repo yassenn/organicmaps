@@ -4,6 +4,7 @@
 #include "routing/latlon_with_altitude.hpp"
 #include "routing/routing_helpers.hpp"
 #include "routing/traffic_stash.hpp"
+#include "routing/truck/road_limits.hpp"
 
 #include "traffic/speed_groups.hpp"
 
@@ -485,10 +486,21 @@ double CarEstimator::CalcSegmentWeight(Segment const & segment, RoadGeometry con
     result *= drivestyle::CalcWeightFactor(GetDriveStyle(), traits);
   }
 
-  return ApplyStrategy(purpose, result, distanceM);
+  result = ApplyStrategy(purpose, result, distanceM);
+  // After the strategy, which derives the speed from the weight.
+  if (purpose == Purpose::Weight)
+    result += GetTruckPenalty(segment, road);
+  return result;
 }
 
 // EdgeEstimator -----------------------------------------------------------------------------------
+double EdgeEstimator::CalcTruckPenalty(Segment const & segment, RoadGeometry const & road) const
+{
+  // More than any detour takes, but finite: there may be no other way.
+  double constexpr kPenaltySec = 6 * 60 * 60;
+  return m_truckLimits->IsStopped(segment, road) ? kPenaltySec : 0.0;
+}
+
 // static
 double EdgeEstimator::CalcCarTurnPenaltySec(double turnAngleDeg)
 {

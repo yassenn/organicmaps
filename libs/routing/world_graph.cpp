@@ -35,6 +35,11 @@ bool WorldGraph::IsRoutingOptionsGood(Segment const & /* segment */)
   return true;
 }
 
+RouteWeight WorldGraph::GetTruckPenalty(Segment const &)
+{
+  return RouteWeight(0.0);
+}
+
 std::unique_ptr<TransitInfo> WorldGraph::GetTransitInfo(Segment const &)
 {
   return nullptr;

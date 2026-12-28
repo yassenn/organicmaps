@@ -142,6 +142,14 @@ RouteWeight SingleVehicleWorldGraph::CalcSegmentWeight(Segment const & segment, 
       m_estimator->CalcSegmentWeight(segment, GetRoadGeometry(segment.GetMwmId(), segment.GetFeatureId()), purpose));
 }
 
+RouteWeight SingleVehicleWorldGraph::GetTruckPenalty(Segment const & segment)
+{
+  if (!m_estimator->HasTruckLimits())
+    return RouteWeight(0.0);
+  return RouteWeight(
+      m_estimator->GetTruckPenalty(segment, GetRoadGeometry(segment.GetMwmId(), segment.GetFeatureId())));
+}
+
 RouteWeight SingleVehicleWorldGraph::CalcLeapWeight(ms::LatLon const & from, ms::LatLon const & to,
                                                     NumMwmId mwmId) const
 {

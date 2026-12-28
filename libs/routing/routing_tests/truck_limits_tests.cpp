@@ -1,0 +1,447 @@
+#include "testing/testing.hpp"
+
+#include "routing/routing_tests/index_graph_tools.hpp"
+
+#include "routing/edge_estimator.hpp"
+#include "routing/geometry.hpp"
+#include "routing/index_graph_starter.hpp"
+#include "routing/truck/road_limits.hpp"
+#include "routing/truck/truck_area.hpp"
+#include "routing/truck/truck_limit.hpp"
+
+#include "routing_common/maxspeed_conversion.hpp"
+
+#include "indexer/classificator_loader.hpp"
+
+#include "platform/platform.hpp"
+
+#include "geometry/mercator.hpp"
+
+#include "base/file_name_utils.hpp"
+#include "base/math.hpp"
+#include "base/string_utils.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace truck_limits_tests
+{
+using namespace routing;
+using namespace routing_test;
+using truck::Limit;
+using truck::LimitKind;
+using truck::Profile;
+using truck::RoadLimits;
+
+// Metres east and north of a point inside the area N40W004.
+using Points = std::vector<m2::PointD>;
+
+ms::LatLon At(m2::PointD const & p)
+{
+  double constexpr kLat = 40.2;
+  double constexpr kLon = -3.8;
+  double constexpr kMetersPerDegree = 111'320.0;
+  return {kLat + p.y / kMetersPerDegree, kLon + p.x / (kMetersPerDegree * std::cos(math::DegToRad(kLat)))};
+}
+
+struct LimitedRoad
+{
+  std::vector<Limit> m_limits;
+  Points m_points;
+  std::string m_numbers;
+  int m_spot = -1;
+};
+
+// The same as hazard-service's truck/pack.py writes.
+std::string MakeFile(std::vector<LimitedRoad> const & roads)
+{
+  std::string out = "TRK1";
+  auto const byte = [&out](int b) { out.push_back(static_cast<char>(b)); };
+  auto const number = [&byte](uint32_t n)
+  {
+    for (; n >= 128; n >>= 7)
+      byte((n & 127) | 128);
+    byte(n);
+  };
+  auto const zigzag = [&number](int64_t n) { number(static_cast<uint32_t>(n >= 0 ? n * 2 : -n * 2 - 1)); };
+
+  number(roads.size());
+  for (auto const & road : roads)
+  {
+    number(road.m_limits.size());
+    for (auto const & limit : road.m_limits)
+    {
+      byte(static_cast<int>(limit.m_kind));
+      byte(limit.m_direction | (limit.m_atCertainTimes ? 4 : 0) | (limit.m_exceptDestination ? 8 : 0));
+      number(limit.m_value);
+    }
+  }
+  number(roads.size());
+  for (auto const & road : roads)
+  {
+    number(road.m_numbers.size());
+    out += road.m_numbers;
+  }
+  number(roads.size());
+  int64_t firstLat = 0, firstLon = 0;
+  for (size_t i = 0; i < roads.size(); ++i)
+  {
+    number(i);
+    byte(1 | 16 | (roads[i].m_spot >= 0 ? 32 : 0));
+    number(i);
+    if (roads[i].m_spot >= 0)
+      byte(roads[i].m_spot);
+    number(roads[i].m_points.size());
+    int64_t lat = firstLat, lon = firstLon;
+    for (size_t k = 0; k < roads[i].m_points.size(); ++k)
+    {
+      auto const ll = At(roads[i].m_points[k]);
+      int64_t const nextLat = std::llround(ll.m_lat * 1e5);
+      int64_t const nextLon = std::llround(ll.m_lon * 1e5);
+      zigzag(nextLat - lat);
+      zigzag(nextLon - lon);
+      lat = nextLat;
+      lon = nextLon;
+      if (k == 0)
+      {
+        firstLat = lat;
+        firstLon = lon;
+      }
+    }
+  }
+  return out;
+}
+
+Profile const kTruck{400 /* height */, 4000 /* weight */, 1650 /* length */, 255 /* width */, 1150 /* axle */};
+Limit const kLowBridge{LimitKind::Height, 350};
+
+std::unique_ptr<RoadLimits> MakeLimits(std::vector<LimitedRoad> const & roads, Profile const & truck = kTruck,
+                                       std::map<uint32_t, std::string> const & numbers = {})
+{
+  return std::make_unique<RoadLimits>(truck, [file = MakeFile(roads)](std::string const & area)
+  { return area == "N40W004" ? std::optional(file) : std::nullopt; }, [numbers](Segment const & segment)
+  {
+    auto const it = numbers.find(segment.GetFeatureId());
+    return it == numbers.end() ? std::string() : it->second;
+  });
+}
+
+RoadGeometry MakeRoad(Points const & points)
+{
+  RoadGeometry::Points mercatorPoints;
+  for (auto const & p : points)
+    mercatorPoints.push_back(mercator::FromLatLon(At(p)));
+  return RoadGeometry(false /* oneWay */, Maxspeed(measurement_utils::Units::Metric, 50, 50), mercatorPoints);
+}
+
+// Stopped segments of the road: "0+ 1-" is the segment 0 driven forward and the segment 1 driven backward.
+std::string GetStopped(RoadLimits & limits, Points const & points, uint32_t featureId = 0)
+{
+  auto const road = MakeRoad(points);
+  std::string res;
+  for (uint32_t i = 0; i + 1 < points.size(); ++i)
+    for (bool const forward : {true, false})
+      if (limits.IsStopped(Segment(kTestNumMwmId, featureId, i, forward), road))
+        res += (res.empty() ? "" : " ") + std::to_string(i) + (forward ? "+" : "-");
+  return res;
+}
+
+std::string GetStopped(std::vector<LimitedRoad> const & roads, Points const & points)
+{
+  return GetStopped(*MakeLimits(roads), points);
+}
+
+UNIT_TEST(Truck_StoppedByTheSameLimitsAsTheWarnings)
+{
+  std::map<std::string, LimitKind> const kinds = {{"HEIGHT", LimitKind::Height},
+                                                  {"WEIGHT", LimitKind::Weight},
+                                                  {"AXLE", LimitKind::Axle},
+                                                  {"LENGTH", LimitKind::Length},
+                                                  {"WIDTH", LimitKind::Width},
+                                                  {"BAN", LimitKind::Ban},
+                                                  {"UNSUITABLE", LimitKind::Unsuitable},
+                                                  {"UNKNOWN_HEIGHT", LimitKind::UnknownHeight},
+                                                  {"UNSIGNED_HEIGHT", LimitKind::UnsignedHeight}};
+  std::ifstream file(base::JoinPath(GetPlatform().ResourcesDir(), "test_data/trucks/stopped_by.txt"));
+  TEST(file.good(), ());
+  size_t count = 0;
+  for (std::string line; std::getline(file, line);)
+  {
+    if (line.empty() || line[0] == '#')
+      continue;
+    std::istringstream in(line);
+    std::vector<std::optional<uint32_t>> own(5);
+    for (auto & value : own)
+    {
+      std::string s;
+      in >> s;
+      uint32_t n = 0;
+      if (strings::to_uint(s, n))
+        value = n;
+    }
+    std::string bar, kind, stopped;
+    uint32_t value = 0;
+    in >> bar >> kind >> value >> bar >> stopped;
+    TEST_EQUAL(kinds.count(kind), 1, (line));
+    TEST(stopped == "yes" || stopped == "no", (line));
+    Profile const truck{own[0], own[1], own[2], own[3], own[4]};
+    TEST_EQUAL(truck.IsStoppedBy({kinds.at(kind), value}), stopped == "yes", (line));
+    ++count;
+  }
+  TEST_GREATER(count, 20, ());
+}
+
+UNIT_TEST(Truck_OnlyWarnedAbout)
+{
+  TEST(kTruck.IsAvoiding(kLowBridge), ());
+  TEST(kTruck.IsAvoiding({LimitKind::Ban, 0, 0, false, true /* exceptDestination */}), ());
+  TEST(!kTruck.IsAvoiding({LimitKind::Ban, 0, 0, true /* atCertainTimes */}), ());
+  TEST(!kTruck.IsAvoiding({LimitKind::Unsuitable, 0}), ());
+  TEST(!kTruck.IsAvoiding({LimitKind::UnknownHeight, 0}), ());
+}
+
+UNIT_TEST(Truck_ProfileAsText)
+{
+  Profile const partial{400, {}, {}, 255, {}};
+  for (auto const & profile : {kTruck, partial, Profile()})
+    TEST_EQUAL(Profile::FromString(profile.ToString()), std::optional(profile), ());
+  for (auto const * text : {"", "400", "400;4000;1650;255", "400;x;0;0;0;", "1;2;3;4;5;6;"})
+    TEST(!Profile::FromString(text), (text));
+}
+
+UNIT_TEST(Truck_AreaFile)
+{
+  TEST_EQUAL(truck::GetAreaName({40.2, -3.8}), "N40W004", ());
+  TEST_EQUAL(truck::GetAreaName({-0.5, 7.1}), "S01E007", ());
+
+  auto const all = [](Limit const &) { return true; };
+  auto const file = MakeFile({{{kLowBridge}, {{0, 0}, {100, 0}, {100, 50}}, "M-30", 128},
+                              {{{LimitKind::Ban, 750, 2, true, true}}, {{500, 500}, {600, 500}}}});
+  auto const stretches = truck::ReadArea(file, all);
+  TEST(stretches, ());
+  TEST_EQUAL(stretches->size(), 2, ());
+  auto const & bridge = stretches->front();
+  TEST_EQUAL(bridge.m_points.size(), 3, ());
+  TEST_EQUAL(bridge.m_roadNumbers, "M-30", ());
+  TEST_EQUAL(bridge.m_spot, 128, ());
+  TEST_EQUAL(bridge.m_limits.size(), 1, ());
+  TEST_EQUAL(bridge.m_limits[0].m_value, 350, ());
+  TEST_ALMOST_EQUAL_ABS(bridge.m_points[2].m_lat, At({100, 50}).m_lat, 1e-5, ());
+  auto const & ban = stretches->back().m_limits[0];
+  TEST(ban.m_kind == LimitKind::Ban && ban.m_value == 750 && ban.m_direction == 2, (ban));
+  TEST(ban.m_atCertainTimes && ban.m_exceptDestination, (ban));
+  TEST_ALMOST_EQUAL_ABS(stretches->back().m_points[1].m_lon, At({600, 500}).m_lon, 1e-5, ());
+
+  // Damaged files.
+  TEST(!truck::ReadArea("", all), ());
+  TEST(!truck::ReadArea("TRK2" + file.substr(4), all), ());
+  for (size_t size = 4; size < file.size(); ++size)
+    TEST(!truck::ReadArea(file.substr(0, size), all), (size));
+}
+
+UNIT_TEST(Truck_LimitOnRoad)
+{
+  std::vector<LimitedRoad> const limited = {{{{LimitKind::Weight, 750}}, {{0, 0}, {300, 0}}}};
+  TEST_EQUAL(GetStopped(limited, {{0, 0}, {300, 0}}), "0+ 0-", ());
+  // The road goes on without the limit.
+  TEST_EQUAL(GetStopped(limited, {{-200, 0}, {0, 0}, {150, 0}, {300, 0}, {500, 0}}), "1+ 1- 2+ 2-", ());
+  // A short piece of the limited road, as roads are cut at every change of their tags.
+  TEST_EQUAL(GetStopped(limited, {{100, 0}, {108, 0}}), "0+ 0-", ());
+  // Crossing over or under, beside, a turn off.
+  TEST_EQUAL(GetStopped(limited, {{150, -100}, {150, 100}}), "", ());
+  TEST_EQUAL(GetStopped(limited, {{0, 8}, {300, 8}}), "", ());
+  TEST_EQUAL(GetStopped(limited, {{300, 0}, {320, 40}}), "", ());
+  TEST_EQUAL(GetStopped(limited, {{150, 0}, {200, 12}, {250, 60}}), "", ());
+}
+
+UNIT_TEST(Truck_LimitOneWay)
+{
+  Points const line = {{0, 0}, {300, 0}};
+  Points const reversed = {{300, 0}, {0, 0}};
+  std::vector<LimitedRoad> const along = {{{{LimitKind::Weight, 750, 1 /* direction */}}, line}};
+  std::vector<LimitedRoad> const against = {{{{LimitKind::Weight, 750, 2 /* direction */}}, line}};
+  TEST_EQUAL(GetStopped(along, line), "0+", ());
+  TEST_EQUAL(GetStopped(along, reversed), "0-", ());
+  TEST_EQUAL(GetStopped(against, line), "0-", ());
+  TEST_EQUAL(GetStopped(against, reversed), "0+", ());
+}
+
+UNIT_TEST(Truck_LowBridgeAtSpot)
+{
+  // At 100 m.
+  std::vector<LimitedRoad> const bridge = {{{kLowBridge}, {{0, 0}, {200, 0}}, "", 128}};
+  TEST_EQUAL(GetStopped(bridge, {{0, 0}, {50, 0}, {150, 0}, {200, 0}}), "1+ 1-", ());
+  TEST_EQUAL(GetStopped(bridge, {{0, 0}, {60, 0}}), "", ());
+  // The road on the bridge.
+  TEST_EQUAL(GetStopped(bridge, {{100, -50}, {100, 50}}), "", ());
+}
+
+UNIT_TEST(Truck_RoadsAboveEachOther)
+{
+  Points const line = {{0, 0}, {300, 0}};
+  std::vector<LimitedRoad> const roads = {{{{LimitKind::Weight, 750}}, line, "M-30;E-901"}};
+  auto const limits = MakeLimits(roads, kTruck, {{1, "A-5"}, {2, "ES:M/30"}, {3, "A-5;E 901"}});
+  TEST_EQUAL(GetStopped(*limits, line, 0), "0+ 0-", ("The road's number is unknown"));
+  TEST_EQUAL(GetStopped(*limits, line, 1), "", ());
+  TEST_EQUAL(GetStopped(*limits, line, 2), "0+ 0-", ());
+  TEST_EQUAL(GetStopped(*limits, line, 3), "0+ 0-", ());
+}
+
+UNIT_TEST(Truck_NoData)
+{
+  RoadLimits missing(kTruck, [](std::string const &) { return std::nullopt; }, [](Segment const &) { return ""; });
+  TEST_EQUAL(GetStopped(missing, {{0, 0}, {300, 0}}), "", ());
+  RoadLimits damaged(kTruck, [](std::string const &) { return "TRK1\xff"; }, [](Segment const &) { return ""; });
+  TEST_EQUAL(GetStopped(damaged, {{0, 0}, {300, 0}}), "", ());
+}
+
+//      *-------1-------*        1500 m to the north
+//      |               |
+// *-2--*-------0-------*--3--*
+class TruckRouteTest
+{
+public:
+  static Points GetPoints(uint32_t featureId)
+  {
+    switch (featureId)
+    {
+    case 0: return {{0, 0}, {900, 0}, {1100, 0}, {2000, 0}};
+    case 1: return {{0, 0}, {0, 1500}, {2000, 1500}, {2000, 0}};
+    case 2: return {{-500, 0}, {0, 0}};
+    default: return {{2000, 0}, {2500, 0}};
+    }
+  }
+
+  TruckRouteTest() { classificator::Load(); }
+
+  struct Result
+  {
+    std::set<uint32_t> m_roads;
+    double m_etaS = 0.0;
+  };
+
+  Result Calc(std::unique_ptr<RoadLimits> limits, bool isForward = true, bool hasWayAround = true,
+              m2::PointD const & start = {-400, 0}, uint32_t startRoad = 2)
+  {
+    auto loader = std::make_unique<TestGeometryLoader>();
+    for (uint32_t id = 0; id < 4; ++id)
+    {
+      RoadGeometry::Points points;
+      for (auto const & p : GetPoints(hasWayAround || id != 1 ? id : 0))
+        points.push_back(mercator::FromLatLon(At(p)));
+      if (id == 1 && !hasWayAround)
+        points = {mercator::FromLatLon(At({0, 0})), mercator::FromLatLon(At({0, 100}))};
+      loader->AddRoad(id, false /* oneWay */, 50.0 /* speed */, points);
+    }
+    std::vector<Joint> joints = {MakeJoint({{0, 0}, {1, 0}, {2, 1}}), MakeJoint({{0, 3}, {3, 0}}), MakeJoint({{2, 0}}),
+                                 MakeJoint({{3, 1}})};
+    if (hasWayAround)
+      joints[1] = MakeJoint({{0, 3}, {1, 3}, {3, 0}});
+
+    auto const estimator = CreateEstimatorForCar(nullptr /* trafficStash */);
+    estimator->SetTruckLimits(std::move(limits));
+    auto graph = BuildWorldGraph(std::move(loader), estimator, joints);
+
+    auto from = MakeFakeEnding(startRoad, 0, mercator::FromLatLon(At(start)), *graph);
+    auto to = MakeFakeEnding(3, 0, mercator::FromLatLon(At({2400, 0})), *graph);
+    if (!isForward)
+      std::swap(from, to);
+    auto starter = MakeStarter(from, to, *graph);
+
+    std::vector<Segment> path;
+    double weight = 0.0;
+    auto const code = CalculateRoute(*starter, path, weight);
+    TEST(code == decltype(code)::OK, ());
+
+    Result res;
+    for (auto segment : path)
+    {
+      res.m_etaS += starter->CalcSegmentWeight(segment, EdgeEstimator::Purpose::ETA).GetWeight();
+      if (starter->ConvertToReal(segment))
+        res.m_roads.insert(segment.GetFeatureId());
+    }
+    return res;
+  }
+
+  static std::vector<LimitedRoad> OnDirectRoad(Limit const & limit) { return {{{limit}, {{900, 0}, {1100, 0}}}}; }
+};
+
+using Roads = std::set<uint32_t>;
+
+UNIT_CLASS_TEST(TruckRouteTest, Truck_GoesRoundLowBridge)
+{
+  auto const bridge = OnDirectRoad(kLowBridge);
+  TEST_EQUAL(Calc(nullptr).m_roads, Roads({0, 2, 3}), ());
+  TEST_EQUAL(Calc(MakeLimits(bridge)).m_roads, Roads({1, 2, 3}), ());
+  // Passes under it.
+  auto low = kTruck;
+  low.m_height = 340;
+  TEST_EQUAL(Calc(MakeLimits(bridge, low)).m_roads, Roads({0, 2, 3}), ());
+  // Only warned about.
+  TEST_EQUAL(Calc(MakeLimits(OnDirectRoad({LimitKind::UnknownHeight, 0}))).m_roads, Roads({0, 2, 3}), ());
+  TEST_EQUAL(Calc(MakeLimits(OnDirectRoad({LimitKind::Unsuitable, 0}))).m_roads, Roads({0, 2, 3}), ());
+  TEST_EQUAL(Calc(MakeLimits(OnDirectRoad({LimitKind::Ban, 0, 0, true}))).m_roads, Roads({0, 2, 3}), ());
+}
+
+UNIT_CLASS_TEST(TruckRouteTest, Truck_OnlyLimitedDirection)
+{
+  auto const ban = OnDirectRoad({LimitKind::Ban, 0, 1 /* direction */});
+  TEST_EQUAL(Calc(MakeLimits(ban)).m_roads, Roads({1, 2, 3}), ());
+  TEST_EQUAL(Calc(MakeLimits(ban), false /* isForward */).m_roads, Roads({0, 2, 3}), ());
+}
+
+UNIT_CLASS_TEST(TruckRouteTest, Truck_NoWayAround)
+{
+  auto const free = Calc(nullptr, true /* isForward */, false /* hasWayAround */);
+  auto const limited = Calc(MakeLimits(OnDirectRoad(kLowBridge)), true /* isForward */, false /* hasWayAround */);
+  TEST_EQUAL(limited.m_roads, Roads({0, 2, 3}), ());
+  // The limit is no reason to arrive later.
+  TEST_ALMOST_EQUAL_ABS(limited.m_etaS, free.m_etaS, 1e-6, ());
+}
+
+UNIT_CLASS_TEST(TruckRouteTest, Truck_StartsOnLimitedRoad)
+{
+  auto const res = Calc(MakeLimits(OnDirectRoad(kLowBridge)), true /* isForward */, true /* hasWayAround */,
+                        {1000, 0} /* start */, 0 /* startRoad */);
+  TEST(!res.m_roads.empty(), ());
+}
+
+UNIT_TEST(Truck_WeightsWithoutTruck)
+{
+  Points const line = {{0, 0}, {300, 0}};
+  auto const road = MakeRoad(line);
+  Segment const segment(kTestNumMwmId, 0, 0, true);
+  auto const plain = CreateEstimatorForCar(nullptr);
+  auto const truck = CreateEstimatorForCar(nullptr);
+  truck->SetTruckLimits(MakeLimits({{{{LimitKind::Weight, 750}}, line}}));
+  using Purpose = EdgeEstimator::Purpose;
+  using Strategy = EdgeEstimator::Strategy;
+  for (auto const strategy : {Strategy::Normal, Strategy::DistanceBiased, Strategy::FuelEfficient})
+  {
+    plain->SetStrategy(strategy);
+    truck->SetStrategy(strategy);
+    TEST_EQUAL(truck->CalcSegmentWeight(segment, road, Purpose::ETA), plain->CalcSegmentWeight(segment, road, Purpose::ETA),
+               ());
+    // The same whatever the style of the route.
+    TEST_ALMOST_EQUAL_ABS(truck->CalcSegmentWeight(segment, road, Purpose::Weight),
+                          plain->CalcSegmentWeight(segment, road, Purpose::Weight) + truck->GetTruckPenalty(segment, road),
+                          1e-6, ());
+    TEST_GREATER(truck->GetTruckPenalty(segment, road), 60.0 * 60.0, ());
+    TEST_EQUAL(plain->GetTruckPenalty(segment, road), 0.0, ());
+  }
+  truck->SetTruckLimits(nullptr);
+  truck->SetStrategy(Strategy::Normal);
+  plain->SetStrategy(Strategy::Normal);
+  TEST_EQUAL(truck->CalcSegmentWeight(segment, road, Purpose::Weight),
+             plain->CalcSegmentWeight(segment, road, Purpose::Weight), ());
+}
+}  // namespace truck_limits_tests

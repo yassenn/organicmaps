@@ -191,6 +191,12 @@ set(SRC
   transit_world_graph.hpp
   travel_time.cpp
   travel_time.hpp
+  truck/road_limits.cpp
+  truck/road_limits.hpp
+  truck/truck_area.cpp
+  truck/truck_area.hpp
+  truck/truck_limit.cpp
+  truck/truck_limit.hpp
   turn_candidate.hpp
   turns.cpp
   turns.hpp
