@@ -7,8 +7,7 @@
 
 namespace routing
 {
-LeapsGraph::LeapsGraph(IndexGraphStarter & starter, MwmHierarchyHandler && hierarchyHandler,
-                       LegPenalties legPenalties)
+LeapsGraph::LeapsGraph(IndexGraphStarter & starter, MwmHierarchyHandler && hierarchyHandler, LegPenalties legPenalties)
   : m_starter(starter)
   , m_hierarchyHandler(std::move(hierarchyHandler))
   , m_legPenalties(std::move(legPenalties))

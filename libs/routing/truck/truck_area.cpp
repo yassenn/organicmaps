@@ -146,8 +146,7 @@ std::optional<std::vector<Stretch>> ReadArea(std::string const & data,
     if (!reader.IsGood())
       return {};
     if (isKept)
-      stretches.push_back(
-          {sets[set], (flags & 16) != 0 ? roadNumbers[road] : std::string(), spot, std::move(points)});
+      stretches.push_back({sets[set], (flags & 16) != 0 ? roadNumbers[road] : std::string(), spot, std::move(points)});
   }
   if (!reader.IsGood())
     return {};

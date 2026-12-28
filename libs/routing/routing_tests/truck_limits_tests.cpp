@@ -154,7 +154,8 @@ std::string GetStopped(RoadLimits & limits, Points const & points, uint32_t feat
   std::string res;
   for (uint32_t i = 0; i + 1 < points.size(); ++i)
     for (bool const forward : {true, false})
-      if (limits.GetStops(Segment(kTestNumMwmId, featureId, i, forward), [&road]() -> RoadGeometry const & { return road; }) != 0)
+      if (limits.GetStops(Segment(kTestNumMwmId, featureId, i, forward),
+                          [&road]() -> RoadGeometry const & { return road; }) != 0)
         res += (res.empty() ? "" : " ") + std::to_string(i) + (forward ? "+" : "-");
   return res;
 }
@@ -504,8 +505,8 @@ UNIT_TEST(Truck_EveryLimitCostsOnce)
   auto const road = MakeRoad(line);
   auto const estimator = CreateEstimatorForCar(nullptr);
   // From 200 m to 900 m, with a low bridge over it at 500..600 m.
-  estimator->SetTruckLimits(MakeLimits({{{{LimitKind::Weight, 750}}, {{200, 0}, {900, 0}}},
-                                        {{kLowBridge}, {{500, 0}, {600, 0}}}}));
+  estimator->SetTruckLimits(
+      MakeLimits({{{{LimitKind::Weight, 750}}, {{200, 0}, {900, 0}}}, {{kLowBridge}, {{500, 0}, {600, 0}}}}));
   std::vector<double> hours;
   for (uint32_t i = 1; i < 10; ++i)
   {
@@ -531,12 +532,12 @@ UNIT_TEST(Truck_WeightsWithoutTruck)
   {
     plain->SetStrategy(strategy);
     truck->SetStrategy(strategy);
-    TEST_EQUAL(truck->CalcSegmentWeight(segment, road, Purpose::ETA), plain->CalcSegmentWeight(segment, road, Purpose::ETA),
-               ());
+    TEST_EQUAL(truck->CalcSegmentWeight(segment, road, Purpose::ETA),
+               plain->CalcSegmentWeight(segment, road, Purpose::ETA), ());
     // The same whatever the style of the route.
-    TEST_ALMOST_EQUAL_ABS(truck->CalcSegmentWeight(segment, road, Purpose::Weight),
-                          plain->CalcSegmentWeight(segment, road, Purpose::Weight) + truck->GetTruckPenalty(segment, road),
-                          1e-6, ());
+    TEST_ALMOST_EQUAL_ABS(
+        truck->CalcSegmentWeight(segment, road, Purpose::Weight),
+        plain->CalcSegmentWeight(segment, road, Purpose::Weight) + truck->GetTruckPenalty(segment, road), 1e-6, ());
     TEST_GREATER(truck->GetTruckPenalty(segment, road), 60.0, ());
     TEST_EQUAL(plain->GetTruckPenalty(segment, road), 0.0, ());
   }

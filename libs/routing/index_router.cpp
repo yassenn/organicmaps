@@ -666,8 +666,8 @@ void IndexRouter::UpdateTruckLimits()
     m_truckLimits.reset();
     if (profile)
     {
-      m_truckLimits = std::make_shared<truck::RoadLimits>(
-          *profile, &truck::RoadLimits::LoadAreaFromResources, [this](Segment const & segment)
+      m_truckLimits = std::make_shared<truck::RoadLimits>(*profile, &truck::RoadLimits::LoadAreaFromResources,
+                                                          [this](Segment const & segment)
       {
         auto const feature =
             m_dataSource.GetFeature({m_dataSource.GetMwmId(segment.GetMwmId()), segment.GetFeatureId()});
@@ -1256,7 +1256,8 @@ RouterResultCode IndexRouter::CalculateSubrouteLeapsOnlyMode(Checkpoints const &
   double const firstSearchS = timer.ElapsedSeconds();
   double const endS = firstSearchS + std::max(kMinLeapsRetryTimeS, firstSearchS);
   double retryS = 0.0;
-  for (size_t i = 0; i < kMaxRetries && uselessRetries < kMaxUselessRetries && !legPenalties.empty() && !delegate.IsCancelled(); ++i)
+  for (size_t i = 0;
+       i < kMaxRetries && uselessRetries < kMaxUselessRetries && !legPenalties.empty() && !delegate.IsCancelled(); ++i)
   {
     double const startS = timer.ElapsedSeconds();
     if (startS + retryS > endS)

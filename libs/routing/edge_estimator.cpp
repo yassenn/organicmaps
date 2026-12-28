@@ -511,7 +511,9 @@ double EdgeEstimator::GetTruckEntryPenalty(Segment const * from, Segment const &
   double constexpr kTooBigSec = 10 * 60 * 60;
 
   auto const getStops = [&](Segment const & s)
-  { return m_truckLimits->GetStops(s, [&]() -> RoadGeometry const & { return getRoad(s); }); };
+  {
+    return m_truckLimits->GetStops(s, [&]() -> RoadGeometry const & { return getRoad(s); });
+  };
   uint8_t stops = getStops(to);
   if (stops != 0 && from != nullptr)
     stops &= ~getStops(*from);

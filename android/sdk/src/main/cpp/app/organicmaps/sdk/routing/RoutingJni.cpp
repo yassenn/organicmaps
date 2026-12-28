@@ -424,8 +424,8 @@ JNIEXPORT jboolean Java_app_organicmaps_sdk_routing_RoutingOptions_nativeSetTruc
       return {};
     return static_cast<uint32_t>(value);
   };
-  return static_cast<jboolean>(routing_jni::SaveTruck(routing::truck::Profile{
-      entered(height), entered(weight), entered(length), entered(width), entered(axle)}));
+  return static_cast<jboolean>(routing_jni::SaveTruck(
+      routing::truck::Profile{entered(height), entered(weight), entered(length), entered(width), entered(axle)}));
 }
 
 JNIEXPORT jboolean Java_app_organicmaps_sdk_routing_RoutingOptions_nativeClearTruck(JNIEnv *, jclass)
