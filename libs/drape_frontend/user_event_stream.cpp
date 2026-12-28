@@ -1247,8 +1247,9 @@ UserEventStream::TwoFingersGesture UserEventStream::RecognizeTwoFingers(Touch co
   if (minWay > threshold)
     return TwoFingersGesture::Tilt;
 
-  // A pinch with one finger at rest.
-  if (std::fabs((between + way2 - way1).Length() - between.Length()) > threshold)
+  // A pinch with one finger at rest goes along the line between the fingers, rather than across it.
+  double const along = std::fabs(m2::DotProduct(way2 - way1, between)) / between.Length();
+  if (along > std::max(threshold, 0.5 * (way2 - way1).Length()))
     return TwoFingersGesture::Scale;
 
   // The other finger is late or slow.
