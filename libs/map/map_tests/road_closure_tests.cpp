@@ -206,22 +206,35 @@ UNIT_TEST(RoadClosure_DirectionIsOpenWhereAnEndLiesAcross)
   TEST_EQUAL(map.Find(Place(-50, -250), Place(3500, 0), "N-1"), "1.0>", ());
 }
 
-UNIT_TEST(RoadClosure_RouteIsBuiltAgainOncePerBlock)
+UNIT_TEST(RoadClosure_BothSidesOfAnEndThatLiesAcross)
 {
-  road_closure::RouteBlocks<int> blocks;
-  std::set<int> closed = {1, 2};
-  auto const isClosed = [&closed](int segment) { return closed.count(segment) != 0; };
-  TEST(!blocks.IsRebuildNeeded({}, isClosed), ());
-  TEST(blocks.IsRebuildNeeded({1}, isClosed), ());
-  // It cannot avoid 1, and a road elsewhere is closed.
-  closed.insert(3);
-  TEST(!blocks.IsRebuildNeeded({1}, isClosed), ());
-  TEST(blocks.IsRebuildNeeded({1, 2}, isClosed), ());
-  // Opened, then closed again.
-  closed.erase(1);
-  TEST(!blocks.IsRebuildNeeded({2}, isClosed), ());
-  closed.insert(1);
-  TEST(blocks.IsRebuildNeeded({1, 2}, isClosed), ());
+  // A dual carriageway that cannot be followed, and runs across the line between the ends at the first.
+  Map map;
+  map.Add("A-7", {{0, 0}, {-100, -500}}, OneWay);
+  map.Add("A-7", {{-100, -480}, {0, 20}}, OneWay);
+  map.Add("A-7", {{3000, 0}, {4000, 0}});
+  TEST_EQUAL(map.Find(Place(-50, -250), Place(3500, 0), "A-7", Direction::BothWays),
+             "0.0< 0.0> 1.0> 2.0< 2.0>", ());
+}
+
+UNIT_TEST(RoadClosure_RemembersWhatTheRouteWasBuiltWith)
+{
+  using Blocks = std::set<int>;
+  road_closure::RouteBlocks<Blocks> blocks;
+  TEST(!blocks.OnRouteReady({1}, true), ());
+  TEST_EQUAL(blocks.BuiltWith(), Blocks({1}), ());
+  // Two more while the next one is built: it knows of neither.
+  blocks.OnChangeWhileBuilding({1});
+  blocks.OnChangeWhileBuilding({1, 2});
+  TEST(blocks.OnRouteReady({1, 2, 3}, true), ());
+  TEST_EQUAL(blocks.BuiltWith(), Blocks({1}), ());
+  // Looked at once, and the one after that knows them all.
+  TEST(!blocks.OnRouteReady({1, 2, 3}, true), ());
+  TEST_EQUAL(blocks.BuiltWith(), Blocks({1, 2, 3}), ());
+  // The old route stays when no other could be built.
+  blocks.OnChangeWhileBuilding({1, 2, 3});
+  TEST(blocks.OnRouteReady({4}, false), ());
+  TEST_EQUAL(blocks.BuiltWith(), Blocks({1, 2, 3}), ());
 }
 
 UNIT_TEST(RoadClosure_FindsTheFartherCarriageway)

@@ -119,8 +119,9 @@ public:
   RoutingManager(Callbacks && callbacks, Delegate & delegate);
   void Init(std::shared_ptr<routing::NumMwmIds> ptr);
 
-  /// Feeds road closures to the car router as blocked segments. When they changed and the current
-  /// route crosses one, the route is rebuilt around them and true is returned.
+  /// Feeds road closures to the car router as blocked segments. When the current route
+  /// takes one that is new, it is rebuilt around them and true is returned. A route that is being built is looked at when
+  /// it is ready.
   bool SetRoadBlocks(traffic::AllMwmTrafficInfo && blocks);
 
   void SetBookmarkManager(BookmarkManager * bmManager);
@@ -470,10 +471,12 @@ private:
   std::map<std::string, m2::PointF> m_transitSymbolSizes;
 
   std::shared_ptr<routing::NumMwmIds> m_numMwmIDs;
+  // True when the current route takes a segment that was closed after the route was built.
+  bool HasNewBlockOnRoute() const;
+  void CheckRoadBlocks(routing::RouterResultCode code);
+
   traffic::AllMwmTrafficInfo m_roadBlocks;
-  using RouteBlock = std::pair<std::string /* country */, traffic::TrafficInfo::RoadSegmentId>;
-  road_closure::RouteBlocks<RouteBlock> m_routeBlocks;
-  bool m_isRouteCheckPending = false;  // The blocks changed while a route was being built.
+  road_closure::RouteBlocks<traffic::AllMwmTrafficInfo> m_routeBlocks;
   std::shared_ptr<m4::Tree<routing::NumMwmId>> m_numMwmTree;
 
   TransitReadManager * m_transitReadManager = nullptr;

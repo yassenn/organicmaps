@@ -456,8 +456,9 @@ ClosedSegments FindClosedSegments(Closure const & closure, RoadsAround const & r
     closed.insert(way.begin(), way.end());
     if (!way.empty())
       return;
-    CloseAt(a, b - a, closure, roadsAround, closed);
-    CloseAt(b, b - a, closure, roadsAround, closed);
+    auto const course = closure.m_direction == Direction::BothWays ? anyCourse : b - a;
+    CloseAt(a, course, closure, roadsAround, closed);
+    CloseAt(b, course, closure, roadsAround, closed);
   };
   closeWay(from, to);
   if (closure.m_direction == Direction::BothWays)

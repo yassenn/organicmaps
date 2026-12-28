@@ -110,24 +110,34 @@ private:
   uint64_t m_asked = 0;
 };
 
-/// Tells when a route has to be built again because of closures: once for each closed segment on it. A route that
-/// cannot avoid one, or is still being built, is not built again whenever some other road is closed or opened.
-template <typename Segment>
+/// Remembers which |Blocks| the current route was built with. Only a road that was closed since then is a reason to
+/// build it again: a route that cannot avoid a closure would else be built again whenever another road is closed.
+template <typename Blocks>
 class RouteBlocks
 {
 public:
-  /// \param onRoute the closed segments that the route takes.
-  /// \param isClosed whether a segment is closed now.
-  template <typename IsClosed>
-  bool IsRebuildNeeded(std::set<Segment> const & onRoute, IsClosed && isClosed)
+  /// The blocks change from |before| while a route is being built.
+  void OnChangeWhileBuilding(Blocks const & before)
   {
-    std::erase_if(m_known, [&isClosed](Segment const & segment) { return !isClosed(segment); });
-    auto const before = m_known.size();
-    m_known.insert(onRoute.begin(), onRoute.end());
-    return m_known.size() != before;
+    if (!m_beforeChange)
+      m_beforeChange = before;
   }
 
+  /// The building of a route has ended. When that failed the route from before stays.
+  /// \returns true when the blocks changed in the meantime: the route has to be looked at.
+  bool OnRouteReady(Blocks const & now, bool isBuilt)
+  {
+    bool const isChanged = m_beforeChange.has_value();
+    if (isBuilt)
+      m_builtWith = isChanged ? *m_beforeChange : now;
+    m_beforeChange.reset();
+    return isChanged;
+  }
+
+  Blocks const & BuiltWith() const { return m_builtWith; }
+
 private:
-  std::set<Segment> m_known;
+  Blocks m_builtWith;
+  std::optional<Blocks> m_beforeChange;
 };
 }  // namespace road_closure
