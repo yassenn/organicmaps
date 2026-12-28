@@ -19,7 +19,7 @@ dgt-guid_cabinacinemometro_120061 42.74366 -7.05208 311
 dgt-guid_cabinacinemometro_120062 42.98871 -8.29037 221
 dgt-guid_cabinacinemometro_120063 42.68409 -8.74426 191
 dgt-guid_cabinacinemometro_120065 42.6752 -8.84217 101
-dgt-guid_cabinacinemometro_120073 43.32987 -8.39528 -1
+dgt-guid_cabinacinemometro_120073 43.32987 -8.39528 105
 dgt-guid_cabinacinemometro_120074 43.19237 -7.96887 60
 dgt-guid_cabinacinemometro_120079 42.30263 -8.14278 112
 dgt-guid_cabinacinemometro_120080 42.28743 -7.87512 342
@@ -47,6 +47,7 @@ dgt-guid_cabinacinemometro_120167 37.30816 -6.89282 239
 dgt-guid_cabinacinemometro_120177 37.40291 -5.9472 342
 dgt-guid_cabinacinemometro_120178 37.4042 -5.94776 162
 dgt-guid_cabinacinemometro_120190 37.31947 -6.23279 -1
+dgt-guid_cabinacinemometro_120194 37.34355 -5.98678 137
 dgt-guid_cabinacinemometro_120199 37.37187 -5.88256 -1
 dgt-guid_cabinacinemometro_120201 37.34799 -5.83239 -1
 dgt-guid_cabinacinemometro_120207 41.57576 -1.11063 27
@@ -66,6 +67,7 @@ dgt-guid_cabinacinemometro_120278 40.4824 -3.856 296
 dgt-guid_cabinacinemometro_120279 40.5369 -3.69464 338
 dgt-guid_cabinacinemometro_120280 40.56056 -3.7134 164
 dgt-guid_cabinacinemometro_120290 40.52478 -3.64898 29
+dgt-guid_cabinacinemometro_120301 40.52478 -3.64898 31
 dgt-guid_cabinacinemometro_120304 40.62708 -3.1772 292
 dgt-guid_cabinacinemometro_120306 40.49085 -3.73826 223
 dgt-guid_cabinacinemometro_120315 40.46057 -3.75603 97
@@ -108,6 +110,8 @@ dgt-guid_cabinacinemometro_120469 41.96079 -7.51548 120
 dgt-guid_cabinacinemometro_120471 42.28441 -7.85806 165
 dgt-guid_cabinacinemometro_120472 42.21152 -8.6624 340
 dgt-guid_cabinacinemometro_120473 42.1989 -8.65659 149
+dgt-guid_cabinacinemometro_120474 42.1989 -8.65659 156
+dgt-guid_cabinacinemometro_120476 42.18691 -8.63747 130
 dgt-guid_cabinacinemometro_120477 42.25306 -8.68447 216
 dgt-guid_cabinacinemometro_120479 28.6537 -17.8522 269
 dgt-guid_cabinacinemometro_120490 27.9516 -15.3875 171
@@ -141,6 +145,7 @@ dgt-guid_cabinacinemometro_120554 40.7439 -4.2966 91
 dgt-guid_cabinacinemometro_120556 40.5867 -4.4153 108
 dgt-guid_cabinacinemometro_120557 39.43353 -0.82064 150
 dgt-guid_cabinacinemometro_120558 42.5813 -5.6735 126
+dgt-guid_cabinacinemometro_120559 39.43353 -0.82064 153
 dgt-guid_cabinacinemometro_120561 43.5259 -5.8253 337
 dgt-guid_cabinacinemometro_120562 39.46055 -0.55257 345
 dgt-guid_cabinacinemometro_120563 39.46109 -0.55268 195
@@ -176,7 +181,7 @@ dgt-guid_cabinacinemometro_120643 39.6343 2.74853 226
 dgt-guid_cabinacinemometro_120654 39.83707 3.07307 54
 dgt-guid_cabinacinemometro_120657 38.51861 -3.49056 357
 dgt-guid_cabinacinemometro_120658 39.06598 -3.92029 63
-dgt-guid_cabinacinemometro_120666 43.4265 -3.9332 -1
+dgt-guid_cabinacinemometro_120666 43.4265 -3.9332 231
 dgt-guid_cabinacinemometro_120669 43.5038 -5.5909 114
 dgt-guid_cabinacinemometro_120670 43.4952 -5.5332 160
 dgt-guid_cabinacinemometro_120671 43.487 -5.4434 61
@@ -184,16 +189,21 @@ dgt-guid_cabinacinemometro_120677 43.4326 -5.5388 200
 dgt-guid_cabinacinemometro_120692 40.49252 -3.86816 153
 dgt-guid_cabinacinemometro_120693 40.44805 -3.52806 254
 dgt-guid_cabinacinemometro_160238 36.20152 -5.38359 167
+dgt-guid_cabinacinemometro_160988 40.31594 -3.69209 178
+dgt-guid_cabinacinemometro_160989 40.34587 -3.54318 134
+dgt-guid_cabinacinemometro_161529 40.35784 -3.8183 44
 dgt-guid_cabinacinemometro_162926 43.32336 -8.34117 266
 dgt-guid_cabinacinemometro_163326 38.40273 -0.44863 228
 dgt-guid_cabinacinemometro_163344 40.10121 -3.63759 100
 dgt-guid_cabinacinemometro_163708 42.5764 -6.5323 45
 dgt-guid_cabinacinemometro_163709 42.57533 -6.71141 215
+dgt-guid_cabinacinemometro_163710 42.57533 -6.71141 215
 dgt-guid_cabinacinemometro_163711 42.68766 -6.98945 155
 dgt-guid_cabinacinemometro_163775 40.70506 -4.14569 225
 dgt-guid_cabinacinemometro_163776 40.70906 -4.15917 -1
 dgt-guid_cabinacinemometro_164595 41.6815 -4.7437 150
 dgt-guid_cabinacinemometro_165183 42.3255 -5.02203 167
+dgt-guid_cabinacinemometro_165204 40.30819 -3.69177 358
 dgt-guid_cabinacinemometro_165266 41.04958 -2.44698 353
 dgt-guid_cabinacinemometro_165268 39.66919 -3.51054 16
 dgt-guid_cabinacinemometro_165270 38.5075 -3.49722 34
