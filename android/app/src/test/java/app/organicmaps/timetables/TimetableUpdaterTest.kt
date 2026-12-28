@@ -274,9 +274,9 @@ class TimetableUpdaterTest {
         mapOf("name" to "ma-20270201.sctt.gz"),
         mapOf("made" to "tomorrow"),
         mapOf("sha256" to "abc"),
-        mapOf("size" to 1L shl 40),
+        mapOf("size" to (1L shl 40)),
         mapOf("size" to -1),
-        mapOf("packed_size" to 1L shl 40),
+        mapOf("packed_size" to (1L shl 40)),
     )) {
       publish(entry("es", "2027-02-01", data, change))
       assertTrue("$change", updater().check().newer.isEmpty())
