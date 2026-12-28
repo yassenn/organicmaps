@@ -104,6 +104,8 @@ set(SRC
   place_map_finder.cpp
   place_map_finder.hpp
   point_rect_matcher.hpp
+  port_phrase_search.cpp
+  port_phrase_search.hpp
   postcode_points.cpp
   postcode_points.hpp
   pre_ranker.cpp

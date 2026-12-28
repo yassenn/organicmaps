@@ -21,6 +21,7 @@ set(SRC
   mwm_url_tests.cpp
   night3d_look_tests.cpp
   place_map_search_tests.cpp
+  port_search_tests.cpp
   position_marker_tests.cpp
   position_smoothness_tests.cpp
   power_manager_tests.cpp
