@@ -219,7 +219,10 @@
    "credit": "Autobuses interurbanos de la Comunidad de Madrid. Datos procesados. Powered by MITRAMS",
    "sources": [
     {
-     "url": "https://api.transitous.org/source-data/processed/es_Autobuses-interurbanos-de-la-Comunidad-de-Madrid.gtfs.zip"
+     "url": "https://api.transitous.org/source-data/processed/es_Consorcio-Regional-de-Transportes-de-Madrid-CRTM-I.gtfs.zip"
+    },
+    {
+     "url": "https://files.mobilitydatabase.org/mdb-791/latest.zip"
     }
    ]
   },
@@ -336,7 +339,10 @@
    "credit": "Autobús interurbano Comunidad Valenciana. Datos procesados. Powered by MITRAMS",
    "sources": [
     {
-     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-interurbano-Comunidad-Valenciana.gtfs.zip"
+     "url": "https://api.transitous.org/source-data/processed/es_Generalitat-Valenciana-%28Intercity-bus%29.gtfs.zip"
+    },
+    {
+     "url": "https://files.mobilitydatabase.org/mdb-1870/latest.zip"
     }
    ]
   },
@@ -362,7 +368,10 @@
    "credit": "Autobús interurbano de Tenerife. Datos procesados. Powered by MITRAMS",
    "sources": [
     {
-     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-interurbano-de-Tenerife.gtfs.zip"
+     "url": "https://api.transitous.org/source-data/processed/es_Transportes-interurbanos-de-Tenerife-%28TITSA%29.gtfs.zip"
+    },
+    {
+     "url": "https://files.mobilitydatabase.org/mdb-787/latest.zip"
     }
    ]
   },
@@ -389,7 +398,10 @@
    "credit": "Autobús metropolitano Barcelona. Datos procesados. Powered by MITRAMS",
    "sources": [
     {
-     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-metropolitano-Barcelona.gtfs.zip"
+     "url": "https://api.transitous.org/source-data/processed/es_%C3%80rea-Metropolitana-de-Barcelona-%28AMB%29.gtfs.zip"
+    },
+    {
+     "url": "https://files.mobilitydatabase.org/mdb-892/latest.zip"
     }
    ]
   },
@@ -1243,7 +1255,10 @@
    "credit": "Tranvía Metropolitano Barcelona. Datos procesados. Powered by MITRAMS",
    "sources": [
     {
-     "url": "https://api.transitous.org/source-data/processed/es_Tranv%C3%ADa-Metropolitano-Barcelona.gtfs.zip"
+     "url": "https://api.transitous.org/source-data/processed/es_TRAM-Barcelona.gtfs.zip"
+    },
+    {
+     "url": "https://files.mobilitydatabase.org/mdb-1003/latest.zip"
     }
    ]
   },
@@ -1256,7 +1271,10 @@
    "credit": "Tranvía Metropolitano Besós Barcelona. Datos procesados. Powered by MITRAMS",
    "sources": [
     {
-     "url": "https://api.transitous.org/source-data/processed/es_Tranv%C3%ADa-Metropolitano-Bes%C3%B3s-Barcelona.gtfs.zip"
+     "url": "https://api.transitous.org/source-data/processed/es_TRAM-Barcelona-Bes%C3%B3s.gtfs.zip"
+    },
+    {
+     "url": "https://files.mobilitydatabase.org/mdb-1004/latest.zip"
     }
    ]
   },
@@ -1407,7 +1425,10 @@
   {
    "id": "autobuses_samar",
    "name": "Autobuses Samar",
-   "skip": "withdrawn from the list of Transitous, last file of 28-Jul-2026",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit_url": "https://www.transportes.gob.es//",
+   "credit": "Autobuses Samar. Datos procesados. Powered by MITRAMS",
    "sources": [
     {
      "url": "https://api.transitous.org/source-data/processed/es_Autobuses-Samar.gtfs.zip"
@@ -1437,7 +1458,10 @@
   {
    "id": "autobus_interurbano_de_navarra",
    "name": "Autobús interurbano de Navarra",
-   "skip": "withdrawn from the list of Transitous, last file of 28-Nov-2025",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://datosabiertos.navarra.es/es/dataset/transporte-p-blico-interurbano-regular-de-viajeros-en-autob-s",
+   "credit_url": "https://datosabiertos.navarra.es",
+   "credit": "Transporte interurbano: Gobierno de Navarra. Datos procesados",
    "sources": [
     {
      "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-interurbano-de-Navarra.gtfs.zip"
