@@ -130,7 +130,8 @@ data class DrivingHabits(
             while (level > 1 && score < BORDERS[level - 2] - MARGIN) level--
         }
         val strongest = Habit.entries.maxBy(totals::wildness)
-        val habit = nickname?.habit?.takeIf { totals.wildness(strongest) < totals.wildness(it) + HABIT_MARGIN } ?: strongest
+        val habit =
+            nickname?.habit?.takeIf { totals.wildness(strongest) < totals.wildness(it) + HABIT_MARGIN } ?: strongest
         return copy(nickname = Nickname.of(level, habit))
     }
 

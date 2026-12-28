@@ -190,8 +190,10 @@ object DrivingHabitsService {
             val sharedAt = sharedLimitAtMs
             when {
                 sharedAt != null && fix.atMs - sharedAt in 0 until HabitMeter.LIMIT_LOOKUP_MS -> sharedLimitMps
+
                 // Without a direction it may be the road that crosses.
                 fix.bearingDeg == null -> null
+
                 else -> limitLookup(fix.lat, fix.lon, fix.bearingDeg)
             }
         }

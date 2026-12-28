@@ -108,7 +108,8 @@ internal class HabitMeter(private val limitAt: (DrivingFix) -> Double?) {
         val accuracy = fix.accuracyM ?: return false
         val speedAccuracy = fix.speedAccuracyMps ?: 0.0
         return fix.lat.isFinite() && fix.lon.isFinite() && fix.bearingDeg?.isFinite() != false &&
-            speed in 0.0..MAX_SPEED_MPS && accuracy in 0.0..MAX_ACCURACY_M && speedAccuracy in 0.0..MAX_SPEED_ACCURACY_MPS
+            speed in 0.0..MAX_SPEED_MPS && accuracy in 0.0..MAX_ACCURACY_M &&
+            speedAccuracy in 0.0..MAX_SPEED_ACCURACY_MPS
     }
 
     /** Null when the two fixes contradict each other or no car could do it. */
@@ -120,8 +121,13 @@ internal class HabitMeter(private val limitAt: (DrivingFix) -> Double?) {
         if (abs(a.metersTo(b) - expectedM) > allowedM) return null
         val change = b.speedMps - a.speedMps
         if (abs(change) / seconds > MAX_ACCELERATION) return null
-        val turn = if (a.bearingDeg == null || b.bearingDeg == null || min(a.speedMps, b.speedMps) < MIN_CORNERING_MPS) null
-        else Math.toRadians(((b.bearingDeg - a.bearingDeg) % 360 + 540) % 360 - 180)
+        val turn = if (a.bearingDeg == null || b.bearingDeg == null ||
+            min(a.speedMps, b.speedMps) < MIN_CORNERING_MPS
+        ) {
+            null
+        } else {
+            Math.toRadians(((b.bearingDeg - a.bearingDeg) % 360 + 540) % 360 - 180)
+        }
         if (turn != null && abs(turn) / seconds * mean > MAX_ACCELERATION) return null
         return Step(seconds, mean, change, turn)
     }

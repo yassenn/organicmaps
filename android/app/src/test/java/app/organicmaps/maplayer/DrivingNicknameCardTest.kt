@@ -14,6 +14,11 @@ import android.view.View.MeasureSpec
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.ViewModel
 import androidx.preference.Preference
 import androidx.preference.PreferenceGroupAdapter
 import androidx.preference.PreferenceManager
@@ -21,6 +26,7 @@ import androidx.preference.PreferenceScreen
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import app.organicmaps.R
+import app.organicmaps.maplayer.MapButtonsController.LayoutMode
 import app.organicmaps.sdk.routing.RoutingController
 import app.organicmaps.settings.DrivingNames
 import app.organicmaps.settings.HabitPreference
@@ -31,6 +37,7 @@ import app.scarpirates.drive.DrivingHabitsTracker
 import app.scarpirates.drive.Habit
 import app.scarpirates.drive.HabitTotals
 import app.scarpirates.drive.Nickname
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -38,13 +45,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.mock
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /** The nickname's card on the real map screen and its settings rows. With SCAR_SHOTS_DIR set it also saves pictures. */
 @RunWith(RobolectricTestRunner::class)
@@ -56,11 +63,10 @@ class DrivingNicknameCardTest {
     private lateinit var root: FrameLayout
     private var card: DrivingNicknameCard? = null
 
-    private fun use(tracker: DrivingHabitsTracker?) =
-        DrivingHabitsService::class.java.getDeclaredField("tracker").run {
-            isAccessible = true
-            set(DrivingHabitsService, tracker)
-        }
+    private fun use(tracker: DrivingHabitsTracker?) = DrivingHabitsService::class.java.getDeclaredField("tracker").run {
+        isAccessible = true
+        set(DrivingHabitsService, tracker)
+    }
 
     private fun parked(habits: DrivingHabits) = DrivingHabitsTracker({ nowMs }, { null }, habits) {}.also {
         repeat(200) { _ ->
@@ -118,7 +124,12 @@ class DrivingNicknameCardTest {
 
     @Test
     fun everyNicknameFitsOnEveryScreen() {
-        val screens = listOf("en-w320dp-h568dp-notnight-xhdpi", "es-w384dp-h832dp-night-xhdpi", "es-w700dp-h330dp-land-notnight-xhdpi")
+        val screens =
+            listOf(
+                "en-w320dp-h568dp-notnight-xhdpi",
+                "es-w384dp-h832dp-night-xhdpi",
+                "es-w700dp-h330dp-land-notnight-xhdpi",
+            )
         for (screen in screens) {
             for (nickname in Nickname.entries) {
                 val tracker = parked(DrivingHabits(HabitTotals(countedKm = 10.0), nickname))
@@ -130,12 +141,29 @@ class DrivingNicknameCardTest {
                 assertTrue("$label $place", place.top >= 0 && place.left >= 0 && place.right <= root.width)
                 assertTrue(label, place.right <= rect(root.findViewById(R.id.report_hazard_fab)).left)
                 assertTrue(label, place.bottom <= rect(root.findViewById(R.id.map_buttons_bottom)).top)
-                for (id in listOf(R.id.driving_nickname_name, R.id.driving_nickname_line, R.id.driving_nickname_dismiss)) {
+                for (id in listOf(
+                    R.id.driving_nickname_name,
+                    R.id.driving_nickname_line,
+                    R.id.driving_nickname_dismiss,
+                )) {
                     val lines = root.findViewById<TextView>(id).layout
                     assertEquals(label, 0, lines.getEllipsisCount(lines.lineCount - 1))
                 }
                 assertEquals(View.VISIBLE, root.findViewById<View>(R.id.driving_nickname_note).visibility)
-                if (nickname == Nickname.TYRE_SLAYER) picture("card-$screen", if ("-night" in screen) Color.DKGRAY else Color.LTGRAY)
+                if (nickname ==
+                    Nickname.TYRE_SLAYER
+                ) {
+                    picture(
+                        "card-$screen",
+                        if ("-night" in
+                            screen
+                        ) {
+                            Color.DKGRAY
+                        } else {
+                            Color.LTGRAY
+                        },
+                    )
+                }
                 card!!.stop()
                 assertEquals(nickname, tracker.habits.nickname)
             }
@@ -168,23 +196,53 @@ class DrivingNicknameCardTest {
         assertNull(card!!.shown)
     }
 
+    /** The real controller with only the card in it; its view models say nothing but the layout mode. */
+    private class Controller(layoutMode: MutableLiveData<LayoutMode>, card: DrivingNicknameCard) :
+        MapButtonsController() {
+        private val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this)
+        }
+
+        init {
+            owner.lifecycle.currentState = Lifecycle.State.RESUMED
+            for (field in MapButtonsController::class.java.declaredFields) {
+                field.isAccessible = true
+                if (field.type == DrivingNicknameCard::class.java) field.set(this, card)
+                if (!ViewModel::class.java.isAssignableFrom(field.type)) continue
+                val model = mock(field.type) { call ->
+                    when {
+                        call.method.name == "getLayoutMode" -> layoutMode
+                        call.method.returnType.isAssignableFrom(MutableLiveData::class.java) -> MutableLiveData<Any>()
+                        else -> null
+                    }
+                }
+                field.set(this, model)
+            }
+        }
+
+        override fun getViewLifecycleOwner() = owner
+    }
+
     @Test
-    fun routePlanningHidesIt() {
+    fun routePlanningHidesItAtOnce() {
         parked(DrivingHabits(HabitTotals(countedKm = 10.0), Nickname.LEAD_FOOT))
         show("en-w384dp-h832dp-xhdpi")
-        assertNotNull(card!!.shown)
+        val layoutMode = MutableLiveData(LayoutMode.regular)
+        val controller = Controller(layoutMode, card!!)
         val routing = RoutingController.get()
         val state = RoutingController::class.java.getDeclaredField("mState").apply { isAccessible = true }
         val before = state.get(routing)
         try {
+            controller.onStart()
+            assertNotNull(card!!.shown)
             state.set(routing, state.type.enumConstants!!.first { it.toString() == "PREPARE" })
-            assertTrue(routing.isPlanning)
-            card!!.update()
+            assertNotNull(card!!.shown)
+            layoutMode.value = LayoutMode.planning
             assertNull(card!!.shown)
         } finally {
             state.set(routing, before)
         }
-        card!!.update()
+        layoutMode.value = LayoutMode.regular
         assertNotNull(card!!.shown)
     }
 

@@ -5,8 +5,15 @@ import android.location.Location
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.location.LocationCompat
+import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.LocationListener
+import app.organicmaps.sdk.routing.RoutingController
+import app.organicmaps.sdk.routing.RoutingInfo
+import java.io.File
+import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,11 +32,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowSystemClock
-import java.io.File
-import java.time.Duration
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.ExecutorService
 
 /** What the service adds to the rules: which fixes it lets through, whose limit it uses, the switch and the file. */
 @RunWith(RobolectricTestRunner::class)
@@ -78,9 +83,11 @@ class DrivingHabitsServiceTest {
     }
 
     private fun listener(): LocationListener = ArgumentCaptor.forClass(LocationListener::class.java).run {
-        verify(helper).addListener(capture() ?: object : LocationListener {
-            override fun onLocationUpdated(location: Location) = Unit
-        })
+        verify(helper).addListener(
+            capture() ?: object : LocationListener {
+                override fun onLocationUpdated(location: Location) = Unit
+            },
+        )
         value
     }
 
@@ -155,6 +162,42 @@ class DrivingHabitsServiceTest {
         assertEquals(1, lookups)
         // One from later than the fix is another road's.
         assertEquals(25.0, DrivingHabitsService.roadLimit(fix(now - 1_000))!!, 0.0)
+    }
+
+    @Test
+    @Config(shadows = [RouteLimit::class])
+    fun whileNavigatingTheRoutesLimitCounts() {
+        val state = RoutingController::class.java.getDeclaredField("mState").apply { isAccessible = true }
+        val routing = RoutingController.get()
+        val before = state.get(routing)
+        val info = mock(RoutingInfo::class.java)
+        RoutingInfo::class.java.getField("speedLimitMps").apply { isAccessible = true }.setDouble(info, 33.0)
+        DrivingHabitsService.shareRoadLimit(location(), 13.0)
+        val now = fix(SystemClock.elapsedRealtime())
+        assertEquals(13.0, DrivingHabitsService.roadLimit(now)!!, 0.0)
+        try {
+            state.set(routing, state.type.enumConstants!!.first { it.toString() == "NAVIGATION" })
+            RouteLimit.info = info
+            assertEquals(33.0, DrivingHabitsService.roadLimit(now)!!, 0.0)
+            RouteLimit.info = null // not following yet
+            assertNull(DrivingHabitsService.roadLimit(now))
+        } finally {
+            state.set(routing, before)
+            RouteLimit.info = null
+        }
+        assertEquals(0, lookups)
+    }
+
+    /** What the native library says of the route. */
+    @Implements(value = Framework::class, isInAndroidSdk = false)
+    class RouteLimit {
+        companion object {
+            var info: RoutingInfo? = null
+
+            @JvmStatic
+            @Implementation
+            fun nativeGetRouteFollowingInfo(): RoutingInfo? = info
+        }
     }
 
     @Test

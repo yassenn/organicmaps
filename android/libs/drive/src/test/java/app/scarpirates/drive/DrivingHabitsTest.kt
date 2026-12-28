@@ -1,5 +1,6 @@
 package app.scarpirates.drive
 
+import kotlin.math.cos
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -8,7 +9,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import kotlin.math.cos
 
 /** Drives a simulated car through the rules: every fix is where the speed and the bearing took it. */
 class DrivingHabitsTest {
@@ -27,7 +27,10 @@ class DrivingHabitsTest {
         var isRouteActive = false
         var lookups = 0
         val saves = ArrayList<DrivingHabits>()
-        val tracker = DrivingHabitsTracker({ nowMs }, { lookups++; limitKmh?.div(3.6) }, saved) { saves += it }
+        val tracker = DrivingHabitsTracker({ nowMs }, {
+            lookups++
+            limitKmh?.div(3.6)
+        }, saved) { saves += it }
         val totals get() = tracker.habits.totals
         val card get() = tracker.card(isRouteActive)
 
@@ -105,10 +108,24 @@ class DrivingHabitsTest {
     @Test
     fun eachHabitCanGiveTheName() {
         val drives = mapOf<Habit, Car.() -> Unit>(
-            Habit.SPEED to { changeTo(130.0, 1.5); cruise(60) },
-            Habit.BRAKING to { drive(2.0); changeTo(40.0, 5.0) },
-            Habit.CORNERING to { drive(2.0); changeTo(60.0, 1.5); repeat(4) { step(turnDeg = 18.0) } },
-            Habit.ACCELERATION to { changeTo(20.0, 1.5); changeTo(90.0, 4.0); drive(2.0) },
+            Habit.SPEED to {
+                changeTo(130.0, 1.5)
+                cruise(60)
+            },
+            Habit.BRAKING to {
+                drive(2.0)
+                changeTo(40.0, 5.0)
+            },
+            Habit.CORNERING to {
+                drive(2.0)
+                changeTo(60.0, 1.5)
+                repeat(4) { step(turnDeg = 18.0) }
+            },
+            Habit.ACCELERATION to {
+                changeTo(20.0, 1.5)
+                changeTo(90.0, 4.0)
+                drive(2.0)
+            },
         )
         for ((habit, drive) in drives) {
             val car = Car(limitKmh = 100.0)
@@ -243,6 +260,45 @@ class DrivingHabitsTest {
     }
 
     @Test
+    fun jumpAtTheSameSpeedIsAMistake() {
+        val car = Car()
+        car.drive(1.0)
+        val before = car.totals
+        car.move()
+        car.lat += 0.001 // 111 m further than 90 km/h can take it
+        car.send()
+        assertEquals(before, car.totals)
+        car.step()
+        assertEquals(before.countedKm + 0.025, car.totals.countedKm, 0.001)
+    }
+
+    @Test
+    fun impossibleTurnIsAMistake() {
+        val car = Car()
+        car.drive(1.0)
+        val before = car.totals
+        car.step(turnDeg = 35.0) // 15 m/s2 sideways at 90 km/h
+        assertEquals(before, car.totals)
+        car.cruise(5)
+        assertEquals(0.0, car.totals.corners, 0.0)
+        assertEquals(before.countedKm + 0.125, car.totals.countedKm, 0.001)
+    }
+
+    @Test
+    fun fixThatArrivesTooLateIsLeftOut() {
+        for ((lateMs, km) in mapOf(5_000L to 0.025, 12_000L to 0.0)) {
+            val car = Car()
+            car.drive(1.0)
+            val before = car.totals.countedKm
+            car.move()
+            val fix = car.fix() // one second after the last one, but handed over later
+            car.nowMs += lateMs
+            car.send(fix)
+            assertEquals("$lateMs", before + km, car.totals.countedKm, 0.001)
+        }
+    }
+
+    @Test
     fun phoneWithoutSpeedAccuracyWorks() {
         val car = Car()
         repeat(60) {
@@ -270,7 +326,8 @@ class DrivingHabitsTest {
         val car = Car()
         car.drive(1.0, 100.0)
         val before = car.totals
-        repeat(400) { // nearly seven minutes of estimated positions, most of them in a jam
+        repeat(400) {
+            // nearly seven minutes of estimated positions, most of them in a jam
             car.move(if (it < 60) 100.0 else 0.0)
             car.tracker.onEstimatedFix()
         }
@@ -365,10 +422,12 @@ class DrivingHabitsTest {
 
     @Test
     fun everyLevelAndHabitHasAName() {
-        for (level in 1..5) for (habit in Habit.entries) {
-            val name = Nickname.of(level, habit)
-            assertEquals(level, name.level)
-            assertEquals(if (level >= 4) habit else null, name.habit)
+        for (level in 1..5) {
+            for (habit in Habit.entries) {
+                val name = Nickname.of(level, habit)
+                assertEquals(level, name.level)
+                assertEquals(if (level >= 4) habit else null, name.habit)
+            }
         }
     }
 
@@ -543,6 +602,28 @@ class DrivingHabitsTest {
         assertEquals(3, level(7.0, 1.0))
         assertEquals(4, level(25.0, 4.0 / 6 + 5.0 / 6))
         assertEquals(5, level(25.0, 4.0))
+    }
+
+    @Test
+    fun sameEventsInMoreDrivingTimeScoreLower() {
+        // The same km and events, in half an hour or in an hour and a half.
+        val fast = HabitTotals(30.0, 30.0, 6.0, 3.0, 2.0, 0.0, 0.0, 1_800.0)
+        assertTrue(fast.copy(drivingS = 5_400.0).score() < 0.6 * fast.score())
+
+        // And driven: a hard stop every 10 km for 30 km, at 90 or at 25 km/h.
+        fun driven(kmh: Double) = Car(limitKmh = null).run {
+            repeat(3) {
+                drive(10.0, kmh)
+                changeTo(kmh - 15, 4.5)
+            }
+            cruise(1)
+            totals
+        }
+        val road = driven(90.0)
+        val town = driven(25.0)
+        assertEquals(road.km, town.km, 1.5) // more road to get to 90
+        assertEquals(road.brakes, town.brakes, 0.1)
+        assertTrue("$road $town", road.brakes > 2.8 && town.score() < 0.7 * road.score())
     }
 
     @Test
@@ -738,7 +819,8 @@ class DrivingHabitsTest {
     fun fileKeepsEverything() {
         val file = DrivingHabitsFile(folder.root.resolve("habits"))
         assertEquals(DrivingHabits(), file.read())
-        val habits = DrivingHabits(HabitTotals(31.5, 30.25, 1.0, 2.0, 3.0, 400.0, 1e-9, 2_000.0), Nickname.LEAD_FOOT, null)
+        val habits =
+            DrivingHabits(HabitTotals(31.5, 30.25, 1.0, 2.0, 3.0, 400.0, 1e-9, 2_000.0), Nickname.LEAD_FOOT, null)
         file.write(habits)
         assertEquals(habits, file.read())
         val seen = habits.copy(seen = Nickname.LEAD_FOOT)
