@@ -36,8 +36,7 @@ double const kAlignedCos = std::cos(math::DegToRad(20.0));
 double const kShortCos = std::cos(math::DegToRad(45.0));
 double constexpr kMetersPerDegree = 111'320.0;
 
-// A place this near to a road for deliveries only is a destination there, and which roads around it may be driven.
-double constexpr kDestinationM = 20.0;
+// The roads for deliveries only which may be driven around a destination on such a road.
 double constexpr kDestinationZoneM = 1000.0;
 
 // A spot this far beyond the end of a road is on the next one.
@@ -314,7 +313,7 @@ bool RoadLimits::IsOnDestinationRoad(ms::LatLon const & point)
                      [](Limit const & limit) { return limit.m_exceptDestination; }))
       return false;
     Line const line(stretch.m_points);
-    return line.Project(line.ToMeters(point)).m_offM <= kDestinationM;
+    return line.Project(line.ToMeters(point)).m_offM <= kSpotM;
   });
 }
 

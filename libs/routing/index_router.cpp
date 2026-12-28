@@ -679,9 +679,15 @@ void IndexRouter::UpdateTruckLimits(Checkpoints const & checkpoints)
   if (m_truckLimits)
   {
     m_truckLimits->ClearRoads();
+    // Whether a place belongs to a road for deliveries only, its nearest road tells.
+    double constexpr kNearestRoadM = 200.0;
     std::vector<ms::LatLon> destinations;
-    for (size_t i = checkpoints.GetPassedIdx() + 1; i < checkpoints.GetPoints().size(); ++i)
-      destinations.push_back(mercator::ToLatLon(checkpoints.GetPoint(i)));
+    for (auto const & point : checkpoints.GetPointsAhead())
+    {
+      EdgeProj projection;
+      if (FindClosestProjectionToRoad(point, m2::PointD::Zero(), kNearestRoadM, projection))
+        destinations.push_back(mercator::ToLatLon(projection.m_point));
+    }
     m_truckLimits->SetDestinations(destinations);
   }
 }
@@ -1569,9 +1575,7 @@ RouterResultCode IndexRouter::CalculateLeaps(Checkpoints const & checkpoints, si
       {
         double constexpr kMarginS = 10 * 60.0;
         double const expected = it->second.GetWeight();
-        auto const & path = leg->m_path;
-        auto const * beforeLast = path.size() > 1 ? &path[path.size() - 2] : nullptr;
-        double const extra = (leg->m_distance - graph.GetTruckPenalty(beforeLast, leaps[i + 1])).GetWeight() - expected;
+        double const extra = LeapsGraph::CalcLegDetour(graph, leg->m_path, leg->m_distance, it->second);
         if (extra > kMarginS + 0.25 * expected)
           penalty = extra;
       }
@@ -1996,16 +2000,14 @@ IndexRouter::RoutingResultT const * IndexRouter::RoutesCalculator::Calc(Segment 
                                                                         double progressCoef)
 {
   auto const mode = m_starter.GetGraph().GetMode();
-  // A leg found in another mode is as good.
-  if (m_failed.count({beg, end, mode}) != 0 && GetCalculated(beg, end) == nullptr)
+  if (m_legs.IsFailed(beg, end, mode))
     return nullptr;
 
-  auto itCache = m_cache.insert({{beg, end}, {}});
-  auto * res = &itCache.first->second;
+  auto const * res = m_legs.Find(beg, end);
 
   // Actually, we can (should?) append/push-drop progress even if the route is already in cache,
   // but I'd like to avoid this unnecessary actions here.
-  if (itCache.second)
+  if (res == nullptr)
   {
     LOG(LDEBUG, ("Calculating sub-route:", beg, end));
     progress->AppendSubProgress({m_starter.GetPoint(beg, true), m_starter.GetPoint(end, true), progressCoef});
@@ -2031,8 +2033,10 @@ IndexRouter::RoutingResultT const * IndexRouter::RoutesCalculator::Calc(Segment 
     {
       LOG(LDEBUG, ("Sub-route weight:", route.m_distance));
 
-      res->m_path = ProcessJoints(route.m_path, jointStarter);
-      res->m_distance = route.m_distance;
+      RoutingResultT leg;
+      leg.m_path = ProcessJoints(route.m_path, jointStarter);
+      leg.m_distance = route.m_distance;
+      res = m_legs.Add(beg, end, std::move(leg));
 
       progress->PushAndDropLastSubProgress();
     }
@@ -2040,8 +2044,7 @@ IndexRouter::RoutingResultT const * IndexRouter::RoutesCalculator::Calc(Segment 
     {
       progress->DropLastSubProgress();
 
-      m_cache.erase(itCache.first);
-      m_failed.emplace(beg, end, mode);
+      m_legs.AddFailed(beg, end, mode);
       return nullptr;
     }
   }
@@ -2053,8 +2056,7 @@ IndexRouter::RoutingResultT const * IndexRouter::RoutesCalculator::Calc(Segment 
 IndexRouter::RoutingResultT const * IndexRouter::RoutesCalculator::GetCalculated(Segment const & beg,
                                                                                  Segment const & end) const
 {
-  auto const it = m_cache.find({beg, end});
-  return it == m_cache.end() ? nullptr : &it->second;
+  return m_legs.Find(beg, end);
 }
 
 IndexRouter::RoutingResultT const * IndexRouter::RoutesCalculator::Calc2Times(Segment const & beg, Segment const & end,

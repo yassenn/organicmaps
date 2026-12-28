@@ -12,6 +12,7 @@
 #include "routing/features_road_graph.hpp"
 #include "routing/guides_connections.hpp"
 #include "routing/leaps_graph.hpp"
+#include "routing/legs_cache.hpp"
 #include "routing/nearest_edge_finder.hpp"
 #include "routing/regions_decl.hpp"
 #include "routing/router.hpp"
@@ -31,12 +32,10 @@
 #include "base/stl_helpers.hpp"
 
 #include <array>
-#include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
-#include <tuple>
 #include <vector>
 
 namespace traffic
@@ -234,10 +233,9 @@ private:
   using RoutingResultT = RoutingResult<Segment, RouteWeight>;
   class RoutesCalculator
   {
-    std::map<std::pair<Segment, Segment>, RoutingResultT> m_cache;
+    LegsCache m_legs;
     IndexGraphStarter & m_starter;
     RouterDelegate const & m_delegate;
-    std::set<std::tuple<Segment, Segment, WorldGraphMode>> m_failed;
     bool m_isSilent = false;
 
   public:

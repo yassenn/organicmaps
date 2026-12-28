@@ -4,6 +4,7 @@
 
 #include "base/assert.hpp"
 
+#include <algorithm>
 #include <sstream>
 
 namespace routing
@@ -35,6 +36,11 @@ m2::PointD const & Checkpoints::GetPointTo() const
 {
   CHECK(!IsFinished(), ());
   return GetPoint(m_passedIdx + 1);
+}
+
+CheckpointsGeometry Checkpoints::GetPointsAhead() const
+{
+  return {m_points.begin() + std::min(m_passedIdx + 1, m_points.size()), m_points.end()};
 }
 
 void Checkpoints::PassNextPoint()

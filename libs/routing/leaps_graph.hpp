@@ -15,6 +15,7 @@
 namespace routing
 {
 class IndexGraphStarter;
+class WorldGraph;
 
 class LeapsGraph : public AStarGraph<Segment, SegmentEdge, RouteWeight>
 {
@@ -36,6 +37,11 @@ public:
   Segment const & GetStartSegment() const { return m_startSegment; }
   Segment const & GetFinishSegment() const { return m_finishSegment; }
   ms::LatLon const & GetPoint(Segment const & segment, bool front) const;
+
+  /// \returns by how many seconds a found leg between two mwm borders is longer than its precomputed weight |expected|.
+  /// The limits of the last segment do not count: they are the border's, see GetEdgesList().
+  static double CalcLegDetour(WorldGraph & graph, std::vector<Segment> const & path, RouteWeight const & weight,
+                              RouteWeight const & expected);
 
   RouteWeight CalcMiddleCrossMwmWeight(std::vector<Segment> const & path);
 

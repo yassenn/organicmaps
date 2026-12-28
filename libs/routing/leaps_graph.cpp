@@ -136,6 +136,19 @@ RouteWeight LeapsGraph::GetAStarWeightEpsilon()
   return m_starter.GetAStarWeightEpsilon();
 }
 
+// static
+double LeapsGraph::CalcLegDetour(WorldGraph & graph, std::vector<Segment> const & path, RouteWeight const & weight,
+                                 RouteWeight const & expected)
+{
+  CHECK(!path.empty(), ());
+  // The segment before the last may be a fake one, a part of a road at the start, a stop or the finish.
+  size_t const size = path.size();
+  auto const * from = size > 1 && path[size - 2].IsRealSegment() ? &path[size - 2] : nullptr;
+  auto const borderPenalty =
+      path.back().IsRealSegment() ? graph.GetTruckPenalty(from, path.back()) : GetAStarWeightZero<RouteWeight>();
+  return (weight - borderPenalty - expected).GetWeight();
+}
+
 RouteWeight LeapsGraph::CalcMiddleCrossMwmWeight(std::vector<Segment> const & path)
 {
   ASSERT_GREATER(path.size(), 1, ());

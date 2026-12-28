@@ -101,6 +101,7 @@ set(SRC
   latlon_with_altitude.hpp
   leaps_graph.cpp
   leaps_graph.hpp
+  legs_cache.hpp
   leaps_postprocessor.cpp
   leaps_postprocessor.hpp
   loaded_path_segment.hpp

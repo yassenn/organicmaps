@@ -2,9 +2,13 @@
 
 #include "routing/routing_tests/index_graph_tools.hpp"
 
+#include "routing/checkpoints.hpp"
 #include "routing/edge_estimator.hpp"
+#include "routing/fake_feature_ids.hpp"
 #include "routing/geometry.hpp"
 #include "routing/index_graph_starter.hpp"
+#include "routing/leaps_graph.hpp"
+#include "routing/legs_cache.hpp"
 #include "routing/traffic_stash.hpp"
 #include "routing/truck/road_limits.hpp"
 #include "routing/truck/truck_area.hpp"
@@ -561,9 +565,63 @@ UNIT_TEST(Truck_DestinationZone)
     limits->SetDestinations({At(end)});
     return GetStopped(*limits, line);
   };
-  TEST_EQUAL(get(deliveries, {100, 15}), "2+ 2-", ("The far end is a way through"));
-  TEST_EQUAL(get(deliveries, {100, 30}), "0+ 0- 1+ 1- 2+ 2-", ("Not on that road"));
-  TEST_EQUAL(get({{{kLowBridge}, line}}, {100, 15}), "0+ 0- 1+ 1- 2+ 2-", ("Deliveries do not fit either"));
+  TEST_EQUAL(get(deliveries, {100, 0}), "2+ 2-", ("The far end is a way through"));
+  TEST_EQUAL(get(deliveries, {100, 10}), "0+ 0- 1+ 1- 2+ 2-", ("Not on that road"));
+  TEST_EQUAL(get({{{kLowBridge}, line}}, {100, 0}), "0+ 0- 1+ 1- 2+ 2-", ("Deliveries do not fit either"));
+}
+
+// Behind the start and the passed stops a road for deliveries only is a way through.
+UNIT_TEST(Truck_DestinationsAreAhead)
+{
+  Checkpoints checkpoints({m2::PointD(0, 0), m2::PointD(1, 0), m2::PointD(2, 0), m2::PointD(3, 0)});
+  TEST_EQUAL(checkpoints.GetPointsAhead(), CheckpointsGeometry({{1, 0}, {2, 0}, {3, 0}}), ());
+  checkpoints.PassNextPoint();
+  TEST_EQUAL(checkpoints.GetPointsAhead(), CheckpointsGeometry({{2, 0}, {3, 0}}), ());
+  checkpoints.PassNextPoint();
+  checkpoints.PassNextPoint();
+  TEST(checkpoints.GetPointsAhead().empty(), ());
+}
+
+UNIT_TEST(Truck_LegFoundInAnotherMode)
+{
+  Segment const from(kTestNumMwmId, 0, 0, true);
+  Segment const to(kTestNumMwmId, 1, 0, true);
+  LegsCache legs;
+  TEST(!legs.IsFailed(from, to, WorldGraphMode::JointSingleMwm), ());
+  legs.AddFailed(from, to, WorldGraphMode::JointSingleMwm);
+  TEST(legs.IsFailed(from, to, WorldGraphMode::JointSingleMwm), ());
+  TEST(!legs.IsFailed(from, to, WorldGraphMode::Joints), ());
+
+  LegsCache::Result leg;
+  leg.m_path = {from, to};
+  auto const * added = legs.Add(from, to, std::move(leg));
+  // Asked for again in the first mode, as ProcessLeapsJoints does.
+  TEST(!legs.IsFailed(from, to, WorldGraphMode::JointSingleMwm), ());
+  TEST_EQUAL(legs.Find(from, to), added, ());
+}
+
+UNIT_TEST(Truck_LimitAtBorderIsNoDetour)
+{
+  classificator::Load();
+  auto loader = std::make_unique<TestGeometryLoader>();
+  RoadGeometry::Points points;
+  for (auto const & p : Points{{0, 0}, {300, 0}, {600, 0}})
+    points.push_back(mercator::FromLatLon(At(p)));
+  loader->AddRoad(0 /* featureId */, false /* oneWay */, 50.0 /* speed */, points);
+  auto const estimator = CreateEstimatorForCar(nullptr);
+  estimator->SetTruckLimits(MakeLimits({{{kLowBridge}, {{300, 0}, {600, 0}}}}));
+  auto const graph = BuildWorldGraph(std::move(loader), estimator, {});
+
+  Segment const first(kTestNumMwmId, 0, 0, true);
+  Segment const last(kTestNumMwmId, 0, 1, true);
+  Segment const fake(kFakeNumMwmId, FakeFeatureIds::kIndexGraphStarterId, 0, true);
+  RouteWeight const expected(1000.0);
+  // The real weight has the cost of the bridge: 10 hours and 20 minutes for every kilometre.
+  RouteWeight const weight(1000.0 + 100.0 + 36000.0 + 0.3 * 1200.0);
+  for (auto const & path : std::vector<std::vector<Segment>>{{first, last}, {first, fake, last}, {last}})
+    TEST_ALMOST_EQUAL_ABS(LeapsGraph::CalcLegDetour(*graph, path, weight, expected), 100.0, 2.0, (path));
+  // Already on the limited road: no cost of entry.
+  TEST_ALMOST_EQUAL_ABS(LeapsGraph::CalcLegDetour(*graph, {last, last}, RouteWeight(1460.0), expected), 100.0, 2.0, ());
 }
 
 UNIT_TEST(Truck_DamagedCoordinates)
