@@ -130,6 +130,7 @@ public:
       m_f1 += way1 / steps;
       m_f2 += way2 / steps;
       Touch(TouchEvent::TOUCH_MOVE, {m_f1, m_f2});
+      m_stream.AdvanceTwoFingers(1.0 / 60.0);
     }
   }
 
@@ -154,6 +155,7 @@ public:
   {
     Advance(seconds);
     m_stream.AdvanceAutoTilt(seconds);
+    m_stream.AdvanceTwoFingers(seconds);
   }
 
   void Frame()
@@ -337,13 +339,26 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_NotForOtherGestures)
 
 UNIT_CLASS_TEST(VisualParamsFixture, Tilt_ScaleBeginsAtOnce)
 {
-  // As before: when one finger passes the threshold, 10 pixels here.
+  // When one finger passes the threshold, 10 pixels here: a pinch and a rotation.
+  for (auto const & [way1, way2] : {std::pair{m2::PointD(0, 0), m2::PointD(9, 0)}, {{-9, 0}, {9, 0}},
+                                    {{0, 0}, {-9, 0}}, {{0, 9}, {0, -9}}, {{0, -9}, {0, 9}}})
+  {
+    Map map;
+    map.Down({{400, 1200}, {700, 1200}});
+    map.Move(way1, way2, 1);
+    TEST_EQUAL(map.m_scales, 0, (way1, way2));
+    map.Move(way1 * 0.2, way2 * 0.2, 1);
+    TEST_EQUAL(map.m_scales, 1, (way1, way2));
+  }
+
+  // A rotation around a finger at rest may be a tilt with a late finger, but not for longer than 8 frames.
   Map map;
   map.Down({{400, 1200}, {700, 1200}});
-  map.Move({0, 0}, {0, -9}, 1);
+  map.Move({0, 0}, {0, -11}, 1);
   TEST_EQUAL(map.m_scales, 0, ());
-  map.Move({0, 0}, {0, -2}, 1);
+  map.Move({0, 0}, {0, -9}, 9);
   TEST_EQUAL(map.m_scales, 1, ());
+  TEST_EQUAL(map.m_tilts, 0, ());
 }
 
 UNIT_CLASS_TEST(VisualParamsFixture, Tilt_GestureKeepsItsType)
@@ -1066,6 +1081,69 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_RealFingers)
     }
   }
   TEST(failed.empty(), (failed.size(), failed));
+}
+
+UNIT_CLASS_TEST(PhoneFixture, Tilt_RealFingersNotForOtherGestures)
+{
+  // The ways of the fingers, with a line between them of any slope.
+  struct Gesture
+  {
+    char const * m_name;
+    double m_direction1, m_direction2;  // Degrees, relative to the line between the fingers if it is a pinch or a turn.
+    double m_ratio;
+    bool m_isRelative;
+  };
+  Gesture const gestures[] = {
+      {"spread", 180, 0, 1.0, true},
+      {"spread, uneven", 180, 0, 0.4, true},
+      {"spread, the second rests", 180, 0, 0.0, true},
+      {"spread, not straight", 160, -25, 0.8, true},
+      {"pinch", 0, 180, 1.0, true},
+      {"pinch, uneven", 0, 180, 0.4, true},
+      {"pinch, the second rests", 0, 180, 0.0, true},
+      {"turn", 90, -90, 1.0, true},
+      {"turn back", -90, 90, 1.0, true},
+      {"turn, uneven", 90, -90, 0.4, true},
+      {"turn around the second", 90, -90, 0.0, true},
+      {"turn and spread", 135, -45, 0.8, true},
+      {"to the right", 0, 0, 1.0, false},
+      {"to the left", 180, 175, 0.8, false},
+      {"to the right and up", 40, 40, 0.9, false},
+      {"to the left and down", 220, 215, 0.9, false},
+  };
+  for (auto const & g : gestures)
+  {
+    for (double slope = -80.0; slope <= 80.0; slope += 10.0)
+    {
+      for (double const way : {150.0, 400.0})
+      {
+        for (double const duration : {0.15, 0.35, 0.9})
+        {
+          auto const at = [](double degrees, double length)
+          {
+            double const a = math::DegToRad(degrees);
+            return m2::PointD(length * std::cos(a), -length * std::sin(a));
+          };
+          Map map(kStreetScale);
+          double const base = g.m_isRelative ? slope : 0.0;
+          m2::PointD const start1 = m2::PointD(540, 1200) - at(slope, 250);
+          m2::PointD const start2 = m2::PointD(540, 1200) + at(slope, 250);
+          map.Down({start1});
+          map.Down({start1, start2});
+          for (int i = 1; i <= duration * 60.0; ++i)
+          {
+            double const k = i / (duration * 60.0);
+            m2::PointD const jitter(1.5 * std::sin(i * 2.1), 1.5 * std::cos(i * 1.7));
+            map.Touch(TouchEvent::TOUCH_MOVE, {start1 + at(base + g.m_direction1, way * k) + jitter,
+                                               start2 + at(base + g.m_direction2, way * g.m_ratio * k) - jitter});
+            map.Frame();
+          }
+          TEST_EQUAL(map.m_tilts, 0, (g.m_name, "slope", slope, "way", way, "in", duration));
+          TEST_EQUAL(map.m_scales, 1, (g.m_name, "slope", slope, "way", way, "in", duration));
+        }
+      }
+    }
+  }
 }
 
 UNIT_CLASS_TEST(PhoneFixture, Tilt_ZoomsOfFreeMap)

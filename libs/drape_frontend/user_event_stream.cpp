@@ -46,10 +46,17 @@ double constexpr kAutoTiltDurationSec = 0.6;
 double constexpr kTiltRangeInScreenHeights = 0.45;
 // A smaller tilt is made flat at the end of the gesture.
 double constexpr kFlatTilt = math::DegToRad(3.0);
-// Fingers that move together may differ by this part of their way.
-double constexpr kTiltFingersDifference = 0.4;
-// The way of the fingers may be up to 30 degrees off the vertical.
-double constexpr kTiltDirectionRatio = 1.7;
+// The line between the fingers may be up to 70 degrees off the horizontal: so are the thumb and the index finger.
+double constexpr kTiltFingersSlope = 2.75;
+// The way of the fingers may be up to 40 degrees off the vertical.
+double constexpr kTiltDirectionRatio = 1.19;
+// And up to 45 degrees between the ways of the two.
+double constexpr kTiltFingersCos = 0.707;
+// A part of the drag threshold.
+double constexpr kRestingFingerWay = 0.35;
+// How long one finger waits for the other to start, and the least part of its way that is not a rest.
+double constexpr kLateFingerSec = 0.12;
+double constexpr kSlowFingerRatio = 0.25;
 
 double GetMiddleY(Touch const & t1, Touch const & t2)
 {
@@ -761,6 +768,13 @@ void UserEventStream::AdvanceAutoTilt(double elapsedSeconds)
     m_autoTiltElapsed += elapsedSeconds;
 }
 
+void UserEventStream::AdvanceTwoFingers(double elapsedSeconds)
+{
+  // From the first move over the threshold. The first frame after a pause must not take the whole time.
+  if (m_state == STATE_TAP_TWO_FINGERS && m_isTwoFingersMoved)
+    m_twoFingersWaitSec += std::min(elapsedSeconds, 0.25 * kLateFingerSec);
+}
+
 void UserEventStream::ApplyAutoTilt()
 {
   double const elapsed = std::exchange(m_autoTiltElapsed, 0.0);
@@ -1015,6 +1029,7 @@ bool UserEventStream::TouchMove(std::array<Touch, 2> const & touches)
           m_twoFingersTouches[1].SquaredLength(touches[1].m_location) > threshold)
       {
         m_isTwoFingersTapPossible = false;
+        m_isTwoFingersMoved = true;
         auto const gesture = RecognizeTwoFingers(touches[0], touches[1]);
         if (gesture != TwoFingersGesture::Unknown)
           BeginTwoFingersGesture(gesture, touches[0], touches[1]);
@@ -1191,18 +1206,21 @@ void UserEventStream::BeginTwoFingers(Touch const & t1, Touch const & t2, bool i
   ASSERT_EQUAL(m_state, STATE_EMPTY, ());
   m_state = STATE_TAP_TWO_FINGERS;
   m_isTwoFingersTapPossible = isTapPossible;
+  m_isTwoFingersMoved = false;
   m_twoFingersTouches[0] = t1.m_location;
   m_twoFingersTouches[1] = t2.m_location;
+  m_twoFingersWaitSec = 0.0;
 }
 
-// It is a tilt when two fingers that are side by side both go up or both go down. Anything else is a scale, which is
-// also a rotation and a move, and it has to begin as soon as one finger shows that it is not a tilt.
+// It is a tilt when both fingers go up or both go down, however uneven the hand is. Anything else is a scale, which is
+// also a rotation and a move. A pinch, a rotation with both fingers and a way to the side are clear at once. One finger
+// that goes up while the other rests is either a rotation around it or the beginning of a tilt, see the wait below.
 UserEventStream::TwoFingersGesture UserEventStream::RecognizeTwoFingers(Touch const & t1, Touch const & t2) const
 {
   m2::PointD const start1(m_twoFingersTouches[0]);
   m2::PointD const start2(m_twoFingersTouches[1]);
   m2::PointD const between = start2 - start1;
-  if (!m_isTiltAllowed || std::fabs(between.y) > std::fabs(between.x))
+  if (!m_isTiltAllowed || std::fabs(between.y) > kTiltFingersSlope * std::fabs(between.x))
     return TwoFingersGesture::Scale;
 
   // Nothing to tilt when the map is zoomed out.
@@ -1211,22 +1229,32 @@ UserEventStream::TwoFingersGesture UserEventStream::RecognizeTwoFingers(Touch co
 
   m2::PointD const way1 = m2::PointD(t1.m_location) - start1;
   m2::PointD const way2 = m2::PointD(t2.m_location) - start2;
-  double const threshold = std::sqrt(m_dragThreshold);
-  double const minWay = std::min(way1.Length(), way2.Length());
-
-  // It covers one finger at rest, a pinch, a rotation: all that changes the vector between the fingers.
-  if ((way2 - way1).Length() > std::max(threshold, kTiltFingersDifference * minWay))
-    return TwoFingersGesture::Scale;
-
   m2::PointD const way = way1 + way2;
   if (std::fabs(way.y) < kTiltDirectionRatio * std::fabs(way.x))
     return TwoFingersGesture::Scale;
 
-  // The second finger is late, wait for it.
-  if (minWay <= threshold)
-    return TwoFingersGesture::Unknown;
+  double const threshold = std::sqrt(m_dragThreshold);
+  double const minWay = std::min(way1.Length(), way2.Length());
+  double const maxWay = std::max(way1.Length(), way2.Length());
 
-  return way1.y * way2.y > 0.0 ? TwoFingersGesture::Tilt : TwoFingersGesture::Scale;
+  // Less than this is a tremor of a finger at rest, it has no direction.
+  if (minWay > kRestingFingerWay * threshold &&
+      m2::DotProduct(way1, way2) < kTiltFingersCos * way1.Length() * way2.Length())
+  {
+    return TwoFingersGesture::Scale;
+  }
+
+  if (minWay > threshold)
+    return TwoFingersGesture::Tilt;
+
+  // A pinch with one finger at rest.
+  if (std::fabs((between + way2 - way1).Length() - between.Length()) > threshold)
+    return TwoFingersGesture::Scale;
+
+  // The other finger is late or slow.
+  if (m_twoFingersWaitSec > kLateFingerSec && minWay < kSlowFingerRatio * maxWay)
+    return TwoFingersGesture::Scale;
+  return TwoFingersGesture::Unknown;
 }
 
 void UserEventStream::BeginTwoFingersGesture(TwoFingersGesture gesture, Touch const & t1, Touch const & t2)

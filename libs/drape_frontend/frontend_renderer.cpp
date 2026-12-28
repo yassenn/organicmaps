@@ -1965,6 +1965,7 @@ void FrontendRenderer::RenderFrame()
   InterpolationHolder::Instance().Advance(m_frameData.m_frameTime);
   AnimationSystem::Instance().Advance(m_frameData.m_frameTime);
   m_userEventStream.AdvanceAutoTilt(m_frameData.m_frameTime);
+  m_userEventStream.AdvanceTwoFingers(m_frameData.m_frameTime);
   m_myPositionController->AdvancePitch(m_frameData.m_frameTime);
 
   // On the first inactive frame we invalidate overlay tree.
