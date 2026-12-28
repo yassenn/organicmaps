@@ -65,7 +65,8 @@ class DataMoveTest {
 
     private fun fillApp() {
         bookmark.fill("<kml>Home</kml>")
-        settings.fill("MeasurementUnits=Metric\nStoragePath=/data/app.debug/files/\nGpsTrackingEnabled=true\nNight3d=true\n")
+        val kept = "StoragePath=/data/app.debug/files/\nGpsTrackingEnabled=true\n"
+        settings.fill("MeasurementUnits=Metric\n${kept}Night3d=true\n")
         learnedTimes.fill("learned")
         habits.fill("habits")
         File(context.filesDir, "timetables/es.sctt").fill("big")
