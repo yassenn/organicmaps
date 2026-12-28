@@ -54,7 +54,7 @@ object DgtCameraSync {
     val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val now = System.currentTimeMillis()
     val stale = prefs.getInt(KEY_PARSER_VERSION, 0) < PARSER_VERSION
-    if (!force && !stale && now - prefs.getLong(KEY_LAST_OK, 0L) < INTERVAL_MS) return false
+    if (!force && !stale && now - prefs.getLong(KEY_LAST_OK, 0L) in 0 until INTERVAL_MS) return false
     if (!running.compareAndSet(false, true)) return false
     var changed = false
     val store = HazardStore(app)

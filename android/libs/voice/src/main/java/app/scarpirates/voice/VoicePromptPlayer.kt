@@ -19,27 +19,30 @@ fun interface SpeechSink {
  */
 class VoicePromptPlayer(private val sink: SpeechSink) {
     fun play(source: VoicePromptSource, fallbackText: String) {
-        if (source is VoicePromptSource.CustomRecording && playFile(source.file)) return
+        if (source is VoicePromptSource.CustomRecording && playFile(source.file, fallbackText)) return
         sink.speak(fallbackText)
     }
 
-    private fun playFile(file: File): Boolean =
-        try {
-            MediaPlayer().apply {
-                setDataSource(file.absolutePath)
-                setOnCompletionListener { it.release() }
-                setOnErrorListener { mp, _, _ ->
-                    mp.release()
-                    true
-                }
-                prepare()
-                start()
+    private fun playFile(file: File, fallbackText: String): Boolean {
+        val player = MediaPlayer()
+        return try {
+            player.setDataSource(file.absolutePath)
+            player.setOnCompletionListener { it.release() }
+            player.prepare()
+            // From here on an error comes to the listener only; before, it is thrown.
+            player.setOnErrorListener { mp, _, _ ->
+                mp.release()
+                sink.speak(fallbackText)
+                true
             }
+            player.start()
             true
         } catch (e: Exception) {
             Log.w(TAG, "Custom prompt playback failed, falling back to TTS", e)
+            player.release()
             false
         }
+    }
 
     private companion object {
         const val TAG = "VoicePromptPlayer"

@@ -168,4 +168,18 @@ class BugHunt20261228Test {
     }
     assertEquals(1, RoutePath.builds.get() - before)
   }
+
+  @Test
+  fun afterTheClockIsSetBackAreasAreFetchedAgain() {
+    val file = java.io.File.createTempFile("tiles", ".json").apply { delete() }
+    val cache = OpenAreaCache(file)
+    val tile = GeoBox(40.0, -3.0, 40.1, -2.9)
+    cache.markOk("osm", tile, t0)
+    assertTrue(cache.skip("osm", tile, t0 + 1_000))
+    assertTrue(!cache.skip("osm", tile, t0 - 30 * 86_400_000L))
+    cache.markFailed("dgt", tile, t0, 60_000)
+    assertTrue(cache.skip("dgt", tile, t0 + 1_000))
+    assertTrue(!cache.skip("dgt", tile, t0 - 30 * 86_400_000L))
+    file.delete()
+  }
 }
