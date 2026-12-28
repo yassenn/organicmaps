@@ -10,6 +10,8 @@
 #include "geometry/mercator.hpp"
 
 #include <cmath>
+#include <memory>
+#include <utility>
 #include <vector>
 
 // The nearest road point to a start, a stop or a finish may be exactly a junction. The route has a part of a road
@@ -115,5 +117,96 @@ UNIT_TEST(Morocco_HassanTower_Pedestrian)
 UNIT_TEST(Morocco_HassanTower_Car)
 {
   TestPlaces(VehicleType::Car);
+}
+
+using Turns = std::vector<std::pair<CarDirection, uint32_t>>;
+
+std::shared_ptr<Route> GetRoute(VehicleType type, std::vector<m2::PointD> points)
+{
+  auto const [route, code] =
+      integration::CalculateRoute(integration::GetVehicleComponents(type), Checkpoints(std::move(points)), {});
+  TEST_EQUAL(code, RouterResultCode::NoError, (type));
+  return route;
+}
+
+Turns GetTurns(Route const & route)
+{
+  Turns turns;
+  for (auto const & s : route.GetRouteSegments())
+    if (!s.GetTurn().IsTurnNone())
+      turns.emplace_back(s.GetTurn().m_turn, s.GetTurn().m_exitNum);
+  return turns;
+}
+
+// Makes a stop at every junction of the last roundabout. |expectedWithLap| is for the entry and the exit, if the way
+// through these stops has one more lap.
+void TestStopsAtRoundabout(VehicleType type, ms::LatLon const & start, ms::LatLon const & finish,
+                           Turns const & expected, Turns const & expectedWithLap = {})
+{
+  auto const from = mercator::FromLatLon(start);
+  auto const to = mercator::FromLatLon(finish);
+  auto const route = GetRoute(type, {from, to});
+  TEST_EQUAL(GetTurns(*route), expected, (type, start));
+
+  auto const & segments = route->GetRouteSegments();
+  size_t enterIdx = 0;
+  for (size_t i = 0; i < segments.size(); ++i)
+    if (segments[i].GetTurn().m_turn == CarDirection::EnterRoundAbout)
+      enterIdx = i;
+
+  size_t stopsCount = 0;
+  for (size_t i = enterIdx; i < segments.size(); ++i)
+  {
+    auto const & s = segments[i];
+    auto const turn = s.GetTurn().m_turn;
+    bool const isEnter = turn == CarDirection::EnterRoundAbout;
+    bool const isLeave = turn == CarDirection::LeaveRoundAbout;
+
+    auto const stop = s.GetJunction().GetPoint();
+    auto const withStop = GetRoute(type, {from, stop, to});
+    ++stopsCount;
+
+    bool const hasLap = withStop->GetTotalDistanceMeters() > route->GetTotalDistanceMeters() + 15.0;
+    TEST(!hasLap || ((isEnter || isLeave) && !expectedWithLap.empty()), (type, mercator::ToLatLon(stop)));
+    TEST_EQUAL(GetTurns(*withStop), hasLap ? expectedWithLap : expected, (type, mercator::ToLatLon(stop)));
+
+    if (isLeave)
+      break;
+  }
+  TEST_GREATER(stopsCount, 3, (type, start));
+}
+
+Turns const kSecondExit = {{CarDirection::EnterRoundAbout, 2},
+                           {CarDirection::LeaveRoundAbout, 2},
+                           {CarDirection::ReachedYourDestination, 0}};
+
+UNIT_TEST(Spain_RoundaboutStops_Car)
+{
+  TestStopsAtRoundabout(VehicleType::Car, {41.2385879, 1.80691169}, {41.2436906, 1.80535601},
+                        {{CarDirection::EnterRoundAbout, 2},
+                         {CarDirection::LeaveRoundAbout, 2},
+                         {CarDirection::TurnSlightLeft, 0},
+                         {CarDirection::ReachedYourDestination, 0}});
+}
+
+// The way through the stops at the entry and at the exit makes one more lap with 3 exits.
+UNIT_TEST(Spain_RoundaboutStops_CarWithLap)
+{
+  TestStopsAtRoundabout(VehicleType::Car, {41.2476111, 1.80568056}, {41.2527393, 1.7959951},
+                        {{CarDirection::EnterRoundAbout, 2},
+                         {CarDirection::LeaveRoundAbout, 2},
+                         {CarDirection::EnterRoundAbout, 2},
+                         {CarDirection::LeaveRoundAbout, 2},
+                         {CarDirection::ReachedYourDestination, 0}},
+                        {{CarDirection::EnterRoundAbout, 2},
+                         {CarDirection::LeaveRoundAbout, 2},
+                         {CarDirection::EnterRoundAbout, 5},
+                         {CarDirection::LeaveRoundAbout, 5},
+                         {CarDirection::ReachedYourDestination, 0}});
+}
+
+UNIT_TEST(Spain_RoundaboutStops_Bicycle)
+{
+  TestStopsAtRoundabout(VehicleType::Bicycle, {41.2324541, 1.78875314}, {41.2340618, 1.7810552}, kSecondExit);
 }
 }  // namespace turn_at_junction_tests

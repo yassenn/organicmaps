@@ -650,7 +650,8 @@ private:
   static m2::PointD Node(uint32_t road, bool end)
   {
     // Meters from the center of the roundabout, the traffic is counterclockwise.
-    static vector<m2::PointD> const nodes = {{0, -120}, {0, -20}, {20, 0}, {0, 20}, {0, 120}, {100, 120}};
+    static vector<m2::PointD> const nodes = {{0, -300}, {0, -100}, {100, 0},
+                                               {0, 100},  {0, 300},  {200, 300}};
     auto const & n = nodes[road + (end ? 1 : 0)];
     return mercator::GetSmPoint(mercator::FromLatLon(34.0, -6.8), n.x, n.y);
   }
@@ -749,6 +750,9 @@ void TestStopAtRoundabout(RouteViaRoundabout::Road stopRoad, vector<double> cons
   }
 }
 
+// Far stops are needed, because GetTurnInfo() depends on lengths: at least 10 m for bicycle and 100 m for car.
+vector<double> const kStopOffsetsM = {0.0, 3.0, -3.0, 15.0, -15.0, 150.0, -150.0};
+
 vector<pair<CarDirection, uint32_t>> const kSecondExitThenRight = {{CarDirection::EnterRoundAbout, 2},
                                                                    {CarDirection::LeaveRoundAbout, 2},
                                                                    {CarDirection::TurnRight, 0},
@@ -765,17 +769,17 @@ UNIT_TEST(Roundabout_WithoutStop)
 
 UNIT_TEST(Roundabout_StopAtEntry)
 {
-  TestStopAtRoundabout(RouteViaRoundabout::Entry, {0.0, 3.0, -3.0}, kSecondExitThenRight);
+  TestStopAtRoundabout(RouteViaRoundabout::Entry, kStopOffsetsM, kSecondExitThenRight);
 }
 
 UNIT_TEST(Roundabout_StopAtSkippedExit)
 {
-  TestStopAtRoundabout(RouteViaRoundabout::Ring1, {0.0, 3.0, -3.0}, kSecondExitThenRight);
+  TestStopAtRoundabout(RouteViaRoundabout::Ring1, kStopOffsetsM, kSecondExitThenRight);
 }
 
 UNIT_TEST(Roundabout_StopAtExit)
 {
-  TestStopAtRoundabout(RouteViaRoundabout::Ring2, {0.0, 3.0, -3.0}, kSecondExitThenRight);
+  TestStopAtRoundabout(RouteViaRoundabout::Ring2, kStopOffsetsM, kSecondExitThenRight);
 }
 
 // There is no turn instruction when setting off exactly from a junction, the same as at the start of any route.
@@ -785,5 +789,40 @@ UNIT_TEST(Roundabout_StopAtNextJunction)
                        {{CarDirection::EnterRoundAbout, 2},
                         {CarDirection::LeaveRoundAbout, 2},
                         {CarDirection::ReachedYourDestination, 0}});
+}
+
+template <typename Engine>
+void TestNoTurnFromStopToRoad(VehicleType vehicleType)
+{
+  using Route = RouteViaRoundabout;
+
+  auto numMwmIds = make_shared<NumMwmIds>();
+  numMwmIds->RegisterFile(platform::CountryFile("0"));
+  FrozenDataSource dataSource;
+  MwmDataSource routingSource(dataSource, numMwmIds);
+  TestEngine<Engine> engine(routingSource, numMwmIds);
+
+  for (double const offsetM : kStopOffsetsM)
+  {
+    Route const route(Route::StopKind::IngoingPart, Route::Exit, offsetM, m2::PointD::Zero());
+    auto const & segments = route.GetSegments();
+    // The last road is after the part without length.
+    size_t const last = segments.size() - 3;
+    TEST(IsFakePartWithoutDirection(segments[last - 1]), ());
+
+    TurnItem turn;
+    turn.m_index = static_cast<uint32_t>(last);
+    engine.GetTurnDirection(route, last, *numMwmIds, GetRoutingSettings(vehicleType), turn);
+    TEST(turn.IsTurnNone(), (vehicleType, offsetM, turn));
+  }
+}
+
+// The way from a far stop to a junction isn't a road to turn from.
+UNIT_TEST(Turn_FromFarStopAtJunction)
+{
+  classificator::Load();
+  TestNoTurnFromStopToRoad<CarDirectionsEngine>(VehicleType::Car);
+  TestNoTurnFromStopToRoad<CarDirectionsEngine>(VehicleType::Bicycle);
+  TestNoTurnFromStopToRoad<PedestrianDirectionsEngine>(VehicleType::Pedestrian);
 }
 }  // namespace turn_generator_test
