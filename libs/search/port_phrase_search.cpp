@@ -145,6 +145,42 @@ bool IsPortName(std::string_view name, std::vector<std::string> const & townName
   { return MatchPlaceName(townName, town, true /* isFinished */) >= PlaceMatch::Part; });
 }
 
+void DropArticle(Tokens & name)
+{
+  if (name.size() > 1 && IsArticle(name[0]))
+    name.erase(name.begin());
+}
+
+// Boats also stop at the places that are not ports, e.g. river boats or tours.
+bool IsFerryPort(FeatureType & ft, std::vector<std::string> const & townNames)
+{
+  std::vector<Tokens> towns;
+  for (auto const & names : townNames)
+    strings::Tokenize(names, ";/", [&towns](std::string_view name)
+    {
+      towns.push_back(NormalizeAndTokenizeString(name));
+      DropArticle(towns.back());
+    });
+
+  // "Terminal portuaria", "Gare Maritime", "Estació Marítima".
+  auto const isPortWord = [](strings::UniString const & token)
+  {
+    auto const word = strings::ToUtf8(token);
+    return base::IsExist(kPortWords, word) || word.starts_with("terminal") || word.starts_with("maritim") ||
+           word.starts_with("portuari");
+  };
+
+  bool isPort = false;
+  ForEachNamePart(ft, [&](std::string_view name)
+  {
+    auto const tokens = NormalizeAndTokenizeString(name);
+    auto const hasTown = [&tokens](Tokens const & town)
+    { return !town.empty() && std::search(tokens.begin(), tokens.end(), town.begin(), town.end()) != tokens.end(); };
+    isPort = isPort || base::AnyOf(tokens, isPortWord) || base::AnyOf(towns, hasTown);
+  });
+  return isPort;
+}
+
 // Runs on the search thread only.
 class PortSearch
 {
@@ -303,7 +339,7 @@ private:
       found = FindNamedPort(context, townNames, town->m_center, std::max(radius, kMinPortRadiusMeters));
       if (!found)
       {
-        found = FindFerryTerminal(context, town->m_center, std::max(radius, kMinFerryRadiusMeters));
+        found = FindFerryTerminal(context, townNames, town->m_center, std::max(radius, kMinFerryRadiusMeters));
         m_isNamedPort = false;
       }
     }
@@ -367,8 +403,7 @@ private:
       {
         auto tokens = NormalizeAndTokenizeString(name);
         // "Porto do Grove" is the port of "O Grove".
-        if (tokens.size() > 1 && IsArticle(tokens[0]))
-          tokens.erase(tokens.begin());
+        DropArticle(tokens);
         base::EraseIf(tokens, &IsStopWord);
         if (tokens.empty() || !checked.insert(tokens).second)
           return;
@@ -403,8 +438,9 @@ private:
     return port;
   }
 
-  // The nearest one.
-  std::optional<FeatureID> FindFerryTerminal(MwmContext const & context, m2::PointD const & center, double radius) const
+  // The nearest one with a suitable name.
+  std::optional<FeatureID> FindFerryTerminal(MwmContext const & context, std::vector<std::string> const & townNames,
+                                             m2::PointD const & center, double radius) const
   {
     std::optional<FeatureID> ferry;
     double best = radius;
@@ -415,7 +451,7 @@ private:
       LoadFeature(FeatureID(context.GetId(), base::asserted_cast<uint32_t>(index)), [&](FeatureType & ft)
       {
         double const distance = mercator::DistanceOnEarth(feature::GetCenter(ft), center);
-        if (distance > best || ft.GetReadableName().empty())
+        if (distance > best || !IsFerryPort(ft, townNames))
           return;
         best = distance;
         ferry = ft.GetID();
