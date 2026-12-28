@@ -342,16 +342,19 @@ registerCheckApkPermissionsTasks(project, allowedPermissions, flavorPermissions)
 // Offline timetables made with tools/python/timetables: -PtimetablesDir=<folder with .sctt files>. They stay outside
 // the repository. Without the property the app has no timetables. They are compressed in the apk, see TimetableFiles.kt.
 abstract class PackTimetables extends DefaultTask {
-  @InputDirectory
-  @PathSensitive(PathSensitivity.RELATIVE)
+  @Internal
   abstract DirectoryProperty getSourceDir()
+
+  @InputFiles
+  @PathSensitive(PathSensitivity.NAME_ONLY)
+  FileCollection getSources() { return sourceDir.asFileTree.matching { include '*.sctt' } }
 
   @OutputDirectory
   abstract DirectoryProperty getOutputDir()
 
   @TaskAction
   void pack() {
-    def files = sourceDir.get().asFile.listFiles().findAll { it.file && it.name.endsWith('.sctt') }
+    def files = sources.files
     if (files.isEmpty())
       throw new GradleException("There are no .sctt files in ${sourceDir.get().asFile}")
     def target = new File(outputDir.get().asFile, 'timetables')

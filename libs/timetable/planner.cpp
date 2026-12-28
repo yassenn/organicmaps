@@ -152,13 +152,17 @@ public:
   };
 
   /// The best value at the target with exactly n rides, when it is better than with fewer ones.
-  std::vector<std::pair<size_t, int32_t>> Run(int32_t time, size_t maxRides)
+  /// |other| is the search in the other direction whose result this one refines: a stop that it could not reach in time
+  /// is of no use here.
+  std::vector<std::pair<size_t, int32_t>> Run(int32_t time, size_t maxRides, Search<!kForward> const * other = nullptr)
   {
+    m_otherLeave = other ? other->m_bestLeave.data() : nullptr;
     std::fill(m_bestLeave.begin(), m_bestLeave.end(), kNever);
     std::fill(m_bestReady.begin(), m_bestReady.end(), kNever);
     m_rounds.resize(std::max(m_rounds.size(), maxRides + 1));
-    for (auto & round : m_rounds)
+    for (size_t i = 0; i <= maxRides; ++i)
     {
+      auto & round = m_rounds[i];
       round.m_ready.assign(m_bestReady.size(), {});
       round.m_leave.assign(m_bestReady.size(), {});
       round.m_target = {};
@@ -274,9 +278,15 @@ private:
     Target m_target;
   };
 
+  bool IsUsefulReady(StopId stop, int32_t value) const
+  {
+    // The other search counts time the other way round.
+    return value < m_bestReady[stop] && value <= m_limit && (!m_otherLeave || m_otherLeave[stop] <= -value);
+  }
+
   bool SetReady(size_t round, StopId stop, int32_t value, StopId from)
   {
-    if (value >= m_bestReady[stop] || value > m_limit)
+    if (!IsUsefulReady(stop, value))
       return false;
     m_bestReady[stop] = value;
     m_rounds[round].m_ready[stop] = {value, from};
@@ -443,8 +453,10 @@ private:
       {
         int32_t const walk =
             kForward ? m_context.GetWalk(stop, other, estimate) : m_context.GetWalk(other, stop, estimate);
+        if (walk == kNever || !IsUsefulReady(other, value + walk + static_cast<int32_t>(kChangeMinutes)))
+          continue;
         int32_t const wait = kForward ? GetTransfer(stop, other) : GetTransfer(other, stop);
-        if (walk != kNever && wait != kNever)
+        if (wait != kNever)
           SetReady(round, other, value + std::max(walk + static_cast<int32_t>(kChangeMinutes), wait), stop);
       }
     }
@@ -485,8 +497,12 @@ private:
     legs.push_back(leg);
   }
 
+  template <bool>
+  friend class Search;
+
   Context & m_context;
   Planner const & m_planner;
+  int32_t const * m_otherLeave = nullptr;
   std::vector<int32_t> m_bestLeave, m_bestReady, m_targetWalk;
   std::vector<uint32_t> m_firstPosition;  // For each pattern: where the first passenger may enter in this round.
   std::vector<uint32_t> m_patterns;
@@ -651,7 +667,7 @@ std::vector<Journey> Planner::FindJourneys(Context & context) const
     std::optional<int32_t> next;
     for (auto const & [rides, best] : variants)
     {
-      auto const tight = second.Run(best, rides);
+      auto const tight = second.Run(best, rides, &first);
       if (tight.empty())
         continue;
       add(second.GetJourney(tight.back().first));
