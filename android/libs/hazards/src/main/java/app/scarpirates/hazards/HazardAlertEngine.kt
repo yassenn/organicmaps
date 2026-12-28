@@ -635,18 +635,14 @@ class HazardAlertEngine(
     val delta = abs(hazardBearing - bearing)
     val halfPlane = minOf(delta, 360.0 - delta) // 0..180
     if (halfPlane > 90.0) return true
-    val h = hazard.watchedHeading ?: return false
+    val h = hazard.heading ?: return false
     if (HazardRouteFilter.isCamera(hazard.type) && answers[hazard.id] == UserDirection.OURS) return false
     // Directional hazard: suppress only when the driver travels clearly AGAINST the direction
     // the camera enforces (> [HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG] off). The old ±90° window dropped real warnings on
     // curves, roundabouts and rows whose heading is only approximate.
     val hDelta = abs(normalize(h.toDouble()) - bearing)
     val hHalfPlane = minOf(hDelta, 360.0 - hDelta)
-    if (hHalfPlane <= HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG) return false
-    // A section's heading is the straight line between its ends, and the road may run against that in
-    // a bend: only a driver who also comes from its far end is going the other way.
-    val (first, last) = hazard.line?.let { it.first() to it.last() } ?: return true
-    return distanceMeters(fix.lat, fix.lon, last[0], last[1]) < distanceMeters(fix.lat, fix.lon, first[0], first[1])
+    return hHalfPlane > HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG
   }
 
   private fun normalize(deg: Double): Double = ((deg % 360.0) + 360.0) % 360.0
