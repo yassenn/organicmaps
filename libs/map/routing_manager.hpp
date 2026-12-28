@@ -6,6 +6,7 @@
 #include "map/route_highlights.hpp"
 #include "map/routing_mark.hpp"
 #include "map/transit/transit_display.hpp"
+#include "map/road_closure.hpp"
 #include "map/transit/transit_reader.hpp"
 
 #include "routing/following_info.hpp"
@@ -470,6 +471,9 @@ private:
 
   std::shared_ptr<routing::NumMwmIds> m_numMwmIDs;
   traffic::AllMwmTrafficInfo m_roadBlocks;
+  using RouteBlock = std::pair<std::string /* country */, traffic::TrafficInfo::RoadSegmentId>;
+  road_closure::RouteBlocks<RouteBlock> m_routeBlocks;
+  bool m_isRouteCheckPending = false;  // The blocks changed while a route was being built.
   std::shared_ptr<m4::Tree<routing::NumMwmId>> m_numMwmTree;
 
   TransitReadManager * m_transitReadManager = nullptr;

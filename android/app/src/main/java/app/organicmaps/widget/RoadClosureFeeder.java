@@ -7,6 +7,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.UiThread;
 import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
@@ -39,6 +40,7 @@ public final class RoadClosureFeeder
 
   private static final int FIRST_READ_MS = 1_000;
   private static final int LONGEST_READ_MS = 4_000;
+  private static final long BUILDING_RETRY_MS = 3_000;
 
   private final ExecutorService mExecutor = Executors.newSingleThreadExecutor();
   // Of all activities: the maps are read once, and neither the jams nor a new report wait for that.
@@ -46,6 +48,8 @@ public final class RoadClosureFeeder
   private static volatile RoadClosures.Result sLatest;
   private final Handler mMainHandler = new Handler(Looper.getMainLooper());
   private long mLastRefreshMs;
+  @Nullable
+  private Runnable mRetry;
 
   /** Reads the closures and jams off the UI thread, then feeds them to the router on it. */
   @UiThread
@@ -116,10 +120,16 @@ public final class RoadClosureFeeder
   }
 
   @UiThread
-  private static void applyClosures(@NonNull Context context, @NonNull RoadClosures.Result closures)
+  private void applyClosures(@NonNull Context context, @NonNull RoadClosures.Result closures)
   {
     if (closures != sLatest)
       return;
+    // The engine does not disturb a route that is being built: it looks at it once it is there.
+    if (mRetry != null)
+      mMainHandler.removeCallbacks(mRetry);
+    mRetry = RoutingController.get().isBuilding() ? () -> applyClosures(context, closures) : null;
+    if (mRetry != null)
+      mMainHandler.postDelayed(mRetry, BUILDING_RETRY_MS);
     final boolean rerouting = Framework.nativeSetRoadClosures(closures.latLons, closures.roads, closures.directions);
     if (rerouting && RoutingController.get().isNavigating())
       Toast.makeText(context, R.string.scar_road_closed_rerouting, Toast.LENGTH_LONG).show();

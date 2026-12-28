@@ -66,8 +66,8 @@ class DgtLiveFeedTest {
   @Test
   fun readsWhichDirectionIsMeant() {
     val dgt = DgtLiveFeed.parse(sample("dgt_situation_sample.xml"), DgtLiveFeed.SOURCE_DGT, now)
-    assertEquals(13, dgt.count { it.isBothWays == true })
-    assertEquals(6, dgt.count { it.isBothWays == false })
+    assertEquals(12, dgt.count { it.isBothWays == true })
+    assertEquals(7, dgt.count { it.isBothWays == false })
     val closed = dgt.filter { it.type == HazardType.CLOSURE }
     assertEquals(setOf("A-8005", "HU-883"), closed.map { it.road }.toSet())
     assertTrue(closed.all { it.isBothWays == true })

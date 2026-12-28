@@ -12,6 +12,7 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <tuple>
@@ -79,7 +80,11 @@ RoadsAround MakeReader(DataSource const & dataSource);
 class Finder
 {
 public:
-  explicit Finder(RoadsAround && roadsAround) : m_roadsAround(std::move(roadsAround)) {}
+  /// \param retryAfter a closure whose maps could not be read is not tried again before that.
+  explicit Finder(RoadsAround && roadsAround, std::chrono::milliseconds retryAfter = std::chrono::seconds(50))
+    : m_roadsAround(std::move(roadsAround))
+    , m_retryAfter(retryAfter)
+  {}
 
   /// Reads the closures that are not known yet from the maps, in their order, for |budget| and at least one.
   /// \param mapsGeneration a higher number whenever a map was added or removed.
@@ -95,11 +100,34 @@ private:
     ClosedSegments m_segments;
     uint64_t m_mapsGeneration = 0;
     uint64_t m_lastAsked = 0;
+    std::optional<std::chrono::steady_clock::time_point> m_failedAt;
   };
 
   RoadsAround const m_roadsAround;
+  std::chrono::milliseconds const m_retryAfter;
   mutable std::mutex m_mutex;  // Not held while the maps are read: the UI thread must not wait for that.
   std::map<Closure, Found> m_found;
   uint64_t m_asked = 0;
+};
+
+/// Tells when a route has to be built again because of closures: once for each closed segment on it. A route that
+/// cannot avoid one, or is still being built, is not built again whenever some other road is closed or opened.
+template <typename Segment>
+class RouteBlocks
+{
+public:
+  /// \param onRoute the closed segments that the route takes.
+  /// \param isClosed whether a segment is closed now.
+  template <typename IsClosed>
+  bool IsRebuildNeeded(std::set<Segment> const & onRoute, IsClosed && isClosed)
+  {
+    std::erase_if(m_known, [&isClosed](Segment const & segment) { return !isClosed(segment); });
+    auto const before = m_known.size();
+    m_known.insert(onRoute.begin(), onRoute.end());
+    return m_known.size() != before;
+  }
+
+private:
+  std::set<Segment> m_known;
 };
 }  // namespace road_closure

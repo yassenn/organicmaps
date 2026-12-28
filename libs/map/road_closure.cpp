@@ -355,17 +355,31 @@ void CloseAt(m2::PointD const & pt, m2::PointD const & course, Closure const & c
   }
   if (!numbered.empty())
     roads = std::move(numbered);
+  else if (!closure.m_road.empty())
+  {
+    // The number may be missing in the map, but it is no road with another one.
+    std::erase_if(roads, [](Road const & road)
+    { return road.m_isRoundabout || road_speed_limit::HaveCommonNumber(road.m_ref, road.m_ref); });
+  }
 
   auto const courseOf = [](Road const & road, size_t s) { return road.m_points[s + 1] - road.m_points[s]; };
-  // Nearest road, but for those that only go against |course|.
+  // 1: along |course|, -1: against it, 0: hard to tell, as |course| is the straight line between the ends.
+  auto const compare = [](m2::PointD const & course, m2::PointD const & roadCourse)
+  {
+    double const along = m2::DotProduct(course, roadCourse);
+    double const clearly = 0.5 * course.Length() * roadCourse.Length();  // within 60 degrees
+    return along > clearly ? 1 : along < -clearly ? -1 : 0;
+  };
+  // The nearest road, but no one-way road that may go another way than |course|.
   auto const closeNearest = [&](m2::PointD const & course)
   {
+    bool const isAnyCourse = course.IsAlmostZero();
     Road const * best = nullptr;
     Place bestPlace;
     for (auto const & road : roads)
     {
       auto const place = Project(road, pt);
-      if (road.m_isOneWay && m2::DotProduct(course, courseOf(road, place.m_segmentIdx)) < 0.0)
+      if (road.m_isOneWay && !isAnyCourse && compare(course, courseOf(road, place.m_segmentIdx)) <= 0)
         continue;
       if (place.m_distanceM < bestPlace.m_distanceM)
       {
@@ -376,9 +390,9 @@ void CloseAt(m2::PointD const & pt, m2::PointD const & course, Closure const & c
     if (!best)
       return best;
     auto const s = bestPlace.m_segmentIdx;
-    double const along = m2::DotProduct(course, courseOf(*best, s));
+    int const along = isAnyCourse ? 0 : compare(course, courseOf(*best, s));
     for (bool const isForward : {true, false})
-      if (along == 0.0 || isForward == (along > 0.0))
+      if (along == 0 || isForward == (along > 0))
         closed.insert({best->m_id, static_cast<uint16_t>(s), isForward});
     return best;
   };
@@ -499,8 +513,13 @@ bool Finder::Read(std::vector<Closure> const & closures, uint64_t mapsGeneration
   {
     {
       std::lock_guard lock(m_mutex);
-      if (auto const it = m_found.find(closure); it != m_found.end() && it->second.m_mapsGeneration >= mapsGeneration)
-        continue;
+      if (auto const it = m_found.find(closure); it != m_found.end())
+      {
+        auto const & found = it->second;
+        if (found.m_failedAt ? std::chrono::steady_clock::now() - *found.m_failedAt < m_retryAfter
+                             : found.m_mapsGeneration >= mapsGeneration)
+          continue;
+      }
     }
     if (!isFirst && std::chrono::steady_clock::now() - start >= budget)
       return false;
@@ -510,12 +529,16 @@ bool Finder::Read(std::vector<Closure> const & closures, uint64_t mapsGeneration
       auto segments = FindClosedSegments(closure, m_roadsAround);
       std::lock_guard lock(m_mutex);
       if (auto & found = m_found[closure]; found.m_mapsGeneration <= mapsGeneration)
-        found = {std::move(segments), mapsGeneration, asked};
+        found = {std::move(segments), mapsGeneration, asked, {}};
     }
     catch (RootException const & e)
     {
-      // Not remembered: the next refresh tries again.
       LOG(LWARNING, ("Can't read the roads of a closure:", e.Msg()));
+      // The others have their turn first.
+      std::lock_guard lock(m_mutex);
+      auto & found = m_found[closure];
+      found.m_failedAt = std::chrono::steady_clock::now();
+      found.m_lastAsked = asked;
     }
   }
   return true;

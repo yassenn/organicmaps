@@ -9,7 +9,9 @@
 #include "base/exception.hpp"
 
 #include <chrono>
+#include <set>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -183,6 +185,45 @@ UNIT_TEST(RoadClosure_NoEndOnTheOpenCarriageway)
   TEST_EQUAL(map.Find(Place(1900, 5), Place(100, 5), "A-7"), "0.0>", ());
 }
 
+UNIT_TEST(RoadClosure_NoRoadWithAnotherNumberAtTheEnds)
+{
+  Map map;
+  map.Add("CM-10", {{0, 10}, {1000, 10}});
+  map.Add("", {{0, 30}, {1000, 30}});
+  TEST_EQUAL(map.Find(Place(500, 0), Place(500, 0), "N-340", Direction::Unknown), "1.0< 1.0>", ());
+  map.m_roads.pop_back();
+  TEST_EQUAL(map.Find(Place(500, 0), Place(500, 0), "N-340", Direction::Unknown), "", ());
+}
+
+UNIT_TEST(RoadClosure_DirectionIsOpenWhereAnEndLiesAcross)
+{
+  // The road cannot be followed, and at its first end it runs west, a little back, before it turns north.
+  Map map;
+  map.Add("N-1", {{0, 0}, {-100, -500}});
+  map.Add("N-1", {{3000, 0}, {4000, 0}});
+  TEST_EQUAL(map.Find(Place(-50, -250), Place(3500, 0), "N-1"), "0.0< 0.0> 1.0>", ());
+  map.m_roads[0].m_isOneWay = true;
+  TEST_EQUAL(map.Find(Place(-50, -250), Place(3500, 0), "N-1"), "1.0>", ());
+}
+
+UNIT_TEST(RoadClosure_RouteIsBuiltAgainOncePerBlock)
+{
+  road_closure::RouteBlocks<int> blocks;
+  std::set<int> closed = {1, 2};
+  auto const isClosed = [&closed](int segment) { return closed.count(segment) != 0; };
+  TEST(!blocks.IsRebuildNeeded({}, isClosed), ());
+  TEST(blocks.IsRebuildNeeded({1}, isClosed), ());
+  // It cannot avoid 1, and a road elsewhere is closed.
+  closed.insert(3);
+  TEST(!blocks.IsRebuildNeeded({1}, isClosed), ());
+  TEST(blocks.IsRebuildNeeded({1, 2}, isClosed), ());
+  // Opened, then closed again.
+  closed.erase(1);
+  TEST(!blocks.IsRebuildNeeded({2}, isClosed), ());
+  closed.insert(1);
+  TEST(blocks.IsRebuildNeeded({1, 2}, isClosed), ());
+}
+
 UNIT_TEST(RoadClosure_FindsTheFartherCarriageway)
 {
   Map map;
@@ -264,16 +305,26 @@ UNIT_TEST(RoadClosure_AFailedReadIsTriedAgain)
   Map map;
   map.Add("N-1", {{0, 0}, {1000, 0}});
   bool isBroken = true;
+  size_t failures = 0;
   road_closure::Finder finder([&](m2::PointD const &, double)
   {
     if (isBroken)
+    {
+      ++failures;
       MYTHROW(RootException, ("no map"));
+    }
     return map.m_roads;
-  });
-  std::vector<Closure> const closures = {{Place(100, 0), Place(900, 0), "N-1", Direction::OneWay}};
-  TEST(finder.Read(closures, 1, 1min), ());
+  }, 200ms);
+  std::vector<Closure> const closures = {{Place(100, 0), Place(900, 0), "N-1", Direction::OneWay},
+                                         {Place(200, 0), Place(900, 0), "N-1", Direction::OneWay}};
+  // Without time one at a time, and it comes to an end.
+  TEST(!finder.Read(closures, 1, 0ms), ());
+  TEST(finder.Read(closures, 1, 0ms), ());
+  TEST(finder.Read(closures, 1, 0ms), ());
   TEST_EQUAL(ToString(finder.Get(closures)), "", ());
+  TEST_EQUAL(failures, 2, ());
   isBroken = false;
+  std::this_thread::sleep_for(250ms);
   TEST(finder.Read(closures, 1, 1min), ());
   TEST_EQUAL(ToString(finder.Get(closures)), "0.0>", ());
 }
