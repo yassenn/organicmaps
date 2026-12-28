@@ -18,6 +18,8 @@
   <dimen name="scar_radar_here_small_height">56dp</dimen>
   <!-- The speed box and the limit, under it or beside it; they grow with the font size. -->
   <dimen name="scar_radar_here_speed_width">136sp</dimen>
+  <!-- The round buttons of the end side and a gap: the nickname card ends before them. -->
+  <dimen name="driving_nickname_card_end">72dp</dimen>
   <dimen name="scar_radar_here_speed_room">72sp</dimen>
   <dimen name="scar_dock_height">64dp</dimen>
   <dimen name="scar_dock_radius">32dp</dimen>

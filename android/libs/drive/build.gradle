@@ -7,11 +7,19 @@ apply from: "${rootProject.rootDir}/groovy/common-config.gradle"
 android {
   namespace 'app.scarpirates.drive'
   enableKotlin = true  // see app/build.gradle
+
+  testOptions {
+    unitTests.includeAndroidResources = true
+  }
 }
 
 dependencies {
   // App-layer wiring: the round-trip planner JNI bridge lives in :sdk (Framework.java).
   api project(':sdk')
 
+  implementation libs.androidx.core
+
   testImplementation libs.junit
+  testImplementation libs.mockito.core
+  testImplementation libs.robolectric // DrivingHabitsServiceTest
 }

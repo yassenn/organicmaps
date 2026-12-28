@@ -217,6 +217,12 @@
       app:isPreferenceVisible="false"
       android:persistent="false"
       android:order="7" />
+    <Preference
+      android:key="@string/pref_driving_nickname_screen"
+      android:title="@string/driving_nickname"
+      app:singleLineTitle="false"
+      android:persistent="false"
+      android:order="8" />
   </androidx.preference.PreferenceCategory>
   <androidx.preference.PreferenceCategory
     android:key="@string/pref_privacy"

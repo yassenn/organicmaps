@@ -1150,4 +1150,55 @@
     <!-- Hazards settings: where the radar data comes from (licence attributions). -->
     <string name="pref_hazards_sources_title">Radar data sources</string>
     <string name="pref_hazards_sources_summary">Spain: Dirección General de Tráfico (DGT), nap.dgt.es, CC BY. Catalonia: Generalitat de Catalunya, Servei Català de Trànsit, Llicència oberta d’ús d’informació. Morocco: Bulletin officiel n° 7052 (arrêté 3885.21). Data: Lufop.net and OpenStreetMap contributors, ODbL 1.0. © OpenStreetMap contributors, ODbL 1.0.</string>
+
+    <!-- Driving nickname (settings page and the card on the map after a trip) -->
+    <string name="driving_nickname">Driving nickname</string>
+    <string name="driving_nickname_on_summary">Learns from GPS speed and bends how you drive. It all stays on this phone: nothing is sent, and no places are kept. Switch it off when someone else drives, or on a bus or train.</string>
+    <string name="driving_nickname_learning">Still getting to know you</string>
+    <plurals name="driving_nickname_km_left">
+        <item quantity="one">%d km of driving to go until your nickname</item>
+        <item quantity="other">%d km of driving to go until your nickname</item>
+    </plurals>
+    <string name="driving_nickname_after_trip">Your nickname comes after this trip</string>
+    <string name="driving_nickname_habits">Calm to wild</string>
+    <string name="driving_nickname_habits_after_trip">Shown again after this trip</string>
+    <string name="driving_nickname_speed">Speed</string>
+    <string name="driving_nickname_braking">Braking</string>
+    <string name="driving_nickname_cornering">Cornering</string>
+    <string name="driving_nickname_acceleration">Acceleration</string>
+    <string name="driving_nickname_calm">Calm</string>
+    <string name="driving_nickname_relaxed">Relaxed</string>
+    <string name="driving_nickname_lively">Lively</string>
+    <string name="driving_nickname_wild">Wild</string>
+    <string name="driving_nickname_counted">Driving counted</string>
+    <string name="driving_nickname_km">%d km</string>
+    <string name="driving_nickname_erase">Erase what was learned</string>
+    <string name="driving_nickname_erase_question">Erase your nickname and everything learned about your driving? This cannot be undone.</string>
+    <string name="driving_nickname_erase_yes">Erase</string>
+    <string name="driving_nickname_card_first">Your driving nickname</string>
+    <string name="driving_nickname_card_new">Your new driving nickname</string>
+    <string name="driving_nickname_card_note">Learned on this phone only. You can switch it off in Settings.</string>
+    <string name="driving_nickname_card_dismiss">Got it</string>
+    <string name="driving_name_ice_veins">Ice Veins</string>
+    <string name="driving_line_ice_veins">Your coffee sleeps through every bend.</string>
+    <string name="driving_name_smooth_operator">Smooth Operator</string>
+    <string name="driving_line_smooth_operator">Passengers nod off and thank you later.</string>
+    <string name="driving_name_road_captain">Road Captain</string>
+    <string name="driving_line_road_captain">Firm hands, clear course. The road salutes you.</string>
+    <string name="driving_name_lead_foot">Lead Foot</string>
+    <string name="driving_line_lead_foot">Your right foot weighs more than the car. Ease off the speed.</string>
+    <string name="driving_name_brake_burner">Brake Burner</string>
+    <string name="driving_line_brake_burner">Your brakes have asked for a holiday. Ease off the hard braking.</string>
+    <string name="driving_name_corner_hunter">Corner Hunter</string>
+    <string name="driving_line_corner_hunter">Bends hide when they hear you coming. Ease off in the corners.</string>
+    <string name="driving_name_launch_control">Launch Control</string>
+    <string name="driving_line_launch_control">Green light, lift-off. Ease off the hard acceleration.</string>
+    <string name="driving_name_warp_menace">Warp Menace</string>
+    <string name="driving_line_warp_menace">The stars turn into lines when you drive. Ease off the speed.</string>
+    <string name="driving_name_tyre_slayer">Tyre Slayer</string>
+    <string name="driving_line_tyre_slayer">Your tyres have written their will. Ease off the hard braking.</string>
+    <string name="driving_name_drift_demon">Drift Demon</string>
+    <string name="driving_line_drift_demon">You watch the road through the side window. Ease off in the corners.</string>
+    <string name="driving_name_redline_maniac">Redline Maniac</string>
+    <string name="driving_line_redline_maniac">The rev counter has called a lawyer. Ease off the hard acceleration.</string>
 </resources>

@@ -148,6 +148,13 @@ public class MapButtonsController extends Fragment
   private RadarHereButton mRadarHere;
   @Nullable
   private TruckWarningCard mTruckWarning;
+  @Nullable
+  private DrivingNicknameCard mNicknameCard;
+  private final Observer<LayoutMode> mNicknameLayoutObserver = mode ->
+  {
+    if (mNicknameCard != null)
+      mNicknameCard.update();
+  };
 
   private MapButtonClickListener mMapButtonClickListener;
   private PlacePageViewModel mPlacePageViewModel;
@@ -191,6 +198,10 @@ public class MapButtonsController extends Fragment
     mDirectionCard = null;
     mRadarHere = RadarHereButton.create(mFrame, this::updateBuildVersion);
     mTruckWarning = TruckWarningCard.create(mFrame);
+    mNicknameCard = DrivingNicknameCard.create(mFrame, cardBottomMargin(), () -> {
+      keepRadarHereClear();
+      updateBuildVersion();
+    });
 
     mInnerLeftButtonsFrame = mFrame.findViewById(R.id.map_buttons_inner_left);
     mInnerRightButtonsFrame = mFrame.findViewById(R.id.map_buttons_inner_right);
@@ -506,12 +517,14 @@ public class MapButtonsController extends Fragment
   /** The "Radar here" button never covers a warning card: the one on screen stands above it. */
   private void keepRadarHereClear()
   {
-    if (mRadarHere == null)
-      return;
-    if (mDirectionCard != null && UiUtils.isVisible(mDirectionCard))
-      mRadarHere.setCard(mDirectionCard);
-    else
-      mRadarHere.setCard(mAlertCard != null && UiUtils.isVisible(mAlertCard) ? mAlertCard : null);
+    final View warning = mDirectionCard != null && UiUtils.isVisible(mDirectionCard) ? mDirectionCard
+                       : mAlertCard != null && UiUtils.isVisible(mAlertCard)         ? mAlertCard
+                                                                                     : null;
+    // The nickname has the same place and gives way to a warning.
+    if (mNicknameCard != null)
+      mNicknameCard.setCovered(warning != null);
+    if (mRadarHere != null)
+      mRadarHere.setCard(warning == null && mNicknameCard != null ? mNicknameCard.getShown() : warning);
   }
 
   /**
@@ -742,7 +755,8 @@ public class MapButtonsController extends Fragment
     final boolean sheetOpen = mPlacePageViewModel.getMapObject().getValue() != null
                            || Boolean.TRUE.equals(mSearchPageViewModel.getSearchEnabled().getValue());
     final boolean cardShown = (mAlertCard != null && UiUtils.isVisible(mAlertCard))
-                           || (mDirectionCard != null && UiUtils.isVisible(mDirectionCard));
+                           || (mDirectionCard != null && UiUtils.isVisible(mDirectionCard))
+                           || (mNicknameCard != null && mNicknameCard.getShown() != null);
     // "Radar here" takes the label's corner.
     final boolean radarHereShown = mRadarHere != null && mRadarHere.isShown();
     UiUtils.showIf(!mBottomButtonsHidden && !sheetOpen && !cardShown && !radarHereShown, mBuildVersion);
@@ -1049,6 +1063,11 @@ public class MapButtonsController extends Fragment
       mRadarHere.start();
     if (mTruckWarning != null)
       mTruckWarning.start();
+    if (mNicknameCard != null)
+    {
+      mNicknameCard.start();
+      mMapButtonsViewModel.getLayoutMode().observe(viewLifecycleOwner, mNicknameLayoutObserver);
+    }
   }
 
   @Override
@@ -1072,6 +1091,8 @@ public class MapButtonsController extends Fragment
       mRadarHere.stop();
     if (mTruckWarning != null)
       mTruckWarning.stop();
+    if (mNicknameCard != null)
+      mNicknameCard.stop();
     // The timer that ends the warning goes with it, or it would still stand there when the map comes back.
     mCapsuleHandler.removeCallbacksAndMessages(null);
     resetHazardCapsule();

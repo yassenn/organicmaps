@@ -20,6 +20,7 @@ import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ProcessLifecycleOwner;
 import androidx.preference.PreferenceManager;
 import app.organicmaps.background.OsmUploadWork;
+import app.scarpirates.drive.DrivingHabitsService;
 import app.scarpirates.hazards.HazardAlertService;
 import app.scarpirates.hazards.HazardBootstrap;
 import app.scarpirates.hazards.RegionBundleWatcher;
@@ -143,6 +144,8 @@ public class MwmApplication extends Application implements Application.ActivityL
     // the phone UI and the car session). Idempotent; never breaks startup.
     HazardBootstrap.onAppCreate(this);
     HazardAlertService.start(this, getLocationHelper());
+    // Driving nickname: learned from the same fixes, kept on this phone only.
+    DrivingHabitsService.start(this, getLocationHelper());
     // The bundled sample fuel/SOS file is gone: this only deletes its rows from existing installs.
     SqliteNearbyPlaceStore.migrate(this);
     // Car data, low-fuel warning and fuel prices (:libs:fuel). Idempotent; never breaks startup.
