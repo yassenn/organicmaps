@@ -211,7 +211,7 @@ object DataMove {
     private fun isMovedFile(path: String) = MOVED_FILES.any { path == it || path.startsWith("$it/") }
 
     private fun isKnownEntry(name: String) = name == PREFERENCES || name == DATABASE || name == HABITS ||
-        name.startsWith(FILES) && isMovedFile(name.removePrefix(FILES)) && ".." !in name.split('/')
+        (name.startsWith(FILES) && isMovedFile(name.removePrefix(FILES)) && ".." !in name.split('/'))
 
     private fun movedSettings(file: File): InputStream {
         // The core rewrites this file in place, so a read can meet half of it.

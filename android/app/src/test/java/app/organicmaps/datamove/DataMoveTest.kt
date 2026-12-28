@@ -73,7 +73,8 @@ class DataMoveTest {
         HazardDirectionStore(context).set("osm-n1", UserDirection.OPPOSITE)
         defaultPrefs.edit().putBoolean("on", true).putInt("int", 7).putLong("long", Long.MAX_VALUE)
             .putFloat("float", 0.1f).putString("text", "ñ\"\n").putStringSet("set", setOf("a", "b")).commit()
-        prefs("OrganicMapsPrefs").edit().putString("OsmOAuth2Token", "secret-token").putInt("LaunchNumber", 3).commit()
+        prefs("OrganicMapsPrefs").edit().putString("OsmOAuth2Token", "secret-token").putInt("LaunchNumber", 3)
+            .commit()
         prefs("scar_fuel").edit().putBoolean("state_permission_asked", true).putInt("tank", 40).commit()
         prefs("hazards_settings").edit().putString("hazards_provider_key_x", "secret-source").commit()
         prefs("secure").edit().putString("key", "secret-key").commit()
@@ -128,7 +129,11 @@ class DataMoveTest {
         assertEquals(listOf(mark("one").id), marks())
         assertEquals(UserDirection.OPPOSITE, HazardDirectionStore(context).get("osm-n1"))
         val expected = mapOf(
-            "on" to true, "int" to 7, "long" to Long.MAX_VALUE, "float" to 0.1f, "text" to "ñ\"\n",
+            "on" to true,
+            "int" to 7,
+            "long" to Long.MAX_VALUE,
+            "float" to 0.1f,
+            "text" to "ñ\"\n",
             "set" to setOf("a", "b"),
         )
         assertEquals(expected, defaultPrefs.all)
@@ -226,8 +231,16 @@ class DataMoveTest {
         }
         assertEquals(DataMove.Refusal.DAMAGED, refusalOf(zipOf(entries - "files/drive_times.txt")))
         assertEquals(DataMove.Refusal.DAMAGED, refusalOf(zipOf(entries + ("hazards.db" to ByteArray(5000) { 1 }))))
-        for (preferences in listOf("{", """{"a":1}""", """{"a":{"b":1}}""", """{"a":{"b":["float","x"]}}""",
-            """{"a":{"b":["other",1]}}""", """{"a/b":{}}""", """{"secure":{}}""")) {
+        val brokenPreferences = listOf(
+            "{",
+            """{"a":1}""",
+            """{"a":{"b":1}}""",
+            """{"a":{"b":["float","x"]}}""",
+            """{"a":{"b":["other",1]}}""",
+            """{"a/b":{}}""",
+            """{"secure":{}}""",
+        )
+        for (preferences in brokenPreferences) {
             val changed = entries + ("preferences.json" to preferences.toByteArray())
             assertEquals(DataMove.Refusal.DAMAGED, refusalOf(zipOf(changed)))
         }

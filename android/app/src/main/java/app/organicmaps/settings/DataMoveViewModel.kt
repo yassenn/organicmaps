@@ -22,7 +22,7 @@ class DataMoveViewModel(private val app: Application) : AndroidViewModel(app) {
 
         object Working : State
 
-        class Message(@StringRes val text: Int) : State
+        class Message(@param:StringRes val text: Int) : State
 
         /** The file is checked and waits for the driver's yes. */
         class Question(val origin: DataMove.Origin) : State
