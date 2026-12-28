@@ -243,6 +243,8 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
 
     if (controller.isBuilt())
       setRoutingContentActive(true);
+    else if (controller.isTransitType() && controller.isErrorEncountered())
+      mChartPanel.setAlpha(1.0f);
   }
 
   private void updateSheetVisible()
@@ -353,6 +355,7 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
     if (controller.isTransitType() && controller.isErrorEncountered())
     {
       mRoutingBottomMenuController.showTimetableWithoutRoute();
+      mChartPanel.setAlpha(1.0f); // Another time may have a trip, so its button must not look disabled.
       return;
     }
 
