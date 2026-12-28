@@ -182,6 +182,8 @@ set(SRC
   transit_info.hpp
   transit_world_graph.cpp
   transit_world_graph.hpp
+  travel_time.cpp
+  travel_time.hpp
   turn_candidate.hpp
   turns.cpp
   turns.hpp

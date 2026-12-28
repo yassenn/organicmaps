@@ -7,6 +7,8 @@
 
 #include "base/lru_cache.hpp"
 
+#include "defines.hpp"
+
 #include <map>
 #include <unordered_map>
 
@@ -108,6 +110,15 @@ public:
   void ForEachInCovering(FnT && fn, covering::AggCovering & covering, MwmSet::MwmId const & mwmId)
   {
     m_dataSource.ForEachInCoveringForMWM(fn, covering, scales::GetUpperScale(), mwmId);
+  }
+
+  // Scans features of the World map covered by |covering| (built at GetUpperWorldScale()), if there is one.
+  template <class FnT>
+  void ForEachInWorld(FnT && fn, covering::AggCovering & covering) const
+  {
+    auto const worldId = m_dataSource.GetMwmIdByCountryFile(platform::CountryFile(WORLD_FILE_NAME));
+    if (worldId.IsAlive())
+      m_dataSource.ForEachInCoveringForMWM(fn, covering, scales::GetUpperWorldScale(), worldId);
   }
 
   MwmSet::MwmHandle const & GetHandle(MwmSet::MwmId const & mwmId)

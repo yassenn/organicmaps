@@ -247,6 +247,10 @@ private:
                                       std::shared_ptr<AStarProgress> const & progress, RoutesCalculator & calculator,
                                       RoutingResultT & result);
 
+  /// \returns time from the start of the route to the end of every segment, for a departure now.
+  std::vector<double> CalculateTimes(std::vector<Segment> const & segments, RouteJunctions const & junctions,
+                                     std::vector<m2::PointD> && trafficLights, IndexGraphStarter & starter);
+
   RouterResultCode RedressRoute(std::vector<Segment> const & segments, base::Cancellable const & cancellable,
                                 IndexGraphStarter & starter, Route & route);
 

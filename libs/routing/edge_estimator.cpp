@@ -408,10 +408,10 @@ public:
     return 2 * 60;  // seconds
   }
 
-  double GetTurnPenalty(Purpose purpose, double turnAngleDeg) const override
+  double GetTurnPenalty(Purpose /* purpose */, double turnAngleDeg) const override
   {
-    // Weight only: ETA stays the model's travel time.
-    return purpose == Purpose::Weight ? CalcCarTurnPenaltySec(turnAngleDeg) : 0.0;
+    // Slowing down, giving way and speeding up again takes real time, so it counts in ETA too.
+    return CalcCarTurnPenaltySec(turnAngleDeg);
   }
 
   double GetFerryLandingPenalty(Purpose purpose) const override
