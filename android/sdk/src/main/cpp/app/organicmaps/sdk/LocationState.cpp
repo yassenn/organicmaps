@@ -49,14 +49,13 @@ JNIEXPORT void Java_app_organicmaps_sdk_location_LocationState_nativeOnLocationE
   g_framework->OnLocationError(errorCode);
 }
 
-JNIEXPORT void Java_app_organicmaps_sdk_location_LocationState_nativeLocationUpdated(JNIEnv * env, jclass clazz,
-                                                                                     jlong time, jdouble lat,
-                                                                                     jdouble lon, jfloat accuracyH,
-                                                                                     jdouble altitude, jfloat accuracyV,
-                                                                                     jfloat speed, jfloat bearing)
+JNIEXPORT void Java_app_organicmaps_sdk_location_LocationState_nativeLocationUpdated(
+    JNIEnv * env, jclass clazz, jlong time, jdouble lat, jdouble lon, jfloat accuracyH, jdouble altitude,
+    jfloat accuracyV, jfloat speed, jfloat bearing, jboolean isEstimated)
 {
   location::GpsInfo info;
-  info.m_source = location::EAndroidNative;
+  // Recorded tracks leave the estimated positions out.
+  info.m_source = isEstimated ? location::EPredictor : location::EAndroidNative;
 
   info.m_timestamp = static_cast<double>(time) / 1000.0;
   info.m_latitude = lat;
