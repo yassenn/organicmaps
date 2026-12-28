@@ -174,6 +174,9 @@ object WazeInterop {
     private fun encode(value: String): String =
         URLEncoder.encode(value, StandardCharsets.UTF_8.name()).replace("+", "%20")
 
+    /** Any app or web page can send a link: a '%' that is no escape stands for itself instead of throwing. */
     private fun decode(value: String): String =
-        URLDecoder.decode(value, StandardCharsets.UTF_8.name())
+        URLDecoder.decode(value.replace(STRAY_PERCENT, "%25"), StandardCharsets.UTF_8.name())
+
+    private val STRAY_PERCENT = Regex("%(?![0-9a-fA-F]{2})")
 }
