@@ -229,7 +229,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
     final PositionEstimator.Fix fix = mEstimator.estimate(nowSeconds());
     if (mEstimator.isWaiting())
       mHandler.postDelayed(mEstimateRunnable, ESTIMATE_INTERVAL_MS);
-    else
+    else if (mEstimator.hasGivenUp())
     {
       // No position may come any more to switch it off. It starts again when the car drives.
       mTurnSensor.stop();

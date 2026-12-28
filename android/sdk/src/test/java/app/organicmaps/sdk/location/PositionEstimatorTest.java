@@ -383,7 +383,7 @@ public class PositionEstimatorTest
     start(new Road().add(0, 500, true));
     mEstimator.onCarSpeed(20, mNow);
     goodFix(100, SPEED);
-    assertAt(470, 11, drive(60, 0));
+    assertAt(446, 6, drive(60, 0));
   }
 
   @Test

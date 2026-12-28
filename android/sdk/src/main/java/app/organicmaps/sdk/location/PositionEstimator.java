@@ -196,10 +196,15 @@ final class PositionEstimator
     return isEstimating() || (mState == State.IDLE && mLastFix != null && mIsCarSpeedTrusted);
   }
 
-  /** @return true if the last estimate may be behind the one before: it is placed by the bends of the route. */
+  boolean hasGivenUp()
+  {
+    return mState == State.GAVE_UP;
+  }
+
+  /** @return true if the last estimate may be behind the one before: a bend or an end of the route placed it. */
   boolean isMovedBack()
   {
-    return mState == State.ON_ROUTE && !mIsCarSpeedTrusted && mAlongM < mByBendsUntilM;
+    return mState == State.ON_ROUTE && (mIsHeld || (!mIsCarSpeedTrusted && mAlongM < mByBendsUntilM));
   }
 
   /** @return true once the car drives. */
@@ -539,8 +544,9 @@ final class PositionEstimator
     final double farthest =
         Math.min((mAlongM - mStartAlongM) * MAX_WAY_PART, (mTimeS - mLastFix.timeS) * MAX_CAR_SPEED);
     // It may also have stood since the last fix.
-    final double found = mAhead.findBearing(mRouteBearing, LEAVING_DEG, mAlongM, mStartAlongM,
-                                            Geo.clamp(mStartAlongM + farthest, mAlongM, Math.min(mAhead.length(), mAlongM + MAX_JUMP_M)));
+    final double found = mAhead.findBearing(
+        mRouteBearing, LEAVING_DEG, mAlongM, mStartAlongM,
+        Geo.clamp(mStartAlongM + farthest, mAlongM, Math.min(mAhead.length(), mAlongM + MAX_JUMP_M)));
     if (Double.isNaN(found))
       return false;
     final double place = Math.min(found, getFarthestM());
@@ -611,7 +617,11 @@ final class PositionEstimator
   {
     double max = mAhead.length();
     if (max < AHEAD_M)
-      max -= mIsCarSpeedTrusted ? Geo.clamp(getErrorM(), MIN_BEFORE_STOP_M, BEFORE_STOP_M) : BEFORE_STOP_M;
+    {
+      // The engine carries every position on for about a second.
+      final double min = MIN_BEFORE_STOP_M + 1.2 * Math.min(mCarSpeed, MAX_CAR_SPEED);
+      max -= mIsCarSpeedTrusted ? Geo.clamp(getErrorM(), min, BEFORE_STOP_M) : BEFORE_STOP_M;
+    }
     if (!Double.isNaN(mTunnelEndM))
       max = Math.min(max, mTunnelEndM + getAfterTunnelM());
     // Never behind the last fix.
