@@ -167,6 +167,37 @@ UNIT_TEST(TimetableRouter_MeasuredWalkMissesTheFirstTrain)
   TEST_GREATER(meters, 0, ());
 }
 
+UNIT_TEST(TimetableRouter_FileIsReplacedDuringASearch)
+{
+  // The download is written next to the file in use and gets its name when it is whole.
+  Folder const folder;
+  TimetableStore store(folder.m_path);
+  folder.Write("x.sctt", MakeTrains());
+  auto const old = store.GetPlanner();
+  TEST(old, ());
+
+  Query query;
+  query.m_from = {40.003, -3.0};
+  query.m_to = {40.003, -2.8};
+  query.m_time = At(8, 0);
+  size_t checks = 0;
+  query.m_isCancelled = [&]
+  {
+    if (++checks == 1)
+    {
+      folder.Write("x.sctt.download", Builder().Build());  // Without any trip.
+      TEST(store.GetPlanner() == old, ("A download is not a timetable yet"));
+      std::filesystem::rename(folder.m_path + "/x.sctt.download", folder.m_path + "/x.sctt");
+      TEST(store.GetPlanner() != old, ());
+    }
+    return false;
+  };
+  auto const during = old->Find(query);
+  TEST_GREATER(checks, 0, ());
+  TEST(during.m_status == Status::Ok && !during.m_journeys.empty(), (during.m_status));
+  TEST(store.GetPlanner()->Find(query).m_status == Status::NoStopsNearStart, ());
+}
+
 UNIT_TEST(TimetableRouter_StopsWithTheSearchItIsPartOf)
 {
   RouterDelegate whole, part;

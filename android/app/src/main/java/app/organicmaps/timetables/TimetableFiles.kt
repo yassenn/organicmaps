@@ -130,6 +130,10 @@ class TimetableFiles(private val folder: File, private val freeBytes: () -> Long
         file.name.removeSuffix(EXTENSION) to maxOf(header.builtDay, listed?.toLongOrNull() ?: 0)
       }.toMap()
 
+  /** All regions with a file, even one that this app can not read. */
+  fun getRegions(): Set<String> =
+      folder.list().orEmpty().filter { it.endsWith(EXTENSION) }.map { it.removeSuffix(EXTENSION) }.toSet()
+
   fun getFile(region: String) = File(folder, "$region$EXTENSION")
 
   /** Where a download is written to. Only one runs at a time, see [TimetableUpdater]. */
@@ -144,9 +148,9 @@ class TimetableFiles(private val folder: File, private val freeBytes: () -> Long
     return freeBytes() >= size + SPARE_BYTES
   }
 
-  /** Puts a checked download into use, unless the app has unpacked a newer file meanwhile. */
-  internal fun install(region: String, madeDay: Long): Boolean = synchronized(LOCK) {
-    if ((getMadeDays()[region] ?: -1) >= madeDay) return false
+  /** Puts a checked download into use, unless the app has unpacked a newer file meanwhile. [isForced]: in any case. */
+  internal fun install(region: String, madeDay: Long, isForced: Boolean): Boolean = synchronized(LOCK) {
+    if (!isForced && (getMadeDays()[region] ?: -1) >= madeDay) return false
     val file = getFile(region)
     if (!getDownload(region).renameTo(file)) throw IOException("Can't replace ${file.name}")
     File(folder, "${file.name}$VERSION").writeText("$DOWNLOADED $madeDay")

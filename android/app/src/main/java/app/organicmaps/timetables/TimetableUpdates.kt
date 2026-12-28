@@ -13,10 +13,15 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import app.organicmaps.R
+import app.organicmaps.routing.R as RoutingR
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.util.log.Logger
 import java.io.File
 import java.io.IOException
+import java.text.DateFormat
+import java.util.Date
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
@@ -83,7 +88,8 @@ object TimetableUpdates {
   }
 
   private fun updater(context: Context) =
-      TimetableUpdater(TimetableFiles.of(context), HttpTimetableServer(), ::validUntil)
+      TimetableUpdater(TimetableFiles.of(context), HttpTimetableServer(), ::validUntil,
+          PackagedTimetables(context).list().keys.map { it.removeSuffix(TimetableFiles.EXTENSION) }.toSet())
 
   private fun validUntil(file: File): Long? = Framework.nativeGetTimetableEnd(file.path).takeIf { it >= 0 }
 
@@ -130,6 +136,29 @@ object TimetableUpdates {
       val days = getDays(app)
       if (!isRunning.get()) mutableState.postValue(State(Step.IDLE, madeDays = days))
     }
+  }
+
+  /** What the row in the settings says: the date of the timetables in use, below what is going on. */
+  @JvmStatic
+  fun getText(context: Context, state: State): String {
+    val step = when (state.step) {
+      Step.IDLE, Step.ASK -> null
+      Step.CHECKING -> context.getString(RoutingR.string.timetable_update_checking)
+      Step.DOWNLOADING -> context.getString(R.string.downloading) + " ${state.percent}%"
+      Step.UP_TO_DATE -> context.getString(RoutingR.string.timetable_update_no_newer)
+      Step.UPDATED -> context.getString(RoutingR.string.timetable_update_done)
+      Step.NEEDS_NEWER_APP -> context.getString(RoutingR.string.timetable_update_app)
+      Step.NO_CONNECTION -> context.getString(R.string.connection_failure)
+      Step.NO_SPACE -> context.getString(R.string.routing_not_enough_space)
+      Step.FAILED -> context.getString(RoutingR.string.timetable_update_failed)
+    }
+    val format = DateFormat.getDateInstance(DateFormat.MEDIUM).apply { timeZone = TimeZone.getTimeZone("UTC") }
+    // Two dates when the regions differ.
+    val dates = listOfNotNull(state.madeDays.firstOrNull(), state.madeDays.lastOrNull()).distinct()
+        .joinToString(" – ") { format.format(Date(it * 86_400_000)) }
+    val inUse = if (dates.isEmpty()) context.getString(RoutingR.string.timetable_update_none)
+        else context.getString(RoutingR.string.timetable_update_date, dates)
+    return listOfNotNull(step, inUse).joinToString("\n")
   }
 
   private fun getDays(context: Context) = TimetableFiles.of(context).getMadeDays().values.distinct().sorted()

@@ -73,6 +73,8 @@ class TimetableUpdater(
     private val server: TimetableServer,
     /** The day until which most of a file is valid, null when the map engine can't read it. */
     private val validUntil: (File) -> Long?,
+    /** The regions that come with the app. Others are only updated when they are on the phone already. */
+    private val packedRegions: Set<String> = setOf(),
 ) {
   /** The file is not what the list says. Another try would get the same one. */
   class BadFileException(message: String) : IOException(message)
@@ -86,19 +88,25 @@ class TimetableUpdater(
   /** Whether it is time to look for newer timetables: they come about once a month. */
   fun isDue(today: Long): Boolean {
     val days = files.getMadeDays()
-    return days.isEmpty() || days.any { (region, made) ->
+    return getRegions().any { region ->
+      val made = days[region] ?: return@any true
       val end = validUntil(files.getFile(region))
       today - made >= MAX_AGE_DAYS || end == null || end - today <= NEAR_END_DAYS
     }
   }
 
+  /** A new region in the list is not for this phone, so that the downloads do not grow unnoticed. */
+  private fun getRegions() = packedRegions + files.getRegions()
+
   fun check(): Found {
     val text = server.open(LIST)?.use { String(readAll(it, MAX_LIST_BYTES), Charsets.UTF_8) } ?: return Found(listOf())
     val list = parse(text) ?: return Found(listOf(), needsNewerApp = true)
     val days = files.getMadeDays()
+    val regions = getRegions()
     return Found(list.filter { file ->
       val made = days[file.region]
-      made == null || file.madeDay > made || validUntil(files.getFile(file.region)) == null
+      file.region in regions &&
+          (made == null || file.madeDay > made || validUntil(files.getFile(file.region)) == null)
     })
   }
 
@@ -114,7 +122,8 @@ class TimetableUpdater(
           if (TimetableHeader.read(target)?.region != file.region || validUntil(target) == null) {
             throw BadFileException("${file.name} is not a timetable of ${file.region}")
           }
-          files.install(file.region, file.madeDay)
+          val isCurrentReadable = validUntil(files.getFile(file.region)) != null
+          files.install(file.region, file.madeDay, isForced = !isCurrentReadable)
         } finally {
           target.delete()
         }
