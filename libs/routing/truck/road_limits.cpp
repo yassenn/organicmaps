@@ -290,18 +290,11 @@ void RoadLimits::ClearRoads()
   m_flags.clear();
 }
 
-bool RoadLimits::IsStopped(Segment const & segment, RoadGeometry const & road)
+uint8_t RoadLimits::GetStopsOfRoad(uint32_t index, Segment const & segment) const
 {
-  uint64_t const key = (static_cast<uint64_t>(segment.GetMwmId()) << 32) | segment.GetFeatureId();
-  auto it = m_roads.find(key);
-  if (it == m_roads.end())
-    it = m_roads.emplace(key, FindRoad(segment, road)).first;
-  if (it->second == 0)
-    return false;
-
-  auto const & flags = m_flags[it->second - 1];
+  auto const & flags = m_flags[index];
   size_t const i = 2 * segment.GetSegmentIdx() + (segment.IsForward() ? 0 : 1);
-  return i < flags.size() && flags[i];
+  return i < flags.size() ? flags[i] : 0;
 }
 
 void RoadLimits::LoadArea(ms::LatLon const & point)
@@ -411,10 +404,11 @@ uint32_t RoadLimits::FindRoad(Segment const & segment, RoadGeometry const & road
       {
         bool const isAlong = limit.m_direction != 2;
         bool const isAgainst = limit.m_direction != 1;
+        auto const stop = limit.m_kind == LimitKind::Height || limit.m_kind == LimitKind::Width ? TooBig : Forbidden;
         if (sense == Sense::Along ? isAlong : isAgainst)
-          flags[2 * i] = true;
+          flags[2 * i] |= stop;
         if (sense == Sense::Along ? isAgainst : isAlong)
-          flags[2 * i + 1] = true;
+          flags[2 * i + 1] |= stop;
       }
     }
   }

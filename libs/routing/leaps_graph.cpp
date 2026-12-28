@@ -70,7 +70,7 @@ void LeapsGraph::GetEdgesList(Segment const & segment, bool isOutgoing, EdgeList
     {
       // Both waves count the segment before the border.
       edges.emplace_back(twin, m_hierarchyHandler.GetCrossBorderPenalty(segMwmId, twin.GetMwmId()) +
-                                   m_starter.GetGraph().GetTruckPenalty(isOutgoing ? segment : twin));
+                                   m_starter.GetGraph().GetTruckPenalty(nullptr, isOutgoing ? segment : twin));
     }
 
     return;
@@ -148,7 +148,7 @@ RouteWeight LeapsGraph::CalcMiddleCrossMwmWeight(std::vector<Segment> const & pa
     if (fromMwm != toMwm)
     {
       res += m_hierarchyHandler.GetCrossBorderPenalty(fromMwm, toMwm);
-      res += m_starter.GetGraph().GetTruckPenalty(from);
+      res += m_starter.GetGraph().GetTruckPenalty(nullptr, from);
       continue;
     }
 

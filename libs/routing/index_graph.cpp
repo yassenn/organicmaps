@@ -494,6 +494,12 @@ RouteWeight IndexGraph::GetPenalties(EdgeEstimator::Purpose purpose, Segment con
   if (IsBoarding(fromPenaltyData.m_isFerry, toPenaltyData.m_isFerry))
     weightPenalty += m_estimator->GetFerryLandingPenalty(purpose);
 
+  if (purpose == EdgeEstimator::Purpose::Weight && m_estimator->HasTruckLimits())
+  {
+    weightPenalty += m_estimator->GetTruckEntryPenalty(
+        &u, v, [this](Segment const & s) -> RoadGeometry const & { return GetRoadGeometry(s.GetFeatureId()); });
+  }
+
   return {weightPenalty /* weight */, passThroughPenalty, accessPenalty, accessConditionalPenalties,
           0.0 /* transitTime */};
 }

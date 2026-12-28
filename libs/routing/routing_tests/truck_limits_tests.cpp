@@ -57,7 +57,7 @@ struct LimitedRoad
 {
   std::vector<Limit> m_limits;
   Points m_points;
-  std::string m_numbers;
+  std::string m_numbers = {};
   int m_spot = -1;
 };
 
@@ -150,7 +150,7 @@ std::string GetStopped(RoadLimits & limits, Points const & points, uint32_t feat
   std::string res;
   for (uint32_t i = 0; i + 1 < points.size(); ++i)
     for (bool const forward : {true, false})
-      if (limits.IsStopped(Segment(kTestNumMwmId, featureId, i, forward), road))
+      if (limits.GetStops(Segment(kTestNumMwmId, featureId, i, forward), [&road]() -> RoadGeometry const & { return road; }) != 0)
         res += (res.empty() ? "" : " ") + std::to_string(i) + (forward ? "+" : "-");
   return res;
 }
@@ -330,7 +330,7 @@ public:
   };
 
   Result Calc(std::unique_ptr<RoadLimits> limits, bool isForward = true, bool hasWayAround = true,
-              m2::PointD const & start = {-400, 0}, uint32_t startRoad = 2)
+              m2::PointD const & start = {-400, 0}, uint32_t startRoad = 2, uint32_t startSegment = 0)
   {
     auto loader = std::make_unique<TestGeometryLoader>();
     for (uint32_t id = 0; id < 4; ++id)
@@ -351,7 +351,7 @@ public:
     estimator->SetTruckLimits(std::move(limits));
     auto graph = BuildWorldGraph(std::move(loader), estimator, joints);
 
-    auto from = MakeFakeEnding(startRoad, 0, mercator::FromLatLon(At(start)), *graph);
+    auto from = MakeFakeEnding(startRoad, startSegment, mercator::FromLatLon(At(start)), *graph);
     auto to = MakeFakeEnding(3, 0, mercator::FromLatLon(At({2400, 0})), *graph);
     if (!isForward)
       std::swap(from, to);
@@ -370,6 +370,11 @@ public:
         res.m_roads.insert(segment.GetFeatureId());
     }
     return res;
+  }
+
+  static std::vector<LimitedRoad> OnBothRoads(Limit const & direct, Limit const & around)
+  {
+    return {{{direct}, {{900, 0}, {1100, 0}}}, {{around}, {{0, 1500}, {2000, 1500}}}};
   }
 
   static std::vector<LimitedRoad> OnDirectRoad(Limit const & limit) { return {{{limit}, {{900, 0}, {1100, 0}}}}; }
@@ -399,6 +404,15 @@ UNIT_CLASS_TEST(TruckRouteTest, Truck_OnlyLimitedDirection)
   TEST_EQUAL(Calc(MakeLimits(ban), false /* isForward */).m_roads, Roads({0, 2, 3}), ());
 }
 
+// If both ways are limited, the truck at least fits.
+UNIT_CLASS_TEST(TruckRouteTest, Truck_BanRatherThanLowBridge)
+{
+  Limit const ban{LimitKind::Ban, 0};
+  TEST_EQUAL(Calc(MakeLimits(OnBothRoads(kLowBridge, ban))).m_roads, Roads({1, 2, 3}), ());
+  TEST_EQUAL(Calc(MakeLimits(OnBothRoads(kLowBridge, ban)), false /* isForward */).m_roads, Roads({1, 2, 3}), ());
+  TEST_EQUAL(Calc(MakeLimits(OnBothRoads(ban, kLowBridge))).m_roads, Roads({0, 2, 3}), ());
+}
+
 UNIT_CLASS_TEST(TruckRouteTest, Truck_NoWayAround)
 {
   auto const free = Calc(nullptr, true /* isForward */, false /* hasWayAround */);
@@ -410,9 +424,35 @@ UNIT_CLASS_TEST(TruckRouteTest, Truck_NoWayAround)
 
 UNIT_CLASS_TEST(TruckRouteTest, Truck_StartsOnLimitedRoad)
 {
-  auto const res = Calc(MakeLimits(OnDirectRoad(kLowBridge)), true /* isForward */, true /* hasWayAround */,
-                        {1000, 0} /* start */, 0 /* startRoad */);
-  TEST(!res.m_roads.empty(), ());
+  // And ends there on the way back.
+  for (bool const isForward : {true, false})
+  {
+    auto const res = Calc(MakeLimits(OnDirectRoad(kLowBridge)), isForward, true /* hasWayAround */,
+                          {1000, 0} /* start */, 0 /* startRoad */, 1 /* startSegment */);
+    TEST_EQUAL(res.m_roads, Roads({0, 3}), (isForward));
+  }
+}
+
+// A limit costs once, however many points its road has and wherever the road is split.
+UNIT_TEST(Truck_EveryLimitCostsOnce)
+{
+  Points line;
+  for (int i = 0; i <= 10; ++i)
+    line.push_back({i * 100.0, 0});
+  auto const road = MakeRoad(line);
+  auto const estimator = CreateEstimatorForCar(nullptr);
+  // From 200 m to 900 m, with a low bridge over it at 500..600 m.
+  estimator->SetTruckLimits(MakeLimits({{{{LimitKind::Weight, 750}}, {{200, 0}, {900, 0}}},
+                                        {{kLowBridge}, {{500, 0}, {600, 0}}}}));
+  std::vector<double> hours;
+  for (uint32_t i = 1; i < 10; ++i)
+  {
+    Segment const from(kTestNumMwmId, 0, i - 1, true);
+    hours.push_back(estimator->GetTruckEntryPenalty(&from, Segment(kTestNumMwmId, 0, i, true),
+                                                    [&road](Segment const &) -> RoadGeometry const & { return road; }) /
+                    3600.0);
+  }
+  TEST_EQUAL(hours, std::vector<double>({0, 3, 0, 0, 10, 0, 0, 0, 0}), ());
 }
 
 UNIT_TEST(Truck_WeightsWithoutTruck)
@@ -435,7 +475,7 @@ UNIT_TEST(Truck_WeightsWithoutTruck)
     TEST_ALMOST_EQUAL_ABS(truck->CalcSegmentWeight(segment, road, Purpose::Weight),
                           plain->CalcSegmentWeight(segment, road, Purpose::Weight) + truck->GetTruckPenalty(segment, road),
                           1e-6, ());
-    TEST_GREATER(truck->GetTruckPenalty(segment, road), 60.0 * 60.0, ());
+    TEST_GREATER(truck->GetTruckPenalty(segment, road), 60.0, ());
     TEST_EQUAL(plain->GetTruckPenalty(segment, road), 0.0, ());
   }
   truck->SetTruckLimits(nullptr);

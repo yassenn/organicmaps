@@ -1485,8 +1485,8 @@ RouterResultCode IndexRouter::CalculateLeaps(Checkpoints const & checkpoints, si
       auto penalty = GetAStarWeightZero<RouteWeight>();
       // LeapsGraph knows the limits at the borders.
       for (size_t j = 1; j + 1 < leg->m_path.size(); ++j)
-        if (leg->m_path[j].IsRealSegment())
-          penalty += starter.GetGraph().GetTruckPenalty(leg->m_path[j]);
+        if (leg->m_path[j - 1].IsRealSegment() && leg->m_path[j].IsRealSegment())
+          penalty += starter.GetGraph().GetTruckPenalty(&leg->m_path[j - 1], leg->m_path[j]);
       if (GetAStarWeightZero<RouteWeight>() < penalty)
         legPenalties[{leaps[i], leaps[i + 1]}] = penalty;
     }

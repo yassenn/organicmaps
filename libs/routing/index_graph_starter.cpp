@@ -603,7 +603,15 @@ void IndexGraphStarter::AddFakeEdges(Segment const & segment, bool isOutgoing, E
       {
         // For ingoing edges we use source weight which is the same for |s| and for |edge| and is
         // already calculated.
-        fakeEdges.emplace_back(s, isOutgoing ? CalcSegmentWeight(s, EdgeEstimator::Purpose::Weight) : edge.GetWeight());
+        auto weight = edge.GetWeight();
+        if (isOutgoing)
+        {
+          weight = CalcSegmentWeight(s, EdgeEstimator::Purpose::Weight);
+          // The backward wave has it in the weight of |edge|.
+          if (segment.IsRealSegment() && edge.GetTarget().IsRealSegment())
+            weight += m_graph.GetTruckEntryPenalty(&segment, edge.GetTarget());
+        }
+        fakeEdges.emplace_back(s, weight);
       }
     }
   }

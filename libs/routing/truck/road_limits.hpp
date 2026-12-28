@@ -44,16 +44,34 @@ public:
 
   Profile const & GetProfile() const { return m_profile; }
 
-  /// |road| is the geometry of the road with |segment|.
-  bool IsStopped(Segment const & segment, RoadGeometry const & road);
+  /// What stops the truck on a segment, a mask.
+  enum Stop : uint8_t
+  {
+    /// A limit it may not break: weight, bans.
+    Forbidden = 1,
+    /// It does not fit: height, width.
+    TooBig = 2
+  };
+
+  /// |getRoad()| returns the geometry of the road with |segment|, it is asked for once per road.
+  template <class GetRoadFn>
+  uint8_t GetStops(Segment const & segment, GetRoadFn && getRoad)
+  {
+    uint64_t const key = (static_cast<uint64_t>(segment.GetMwmId()) << 32) | segment.GetFeatureId();
+    auto it = m_roads.find(key);
+    if (it == m_roads.end())
+      it = m_roads.emplace(key, FindRoad(segment, getRoad())).first;
+    return it->second == 0 ? 0 : GetStopsOfRoad(it->second - 1, segment);
+  }
 
   /// Forgets the roads (their ids may mean other roads after a map update), but not the limits.
   void ClearRoads();
 
 private:
-  // Two bits for every segment of a road: is stopped if driven forward, backward.
-  using Flags = std::vector<bool>;
+  // Two masks for every segment of a road: if driven forward, backward.
+  using Flags = std::vector<uint8_t>;
 
+  uint8_t GetStopsOfRoad(uint32_t index, Segment const & segment) const;
   uint32_t FindRoad(Segment const & segment, RoadGeometry const & road);
   void LoadArea(ms::LatLon const & point);
   void CollectNear(RoadGeometry const & road, std::vector<uint32_t> & near);

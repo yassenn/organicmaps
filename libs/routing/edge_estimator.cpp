@@ -496,9 +496,27 @@ double CarEstimator::CalcSegmentWeight(Segment const & segment, RoadGeometry con
 // EdgeEstimator -----------------------------------------------------------------------------------
 double EdgeEstimator::CalcTruckPenalty(Segment const & segment, RoadGeometry const & road) const
 {
-  // More than any detour takes, but finite: there may be no other way.
-  double constexpr kPenaltySec = 6 * 60 * 60;
-  return m_truckLimits->IsStopped(segment, road) ? kPenaltySec : 0.0;
+  double constexpr kSecPerMeter = 20 * 60 / 1000.0;
+  auto const stops = m_truckLimits->GetStops(segment, [&road]() -> RoadGeometry const & { return road; });
+  return stops == 0 ? 0.0 : road.GetDistance(segment.GetSegmentIdx()) * kSecPerMeter;
+}
+
+double EdgeEstimator::GetTruckEntryPenalty(Segment const * from, Segment const & to, RoadGetter const & getRoad) const
+{
+  if (!m_truckLimits)
+    return 0.0;
+
+  // More than a sensible detour takes, but finite: there may be no other way.
+  double constexpr kForbiddenSec = 3 * 60 * 60;
+  double constexpr kTooBigSec = 10 * 60 * 60;
+
+  auto const getStops = [&](Segment const & s)
+  { return m_truckLimits->GetStops(s, [&]() -> RoadGeometry const & { return getRoad(s); }); };
+  uint8_t stops = getStops(to);
+  if (stops != 0 && from != nullptr)
+    stops &= ~getStops(*from);
+  return ((stops & truck::RoadLimits::Forbidden) != 0 ? kForbiddenSec : 0.0) +
+         ((stops & truck::RoadLimits::TooBig) != 0 ? kTooBigSec : 0.0);
 }
 
 // static

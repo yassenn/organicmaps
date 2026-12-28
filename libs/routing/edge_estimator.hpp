@@ -11,6 +11,7 @@
 #include "geometry/point_with_altitude.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <utility>
 
@@ -80,7 +81,14 @@ public:
   /// Makes roads which the driver's truck may not pass a last resort, for Purpose::Weight only. Null for no truck.
   void SetTruckLimits(std::shared_ptr<truck::RoadLimits> limits) { m_truckLimits = std::move(limits); }
   bool HasTruckLimits() const { return m_truckLimits != nullptr; }
-  /// Extra weight in seconds of a segment the truck may not pass, 0 for others. |road| is the segment's road.
+
+  using RoadGetter = std::function<RoadGeometry const &(Segment const &)>;
+  /// Extra weight in seconds for coming from |from| onto |to| with a limit that |from| does not have. Counted once per
+  /// limit, however many segments it has: else the route avoids drawn points instead of limits, and takes a detour of
+  /// any length around a long ban. Null |from| means a road without limits.
+  double GetTruckEntryPenalty(Segment const * from, Segment const & to, RoadGetter const & getRoad) const;
+  /// Extra weight in seconds of |segment| itself, small: it keeps the limited part of the route short. It is a part of
+  /// CalcSegmentWeight().
   double GetTruckPenalty(Segment const & segment, RoadGeometry const & road) const
   {
     return m_truckLimits ? CalcTruckPenalty(segment, road) : 0.0;
