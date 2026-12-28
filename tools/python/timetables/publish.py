@@ -14,6 +14,7 @@ import sys
 import ttformat as tf
 
 MIN_SHARE = 0.7  # A region with fewer trips than this share of the last ones is more likely broken than true.
+MAX_LOST = 0.02  # The feeds that could not be downloaded this time had at most this share of the last trips.
 KEEP = 2  # An app may still be downloading the file before the newest one.
 LIST = "timetables.json"
 PACKED = re.compile(r"([a-z]{2,16})-(\d{8})\.sctt\.gz")
@@ -45,17 +46,26 @@ def pack(folder, target, today, last=None, accept_smaller=False):
         if region not in made:
             problems.append("%s was not made, its last file stays" % region)
             continue
+        if region in before and before[region]["made"] == today.isoformat():
+            continue  # The published list names today's file, so its content must not change.
         with open(os.path.join(folder, region + ".report.json"), encoding="utf-8") as source:
             report = json.load(source)
-        old = before.get(region, {"trips": 0})
+        old = before.get(region, {"trips": 0, "feeds": {}})
+        gone = [feed["id"] for feed in report["not_downloaded"]]
+        if gone:
+            problems.append("%s: no download of %s" % (region, ", ".join(gone)))
+        if sum(old["feeds"].get(feed, 0) for feed in gone) > MAX_LOST * old["trips"] and not accept_smaller:
+            problems.append("%s would lose too much with them, its last file stays" % region)
+            continue
         if report["trips"] < MIN_SHARE * old["trips"] and not accept_smaller:
             problems.append("%s has %d trips instead of %d, its last file stays" % (
                 region, report["trips"], old["trips"]))
             continue
-        files[region] = {**pack_region(folder, target, region, today), "trips": report["trips"]}
+        files[region] = {**pack_region(folder, target, region, today), "trips": report["trips"],
+                         "feeds": {feed["id"]: feed["trips"] for feed in report["used"]}}
         new += 1
     if not new:
-        raise SystemExit("; ".join(problems) or "no timetable files in " + folder)
+        raise SystemExit("; ".join(problems) or "nothing new to publish today")
     result = {"format": tf.VERSION, "files": [files[region] for region in sorted(files)]}
     with open(os.path.join(target, LIST), "w", encoding="utf-8") as out:
         json.dump(result, out, indent=1)
@@ -76,19 +86,23 @@ def credits_text(feeds_folder):
     return "\n".join(lines) + "\n"
 
 
-def outdated(names):
-    """The published files that no app needs any more: all but the newest ones of each region."""
+def outdated(names, current):
+    """The published files that no app needs any more: all but the newest ones of each region and those in the list."""
+    listed = {f["name"] for f in current["files"]}
     by_region = {}
     for name in names:
         match = PACKED.fullmatch(name)
         if match:
             by_region.setdefault(match[1], []).append(name)
-    return sorted(name for group in by_region.values() for name in sorted(group)[:-KEEP])
+    return sorted(name for group in by_region.values() for name in sorted(group)[:-KEEP]
+                  if name not in listed)
 
 
 def main():
-    if sys.argv[1:] == ["--outdated"]:  # Names of published files in the input, names to remove in the output.
-        for name in outdated(sys.stdin.read().split()):
+    if len(sys.argv) == 3 and sys.argv[1] == "--outdated":  # Then the list. Published names in, names to remove out.
+        with open(sys.argv[2], encoding="utf-8") as source:
+            current = json.load(source)
+        for name in outdated(sys.stdin.read().split(), current):
             print(name)
         return
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])

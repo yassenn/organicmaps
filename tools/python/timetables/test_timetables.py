@@ -388,11 +388,12 @@ class PublishTest(unittest.TestCase):
         os.mkdir(self.made)
         os.mkdir(self.out)
 
-    def make(self, region, trips, data=b"data"):
+    def make(self, region, trips, data=b"data", feeds=None, gone=()):
         with open(os.path.join(self.made, region + ".sctt"), "wb") as out:
             out.write(data)
         with open(os.path.join(self.made, region + ".report.json"), "w", encoding="utf-8") as out:
-            json.dump({"trips": trips}, out)
+            json.dump({"trips": trips, "not_downloaded": [{"id": i} for i in gone],
+                       "used": [{"id": i, "trips": n} for i, n in (feeds or {"all": trips}).items()]}, out)
 
     def test_packs_and_lists_the_files(self):
         self.make("es", 100, b"spain" * 100)
@@ -429,14 +430,36 @@ class PublishTest(unittest.TestCase):
 
     def test_files_of_another_layout_are_not_listed_again(self):
         self.make("es", 1)
-        last = {"format": tf.VERSION - 1, "files": [{"region": "ma", "trips": 5}, {"region": "es", "trips": 100}]}
+        last = {"format": tf.VERSION - 1, "files": [{"region": "ma"}, {"region": "es"}]}
         result, problems = publish.pack(self.made, self.out, TODAY, last)
         self.assertEqual(([f["region"] for f in result["files"]], problems), (["es"], []))
 
     def test_removes_only_old_packed_files(self):
         names = ["es-20260601.sctt.gz", "es-20260701.sctt.gz", "es-20260801.sctt.gz", "ma-20260101.sctt.gz",
                  "timetables.json", "other.zip"]
-        self.assertEqual(publish.outdated(names), ["es-20260601.sctt.gz"])
+        self.assertEqual(publish.outdated(names, {"files": []}), ["es-20260601.sctt.gz"])
+        self.assertEqual(publish.outdated(names, {"files": [{"name": "es-20260601.sctt.gz"}]}), [])
+
+    def test_a_lost_download_of_a_big_feed_keeps_the_last_file(self):
+        self.make("es", 1000, feeds={"big": 170, "small": 5, "rest": 825})
+        last, _ = publish.pack(self.made, self.out, TODAY)
+        later = TODAY + datetime.timedelta(31)
+        self.make("es", 995, feeds={"big": 170, "rest": 825}, gone=["small"])
+        result, problems = publish.pack(self.made, self.out, later, last)
+        self.assertEqual((result["files"][0]["made"], len(problems)), (later.isoformat(), 1))
+        self.make("es", 990, feeds={"small": 5, "rest": 825, "stand-in": 160}, gone=["big"])
+        with self.assertRaises(SystemExit):
+            publish.pack(self.made, self.out, later, last)
+        self.make("ma", 1)
+        result, problems = publish.pack(self.made, self.out, later, last)
+        self.assertEqual((result["files"][0], len(problems)), (last["files"][0], 2))
+
+    def test_a_published_file_does_not_change_on_the_same_day(self):
+        self.make("es", 100)
+        last, _ = publish.pack(self.made, self.out, TODAY)
+        self.make("es", 100, b"other")
+        with self.assertRaises(SystemExit):
+            publish.pack(self.made, self.out, TODAY, last)
 
     def test_credits_name_every_source_in_use(self):
         text = publish.credits_text(os.path.join(os.path.dirname(os.path.abspath(__file__)), "feeds"))
