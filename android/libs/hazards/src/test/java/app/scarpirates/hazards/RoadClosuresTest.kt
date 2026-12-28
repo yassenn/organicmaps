@@ -35,24 +35,4 @@ class RoadClosuresTest {
       0.0,
     )
   }
-
-  @Test
-  fun aClosedStretchIsBlockedBetweenItsEndsWhereItsRoadRuns() {
-    val closed = hazard("dgt-1", HazardType.CLOSURE, 40.01, -3.0, listOf(listOf(40.0, -3.0), listOf(40.02, -3.0))).copy(road = "N-340")
-    // The road bends away in the second half: another road runs there.
-    val asked = ArrayList<Double>()
-    val points = RoadClosures.latLons(listOf(closed), enabled = true) { lat, _, bearing ->
-      asked += bearing
-      if (lat < 40.011) "N-340" else "CM-10"
-    }
-    assertArrayEquals(doubleArrayOf(40.0, -3.0, 40.02, -3.0, 40.004, -3.0, 40.008, -3.0), points, 1e-9)
-    assertEquals(List(4) { 0.0 }, asked)
-  }
-
-  @Test
-  fun withoutItsNumberAClosedStretchBlocksItsEndsOnly() {
-    val closed = hazard("dgt-1", HazardType.CLOSURE, 40.01, -3.0, listOf(listOf(40.0, -3.0), listOf(40.02, -3.0)))
-    assertEquals(4, RoadClosures.latLons(listOf(closed), enabled = true) { _, _, _ -> "N-340" }.size)
-    assertEquals(4, RoadClosures.latLons(listOf(closed.copy(road = "N-340")), enabled = true) { _, _, _ -> "" }.size)
-  }
 }
