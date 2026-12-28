@@ -34,10 +34,12 @@ class OpenAreaWorker(context: Context, params: WorkerParameters) : CoroutineWork
     if (!settings.isOpenSourcesEnabled()) return Result.success()
     val flat = inputData.getDoubleArray(KEY_TILES) ?: return Result.success()
     // The job can start before the map engine: come back a little later (WorkManager doubles the
-    // wait from 30 s). Past the limit it runs with the map regions unknown: it may ask for areas a
-    // bundle covers, and it leaves out cameras in and around France, where showing them is banned.
+    // wait from 30 s), and past the limit do what can be done without it.
     if (!MapEngine.isReady && runAttemptCount < MAX_ENGINE_WAITS) return Result.retry()
     var tiles = (0 until flat.size / 4).map { GeoBox(flat[4 * it], flat[4 * it + 1], flat[4 * it + 2], flat[4 * it + 3]) }
+    // Near France the map region decides which cameras may be kept. Leave those tiles, and what is
+    // stored for them, to a later job.
+    if (!MapEngine.isReady) tiles = tiles.filterNot(OpenAreaFetcher::needsRegion)
     val reason = inputData.getString(KEY_REASON) ?: "area"
     val dir = File(app.filesDir, "open_data")
     val urls = settings.bundleBaseUrls()

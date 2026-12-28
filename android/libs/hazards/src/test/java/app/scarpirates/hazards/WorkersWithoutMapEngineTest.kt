@@ -35,7 +35,9 @@ import org.robolectric.annotation.Config
 class WorkersWithoutMapEngineTest {
   private val context get() = RuntimeEnvironment.getApplication()
   private val engineCalls = ArrayList<String>()
+  /** Everything sent, uploads to our backend too. */
   private var requests = 0
+  private var downloads = 0
   private val realFindCountry = MapEngine.findCountry
   private val realLeafRect = MapEngine.leafRect
   private val realHttp = OpenAreaWorker.http
@@ -47,12 +49,13 @@ class WorkersWithoutMapEngineTest {
     MapEngine.findCountry = { _, _ -> engineCalls.add("findCountry"); REGION }
     MapEngine.leafRect = { engineCalls.add("leafRect $it"); null }
     OpenAreaWorker.http = object : OpenHttp {
-      override fun get(url: String) = answer()
+      override fun get(url: String) = answer(url)
 
-      override fun post(url: String, contentType: String, body: ByteArray) = answer()
+      override fun post(url: String, contentType: String, body: ByteArray) = answer(url)
 
-      private fun answer(): OpenHttpResponse {
+      private fun answer(url: String): OpenHttpResponse {
         requests++
+        if (!url.startsWith(BACKEND)) downloads++
         return OpenHttpResponse(200, """{"elements":[]}""".toByteArray(), null)
       }
     }
@@ -114,6 +117,32 @@ class WorkersWithoutMapEngineTest {
     assertEquals(emptyList<String>(), engineCalls)
   }
 
+  /**
+   * Near France the map region decides which cameras may be shown. Without the engine such a tile
+   * is left alone, stored cameras included, and a later job with the engine downloads it.
+   */
+  @Test
+  fun aTileNearFranceIsLeftAloneWithoutTheEngine() {
+    setBackend()
+    val near = GeoBox(48.0, 0.0, 48.5, 0.5)
+    val stored = Hazard(id = "osm-n1", type = HazardType.FIXED_CAMERA, lat = 48.2, lon = 0.2, createdAt = "2026-12-01T00:00:00Z")
+    HazardStore(context).run { applyOpenArea("open:osm:${near.key}", listOf(stored)); close() }
+
+    assertEquals(Result.success(), routeJob(attempt = 40, near))
+    assertEquals(0, requests)
+    assertEquals(setOf("osm-n1"), HazardStore(context).run { ids().also { close() } })
+
+    // The rest of the same route is downloaded.
+    assertEquals(Result.success(), routeJob(attempt = 40, near, AWAY))
+    assertEquals(1, downloads)
+    assertEquals(setOf("osm-n1"), HazardStore(context).run { ids().also { close() } })
+    assertEquals(emptyList<String>(), engineCalls)
+
+    MapEngine.isReady = true
+    assertEquals(Result.success(), routeJob(attempt = 0, near))
+    assertEquals(2, downloads)
+  }
+
   @Test
   fun aRegionJobWaitsForTheEngineUpToALimit() {
     assertEquals(Result.retry(), regionJob(attempt = 0))
@@ -137,11 +166,12 @@ class WorkersWithoutMapEngineTest {
   }
 
   /** Nothing listens there: only its being set matters. */
-  private fun setBackend() = HazardSettings(context).setLanBaseUrl("http://127.0.0.1:9")
+  private fun setBackend() = HazardSettings(context).setLanBaseUrl(BACKEND)
 
-  private fun routeJob(attempt: Int) = run(
-    OpenAreaWorker(context, params(attempt, workDataOf("tiles" to doubleArrayOf(52.0, 10.0, 52.1, 10.1), "reason" to "route"))),
-  )
+  private fun routeJob(attempt: Int, vararg tiles: GeoBox = arrayOf(AWAY)): Result {
+    val flat = tiles.flatMap { listOf(it.minLat, it.minLon, it.maxLat, it.maxLon) }.toDoubleArray()
+    return run(OpenAreaWorker(context, params(attempt, workDataOf("tiles" to flat, "reason" to "route"))))
+  }
 
   private fun regionJob(attempt: Int) =
     run(RegionBundleWorker(context, params(attempt, workDataOf("region_id" to REGION))))
@@ -163,5 +193,9 @@ class WorkersWithoutMapEngineTest {
 
   private companion object {
     const val REGION = "Testland_North"
+    const val BACKEND = "http://127.0.0.1:9"
+
+    /** Outside the boxes of France and Spain. */
+    val AWAY = GeoBox(52.0, 10.0, 52.5, 10.5)
   }
 }
