@@ -56,4 +56,14 @@
     <string name="transit_not_found">या प्रदेशात सार्वजनिक वाहतूक नेव्हिगेशन अद्याप उपलब्ध नाही</string>
     <string name="dialog_pedestrian_route_is_long_header">सार्वजनिक वाहतूक मार्ग सापडला नाही</string>
     <string name="dialog_pedestrian_route_is_long_message">कृपया सार्वजनिक वाहतूक थांब्याजवळचा प्रारंभ किंवा शेवटचा बिंदू निवडा</string>
+    <string name="timetable_update_auto">वेळापत्रके आपोआप अपडेट करा</string>
+    <string name="timetable_update_auto_hint">महिन्यातून एकदा Wi-Fi वर</string>
+    <string name="timetable_update_now">वेळापत्रके आता अपडेट करा</string>
+    <string name="timetable_update_date">%s ची वेळापत्रके</string>
+    <string name="timetable_update_none">या फोनवर अद्याप वेळापत्रके नाहीत</string>
+    <string name="timetable_update_checking">नवीन वेळापत्रके शोधत आहे…</string>
+    <string name="timetable_update_no_newer">यापेक्षा नवीन वेळापत्रके नाहीत</string>
+    <string name="timetable_update_done">वेळापत्रके अपडेट झाली आहेत</string>
+    <string name="timetable_update_failed">वेळापत्रके अपडेट करता आली नाहीत. नंतर पुन्हा प्रयत्न करा.</string>
+    <string name="timetable_update_app">नवीन वेळापत्रके मिळवण्यासाठी अॅप अपडेट करा</string>
 </resources>

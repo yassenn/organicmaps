@@ -59,6 +59,8 @@
 #include "platform/preferred_languages.hpp"
 #include "platform/settings.hpp"
 
+#include "timetable/timetable.hpp"
+
 #include "base/assert.hpp"
 #include "base/file_name_utils.hpp"
 #include "base/logging.hpp"
@@ -1919,6 +1921,20 @@ JNIEXPORT jstring Java_app_organicmaps_sdk_Framework_nativeGetTimetableTrips(JNI
 JNIEXPORT jstring Java_app_organicmaps_sdk_Framework_nativeGetTimetableSources(JNIEnv * env, jclass)
 {
   return jni::ToJavaString(env, frm()->GetRoutingManager().GetTimetableSourcesJson());
+}
+
+// Is called on a background thread, also when there is no framework.
+JNIEXPORT jlong Java_app_organicmaps_sdk_Framework_nativeGetTimetableEnd(JNIEnv * env, jclass, jstring path)
+{
+  try
+  {
+    return static_cast<jlong>(timetable::Timetable(jni::ToNativeString(env, path)).GetUsefulUntil());
+  }
+  catch (std::exception const & e)  // Also no memory for a file with absurd sizes.
+  {
+    LOG(LWARNING, ("The timetable can't be used:", e.what()));
+    return -1;
+  }
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetTimetableTime(JNIEnv *, jclass, jboolean isNow,

@@ -56,4 +56,14 @@
     <string name="transit_not_found">Navigering med kollektivtrafik är ännu inte tillgängligt i denna region</string>
     <string name="dialog_pedestrian_route_is_long_header">Ingen rutt med kollektivtrafik hittades</string>
     <string name="dialog_pedestrian_route_is_long_message">Välj en start- eller målpunkt närmare en hållplats för kollektivtrafik</string>
+    <string name="timetable_update_auto">Uppdatera tidtabeller automatiskt</string>
+    <string name="timetable_update_auto_hint">En gång i månaden via Wi-Fi</string>
+    <string name="timetable_update_now">Uppdatera tidtabeller nu</string>
+    <string name="timetable_update_date">Tidtabeller från %s</string>
+    <string name="timetable_update_none">Inga tidtabeller på den här telefonen ännu</string>
+    <string name="timetable_update_checking">Söker efter nyare tidtabeller…</string>
+    <string name="timetable_update_no_newer">Det finns inga nyare tidtabeller</string>
+    <string name="timetable_update_done">Tidtabellerna är uppdaterade</string>
+    <string name="timetable_update_failed">Tidtabellerna kunde inte uppdateras. Försök igen senare.</string>
+    <string name="timetable_update_app">Uppdatera appen för att få nyare tidtabeller</string>
 </resources>

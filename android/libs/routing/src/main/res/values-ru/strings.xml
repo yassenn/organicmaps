@@ -56,4 +56,14 @@
     <string name="transit_not_found">Навигация на общественном транспорте ещё недоступна в данном регионе</string>
     <string name="dialog_pedestrian_route_is_long_header">Маршрут на общественном транспорте не найден</string>
     <string name="dialog_pedestrian_route_is_long_message">Выберите начальную или конечную точку маршрута ближе к остановке общественного транспорта</string>
+    <string name="timetable_update_auto">Обновлять расписания автоматически</string>
+    <string name="timetable_update_auto_hint">Раз в месяц через Wi-Fi</string>
+    <string name="timetable_update_now">Обновить расписания сейчас</string>
+    <string name="timetable_update_date">Расписания от %s</string>
+    <string name="timetable_update_none">На этом телефоне ещё нет расписаний</string>
+    <string name="timetable_update_checking">Поиск более новых расписаний…</string>
+    <string name="timetable_update_no_newer">Более новых расписаний нет</string>
+    <string name="timetable_update_done">Расписания обновлены</string>
+    <string name="timetable_update_failed">Не удалось обновить расписания. Попробуйте позже.</string>
+    <string name="timetable_update_app">Обновите приложение, чтобы получить более новые расписания</string>
 </resources>

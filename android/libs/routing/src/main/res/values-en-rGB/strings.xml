@@ -17,4 +17,14 @@
     <string name="transit_not_found">Public transport navigation in this region is not available yet</string>
     <string name="dialog_pedestrian_route_is_long_header">No public transport route found</string>
     <string name="dialog_pedestrian_route_is_long_message">Please choose a start or end point closer to a public transport stop</string>
+    <string name="timetable_update_auto">Update timetables by itself</string>
+    <string name="timetable_update_auto_hint">Once a month over Wi-Fi</string>
+    <string name="timetable_update_now">Update timetables now</string>
+    <string name="timetable_update_date">Timetables of %s</string>
+    <string name="timetable_update_none">No timetables on this phone yet</string>
+    <string name="timetable_update_checking">Checking for newer timetables…</string>
+    <string name="timetable_update_no_newer">There are no newer timetables</string>
+    <string name="timetable_update_done">The timetables are updated</string>
+    <string name="timetable_update_failed">The timetables could not be updated. Try again later.</string>
+    <string name="timetable_update_app">Update the app to get newer timetables</string>
 </resources>

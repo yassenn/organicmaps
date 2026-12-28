@@ -56,4 +56,14 @@
     <string name="transit_not_found">Die Navigation mit öffentlichen Verkehrsmitteln ist in dieser Region noch nicht verfügbar</string>
     <string name="dialog_pedestrian_route_is_long_header">Keine Route mit öffentlichen Verkehrsmitteln gefunden</string>
     <string name="dialog_pedestrian_route_is_long_message">Bitte wähle einen Start- oder Zielpunkt, der näher an einer Haltestelle des öffentlichen Verkehrs liegt</string>
+    <string name="timetable_update_auto">Fahrpläne automatisch aktualisieren</string>
+    <string name="timetable_update_auto_hint">Einmal im Monat über WLAN</string>
+    <string name="timetable_update_now">Fahrpläne jetzt aktualisieren</string>
+    <string name="timetable_update_date">Fahrpläne vom %s</string>
+    <string name="timetable_update_none">Noch keine Fahrpläne auf diesem Telefon</string>
+    <string name="timetable_update_checking">Suche nach neueren Fahrplänen…</string>
+    <string name="timetable_update_no_newer">Es gibt keine neueren Fahrpläne</string>
+    <string name="timetable_update_done">Die Fahrpläne sind aktualisiert</string>
+    <string name="timetable_update_failed">Die Fahrpläne konnten nicht aktualisiert werden. Versuche es später erneut.</string>
+    <string name="timetable_update_app">Aktualisiere die App, um neuere Fahrpläne zu erhalten</string>
 </resources>

@@ -56,4 +56,14 @@
     <string name="transit_not_found">Leiðsögn með almenningssamgöngum er ekki tiltæk í augnablikinu á þessu svæði</string>
     <string name="dialog_pedestrian_route_is_long_header">Engin leið með almenningssamgöngum fannst</string>
     <string name="dialog_pedestrian_route_is_long_message">Veldu upphafs- eða endastað sem er nær stoppistöð almenningssamgangna</string>
+    <string name="timetable_update_auto">Uppfæra tímatöflur sjálfkrafa</string>
+    <string name="timetable_update_auto_hint">Einu sinni í mánuði um Wi-Fi</string>
+    <string name="timetable_update_now">Uppfæra tímatöflur núna</string>
+    <string name="timetable_update_date">Tímatöflur frá %s</string>
+    <string name="timetable_update_none">Engar tímatöflur eru enn í þessum síma</string>
+    <string name="timetable_update_checking">Leita að nýrri tímatöflum…</string>
+    <string name="timetable_update_no_newer">Engar nýrri tímatöflur eru til</string>
+    <string name="timetable_update_done">Tímatöflurnar hafa verið uppfærðar</string>
+    <string name="timetable_update_failed">Ekki tókst að uppfæra tímatöflurnar. Reyndu aftur síðar.</string>
+    <string name="timetable_update_app">Uppfærðu forritið til að fá nýrri tímatöflur</string>
 </resources>

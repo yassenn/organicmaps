@@ -56,4 +56,14 @@
     <string name="transit_not_found">Navigacija javnim prijevozom u ovom području još nije dostupna</string>
     <string name="dialog_pedestrian_route_is_long_header">Nije pronađena ruta javnim prijevozom</string>
     <string name="dialog_pedestrian_route_is_long_message">Molimo odaberite početnu ili završnu točku bliže stajalištu javnog prijevoza</string>
+    <string name="timetable_update_auto">Automatski ažuriraj vozne redove</string>
+    <string name="timetable_update_auto_hint">Jednom mjesečno putem Wi-Fi mreže</string>
+    <string name="timetable_update_now">Ažuriraj vozne redove sada</string>
+    <string name="timetable_update_date">Vozni redovi od %s</string>
+    <string name="timetable_update_none">Na ovom telefonu još nema voznih redova</string>
+    <string name="timetable_update_checking">Traženje novijih voznih redova…</string>
+    <string name="timetable_update_no_newer">Nema novijih voznih redova</string>
+    <string name="timetable_update_done">Vozni redovi su ažurirani</string>
+    <string name="timetable_update_failed">Vozni redovi nisu ažurirani. Pokušajte ponovno kasnije.</string>
+    <string name="timetable_update_app">Ažurirajte aplikaciju za novije vozne redove</string>
 </resources>
