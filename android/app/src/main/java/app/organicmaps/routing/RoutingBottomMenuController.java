@@ -37,12 +37,14 @@ import app.organicmaps.sdk.routing.TransitRouteInfo;
 import app.organicmaps.sdk.routing.TransitStepInfo;
 import app.organicmaps.sdk.util.Distance;
 import app.organicmaps.sdk.util.StringUtils;
+import app.organicmaps.settings.SettingsActivity;
 import app.organicmaps.util.ThemeUtils;
 import app.organicmaps.util.UiUtils;
 import app.organicmaps.util.Utils;
 import app.organicmaps.widget.RoutingProgressButton;
 import app.organicmaps.widget.recycler.DotDividerItemDecoration;
 import app.organicmaps.widget.recycler.MultilineLayoutManager;
+import app.scarpirates.trucks.TruckLimits;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -81,6 +83,8 @@ final class RoutingBottomMenuController
   private final TextView mAltitudeDifference;
   @NonNull
   private final TextView mTimeVehicle;
+  @NonNull
+  private final TextView mTruckSummary;
   @NonNull
   private final TextView mTimeRuler;
 
@@ -186,6 +190,8 @@ final class RoutingBottomMenuController
                                      res.getDimensionPixelSize(R.dimen.margin_half));
     mManageRoutePanel = mContext.findViewById(R.id.manage_route_panel);
     mRouteAlternatives = altitudeChartFrame.findViewById(R.id.route_alternatives);
+    mTruckSummary = altitudeChartFrame.findViewById(R.id.truck_summary);
+    mTruckSummary.setOnClickListener(v -> SettingsActivity.startForHazards(mContext));
     if (mManageRoutePanel != null)
     {
       mManageRouteController =
@@ -250,10 +256,26 @@ final class RoutingBottomMenuController
     if (!RoutingController.get().isRulerRouterType())
       showRouteAltitudeChart();
     showRoutingDetails();
+    updateTruckSummary();
     UiUtils.show(mAltitudeChartFrame);
     refreshRouteAlternatives();
     notifyVisibilityChanged();
     refreshManageRoute();
+  }
+
+  /** Truck limits on the planned car route; nothing unless a truck is entered in the settings. */
+  private void updateTruckSummary()
+  {
+    final List<String> lines = TruckLimits.summaryForCurrentRoute(mContext);
+    mTruckSummary.setText(TextUtils.join("\n", lines));
+    UiUtils.showIf(!lines.isEmpty(), mTruckSummary);
+  }
+
+  /** The limits of the route on screen are known now. */
+  void onTruckReportChanged()
+  {
+    updateTruckSummary();
+    notifyVisibilityChanged();
   }
 
   void updateSaveButton()
@@ -334,7 +356,8 @@ final class RoutingBottomMenuController
 
   void hideAltitudeChartAndRoutingDetails()
   {
-    UiUtils.hide(mAltitudeChart, mTimeVehicle, mTimeElevationLine, mTransitTime, mTimeRuler, mTransitRecyclerView);
+    UiUtils.hide(mAltitudeChart, mTimeVehicle, mTimeElevationLine, mTransitTime, mTimeRuler, mTransitRecyclerView,
+                 mTruckSummary);
     if (mRouteAlternatives != null)
     {
       mRouteAlternatives.removeAllViews();

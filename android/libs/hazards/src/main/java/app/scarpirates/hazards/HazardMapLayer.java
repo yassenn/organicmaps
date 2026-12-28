@@ -37,6 +37,7 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
     mSettings = new HazardSettings(appContext);
     mController = new HazardLayerController(new HazardStore(appContext), mSettings,
                                             new HazardDirectionStore(appContext), null);
+    mController.showTruckLimits(appContext);
   }
 
   /** Registers the viewport listener and paints the startup (Spain) bbox. Idempotent. */

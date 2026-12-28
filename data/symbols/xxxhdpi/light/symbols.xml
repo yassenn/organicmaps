@@ -872,5 +872,7 @@
   <symbol minX="2" maxY="2046" name="scar-hazard-danger_zone" minY="1971" maxX="77"/>
   <symbol minX="82" maxY="2046" name="scar-hazard-surveillance" minY="1971" maxX="157"/>
   <symbol minX="162" maxY="2046" name="scar-hazard-possible_radar" minY="1971" maxX="237"/>
+  <symbol minX="242" maxY="2046" name="scar-hazard-truck_limit" minY="1971" maxX="317"/>
+  <symbol minX="322" maxY="2046" name="scar-hazard-bridge_height" minY="1971" maxX="397"/>
  </file>
 </root>

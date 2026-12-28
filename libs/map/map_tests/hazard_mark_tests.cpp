@@ -51,7 +51,9 @@ UNIT_TEST(HazardMark_PossibleRadarIsType13)
 {
   TEST_EQUAL(static_cast<int>(Type::PossibleRadar), 13, ());
   TEST_EQUAL(static_cast<int>(Type::Surveillance), 12, ());
-  TEST_EQUAL(static_cast<int>(Type::Count), 14, ());
+  TEST_EQUAL(static_cast<int>(Type::TruckLimit), 14, ());
+  TEST_EQUAL(static_cast<int>(Type::BridgeWithoutHeight), 15, ());
+  TEST_EQUAL(static_cast<int>(Type::Count), 16, ());
 }
 
 // An official radar zone is not a camera at a known place: own glyph, never the red camera tile.
@@ -63,5 +65,19 @@ UNIT_TEST(HazardMark_PossibleRadarHasItsOwnGlyphAndIsNotACamera)
     if (static_cast<Type>(t) != Type::PossibleRadar)
       TEST_NOT_EQUAL(zone, HazardMark::SymbolName(static_cast<Type>(t)), (t));
   TEST(!HazardMark::IsCamera(Type::PossibleRadar), ());
+}
+
+UNIT_TEST(HazardMark_TruckMarksHaveTheirOwnGlyphsAndAreNoCameras)
+{
+  for (auto const type : {Type::TruckLimit, Type::BridgeWithoutHeight})
+  {
+    std::string const symbol = HazardMark::SymbolName(type);
+    for (int t = 0; t < static_cast<int>(Type::Count); ++t)
+      if (static_cast<Type>(t) != type)
+        TEST_NOT_EQUAL(symbol, HazardMark::SymbolName(static_cast<Type>(t)), (t));
+    TEST(!HazardMark::IsCamera(type), ());
+  }
+  // Nothing is wrong with such a bridge as far as anybody knows: it is not drawn like a limit.
+  TEST_NOT_EQUAL(HazardMark::SeverityColor(Type::TruckLimit), HazardMark::SeverityColor(Type::BridgeWithoutHeight), ());
 }
 }  // namespace hazard_mark_tests

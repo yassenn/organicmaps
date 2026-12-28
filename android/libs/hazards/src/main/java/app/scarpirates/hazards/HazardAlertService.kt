@@ -12,6 +12,7 @@ import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.LocationListener
 import app.organicmaps.sdk.sound.TtsPlayer
+import app.scarpirates.trucks.TruckLimits
 import app.scarpirates.voice.SharedPrefsCustomPromptStore
 import app.scarpirates.voice.SharedPrefsVoiceProfileStore
 import app.scarpirates.voice.SpeechSink
@@ -229,6 +230,11 @@ object HazardAlertService {
     } finally {
       trackWarning(context, fix, raised, atMillis)
     }
+    try {
+      TruckLimits.onFix(context, fix, route, roads)
+    } catch (_: Exception) {
+      // As above: the next fix tries again.
+    }
   }
 
   /** Keeps [currentWarning] up to date with one fix and the warning raised for it, if any. Off the main thread. */
@@ -278,6 +284,7 @@ object HazardAlertService {
   internal fun onLocationLost() {
     isLocationLost = true
     publishWarning(null)
+    TruckLimits.onLocationLost()
   }
 
   @UiThread
