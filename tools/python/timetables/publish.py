@@ -51,9 +51,11 @@ def pack(folder, target, today, last=None, accept_smaller=False):
         with open(os.path.join(folder, region + ".report.json"), encoding="utf-8") as source:
             report = json.load(source)
         old = before.get(region, {"trips": 0, "feeds": {}})
-        gone = [feed["id"] for feed in report["not_downloaded"]]
+        used = {feed["id"] for feed in report["used"]}
+        explained = {feed["id"] for feed in report["skipped"] if feed["reason"].startswith(("expired", "duplicate"))}
+        gone = sorted({feed["id"] for feed in report["not_downloaded"]} | set(old["feeds"]) - used - explained)
         if gone:
-            problems.append("%s: no download of %s" % (region, ", ".join(gone)))
+            problems.append("%s: could not use %s" % (region, ", ".join(gone)))
         if sum(old["feeds"].get(feed, 0) for feed in gone) > MAX_LOST * old["trips"] and not accept_smaller:
             problems.append("%s would lose too much with them, its last file stays" % region)
             continue

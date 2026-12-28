@@ -388,11 +388,12 @@ class PublishTest(unittest.TestCase):
         os.mkdir(self.made)
         os.mkdir(self.out)
 
-    def make(self, region, trips, data=b"data", feeds=None, gone=()):
+    def make(self, region, trips, data=b"data", feeds=None, gone=(), skipped=()):
         with open(os.path.join(self.made, region + ".sctt"), "wb") as out:
             out.write(data)
         with open(os.path.join(self.made, region + ".report.json"), "w", encoding="utf-8") as out:
             json.dump({"trips": trips, "not_downloaded": [{"id": i} for i in gone],
+                       "skipped": [{"id": i, "reason": reason} for i, reason in skipped],
                        "used": [{"id": i, "trips": n} for i, n in (feeds or {"all": trips}).items()]}, out)
 
     def test_packs_and_lists_the_files(self):
@@ -453,6 +454,17 @@ class PublishTest(unittest.TestCase):
         self.make("ma", 1)
         result, problems = publish.pack(self.made, self.out, later, last)
         self.assertEqual((result["files"][0], len(problems)), (last["files"][0], 2))
+
+    def test_a_feed_that_was_an_error_page_counts_as_lost(self):
+        self.make("es", 1000, feeds={"big": 200, "rest": 800})
+        last, _ = publish.pack(self.made, self.out, TODAY)
+        later = TODAY + datetime.timedelta(31)
+        self.make("es", 800, feeds={"rest": 800}, skipped=[("big", "the answer is not a zip file")])
+        with self.assertRaises(SystemExit):
+            publish.pack(self.made, self.out, later, last)
+        self.make("es", 800, feeds={"rest": 800}, skipped=[("big", "expired: no service from 2026-06-20 on")])
+        result, problems = publish.pack(self.made, self.out, later, last)
+        self.assertEqual((result["files"][0]["made"], problems), (later.isoformat(), []))
 
     def test_a_published_file_does_not_change_on_the_same_day(self):
         self.make("es", 100)
