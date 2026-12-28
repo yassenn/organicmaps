@@ -43,6 +43,21 @@ UNIT_TEST(TravelTime_LightsAddTime)
   TEST_EQUAL(time.GetLightsCount(), 2, ());
 }
 
+// A street with lights at every corner is not stopped at each of them.
+UNIT_TEST(TravelTime_CloseLightsWaitLess)
+{
+  auto const getWait = [](double distanceM)
+  {
+    TravelTime time({}, kTuesdayMorning);
+    double const first = time.Add(MakePiece(1000, 60, true));
+    return time.Add(MakePiece(distanceM, 10, true)) - first - 10.0;
+  };
+  TEST_GREATER(getWait(100), 0.0, ());
+  TEST_ALMOST_EQUAL_ABS(getWait(200), 2 * getWait(100), 1e-9, ());
+  TEST_GREATER(getWait(1000), 3 * getWait(100), ());
+  TEST_ALMOST_EQUAL_ABS(getWait(1000), getWait(3000), 1e-9, ());
+}
+
 // A crossing often has lights before it, on it and after it.
 UNIT_TEST(TravelTime_OneCrossingIsOneWait)
 {

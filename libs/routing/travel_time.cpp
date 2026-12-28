@@ -22,6 +22,8 @@ namespace
 {
 // Average loss at a crossing with traffic lights on empty roads: some are green, some are red.
 double constexpr kLightsWaitS = 10.0;
+// Closer lights are often green one after another: the wait shrinks with the distance between them.
+double constexpr kLoneLightsM = 400.0;
 // Lights closer than this to the last counted ones belong to the same crossing.
 double constexpr kSameCrossingM = 50.0;
 double constexpr kCityStepM = 500.0;
@@ -37,7 +39,7 @@ std::array<std::pair<double, double>, 4> constexpr kDelayByPopulation = {
 size_t constexpr kHoursStep = 2;
 using DayLevels = std::array<double, 24 / kHoursStep>;
 // The shape of the day in Barcelona and Madrid (same source), at 0, 2, 4, ... 22 h.
-DayLevels constexpr kWorkday = {0.35, 0.30, 0.15, 0.25, 1.60, 1.35, 1.40, 1.25, 1.10, 1.55, 1.10, 0.50};
+DayLevels constexpr kWorkday = {0.35, 0.30, 0.15, 0.25, 1.45, 1.35, 1.40, 1.25, 1.10, 1.55, 1.10, 0.50};
 DayLevels constexpr kSaturday = {0.50, 0.40, 0.25, 0.10, 0.20, 0.50, 0.90, 0.90, 0.60, 0.95, 1.20, 0.75};
 DayLevels constexpr kSunday = {0.50, 0.40, 0.25, 0.10, 0.20, 0.45, 0.75, 0.75, 0.55, 0.70, 0.70, 0.45};
 
@@ -121,7 +123,7 @@ double TravelTime::Add(Piece const & piece)
   double pieceS = piece.m_drivingS;
   if (piece.m_hasLightsAtEnd && (!m_lastLightsM || m_distanceM - *m_lastLightsM > kSameCrossingM))
   {
-    pieceS += kLightsWaitS;
+    pieceS += kLightsWaitS * (m_lastLightsM ? std::min(1.0, (m_distanceM - *m_lastLightsM) / kLoneLightsM) : 1.0);
     m_lastLightsM = m_distanceM;
     ++m_lightsCount;
   }
