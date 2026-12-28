@@ -333,7 +333,7 @@ std::string_view constexpr kLearnFromDrivesKey = "LearnFromDrives";
 
 std::string GetDriveHistoryPath()
 {
-  return GetPlatform().WritablePathForFile("drive_times.txt");
+  return GetPlatform().SettingsPathForFile("drive_times.txt");
 }
 
 void SaveDriveHistory(std::shared_ptr<routing::DriveHistory const> const & history)

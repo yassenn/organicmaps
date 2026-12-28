@@ -2926,7 +2926,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     {
       store.close();
     }
-    if (type == HazardType.CLOSURE)
+    if (type == HazardType.CLOSURE || type == HazardType.TRAFFIC_JAM)
       mRoadClosureFeeder.refresh(this);
     Toast.makeText(this, HazardReporter.queuesForUpload(type) ? R.string.scar_report_queued : R.string.scar_report_saved_local,
                    Toast.LENGTH_SHORT)

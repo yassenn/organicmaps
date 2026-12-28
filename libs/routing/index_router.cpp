@@ -643,11 +643,18 @@ void IndexRouter::CalculateExtraRoutes(Checkpoints const & checkpoints, m2::Poin
   auto const activeStyle = result.GetActive().GetStyle();
   ClearLastRoutesExcept(activeStyle);
 
-  double const activeTotalTimeSec = result.GetActive().GetTotalTimeSec();
+  // What was learned from the drives must not change which variants are offered.
+  auto const getTimeS = [](RouteBase const & route)
+  {
+    if (!route.HasCalculatedTimes())
+      return route.GetTotalTimeSec();
+    return route.GetCalculatedTimeSec(route.GetRouteSegments().back().GetDistFromBeginningMeters());
+  };
+  double const activeTimeS = getTimeS(result.GetActive());
   auto const isAcceptable = [&](RouterResultCode code, Route const & route)
   {
     return (code == RouterResultCode::NoError || code == RouterResultCode::HasWarnings) && route.IsValid() &&
-           IsAlternativeEtaAcceptable(m_vehicleType, activeTotalTimeSec, route.GetTotalTimeSec());
+           IsAlternativeEtaAcceptable(m_vehicleType, activeTimeS, getTimeS(route));
   };
 
   // The main route is already found (and probably shown), so a failure here must not spoil the request.
@@ -2057,6 +2064,7 @@ IndexRouter::Times IndexRouter::CalculateTimes(std::vector<Segment> const & segm
   auto const now = m_currentTimeGetter ? m_currentTimeGetter() : GetCurrentTimestamp();
   TravelTime travelTime(std::move(cities), ToLocalMoment(now), m_driveHistory);
   res.m_calculatedS.reserve(segments.size());
+  res.m_departure = now;
 
   auto const isRoad = [&starter](Segment segment)
   {
@@ -2122,7 +2130,7 @@ RouterResultCode IndexRouter::RedressRoute(std::vector<Segment> const & segments
   }
 
   if (!times.m_calculatedS.empty())
-    route.SetCalculatedTimes(std::move(times.m_calculatedS));
+    route.SetCalculatedTimes(std::move(times.m_calculatedS), times.m_departure);
 
   auto & worldGraph = starter.GetGraph();
 

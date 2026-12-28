@@ -168,10 +168,17 @@ double RouteBase::GetJamDelaySec(double fromM, double toM) const
   return res;
 }
 
-void RouteBase::SetCalculatedTimes(std::vector<double> && timesS)
+void RouteBase::SetCalculatedTimes(std::vector<double> && timesS, int64_t departure)
 {
   CHECK_EQUAL(timesS.size(), m_routeSegments.size(), ());
   m_calculatedTimesS = std::move(timesS);
+  m_departure = departure;
+}
+
+double RouteBase::GetPlannedTime(double distanceM) const
+{
+  return m_departure +
+         GetTimeAtDistanceSec(distanceM, [this](size_t i) { return m_routeSegments[i].GetTimeFromBeginningSec(); });
 }
 
 double RouteBase::GetCalculatedTimeSec(double distanceM) const

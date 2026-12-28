@@ -257,6 +257,7 @@ private:
     std::vector<double> m_timesS;
     // The same without what was learned from the finished drives. Only for cars.
     std::vector<double> m_calculatedS;
+    int64_t m_departure = 0;
   };
   Times CalculateTimes(std::vector<Segment> const & segments, RouteJunctions const & junctions,
                        std::vector<m2::PointD> && trafficLights, IndexGraphStarter & starter);

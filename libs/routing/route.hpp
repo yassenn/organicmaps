@@ -354,10 +354,13 @@ public:
   double GetJamDelaySec(double fromM, double toM) const;
 
   /// The times without what was learned from the finished drives, one for every segment.
-  void SetCalculatedTimes(std::vector<double> && timesS);
+  /// |departure| is the unix time they are calculated for.
+  void SetCalculatedTimes(std::vector<double> && timesS, int64_t departure);
   bool HasCalculatedTimes() const { return !m_calculatedTimesS.empty(); }
   /// \returns such time to get |distanceM| from the beginning.
   double GetCalculatedTimeSec(double distanceM) const;
+  /// \returns the unix time to be |distanceM| from the beginning, with the departure as calculated.
+  double GetPlannedTime(double distanceM) const;
 
   m2::RectD GetLimitRect() const;
 
@@ -453,6 +456,7 @@ private:
 
   // Time from the beginning to the end of every segment without what was learned. Empty if unknown.
   std::vector<double> m_calculatedTimesS;
+  int64_t m_departure = 0;
 };
 
 /// \brief A RouteBase that the user is actively following: adds the matched position on the polyline,

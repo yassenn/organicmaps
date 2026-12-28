@@ -74,8 +74,11 @@ private:
 
   static Keys MakeKeys(m2::PointD const & from, m2::PointD const & to, LocalMoment const & moment);
   void Add(Key key, double calculatedS, double actualS, double memoryS);
-  /// \returns learned factor of |key|, which starts from |prior| and moves away from it as data comes.
-  double Blend(Key key, double prior, double priorS) const;
+  Times Get(Key key) const;
+  /// \returns learned factor, which starts from |prior| and moves away from it as data comes.
+  static double Blend(Times const & times, double prior, double priorS);
+  /// The same for |times| without its |part|.
+  static double BlendRest(Times const & times, Times const & part, double prior, double priorS);
   /// Everything but the part of the month.
   double GetPlaceFactor(Keys const & keys) const;
   void Shrink();
@@ -115,8 +118,8 @@ private:
   std::optional<Start> m_stretch;
   std::optional<DriveHistory::Trip> m_trip;
   double m_tripStart = 0.0;
-  m2::PointD m_tripPlace;
   bool m_hadBreak = false;
+  bool m_hasDeparted = false;
   // Where and when the car was before it moved the last time.
   m2::PointD m_lastPlace;
   double m_lastMoveTime = 0.0;

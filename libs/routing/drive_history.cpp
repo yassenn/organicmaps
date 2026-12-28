@@ -135,24 +135,49 @@ void DriveHistory::Add(Key key, double calculatedS, double actualS, double memor
   }
 }
 
-double DriveHistory::Blend(Key key, double prior, double priorS) const
+DriveHistory::Times DriveHistory::Get(Key key) const
 {
   auto const it = m_times.find(key);
-  if (it == m_times.end())
+  return it == m_times.end() ? Times() : it->second;
+}
+
+// static
+double DriveHistory::Blend(Times const & times, double prior, double priorS)
+{
+  return (times.m_actualS + prior * priorS) / (times.m_calculatedS + priorS);
+}
+
+// static
+double DriveHistory::BlendRest(Times const & times, Times const & part, double prior, double priorS)
+{
+  double const calculatedS = times.m_calculatedS - part.m_calculatedS;
+  if (calculatedS <= 0.0)
     return prior;
-  return (it->second.m_actualS + prior * priorS) / (it->second.m_calculatedS + priorS);
+  // The part may remember other drives than the whole, as the old ones fade out at another pace.
+  double const actualS =
+      std::clamp(times.m_actualS - part.m_actualS, kMinFactor * calculatedS, kMaxFactor * calculatedS);
+  return Blend({calculatedS, actualS}, prior, priorS);
 }
 
 double DriveHistory::GetPlaceFactor(Keys const & keys) const
 {
-  double const everywhere = Blend(keys.m_everywhere, 1.0, kEverywherePriorS);
+  auto const area = Get(keys.m_area);
+  auto const areaHour = Get(keys.m_areaHour);
+  auto const road = Get(keys.m_road);
+  auto const roadHour = Get(keys.m_roadHour);
+  auto const roadWeekdayHour = Get(keys.m_roadWeekdayHour);
+
+  // Every step starts from what the other places or hours say. Without taking its own drives out of
+  // them, a single drive would count at every step and turn everything over.
+  double const everywhere = BlendRest(Get(keys.m_everywhere), area, 1.0, kEverywherePriorS);
   double const elsewhere = ClampChange(1.0 + kElsewhereShare * (everywhere - 1.0), kMaxElsewhereChange);
-  double const area = Blend(keys.m_area, elsewhere, kAreaPriorS);
-  double const areaHour = Blend(keys.m_areaHour, area, kAreaHourPriorS);
-  double const road = Blend(keys.m_road, area, kRoadPriorS);
-  // On a road without drives at this hour, the hour changes it as it changes the area.
-  double const roadHour = Blend(keys.m_roadHour, road * areaHour / area, kRoadHourPriorS);
-  return Blend(keys.m_roadWeekdayHour, roadHour, kRoadHourPriorS);
+  double const otherRoads = BlendRest(area, road, elsewhere, kAreaPriorS);
+  double const otherRoadsNow = BlendRest(areaHour, roadHour, otherRoads, kAreaHourPriorS);
+  double const otherHours = BlendRest(road, roadHour, otherRoads, kRoadPriorS);
+  // The hour changes this road as it changes the others.
+  double const now = otherHours * otherRoadsNow / otherRoads;
+  double const otherDays = BlendRest(roadHour, roadWeekdayHour, now, kRoadHourPriorS);
+  return Blend(roadWeekdayHour, otherDays, kRoadHourPriorS);
 }
 
 void DriveHistory::Learn(Stretch const & stretch)
@@ -192,7 +217,7 @@ double DriveHistory::GetFactor(m2::PointD const & from, m2::PointD const & to, L
     return 1.0;
 
   auto const keys = MakeKeys(from, to, moment);
-  double const month = ClampChange(Blend(keys.m_month, 1.0, kMonthPriorS), kMaxMonthChange);
+  double const month = ClampChange(Blend(Get(keys.m_month), 1.0, kMonthPriorS), kMaxMonthChange);
   return std::clamp(GetPlaceFactor(keys) * month, kMinFactor, kMaxFactor);
 }
 
@@ -295,13 +320,16 @@ bool DriveHistory::Deserialize(std::string const & data)
 namespace
 {
 double constexpr kStretchM = 500.0;
-// A car that long on one spot is on a break: at a fuel station, a shop or a parking lot.
+// Longer on one spot than at any red light: the car may have stopped for something else.
+double constexpr kMaxLightsS = 100.0;
+// Even longer: a break at a fuel station, a shop or a parking lot. The trip says nothing about the traffic.
 double constexpr kBreakS = 240.0;
 double constexpr kSamePlaceM = 30.0;
-// The car has left when it is farther than this from where the navigation began.
-double constexpr kDepartureM = 300.0;
 double constexpr kMinTripS = 120.0;
 size_t constexpr kSaveEachStretches = 20;
+// The usual traffic is calculated for the hour the route was built at. Driven at another hour, the
+// difference between the hours would be learned as a feature of the road.
+double constexpr kMaxPlanErrorS = 2700.0;
 }  // namespace
 
 DriveRecorder::DriveRecorder(DriveHistory & history, std::function<void()> && onLearned)
@@ -319,20 +347,26 @@ void DriveRecorder::OnPosition(Route const * route, m2::PointD const & position,
     return;
   }
 
-  bool const isFirst = m_lastMoveTime == 0.0;
-  if (!isFirst && unixTime - m_lastMoveTime > kBreakS)
-  {
-    m_stretch.reset();
-    // The time before the departure is not a part of the trip.
-    if (m_trip && mercator::DistanceOnEarth(position, m_tripPlace) < kDepartureM)
-      m_trip.reset();
-    m_hadBreak = m_trip.has_value();
-  }
-  if (isFirst || mercator::DistanceOnEarth(position, m_lastPlace) > kSamePlaceM)
+  if (m_lastMoveTime == 0.0)
   {
     m_lastPlace = position;
     m_lastMoveTime = unixTime;
   }
+  double const standingS = unixTime - m_lastMoveTime;
+  if (mercator::DistanceOnEarth(position, m_lastPlace) > kSamePlaceM)
+  {
+    m_lastPlace = position;
+    m_lastMoveTime = unixTime;
+    m_hasDeparted = true;
+  }
+  // The time before the departure says nothing about the road.
+  if (!m_hasDeparted)
+    return;
+
+  if (standingS > kMaxLightsS)
+    m_stretch.reset();
+  if (standingS > kBreakS && m_trip)
+    m_hadBreak = true;
 
   if (!route || !route->HasCalculatedTimes())
   {
@@ -348,8 +382,6 @@ void DriveRecorder::OnPosition(Route const * route, m2::PointD const & position,
     double const calculatedS = route->GetCalculatedTimeSec(route->GetTotalDistanceMeters()) - now.m_calculatedS;
     m_trip = DriveHistory::Trip{static_cast<int64_t>(unixTime), route->GetCurrentTimeToEndSec(), calculatedS, 0.0};
     m_tripStart = unixTime;
-    m_tripPlace = position;
-    m_hadBreak = false;
   }
 
   if (!m_stretch || distanceM < m_stretch->m_distanceM)
@@ -359,6 +391,12 @@ void DriveRecorder::OnPosition(Route const * route, m2::PointD const & position,
   }
   if (distanceM - m_stretch->m_distanceM < kStretchM)
     return;
+
+  if (std::abs(m_stretch->m_time - route->GetPlannedTime(m_stretch->m_distanceM)) > kMaxPlanErrorS)
+  {
+    m_stretch = now;
+    return;
+  }
 
   m_history.Learn({m_stretch->m_position, position, ToLocalMoment(static_cast<int64_t>(m_stretch->m_time)),
                    now.m_calculatedS - m_stretch->m_calculatedS, unixTime - m_stretch->m_time});
@@ -386,6 +424,7 @@ void DriveRecorder::OnStopped()
   m_stretch.reset();
   m_trip.reset();
   m_hadBreak = false;
+  m_hasDeparted = false;
   m_lastMoveTime = 0.0;
   if (m_unsavedCount == 0)
     return;

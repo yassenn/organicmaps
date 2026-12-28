@@ -1275,6 +1275,48 @@ public:
   vector<RouteStyle> m_requested;
 };
 
+UNIT_CLASS_TEST(RouteStyleSessionTest, Jams_CountOnEveryRoute)
+{
+  InitStyles();
+  BuildAndWait();
+
+  auto const testTimes = [this](double expectedS)
+  {
+    TEST_ALMOST_EQUAL_ABS(m_session->GetRoute()->GetTotalTimeSec(), expectedS, 0.01, ());
+    m_session->RouteCall([&](RoutesResult const & result)
+    {
+      TEST_EQUAL(result.m_routes.size(), size(kAllStyles), ());
+      for (auto const & route : result.m_routes)
+        TEST_ALMOST_EQUAL_ABS(route.GetTotalTimeSec(), expectedS, 0.01, ());
+    });
+  };
+  // 100 seconds along the whole route instead of the usual 10 after the first point.
+  auto const findJam = [](RouteBase const & route)
+  {
+    double const lengthM = route.GetRouteSegments().back().GetDistFromBeginningMeters();
+    return vector<RouteBase::Jam>{{0.0, lengthM, lengthM / 100.0}};
+  };
+
+  OnGui([&]
+  {
+    testTimes(15.0);
+    TEST(m_session->SetJamsFinder(findJam), ());
+    testTimes(105.0);
+    TEST(!m_session->SetJamsFinder(findJam), ());
+    Pick(RouteStyle::Fun);
+    testTimes(105.0);
+  });
+
+  // The jams are known before the next route.
+  BuildAndWait();
+  OnGui([&]
+  {
+    testTimes(105.0);
+    TEST(m_session->SetJamsFinder([](RouteBase const &) { return vector<RouteBase::Jam>(); }), ());
+    testTimes(15.0);
+  });
+}
+
 UNIT_CLASS_TEST(RouteStyleSessionTest, RouteStyle_RebuildsKeepIt)
 {
   InitStyles();

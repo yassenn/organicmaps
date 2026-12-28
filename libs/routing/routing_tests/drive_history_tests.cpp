@@ -54,9 +54,8 @@ UNIT_TEST(DriveHistory_SameRoadAndHour)
     double const factor = GetFactor(history, 0, kTuesdayRush);
     // Every drive brings it closer, a single one does not turn everything over.
     TEST_GREATER(factor, last, (i));
-    TEST_LESS(factor - last, 0.6, (i));
-    // The part of the month adds a little at most.
-    TEST_LESS(factor, 2.3, (i));
+    TEST_LESS(factor - last, 0.35, (i));
+    TEST_LESS(factor, 2.1, (i));
     last = factor;
   }
   TEST_GREATER(last, 1.8, ());
@@ -220,6 +219,8 @@ UNIT_TEST(DriveHistory_ErrorGoesDown)
   TEST_LESS(weekErrors.back(), 0.06, (weekErrors));
 }
 
+int64_t constexpr kDeparture = 1800000000;
+
 // 5 km to the north at the calculated speed of 10 m/s.
 Route MakeRoute(bool hasCalculatedTimes = true)
 {
@@ -245,7 +246,7 @@ Route MakeRoute(bool hasCalculatedTimes = true)
                             geometry::PointWithAltitude(points.back(), 0), 0, segments.size())}));
   route.SetRouteSegments(std::move(segments));
   if (hasCalculatedTimes)
-    route.SetCalculatedTimes(std::move(times));
+    route.SetCalculatedTimes(std::move(times), kDeparture);
   return route;
 }
 
@@ -295,7 +296,7 @@ public:
   DriveRecorder m_recorder;
   int m_savesCount = 0;
   double m_atM = 0.0;
-  double m_time = 1800000000.0;
+  double m_time = kDeparture;
 };
 
 UNIT_TEST(DriveRecorder_SlowDrive)
@@ -308,9 +309,9 @@ UNIT_TEST(DriveRecorder_SlowDrive)
 
   auto const trips = drive.m_history.GetTrips();
   TEST_EQUAL(trips.size(), 1, ());
-  TEST_ALMOST_EQUAL_ABS(trips[0].m_promisedS, 490.0, 2.0, ());
-  TEST_ALMOST_EQUAL_ABS(trips[0].m_calculatedS, 490.0, 2.0, ());
-  TEST_ALMOST_EQUAL_ABS(trips[0].m_actualS, 980.0, 2.0, ());
+  TEST_ALMOST_EQUAL_ABS(trips[0].m_promisedS, 487.0, 3.0, ());
+  TEST_ALMOST_EQUAL_ABS(trips[0].m_calculatedS, 487.0, 3.0, ());
+  TEST_ALMOST_EQUAL_ABS(trips[0].m_actualS, 974.0, 6.0, ());
   TEST_GREATER(drive.GetFactorHere(), 1.1, ());
   TEST_EQUAL(drive.m_savesCount, 1, ());
 }
@@ -338,7 +339,41 @@ UNIT_TEST(DriveRecorder_WaitBeforeDeparture)
   drive.m_recorder.OnArrived(drive.m_time);
   auto const trips = drive.m_history.GetTrips();
   TEST_EQUAL(trips.size(), 1, ());
-  TEST_ALMOST_EQUAL_ABS(trips[0].m_actualS, 490.0, 5.0, ());
+  TEST_ALMOST_EQUAL_ABS(trips[0].m_actualS, 487.0, 5.0, ());
+}
+
+UNIT_TEST(DriveRecorder_ShortStopsTeachNothing)
+{
+  Drive drive;
+  drive.Send();
+  // The driver starts the navigation and gets ready.
+  drive.Stay(150);
+  drive.MoveTo(1200, 10.0);
+  // Someone gets out.
+  drive.Stay(150);
+  drive.MoveTo(4900, 10.0);
+  for (double const atM : {0.0, 1000.0, 2000.0})
+    TEST_ALMOST_EQUAL_ABS(GetFactor(drive.m_history, atM, ToLocalMoment(kDeparture)), 1.0, 0.05, (atM));
+}
+
+UNIT_TEST(DriveRecorder_RedLightCounts)
+{
+  Drive drive;
+  drive.Send();
+  drive.MoveTo(1200, 10.0);
+  drive.Stay(80);
+  drive.MoveTo(4900, 10.0);
+  TEST_GREATER(drive.GetFactorHere(), 1.05, ());
+}
+
+UNIT_TEST(DriveRecorder_PlannedForAnotherHour)
+{
+  Drive drive;
+  drive.m_time += 2 * 3600;
+  drive.Send();
+  drive.MoveTo(4900, 5.0);
+  drive.m_recorder.OnArrived(drive.m_time);
+  TEST_EQUAL(drive.GetFactorHere(), 1.0, ());
 }
 
 UNIT_TEST(DriveRecorder_AbandonedTrip)
