@@ -475,12 +475,13 @@ UNIT_TEST(DriveRecorder_ShortStopsTeachNothing)
 UNIT_TEST(DriveRecorder_RedLightCounts)
 {
   Drive drive;
+  // From here the middle of the stretch with the light is far from the borders of the road cells.
+  drive.m_atM = 200.0;
   drive.Send();
   drive.MoveTo(1200, 10.0);
   drive.Stay(80);
   drive.MoveTo(4900, 10.0);
-  // The stretch with the light.
-  TEST_GREATER(GetFactor(drive.m_history, 1040.0, ToLocalMoment(kDeparture)), 1.2, ());
+  TEST_GREATER(GetFactor(drive.m_history, 750.0, ToLocalMoment(kDeparture)), 1.2, ());
 }
 
 UNIT_TEST(DriveRecorder_PlannedForAnotherHour)
