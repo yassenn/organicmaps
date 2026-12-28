@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Selectie opheffen";
-"transit_not_found" = "Metro-navigatie is nog niet beschikbaar in deze regio";
-"dialog_pedestrian_route_is_long_header" = "Geen metroroute gevonden";
-"dialog_pedestrian_route_is_long_message" = "Kies een begin- of eindpunt dichter bij het metrostation";
+"transit_not_found" = "Navigatie met het openbaar vervoer is in deze regio nog niet beschikbaar";
+"dialog_pedestrian_route_is_long_header" = "Geen route met het openbaar vervoer gevonden";
+"dialog_pedestrian_route_is_long_message" = "Kies een begin- of eindpunt dichter bij een halte van het openbaar vervoer";
 "button_layer_isolines" = "Contourlijnen";
 "isolines_activation_error_dialog" = "Als u gebruik wilt maken van hoogtelijnen, moet u de kaart van het gewenste gebied bijwerken of downloaden";
 "isolines_location_error_dialog" = "Hoogtelijnen zijn nog niet beschikbaar in deze regio";

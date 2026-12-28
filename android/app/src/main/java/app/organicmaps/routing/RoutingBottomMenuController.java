@@ -97,6 +97,8 @@ final class RoutingBottomMenuController
   @NonNull
   private final RecyclerView mTransitRecyclerView;
   @NonNull
+  private final TimetablePanel mTimetablePanel;
+  @NonNull
   private final View mSaveButton;
   @Nullable
   private final View mManageRoutePanel;
@@ -231,6 +233,7 @@ final class RoutingBottomMenuController
     mTransitRecyclerView.setNestedScrollingEnabled(false);
     mTransitRecyclerView.addItemDecoration(mTransitViewDecorator);
     mTransitRecyclerView.setAdapter(mTransitAdapter);
+    mTimetablePanel = new TimetablePanel(altitudeChartFrame.findViewById(R.id.timetable_panel));
   }
 
   private void openSearchForRoutePick()
@@ -252,6 +255,7 @@ final class RoutingBottomMenuController
   void showAltitudeChartAndRoutingDetails()
   {
     UiUtils.hide(mError, mAltitudeChart, mTimeElevationLine);
+    mTimetablePanel.hide();
 
     if (!RoutingController.get().isRulerRouterType())
       showRouteAltitudeChart();
@@ -287,6 +291,13 @@ final class RoutingBottomMenuController
   {
     mSaveButton.setEnabled(enabled);
     mSaveButton.setAlpha(enabled ? 1.0f : SAVE_BUTTON_DISABLED_ALPHA);
+  }
+
+  /** Where the collapsed sheet ends when trips of a timetable are shown, otherwise null. */
+  @Nullable
+  Integer getTimetablePeekBottom()
+  {
+    return mTimetablePanel.getPeekBottom();
   }
 
   boolean hasEmptyRouteSlot()
@@ -358,11 +369,24 @@ final class RoutingBottomMenuController
   {
     UiUtils.hide(mAltitudeChart, mTimeVehicle, mTimeElevationLine, mTransitTime, mTimeRuler, mTransitRecyclerView,
                  mTruckSummary);
+    mTimetablePanel.hide();
     if (mRouteAlternatives != null)
     {
       mRouteAlternatives.removeAllViews();
       UiUtils.hide(mRouteAlternatives);
     }
+    notifyVisibilityChanged();
+  }
+
+  /** No public transport route: the time of travel may be the reason, so it can still be changed. */
+  void showTimetableWithoutRoute()
+  {
+    hideAltitudeChartAndRoutingDetails();
+    final TimetableInfo timetable = TimetableInfo.parse(Framework.nativeGetTimetableTrips(false));
+    if (timetable == null)
+      return;
+    UiUtils.show(mAltitudeChartFrame);
+    mTimetablePanel.show(timetable);
     notifyVisibilityChanged();
   }
 
@@ -374,7 +398,11 @@ final class RoutingBottomMenuController
     hideAltitudeChartAndRoutingDetails();
     UiUtils.hide(mError, mTimeElevationLine, mTimeVehicle);
     setStartState(StartState.DISABLED);
-    UiUtils.show(transit_time, mTransitRecyclerView);
+    final TimetableInfo timetable = TimetableInfo.parse(Framework.nativeGetTimetableTrips(true));
+    if (timetable != null)
+      mTimetablePanel.show(timetable);
+    // A trip from a timetable shows its own steps with their times.
+    UiUtils.showIf(timetable == null || !timetable.isActiveTripFromTimetable(), transit_time, mTransitRecyclerView);
     mTransitAdapter.setItems(info.getTransitSteps());
 
     TextView totalTimeView = mAltitudeChartFrame.findViewById(R.id.total_time);

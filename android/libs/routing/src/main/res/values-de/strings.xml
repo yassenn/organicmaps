@@ -41,7 +41,19 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Die U-Bahn-Navigation ist in dieser Region noch nicht verfügbar</string>
-    <string name="dialog_pedestrian_route_is_long_header">Keine U-Bahn-Route gefunden</string>
-    <string name="dialog_pedestrian_route_is_long_message">Bitte wähle einen Start- oder Zielpunkt, der näher an einer U-Bahn-Station liegt</string>
+    <string name="timetable_leave_now">Jetzt losfahren</string>
+    <string name="timetable_departure">Abfahrt</string>
+    <string name="timetable_arrival">Ankunft</string>
+    <string name="timetable_valid_until">Fahrplan gültig bis %s</string>
+    <string name="timetable_times_unknown">Abfahrtszeiten der Fähre nicht bekannt, bitte beim Betreiber prüfen</string>
+    <string name="timetable_estimates">Zeiten sind geschätzt, nicht aus einem Fahrplan</string>
+    <string name="timetable_out_of_date">Der Fahrplan ist veraltet</string>
+    <string name="timetable_sources">Fahrplanquellen</string>
+    <string name="timetable_every">etwa alle %d Min.</string>
+    <string name="timetable_unofficial">Inoffizieller Fahrplan</string>
+    <string name="timetable_changes">Umstiege: %d</string>
+    <string name="timetable_stops">Halte: %d</string>
+    <string name="transit_not_found">Die Navigation mit öffentlichen Verkehrsmitteln ist in dieser Region noch nicht verfügbar</string>
+    <string name="dialog_pedestrian_route_is_long_header">Keine Route mit öffentlichen Verkehrsmitteln gefunden</string>
+    <string name="dialog_pedestrian_route_is_long_message">Bitte wähle einen Start- oder Zielpunkt, der näher an einer Haltestelle des öffentlichen Verkehrs liegt</string>
 </resources>

@@ -465,6 +465,8 @@ void AsyncRouter::CalculateRoute()
   if (isMainRouteReturned)
     return;
 
+  bool const isTimetableTrip = result->m_timetableStatus == TimetableStatus::Trips;
+
   // Draw route without waiting network latency.
   if (code == RouterResultCode::NoError)
   {
@@ -474,7 +476,9 @@ void AsyncRouter::CalculateRoute()
                           [delegateProxy, result, code]() { delegateProxy->OnReady(result, code); });
   }
 
-  if (code != RouterResultCode::Cancelled && returnAbsentRegions())
+  // A trip from a timetable needs no maps, they only make its walks exact.
+  // |result| may already be in use on the ui thread, so its status is read before.
+  if (code != RouterResultCode::Cancelled && !isTimetableTrip && returnAbsentRegions())
     code = RouterResultCode::NeedMoreMaps;
 
   elapsedSec = timer.ElapsedSeconds();  // routing time + absents fetch time

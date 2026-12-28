@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Tout désélectionner";
-"transit_not_found" = "La navigation en métro n'est pas encore disponible dans la région";
-"dialog_pedestrian_route_is_long_header" = "Itinéraire de métro non trouvé";
-"dialog_pedestrian_route_is_long_message" = "Choisissez un point de départ ou d'arrivée plus proche d'une station de métro";
+"transit_not_found" = "La navigation en transports en commun n'est pas encore disponible dans la région";
+"dialog_pedestrian_route_is_long_header" = "Aucun itinéraire en transports en commun trouvé";
+"dialog_pedestrian_route_is_long_message" = "Choisissez un point de départ ou d'arrivée plus proche d'un arrêt de transports en commun";
 "button_layer_isolines" = "Terrain";
 "isolines_activation_error_dialog" = "Pour activer et utiliser la couche topographique, mettez à jour ou téléchargez la carte de l'endroit désiré";
 "isolines_location_error_dialog" = "Les courbes de niveau ne sont pas encore disponibles dans cette région";

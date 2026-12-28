@@ -41,7 +41,19 @@
     <string name="ok">V redu</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Navigacija s podzemno železnico v tej regiji še ni na voljo</string>
-    <string name="dialog_pedestrian_route_is_long_header">Ni najdene poti s podzemno železnico</string>
-    <string name="dialog_pedestrian_route_is_long_message">Izberite začetno ali končno točko bližje postaji podzemne železnice</string>
+    <string name="timetable_leave_now">Odhod zdaj</string>
+    <string name="timetable_departure">Odhod</string>
+    <string name="timetable_arrival">Prihod</string>
+    <string name="timetable_valid_until">Vozni red velja do %s</string>
+    <string name="timetable_times_unknown">Časi plovbe niso znani, preverite pri prevozniku</string>
+    <string name="timetable_estimates">Časi so ocene, niso iz voznega reda</string>
+    <string name="timetable_out_of_date">Vozni red je zastarel</string>
+    <string name="timetable_sources">Viri voznih redov</string>
+    <string name="timetable_every">približno vsakih %d min</string>
+    <string name="timetable_unofficial">Neuradni vozni red</string>
+    <string name="timetable_changes">Prestopi: %d</string>
+    <string name="timetable_stops">Postaje: %d</string>
+    <string name="transit_not_found">Navigacija z javnim prevozom v tej regiji še ni na voljo</string>
+    <string name="dialog_pedestrian_route_is_long_header">Ni najdene poti z javnim prevozom</string>
+    <string name="dialog_pedestrian_route_is_long_message">Izberite začetno ali končno točko bližje postajališču javnega prevoza</string>
 </resources>

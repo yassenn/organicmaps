@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Noņemt atlasi";
-"transit_not_found" = "Metro navigācija šajā reģionā nav pieejama";
-"dialog_pedestrian_route_is_long_header" = "Metro maršruts nav atrasts";
-"dialog_pedestrian_route_is_long_message" = "Izvēlieties sākuma un beigu punktu tuvāk metro stacijai";
+"transit_not_found" = "Navigācija ar sabiedrisko transportu šajā reģionā vēl nav pieejama";
+"dialog_pedestrian_route_is_long_header" = "Sabiedriskā transporta maršruts nav atrasts";
+"dialog_pedestrian_route_is_long_message" = "Izvēlieties sākuma vai beigu punktu tuvāk sabiedriskā transporta pieturai";
 "button_layer_isolines" = "Reljefa līnijas";
 "isolines_activation_error_dialog" = "Reljefa līniju parādīšanai nepieciešamas lejupielādēt šī reģiona karti";
 "isolines_location_error_dialog" = "Topogrāfiskais slānis šim reģionam nav pieejams";

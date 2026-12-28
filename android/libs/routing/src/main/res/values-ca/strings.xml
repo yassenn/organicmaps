@@ -41,7 +41,19 @@
     <string name="ok">D’acord</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">La navegació en metro en aquesta regió encara no és disponible</string>
-    <string name="dialog_pedestrian_route_is_long_header">No s’ha trobat cap ruta en metro</string>
-    <string name="dialog_pedestrian_route_is_long_message">Trieu un altre punt, inicial o final, més proper a una estació de metro</string>
+    <string name="timetable_leave_now">Surt ara</string>
+    <string name="timetable_departure">Sortida</string>
+    <string name="timetable_arrival">Arribada</string>
+    <string name="timetable_valid_until">Horari vàlid fins al %s</string>
+    <string name="timetable_times_unknown">No se saben els horaris de sortida, consulteu la naviliera</string>
+    <string name="timetable_estimates">Les hores són estimades, no són d\'un horari</string>
+    <string name="timetable_out_of_date">L\'horari està caducat</string>
+    <string name="timetable_sources">Fonts dels horaris</string>
+    <string name="timetable_every">aproximadament cada %d min</string>
+    <string name="timetable_unofficial">Horari no oficial</string>
+    <string name="timetable_changes">Transbordaments: %d</string>
+    <string name="timetable_stops">Parades: %d</string>
+    <string name="transit_not_found">La navegació en transport públic en aquesta regió encara no és disponible</string>
+    <string name="dialog_pedestrian_route_is_long_header">No s’ha trobat cap ruta en transport públic</string>
+    <string name="dialog_pedestrian_route_is_long_message">Trieu un altre punt, inicial o final, més proper a una parada de transport públic</string>
 </resources>

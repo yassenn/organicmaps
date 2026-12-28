@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "בטל בחירה";
-"transit_not_found" = "ניווט ברכבת תחתית עוד לא זמין באזור זה";
-"dialog_pedestrian_route_is_long_header" = "מסלול רכבת תחתית לא נמצא";
-"dialog_pedestrian_route_is_long_message" = "נא לבחור נקודת התחלה או סוף קרובה יותר לתחנת רכבת תחתית";
+"transit_not_found" = "ניווט בתחבורה ציבורית עוד לא זמין באזור זה";
+"dialog_pedestrian_route_is_long_header" = "לא נמצא מסלול בתחבורה ציבורית";
+"dialog_pedestrian_route_is_long_message" = "נא לבחור נקודת התחלה או סוף קרובה יותר לתחנת תחבורה ציבורית";
 "button_layer_isolines" = "קווי מתאר";
 "isolines_activation_error_dialog" = "כדי להפעיל קווי מתאר יש להוריד את המפה לאזור זה";
 "isolines_location_error_dialog" = "קווי מתאר עוד לא זמינים לאזור זה";

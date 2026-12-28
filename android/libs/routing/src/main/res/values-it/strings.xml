@@ -41,7 +41,19 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">La navigazione in metropolitana in questa regione non è ancora disponibile</string>
-    <string name="dialog_pedestrian_route_is_long_header">Percorso della metro non trovato</string>
-    <string name="dialog_pedestrian_route_is_long_message">Scegli un punto di partenza o di arrivo più vicino a una stazione della metropolitana</string>
+    <string name="timetable_leave_now">Parti ora</string>
+    <string name="timetable_departure">Partenza</string>
+    <string name="timetable_arrival">Arrivo</string>
+    <string name="timetable_valid_until">Orario valido fino al %s</string>
+    <string name="timetable_times_unknown">Orari dei traghetti non noti, verifica con la compagnia</string>
+    <string name="timetable_estimates">Gli orari sono stime, non da un orario ufficiale</string>
+    <string name="timetable_out_of_date">L\'orario è scaduto</string>
+    <string name="timetable_sources">Fonti degli orari</string>
+    <string name="timetable_every">circa ogni %d min</string>
+    <string name="timetable_unofficial">Orario non ufficiale</string>
+    <string name="timetable_changes">Cambi: %d</string>
+    <string name="timetable_stops">Fermate: %d</string>
+    <string name="transit_not_found">La navigazione con i trasporti pubblici in questa regione non è ancora disponibile</string>
+    <string name="dialog_pedestrian_route_is_long_header">Percorso con i trasporti pubblici non trovato</string>
+    <string name="dialog_pedestrian_route_is_long_message">Scegli un punto di partenza o di arrivo più vicino a una fermata dei trasporti pubblici</string>
 </resources>

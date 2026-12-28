@@ -43,6 +43,7 @@ import app.organicmaps.sdk.util.Config;
 import app.organicmaps.sdk.util.log.Logger;
 import app.organicmaps.sdk.wear.WearBridge;
 import app.organicmaps.selfinstall.AutoSelfInstaller;
+import app.organicmaps.timetables.TimetableFiles;
 import app.organicmaps.util.ThemeSwitcher;
 import app.organicmaps.util.Utils;
 import java.io.IOException;
@@ -177,6 +178,7 @@ public class MwmApplication extends Application implements Application.ActivityL
       // Radar/surveillance bundle per downloaded map region: fetched when a map is downloaded
       // or updated, dropped with the map. Optional backend; local data is the fallback.
       RegionBundleWatcher.attach(this);
+      TimetableFiles.updateInBackground(this);
       ProcessLifecycleOwner.get().getLifecycle().addObserver(mProcessLifecycleObserver);
       if (onComplete != null)
         onComplete.run();

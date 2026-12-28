@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Поништи избор";
-"transit_not_found" = "Навигација у метроу у овом региону још није доступна";
-"dialog_pedestrian_route_is_long_header" = "Није пронађена метро рута";
-"dialog_pedestrian_route_is_long_message" = "Молим вас изаберите почетну и крајњу тачку ближе метро станицама";
+"transit_not_found" = "Навигација јавним превозом у овом региону још није доступна";
+"dialog_pedestrian_route_is_long_header" = "Није пронађена рута јавним превозом";
+"dialog_pedestrian_route_is_long_message" = "Молимо вас изаберите почетну или крајњу тачку ближе стајалишту јавног превоза";
 "button_layer_isolines" = "Изолиније";
 "isolines_activation_error_dialog" = "Приказивање изолинија захтева преузмање података са мапе за ову област";
 "isolines_location_error_dialog" = "Изолиније нису доступне за ову област";

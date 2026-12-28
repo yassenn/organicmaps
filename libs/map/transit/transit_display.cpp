@@ -5,12 +5,16 @@
 
 #include "routing/routing_session.hpp"
 
+#include "geometry/mercator.hpp"
+
 #include <algorithm>
 #include <cstdlib>
 #include <memory>
 #include <sstream>
 #include <vector>
 
+// Every symbol has to exist in the skins with "-s" and "-m" suffixes,
+// so types without an own symbol reuse a similar one.
 std::map<TransitType, std::string> const kTransitSymbols = {{TransitType::Subway, "transit_subway"},
                                                             {TransitType::LightRail, "transit_light_rail"},
                                                             {TransitType::Monorail, "transit_monorail"},
@@ -18,14 +22,70 @@ std::map<TransitType, std::string> const kTransitSymbols = {{TransitType::Subway
                                                             {TransitType::Tram, "transit_tram"},
                                                             {TransitType::Bus, "transit_bus"},
                                                             {TransitType::Ferry, "transit_ferry"},
-                                                            {TransitType::CableTram, "transit_cable_tram"},
-                                                            {TransitType::AerialLift, "transit_aerial_lift"},
-                                                            {TransitType::Funicular, "transit_funicular"},
-                                                            // Trolleybuses reuse the bus icon (no dedicated
-                                                            // trolleybus symbol; cities don't distinguish them).
+                                                            {TransitType::CableTram, "transit_tram"},
+                                                            {TransitType::AerialLift, "transit_other"},
+                                                            {TransitType::Funicular, "transit_light_rail"},
+                                                            // Cities don't distinguish trolleybuses from buses.
                                                             {TransitType::Trolleybus, "transit_bus"},
-                                                            {TransitType::AirService, "transit_air_service"},
-                                                            {TransitType::WaterService, "transit_water_service"}};
+                                                            {TransitType::AirService, "transit_other"},
+                                                            {TransitType::WaterService, "transit_ferry"},
+                                                            {TransitType::Unknown, "transit_other"}};
+
+TransitType GetTransitType(std::string const & type)
+{
+  if (type == "subway")
+    return TransitType::Subway;
+  if (type == "light_rail")
+    return TransitType::LightRail;
+  if (type == "monorail")
+    return TransitType::Monorail;
+  if (type == "train" || type == "rail")
+    return TransitType::Train;
+
+  if (type == "tram")
+    return TransitType::Tram;
+  if (type == "bus")
+    return TransitType::Bus;
+  if (type == "ferry")
+    return TransitType::Ferry;
+  if (type == "cabletram")
+    return TransitType::CableTram;
+  if (type == "aerial_lift")
+    return TransitType::AerialLift;
+  if (type == "funicular")
+    return TransitType::Funicular;
+  if (type == "trolleybus")
+    return TransitType::Trolleybus;
+  if (type == "air_service")
+    return TransitType::AirService;
+  if (type == "water_service")
+    return TransitType::WaterService;
+
+  return TransitType::Unknown;
+}
+
+TransitType GetTransitType(timetable::Kind kind)
+{
+  using timetable::Kind;
+  switch (kind)
+  {
+  case Kind::Tram: return TransitType::Tram;
+  case Kind::Subway: return TransitType::Subway;
+  case Kind::Rail: return TransitType::Train;
+  case Kind::Bus:
+  case Kind::Coach: return TransitType::Bus;
+  case Kind::Ferry: return TransitType::Ferry;
+  case Kind::CableTram: return TransitType::CableTram;
+  case Kind::AerialLift: return TransitType::AerialLift;
+  case Kind::Funicular: return TransitType::Funicular;
+  case Kind::Trolleybus: return TransitType::Trolleybus;
+  case Kind::Monorail: return TransitType::Monorail;
+  case Kind::Air: return TransitType::AirService;
+  case Kind::Other:
+  case Kind::Count: return TransitType::Unknown;
+  }
+  UNREACHABLE();
+}
 
 std::string DebugPrint(TransitType type)
 {
@@ -46,6 +106,7 @@ std::string DebugPrint(TransitType type)
   case TransitType::Trolleybus: return "Trolleybus";
   case TransitType::AirService: return "AirService";
   case TransitType::WaterService: return "WaterService";
+  case TransitType::Unknown: return "Unknown";
   }
 
   UNREACHABLE();
@@ -81,38 +142,8 @@ int const kGateTitleOffset = 0;
 
 std::string const kZeroIcon = "zero-icon";
 
-TransitType GetTransitType(std::string const & type)
-{
-  if (type == "subway")
-    return TransitType::Subway;
-  if (type == "light_rail")
-    return TransitType::LightRail;
-  if (type == "monorail")
-    return TransitType::Monorail;
-  if (type == "train" || type == "rail")
-    return TransitType::Train;
-
-  if (type == "tram")
-    return TransitType::Tram;
-  if (type == "bus")
-    return TransitType::Bus;
-  if (type == "ferry")
-    return TransitType::Ferry;
-  if (type == "cabletram")
-    return TransitType::CableTram;
-  if (type == "aerial_lift")
-    return TransitType::AerialLift;
-  if (type == "funicular")
-    return TransitType::Funicular;
-  if (type == "trolleybus")
-    return TransitType::Trolleybus;
-  if (type == "air_service")
-    return TransitType::AirService;
-  if (type == "water_service")
-    return TransitType::WaterService;
-
-  UNREACHABLE();
-}
+// For the lines of a timetable without a color.
+std::string const kDefaultLineColor = "#3F51B5";
 
 namespace helpers
 {
@@ -666,6 +697,82 @@ TransitMark * TransitRouteDisplay::CreateMark(m2::PointD const & pt, FeatureID c
   transitMark->SetFeatureId(fid);
   transitMark->SetIndex(nextIndex);
   return transitMark;
+}
+
+bool TransitRouteDisplay::ProcessTimetableTrip(routing::TimetableTrip const & trip,
+                                               std::vector<routing::RouteSegment> const & segments,
+                                               df::Subroute & subroute)
+{
+  subroute.m_maxPixelWidth = m_maxSubrouteWidth;
+  subroute.m_styleType = df::SubrouteStyleType::Multiple;
+  subroute.m_style.clear();
+
+  size_t begin = 0;
+  double distance = 0.0;
+  for (auto const & leg : trip.m_legs)
+  {
+    auto const type = leg.m_isWalk ? TransitType::Pedestrian : GetTransitType(leg.m_kind);
+    auto const & color = leg.m_color.empty() ? kDefaultLineColor : leg.m_color;
+    auto const colorName = df::GetTransitColorName(color);
+
+    // The way of the leg.
+    df::SubrouteStyle style = leg.m_isWalk ? df::SubrouteStyle(df::kRoutePedestrian, df::RoutePattern(4.0, 2.0))
+                                           : df::SubrouteStyle(colorName);
+    style.m_startIndex = subroute.m_polyline.GetSize() - 1;
+    double const legStart = distance;
+    size_t const end = std::min(leg.m_endSegment, segments.size());
+    for (; begin < end; ++begin)
+    {
+      auto const & point = segments[begin].GetJunction().GetPoint();
+      if (!point.EqualDxDy(subroute.m_polyline.Back(), mercator::kPointEqualityEps))
+        subroute.m_polyline.Add(point);
+      distance = segments[begin].GetDistFromBeginningMeters();
+    }
+    style.m_endIndex = subroute.m_polyline.GetSize() - 1;
+    if (style.m_endIndex > style.m_startIndex)
+      subroute.AddStyle(style);
+
+    auto const seconds = static_cast<int>(leg.m_end - leg.m_start);
+    if (leg.m_isWalk)
+    {
+      if (leg.m_meters > 0)
+        m_routeInfo.AddStep(TransitStepInfo(type, leg.m_meters, seconds));
+      continue;
+    }
+    m_routeInfo.AddStep(TransitStepInfo(type, leg.m_meters, seconds, leg.m_line, ColorToARGB(colorName)));
+
+    for (size_t i = 0; i < leg.m_stops.size(); ++i)
+    {
+      auto const & stop = leg.m_stops[i];
+      bool const isFirst = i == 0, isLast = i + 1 == leg.m_stops.size();
+      // The exact place on the line matters only for the ends, where the line changes its color.
+      if (isFirst || isLast)
+      {
+        df::SubrouteMarker marker;
+        marker.m_distance = isFirst ? legStart : distance;
+        marker.m_scale = kStopMarkerScale;
+        marker.m_innerColor = colorName;
+        marker.m_position = stop.m_point;
+        marker.m_colors.push_back(colorName);
+        subroute.m_markers.push_back(std::move(marker));
+      }
+
+      TransitMarkInfo mark;
+      mark.m_point = stop.m_point;
+      mark.m_titles.emplace_back(stop.m_name, df::GetTransitTextColorName(color));
+      if (isFirst)
+      {
+        mark.m_type = TransitMarkInfo::Type::KeyStop;
+        mark.m_symbolName = kTransitSymbols.at(type);
+        mark.m_color = colorName;
+      }
+      m_transitMarks.push_back(std::move(mark));
+    }
+  }
+
+  m_routeInfo.m_totalDistInMeters = distance;
+  m_routeInfo.m_totalTimeInSec = static_cast<int>(trip.m_end - trip.m_start);
+  return subroute.m_polyline.GetSize() > 1 && !subroute.m_style.empty();
 }
 
 void TransitRouteDisplay::CreateTransitMarks()

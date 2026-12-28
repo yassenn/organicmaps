@@ -221,6 +221,63 @@
 
   </LinearLayout>
 
+  <LinearLayout
+    android:id="@+id/timetable_panel"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/margin_half"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/routing_plan_horizontal_padding"
+    android:paddingEnd="@dimen/routing_plan_horizontal_padding"
+    android:visibility="gone">
+
+    <TextView
+      android:id="@+id/timetable_time"
+      style="@style/MwmWidget.TextView.PlanDetail.Number.Secondary"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:background="@drawable/route_alternative_chip_bg"
+      android:gravity="center"
+      android:minHeight="48dp"
+      android:paddingStart="@dimen/margin_base"
+      android:paddingEnd="@dimen/margin_base"
+      tools:text="Leave now" />
+
+    <TextView
+      android:id="@+id/timetable_notice"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/margin_half"
+      android:textAppearance="@style/MwmTextAppearance.Body3"
+      android:textColor="?android:textColorPrimary"
+      tools:text="Times are estimates" />
+
+    <LinearLayout
+      android:id="@+id/timetable_trips"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical" />
+
+    <TextView
+      android:id="@+id/timetable_valid"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="@dimen/margin_half"
+      android:textAppearance="@style/MwmTextAppearance.Body3"
+      tools:text="Timetable valid until 24 January" />
+
+    <TextView
+      android:id="@+id/timetable_sources"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:background="?attr/selectableItemBackground"
+      android:gravity="center_vertical"
+      android:minHeight="48dp"
+      android:text="@string/timetable_sources"
+      android:textAppearance="@style/MwmTextAppearance.Body3"
+      android:textColor="?colorAccent" />
+  </LinearLayout>
+
   <androidx.recyclerview.widget.RecyclerView
     android:id="@+id/transit_recycler_view"
     android:layout_width="match_parent"

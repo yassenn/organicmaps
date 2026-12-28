@@ -41,7 +41,19 @@
     <string name="ok">אוקיי</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">ניווט ברכבת תחתית עוד לא זמין באזור זה</string>
-    <string name="dialog_pedestrian_route_is_long_header">מסלול רכבת תחתית לא נמצא</string>
-    <string name="dialog_pedestrian_route_is_long_message">נא לבחור נקודת התחלה או סוף קרובה יותר לתחנת רכבת תחתית</string>
+    <string name="timetable_leave_now">יציאה עכשיו</string>
+    <string name="timetable_departure">יציאה</string>
+    <string name="timetable_arrival">הגעה</string>
+    <string name="timetable_valid_until">לוח הזמנים בתוקף עד %s</string>
+    <string name="timetable_times_unknown">זמני ההפלגה אינם ידועים, יש לבדוק עם המפעיל</string>
+    <string name="timetable_estimates">הזמנים משוערים, לא מלוח זמנים</string>
+    <string name="timetable_out_of_date">לוח הזמנים אינו עדכני</string>
+    <string name="timetable_sources">מקורות לוחות הזמנים</string>
+    <string name="timetable_every">בערך כל %d דק׳</string>
+    <string name="timetable_unofficial">לוח זמנים לא רשמי</string>
+    <string name="timetable_changes">החלפות: %d</string>
+    <string name="timetable_stops">תחנות: %d</string>
+    <string name="transit_not_found">ניווט בתחבורה ציבורית עוד לא זמין באזור זה</string>
+    <string name="dialog_pedestrian_route_is_long_header">לא נמצא מסלול בתחבורה ציבורית</string>
+    <string name="dialog_pedestrian_route_is_long_message">נא לבחור נקודת התחלה או סוף קרובה יותר לתחנת תחבורה ציבורית</string>
 </resources>

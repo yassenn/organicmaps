@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "ยกเลิกการเลือก";
-"transit_not_found" = "ยังไม่สามารถใช้การนำทางรถไฟใต้ดินในภูมิภาคนี้ได้";
-"dialog_pedestrian_route_is_long_header" = "ไม่พบเส้นทางของทางรถไฟใต้ดิน";
-"dialog_pedestrian_route_is_long_message" = "โปรดเลือกจุดเริ่มต้นและสิ้นสุดที่อยู่ใกล้สถานีรถไฟใต้ดิน";
+"transit_not_found" = "ยังไม่สามารถใช้การนำทางด้วยขนส่งสาธารณะในภูมิภาคนี้ได้";
+"dialog_pedestrian_route_is_long_header" = "ไม่พบเส้นทางขนส่งสาธารณะ";
+"dialog_pedestrian_route_is_long_message" = "โปรดเลือกจุดเริ่มต้นหรือสิ้นสุดที่อยู่ใกล้ป้ายขนส่งสาธารณะ";
 "button_layer_isolines" = "ความสูง";
 "isolines_activation_error_dialog" = "ในการเปิดใช้งานเลเยอร์แผนที่ภูมิประเทศโปรดอัปเดตหรือดาวน์โหลดแผนที่ของบริเวณนั้น";
 "isolines_location_error_dialog" = "เลเยอร์แผนที่ภูมิประเทศยังใช้งานไม่ได้ในพื้นที่นี้";

@@ -41,7 +41,19 @@
     <string name="ok">Լավ</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Մետրոյով երթևեկությունը այս տարածաշրջանում դեռ հասանելի չէ</string>
-    <string name="dialog_pedestrian_route_is_long_header">Մետրոյի երթուղի չի գտնվել</string>
-    <string name="dialog_pedestrian_route_is_long_message">Խնդրում ենք ընտրել մետրոյի կայարանին ավելի մոտ սկզբնակետ կամ վերջնակետ</string>
+    <string name="timetable_leave_now">Մեկնել հիմա</string>
+    <string name="timetable_departure">Մեկնում</string>
+    <string name="timetable_arrival">Ժամանում</string>
+    <string name="timetable_valid_until">Չվացուցակը գործում է մինչև %s</string>
+    <string name="timetable_times_unknown">Նավի ժամերը հայտնի չեն, ճշտեք օպերատորից</string>
+    <string name="timetable_estimates">Ժամերը մոտավոր են, չվացուցակից չեն</string>
+    <string name="timetable_out_of_date">Չվացուցակը հնացել է</string>
+    <string name="timetable_sources">Չվացուցակների աղբյուրներ</string>
+    <string name="timetable_every">մոտավորապես ամեն %d րոպե</string>
+    <string name="timetable_unofficial">Ոչ պաշտոնական չվացուցակ</string>
+    <string name="timetable_changes">Փոխնստումներ՝ %d</string>
+    <string name="timetable_stops">Կանգառներ՝ %d</string>
+    <string name="transit_not_found">Հասարակական տրանսպորտով երթևեկությունը այս տարածաշրջանում դեռ հասանելի չէ</string>
+    <string name="dialog_pedestrian_route_is_long_header">Հասարակական տրանսպորտի երթուղի չի գտնվել</string>
+    <string name="dialog_pedestrian_route_is_long_message">Խնդրում ենք ընտրել հասարակական տրանսպորտի կանգառին ավելի մոտ սկզբնակետ կամ վերջնակետ</string>
 </resources>

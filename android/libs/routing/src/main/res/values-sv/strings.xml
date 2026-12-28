@@ -41,7 +41,19 @@
     <string name="ok">Ok</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="transit_not_found">Tunnelbanenavigering är ännu inte tillgängligt i denna region</string>
-    <string name="dialog_pedestrian_route_is_long_header">Tunnelbanerutt hittades inte</string>
-    <string name="dialog_pedestrian_route_is_long_message">Välj ruttens start- eller mål närmare en tunnelbanestation</string>
+    <string name="timetable_leave_now">Res nu</string>
+    <string name="timetable_departure">Avgång</string>
+    <string name="timetable_arrival">Ankomst</string>
+    <string name="timetable_valid_until">Tidtabellen gäller till %s</string>
+    <string name="timetable_times_unknown">Båtens avgångstider är inte kända, kontrollera med rederiet</string>
+    <string name="timetable_estimates">Tiderna är uppskattningar, inte från en tidtabell</string>
+    <string name="timetable_out_of_date">Tidtabellen är inaktuell</string>
+    <string name="timetable_sources">Källor till tidtabeller</string>
+    <string name="timetable_every">ungefär var %d:e min</string>
+    <string name="timetable_unofficial">Inofficiell tidtabell</string>
+    <string name="timetable_changes">Byten: %d</string>
+    <string name="timetable_stops">Hållplatser: %d</string>
+    <string name="transit_not_found">Navigering med kollektivtrafik är ännu inte tillgängligt i denna region</string>
+    <string name="dialog_pedestrian_route_is_long_header">Ingen rutt med kollektivtrafik hittades</string>
+    <string name="dialog_pedestrian_route_is_long_message">Välj en start- eller målpunkt närmare en hållplats för kollektivtrafik</string>
 </resources>

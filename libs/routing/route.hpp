@@ -7,6 +7,7 @@
 #include "routing/routing_settings.hpp"
 #include "routing/segment.hpp"
 #include "routing/transit_info.hpp"
+#include "routing/timetable_trip.hpp"
 #include "routing/turns.hpp"
 
 #include "routing/base/followed_polyline.hpp"
@@ -371,6 +372,10 @@ public:
   std::vector<platform::CountryFile> const & GetMwmsPartlyProhibitedForSpeedCams() const;
 
   // Point-like warnings (barrier nodes) sitting on route vertices, computed during routing.
+  /// Only for a public transport trip from a timetable.
+  std::shared_ptr<TimetableTrip const> const & GetTimetableTrip() const { return m_timetableTrip; }
+  void SetTimetableTrip(std::shared_ptr<TimetableTrip const> trip) { m_timetableTrip = std::move(trip); }
+
   void SetWarnings(std::vector<RouteWarning> && warnings) { m_warnings = std::move(warnings); }
   std::vector<RouteWarning> const & GetWarnings() const { return m_warnings; }
 
@@ -411,6 +416,8 @@ protected:
 
   // Point-like warnings (barrier nodes) sitting on route vertices.
   std::vector<RouteWarning> m_warnings;
+
+  std::shared_ptr<TimetableTrip const> m_timetableTrip;
 
   // Pivot for the alternative-route ETA balloon — midpoint of the longest segment span.
   std::optional<m2::PointD> m_diffMidpoint;
@@ -606,6 +613,7 @@ public:
   std::string m_routerName;
   // Session-unique id, shared by all alternatives in this result.
   uint64_t m_routesId = 0;
+  TimetableStatus m_timetableStatus = TimetableStatus::NotUsed;
 };
 
 /// \returns true if |turn| is not equal to turns::CarDirection::None or

@@ -925,9 +925,9 @@
 
 /* Action that clears the multi-selection in a bookmark list. */
 "deselect_all" = "Neħħi l-għażla";
-"transit_not_found" = "In-navigazzjoni tas-subway f’ dan ir-reġjun għadha mhix disponibbli";
-"dialog_pedestrian_route_is_long_header" = "Ma nstabet l-ebda rotta tas-subway";
-"dialog_pedestrian_route_is_long_message" = "Agħżel punt tal-bidu jew tat-tmiem eqreb lejn stazzjon tas-subway";
+"transit_not_found" = "In-navigazzjoni bit-trasport pubbliku f'dan ir-reġjun għadha mhix disponibbli";
+"dialog_pedestrian_route_is_long_header" = "Ma nstabet l-ebda rotta bit-trasport pubbliku";
+"dialog_pedestrian_route_is_long_message" = "Agħżel punt tal-bidu jew tat-tmiem eqreb lejn waqfa tat-trasport pubbliku";
 "button_layer_isolines" = "Linji tal-Contour";
 "isolines_activation_error_dialog" = "L-attivazzjoni tal-linji tal-contour teħtieġ it-tniżżil tad-dejta tal-mappa għal din iż-żona";
 "isolines_location_error_dialog" = "Il-linji tal-Contour għadhom mhumiex disponibbli f ’din iż-żona";
