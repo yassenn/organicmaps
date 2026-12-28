@@ -162,6 +162,29 @@ bool FollowedPolyline::UpdateMatchingProjection(m2::RectD const & posRect)
   return false;
 }
 
+bool FollowedPolyline::StepBack(m2::RectD const & posRect, size_t startIdx, double maxBackM)
+{
+  if (!IsValid() || m_current.m_ind >= m_segProj.size() || startIdx > m_current.m_ind)
+    return false;
+
+  double const currentM = GetDistanceFromStartMeters();
+  size_t from = m_current.m_ind;
+  while (from > startIdx && currentM - m_segDistance[from - 1] < maxBackM)
+    --from;
+
+  auto const back = GetClosestMatchingProjectionInInterval(posRect, from, m_current.m_ind + 1);
+  if (!back.IsValid())
+    return false;
+
+  m2::PointD const pos = posRect.Center();
+  auto const ahead = GetBestMatchingProjection(posRect);
+  if (ahead.IsValid() && mercator::DistanceOnEarth(ahead.m_pt, pos) <= mercator::DistanceOnEarth(back.m_pt, pos))
+    return false;
+
+  m_current = back;
+  return true;
+}
+
 Iter FollowedPolyline::UpdateProjection(m2::RectD const & posRect)
 {
   ASSERT(m_current.IsValid(), ());

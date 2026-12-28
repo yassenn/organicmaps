@@ -2,6 +2,7 @@
 
 #include "map/bookmark_manager.hpp"
 #include "map/extrapolation/extrapolator.hpp"
+#include "map/route_ahead.hpp"
 #include "map/route_highlights.hpp"
 #include "map/routing_mark.hpp"
 #include "map/transit/transit_display.hpp"
@@ -299,6 +300,13 @@ public:
   /// \brief Interpolates a point along the current route polyline at the given distance from start.
   /// \return Nullopt if the route is invalid.
   std::optional<m2::PointD> GetRoutePointAtDistance(double distanceMeters) const;
+
+  /// \returns the route from |behindM| behind the car to |aheadM| ahead of it with its tunnels, nothing if there is no
+  /// route.
+  std::vector<route_ahead::Point> GetRouteAhead(double behindM, double aheadM) const;
+
+  /// \brief The first real position after estimated ones, see RoutingSession::ReturnOnRoute().
+  void ReturnOnRoute(location::GpsInfo const & info);
 
   uint32_t OpenRoutePointsTransaction();
   void ApplyRoutePointsTransaction(uint32_t transactionId);

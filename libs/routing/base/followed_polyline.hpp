@@ -77,6 +77,11 @@ public:
 
   Iter UpdateProjection(m2::RectD const & posRect);
 
+  /// \brief Moves the current position back to the projection of |posRect|, if that fits better than staying ahead.
+  /// The other updates only go forward, so a position estimated too far ahead would never be left.
+  /// \param startIdx is the first segment to go back to, \param maxBackM is how far back.
+  bool StepBack(m2::RectD const & posRect, size_t startIdx, double maxBackM);
+
   Iter Begin() const;
   Iter End() const;
   Iter GetIterToIndex(size_t index) const;

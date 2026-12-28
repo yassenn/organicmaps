@@ -691,6 +691,21 @@ bool RoutingSession::MatchLocationToRoute(location::GpsInfo & location, location
   return matchedToRoute;
 }
 
+void RoutingSession::ReturnOnRoute(location::GpsInfo const & info)
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  if (!IsOnRoute() || !IsRouteValid())
+    return;
+
+  // Further than an estimate gets wrong in a long tunnel.
+  double constexpr kMaxBackM = 1500.0;
+  if (m_route->MoveIteratorBack(info, kMaxBackM))
+  {
+    m_moveAwayCounter = 0;
+    m_lastDistance = 0.0;
+  }
+}
+
 traffic::SpeedGroup RoutingSession::MatchTraffic(location::RouteMatchingInfo const & routeMatchingInfo) const
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());

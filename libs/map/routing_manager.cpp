@@ -876,6 +876,27 @@ MwmSet::MwmId RoutingManager::GetMwmId(routing::NumMwmId numMwmId) const
   return m_callbacks.m_dataSourceGetter().GetMwmIdByCountryFile(m_numMwmIDs->GetFile(numMwmId));
 }
 
+std::vector<route_ahead::Point> RoutingManager::GetRouteAhead(double behindM, double aheadM) const
+{
+  auto const * route = m_routingSession.GetRoute();
+  if (!m_routingSession.IsRouteValid() || !route || !m_numMwmIDs)
+    return {};
+
+  auto const & segments = route->GetRouteSegments();
+  route_ahead::TunnelReader tunnels(m_callbacks.m_dataSourceGetter(), [this](NumMwmId id)
+  { return m_numMwmIDs->ContainsFileForMwm(id) ? GetMwmId(id) : MwmSet::MwmId(); });
+
+  return route_ahead::Collect(route->GetPoly().GetPoints(), route->GetSegDistanceMeters(),
+                              route->GetCurrentIter().m_ind, route->GetCurrentDistanceFromBeginMeters(), behindM, aheadM,
+                              [&](size_t i) { return i < segments.size() && tunnels.IsTunnel(segments[i].GetSegment()); });
+}
+
+void RoutingManager::ReturnOnRoute(location::GpsInfo const & info)
+{
+  if (IsRoutingActive())
+    m_routingSession.ReturnOnRoute(info);
+}
+
 std::shared_ptr<TransitRouteDisplay> RoutingManager::MakeTransitRouteDisplay()
 {
   // clang-format off

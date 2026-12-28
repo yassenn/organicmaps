@@ -1,0 +1,60 @@
+#pragma once
+
+#include "routing/segment.hpp"
+
+#include "indexer/ftypes_matcher.hpp"
+#include "indexer/mwm_set.hpp"
+
+#include "geometry/latlon.hpp"
+#include "geometry/point2d.hpp"
+
+#include "routing_common/num_mwm_id.hpp"
+
+#include <cstddef>
+#include <functional>
+#include <memory>
+#include <vector>
+
+class DataSource;
+class FeaturesLoaderGuard;
+
+/// The part of the route the car is on, to estimate its position while there is no GPS.
+namespace route_ahead
+{
+struct Point
+{
+  ms::LatLon m_point;
+  /// The road from here to the next point is in a tunnel.
+  bool m_isTunnel = false;
+};
+
+/// \param segDistancesM from the beginning of the route to the end of each of its segments.
+/// \param current is the segment the car is on, \param currentM is its distance from the beginning.
+/// \returns whole segments from |behindM| behind the car to |aheadM| ahead of it, fewer at the ends of the route.
+std::vector<Point> Collect(std::vector<m2::PointD> const & points, std::vector<double> const & segDistancesM,
+                           size_t current, double currentM, double behindM, double aheadM,
+                           std::function<bool(size_t)> const & isTunnel);
+
+/// Tells the tunnels of a route by the types of its roads. For segments in the order of the route.
+class TunnelReader
+{
+public:
+  using MwmIdGetter = std::function<MwmSet::MwmId(routing::NumMwmId)>;
+
+  TunnelReader(DataSource const & dataSource, MwmIdGetter mwmIdGetter);
+  ~TunnelReader();
+
+  bool IsTunnel(routing::Segment const & segment);
+
+private:
+  DataSource const & m_dataSource;
+  MwmIdGetter const m_mwmIdGetter;
+  ftypes::IsTunnelChecker const m_isTunnel;
+
+  std::unique_ptr<FeaturesLoaderGuard> m_features;
+  routing::NumMwmId m_numMwmId = routing::kFakeNumMwmId;
+  uint32_t m_roadId = 0;
+  bool m_isRoadRead = false;
+  bool m_isRoadInTunnel = false;
+};
+}  // namespace route_ahead

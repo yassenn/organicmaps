@@ -10,6 +10,7 @@ import android.location.Location;
 import android.location.LocationManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresPermission;
@@ -66,6 +67,38 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private final Handler mHandler;
   private final Runnable mLocationTimeoutRunnable = this::notifyLocationUpdateTimeout;
 
+  private static final long ESTIMATE_INTERVAL_MS = 1000;
+  // A few real positions, in case the engine was still busy with an estimated one.
+  private static final long RETURN_ON_ROUTE_MS = 5000;
+
+  @NonNull
+  private final PositionEstimator mEstimator = new PositionEstimator(new PositionEstimator.Route() {
+    @Override
+    public boolean isFollowed()
+    {
+      return RoutingController.get().isVehicleNavigation();
+    }
+
+    @Override
+    public int getVersion()
+    {
+      return Framework.nativeGetRoutePointCount();
+    }
+
+    @NonNull
+    @Override
+    public double[] getAhead(double behindM, double aheadM)
+    {
+      return Framework.nativeGetRouteAhead(behindM, aheadM);
+    }
+  });
+  @NonNull
+  private final TurnSensor mTurnSensor;
+  @Nullable
+  private Location mLastRealLocation;
+  private long mLastEstimateMs = -RETURN_ON_ROUTE_MS;
+  private final Runnable mEstimateRunnable = this::estimateLocation;
+
   @NonNull
   private final GnssStatusCompat.Callback mGnssStatusCallback = new GnssStatusCompat.Callback() {
     @Override
@@ -109,6 +142,101 @@ public class LocationHelper implements BaseLocationProvider.Listener
     mSensorHelper = sensorHelper;
     mLocationProvider = mLocationProviderFactory.getProvider(mContext, this);
     mHandler = new Handler(Looper.getMainLooper());
+    mTurnSensor = new TurnSensor(mContext, new TurnSensor.Listener() {
+      @Override
+      public void onTurn(double degrees)
+      {
+        mEstimator.onTurn(degrees, nowSeconds());
+      }
+
+      @Override
+      public double getSpeed()
+      {
+        return mEstimator.getSpeed();
+      }
+    });
+    CarSpeed.setListener(speedMps -> mEstimator.onCarSpeed(speedMps, nowSeconds()));
+  }
+
+  private static double nowSeconds()
+  {
+    return SystemClock.elapsedRealtimeNanos() * 1.0E-9;
+  }
+
+  private boolean isEstimationPossible()
+  {
+    return !mInFirstRun && !(mLocationProvider instanceof RouteSimulationProvider)
+ && (!RoutingController.get().isNavigating() || RoutingController.get().isVehicleNavigation());
+  }
+
+  /** @return false if the location is worse than an estimated one. */
+  private boolean passToEstimator(@NonNull Location location)
+  {
+    if (!isEstimationPossible())
+    {
+      stopEstimation();
+      return true;
+    }
+
+    final PositionEstimator.Fix fix = new PositionEstimator.Fix(
+        location.getElapsedRealtimeNanos() * 1.0E-9, location.getLatitude(), location.getLongitude(),
+        location.getAccuracy(), location.hasSpeed() ? location.getSpeed() : -1,
+        location.hasBearing() ? location.getBearing() : -1);
+    if (!mEstimator.onFix(fix, LocationUtils.isFromGpsProvider(location), nowSeconds()))
+      return false;
+
+    mLastRealLocation = location;
+    if (mEstimator.needsGyroscope())
+      mEstimator.setHasGyroscope(mTurnSensor.start());
+    mHandler.removeCallbacks(mEstimateRunnable);
+    // Without navigation the positions may be asked for more rarely.
+    mHandler.postDelayed(mEstimateRunnable, (long) (PositionEstimator.LOST_AFTER_S * Math.max(1000, mInterval)));
+    if (SystemClock.elapsedRealtime() - mLastEstimateMs < RETURN_ON_ROUTE_MS)
+      Framework.nativeReturnOnRoute(location.getLatitude(), location.getLongitude(), location.getAccuracy());
+    return true;
+  }
+
+  private void stopEstimation()
+  {
+    mHandler.removeCallbacks(mEstimateRunnable);
+    mTurnSensor.stop();
+    mEstimator.setHasGyroscope(false);
+    mEstimator.reset();
+    mLastRealLocation = null;
+  }
+
+  private void estimateLocation()
+  {
+    if (!isActive() || mLastRealLocation == null || !isEstimationPossible())
+    {
+      stopEstimation();
+      return;
+    }
+
+    final PositionEstimator.Fix fix = mEstimator.estimate(nowSeconds());
+    if (mEstimator.isWaiting())
+      mHandler.postDelayed(mEstimateRunnable, ESTIMATE_INTERVAL_MS);
+    if (fix == null)
+      return;
+
+    final Location location = new Location(LocationUtils.ESTIMATED_PROVIDER);
+    location.setLatitude(fix.lat);
+    location.setLongitude(fix.lon);
+    location.setAccuracy((float) fix.accuracyM);
+    location.setSpeed((float) fix.speed);
+    location.setBearing((float) fix.bearing);
+    if (mLastRealLocation.hasAltitude())
+      location.setAltitude(mLastRealLocation.getAltitude());
+    final long now = SystemClock.elapsedRealtimeNanos();
+    location.setElapsedRealtimeNanos(now);
+    // By the clock of the GPS, the one of the phone may be another.
+    location.setTime(mLastRealLocation.getTime() + (now - mLastRealLocation.getElapsedRealtimeNanos()) / 1_000_000);
+    Logger.d(TAG, "estimated location = " + location);
+
+    mLastEstimateMs = SystemClock.elapsedRealtime();
+    mSavedLocation = location;
+    mMyPosition = null;
+    notifyLocationUpdated();
   }
 
   /**
@@ -212,13 +340,19 @@ public class LocationHelper implements BaseLocationProvider.Listener
       return;
     }
 
-    if (mSavedLocation != null)
+    if (mSavedLocation != null && !LocationUtils.isEstimated(mSavedLocation))
     {
       if (!LocationUtils.isLocationBetterThanLast(location, mSavedLocation))
       {
         Logger.d(TAG, "The new " + location + " is worse than the last " + mSavedLocation);
         return;
       }
+    }
+
+    if (!passToEstimator(location))
+    {
+      Logger.d(TAG, "The new " + location + " is worse than an estimated one");
+      return;
     }
 
     mSavedLocation = location;
@@ -272,6 +406,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
     Logger.i(TAG);
     mOldLocationProvider = mLocationProvider;
     mLocationProvider.stop();
+    stopEstimation();
     mLocationProvider = new RouteSimulationProvider(mContext, this, points);
     mActive = true;
     mLocationProvider.start(mInterval);
@@ -412,6 +547,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
     mLocationProvider.stop();
     unsubscribeFromGnssStatusUpdates();
     mSensorHelper.stop();
+    stopEstimation();
     mHandler.removeCallbacks(mLocationTimeoutRunnable);
     mActive = false;
   }

@@ -509,18 +509,35 @@ IsPlaceChecker::IsPlaceChecker() : BaseCheckerEx({{"place"}}) {}
 
 IsBridgeOrTunnelChecker::IsBridgeOrTunnelChecker() : BaseChecker(3 /* level */) {}
 
-bool IsBridgeOrTunnelChecker::IsMatched(uint32_t type) const
+namespace
+{
+// The last part of a highway type of three parts, as "tunnel" of highway-primary-tunnel. Empty for the others.
+std::string GetHighwayKind(uint32_t type)
 {
   if (ftype::GetLevel(type) != 3)
-    return false;
+    return {};
 
   ClassifObject const * p = classif().GetRoot()->GetObject(ftype::GetValue(type, 0));
   if (p->GetName() != "highway")
-    return false;
+    return {};
 
   p = p->GetObject(ftype::GetValue(type, 1));
   p = p->GetObject(ftype::GetValue(type, 2));
-  return (p->GetName() == "bridge" || p->GetName() == "tunnel");
+  return p->GetName();
+}
+}  // namespace
+
+bool IsBridgeOrTunnelChecker::IsMatched(uint32_t type) const
+{
+  auto const kind = GetHighwayKind(type);
+  return kind == "bridge" || kind == "tunnel";
+}
+
+IsTunnelChecker::IsTunnelChecker() : BaseChecker(3 /* level */) {}
+
+bool IsTunnelChecker::IsMatched(uint32_t type) const
+{
+  return GetHighwayKind(type) == "tunnel";
 }
 
 IsHotelChecker::IsHotelChecker()

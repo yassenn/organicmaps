@@ -534,6 +534,9 @@ public:
   /// fields accordingly.
   bool MatchLocationToRoute(location::GpsInfo & location, location::RouteMatchingInfo & routeMatchingInfo) const;
 
+  /// \brief Moves the current position back along the current subroute to |info|, see FollowedPolyline::StepBack().
+  bool MoveIteratorBack(location::GpsInfo const & info, double maxBackM);
+
   bool IsSubroutePassed(size_t subrouteIdx) const;
 
   std::string DebugPrintTurns() const;
