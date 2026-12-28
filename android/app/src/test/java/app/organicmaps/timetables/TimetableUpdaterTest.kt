@@ -236,7 +236,7 @@ class TimetableUpdaterTest {
     val new = timetable("es", "2027-02-01")
     unpack("es", old)
     publish(entry("es", "2027-02-01", new))
-    for (length in listOf(0, 5, 500, pack(new).size - 1)) {
+    for (length in listOf(0, 5, pack(new).size / 2, pack(new).size - 1)) {
       server.cutAfter["es-20270201.sctt.gz"] = length
       assertEquals("$length", Step.NO_CONNECTION, update().step)
       assertArrayEquals(old, installed())

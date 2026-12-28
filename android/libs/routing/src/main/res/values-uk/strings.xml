@@ -56,4 +56,14 @@
     <string name="transit_not_found">Навігація громадським транспортом ще недоступна в цьому регіоні</string>
     <string name="dialog_pedestrian_route_is_long_header">Жодного маршруту громадським транспортом не знайдено</string>
     <string name="dialog_pedestrian_route_is_long_message">Виберіть початкову чи кінцеву точку маршруту ближче до зупинки громадського транспорту</string>
+    <string name="timetable_update_auto">Оновлювати розклади автоматично</string>
+    <string name="timetable_update_auto_hint">Раз на місяць через Wi-Fi</string>
+    <string name="timetable_update_now">Оновити розклади зараз</string>
+    <string name="timetable_update_date">Розклади від %s</string>
+    <string name="timetable_update_none">На цьому телефоні ще немає розкладів</string>
+    <string name="timetable_update_checking">Пошук новіших розкладів…</string>
+    <string name="timetable_update_no_newer">Новіших розкладів немає</string>
+    <string name="timetable_update_done">Розклади оновлено</string>
+    <string name="timetable_update_failed">Не вдалося оновити розклади. Спробуйте пізніше.</string>
+    <string name="timetable_update_app">Оновіть застосунок, щоб отримати новіші розклади</string>
 </resources>

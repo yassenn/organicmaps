@@ -56,4 +56,14 @@
     <string name="transit_not_found">ยังไม่สามารถใช้การนำทางด้วยขนส่งสาธารณะในภูมิภาคนี้ได้</string>
     <string name="dialog_pedestrian_route_is_long_header">ไม่พบเส้นทางขนส่งสาธารณะ</string>
     <string name="dialog_pedestrian_route_is_long_message">โปรดเลือกจุดเริ่มต้นหรือสิ้นสุดที่อยู่ใกล้ป้ายขนส่งสาธารณะ</string>
+    <string name="timetable_update_auto">อัปเดตตารางเวลาโดยอัตโนมัติ</string>
+    <string name="timetable_update_auto_hint">เดือนละครั้งผ่าน Wi-Fi</string>
+    <string name="timetable_update_now">อัปเดตตารางเวลาตอนนี้</string>
+    <string name="timetable_update_date">ตารางเวลาของวันที่ %s</string>
+    <string name="timetable_update_none">ยังไม่มีตารางเวลาในโทรศัพท์นี้</string>
+    <string name="timetable_update_checking">กำลังค้นหาตารางเวลาที่ใหม่กว่า…</string>
+    <string name="timetable_update_no_newer">ไม่มีตารางเวลาที่ใหม่กว่า</string>
+    <string name="timetable_update_done">อัปเดตตารางเวลาแล้ว</string>
+    <string name="timetable_update_failed">อัปเดตตารางเวลาไม่ได้ โปรดลองอีกครั้งภายหลัง</string>
+    <string name="timetable_update_app">อัปเดตแอปเพื่อรับตารางเวลาที่ใหม่กว่า</string>
 </resources>

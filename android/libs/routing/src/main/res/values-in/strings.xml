@@ -56,4 +56,14 @@
     <string name="transit_not_found">Navigasi transportasi umum di wilayah ini belum tersedia</string>
     <string name="dialog_pedestrian_route_is_long_header">Rute transportasi umum tidak ditemukan</string>
     <string name="dialog_pedestrian_route_is_long_message">Silakan pilih titik awal atau akhir yang lebih dekat ke halte transportasi umum</string>
+    <string name="timetable_update_auto">Perbarui jadwal secara otomatis</string>
+    <string name="timetable_update_auto_hint">Sebulan sekali melalui Wi-Fi</string>
+    <string name="timetable_update_now">Perbarui jadwal sekarang</string>
+    <string name="timetable_update_date">Jadwal tanggal %s</string>
+    <string name="timetable_update_none">Belum ada jadwal di ponsel ini</string>
+    <string name="timetable_update_checking">Mencari jadwal yang lebih baru…</string>
+    <string name="timetable_update_no_newer">Tidak ada jadwal yang lebih baru</string>
+    <string name="timetable_update_done">Jadwal telah diperbarui</string>
+    <string name="timetable_update_failed">Jadwal tidak dapat diperbarui. Coba lagi nanti.</string>
+    <string name="timetable_update_app">Perbarui aplikasi untuk mendapatkan jadwal yang lebih baru</string>
 </resources>

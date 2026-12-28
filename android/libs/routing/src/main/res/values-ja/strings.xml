@@ -56,4 +56,14 @@
     <string name="transit_not_found">この地域の公共交通機関のナビはまだ利用できません</string>
     <string name="dialog_pedestrian_route_is_long_header">公共交通機関のルートが見つかりませんでした</string>
     <string name="dialog_pedestrian_route_is_long_message">もっと公共交通機関の駅や停留所に近い出発地または目的地を選択してください</string>
+    <string name="timetable_update_auto">時刻表を自動で更新</string>
+    <string name="timetable_update_auto_hint">月に1回、Wi-Fi経由</string>
+    <string name="timetable_update_now">時刻表を今すぐ更新</string>
+    <string name="timetable_update_date">%s の時刻表</string>
+    <string name="timetable_update_none">このスマートフォンにはまだ時刻表がありません</string>
+    <string name="timetable_update_checking">新しい時刻表を確認しています…</string>
+    <string name="timetable_update_no_newer">新しい時刻表はありません</string>
+    <string name="timetable_update_done">時刻表を更新しました</string>
+    <string name="timetable_update_failed">時刻表を更新できませんでした。後でもう一度お試しください。</string>
+    <string name="timetable_update_app">新しい時刻表を入手するにはアプリを更新してください</string>
 </resources>

@@ -56,4 +56,14 @@
     <string name="transit_not_found">Navigatie met het openbaar vervoer is in deze regio nog niet beschikbaar</string>
     <string name="dialog_pedestrian_route_is_long_header">Geen route met het openbaar vervoer gevonden</string>
     <string name="dialog_pedestrian_route_is_long_message">Kies een begin- of eindpunt dichter bij een halte van het openbaar vervoer</string>
+    <string name="timetable_update_auto">Dienstregelingen automatisch bijwerken</string>
+    <string name="timetable_update_auto_hint">Eén keer per maand via wifi</string>
+    <string name="timetable_update_now">Dienstregelingen nu bijwerken</string>
+    <string name="timetable_update_date">Dienstregelingen van %s</string>
+    <string name="timetable_update_none">Nog geen dienstregelingen op deze telefoon</string>
+    <string name="timetable_update_checking">Zoeken naar nieuwere dienstregelingen…</string>
+    <string name="timetable_update_no_newer">Er zijn geen nieuwere dienstregelingen</string>
+    <string name="timetable_update_done">De dienstregelingen zijn bijgewerkt</string>
+    <string name="timetable_update_failed">De dienstregelingen konden niet worden bijgewerkt. Probeer het later opnieuw.</string>
+    <string name="timetable_update_app">Werk de app bij voor nieuwere dienstregelingen</string>
 </resources>

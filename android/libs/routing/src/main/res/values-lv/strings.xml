@@ -56,4 +56,14 @@
     <string name="transit_not_found">Navigācija ar sabiedrisko transportu šajā reģionā vēl nav pieejama</string>
     <string name="dialog_pedestrian_route_is_long_header">Sabiedriskā transporta maršruts nav atrasts</string>
     <string name="dialog_pedestrian_route_is_long_message">Izvēlieties sākuma vai beigu punktu tuvāk sabiedriskā transporta pieturai</string>
+    <string name="timetable_update_auto">Automātiski atjaunināt sarakstus</string>
+    <string name="timetable_update_auto_hint">Reizi mēnesī, izmantojot Wi-Fi</string>
+    <string name="timetable_update_now">Atjaunināt sarakstus tagad</string>
+    <string name="timetable_update_date">Sarakstu datums: %s</string>
+    <string name="timetable_update_none">Šajā tālrunī vēl nav sarakstu</string>
+    <string name="timetable_update_checking">Meklē jaunākus sarakstus…</string>
+    <string name="timetable_update_no_newer">Jaunāku sarakstu nav</string>
+    <string name="timetable_update_done">Saraksti ir atjaunināti</string>
+    <string name="timetable_update_failed">Sarakstus neizdevās atjaunināt. Mēģiniet vēlāk.</string>
+    <string name="timetable_update_app">Atjauniniet lietotni, lai saņemtu jaunākus sarakstus</string>
 </resources>

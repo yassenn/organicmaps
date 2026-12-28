@@ -56,4 +56,14 @@
     <string name="transit_not_found">Joukkoliikenteen reittiohjeet eivät ole vielä saatavilla tällä alueella</string>
     <string name="dialog_pedestrian_route_is_long_header">Joukkoliikennereittiä ei löytynyt</string>
     <string name="dialog_pedestrian_route_is_long_message">Valitse reitin aloitus- tai loppupiste lähempää joukkoliikenteen pysäkkiä</string>
+    <string name="timetable_update_auto">Päivitä aikataulut automaattisesti</string>
+    <string name="timetable_update_auto_hint">Kerran kuussa Wi-Fi-yhteydellä</string>
+    <string name="timetable_update_now">Päivitä aikataulut nyt</string>
+    <string name="timetable_update_date">Aikataulut: %s</string>
+    <string name="timetable_update_none">Tässä puhelimessa ei ole vielä aikatauluja</string>
+    <string name="timetable_update_checking">Etsitään uudempia aikatauluja…</string>
+    <string name="timetable_update_no_newer">Uudempia aikatauluja ei ole</string>
+    <string name="timetable_update_done">Aikataulut on päivitetty</string>
+    <string name="timetable_update_failed">Aikatauluja ei voitu päivittää. Yritä myöhemmin uudelleen.</string>
+    <string name="timetable_update_app">Päivitä sovellus saadaksesi uudempia aikatauluja</string>
 </resources>

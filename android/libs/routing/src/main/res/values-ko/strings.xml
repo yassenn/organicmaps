@@ -56,4 +56,14 @@
     <string name="transit_not_found">이 지역의 대중교통 길찾기 기능이 아직 없습니다</string>
     <string name="dialog_pedestrian_route_is_long_header">대중교통 경로를 찾을 수 없습니다</string>
     <string name="dialog_pedestrian_route_is_long_message">대중교통 정류장에서 가까운 출발점 또는 종점을 선택하세요</string>
+    <string name="timetable_update_auto">시간표 자동 업데이트</string>
+    <string name="timetable_update_auto_hint">한 달에 한 번 Wi-Fi로</string>
+    <string name="timetable_update_now">지금 시간표 업데이트</string>
+    <string name="timetable_update_date">%s 시간표</string>
+    <string name="timetable_update_none">이 휴대전화에 아직 시간표가 없습니다</string>
+    <string name="timetable_update_checking">새 시간표 확인 중…</string>
+    <string name="timetable_update_no_newer">더 새로운 시간표가 없습니다</string>
+    <string name="timetable_update_done">시간표가 업데이트되었습니다</string>
+    <string name="timetable_update_failed">시간표를 업데이트할 수 없습니다. 나중에 다시 시도하세요.</string>
+    <string name="timetable_update_app">새 시간표를 받으려면 앱을 업데이트하세요</string>
 </resources>

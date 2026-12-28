@@ -56,4 +56,14 @@
     <string name="transit_not_found">Navigation med offentlig transport er endnu ikke tilgængelig i denne region</string>
     <string name="dialog_pedestrian_route_is_long_header">Ingen rute med offentlig transport fundet</string>
     <string name="dialog_pedestrian_route_is_long_message">Vælg venligst et start- eller slutpunkt tættere på et stoppested for offentlig transport</string>
+    <string name="timetable_update_auto">Opdater køreplaner automatisk</string>
+    <string name="timetable_update_auto_hint">En gang om måneden via Wi-Fi</string>
+    <string name="timetable_update_now">Opdater køreplaner nu</string>
+    <string name="timetable_update_date">Køreplaner fra %s</string>
+    <string name="timetable_update_none">Der er endnu ingen køreplaner på denne telefon</string>
+    <string name="timetable_update_checking">Søger efter nyere køreplaner…</string>
+    <string name="timetable_update_no_newer">Der er ingen nyere køreplaner</string>
+    <string name="timetable_update_done">Køreplanerne er opdateret</string>
+    <string name="timetable_update_failed">Køreplanerne kunne ikke opdateres. Prøv igen senere.</string>
+    <string name="timetable_update_app">Opdater appen for at få nyere køreplaner</string>
 </resources>

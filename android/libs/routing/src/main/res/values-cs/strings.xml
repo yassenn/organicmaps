@@ -56,4 +56,14 @@
     <string name="transit_not_found">Navigace veřejnou dopravou v této oblasti zatím není k dispozici</string>
     <string name="dialog_pedestrian_route_is_long_header">Trasa veřejnou dopravou nebyla nalezena</string>
     <string name="dialog_pedestrian_route_is_long_message">Zvolte prosím počáteční nebo koncový bod blíže k zastávce veřejné dopravy</string>
+    <string name="timetable_update_auto">Aktualizovat jízdní řády automaticky</string>
+    <string name="timetable_update_auto_hint">Jednou za měsíc přes Wi-Fi</string>
+    <string name="timetable_update_now">Aktualizovat jízdní řády nyní</string>
+    <string name="timetable_update_date">Jízdní řády z %s</string>
+    <string name="timetable_update_none">V tomto telefonu zatím nejsou jízdní řády</string>
+    <string name="timetable_update_checking">Hledání novějších jízdních řádů…</string>
+    <string name="timetable_update_no_newer">Novější jízdní řády nejsou k dispozici</string>
+    <string name="timetable_update_done">Jízdní řády jsou aktualizovány</string>
+    <string name="timetable_update_failed">Jízdní řády se nepodařilo aktualizovat. Zkuste to později.</string>
+    <string name="timetable_update_app">Pro novější jízdní řády aktualizujte aplikaci</string>
 </resources>

@@ -56,4 +56,14 @@
     <string name="transit_not_found">Η πλοήγηση με δημόσια συγκοινωνία γι\' αυτή την περιοχή δεν είναι ακόμα διαθέσιμη</string>
     <string name="dialog_pedestrian_route_is_long_header">Δεν βρέθηκε διαδρομή με δημόσια συγκοινωνία</string>
     <string name="dialog_pedestrian_route_is_long_message">Επιλέξτε σημείο εκκίνησης ή τέλους διαδρομής πιο κοντά σε στάση δημόσιας συγκοινωνίας</string>
+    <string name="timetable_update_auto">Αυτόματη ενημέρωση δρομολογίων</string>
+    <string name="timetable_update_auto_hint">Μία φορά τον μήνα μέσω Wi-Fi</string>
+    <string name="timetable_update_now">Ενημέρωση δρομολογίων τώρα</string>
+    <string name="timetable_update_date">Δρομολόγια της %s</string>
+    <string name="timetable_update_none">Δεν υπάρχουν ακόμη δρομολόγια σε αυτό το τηλέφωνο</string>
+    <string name="timetable_update_checking">Αναζήτηση νεότερων δρομολογίων…</string>
+    <string name="timetable_update_no_newer">Δεν υπάρχουν νεότερα δρομολόγια</string>
+    <string name="timetable_update_done">Τα δρομολόγια ενημερώθηκαν</string>
+    <string name="timetable_update_failed">Δεν ήταν δυνατή η ενημέρωση των δρομολογίων. Δοκιμάστε ξανά αργότερα.</string>
+    <string name="timetable_update_app">Ενημερώστε την εφαρμογή για να λάβετε νεότερα δρομολόγια</string>
 </resources>

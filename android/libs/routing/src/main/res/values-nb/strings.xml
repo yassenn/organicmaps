@@ -56,4 +56,14 @@
     <string name="transit_not_found">Navigasjon med kollektivtransport er ikke tilgjengelig i denne regionen ennå</string>
     <string name="dialog_pedestrian_route_is_long_header">Ingen kollektivrute funnet</string>
     <string name="dialog_pedestrian_route_is_long_message">Velg utgangspunkt eller destinasjon som befinner seg nærmere en holdeplass for kollektivtransport</string>
+    <string name="timetable_update_auto">Oppdater rutetabeller automatisk</string>
+    <string name="timetable_update_auto_hint">Én gang i måneden via Wi-Fi</string>
+    <string name="timetable_update_now">Oppdater rutetabeller nå</string>
+    <string name="timetable_update_date">Rutetabeller fra %s</string>
+    <string name="timetable_update_none">Ingen rutetabeller på denne telefonen ennå</string>
+    <string name="timetable_update_checking">Ser etter nyere rutetabeller…</string>
+    <string name="timetable_update_no_newer">Det finnes ingen nyere rutetabeller</string>
+    <string name="timetable_update_done">Rutetabellene er oppdatert</string>
+    <string name="timetable_update_failed">Rutetabellene kunne ikke oppdateres. Prøv igjen senere.</string>
+    <string name="timetable_update_app">Oppdater appen for å få nyere rutetabeller</string>
 </resources>

@@ -56,4 +56,14 @@
     <string name="transit_not_found">La navegació en transport públic en aquesta regió encara no és disponible</string>
     <string name="dialog_pedestrian_route_is_long_header">No s’ha trobat cap ruta en transport públic</string>
     <string name="dialog_pedestrian_route_is_long_message">Trieu un altre punt, inicial o final, més proper a una parada de transport públic</string>
+    <string name="timetable_update_auto">Actualitza els horaris automàticament</string>
+    <string name="timetable_update_auto_hint">Un cop al mes per Wi-Fi</string>
+    <string name="timetable_update_now">Actualitza els horaris ara</string>
+    <string name="timetable_update_date">Horaris del %s</string>
+    <string name="timetable_update_none">Encara no hi ha horaris en aquest telèfon</string>
+    <string name="timetable_update_checking">S’estan cercant horaris més recents…</string>
+    <string name="timetable_update_no_newer">No hi ha horaris més recents</string>
+    <string name="timetable_update_done">Els horaris s’han actualitzat</string>
+    <string name="timetable_update_failed">No s’han pogut actualitzar els horaris. Torneu-ho a provar més tard.</string>
+    <string name="timetable_update_app">Actualitzeu l’aplicació per rebre horaris més recents</string>
 </resources>

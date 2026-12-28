@@ -56,4 +56,14 @@
     <string name="transit_not_found">مسیریابی با حمل و نقل عمومی در این منطقه هنوز در دسترس نیست</string>
     <string name="dialog_pedestrian_route_is_long_header">مسیری با حمل و نقل عمومی یافت نشد</string>
     <string name="dialog_pedestrian_route_is_long_message">لطفا نقطه آغاز یا پایانی نزدیک‌تر به ایستگاه حمل و نقل عمومی انتخاب کنید</string>
+    <string name="timetable_update_auto">به‌روزرسانی خودکار جدول‌های زمانی</string>
+    <string name="timetable_update_auto_hint">ماهی یک بار با Wi-Fi</string>
+    <string name="timetable_update_now">به‌روزرسانی جدول‌های زمانی</string>
+    <string name="timetable_update_date">جدول‌های زمانی %s</string>
+    <string name="timetable_update_none">هنوز جدول زمانی در این گوشی نیست</string>
+    <string name="timetable_update_checking">در حال جستجوی جدول‌های زمانی جدیدتر…</string>
+    <string name="timetable_update_no_newer">جدول زمانی جدیدتری وجود ندارد</string>
+    <string name="timetable_update_done">جدول‌های زمانی به‌روز شدند</string>
+    <string name="timetable_update_failed">به‌روزرسانی جدول‌های زمانی ممکن نشد. بعداً دوباره امتحان کنید.</string>
+    <string name="timetable_update_app">برای دریافت جدول‌های زمانی جدیدتر، برنامه را به‌روز کنید</string>
 </resources>

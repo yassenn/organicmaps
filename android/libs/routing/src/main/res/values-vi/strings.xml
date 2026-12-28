@@ -56,4 +56,14 @@
     <string name="transit_not_found">Điều hướng bằng phương tiện công cộng hiện chưa khả dụng cho khu vực này</string>
     <string name="dialog_pedestrian_route_is_long_header">Không tìm thấy tuyến phương tiện công cộng</string>
     <string name="dialog_pedestrian_route_is_long_message">Hãy chọn điểm đầu hoặc điểm cuối gần trạm phương tiện công cộng hơn</string>
+    <string name="timetable_update_auto">Tự động cập nhật lịch trình</string>
+    <string name="timetable_update_auto_hint">Mỗi tháng một lần qua Wi-Fi</string>
+    <string name="timetable_update_now">Cập nhật lịch trình ngay</string>
+    <string name="timetable_update_date">Lịch trình ngày %s</string>
+    <string name="timetable_update_none">Chưa có lịch trình trên điện thoại này</string>
+    <string name="timetable_update_checking">Đang tìm lịch trình mới hơn…</string>
+    <string name="timetable_update_no_newer">Không có lịch trình mới hơn</string>
+    <string name="timetable_update_done">Lịch trình đã được cập nhật</string>
+    <string name="timetable_update_failed">Không thể cập nhật lịch trình. Hãy thử lại sau.</string>
+    <string name="timetable_update_app">Cập nhật ứng dụng để nhận lịch trình mới hơn</string>
 </resources>

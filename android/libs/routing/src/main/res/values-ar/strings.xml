@@ -56,4 +56,14 @@
     <string name="transit_not_found">التنقل بوسائل النقل العام في هذه المنطقة غير متاح حتى الآن</string>
     <string name="dialog_pedestrian_route_is_long_header">لم يتم العثور على مسار بوسائل النقل العام</string>
     <string name="dialog_pedestrian_route_is_long_message">يرجى اختيار نقطة بداية أو نهاية أقرب إلى محطة نقل عام</string>
+    <string name="timetable_update_auto">تحديث جداول المواعيد تلقائيًا</string>
+    <string name="timetable_update_auto_hint">مرة في الشهر عبر Wi-Fi</string>
+    <string name="timetable_update_now">تحديث جداول المواعيد الآن</string>
+    <string name="timetable_update_date">جداول المواعيد بتاريخ %s</string>
+    <string name="timetable_update_none">لا توجد جداول مواعيد على هذا الهاتف بعد</string>
+    <string name="timetable_update_checking">جارٍ البحث عن جداول أحدث…</string>
+    <string name="timetable_update_no_newer">لا توجد جداول مواعيد أحدث</string>
+    <string name="timetable_update_done">تم تحديث جداول المواعيد</string>
+    <string name="timetable_update_failed">تعذّر تحديث جداول المواعيد. حاول مرة أخرى لاحقًا.</string>
+    <string name="timetable_update_app">حدّث التطبيق للحصول على جداول مواعيد أحدث</string>
 </resources>

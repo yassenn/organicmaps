@@ -56,4 +56,14 @@
     <string name="transit_not_found">İctimai nəqliyyat naviqasiyası bu ərazidə hələ mövcud deyil</string>
     <string name="dialog_pedestrian_route_is_long_header">İctimai nəqliyyat marşrutu tapılmadı</string>
     <string name="dialog_pedestrian_route_is_long_message">İctimai nəqliyyat dayanacağına daha yaxın başlanğıc və ya bitmə nöqtəsi seçin</string>
+    <string name="timetable_update_auto">Cədvəlləri avtomatik yenilə</string>
+    <string name="timetable_update_auto_hint">Ayda bir dəfə Wi-Fi ilə</string>
+    <string name="timetable_update_now">Cədvəlləri indi yenilə</string>
+    <string name="timetable_update_date">Cədvəllərin tarixi: %s</string>
+    <string name="timetable_update_none">Bu telefonda hələ cədvəl yoxdur</string>
+    <string name="timetable_update_checking">Daha yeni cədvəllər axtarılır…</string>
+    <string name="timetable_update_no_newer">Daha yeni cədvəl yoxdur</string>
+    <string name="timetable_update_done">Cədvəllər yeniləndi</string>
+    <string name="timetable_update_failed">Cədvəlləri yeniləmək mümkün olmadı. Sonra yenidən cəhd edin.</string>
+    <string name="timetable_update_app">Daha yeni cədvəllər üçün tətbiqi yeniləyin</string>
 </resources>

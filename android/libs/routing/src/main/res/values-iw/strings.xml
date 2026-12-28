@@ -56,4 +56,14 @@
     <string name="transit_not_found">ניווט בתחבורה ציבורית עוד לא זמין באזור זה</string>
     <string name="dialog_pedestrian_route_is_long_header">לא נמצא מסלול בתחבורה ציבורית</string>
     <string name="dialog_pedestrian_route_is_long_message">נא לבחור נקודת התחלה או סוף קרובה יותר לתחנת תחבורה ציבורית</string>
+    <string name="timetable_update_auto">עדכון לוחות הזמנים באופן אוטומטי</string>
+    <string name="timetable_update_auto_hint">פעם בחודש דרך Wi-Fi</string>
+    <string name="timetable_update_now">עדכון לוחות הזמנים עכשיו</string>
+    <string name="timetable_update_date">לוחות זמנים מתאריך %s</string>
+    <string name="timetable_update_none">אין עדיין לוחות זמנים בטלפון הזה</string>
+    <string name="timetable_update_checking">מתבצע חיפוש לוחות זמנים חדשים יותר…</string>
+    <string name="timetable_update_no_newer">אין לוחות זמנים חדשים יותר</string>
+    <string name="timetable_update_done">לוחות הזמנים עודכנו</string>
+    <string name="timetable_update_failed">לא ניתן היה לעדכן את לוחות הזמנים. יש לנסות שוב מאוחר יותר.</string>
+    <string name="timetable_update_app">יש לעדכן את האפליקציה כדי לקבל לוחות זמנים חדשים יותר</string>
 </resources>

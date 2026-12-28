@@ -56,4 +56,14 @@
     <string name="transit_not_found">Lundrimi me transport publik në këtë rajon nuk është ende i disponueshëm</string>
     <string name="dialog_pedestrian_route_is_long_header">Nuk u gjet asnjë rrugë me transport publik</string>
     <string name="dialog_pedestrian_route_is_long_message">Ju lutemi zgjidhni një pikë fillimi ose fundi më afër një stacioni të transportit publik</string>
+    <string name="timetable_update_auto">Përditëso oraret automatikisht</string>
+    <string name="timetable_update_auto_hint">Një herë në muaj me Wi-Fi</string>
+    <string name="timetable_update_now">Përditëso oraret tani</string>
+    <string name="timetable_update_date">Oraret e datës %s</string>
+    <string name="timetable_update_none">Ende nuk ka orare në këtë telefon</string>
+    <string name="timetable_update_checking">Po kërkohen orare më të reja…</string>
+    <string name="timetable_update_no_newer">Nuk ka orare më të reja</string>
+    <string name="timetable_update_done">Oraret u përditësuan</string>
+    <string name="timetable_update_failed">Oraret nuk u përditësuan dot. Provo përsëri më vonë.</string>
+    <string name="timetable_update_app">Përditëso aplikacionin për të marrë orare më të reja</string>
 </resources>

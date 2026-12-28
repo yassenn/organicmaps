@@ -56,4 +56,14 @@
     <string name="transit_not_found">Navigarea cu transportul public nu este încă disponibilă în această regiune</string>
     <string name="dialog_pedestrian_route_is_long_header">Nu a fost găsit niciun traseu cu transportul public</string>
     <string name="dialog_pedestrian_route_is_long_message">Alege un punct de plecare sau de sosire mai aproape de o stație de transport public</string>
+    <string name="timetable_update_auto">Actualizează orarele automat</string>
+    <string name="timetable_update_auto_hint">O dată pe lună prin Wi-Fi</string>
+    <string name="timetable_update_now">Actualizează orarele acum</string>
+    <string name="timetable_update_date">Orare din %s</string>
+    <string name="timetable_update_none">Încă nu există orare pe acest telefon</string>
+    <string name="timetable_update_checking">Se caută orare mai noi…</string>
+    <string name="timetable_update_no_newer">Nu există orare mai noi</string>
+    <string name="timetable_update_done">Orarele sunt actualizate</string>
+    <string name="timetable_update_failed">Orarele nu au putut fi actualizate. Încearcă din nou mai târziu.</string>
+    <string name="timetable_update_app">Actualizează aplicația pentru a primi orare mai noi</string>
 </resources>
