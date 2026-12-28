@@ -13,5 +13,7 @@ dependencies {
   // App-layer wiring: the round-trip planner JNI bridge lives in :sdk (Framework.java).
   api project(':sdk')
 
+  implementation libs.androidx.core
+
   testImplementation libs.junit
 }

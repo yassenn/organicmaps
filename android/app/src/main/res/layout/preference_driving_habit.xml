@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HabitPreference: one driving habit with a bar from calm to wild. -->
+<RelativeLayout
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:paddingStart="?android:attr/listPreferredItemPaddingStart"
+  android:paddingTop="@dimen/margin_half"
+  android:paddingEnd="?android:attr/listPreferredItemPaddingEnd"
+  android:paddingBottom="@dimen/margin_half">
+
+  <TextView
+    android:id="@android:id/title"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_alignParentStart="true"
+    android:layout_toStartOf="@android:id/summary"
+    android:textAlignment="viewStart"
+    android:textAppearance="@style/MwmTextAppearance.Body2.Primary"
+    tools:text="@string/driving_nickname_braking" />
+
+  <TextView
+    android:id="@android:id/summary"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_alignParentEnd="true"
+    android:layout_marginStart="@dimen/margin_base"
+    android:textAppearance="@style/MwmTextAppearance.Body3"
+    tools:text="@string/driving_nickname_relaxed" />
+
+  <com.google.android.material.progressindicator.LinearProgressIndicator
+    android:id="@+id/habit_wildness"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_below="@android:id/title"
+    android:layout_marginTop="@dimen/margin_half"
+    android:importantForAccessibility="no"
+    android:max="100"
+    app:indicatorColor="@color/base_accent"
+    app:trackColor="@color/base_accent_transparent"
+    app:trackCornerRadius="4dp"
+    app:trackThickness="6dp"
+    tools:progress="30" />
+</RelativeLayout>

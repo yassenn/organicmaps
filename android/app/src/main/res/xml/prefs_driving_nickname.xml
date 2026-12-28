@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto">
+  <Preference
+    android:key="driving_nickname_name"
+    android:persistent="false"
+    android:selectable="false"
+    app:singleLineTitle="false" />
+  <SwitchPreferenceCompat
+    android:key="driving_nickname_on"
+    android:title="@string/driving_nickname"
+    android:summary="@string/driving_nickname_on_summary"
+    android:persistent="false"
+    app:singleLineTitle="false" />
+  <androidx.preference.PreferenceCategory
+    android:key="driving_nickname_habits"
+    android:title="@string/driving_nickname_habits">
+    <app.organicmaps.settings.HabitPreference android:key="driving_nickname_speed" />
+    <app.organicmaps.settings.HabitPreference android:key="driving_nickname_braking" />
+    <app.organicmaps.settings.HabitPreference android:key="driving_nickname_cornering" />
+    <app.organicmaps.settings.HabitPreference android:key="driving_nickname_acceleration" />
+  </androidx.preference.PreferenceCategory>
+  <Preference
+    android:key="driving_nickname_counted"
+    android:title="@string/driving_nickname_counted"
+    android:persistent="false"
+    android:selectable="false"
+    app:singleLineTitle="false" />
+  <Preference
+    android:key="driving_nickname_erase"
+    android:title="@string/driving_nickname_erase"
+    android:persistent="false"
+    app:singleLineTitle="false" />
+</androidx.preference.PreferenceScreen>

@@ -20,6 +20,7 @@ public class SettingsActivity
   private static final String EXTRA_OPEN_VOICE_INSTRUCTIONS = "open_voice_instructions";
   private static final String EXTRA_OPEN_HAZARDS = "open_hazards";
   private static final String EXTRA_OPEN_ANDROID_AUTO = "open_android_auto";
+  private static final String EXTRA_OPEN_DRIVING_NICKNAME = "open_driving_nickname";
 
   public static void startForVoiceInstructions(@NonNull Context context)
   {
@@ -37,6 +38,12 @@ public class SettingsActivity
   public static void startForAndroidAuto(@NonNull Context context)
   {
     final Intent intent = new Intent(context, SettingsActivity.class).putExtra(EXTRA_OPEN_ANDROID_AUTO, true);
+    context.startActivity(intent);
+  }
+
+  public static void startForDrivingNickname(@NonNull Context context)
+  {
+    final Intent intent = new Intent(context, SettingsActivity.class).putExtra(EXTRA_OPEN_DRIVING_NICKNAME, true);
     context.startActivity(intent);
   }
 
@@ -65,6 +72,9 @@ public class SettingsActivity
 
     if (savedInstanceState == null && getIntent().getBooleanExtra(EXTRA_OPEN_ANDROID_AUTO, false))
       stackFragment(AndroidAutoSettingsFragment.class, getString(R.string.auto_self_install_title), null);
+
+    if (savedInstanceState == null && getIntent().getBooleanExtra(EXTRA_OPEN_DRIVING_NICKNAME, false))
+      stackFragment(DrivingNicknameSettingsFragment.class, getString(R.string.driving_nickname), null);
   }
 
   @Override

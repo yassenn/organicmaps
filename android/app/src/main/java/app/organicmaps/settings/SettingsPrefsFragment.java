@@ -134,6 +134,8 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     updateRoutingSettingsPrefsSummary();
     updateMapLanguageCodeSummary();
     updateAndroidAutoPref();
+    getPreference(getString(R.string.pref_driving_nickname_screen))
+        .setSummary(DrivingNames.summary(requireContext()));
   }
 
   @Override
@@ -155,6 +157,11 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
       {
         getSettingsActivity().stackFragment(HazardSettingsFragment.class,
                                             getString(R.string.pref_hazards_screen_title), null);
+      }
+      else if (key.equals(getString(R.string.pref_driving_nickname_screen)))
+      {
+        getSettingsActivity().stackFragment(DrivingNicknameSettingsFragment.class,
+                                            getString(R.string.driving_nickname), null);
       }
       else if (key.equals(getString(R.string.pref_android_auto_screen)))
       {
