@@ -127,6 +127,7 @@ class DrivingNicknameCardTest {
                 assertNotNull(label, shown)
                 val place = rect(shown!!)
                 assertTrue("$label $place", place.top >= 0 && place.left >= 0 && place.right <= root.width)
+                assertTrue(label, place.right <= rect(root.findViewById(R.id.report_hazard_fab)).left)
                 assertTrue(label, place.bottom <= rect(root.findViewById(R.id.map_buttons_bottom)).top)
                 for (id in listOf(R.id.driving_nickname_name, R.id.driving_nickname_line, R.id.driving_nickname_dismiss)) {
                     val lines = root.findViewById<TextView>(id).layout

@@ -1,5 +1,6 @@
 package app.organicmaps.maplayer;
 
+import android.content.res.Resources;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -52,7 +53,12 @@ final class DrivingNicknameCard
     final View card = LayoutInflater.from(frame.getContext()).inflate(R.layout.driving_nickname_card, parent, false);
     final RelativeLayout.LayoutParams lp =
         new RelativeLayout.LayoutParams(card.getLayoutParams().width, ViewGroup.LayoutParams.WRAP_CONTENT);
-    lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
+    // Beside the round buttons of the end side, not over them.
+    final Resources res = frame.getResources();
+    lp.setMarginStart(res.getDimensionPixelSize(R.dimen.nav_frame_padding));
+    lp.width = Math.min(lp.width, res.getDisplayMetrics().widthPixels - lp.getMarginStart()
+                                      - res.getDimensionPixelSize(R.dimen.driving_nickname_card_end));
+    lp.addRule(RelativeLayout.ALIGN_PARENT_START);
     lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
     lp.bottomMargin = bottomMargin;
     parent.addView(card, lp);

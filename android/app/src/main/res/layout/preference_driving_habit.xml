@@ -2,7 +2,6 @@
 <!-- HabitPreference: one driving habit with a bar from calm to wild. -->
 <RelativeLayout
   xmlns:android="http://schemas.android.com/apk/res/android"
-  xmlns:app="http://schemas.android.com/apk/res-auto"
   xmlns:tools="http://schemas.android.com/tools"
   android:layout_width="match_parent"
   android:layout_height="wrap_content"
@@ -30,17 +29,15 @@
     android:textAppearance="@style/MwmTextAppearance.Body3"
     tools:text="@string/driving_nickname_relaxed" />
 
-  <com.google.android.material.progressindicator.LinearProgressIndicator
+  <ProgressBar
     android:id="@+id/habit_wildness"
+    style="?android:attr/progressBarStyleHorizontal"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="8dp"
     android:layout_below="@android:id/title"
     android:layout_marginTop="@dimen/margin_half"
     android:importantForAccessibility="no"
     android:max="100"
-    app:indicatorColor="@color/base_accent"
-    app:trackColor="@color/base_accent_transparent"
-    app:trackCornerRadius="4dp"
-    app:trackThickness="6dp"
+    android:progressDrawable="@drawable/driving_habit_bar"
     tools:progress="30" />
 </RelativeLayout>

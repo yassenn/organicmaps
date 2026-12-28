@@ -2,11 +2,7 @@
 <androidx.preference.PreferenceScreen
   xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto">
-  <Preference
-    android:key="driving_nickname_name"
-    android:persistent="false"
-    android:selectable="false"
-    app:singleLineTitle="false" />
+  <app.organicmaps.settings.NicknamePreference android:key="driving_nickname_name" />
   <SwitchPreferenceCompat
     android:key="driving_nickname_on"
     android:title="@string/driving_nickname"

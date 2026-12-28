@@ -982,7 +982,7 @@
     <string name="driving_nickname_erase_yes">Borrar</string>
     <string name="driving_nickname_card_first">Tu apodo al volante</string>
     <string name="driving_nickname_card_new">Tu nuevo apodo al volante</string>
-    <string name="driving_nickname_card_note">Aprendido solo en este teléfono. Puedes desactivarlo en Ajustes.</string>
+    <string name="driving_nickname_card_note">Aprendido solo en este teléfono. Puedes desactivarlo en Configuración.</string>
     <string name="driving_nickname_card_dismiss">Entendido</string>
     <string name="driving_name_ice_veins">Sangre Fría</string>
     <string name="driving_line_ice_veins">Tu café duerme en todas las curvas.</string>
