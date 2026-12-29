@@ -55,7 +55,7 @@ double constexpr kTiltFingersCos = 0.707;
 // A part of the drag threshold.
 double constexpr kRestingFingerWay = 0.35;
 // How long one finger waits for the other to start, and the least part of its way that is not a rest.
-double constexpr kLateFingerSec = 0.12;
+double constexpr kLateFingerSec = 0.1;
 double constexpr kSlowFingerRatio = 0.25;
 
 double GetMiddleY(Touch const & t1, Touch const & t2)

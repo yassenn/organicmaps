@@ -959,6 +959,7 @@ UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_TilesWithinLimit)
       screen.SetFromParams(kCenter, azimuth, scale);
       most = std::max(most, countTiles(screen));
     }
+    size_t mostDriving = 0;
     for (double scale = 1.0e-6; scale < kWorldScale; scale *= 1.03)
     {
       screen.SetFromParams(kCenter, azimuth, scale);
@@ -968,7 +969,9 @@ UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_TilesWithinLimit)
       TEST_LESS_OR_EQUAL(driving, countTiles(screen), (azimuth, scale));
       screen.ResetManualTilt();
       TEST_LESS_OR_EQUAL(driving, most, (azimuth, scale));
+      mostDriving = std::max(mostDriving, driving);
     }
+    LOG(LINFO, ("Tiles at the azimuth", azimuth, "close:", most, "driving:", mostDriving));
   }
 }
 
@@ -1054,7 +1057,7 @@ Hand const kTiltHands[] = {
     {"the second is slower", {260, -60}, 10, 0.6},
     {"the first is slower", {260, -60}, 10, 1.6},
     {"the second is late", {260, -60}, 5, 1.0, 0.06},
-    {"the second is later", {260, -60}, 5, 1.0, 0.1},
+    {"the second is later", {260, -60}, 5, 1.0, 0.08},
     {"the first drags before", {260, -60}, 5, 0.9, 0.0, 0.0, 0.0, true},
     {"slanting way", {260, -60}, 28, 0.9},
     {"more slanting way", {260, -60}, 38, 0.9},
