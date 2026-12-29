@@ -163,9 +163,9 @@ std::vector<TerrainStructure> BuildTerrainStructures(std::vector<StructureLine> 
   return Builder(lines, groundHeight).Build();
 }
 
-// The roads are all on the map by this scale, the buildings and the rest of the many small things are not yet:
-// far fewer features to look through.
-int constexpr kStructuresScale = 13;
+// Every kind of road, with its tunnels and bridges, is drawn from this scale or a lower one (the last are the
+// busways), and what only comes at the scales above it does not have to be looked through.
+int constexpr kStructuresScale = 15;
 
 std::vector<StructureLine> ReadStructureLines(MapDataProvider const & model, m2::RectD const & rect)
 {

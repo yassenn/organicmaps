@@ -572,6 +572,24 @@ UNIT_TEST(TerrainRenderer_FrameValuesFindTheGround)
   }
 }
 
+UNIT_TEST(TerrainRenderer_AskedPatchIsGood)
+{
+  // What is asked for a screen is good for it, or it would be asked for again and again.
+  for (m2::PointD const & center : {m2::PointD(-3.7, 39.9), m2::PointD(179.99, 0.0), m2::PointD(-179.99, 84.0),
+                                    m2::PointD(10.0, -84.9), m2::PointD(0.0, 0.0)})
+  {
+    for (double const tilt : {0.0, 0.5, 0.95})
+    {
+      for (double scale = 2e-8; scale < 0.5; scale *= 1.7)
+      {
+        ScreenBase const screen = MakeScreen(center, scale, tilt);
+        TEST(TerrainRenderer::IsPatchGoodFor(MakePatch(TerrainRenderer::CalculatePatch(screen)), screen),
+             (center, tilt, scale));
+      }
+    }
+  }
+}
+
 UNIT_TEST(TerrainRenderer_FinestTexels)
 {
   // Zoomed in to a street the texels stop getting finer: one patch serves a district.
