@@ -126,7 +126,8 @@ void ReadManager::OnTaskFinished(threads::IRoutine * task)
 
 void ReadManager::UpdateCoverage(ScreenBase const & screen, bool have3dBuildings, bool forceUpdate,
                                  bool forceUpdateUserMarks, TTilesCollection const & tiles,
-                                 ref_ptr<dp::TextureManager> texMng, ref_ptr<MetalineManager> metalineMng)
+                                 TTilesCollection const & droppedTiles, ref_ptr<dp::TextureManager> texMng,
+                                 ref_ptr<MetalineManager> metalineMng)
 {
   m_viewZoom = df::GetDrawTileScale(screen);
   m_modeChanged |= (m_have3dBuildings != have3dBuildings);
@@ -149,6 +150,17 @@ void ReadManager::UpdateCoverage(ScreenBase const & screen, bool have3dBuildings
   }
   else
   {
+    // What the renderer dropped between two requests is not ready for it any more.
+    if (!droppedTiles.empty())
+    {
+      TTileInfoCollection droppedInfos;
+      for (auto const & info : m_tileInfos)
+        if (droppedTiles.find(info->GetTileKey()) != droppedTiles.end())
+          droppedInfos.push_back(info);
+      for (auto const & info : droppedInfos)
+        ClearTileInfo(info);
+    }
+
     // Find rects that go out from viewport.
     TTileInfoCollection outdatedTiles;
     std::set_difference(m_tileInfos.begin(), m_tileInfos.end(), tiles.begin(), tiles.end(),

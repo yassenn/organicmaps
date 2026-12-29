@@ -6,6 +6,7 @@
 #include "drape_frontend/message_subclasses.hpp"
 #include "drape_frontend/metaline_manager.hpp"
 #include "drape_frontend/read_manager.hpp"
+#include "drape_frontend/requested_tiles.hpp"
 #include "drape_frontend/tile_info.hpp"
 #include "drape_frontend/visual_params.hpp"
 
@@ -254,9 +255,9 @@ public:
     ++m_indexReads;
     m_condition.notify_one();
   }
-  void Update(df::TTilesCollection const & tiles)
+  void Update(df::TTilesCollection const & tiles, df::TTilesCollection const & droppedTiles = {})
   {
-    m_reader.UpdateCoverage(m_screen, false, false, false, tiles, nullptr, make_ref(&m_metalines));
+    m_reader.UpdateCoverage(m_screen, false, false, false, tiles, droppedTiles, nullptr, make_ref(&m_metalines));
   }
   bool WaitForReads(size_t count)
   {
@@ -328,6 +329,67 @@ UNIT_CLASS_TEST(ReadCoverageFixture, ReadCancellation_ReentryKeepsNeighborAndAdv
   Stop();
   TEST_EQUAL(m_reader.GetCancellationRevision(), initialRevision + 3, ());
   CheckLifecycle();
+}
+
+UNIT_CLASS_TEST(ReadCoverageFixture, ReadCoverage_DroppedTileIsReadAgain)
+{
+  Update({m_a, m_b});
+  TEST(WaitForReads(2), ());
+  // Nothing new and nothing dropped: nothing is read.
+  Update({m_a, m_b});
+  // The renderer dropped a tile and wanted it again between two requests: what it had of the tile is gone.
+  Update({m_a, m_b}, {m_a});
+  TEST(WaitForReads(3), ());
+  TEST_EQUAL(m_receiver.m_started.size(), 3, ());
+  TEST_EQUAL(std::count(m_receiver.m_started.begin(), m_receiver.m_started.end(), m_a), 2, ());
+  TEST_EQUAL(std::count(m_receiver.m_started.begin(), m_receiver.m_started.end(), m_b), 1, ());
+  // A dropped tile that is not wanted now is only forgotten.
+  Update({m_b}, {m_a});
+  TEST(!m_reader.CheckTileKey(m_a), ());
+  TEST(m_reader.CheckTileKey(m_b), ());
+  Stop();
+  TEST_EQUAL(m_receiver.m_started.size(), 3, ());
+  CheckLifecycle();
+}
+
+UNIT_TEST(RequestedTiles_RemembersWhatWasDropped)
+{
+  df::TileKey const a(1, 1, 15);
+  df::TileKey const b(2, 1, 15);
+  // Coarser, for the far part of a tilted view.
+  df::TileKey const c(0, 0, 14);
+  df::RequestedTiles requested;
+  ScreenBase const screen;
+  df::TTilesCollection dropped;
+
+  requested.Set(screen, false, false, false, {a, b});
+  TEST_EQUAL(requested.GetTiles(dropped), (df::TTilesCollection{a, b}), ());
+  TEST(dropped.empty(), ());
+
+  // The reader sees every request: a tile that left is not in the next one, which is enough for it.
+  requested.Set(screen, false, false, false, {b, c});
+  TEST_EQUAL(requested.GetTiles(dropped), (df::TTilesCollection{b, c}), ());
+  TEST_EQUAL(dropped, (df::TTilesCollection{a}), ());
+
+  // It misses a request: the tiles that left in it and came back are told.
+  requested.Set(screen, false, false, false, {a});
+  requested.Set(screen, false, false, false, {a, b, c});
+  TEST_EQUAL(requested.GetTiles(dropped), (df::TTilesCollection{a, b, c}), ());
+  TEST_EQUAL(dropped, (df::TTilesCollection{b, c}), ());
+
+  // Once.
+  requested.Set(screen, false, false, false, {a, b, c});
+  TEST_EQUAL(requested.GetTiles(dropped), (df::TTilesCollection{a, b, c}), ());
+  TEST(dropped.empty(), ());
+
+  // No request, no answer: what was dropped waits.
+  requested.Set(screen, false, false, false, {a});
+  requested.Set(screen, false, false, false, {});
+  TEST(requested.GetTiles(dropped).empty(), ());
+  TEST(dropped.empty(), ());
+  requested.Set(screen, false, false, false, {a, b});
+  TEST_EQUAL(requested.GetTiles(dropped), (df::TTilesCollection{a, b}), ());
+  TEST_EQUAL(dropped, (df::TTilesCollection{a, b, c}), ());
 }
 
 UNIT_CLASS_TEST(ReadCoverageFixture, ReadCancellation_ExplicitInvalidationAdvancesRevision)

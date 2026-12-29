@@ -1288,7 +1288,7 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_TilesOfWideZooms)
 UNIT_CLASS_TEST(PhoneFixture, Tilt_FarTilesAreCoarserAndFillTheView)
 {
   // From the closest zoom levels, which have the tiles of level 17, to a view of a continent.
-  for (double const scale : {0.4e-6, 0.3e-5, 1.0e-5, 4.0e-5, 3.0e-4, 2.5e-3, 1.0e-2})
+  for (double const scale : {0.4e-6, 0.3e-5, 1.0e-5, 4.0e-5, 3.0e-4, 2.5e-3, 6.0e-3, 1.0e-2})
   {
     for (double const degrees : {10.0, 30.0, 45.0, 54.0, 65.0, 76.0})
     {
@@ -1333,6 +1333,9 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_FarTilesAreCoarserAndFillTheView)
           for (double x = 0.0; x <= kWidth; x += kWidth / 23.0)
           {
             m2::PointD const pt = screen.PtoG(screen.P3dtoP(m2::PointD(x, y)));
+            // A wide view looks over the pole, where nothing is.
+            if (pt.y >= mercator::Bounds::kMaxY || pt.y <= mercator::Bounds::kMinY)
+              continue;
             int found = 0;
             for (auto const & tile : tiles)
             {

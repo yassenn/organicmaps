@@ -72,12 +72,6 @@ public:
   bool IsEmpty() const { return m_renderBuckets.empty(); }
 
   void DeleteLater() const { m_pendingOnDelete = true; }
-  /// The group is wanted again before it was deleted.
-  void KeepAfterAll() const
-  {
-    if (!m_canBeDeleted)
-      m_pendingOnDelete = false;
-  }
   bool IsPendingOnDelete() const { return m_pendingOnDelete; }
   bool CanBeDeleted() const { return m_canBeDeleted; }
 

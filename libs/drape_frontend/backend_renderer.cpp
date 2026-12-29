@@ -149,7 +149,8 @@ void BackendRenderer::AcceptMessage(ref_ptr<Message> message)
   {
   case Message::Type::UpdateReadManager:
   {
-    TTilesCollection tiles = m_requestedTiles->GetTiles();
+    TTilesCollection droppedTiles;
+    TTilesCollection tiles = m_requestedTiles->GetTiles(droppedTiles);
     if (!tiles.empty())
     {
       ScreenBase screen;
@@ -157,8 +158,8 @@ void BackendRenderer::AcceptMessage(ref_ptr<Message> message)
       bool forceRequest;
       bool forceUserMarksRequest;
       m_requestedTiles->GetParams(screen, have3dBuildings, forceRequest, forceUserMarksRequest);
-      m_readManager->UpdateCoverage(screen, have3dBuildings, forceRequest, forceUserMarksRequest, tiles, m_texMng,
-                                    make_ref(m_metalineManager));
+      m_readManager->UpdateCoverage(screen, have3dBuildings, forceRequest, forceUserMarksRequest, tiles, droppedTiles,
+                                    m_texMng, make_ref(m_metalineManager));
       m_updateCurrentCountryFn(screen.ClipRect().Center(), (*tiles.rbegin()).m_zoomLevel);
     }
     break;
