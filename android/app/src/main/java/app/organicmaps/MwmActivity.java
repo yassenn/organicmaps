@@ -1139,6 +1139,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
     mNavigationController.refresh();
     refreshLightStatusBar();
 
+    // onRenderingCreated() comes only with a new map engine. This screen may as well get the one that is
+    // running already (the map was on the car's display, or the screen was closed and opened again).
+    if (app.organicmaps.sdk.Map.isEngineCreated())
+    {
+      hazardMapLayer().start();
+      nearbyMapLayer().start();
+    }
     // Re-render hazard pins on app resume (the store may have changed while stopped).
     hazardMapLayer().refresh();
     // SCA-149 wave 4 — same for the nearby fuel/SOS pins.

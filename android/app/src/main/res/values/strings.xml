@@ -247,7 +247,7 @@
     <string name="pref_hazards_voice_title">Voice alerts</string>
     <string name="pref_hazards_voice_summary">Speak a warning when approaching a hazard ahead</string>
     <string name="pref_hazards_route_only_title">Show icons only on a route</string>
-    <string name="pref_hazards_route_only_summary">Minimize icons: they appear only when a route is set. Off shows every camera in view.</string>
+    <string name="pref_hazards_route_only_summary">Minimize icons: the ones on your route, or near you when no route is set. Off shows every camera in view.</string>
     <string name="pref_hazards_type_title">Show and warn for this type</string>
     <string name="pref_hazards_fixed_camera">Fixed speed cameras</string>
     <string name="pref_hazards_mobile_camera">Mobile speed cameras</string>
@@ -358,11 +358,11 @@
     <string name="scar_capsule_content_description">Hazard status</string>
     <string name="scar_hazard_mode_route_only">Icons: on route</string>
     <string name="scar_hazard_mode_all">Icons: show all</string>
-    <string name="scar_hazard_mode_route_only_toast">Hazard icons: on-route only (minimized)</string>
+    <string name="scar_hazard_mode_route_only_toast">Hazard icons: on your route, or near you without one</string>
     <string name="scar_hazard_mode_all_toast">Hazard icons: showing every camera</string>
     <string name="scar_hazard_mode_content_description">Hazard icon display mode</string>
-    <string name="scar_hazard_mode_route_only_cd">Hazard icons are minimized, shown only along a route. Tap to show all cameras.</string>
-    <string name="scar_hazard_mode_all_cd">All hazard icons are shown. Tap to minimize and show them only along a route.</string>
+    <string name="scar_hazard_mode_route_only_cd">Hazard icons are minimized, shown along your route, or near you without one. Tap to show all cameras.</string>
+    <string name="scar_hazard_mode_all_cd">All hazard icons are shown. Tap to minimize and show them only along a route, or near you without one.</string>
     <string name="scar_map_layers">Map layers</string>
     <string name="scar_parking">Parking</string>
     <string name="scar_parking_save">Save parking spot</string>

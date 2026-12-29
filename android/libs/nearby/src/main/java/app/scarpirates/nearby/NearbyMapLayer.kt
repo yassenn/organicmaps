@@ -22,6 +22,9 @@ class NearbyMapLayer(context: Context) : Framework.ViewportChangedListener {
     private val settings = NearbySettings(context.applicationContext)
     private var started = false
 
+    /** Counts the requests, on the main thread: only the newest one may reach the map. */
+    private var generation = 0
+
     /** Registers the viewport listener and paints the startup (Spain) bbox. Idempotent. */
     fun start() {
         if (started) return
@@ -66,14 +69,15 @@ class NearbyMapLayer(context: Context) : Framework.ViewportChangedListener {
 
     /**
      * Reads fuel stations and SOS providers inside the viewport box and pushes them
-     * to the native layer. Async; safe to call from any thread. A store read failure
+     * to the native layer. Async; call on the main thread. A store read failure
      * is swallowed so a locked/corrupt database never takes the process down.
      */
     private fun renderViewport(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double) {
+        val current = ++generation
         val fuelOn = settings.isFuelLayerEnabled()
         val sosOn = settings.isSosLayerEnabled()
         if (!fuelOn && !sosOn) {
-            mainHandler.post { pushToNative(emptyList(), emptyList()) }
+            mainHandler.post { if (current == generation) pushToNative(emptyList(), emptyList()) }
             return
         }
         Thread {
@@ -81,7 +85,7 @@ class NearbyMapLayer(context: Context) : Framework.ViewportChangedListener {
             else emptyList()
             val sos = if (sosOn) runCatching { store.sosInBox(minLat, minLon, maxLat, maxLon) }.getOrDefault(emptyList())
             else emptyList()
-            mainHandler.post { pushToNative(fuel, sos) }
+            mainHandler.post { if (current == generation) pushToNative(fuel, sos) }
         }.start()
     }
 

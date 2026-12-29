@@ -8,7 +8,7 @@
       android:summary="@string/pref_hazards_voice_summary"
       android:defaultValue="true" />
 
-  <!-- Icon display mode: on = minimized (icons only along a route); off = show every
+  <!-- Icon display mode: on = minimized (icons only along a route, or near the user without one); off = show every
        camera in view. Persisted through HazardSettings ("hazards_settings"), like the
        voice switch — the XML defaultValue below is only a placeholder. -->
   <SwitchPreferenceCompat

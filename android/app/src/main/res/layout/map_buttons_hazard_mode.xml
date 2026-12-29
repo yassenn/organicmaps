@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SCA hazard icon display-mode chip: sits right under the hazard status capsule.
-     Tap toggles between "minimized / route only" (icons appear only along a set route)
+     Tap toggles between "minimized / route only" (icons appear only along a set route, or near the user without one)
      and "show all" (every camera in view). State is read from HazardSettings by
      MapButtonsController; the label + icon here are set at runtime. -->
 <LinearLayout
