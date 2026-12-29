@@ -272,16 +272,6 @@ def headlight(p, outline, r=0.012):
     p.fill("front corner", inset(shape, 0.010), (0x22, 0x29, 0x32), 0.9, blur=0.004)
 
 
-def lens(p, a, h, r, degree=0.0165):
-    """A round lamp unit: a bright ring, a dark tube, the lens with a spot of light."""
-    def ball(k, da=0.0, dh=0.0):
-        return [(a + da + r * k / degree * math.cos(t / 6), h + dh + r * k * math.sin(t / 6)) for t in range(38)]
-    p.fill("front corner", ball(1.0), (0xA8, 0xB2, 0xBE), 0.9)
-    p.fill("front corner", ball(0.84), (0x0B, 0x0E, 0x13), 1.0)
-    p.fill("front corner", ball(0.68), (0x8E, 0xA0, 0xB4), 1.0)
-    p.fill("front corner", ball(0.50, -0.1 * r / degree, 0.12 * r), (0xE8, 0xF0, 0xF8), 1.0, blur=r * 0.12)
-
-
 def paint_208(shape, p):
     paint_shell(shape, p)
     p.fill("side", under_line(shape, 0.190), *CLAD, views=["side"])
