@@ -778,6 +778,10 @@ public:
   void Set3dTerrain(bool enabled, double exaggeration);
   static void Save3dTerrain(bool enabled, double exaggeration);
   static void Load3dTerrain(bool & enabled, double & exaggeration);
+  /// The third-person view: while driving the camera follows closer behind the position.
+  void SetThirdPersonView(bool enabled);
+  static void SaveThirdPersonView(bool enabled);
+  static bool LoadThirdPersonView();
   /// Tilts the map as two fingers do, radians from the view straight down.
   void SetManualTilt(double angle);
 

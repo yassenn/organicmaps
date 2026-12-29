@@ -706,6 +706,13 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     break;
   }
 
+  case Message::Type::SetThirdPersonView:
+  {
+    ref_ptr<SetThirdPersonViewMessage> const msg = message;
+    m_myPositionController->SetThirdPersonView(msg->IsEnabled());
+    break;
+  }
+
   case Message::Type::FlushTerrainPatch:
   {
     ref_ptr<FlushTerrainPatchMessage> const msg = message;

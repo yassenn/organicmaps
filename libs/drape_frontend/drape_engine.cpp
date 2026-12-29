@@ -663,6 +663,12 @@ void DrapeEngine::SetTerrain3d(bool isEnabled, double exaggeration)
                                   MessagePriority::Normal);
 }
 
+void DrapeEngine::SetThirdPersonView(bool isEnabled)
+{
+  m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread,
+                                  make_unique_dp<SetThirdPersonViewMessage>(isEnabled), MessagePriority::Normal);
+}
+
 void DrapeEngine::SetManualTilt(double angle)
 {
   AddUserEvent(make_unique_dp<ManualTiltEvent>(ManualTiltEvent::Action::Set, angle));

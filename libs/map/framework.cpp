@@ -107,6 +107,7 @@ uint32_t constexpr kDefaultBgTilesAreaOpacityPct = 50;  // half-transparent area
 std::string_view constexpr kAllow3dKey = "Allow3d";
 std::string_view constexpr kAllow3dBuildingsKey = "Buildings3d";
 std::string_view constexpr kTerrain3dKey = "Terrain3d";
+std::string_view constexpr kThirdPersonViewKey = "ThirdPersonView";
 std::string_view constexpr kTerrain3dExaggerationKey = "Terrain3dExaggeration";
 double constexpr kMinTerrainExaggeration = 0.25;
 double constexpr kMaxTerrainExaggeration = 4.0;
@@ -1913,6 +1914,7 @@ void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFac
   double terrainExaggeration;
   Load3dTerrain(isTerrain3d, terrainExaggeration);
   Set3dTerrain(isTerrain3d, terrainExaggeration);
+  SetThirdPersonView(LoadThirdPersonView());
 
   ApplyMapLanguageCode(GetMapLanguageCode());
 
@@ -3241,6 +3243,23 @@ void Framework::Load3dTerrain(bool & enabled, double & exaggeration)
   if (!settings::Get(kTerrain3dExaggerationKey, exaggeration))
     exaggeration = 1.0;
   exaggeration = math::Clamp(exaggeration, kMinTerrainExaggeration, kMaxTerrainExaggeration);
+}
+
+void Framework::SetThirdPersonView(bool enabled)
+{
+  if (m_drapeEngine != nullptr)
+    m_drapeEngine->SetThirdPersonView(enabled);
+}
+
+void Framework::SaveThirdPersonView(bool enabled)
+{
+  settings::Set(kThirdPersonViewKey, enabled);
+}
+
+bool Framework::LoadThirdPersonView()
+{
+  bool enabled = false;
+  return settings::Get(kThirdPersonViewKey, enabled) && enabled;
 }
 
 void Framework::SetManualTilt(double angle)

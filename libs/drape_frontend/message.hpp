@@ -60,6 +60,7 @@ public:
     Allow3dMode,
     Allow3dBuildings,
     SetTerrain3d,
+    SetThirdPersonView,
     RequestTerrainPatch,
     FlushTerrainPatch,
     SetMapLangIndex,

@@ -911,6 +911,19 @@ private:
   double const m_exaggeration;
 };
 
+class SetThirdPersonViewMessage : public Message
+{
+public:
+  explicit SetThirdPersonViewMessage(bool isEnabled) : m_isEnabled(isEnabled) {}
+
+  Type GetType() const override { return Type::SetThirdPersonView; }
+
+  bool IsEnabled() const { return m_isEnabled; }
+
+private:
+  bool const m_isEnabled;
+};
+
 class RequestTerrainPatchMessage : public Message
 {
 public:
