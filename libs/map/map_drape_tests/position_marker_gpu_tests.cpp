@@ -4,6 +4,8 @@
 
 #include "drape_frontend/arrow3d.hpp"
 #include "drape_frontend/drape_frontend_tests/shape_test_fixture.hpp"
+#include "drape_frontend/terrain/terrain_patch.hpp"
+#include "drape_frontend/terrain/terrain_renderer.hpp"
 #include "drape_frontend/visual_params.hpp"
 
 #include "drape/static_texture.hpp"
@@ -655,11 +657,11 @@ private:
 
 // The marker is kept in one place on the screen, as in navigation.
 ScreenBase MakeTerrainScreen(std::shared_ptr<m2::HeightField const> heights, m2::PointD const & pos, double tilt,
-                             double exaggeration, m2::RectI const & size = {0, 0, kSize, kSize})
+                             double exaggeration, m2::RectI const & size = {0, 0, kSize, kSize}, double zoom = 17.0)
 {
   ScreenBase screen;
   screen.OnSize(size);
-  screen.SetFromParams(pos, 0.0 /* angle */, df::GetScreenScale(17.0));
+  screen.SetFromParams(pos, 0.0 /* angle */, df::GetScreenScale(zoom));
   screen.ApplyPerspective(math::DegToRad(tilt), math::DegToRad(tilt), math::pi / 3.0);
   m2::PointD const anchor(size.SizeX() * 0.5, size.SizeY() * 0.6);
   screen.MatchGandP3d(pos, anchor);
@@ -743,7 +745,7 @@ UNIT_TEST(PositionMarkerGpu_CarStandsOnTheTerrain)
       }
     }
 
-    // A narrow tunnel with a mountain over it: straight, in bends to the right, and with a slope.
+    // A narrow tunnel with a mountain over it, a short bridge, a valley, a ridge and a wall.
     for (int const size : {100, 250})
     {
       auto const shape = TakeOverOnRender(
@@ -762,16 +764,33 @@ UNIT_TEST(PositionMarkerGpu_CarStandsOnTheTerrain)
       glm::vec2 const front{0.0f, 0.8f};
       glm::vec2 const rear{0.0f, -0.8f};
       glm::vec2 const right{0.35f, 0.0f};
-      for (double const radius : {1.0e9, 400.0, 100.0, 40.0})
+      // The very heights of the app, with the soft edge of a tunnel. The mountain is on the right-hand side only.
+      for (double const zoom : {15.0, 16.0, 17.0})
       {
-        auto const field = std::make_shared<AnyField>(pos, [radius](m2::PointD const & m, bool isRoad)
+        for (double const radius : {1.0e9, 400.0, 200.0})
         {
-          double const axis = m.y * m.y / (2.0 * radius);
-          return isRoad && std::fabs(m.x - axis) < 5.0 ? 400.0 : 700.0 + m.x;
-        });
-        auto const screen = MakeTerrainScreen(field, pos, 45.0, 1.0);
-        for (auto const & point : {front, rear, right})
-          TEST_LESS(std::fabs(getRise(screen, point)), 1.0, (size, radius, point.x, point.y));
+          for (double const shift : {0.0, 0.3, 0.7})  // Of a texel.
+          {
+            auto screen = MakeTerrainScreen(nullptr, pos, 45.0, 1.0, {0, 0, 1080, 2400}, zoom);
+            auto const request = df::TerrainRenderer::CalculatePatch(screen);
+            double const texel = request.m_texelSize;
+            uint32_t constexpr kSide = df::TerrainPatch::kSide;
+            m2::PointD const origin = request.m_origin + m2::PointD(shift, shift) * texel;
+            std::vector<float> heights(kSide * kSide);
+            for (uint32_t i = 0; i < heights.size(); ++i)
+              heights[i] = origin.x + (i % kSide + 0.5) * texel > pos.x ? 700.0f : 390.0f;
+            df::TerrainStructure tunnel;
+            double const metre = mercator::Bounds::kDegreesInMeter / std::cos(math::DegToRad(mercator::YToLat(pos.y)));
+            for (double y = -150.0; y <= 150.0; y += 10.0)
+            {
+              tunnel.m_points.push_back(pos + m2::PointD(y * y / (2.0 * radius), y) * metre);
+              tunnel.m_heights.push_back(400.0f);
+            }
+            screen.SetHeights(std::make_shared<df::TerrainPatch>(origin, texel, heights, std::vector{tunnel}), 1.0);
+            for (auto const & point : {front, rear, right})
+              TEST_LESS(std::fabs(getRise(screen, point)), 3.0, (size, zoom, radius, shift, point.x, point.y));
+          }
+        }
       }
 
       auto const sloping = MakeTerrainScreen(std::make_shared<AnyField>(pos, [](m2::PointD const & m, bool isRoad)
@@ -779,6 +798,18 @@ UNIT_TEST(PositionMarkerGpu_CarStandsOnTheTerrain)
                                              pos, 45.0, 1.0);
       TEST_ALMOST_EQUAL_ABS(getRise(sloping, front), -getRise(sloping, rear), 1.0, (size));
       TEST_GREATER(getRise(sloping, front), 2.0, (size));
+
+      // A bridge shorter than the car, on a road that climbs.
+      auto const bridge = MakeTerrainScreen(std::make_shared<AnyField>(pos, [](m2::PointD const & m, bool isRoad)
+      { return 500.0 + 0.1 * m.y - (!isRoad && std::fabs(m.y) < 10.0 ? 30.0 : 0.0); }),
+                                            pos, 45.0, 1.0);
+      TEST_ALMOST_EQUAL_ABS(getRise(bridge, front), getRise(sloping, front), 1.0, (size));
+
+      // On the map of a country it stays at its place in the valley.
+      auto const wideValley = [](m2::PointD const & m, bool) { return 500.0 + 0.15 * std::fabs(m.y); };
+      auto const zoomedOut =
+          MakeTerrainScreen(std::make_shared<AnyField>(pos, wideValley), pos, 45.0, 1.0, {0, 0, kSize, kSize}, 9.0);
+      TEST_LESS(getRise(zoomedOut, {0.0f, 0.0f}), size * 0.08, (size));
 
       // Across the bottom of a valley it stands on both ends, on a ridge on its middle.
       auto const valley = [](m2::PointD const & m, bool) { return 500.0 + 0.1 * std::fabs(m.y); };

@@ -52,6 +52,8 @@ double constexpr kMaxDrawnGrade = 0.7;
 // Metres between the ground and a road in a tunnel or on a bridge, from which on it does not lean with the ground
 // beside.
 double constexpr kLevelRoadHeight = 5.0;
+// How far from the center the slope of such a road is taken, less than half of its width.
+double constexpr kRoadSlopePixels = 4.0;
 
 /// \returns from 0 on the flat map to 1.
 double GetTiltShare(double tilt)
@@ -624,22 +626,14 @@ Arrow3d::Stance Arrow3d::GetStanceOnGround(ScreenBase const & screen, double pix
   double const maxGrade = arrow3d::kMaxGroundGrade * screen.GetHeightExaggeration() *
                           ScreenBase::CalculateHeightExaggeration(screen.GetScale());
   // From 0 for what is on the ground to 1 for a road in a tunnel or on a bridge.
-  auto const getRoadShare = [&](m2::PointD const & pt, double z)
-  {
-    double const metres = std::fabs(screen.GetGroundZ(pt) - z) / screen.GetHeightToZ();
-    return math::Clamp(metres / arrow3d::kLevelRoadHeight, 0.0, 1.0);
-  };
-  double const roadShare = getRoadShare(m_position, center);
+  double const roadHeight = std::fabs(screen.GetGroundZ(m_position) - center) / screen.GetHeightToZ();
+  double const roadShare = math::Clamp(roadHeight / arrow3d::kLevelRoadHeight, 0.0, 1.0);
 
-  auto const getPoint = [&](double angle, double pixels)
-  {
-    double const distance = pixels * screen.GetScale();
-    return m_position + m2::PointD(std::cos(angle) * distance, std::sin(angle) * distance);
-  };
   // How many pixels higher than the center the ground is so many pixels away.
   auto const getRise = [&](double angle, double pixels)
   {
-    m2::PointD const pt = getPoint(angle, pixels);
+    double const distance = pixels * screen.GetScale();
+    m2::PointD const pt = m_position + m2::PointD(std::cos(angle) * distance, std::sin(angle) * distance);
     double const rise = (center - screen.GetGroundZ(pt, direction)) * pixelsInZ;
     return math::Clamp(rise, -maxGrade * pixels, maxGrade * pixels);
   };
@@ -647,19 +641,12 @@ Arrow3d::Stance Arrow3d::GetStanceOnGround(ScreenBase const & screen, double pix
   double rearRise = getRise(direction + math::pi, rear);
   if (roadShare > 0.0)
   {
-    // In a bend of a tunnel or a bridge an end is beside the road, over it is the mountain. The other end tells the
-    // slope then, and if there is none the road is level.
-    auto const getKnownShare = [&](double angle, double pixels)
-    {
-      m2::PointD const pt = getPoint(angle, pixels);
-      return 1.0 - roadShare * (1.0 - getRoadShare(pt, screen.GetGroundZ(pt, direction)));
-    };
-    double const frontShare = getKnownShare(direction, front);
-    double const rearShare = getKnownShare(direction + math::pi, rear);
-    double const frontByRear = -rearRise * rearShare * front / rear;
-    double const rearByFront = -frontRise * frontShare * rear / front;
-    frontRise = frontRise * frontShare + frontByRear * (1.0 - frontShare);
-    rearRise = rearRise * rearShare + rearByFront * (1.0 - rearShare);
+    // Tunnels and bridges are narrow: in a bend the ends are beside the road, where the mountain is. So the slope is
+    // the one close to the center.
+    double const nearby = arrow3d::kRoadSlopePixels * VisualParams::Instance().GetVisualScale();
+    double const slope = (getRise(direction, nearby) - getRise(direction + math::pi, nearby)) / (2.0 * nearby);
+    frontRise += (slope * front - frontRise) * roadShare;
+    rearRise += (-slope * rear - rearRise) * roadShare;
   }
   double const rightRise = getRise(direction - math::pi2, side);
   double const leftRise = getRise(direction + math::pi2, side);
