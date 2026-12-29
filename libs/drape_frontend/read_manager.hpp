@@ -39,9 +39,10 @@ public:
   void Stop();
   void Restart();
 
+  /// @param droppedTiles See RequestedTiles::GetTiles().
   void UpdateCoverage(ScreenBase const & screen, bool have3dBuildings, bool forceUpdate, bool forceUpdateUserMarks,
-                      TTilesCollection const & tiles, TTilesCollection const & droppedTiles, ref_ptr<dp::TextureManager> texMng,
-                      ref_ptr<MetalineManager> metalineMng);
+                      TTilesCollection const & tiles, TTilesCollection const & droppedTiles,
+                      ref_ptr<dp::TextureManager> texMng, ref_ptr<MetalineManager> metalineMng);
   void Invalidate(TTilesCollection const & keyStorage);
   void InvalidateAll();
 
