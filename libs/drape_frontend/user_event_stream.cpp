@@ -502,7 +502,10 @@ bool UserEventStream::OnSetCenter(ref_ptr<SetCenterEvent> centerEvent)
   else if (scaleFactor > 0.0)
   {
     screen.SetOrg(center);
-    ApplyScale(screen.ClipBySky(m_visibleViewport).Center(), scaleFactor, screen);
+    // The sky is of the tilt of the new scale.
+    ScreenBase scaled = screen;
+    ApplyScale(m_visibleViewport.Center(), scaleFactor, scaled);
+    ApplyScale(scaled.ClipBySky(m_visibleViewport).Center(), scaleFactor, screen);
   }
   else
   {
@@ -602,8 +605,9 @@ bool UserEventStream::SetRect(m2::AnyRectD const & rect, bool isAnim, bool fitIn
     auto viewportRect = tmp.PixelRectIn3d();
     if (useVisibleViewport && m_visibleViewport.IsValid())
       viewportRect = m_visibleViewport;
-    tmp.SetFromRects(rect, tmp.ClipBySky(viewportRect));
     // The scale can change the tilt and the sky with it.
+    tmp.SetFromRects(rect, tmp.ClipBySky(viewportRect));
+    tmp.SetFromRects(rect, tmp.ClipBySky(viewportRect));
     tmp.MatchGandP3d(rect.GlobalCenter(), tmp.ClipBySky(viewportRect).Center());
   }
   else
@@ -862,7 +866,7 @@ bool UserEventStream::OnManualTilt(ref_ptr<ManualTiltEvent> tiltEvent)
     if (!m_suspendedTilt)
       return false;
     ResetMapPlaneAnimations();
-    bool const isChanged = m_navigator.SetManualTilt(*m_suspendedTilt, GetTiltAnchor());
+    bool const isChanged = m_navigator.SetManualTilt(*m_suspendedTilt, GetTiltAnchor(true /* isLowering */));
     m_suspendedTilt.reset();
     return isChanged;
   }
@@ -871,7 +875,7 @@ bool UserEventStream::OnManualTilt(ref_ptr<ManualTiltEvent> tiltEvent)
     if (!m_isTiltAllowed)
       return false;
     ResetMapPlaneAnimations();
-    return m_navigator.SetManualTilt(tiltEvent->GetAngle(), GetTiltAnchor());
+    return m_navigator.SetManualTilt(tiltEvent->GetAngle(), GetTiltAnchor(true /* isLowering */));
   }
   UNREACHABLE();
 }
@@ -1412,13 +1416,17 @@ void UserEventStream::EndScale(Touch const & t1, Touch const & t2)
   m_kineticTimer.Reset();
 }
 
-m2::PointD UserEventStream::GetTiltAnchor() const
+m2::PointD UserEventStream::GetTiltAnchor(bool isLowering) const
 {
-  m2::PointD const center = GetCurrentScreen().PixelRectIn3d().Center();
-  m2::PointD anchor = m_visibleViewport.IsValid() ? m_visibleViewport.Center() : center;
-  // The same during the whole tilt by hand and under the sky of the lowest view, which never reaches the middle.
-  if (m_state == STATE_TILT)
-    anchor.y = std::max(anchor.y, center.y);
+  auto const & screen = GetCurrentScreen();
+  m2::RectD const viewport = m_visibleViewport.IsValid() ? m_visibleViewport : screen.PixelRectIn3d();
+  m2::PointD anchor = viewport.Center();
+  // Under the sky: of the lowest view, which never reaches the middle, when the tilt can grow by hand, where the
+  // anchor is the same during the whole gesture; of this view otherwise.
+  if (isLowering)
+    anchor.y = std::max(anchor.y, screen.PixelRectIn3d().Center().y);
+  else
+    anchor = screen.ClipBySky(viewport).Center();
   // It is the place of the position mark when the map follows it.
   if (m_listener)
     m_listener->CorrectScalePoint(anchor);
@@ -1471,7 +1479,7 @@ void UserEventStream::Tilt(Touch const & t1, Touch const & t2)
 
   // At the limit of this zoom keep the larger angle that was set at another one.
   double const angle = m_tiltAngle < limit ? m_tiltAngle : std::max(limit, screen.GetManualTilt());
-  if (m_navigator.SetManualTilt(angle, GetTiltAnchor()))
+  if (m_navigator.SetManualTilt(angle, GetTiltAnchor(true /* isLowering */)))
     m_modelViewChanged = true;
 }
 
@@ -1488,8 +1496,8 @@ void UserEventStream::EndTilt()
   {
     ApplyAnimations();
     // The flat map has to be kept only if there is an automatic tilt.
-    bool const isChanged = screen.isAutoPerspective() ? m_navigator.SetManualTilt(0.0, GetTiltAnchor())
-                                                      : m_navigator.ResetManualTilt(GetTiltAnchor());
+    bool const isChanged = screen.isAutoPerspective() ? m_navigator.SetManualTilt(0.0, GetTiltAnchor(true /* isLowering */))
+                                                      : m_navigator.ResetManualTilt(GetTiltAnchor(true /* isLowering */));
     if (isChanged)
       m_modelViewChanged = true;
   }

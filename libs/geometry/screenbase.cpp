@@ -21,6 +21,8 @@ double constexpr kMaxManualTilt = math::pi * 76.0 / 180.0;
 double constexpr kMaxScale3d = 4.0;
 // The sight lines this close to the end of the map, in the normalized height of the viewport, get its end.
 double constexpr kHorizonMargin = 0.01;
+// The least that is left of a rect of the viewport in the sky, in the height of the viewport.
+double constexpr kMinClippedHeight = 0.1;
 
 double constexpr kStartPerspectiveScale1 = 1.7e-5;
 double constexpr kEndPerspectiveScale1 = 0.3e-5;
@@ -612,8 +614,9 @@ m2::RectD ScreenBase::ClipBySky(m2::RectD const & pixelRect) const
   double const top = sky + kSkyFade * PixelRectIn3d().SizeY();
   if (top <= pixelRect.minY())
     return pixelRect;
-  // A rect in the sky becomes its lower side, which is the nearest to the map.
-  return m2::RectD(pixelRect.minX(), std::min(top, pixelRect.maxY()), pixelRect.maxX(), pixelRect.maxY());
+  // A rect in the sky keeps its lower part, which is the nearest to the map: something can be fit into it.
+  double const minHeight = std::min(pixelRect.SizeY(), kMinClippedHeight * PixelRectIn3d().SizeY());
+  return m2::RectD(pixelRect.minX(), std::min(top, pixelRect.maxY() - minHeight), pixelRect.maxX(), pixelRect.maxY());
 }
 
 m2::PointD ScreenBase::PtoP3d(m2::PointD const & pt) const

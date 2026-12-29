@@ -486,6 +486,10 @@ UNIT_TEST(ScreenBase_LowViewHasSky)
       TEST_EQUAL(screen.ClipBySky(m2::RectD(0.0, 2000.0, 1080.0, 2340.0)).minY(), 2000.0, ());
       m2::RectD const inSkyRect = screen.ClipBySky(m2::RectD(0.0, 0.0, 1080.0, 10.0));
       TEST(inSkyRect.IsValid() && inSkyRect.maxY() == 10.0, (degrees));
+      // Something can still be fit into a rect in the sky.
+      m2::RectD const highRect = screen.ClipBySky(m2::RectD(0.0, 0.0, 1080.0, 600.0));
+      TEST_GREATER_OR_EQUAL(highRect.SizeY(), 0.1 * 2340.0 - 1e-6, (degrees));
+      TEST_EQUAL(highRect.maxY(), 600.0, (degrees));
 
       // A touch in the sky is a touch of the end of the map under it.
       m2::PointD const inSky = screen.P3dtoP(m2::PointD(540.0, 0.0));

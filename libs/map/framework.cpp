@@ -1216,7 +1216,8 @@ m2::PointD Framework::GetVisiblePixelCenter() const
 m2::PointD Framework::GetViewportCenter() const
 {
   ASSERT(m_visibleViewport.IsValid(), ("Set by OnSize() from CreateDrapeEngine()"));
-  return P3dtoG(GetVisiblePixelCenter());
+  // Where SetViewportCenter() puts it: under the sky of a low view.
+  return P3dtoG(m_currentModelView.ClipBySky(m_visibleViewport).Center());
 }
 
 m2::AnyRectD Framework::GetVisibleGlobalRect() const

@@ -558,7 +558,7 @@ private:
   void Tilt(Touch const & t1, Touch const & t2);
   void EndTilt();
   /// Viewport point that keeps its place on the map when tilting.
-  m2::PointD GetTiltAnchor() const;
+  m2::PointD GetTiltAnchor(bool isLowering = false) const;
 
   void BeginTapDetector();
   void DetectShortTap(Touch const & touch);
