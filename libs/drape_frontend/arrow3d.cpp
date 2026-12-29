@@ -616,40 +616,67 @@ Arrow3d::Stance Arrow3d::GetStanceOnGround(ScreenBase const & screen, double pix
   double const front = m_frontLength * pixelsInUnit;
   double const rear = m_rearLength * pixelsInUnit;
   double const side = m_halfWidth * pixelsInUnit;
-  if (m_isFlat || front + rear <= 0.0 || side <= 0.0)
+  if (m_isFlat || front <= 0.0 || rear <= 0.0 || side <= 0.0)
     return {0.0f, 0.0f, static_cast<float>(center)};
 
   // Up is negative. A unit of the normalized z is half of the height of the viewport.
   double const pixelsInZ = 0.5 * screen.PixelRectIn3d().SizeY();
   double const maxGrade = arrow3d::kMaxGroundGrade * screen.GetHeightExaggeration() *
                           ScreenBase::CalculateHeightExaggeration(screen.GetScale());
+  // From 0 for what is on the ground to 1 for a road in a tunnel or on a bridge.
+  auto const getRoadShare = [&](m2::PointD const & pt, double z)
+  {
+    double const metres = std::fabs(screen.GetGroundZ(pt) - z) / screen.GetHeightToZ();
+    return math::Clamp(metres / arrow3d::kLevelRoadHeight, 0.0, 1.0);
+  };
+  double const roadShare = getRoadShare(m_position, center);
+
+  auto const getPoint = [&](double angle, double pixels)
+  {
+    double const distance = pixels * screen.GetScale();
+    return m_position + m2::PointD(std::cos(angle) * distance, std::sin(angle) * distance);
+  };
   // How many pixels higher than the center the ground is so many pixels away.
   auto const getRise = [&](double angle, double pixels)
   {
-    double const distance = pixels * screen.GetScale();
-    m2::PointD const pt = m_position + m2::PointD(std::cos(angle) * distance, std::sin(angle) * distance);
+    m2::PointD const pt = getPoint(angle, pixels);
     double const rise = (center - screen.GetGroundZ(pt, direction)) * pixelsInZ;
     return math::Clamp(rise, -maxGrade * pixels, maxGrade * pixels);
   };
-  double const frontRise = getRise(direction, front);
-  double const rearRise = getRise(direction + math::pi, rear);
+  double frontRise = getRise(direction, front);
+  double rearRise = getRise(direction + math::pi, rear);
+  if (roadShare > 0.0)
+  {
+    // In a bend of a tunnel or a bridge an end is beside the road, over it is the mountain. The other end tells the
+    // slope then, and if there is none the road is level.
+    auto const getKnownShare = [&](double angle, double pixels)
+    {
+      m2::PointD const pt = getPoint(angle, pixels);
+      return 1.0 - roadShare * (1.0 - getRoadShare(pt, screen.GetGroundZ(pt, direction)));
+    };
+    double const frontShare = getKnownShare(direction, front);
+    double const rearShare = getKnownShare(direction + math::pi, rear);
+    double const frontByRear = -rearRise * rearShare * front / rear;
+    double const rearByFront = -frontRise * frontShare * rear / front;
+    frontRise = frontRise * frontShare + frontByRear * (1.0 - frontShare);
+    rearRise = rearRise * rearShare + rearByFront * (1.0 - rearShare);
+  }
   double const rightRise = getRise(direction - math::pi2, side);
   double const leftRise = getRise(direction + math::pi2, side);
 
-  // Beside a road in a tunnel or on a bridge there is no ground at its height.
-  double const roadHeight = std::fabs(screen.GetGroundZ(m_position) - center) / screen.GetHeightToZ();
-  double const besideShare = 1.0 - math::Clamp(roadHeight / arrow3d::kLevelRoadHeight, 0.0, 1.0);
-
+  // Beside a road in a tunnel or on a bridge there is no ground at its height, so it does not lean there.
   // On a wide screen the height of the marker is drawn smaller, see postProjectionScale.
   double const stretch = std::max(1.0, screen.PixelRect().SizeX() / screen.PixelRect().SizeY());
   auto const getSlope = [&](double rise, double pixels)
   { return share * stretch * math::Clamp(rise / pixels, -arrow3d::kMaxDrawnGrade, arrow3d::kMaxDrawnGrade); };
   double const pitch = std::atan(getSlope(frontRise - rearRise, front + rear));
   // The side is turned with the pitch.
-  double const roll = std::atan(getSlope(besideShare * (rightRise - leftRise), 2.0 * side) * std::cos(pitch));
+  double const roll = std::atan(getSlope((1.0 - roadShare) * (rightRise - leftRise), 2.0 * side) * std::cos(pitch));
 
-  // In a hollow it stands on its ends, on a top on its middle.
-  double const lift = std::max(0.0, (frontRise * rear + rearRise * front) / (front + rear));
+  // In a hollow it stands on its ends, on a top on its middle. Zoomed out it is larger than the valleys, and the exact
+  // place matters more.
+  double const lift = std::max(0.0, (frontRise * rear + rearRise * front) / (front + rear)) /
+                      ScreenBase::CalculateHeightExaggeration(screen.GetScale());
   return {static_cast<float>(pitch), static_cast<float>(roll), static_cast<float>(center - share * lift / pixelsInZ)};
 }
 

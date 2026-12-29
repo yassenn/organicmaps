@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -634,6 +635,24 @@ private:
   bool const m_hasTunnel;
 };
 
+// Any ground: metres to the east and to the north of |pos|, and whether it is for a road to the north.
+class AnyField : public m2::HeightField
+{
+public:
+  using Function = std::function<double(m2::PointD const & metres, bool isRoad)>;
+  AnyField(m2::PointD const & pos, Function && function) : m_pos(pos), m_function(std::move(function)) {}
+
+  double GetHeight(m2::PointD const & pt, double direction) const override
+  {
+    double const cosLat = std::cos(math::DegToRad(mercator::YToLat(m_pos.y)));
+    return m_function((pt - m_pos) * (cosLat / mercator::Bounds::kDegreesInMeter), direction >= 0.0);
+  }
+
+private:
+  m2::PointD const m_pos;
+  Function const m_function;
+};
+
 // The marker is kept in one place on the screen, as in navigation.
 ScreenBase MakeTerrainScreen(std::shared_ptr<m2::HeightField const> heights, m2::PointD const & pos, double tilt,
                              double exaggeration, m2::RectI const & size = {0, 0, kSize, kSize})
@@ -678,7 +697,7 @@ UNIT_TEST(PositionMarkerGpu_CarStandsOnTheTerrain)
             for (double const exaggeration : {1.0, 2.0})
             {
               auto const heights = std::make_shared<PlaneField>(pos, grade.x, grade.y);
-              for (auto const & rect : {m2::RectI(0, 0, kSize, kSize), m2::RectI(0, 0, 2 * kSize, kSize)})
+              for (auto const & rect : {m2::RectI(0, 0, kSize, 2 * kSize), m2::RectI(0, 0, 2 * kSize, kSize)})
               {
                 auto const screen = MakeTerrainScreen(heights, pos, 45.0, exaggeration, rect);
                 TEST(screen.GetHeightToZ() != 0.0, ());
@@ -722,6 +741,76 @@ UNIT_TEST(PositionMarkerGpu_CarStandsOnTheTerrain)
           TEST_LESS(glm::length(diff), 1e-3f, (std::string(car.m_id), size, point.y));
         }
       }
+    }
+
+    // A narrow tunnel with a mountain over it: straight, in bends to the right, and with a slope.
+    for (int const size : {100, 250})
+    {
+      auto const shape = TakeOverOnRender(
+          f, LoadOnBackend(f, position_marker::GetCarDecl(position_marker::kCars[0], {std::nullopt, size})));
+      shape->SetPosition(pos);
+      shape->SetAzimuth(0.0);
+      auto const body = shape->GetPasses(true, true).back();
+      // Pixels of the map plane that a point is higher than without heights.
+      auto const getRise = [&](ScreenBase const & screen, glm::vec2 const & point)
+      {
+        glm::mat4 const view = glm::make_mat4x4(screen.Pto3dMatrix().m_data);
+        auto const q = glm::inverse(view) * shape->CalculateTransform(screen, body, dp::ApiVersion::OpenGLES3).first *
+                       glm::vec4(point, 0.0f, 1.0f);
+        return -q.z / q.w * 0.5 * screen.PixelRectIn3d().SizeY();
+      };
+      glm::vec2 const front{0.0f, 0.8f};
+      glm::vec2 const rear{0.0f, -0.8f};
+      glm::vec2 const right{0.35f, 0.0f};
+      for (double const radius : {1.0e9, 400.0, 100.0, 40.0})
+      {
+        auto const field = std::make_shared<AnyField>(pos, [radius](m2::PointD const & m, bool isRoad)
+        {
+          double const axis = m.y * m.y / (2.0 * radius);
+          return isRoad && std::fabs(m.x - axis) < 5.0 ? 400.0 : 700.0 + m.x;
+        });
+        auto const screen = MakeTerrainScreen(field, pos, 45.0, 1.0);
+        for (auto const & point : {front, rear, right})
+          TEST_LESS(std::fabs(getRise(screen, point)), 1.0, (size, radius, point.x, point.y));
+      }
+
+      auto const sloping = MakeTerrainScreen(std::make_shared<AnyField>(pos, [](m2::PointD const & m, bool isRoad)
+      { return isRoad && std::fabs(m.x) < 5.0 ? 400.0 + 0.1 * m.y : 700.0; }),
+                                             pos, 45.0, 1.0);
+      TEST_ALMOST_EQUAL_ABS(getRise(sloping, front), -getRise(sloping, rear), 1.0, (size));
+      TEST_GREATER(getRise(sloping, front), 2.0, (size));
+
+      // Across the bottom of a valley it stands on both ends, on a ridge on its middle.
+      auto const valley = [](m2::PointD const & m, bool) { return 500.0 + 0.1 * std::fabs(m.y); };
+      auto const ridge = [](m2::PointD const & m, bool) { return 500.0 - 0.1 * std::fabs(m.y); };
+      auto const inValley = MakeTerrainScreen(std::make_shared<AnyField>(pos, valley), pos, 45.0, 1.0);
+      TEST_GREATER(getRise(inValley, {0.0f, 0.0f}), 1.0, (size));
+      // No end of it is in the slopes, which rise by 0.1.
+      double const pixelsInUnit = [&]
+      {
+        glm::mat4 const view = glm::make_mat4x4(inValley.Pto3dMatrix().m_data);
+        auto const m = glm::inverse(view) * shape->CalculateTransform(inValley, body, dp::ApiVersion::OpenGLES3).first;
+        auto const f = m * glm::vec4(front, 0.0f, 1.0f);
+        auto const b = m * glm::vec4(rear, 0.0f, 1.0f);
+        return (f.y / f.w - b.y / b.w) * 0.5 * inValley.PixelRect().SizeY() / (front.y - rear.y);
+      }();
+      for (auto const & end : {front, rear})
+      {
+        double const slope = 0.1 * std::fabs(end.y) * pixelsInUnit;
+        TEST_GREATER(getRise(inValley, end), slope - 0.5, (size, end.y));
+        TEST_LESS(getRise(inValley, end), 2.0 * slope, (size, end.y));
+      }
+      auto const onRidge = MakeTerrainScreen(std::make_shared<AnyField>(pos, ridge), pos, 45.0, 1.0);
+      TEST_LESS(std::fabs(getRise(onRidge, {0.0f, 0.0f})), 0.1, (size));
+
+      // A wall in front of it is not a road: 0.4 is the most.
+      auto const wall = MakeTerrainScreen(
+          std::make_shared<AnyField>(pos, [](m2::PointD const & m, bool) { return 500.0 + 3.0 * m.y; }), pos, 45.0,
+          1.0);
+      auto const steep = MakeTerrainScreen(
+          std::make_shared<AnyField>(pos, [](m2::PointD const & m, bool) { return 500.0 + 0.4 * m.y; }), pos, 45.0,
+          1.0);
+      TEST_ALMOST_EQUAL_ABS(getRise(wall, front), getRise(steep, front), 1.0, (size));
     }
 
     // The arrow is where the ground is, and does not lean.
