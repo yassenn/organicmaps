@@ -11,6 +11,7 @@
 #include "base/math.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -82,17 +83,20 @@ bool TerrainRenderer::IsPatchGoodFor(TerrainPatch const & patch, ScreenBase cons
 void TerrainRenderer::Init(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManager> textureManager)
 {
   // The sea level everywhere: for the shaders when there is nothing else.
-  uint32_t flat = 0;
+  // Of 64 bytes, a whole number of what Vulkan devices flush at once (nonCoherentAtomSize): a smaller upload is
+  // against its rules.
+  uint32_t constexpr kFlatSide = 4;
+  std::array<uint32_t, kFlatSide * kFlatSide> const flat = {};
   m_flatTexture = make_unique_dp<dp::StaticTexture>();
   m_flatTexture->Create(context,
                         dp::Texture::Params{
-                            .m_width = 1,
-                            .m_height = 1,
+                            .m_width = kFlatSide,
+                            .m_height = kFlatSide,
                             .m_filter = dp::TextureFilter::Nearest,
                             .m_format = dp::TextureFormat::RGBA8,
                             .m_allocator = textureManager->GetTextureAllocator(),
                         },
-                        make_ref(&flat));
+                        make_ref(const_cast<uint32_t *>(flat.data())));
   dp::TextureState::SetSharedTexture(kHeightsSampler, make_ref(m_flatTexture));
   m_areTexturesOutdated = m_patch != nullptr;
 }
