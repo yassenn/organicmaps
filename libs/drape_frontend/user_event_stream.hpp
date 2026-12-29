@@ -473,6 +473,8 @@ public:
 
   /// The map goes from one automatic tilt to another in a while, with the calls of ProcessEvents().
   void AdvanceAutoTilt(double elapsedSeconds);
+  /// Time for the late finger of a gesture, also with the calls of ProcessEvents().
+  void AdvanceTwoFingers(double elapsedSeconds);
   bool IsAutoTiltChanging() const { return m_autoTiltProgress < 1.0; }
 
   void SetListener(ref_ptr<Listener> listener) { m_listener = listener; }
@@ -641,6 +643,9 @@ private:
   bool m_isTwoFingersTapPossible = false;
   // The gesture of the fingers that are down. It stays when something else interrupts the gesture.
   TwoFingersGesture m_twoFingersGesture = TwoFingersGesture::Unknown;
+  // One of the fingers passed the threshold, and the time since then.
+  bool m_isTwoFingersMoved = false;
+  double m_twoFingersWaitSec = 0.0;
   // After a tilt the finger that is lifted last must not drag the map.
   bool m_ignoreMoveUntilTouchDown = false;
 
