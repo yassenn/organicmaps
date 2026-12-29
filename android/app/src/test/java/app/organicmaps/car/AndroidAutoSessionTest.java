@@ -34,6 +34,7 @@ import app.organicmaps.sdk.display.DisplayManager;
 import app.organicmaps.sdk.display.DisplayType;
 import app.organicmaps.sdk.location.LocationHelper;
 import app.organicmaps.sdk.location.SensorHelper;
+import app.scarpirates.hazards.HazardMapLayer;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -52,7 +53,7 @@ import org.robolectric.annotation.Implements;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, application = Application.class,
         shadows = {AndroidAutoSessionTest.ShadowOrganicMaps.class, AndroidAutoSessionTest.ShadowRendererFactory.class,
-                   AndroidAutoSessionTest.ShadowSensors.class})
+                   AndroidAutoSessionTest.ShadowSensors.class, AndroidAutoSessionTest.ShadowHazardMapLayer.class})
 public class AndroidAutoSessionTest
 {
   private static final List<String> sCalls = new ArrayList<>();
@@ -146,13 +147,13 @@ public class AndroidAutoSessionTest
 
     mDisplayManager.changeDisplay(DisplayType.Device);
     shadowOf(Looper.getMainLooper()).idle();
-    assertEquals(Arrays.asList("sensors stop", "disable", "phone on"), sCalls);
+    assertEquals(Arrays.asList("sensors stop", "pins off", "disable", "phone on"), sCalls);
     assertSame(MapPlaceholderScreen.class, screens.getTop().getClass());
     sCalls.clear();
 
     mDisplayManager.changeDisplay(DisplayType.Car);
     shadowOf(Looper.getMainLooper()).idle();
-    assertEquals(Arrays.asList("phone off", "sensors start", "enable"), sCalls);
+    assertEquals(Arrays.asList("phone off", "sensors start", "pins on", "pins drawn", "enable"), sCalls);
     assertSame(first, screens.getTop());
 
     send(session, Lifecycle.Event.ON_STOP);
@@ -213,6 +214,33 @@ public class AndroidAutoSessionTest
     protected void onStop()
     {
       sCalls.add("sensors stop");
+    }
+  }
+
+  /** The radar pins on the map. */
+  @Implements(value = HazardMapLayer.class, isInAndroidSdk = false)
+  public static class ShadowHazardMapLayer
+  {
+    @Implementation
+    protected void __constructor__(Context context)
+    {}
+
+    @Implementation
+    protected void start()
+    {
+      sCalls.add("pins on");
+    }
+
+    @Implementation
+    protected void refresh()
+    {
+      sCalls.add("pins drawn");
+    }
+
+    @Implementation
+    protected void stop()
+    {
+      sCalls.add("pins off");
     }
   }
 }

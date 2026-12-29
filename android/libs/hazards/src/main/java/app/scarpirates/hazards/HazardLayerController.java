@@ -102,7 +102,13 @@ public final class HazardLayerController {
     renderBoxes(boxes, routeLatLon, null);
   }
 
-  private void renderBoxes(final double[][] boxes, @Nullable double[] routeLatLon, @Nullable RouteRoads roads) {
+  private void renderBoxes(double[][] boxes, @Nullable double[] routeLatLon, @Nullable RouteRoads roads) {
+    renderBoxes(boxes, routeLatLon, roads, false);
+  }
+
+  /** [warningOnly]: of the hazards that would be drawn, only those that may warn ({@link HazardSettings#isAlertEnabled}). */
+  private void renderBoxes(final double[][] boxes, @Nullable double[] routeLatLon, @Nullable RouteRoads roads,
+                           final boolean warningOnly) {
     final String nowUtc = HazardTimes.nowUtc(System.currentTimeMillis());
     final double[] route = (routeLatLon != null) ? routeLatLon : EMPTY_ROUTE;
     // Each request gets a generation; only the newest one may reach the map, so a slow,
@@ -131,7 +137,7 @@ public final class HazardLayerController {
         // leaving the map without marks until the next viewport change.
         mMainHandler.postDelayed(() -> {
           if (mGeneration.get() == generation)
-            renderBoxes(boxes, routeLatLon, roads);
+            renderBoxes(boxes, routeLatLon, roads, warningOnly);
         }, RETRY_MS);
         return;
       }
@@ -141,7 +147,7 @@ public final class HazardLayerController {
       final List<Hazard> shown = HazardRouteFilter.INSTANCE.filter(
           hazards, route, HazardRouteFilter.DEFAULT_CORRIDOR_METERS,
           HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG, overrides, roads);
-      final List<Hazard> enabled = enabledOnly(shown);
+      final List<Hazard> enabled = warningOnly ? warningOnly(shown, mSettings) : enabledOnly(shown);
       final List<Hazard> drawn = withOwnMarks(enabled, hazards);
       // Tramo sections (red), jams (red/yellow), roadworks (orange) and radar zones (purple) recolour
       // the route line itself; native snaps them onto the route and only redraws it when the set
@@ -177,9 +183,18 @@ public final class HazardLayerController {
   }
 
   /**
+   * Draws the hazards in the box that may warn, and the driver's own marks. Used by the "minimized /
+   * route only" display mode while there is no active route: the warnings go on without a route, and
+   * what warns must be on the map. Async; safe to call from any thread.
+   */
+  public void renderWarning(double minLat, double minLon, double maxLat, double maxLon) {
+    renderBoxes(new double[][] {{minLat, minLon, maxLat, maxLon}}, null, null, true);
+  }
+
+  /**
    * Draws the driver's own radar marks and nothing else. Used by the "minimized / route only"
-   * display mode while there is no active route: his marks stay in reach there, because their card
-   * is where a wrong one is removed. Async; safe to call from any thread.
+   * display mode while there is neither a route nor a position: his marks stay in reach there,
+   * because their card is where a wrong one is removed. Async; safe to call from any thread.
    */
   public void renderMarksOnly() {
     renderBoxes(new double[0][], null);
@@ -247,6 +262,15 @@ public final class HazardLayerController {
     for (int i = 0; i < hazards.size(); i++)
       if (settings.isTypeEnabled(WatchedZone.shownType(hazards.get(i))))
         out.add(hazards.get(i));
+    return out;
+  }
+
+  /** The rows that may raise a warning: their type is switched on and, for traffic CCTV, the driver wants to hear of it. */
+  static List<Hazard> warningOnly(List<Hazard> hazards, HazardSettings settings) {
+    final List<Hazard> out = new ArrayList<>(hazards.size());
+    for (final Hazard h : hazards)
+      if (settings.isAlertEnabled(WatchedZone.shownType(h)))
+        out.add(h);
     return out;
   }
 

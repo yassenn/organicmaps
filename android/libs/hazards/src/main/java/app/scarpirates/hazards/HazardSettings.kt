@@ -44,7 +44,7 @@ class HazardSettings(context: Context) {
    * Icon display mode.
    *
    *  - true  = "minimized / route only": hazard icons are drawn ONLY along an active
-   *            route; with no route set the layer draws nothing.
+   *            route; with no route set only those near the user that may warn.
    *  - false = "always show": every hazard in view plus a radius around the user
    *            (the original behaviour, incl. the fixed-camera carpet).
    *

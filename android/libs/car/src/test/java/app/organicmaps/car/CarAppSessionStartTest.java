@@ -35,6 +35,7 @@ import app.organicmaps.sdk.location.LocationHelper;
 import app.organicmaps.sdk.location.LocationState;
 import app.organicmaps.sdk.location.SensorHelper;
 import app.scarpirates.fuel.car.FuelCarSession;
+import app.scarpirates.hazards.HazardMapLayer;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -56,7 +57,7 @@ import org.robolectric.annotation.Implements;
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, shadows = {CarAppSessionStartTest.ShadowOrganicMaps.class, CarAppSessionStartTest.ShadowRendererFactory.class,
-                             CarAppSessionStartTest.ShadowSensors.class})
+                             CarAppSessionStartTest.ShadowSensors.class, CarAppSessionStartTest.ShadowHazardMapLayer.class})
 public class CarAppSessionStartTest
 {
   private static final List<String> sCalls = new ArrayList<>();
@@ -117,9 +118,10 @@ public class CarAppSessionStartTest
     assertSame(FuelCarSession.class, FuelCarSession.getCurrent().getClass());
 
     final List<String> start = Arrays.asList("position listener", "place page listener", "country listener",
-                                             "sensors start", "theme", "saved route?");
+                                             "sensors start", "theme", "saved route?", "pins on",
+                                             "pins drawn");
     final List<String> stop =
-        Arrays.asList("sensors stop", "no position listener", "no place page listener", "no country listener");
+        Arrays.asList("sensors stop", "pins off", "no position listener", "no place page listener", "no country listener");
     send(session, Lifecycle.Event.ON_START);
     assertEquals(start, take());
     session.onCarConfigurationChanged(new Configuration());
@@ -134,7 +136,7 @@ public class CarAppSessionStartTest
     assertEquals(Arrays.asList("sensors start"), take());
     session.onCarConfigurationChanged(new Configuration());
     send(session, Lifecycle.Event.ON_STOP);
-    assertEquals(Arrays.asList("sensors stop", "no country listener"), take());
+    assertEquals(Arrays.asList("sensors stop", "pins off", "no country listener"), take());
     send(session, Lifecycle.Event.ON_DESTROY);
     assertNull(FuelCarSession.getCurrent());
   }
@@ -310,6 +312,33 @@ public class CarAppSessionStartTest
     protected static void update(CarContext context, boolean isRenderingActive)
     {
       sCalls.add("theme");
+    }
+  }
+
+  /** The radar pins on the map. */
+  @Implements(value = HazardMapLayer.class, isInAndroidSdk = false)
+  public static class ShadowHazardMapLayer
+  {
+    @Implementation
+    protected void __constructor__(Context context)
+    {}
+
+    @Implementation
+    protected void start()
+    {
+      sCalls.add("pins on");
+    }
+
+    @Implementation
+    protected void refresh()
+    {
+      sCalls.add("pins drawn");
+    }
+
+    @Implementation
+    protected void stop()
+    {
+      sCalls.add("pins off");
     }
   }
 }
