@@ -63,7 +63,8 @@ bool CheckMaxScale(ScreenBase const & screen)
 
 bool CheckMaxScale(ScreenBase const & screen, uint32_t tileSize, double visualScale)
 {
-  return (df::GetDrawTileScale(screen, tileSize, visualScale) <= scales::GetUpperStyleScale());
+  return df::GetUnlimitedDrawTileScale(screen, tileSize, visualScale) <=
+         scales::GetUpperStyleScale() + df::kMagnifiedScales;
 }
 
 bool CheckBorders(ScreenBase const & screen)

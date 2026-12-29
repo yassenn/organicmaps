@@ -334,6 +334,9 @@ int main(int argc, char * argv[])
       return;
     framework.SetViewportCenter(mercator::FromLatLon(startView[0], startView[1]), static_cast<int>(startView[2]),
                                 false /* isAnim */);
+    // Closer than the last scale that can be asked for: by magnifying, as fingers do.
+    if (startView[2] > 19.0)
+      framework.Scale(std::exp2(startView[2] - 19.0), false /* isAnim */);
     if (startView.size() >= 5)
       framework.GetDrapeEngine()->Rotate(math::DegToRad(startView[4]), false /* isAnim */);
     if (startView.size() >= 4)

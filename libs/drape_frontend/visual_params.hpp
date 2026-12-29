@@ -72,7 +72,14 @@ private:
 
 m2::RectD GetWorldRect();
 
+/// How many scales closer than the last one of the styles the map can be brought, see GetUnlimitedDrawTileScale().
+int constexpr kMagnifiedScales = 2;
+
+/// The scale of the tiles and of the styles for a screen: not above scales::GetUpperStyleScale().
 int GetDrawTileScale(ScreenBase const & s, uint32_t tileSize, double visualScale);
+/// The scale by the size of what is seen, which goes on above scales::GetUpperStyleScale() where the map of the
+/// last scale is magnified.
+int GetUnlimitedDrawTileScale(ScreenBase const & s, uint32_t tileSize, double visualScale);
 int GetDrawTileScale(m2::RectD const & r, uint32_t tileSize, double visualScale);
 int GetDrawTileScale(ScreenBase const & s);
 int GetDrawTileScale(m2::RectD const & r);

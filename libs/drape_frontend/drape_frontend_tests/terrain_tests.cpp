@@ -2,7 +2,13 @@
 
 #include "drape_frontend/terrain/terrain_pack.hpp"
 #include "drape_frontend/terrain/terrain_patch.hpp"
+#include "drape_frontend/drape_frontend_tests/visual_params_fixture.hpp"
+#include "drape_frontend/navigator.hpp"
+#include "drape_frontend/screen_operations.hpp"
 #include "drape_frontend/terrain/terrain_renderer.hpp"
+#include "drape_frontend/visual_params.hpp"
+
+#include "indexer/scales.hpp"
 #include "drape_frontend/terrain/terrain_structures.hpp"
 
 #include "coding/reader.hpp"
@@ -710,3 +716,50 @@ UNIT_TEST(TerrainRenderer_NoHeightsAtAll)
   TEST(!renderer.Update(screen).has_value(), ());
 }
 }  // namespace terrain_renderer_tests
+
+namespace terrain_view_tests
+{
+using namespace df;
+using df::test_support::VisualParamsFixture;
+
+UNIT_TEST(TerrainRenderer_SkyComesWithTheTilt)
+{
+  TEST_EQUAL(TerrainRenderer::GetSkyStrength(0.0), 0.0, ());
+  TEST_EQUAL(TerrainRenderer::GetSkyStrength(math::DegToRad(25.0)), 0.0, ());
+  double const half = TerrainRenderer::GetSkyStrength(math::DegToRad(34.0));
+  double const full = TerrainRenderer::GetSkyStrength(math::DegToRad(40.0));
+  TEST_GREATER(half, 0.0, ());
+  TEST_LESS(half, full, ());
+  TEST_EQUAL(full, TerrainRenderer::GetSkyStrength(math::DegToRad(54.0)), ());
+  // Something of the map is always left under it.
+  TEST_LESS(full, 1.0, ());
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, Terrain_MagnifiedScales)
+{
+  // Fingers bring the map closer than the last scale of the styles, by so many scales and no more, and the tiles
+  // and the styles stay of the last scale.
+  Navigator navigator;
+  navigator.OnSize(1080, 1920);
+  m2::PointD const center = mercator::FromLatLon(36.7335, -3.69);
+  m2::RectD rect = GetRectForDrawScale(scales::GetUpperStyleScale() - 1, center);
+  navigator.SetFromRect(m2::AnyRectD(rect));
+  double const startScale = navigator.Screen().GetScale();
+
+  m2::PointD const pixelCenter = navigator.Screen().PixelRect().Center();
+  for (int i = 0; i < 40; ++i)
+  {
+    // Two fingers apart by a little more every time.
+    navigator.Scale(pixelCenter, 1.25);
+    TEST_LESS_OR_EQUAL(GetDrawTileScale(navigator.Screen()), scales::GetUpperStyleScale(), (i));
+    TEST(CheckMaxScale(navigator.Screen()), (i));
+  }
+  VisualParams const & p = VisualParams::Instance();
+  int const reached = GetUnlimitedDrawTileScale(navigator.Screen(), p.GetTileSize(), p.GetVisualScale());
+  TEST_EQUAL(reached, scales::GetUpperStyleScale() + kMagnifiedScales, ());
+  // About four times closer than before, where it stopped at the last scale.
+  TEST_LESS(navigator.Screen().GetScale(), startScale / 4.0, ());
+  TEST_GREATER(navigator.Screen().GetScale(), startScale / 16.0, ());
+  TEST_EQUAL(GetDrawTileScale(navigator.Screen()), scales::GetUpperStyleScale(), ());
+}
+}  // namespace terrain_view_tests
