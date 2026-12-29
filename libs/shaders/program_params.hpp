@@ -71,6 +71,10 @@ struct ALIGNMENT MapProgramParams
   float m_zScale = 1.0f;
   float m_interpolation = 1.0f;
   float m_isOutlinePass = 1.0f;
+  // The 3D terrain, see terrainZ() in shaders_lib.glsl. The last in the block: other backends may ignore them.
+  float m_terrainPadding[2] = {0.0f, 0.0f};
+  glsl::vec4 m_terrainRow0{0.0f, 0.0f, 0.0f, 0.0f};
+  glsl::vec4 m_terrainRow1{0.0f, 0.0f, 0.0f, 0.0f};
 
   BIND_PROGRAMS(MapProgramParams, Program::Area, Program::Area3d, Program::Area3dOutline, Program::AreaOutline,
                 Program::Bookmark, Program::BookmarkAnim, Program::BookmarkAnimBillboard, Program::BookmarkBillboard,
@@ -80,7 +84,7 @@ struct ALIGNMENT MapProgramParams
                 Program::MaskedTexturingBillboard, Program::PathSymbol, Program::Text, Program::TextBillboard,
                 Program::TextOutlined, Program::TextOutlinedBillboard, Program::Texturing, Program::TexturingBillboard,
                 Program::BookmarkAboveText, Program::BookmarkAnimAboveText, Program::BookmarkAnimAboveTextBillboard,
-                Program::BookmarkAboveTextBillboard)
+                Program::BookmarkAboveTextBillboard, Program::TerrainShade)
 };
 
 struct ALIGNMENT RouteProgramParams
@@ -99,6 +103,9 @@ struct ALIGNMENT RouteProgramParams
   glsl::vec2 m_angleCosSin;
   float m_arrowHalfWidth = 0.0f;
   float m_opacity = 1.0f;
+  // The 3D terrain, see terrainZ() in shaders_lib.glsl. The last in the block: other backends may ignore them.
+  glsl::vec4 m_terrainRow0{0.0f, 0.0f, 0.0f, 0.0f};
+  glsl::vec4 m_terrainRow1{0.0f, 0.0f, 0.0f, 0.0f};
 
   BIND_PROGRAMS(RouteProgramParams, Program::Route, Program::RouteDash, Program::RouteArrow, Program::RouteMarker)
 };
@@ -126,6 +133,10 @@ struct ALIGNMENT TrafficProgramParams
   };
   float m_outline = 0.0f;
   float m_opacity = 1.0f;
+  // The 3D terrain, see terrainZ() in shaders_lib.glsl. The last in the block: other backends may ignore them.
+  float m_terrainPadding[2] = {0.0f, 0.0f};
+  glsl::vec4 m_terrainRow0{0.0f, 0.0f, 0.0f, 0.0f};
+  glsl::vec4 m_terrainRow1{0.0f, 0.0f, 0.0f, 0.0f};
 
   TrafficProgramParams()
     : m_outlineColorAligned(0.0f, 0.0f, 0.0f, 0.0f)
@@ -148,6 +159,10 @@ struct ALIGNMENT TransitProgramParams
   };
   float m_lineHalfWidth = 0.0f;
   float m_maxRadius = 0.0f;
+  // The 3D terrain, see terrainZ() in shaders_lib.glsl. The last in the block: other backends may ignore them.
+  float m_terrainPadding[2] = {0.0f, 0.0f};
+  glsl::vec4 m_terrainRow0{0.0f, 0.0f, 0.0f, 0.0f};
+  glsl::vec4 m_terrainRow1{0.0f, 0.0f, 0.0f, 0.0f};
 
   TransitProgramParams() : m_paramsAligned(0.0f, 0.0f, 0.0f, 0.0f) {}
 
@@ -183,6 +198,10 @@ struct ALIGNMENT ShapesProgramParams
   float m_zScale = 1.0f;
   float m_opacity = 1.0f;
   float m_azimut = 0.0;
+  // The 3D terrain, see terrainZ() in shaders_lib.glsl. The last in the block: other backends may ignore them.
+  float m_terrainPadding[2] = {0.0f, 0.0f};
+  glsl::vec4 m_terrainRow0{0.0f, 0.0f, 0.0f, 0.0f};
+  glsl::vec4 m_terrainRow1{0.0f, 0.0f, 0.0f, 0.0f};
 
   ShapesProgramParams() : m_positionAligned(0.0f, 0.0f, 0.0f, 0.0f) {}
 

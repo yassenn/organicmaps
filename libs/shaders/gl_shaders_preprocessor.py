@@ -198,7 +198,8 @@ def write_shader_line(output_file, line, shader_file, binding_info):
 
     # Extract sampler name
     sampler_match = re.search(r"sampler2D\s+(\w+)", output_line)
-    sampler_name = sampler_match.group(1) if sampler_match else None
+    # A sampler may also be a parameter of a function, which has no binding.
+    sampler_name = sampler_match.group(1) if sampler_match and "uniform" in output_line else None
     
     if binding_index is None and sampler_name is not None:
         print(f"Incorrect shader {shader_file}. Sampler must have binding index")

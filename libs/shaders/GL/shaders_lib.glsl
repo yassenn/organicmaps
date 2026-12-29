@@ -7,6 +7,53 @@ const float kShapeCoordScalar = 1000.0;
 
 // VS (DO NOT modify this comment, it marks up block of vertex shader functions).
 
+// The ground of the 3D terrain, see df::TerrainPatch for the texels and ScreenBase for the units.
+const float kTerrainGround = -1.0;
+const float kTerrainDirections = 15.0;
+const float kTerrainDirectionTolerance = 2.5;
+// Synchronized with ScreenBase::kMaxGroundRise.
+const float kTerrainMaxRise = 0.75;
+const float kTerrainLastTexel = 511.0;
+
+// Direction of a line by its normal, for the tunnels and the bridges that it may go along.
+float terrainDirection(vec2 normal)
+{
+  if (dot(normal, normal) == 0.0)
+    return kTerrainGround;
+  return fract(atan(normal.x, -normal.y) / 3.14159265) * kTerrainDirections;
+}
+
+float terrainTexelHeight(HIGH_P sampler2D tex, ivec2 coords, float direction)
+{
+  ivec4 t = ivec4(texelFetch(tex, coords, 0) * 255.0 + 0.5);
+  int structure = t.a >> 4;
+  if (direction >= 0.0 && structure != 0)
+  {
+    float halfTurn = 0.5 * kTerrainDirections;
+    float diff = abs(mod(direction - (float(structure) - 0.5) + halfTurn + kTerrainDirections, kTerrainDirections) - halfTurn);
+    if (diff <= kTerrainDirectionTolerance)
+      return float((t.g >> 6) | (t.b << 2) | ((t.a & 15) << 10));
+  }
+  return float(t.r | ((t.g & 63) << 8));
+}
+
+// Normalized z of the ground, or of what goes in |direction|, at |pos| of the map plane.
+// |row0| and |row1| are the rows of the transformation from |pos| to the texels, then z in a unit of height and
+// the height of the map plane.
+float terrainZ(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direction)
+{
+  if (row0.w == 0.0)
+    return 0.0;
+  vec2 uv = clamp(vec2(dot(row0.xy, pos) + row0.z, dot(row1.xy, pos) + row1.z) - 0.5, 0.0, kTerrainLastTexel);
+  ivec2 i = min(ivec2(uv), ivec2(kTerrainLastTexel) - 1);
+  vec2 f = uv - vec2(i);
+  float bottom = mix(terrainTexelHeight(tex, i, direction),
+                     terrainTexelHeight(tex, i + ivec2(1, 0), direction), f.x);
+  float top = mix(terrainTexelHeight(tex, i + ivec2(0, 1), direction),
+                  terrainTexelHeight(tex, i + ivec2(1, 1), direction), f.x);
+  return max((row1.w - mix(bottom, top, f.y)) * row0.w, -kTerrainMaxRise);
+}
+
 // This function applies a 2D->3D transformation matrix |pivotTransform| to |pivot|.
 vec4 applyPivotTransform(vec4 pivot, mat4 pivotTransform, float pivotRealZ)
 {

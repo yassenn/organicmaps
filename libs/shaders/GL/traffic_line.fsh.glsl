@@ -13,6 +13,8 @@ layout (binding = 0) uniform UBO
   vec4 u_darkArrowColor;
   float u_outline;
   float u_opacity;
+  vec4 u_terrainRow0;
+  vec4 u_terrainRow1;
 };
 
 layout (binding = 1) uniform sampler2D u_colorTex;

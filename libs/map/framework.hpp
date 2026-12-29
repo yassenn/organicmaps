@@ -773,6 +773,14 @@ public:
   static void Save3dMode(bool allow3d, bool allow3dBuildings);
   static void Load3dMode(bool & allow3d, bool & allow3dBuildings);
 
+  /// The 3D terrain: the tilted map follows the heights of the ground, and the relief is shaded.
+  /// @param exaggeration How many times higher the ground is drawn: 1 is the usual look.
+  void Set3dTerrain(bool enabled, double exaggeration);
+  static void Save3dTerrain(bool enabled, double exaggeration);
+  static void Load3dTerrain(bool & enabled, double & exaggeration);
+  /// Tilts the map as two fingers do, radians from the view straight down.
+  void SetManualTilt(double angle);
+
 private:
   void ApplyMapLanguageCode(std::string const & langCode);
 

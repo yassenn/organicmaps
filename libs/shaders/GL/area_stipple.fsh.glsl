@@ -18,6 +18,8 @@ layout (binding = 0) uniform UBO
   float u_zScale;
   float u_interpolation;
   float u_isOutlinePass;
+  vec4 u_terrainRow0;
+  vec4 u_terrainRow1;
 };
 
 // Analytic stipple: a solid surface fill (sand/beach/desert, intermittent water) speckled with jittered dots.

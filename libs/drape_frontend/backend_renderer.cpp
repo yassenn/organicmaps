@@ -412,6 +412,26 @@ void BackendRenderer::AcceptMessage(ref_ptr<Message> message)
     break;
   }
 
+  case Message::Type::RequestTerrainPatch:
+  {
+    ref_ptr<RequestTerrainPatchMessage> msg = message;
+    if (!m_isTerrainPackOpened)
+    {
+      m_terrainPack = TerrainPack::OpenDefault();
+      m_isTerrainPackOpened = true;
+    }
+    std::shared_ptr<TerrainPatch const> patch;
+    if (m_terrainPack != nullptr)
+    {
+      std::vector<float> heights;
+      m_terrainPack->Sample(msg->GetOrigin(), msg->GetTexelSize(), TerrainPatch::kSide, heights);
+      patch = std::make_shared<TerrainPatch>(msg->GetOrigin(), msg->GetTexelSize(), heights,
+                                             std::vector<TerrainStructure>());
+    }
+    m_commutator->PostMessage(ThreadsCommutator::RenderThread,
+                              make_unique_dp<FlushTerrainPatchMessage>(std::move(patch)), MessagePriority::Normal);
+    break;
+  }
   case Message::Type::Allow3dBuildings:
   {
     ref_ptr<Allow3dBuildingsMessage> msg = message;

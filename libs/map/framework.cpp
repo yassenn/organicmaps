@@ -106,6 +106,10 @@ uint32_t constexpr kDefaultBgTilesCacheSizeMB = 50;
 uint32_t constexpr kDefaultBgTilesAreaOpacityPct = 50;  // half-transparent area fills by default in Satellite mode
 std::string_view constexpr kAllow3dKey = "Allow3d";
 std::string_view constexpr kAllow3dBuildingsKey = "Buildings3d";
+std::string_view constexpr kTerrain3dKey = "Terrain3d";
+std::string_view constexpr kTerrain3dExaggerationKey = "Terrain3dExaggeration";
+double constexpr kMinTerrainExaggeration = 0.25;
+double constexpr kMaxTerrainExaggeration = 4.0;
 std::string_view constexpr kAllowAutoZoom = "AutoZoom";
 std::string_view constexpr kTrafficEnabledKey = "TrafficEnabled";
 std::string_view constexpr kTransitSchemeEnabledKey = "TransitSchemeEnabled";
@@ -1905,6 +1909,11 @@ void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFac
 
   Allow3dMode(allow3d, allow3dBuildings);
 
+  bool isTerrain3d;
+  double terrainExaggeration;
+  Load3dTerrain(isTerrain3d, terrainExaggeration);
+  Set3dTerrain(isTerrain3d, terrainExaggeration);
+
   ApplyMapLanguageCode(GetMapLanguageCode());
 
   LoadViewport();
@@ -3210,6 +3219,34 @@ void Framework::Allow3dMode(bool allow3d, bool allow3dBuildings)
     allow3dBuildings = false;
 
   m_drapeEngine->Allow3dMode(allow3d, allow3dBuildings, allow3d && night3d_look::IsEnabled() /* tiltInFreeDrive */);
+}
+
+void Framework::Set3dTerrain(bool enabled, double exaggeration)
+{
+  if (m_drapeEngine != nullptr)
+    m_drapeEngine->SetTerrain3d(enabled, math::Clamp(exaggeration, kMinTerrainExaggeration, kMaxTerrainExaggeration));
+}
+
+void Framework::Save3dTerrain(bool enabled, double exaggeration)
+{
+  settings::Set(kTerrain3dKey, enabled);
+  settings::Set(kTerrain3dExaggerationKey, exaggeration);
+}
+
+void Framework::Load3dTerrain(bool & enabled, double & exaggeration)
+{
+  if (!settings::Get(kTerrain3dKey, enabled))
+    enabled = true;
+
+  if (!settings::Get(kTerrain3dExaggerationKey, exaggeration))
+    exaggeration = 1.0;
+  exaggeration = math::Clamp(exaggeration, kMinTerrainExaggeration, kMaxTerrainExaggeration);
+}
+
+void Framework::SetManualTilt(double angle)
+{
+  if (m_drapeEngine != nullptr)
+    m_drapeEngine->SetManualTilt(angle);
 }
 
 void Framework::Save3dMode(bool allow3d, bool allow3dBuildings)

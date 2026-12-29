@@ -16,6 +16,7 @@
 #include "drape_frontend/route_shape.hpp"
 #include "drape_frontend/selection_info.hpp"
 #include "drape_frontend/selection_shape.hpp"
+#include "drape_frontend/terrain/terrain_patch.hpp"
 #include "drape_frontend/tile_key.hpp"
 #include "drape_frontend/tile_utils.hpp"
 #include "drape_frontend/traffic_generator.hpp"
@@ -893,6 +894,50 @@ class DeactivateRouteFollowingMessage : public Message
 {
 public:
   Type GetType() const override { return Type::DeactivateRouteFollowing; }
+};
+
+class SetTerrain3dMessage : public Message
+{
+public:
+  SetTerrain3dMessage(bool isEnabled, double exaggeration) : m_isEnabled(isEnabled), m_exaggeration(exaggeration) {}
+
+  Type GetType() const override { return Type::SetTerrain3d; }
+
+  bool IsEnabled() const { return m_isEnabled; }
+  double GetExaggeration() const { return m_exaggeration; }
+
+private:
+  bool const m_isEnabled;
+  double const m_exaggeration;
+};
+
+class RequestTerrainPatchMessage : public Message
+{
+public:
+  RequestTerrainPatchMessage(m2::PointD const & origin, double texelSize) : m_origin(origin), m_texelSize(texelSize) {}
+
+  Type GetType() const override { return Type::RequestTerrainPatch; }
+
+  m2::PointD const & GetOrigin() const { return m_origin; }
+  double GetTexelSize() const { return m_texelSize; }
+
+private:
+  m2::PointD const m_origin;
+  double const m_texelSize;
+};
+
+class FlushTerrainPatchMessage : public Message
+{
+public:
+  /// @param patch nullptr when there are no ground heights at all.
+  explicit FlushTerrainPatchMessage(std::shared_ptr<TerrainPatch const> patch) : m_patch(std::move(patch)) {}
+
+  Type GetType() const override { return Type::FlushTerrainPatch; }
+
+  std::shared_ptr<TerrainPatch const> const & GetPatch() const { return m_patch; }
+
+private:
+  std::shared_ptr<TerrainPatch const> const m_patch;
 };
 
 class Allow3dModeMessage : public Message

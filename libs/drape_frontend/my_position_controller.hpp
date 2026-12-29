@@ -144,6 +144,8 @@ public:
   bool IsRotationAvailable() const { return m_isDirectionAssigned; }
   bool IsInRouting() const { return m_isInRouting; }
   bool IsRouteFollowingActive() const;
+  /// Where the position is kept on the screen while a route is followed, in pixels of the viewport.
+  m2::PointD GetRoutingRotationPixelCenter() const;
   bool IsModeChangeViewport() const;
 
   bool IsWaitingForLocation() const;
@@ -165,7 +167,6 @@ private:
   void UpdateViewport(int zoomLevel);
   bool UpdateViewportWithAutoZoom();
   m2::PointD GetRotationPixelCenter() const;
-  m2::PointD GetRoutingRotationPixelCenter() const;
 
   void CreateAnim(m2::PointD const & oldPos, double oldAzimut, ScreenBase const & screen, double minDuration);
 

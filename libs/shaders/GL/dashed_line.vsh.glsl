@@ -17,7 +17,11 @@ layout (binding = 0) uniform UBO
   float u_zScale;
   float u_interpolation;
   float u_isOutlinePass;
+  vec4 u_terrainRow0;
+  vec4 u_terrainRow1;
 };
+
+layout (binding = 4) uniform HIGH_P sampler2D u_terrainTex;
 
 void main()
 {
@@ -34,5 +38,6 @@ void main()
   v_maskTexCoord = vec2(a_maskTexCoord.y + uOffset * a_maskTexCoord.z, a_maskTexCoord.w);
   //v_halfLength = vec2(sign(a_normal.z) * halfWidth, abs(a_normal.z));
   vec4 pos = vec4(transformedAxisPos, a_position.z, 1.0) * u_projection;
-  gl_Position = applyPivotTransform(pos, u_pivotTransform, 0.0);
+  gl_Position = applyPivotTransform(pos, u_pivotTransform,
+                                    terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, pos.xy, terrainDirection(a_normal.xy)));
 }

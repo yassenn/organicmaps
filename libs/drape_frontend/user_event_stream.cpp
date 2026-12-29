@@ -338,7 +338,20 @@ ScreenBase const & UserEventStream::ProcessEvents(bool & modelViewChanged, bool 
     viewportChanged = !m2::IsEqualSize(prevPixelRect, GetCurrentScreen().PixelRect(), kEps, kEps);
   }
 
+  m_navigator.SetHeights(m_heights, m_heightExaggeration, m_heightAnchor, m_isHeightAnchorOnRoad);
   return m_navigator.Screen();
+}
+
+void UserEventStream::SetHeights(std::shared_ptr<m2::HeightField const> heights, double exaggeration)
+{
+  m_heights = std::move(heights);
+  m_heightExaggeration = exaggeration;
+}
+
+void UserEventStream::SetHeightAnchor(std::optional<m2::PointD> const & viewportPixel, bool isOnRoad)
+{
+  m_heightAnchor = viewportPixel;
+  m_isHeightAnchorOnRoad = isOnRoad;
 }
 
 void UserEventStream::ApplyAnimations()
@@ -836,6 +849,12 @@ bool UserEventStream::OnManualTilt(ref_ptr<ManualTiltEvent> tiltEvent)
     m_suspendedTilt.reset();
     return isChanged;
   }
+
+  case ManualTiltEvent::Action::Set:
+    if (!m_isTiltAllowed)
+      return false;
+    ResetMapPlaneAnimations();
+    return m_navigator.SetManualTilt(tiltEvent->GetAngle(), GetTiltAnchor());
   }
   UNREACHABLE();
 }

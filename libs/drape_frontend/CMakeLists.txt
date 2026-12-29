@@ -192,6 +192,8 @@ set(SRC
   terrain/terrain_pack.hpp
   terrain/terrain_patch.cpp
   terrain/terrain_patch.hpp
+  terrain/terrain_renderer.cpp
+  terrain/terrain_renderer.hpp
   text_shape.cpp
   text_shape.hpp
   threads_commutator.cpp

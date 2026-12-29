@@ -132,8 +132,14 @@ public:
   static void ApplyTextures(ref_ptr<GraphicsContext> context, RenderState const & state, ref_ptr<GpuProgram> program);
   static std::vector<glConst> const & GetLastUsedTextureTypes();
 
+  /// A texture for every program with a sampler of this name, besides the textures of the states: such a sampler
+  /// must always have one. Called on the rendering thread.
+  static void SetSharedTexture(std::string const & samplerName, ref_ptr<Texture> texture);
+
 private:
   static std::vector<glConst> m_usedTextureTypes;
+  static std::string m_sharedSamplerName;
+  static ref_ptr<Texture> m_sharedTexture;
 };
 
 void ApplyState(ref_ptr<GraphicsContext> context, ref_ptr<GpuProgram> program, RenderState const & state);

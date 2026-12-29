@@ -2,6 +2,9 @@
 
 #include "geometry/screenbase.hpp"
 
+#include <memory>
+#include <optional>
+
 namespace df
 {
 extern double const kDefault3dScale;
@@ -19,6 +22,10 @@ public:
   void CenterViewport(m2::PointD const & p);
 
   void OnSize(int w, int h);
+
+  /// The 3D terrain, see ScreenBase::SetHeights() and SetHeightAnchor().
+  void SetHeights(std::shared_ptr<m2::HeightField const> const & heights, double exaggeration,
+                  std::optional<m2::PointD> const & anchorPixel, bool isAnchorOnRoad);
 
   ScreenBase const & Screen() const { return m_Screen; }
   ScreenBase const & StartScreen() const { return m_StartScreen; }

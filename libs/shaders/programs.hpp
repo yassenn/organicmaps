@@ -74,6 +74,7 @@ enum class Program
   SmaaBlendingWeight,
   SmaaFinal,
   ImGui,
+  TerrainShade,
 
   ProgramsCount
 };
@@ -144,6 +145,7 @@ inline std::string_view DebugPrint(Program p)
   case Program::SmaaBlendingWeight: return "SmaaBlendingWeight";
   case Program::SmaaFinal: return "SmaaFinal";
   case Program::ImGui: return "ImGui";
+  case Program::TerrainShade: return "TerrainShade";
 
   case Program::ProgramsCount: CHECK(false, ("Try to output ProgramsCount"));
   }
