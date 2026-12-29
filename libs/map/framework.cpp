@@ -28,6 +28,7 @@
 #include "storage/storage.hpp"
 #include "storage/storage_helpers.hpp"
 
+#include "drape_frontend/arrow3d.hpp"
 #include "drape_frontend/color_constants.hpp"
 #include "drape_frontend/gps_track_point.hpp"
 #include "drape_frontend/relations_draw_info.hpp"
@@ -1966,8 +1967,14 @@ void Framework::UpdateVisualScale(double vs)
 
 void Framework::UpdateMyPositionRoutingOffset(bool useDefault, int offsetY)
 {
+  m_routingOffsetY = useDefault ? std::nullopt : std::make_optional(offsetY);
   if (m_drapeEngine != nullptr)
-    m_drapeEngine->UpdateMyPositionRoutingOffset(useDefault, offsetY);
+  {
+    // The engine leaves room for the marker of the usual size.
+    double const room = position_marker::GetExtraRoom() * df::Arrow3d::GetMaxBottomSize();
+    m_drapeEngine->UpdateMyPositionRoutingOffset(
+        useDefault, offsetY + static_cast<int>(std::lround(room * df::VisualParams::Instance().GetVisualScale())));
+  }
 }
 
 ref_ptr<df::DrapeEngine> Framework::GetDrapeEngine()
@@ -2161,6 +2168,8 @@ void Framework::UpdatePositionMarker()
 {
   if (m_drapeEngine != nullptr)
     m_drapeEngine->SetCustomArrow3d(position_marker::GetDecl());
+  if (m_routingOffsetY)
+    UpdateMyPositionRoutingOffset(false /* useDefault */, *m_routingOffsetY);
 }
 
 void Framework::SetupMeasurementSystem()

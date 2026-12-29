@@ -3,6 +3,7 @@
 #include "platform/settings.hpp"
 
 #include <algorithm>
+#include <optional>
 
 namespace position_marker
 {
@@ -12,6 +13,10 @@ std::string_view constexpr kKindKey = "PositionMarker";
 std::string_view constexpr kPickedCarKey = "PositionMarkerCar";
 std::string_view constexpr kConnectedCarKey = "PositionMarkerConnectedCar";
 std::string_view constexpr kUseConnectedCarKey = "PositionMarkerUseConnectedCar";
+
+std::string_view constexpr kHaloKey = "PositionMarkerHalo";
+std::string_view constexpr kHaloColorKey = "PositionMarkerHaloColor";
+std::string_view constexpr kCarSizeKey = "PositionMarkerCarSize";
 
 std::string_view constexpr kKindCar = "Car";
 
@@ -99,6 +104,46 @@ bool SetConnectedCarId(std::string const & id)
   return true;
 }
 
+bool IsHaloEnabled()
+{
+  bool enabled = false;
+  return settings::Get(kHaloKey, enabled) && enabled;
+}
+
+void EnableHalo(bool enable)
+{
+  settings::Set(kHaloKey, enable);
+}
+
+dp::Color GetHaloColor()
+{
+  uint32_t rgb = kDefaultHaloColor;
+  if (!settings::Get(kHaloColorKey, rgb) || rgb > 0xFFFFFF)
+    rgb = kDefaultHaloColor;
+  return dp::Color((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, 0xFF);
+}
+
+void SetHaloColor(uint32_t rgb)
+{
+  settings::Set(kHaloColorKey, rgb & 0xFFFFFF);
+}
+
+int GetCarSize()
+{
+  int percent = kDefaultCarSize;
+  return settings::Get(kCarSizeKey, percent) ? std::clamp(percent, kMinCarSize, kMaxCarSize) : kDefaultCarSize;
+}
+
+void SetCarSize(int percent)
+{
+  settings::Set(kCarSizeKey, std::clamp(percent, kMinCarSize, kMaxCarSize));
+}
+
+double GetExtraRoom()
+{
+  return GetKind() == Kind::Car ? std::max(0.0, static_cast<double>(GetCarSize()) / kDefaultCarSize - 1.0) : 0.0;
+}
+
 df::Arrow3dCustomDecl GetArrowDecl()
 {
   // The stock mesh is a low pyramid, this is its outline on the map plane.
@@ -111,7 +156,7 @@ df::Arrow3dCustomDecl GetArrowDecl()
   return decl;
 }
 
-df::Arrow3dCustomDecl GetCarDecl(Car const & car)
+df::Arrow3dCustomDecl GetCarDecl(Car const & car, CarLook const & look)
 {
   std::string const id(car.m_id);
   df::Arrow3dCustomDecl decl;
@@ -119,14 +164,19 @@ df::Arrow3dCustomDecl GetCarDecl(Car const & car)
   decl.m_arrowMeshTexturePath = id + ".png";
   decl.m_shadowMeshPath = id + "-shadow.obj";
   decl.m_loadFromDefaultResourceFolder = true;
-  decl.m_enableShadow = true;
+  decl.m_enableShadow = false;
   decl.m_enableOutline = true;
   decl.m_outlineColor = car.m_outline;
+  decl.m_haloColor = look.m_halo;
+  auto const scale = static_cast<float>(look.m_size) / kDefaultCarSize;
+  decl.m_scale = {scale, scale, scale};
   return decl;
 }
 
 df::Arrow3dCustomDecl GetDecl()
 {
-  return GetKind() == Kind::Car ? GetCarDecl(GetCar()) : GetArrowDecl();
+  if (GetKind() == Kind::Arrow)
+    return GetArrowDecl();
+  return GetCarDecl(GetCar(), {IsHaloEnabled() ? std::make_optional(GetHaloColor()) : std::nullopt, GetCarSize()});
 }
 }  // namespace position_marker

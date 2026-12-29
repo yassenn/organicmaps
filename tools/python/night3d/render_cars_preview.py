@@ -1,143 +1,144 @@
 #!/usr/bin/env python3
-"""Draws review pictures of the marker cars made by generate_cars.py: for each car one sheet with the
-driving view on the night navy, the driving view on the light map colour and a side view.
-A small software renderer on the standard library only; it is for looking at the models, the app does not use it.
+"""Pictures of the marker cars for the app's settings, from the meshes and textures of generate_cars.py.
 
-  render_cars_preview.py <output folder>
+    python3 tools/python/night3d/render_cars_preview.py
+
+Writes car_preview_*.webp (the car on a transparent ground, seen from behind and above as while navigating) and
+car_preview_*_halo.webp (how strong the halo is, in the alpha channel) to the app's drawable-nodpi. The place and the
+scale of the car in them are known to CarPreview.kt. The shading is that of libs/shaders/GL/arrow3d_textured.fsh.glsl.
+Takes about a minute. Needs Pillow.
 """
 
 import math
 import os
-import struct
-import sys
-import zlib
 
-import generate_cars as g
+from PIL import Image
 
-W, H, SS = 640, 480, 2
-NAVY, LIGHT = (0x10, 0x1B, 0x2D), (0xF2, 0xEF, 0xE9)
+HERE = os.path.dirname(os.path.abspath(__file__))
+SYMBOLS = os.path.join(HERE, "../../../data/symbols/default")
+OUT = os.path.join(HERE, "../../../android/app/src/main/res/drawable-nodpi")
+CARS = {"car-peugeot-208-ii": "car_preview_208", "car-renault-megane-iv": "car_preview_megane",
+        "car-ford-kuga-iii": "car_preview_kuga"}
+
+SCALE = 180  # Pixels a unit of the mesh.
+WIDTH, HEIGHT = 2.7, 3.8  # Of the picture, in units of the mesh.
+ORIGIN = (1.35, 2.35)  # The GPS position in it, from its left top corner.
+ELEVATION = math.radians(50)
+FINER = 2
+
+LIGHT = (-0.349, -0.299, -0.888)
+SKY = (0.90, 0.96, 1.04)
+# See arrow3d.cpp.
+OUTLINE_SCALE, HALO_LIFTS, HALO_OPACITY = 1.2, (0.0, 0.25, 0.51), 0.62
 
 
-def load(path):
-    vs, vts, vns, faces = [], [], [], []
+def read_obj(path):
+    v, vt, vn, faces = [], [], [], []
     with open(path, encoding="utf-8") as f:
         for line in f:
-            p = line.split()
-            if not p:
-                continue
-            if p[0] == "v":
-                vs.append((float(p[1]), float(p[2]), -float(p[3])))  # Marker -z is up.
-            elif p[0] == "vt":
-                vts.append(float(p[1]))
-            elif p[0] == "vn":
-                vns.append((float(p[1]), float(p[2]), -float(p[3])))
-            elif p[0] == "f":
-                faces.append([tuple(int(i) - 1 for i in c.split("/")) for c in p[1:]])
-    return vs, vts, vns, faces
+            kind, *rest = line.split()
+            if kind == "f":
+                faces.append([tuple(int(i) - 1 for i in c.split("/")) for c in rest])
+            elif kind in ("v", "vt", "vn"):
+                {"v": v, "vt": vt, "vn": vn}[kind].append(tuple(map(float, rest)))
+    return v, vt, vn, faces
 
 
-class Canvas:
-    def __init__(self, background):
-        self.w, self.h = W * SS, H * SS
-        self.px = [background] * (self.w * self.h)
-        self.z = [1e9] * (self.w * self.h)
-
-    def camera(self, eye, target, fov):
-        self.eye = eye
-        self.f = g.unit(g.sub(target, eye))
-        self.r = g.unit(g.cross(self.f, (0, 0, 1)))
-        self.u = g.cross(self.r, self.f)
-        self.focal = self.h / 2 / math.tan(math.radians(fov) / 2)
-
-    def project(self, p):
-        d = g.sub(p, self.eye)
-        z = g.dot(d, self.f)
-        return (self.w / 2 + self.focal * g.dot(d, self.r) / z, self.h / 2 - self.focal * g.dot(d, self.u) / z, z)
-
-    def triangle(self, pts, values, shade):
-        """values: one number per corner, interpolated; shade(value, old pixel) gives the new pixel or None."""
-        (x0, y0, z0), (x1, y1, z1), (x2, y2, z2) = (self.project(p) for p in pts)
-        area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
-        if abs(area) < 1e-9:
-            return
-        for y in range(max(0, int(min(y0, y1, y2))), min(self.h - 1, int(max(y0, y1, y2)) + 1) + 1):
-            py = y + 0.5
-            for x in range(max(0, int(min(x0, x1, x2))), min(self.w - 1, int(max(x0, x1, x2)) + 1) + 1):
-                px = x + 0.5
-                a = ((x1 - px) * (y2 - py) - (x2 - px) * (y1 - py)) / area
-                b = ((x2 - px) * (y0 - py) - (x0 - px) * (y2 - py)) / area
-                c = 1 - a - b
-                if a < 0 or b < 0 or c < 0:
-                    continue
-                i = y * self.w + x
-                z = a * z0 + b * z1 + c * z2
-                if z >= self.z[i]:
-                    continue
-                colour = shade(a * values[0] + b * values[1] + c * values[2], self.px[i])
-                if colour is not None:
-                    self.px[i] = colour
-                    if shade is not shadow:
-                        self.z[i] = z
-
-    def small(self):
-        rows = []
-        for y in range(H):
-            row = []
-            for x in range(W):
-                acc = [0, 0, 0]
-                for dy in range(SS):
-                    for dx in range(SS):
-                        p = self.px[(y * SS + dy) * self.w + x * SS + dx]
-                        acc[0] += p[0]; acc[1] += p[1]; acc[2] += p[2]
-                row.append(tuple(v // (SS * SS) for v in acc))
-            rows.append(row)
-        return rows
+def project(p, k):
+    """To pixels and the distance from the eye."""
+    x, y, z = p
+    c, s = math.cos(ELEVATION), math.sin(ELEVATION)
+    return (ORIGIN[0] + x) * k, (ORIGIN[1] - (y * s - z * c)) * k, y * c + z * s
 
 
-def shadow(value, old):
-    k = 1 - 0.45 * max(0.0, min(1.0, value))
-    return (int(old[0] * k), int(old[1] * k), int(old[2] * k))
+def step(a, b, x):
+    t = min(max((x - a) / (b - a), 0.0), 1.0)
+    return t * t * (3 - 2 * t)
 
 
-def render(name, background, eye, target, fov, light):
-    light = g.unit(light)
-    car = g.CARS[name]
-    colours = g.palette(car)
-    canvas = Canvas(background)
-    canvas.camera(eye, target, fov)
-    vs, vts, _, faces = load(os.path.join(g.OUT, name + "-shadow.obj"))
+def covered(corners, width, height):
+    """Pixels of a triangle and their weights."""
+    (x0, y0, _), (x1, y1, _), (x2, y2, _) = corners
+    area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
+    if abs(area) < 1e-9:
+        return
+    for py in range(max(0, int(min(y0, y1, y2))), min(height - 1, int(max(y0, y1, y2))) + 1):
+        for px in range(max(0, int(min(x0, x1, x2))), min(width - 1, int(max(x0, x1, x2))) + 1):
+            x, y = px + 0.5, py + 0.5
+            b = ((x - x0) * (y2 - y0) - (x2 - x0) * (y - y0)) / area
+            c = ((x1 - x0) * (y - y0) - (x - x0) * (y1 - y0)) / area
+            if b >= 0 and c >= 0 and b + c <= 1:
+                yield py * width + px, 1 - b - c, b, c
+
+
+def shade(texel, n):
+    size = math.sqrt(sum(c * c for c in n)) or 1.0
+    n = [c / size for c in n]
+    view = (0.0, -math.cos(ELEVATION), -math.sin(ELEVATION))
+    facing = sum(a * b for a, b in zip(n, view))
+    mirrored = [2 * facing * a - b for a, b in zip(n, view)]
+    light = 0.48 + 0.14 * (0.5 - 0.5 * n[2]) + 0.40 * max(sum(a * b for a, b in zip(n, LIGHT)) * 0.75 + 0.25, 0.0)
+    sky = 0.22 + 0.40 * step(-0.45, 0.10, -mirrored[2]) + 0.38 * step(0.2, 1.0, -mirrored[2])
+    alpha = texel[3] / 255
+    gloss = alpha * (0.10 + 0.80 * (1 - max(facing, 0.0)) ** 4)
+    sun = 0.6 * alpha * max(sum(a * b for a, b in zip(mirrored, LIGHT)), 0.0) ** 70
+    return tuple(min(255, round(255 * (t / 255 * light * (1 - gloss) + s * sky * gloss + sun)))
+                 for t, s in zip(texel, SKY)) + (255,)
+
+
+def draw_car(name):
+    v, vt, vn, faces = read_obj(os.path.join(SYMBOLS, name + ".obj"))
+    texture = Image.open(os.path.join(SYMBOLS, name + ".png"))
+    size, texels = texture.width, texture.load()
+    k = SCALE * FINER
+    width, height = round(WIDTH * k), round(HEIGHT * k)
+    depth, found = [1e9] * (width * height), [None] * (width * height)
+    points = [project(p, k) for p in v]
     for face in faces:
-        canvas.triangle([vs[c[0]] for c in face], [vts[c[1]] for c in face], shadow)
-    vs, vts, vns, faces = load(os.path.join(g.OUT, name + ".obj"))
-    for face in faces:
-        index = face[0][1]  # The vt list is written in palette order.
-        base = colours[index]
-        lit = [0.42 + 0.58 * max(0.0, g.dot(vns[c[2]], light)) for c in face]
-        canvas.triangle([vs[c[0]] for c in face], lit,
-                        lambda v, old, base=base: (min(255, int(base[0] * v)), min(255, int(base[1] * v)), min(255, int(base[2] * v))))
-    return canvas.small()
+        corners = [points[c[0]] for c in face]
+        for i, *w in covered(corners, width, height):
+            z = sum(a * p[2] for a, p in zip(w, corners))
+            if z < depth[i]:
+                depth[i], found[i] = z, (face, w)
+    pixels = []
+    for hit in found:
+        if hit is None:
+            pixels.append((0, 0, 0, 0))
+            continue
+        face, w = hit
+        u, t = (sum(a * vt[c[1]][i] for a, c in zip(w, face)) for i in (0, 1))
+        texel = texels[min(size - 1, max(0, int(u * size))), min(size - 1, max(0, int((1 - t) * size)))]
+        pixels.append(shade(texel, [sum(a * vn[c[2]][i] for a, c in zip(w, face)) for i in range(3)]))
+    image = Image.new("RGBA", (width, height))
+    image.putdata(pixels)
+    return image.resize((width // FINER, height // FINER), Image.LANCZOS), max(-p[2] for p in v)
 
 
-def write_png(path, rows):
-    raw = b"".join(b"\0" + bytes(v for p in row for v in p) for row in rows)
-
-    def chunk(tag, data):
-        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
-
-    with open(path, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", len(rows[0]), len(rows), 8, 2, 0, 0, 0)) +
-                chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+def draw_halo(name, car_height):
+    v, vt, _, faces = read_obj(os.path.join(SYMBOLS, name + "-shadow.obj"))
+    k = SCALE / 3
+    width, height = round(WIDTH * k), round(HEIGHT * k)
+    clear = [1.0] * (width * height)
+    for lift in HALO_LIFTS:
+        points = [project((x * OUTLINE_SCALE, y * OUTLINE_SCALE, -lift * car_height), k) for x, y, _ in v]
+        level = {}  # A pixel on the edge of two triangles counts once.
+        for face in faces:
+            for i, *w in covered([points[c[0]] for c in face], width, height):
+                level[i] = sum(a * vt[c[1]][0] for a, c in zip(w, face))
+        for i, u in level.items():
+            clear[i] *= 1 - HALO_OPACITY * u
+    image = Image.new("RGBA", (width, height))
+    image.putdata([(255, 255, 255, round(255 * (1 - c))) for c in clear])
+    return image
 
 
 def main():
-    out = sys.argv[1]
-    os.makedirs(out, exist_ok=True)
-    drive = ((0.0, -4.7, 2.8), (0.0, 0.45, 0.45), 30, (-0.45, -0.55, 0.75))
-    side = ((5.6, -1.6, 1.0), (0.0, 0.4, 0.5), 30, (0.55, -0.45, 0.7))
-    for name in g.CARS:
-        panels = [render(name, NAVY, *drive), render(name, LIGHT, *drive), render(name, NAVY, *side)]
-        write_png(os.path.join(out, name + "-preview.png"), [sum((p[y] for p in panels), []) for y in range(H)])
-        print(name)
+    os.makedirs(OUT, exist_ok=True)
+    for name, resource in CARS.items():
+        car, car_height = draw_car(name)
+        car.save(os.path.join(OUT, resource + ".webp"), quality=88, method=6)
+        draw_halo(name, car_height).save(os.path.join(OUT, resource + "_halo.webp"), quality=90, method=6)
+        print(resource)
 
 
 if __name__ == "__main__":

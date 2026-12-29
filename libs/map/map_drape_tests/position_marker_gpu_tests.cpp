@@ -119,6 +119,23 @@ std::string ProgramName(df::Arrow3d::Pass const & pass)
   return std::string(DebugPrint(pass.m_program));
 }
 
+// The arrow, and every car as it is and with a halo in another size.
+std::vector<Marker> GetMarkersAndHalos()
+{
+  auto res = GetMarkers();
+  for (auto const & car : position_marker::kCars)
+  {
+    res.push_back({std::string(car.m_id) + "-halo",
+                   position_marker::GetCarDecl(car, {dp::Color(0x1E, 0x96, 0xF0, 0xFF), 150 /* m_size */})});
+  }
+  return res;
+}
+
+bool HasHalo(Marker const & marker)
+{
+  return marker.m_decl.m_haloColor.has_value();
+}
+
 size_t CheckPasses(df::Arrow3d & marker, ProgramTextures const & programs, std::string const & what)
 {
   size_t count = 0;
@@ -198,9 +215,9 @@ UNIT_TEST(PositionMarkerGpu_StatesFitTheVulkanPrograms)
   {
     drawn = true;
     // From every marker to every other one, as the setting does.
-    for (auto const & from : GetMarkers())
+    for (auto const & from : GetMarkersAndHalos())
     {
-      for (auto const & to : GetMarkers())
+      for (auto const & to : GetMarkersAndHalos())
       {
         for (auto const & marker : {from, to})
         {
@@ -213,10 +230,25 @@ UNIT_TEST(PositionMarkerGpu_StatesFitTheVulkanPrograms)
           {
             SetStyle(style);
             CheckPasses(*shape, programs, marker.m_name + " " + DebugPrint(style));
-            // A car: shadow, outline at three heights and body; the outline also outside navigation. The arrow:
-            // outline and fill.
-            TEST_EQUAL(shape->GetPasses(true /* isPerspective */, true /* routingMode */).size(), isCar ? 5 : 2, ());
-            TEST_EQUAL(shape->GetPasses(false, false).size(), 2, (marker.m_name));
+            // A car: outline or halo, at two or three heights when tilted, and the body twice; the same outside
+            // navigation.
+            // The arrow: outline and fill.
+            for (bool const routing : {false, true})
+            {
+              TEST_EQUAL(shape->GetPasses(true /* isPerspective */, routing).size(),
+                         isCar ? (HasHalo(marker) ? 5 : 4) : 2, (marker.m_name));
+              TEST_EQUAL(shape->GetPasses(false /* isPerspective */, routing).size(), isCar ? 3 : 2, (marker.m_name));
+              for (bool const perspective : {false, true})
+              {
+                for (auto const & pass : shape->GetPasses(perspective, routing))
+                {
+                  // No car has a shadow, and there is either the halo or the outline.
+                  TEST_EQUAL(pass.m_program == gpu::Program::Arrow3dShadow, pass.m_isHalo, (marker.m_name));
+                  if (pass.m_isShadowMesh && isCar)
+                    TEST_EQUAL(pass.m_isHalo, HasHalo(marker), (marker.m_name));
+                }
+              }
+            }
             auto const last = shape->GetPasses(false, false).back();
             TEST(last.m_program == (isCar ? gpu::Program::Arrow3dTextured : gpu::Program::Arrow3dOutline), ());
           }
@@ -238,9 +270,9 @@ UNIT_TEST(PositionMarkerGpu_SwitchedTwiceBeforeTheRenderThreadCatchesUp)
   df::test_support::ShapeTestFixture fixture;
   fixture.Render("marker-switch", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
   {
-    for (auto const & first : GetMarkers())
+    for (auto const & first : GetMarkersAndHalos())
     {
-      for (auto const & second : GetMarkers())
+      for (auto const & second : GetMarkersAndHalos())
       {
         auto const what = first.m_name + ", then at once " + second.m_name;
         auto firstData = LoadOnBackend(f, first.m_decl);
@@ -305,7 +337,7 @@ void CheckStandsOut(MapStyle style)
 
   SetStyle(style);
   dp::Color const ground(drule::GetCurrentRules().GetBgColor(17), 255);
-  for (auto const & marker : GetMarkers())
+  for (auto const & marker : GetMarkersAndHalos())
   {
     for (double const tilt : {0.0, 45.0})
     {
@@ -334,8 +366,10 @@ void CheckStandsOut(MapStyle style)
 
         double const contrast = RimContrast(img, ground);
         LOG(LINFO, (name, "contrast with the ground", contrast));
-        // 3 is the WCAG minimum for graphics. The arrow is as it was, blue with its white outline.
-        TEST_GREATER(contrast, marker.m_name == "arrow" ? 1.5 : 3.0, (name));
+        // 3 is the WCAG minimum for graphics. The arrow is as it was, blue with its white outline. The halo has the
+        // colour the user wants.
+        if (!HasHalo(marker))
+          TEST_GREATER(contrast, marker.m_name == "arrow" ? 1.5 : 3.0, (name));
       }
     }
   }
@@ -360,6 +394,55 @@ UNIT_TEST(PositionMarkerGpu_StandsOut_Night)
 UNIT_TEST(PositionMarkerGpu_StandsOut_Night3d)
 {
   CheckStandsOut(MapStyleVehicleNight3d);
+}
+
+// Not a check: pictures to look at, with ARROW_TEST_IMAGES only.
+UNIT_TEST(PositionMarkerGpu_Pictures)
+{
+  char const * dir = std::getenv("ARROW_TEST_IMAGES");
+  if (dir == nullptr)
+    return;
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+
+  m2::PointD const pos(1.0, 1.0);
+  auto const screen = MakeScreen(pos, 45.0, 19.0);
+  auto const draw = [&](std::string const & name, dp::Color const & ground, df::Arrow3dCustomDecl const & decl)
+  {
+    df::test_support::ShapeTestFixture fixture;
+    fixture.Render(name.c_str(), kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+    {
+      f.SetBackground(ground);
+      auto const shape = TakeOverOnRender(f, LoadOnBackend(f, decl));
+      shape->SetPosition(pos);
+      shape->SetAzimuth(0.0);
+      f.AddDrawing([shape, screen](auto context, auto programs)
+      { shape->Render(context, programs, screen, true /* routingMode */); });
+    });
+    if (!fixture.GetLastImage().isNull())
+      fixture.GetLastImage()
+          .convertToFormat(QImage::Format_RGB32)
+          .save(QString::fromStdString(std::string(dir) + "/" + name + ".png"));
+  };
+
+  std::vector<std::pair<std::string, dp::Color>> const halos = {
+      {"white", dp::Color(255, 255, 255, 255)},    {"blue", dp::Color(0x1E, 0x96, 0xF0, 255)},
+      {"green", dp::Color(0x43, 0xC0, 0x59, 255)}, {"orange", dp::Color(0xFB, 0x8C, 0x00, 255)},
+      {"red", dp::Color(0xE5, 0x39, 0x35, 255)},   {"purple", dp::Color(0x8E, 0x44, 0xE0, 255)}};
+  for (auto const style : {MapStyleVehicleDay3d, MapStyleVehicleNight3d})
+  {
+    SetStyle(style);
+    dp::Color const ground(drule::GetCurrentRules().GetBgColor(17), 255);
+    for (auto const & car : position_marker::kCars)
+    {
+      auto const name = "picture-" + std::string(car.m_id) + "-" + DebugPrint(style);
+      for (int const size : {50, 100, 250})
+        draw(name + "-" + std::to_string(size), ground, position_marker::GetCarDecl(car, {std::nullopt, size}));
+      for (auto const & [colorName, color] : halos)
+        draw(name + "-" + colorName, ground, position_marker::GetCarDecl(car, {color, 100}));
+    }
+  }
 }
 
 // Width in pixels on a plain ground, without the soft shadow. 0 without GL.

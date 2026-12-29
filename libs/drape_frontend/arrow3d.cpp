@@ -61,8 +61,11 @@ double GetScaleForTilt(double tilt, double fullScale)
 namespace
 {
 float constexpr kOutlineScale = 1.2f;
-// Parts of the height of a marker, up to about the bonnet of a car.
-float constexpr kOutlineLifts[] = {0.3f, 0.6f};
+// Parts of the height of a marker, up to about the front edge of the bonnet of a car.
+float constexpr kOutlineLifts[] = {0.25f, 0.51f};
+float constexpr kHaloOpacity = 0.62f;
+// A textured marker is drawn over a slightly smaller copy of itself, see GetPasses().
+float constexpr kUnderlayScale = 0.985f;
 // The part of the height of a marker that its wheels touch the road with.
 float constexpr kWheelsHeight = 0.1f;
 
@@ -141,6 +144,24 @@ public:
 private:
   fastObjMesh * const m_mesh;
 };
+
+// The point all lines of sight go through, in the space |transform| starts from: where x, y and w of the screen are all
+// zero. Homogeneous, at infinity (w is 0) if the map is not tilted.
+glm::vec4 GetEye(glm::mat4 const & transform)
+{
+  auto const m = glm::transpose(transform);
+  glm::vec4 const & x = m[0];
+  glm::vec4 const & y = m[1];
+  glm::vec4 const & w = m[3];
+  auto const det = [&](int a, int b, int c)
+  { return glm::determinant(glm::mat3(x[a], x[b], x[c], y[a], y[b], y[c], w[a], w[b], w[c])); };
+  glm::vec4 eye(det(1, 2, 3), -det(0, 2, 3), det(0, 1, 3), -det(0, 1, 2));
+  float const size = glm::length(glm::vec3(eye));
+  if (size <= 0.0f)
+    return {0.0f, 0.0f, -1.0f, 0.0f};
+  // The eye is above the map, which is -z.
+  return eye / (eye.z > 0.0f ? -size : size);
+}
 
 bool LoadMesh(std::string const & pathToMesh, bool isDefaultResource, TLoadingCompletion const & completionHandler,
               TLoadingFailure const & failureHandler)
@@ -306,6 +327,7 @@ Arrow3d::PreloadedData Arrow3d::PreloadMesh(std::optional<Arrow3dCustomDecl> con
     data.m_enableShadow = customDecl->m_enableShadow;
     data.m_enableOutline = customDecl->m_enableOutline;
     data.m_outlineColor = customDecl->m_outlineColor;
+    data.m_haloColor = customDecl->m_haloColor;
   }
 
   return data;
@@ -329,12 +351,13 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
   , m_enableShadow(preloadedData.m_enableShadow)
   , m_enableOutline(preloadedData.m_enableOutline)
   , m_outlineColor(preloadedData.m_outlineColor)
+  , m_haloColor(preloadedData.m_haloColor)
 {
   m_state.SetDepthTestEnabled(true);
   m_shadowState.SetDepthTestEnabled(true);
   // An outline of its own colour goes around the whole marker, also where it is above the map plane. It is drawn before
   // the marker and without the depth test, so it never covers a part of it.
-  m_outlineState.SetDepthTestEnabled(!m_outlineColor);
+  m_outlineState.SetDepthTestEnabled(!m_outlineColor && !m_haloColor);
 
   m_isValid = preloadedData.m_meshData.has_value();
 
@@ -493,23 +516,41 @@ Arrow3d::Passes Arrow3d::GetPasses(bool isPerspective, bool routingMode) const
                       routingMode ? kOutlineScale : 1.0f /* m_scaleFactor */});
   }
 
+  // Tilted, what is on the map plane is hidden behind the front of the marker: draw it higher up.
+  auto const pushHigher = [&](Pass pass)
+  {
+    for (float const part : kOutlineLifts)
+    {
+      pass.m_lift = part * m_height / kOutlineScale;
+      passes.push_back(pass);
+    }
+  };
+  bool const isTilted = isPerspective && !m_isFlat;
+
+  // Halo.
+  if (m_shadowMesh && m_haloColor)
+  {
+    auto const & c = *m_haloColor;
+    auto const alpha = static_cast<uint8_t>(c.GetAlpha() * kHaloOpacity);
+    passes.push_back({gpu::Program::Arrow3dShadow, true /* m_isShadowMesh */,
+                      dp::Color(c.GetRed(), c.GetGreen(), c.GetBlue(), alpha), 0.0f /* m_dz */,
+                      kOutlineScale /* m_scaleFactor */, 0.0f /* m_lift */, true /* m_isHalo */});
+    if (isTilted)
+      pushHigher(passes.back());
+  }
+
   // Outline. A flat marker has no shading that sets it apart from the map, so it always has its outline. So does
   // a marker with an outline colour of its own.
-  if (m_shadowMesh && m_enableOutline && (routingMode || m_isFlat || m_outlineColor))
+  if (m_shadowMesh && m_enableOutline && !m_haloColor && (routingMode || m_isFlat || m_outlineColor))
   {
-    passes.push_back({gpu::Program::Arrow3dOutline, true /* m_isShadowMesh */,
-                      m_outlineColor ? *m_outlineColor : df::GetColorConstant(df::kArrow3DOutlineColor),
-                      0.0f /* m_dz */, kOutlineScale /* m_scaleFactor */});
-    // Tilted, the outline on the map plane is hidden behind the front of the marker: repeat it higher up.
-    if (isPerspective && m_outlineColor && !m_isFlat)
-    {
-      for (float const part : kOutlineLifts)
-      {
-        auto pass = passes.back();
-        pass.m_lift = part * m_height / kOutlineScale;
-        passes.push_back(pass);
-      }
-    }
+    Pass const outline{gpu::Program::Arrow3dOutline, true /* m_isShadowMesh */,
+                       m_outlineColor ? *m_outlineColor : df::GetColorConstant(df::kArrow3DOutlineColor),
+                       0.0f /* m_dz */, kOutlineScale /* m_scaleFactor */};
+    // Not on the map plane as well: there it would stick out behind the marker like a shadow.
+    if (m_outlineColor && isTilted)
+      pushHigher(outline);
+    else
+      passes.push_back(outline);
   }
 
   // The marker.
@@ -519,6 +560,10 @@ Arrow3d::Passes Arrow3d::GetPasses(bool isPerspective, bool routingMode) const
     auto const color = m_obsoletePosition
                          ? df::GetColorConstant(df::kArrow3DObsoleteColor)
                          : dp::Color(255, 255, 255, df::GetColorConstant(df::kArrow3DColor).GetAlpha());
+    // Its edges fade out over a pixel. Where one part is in front of another, like a mirror and the door, the smaller
+    // copy fills that pixel, else the map would show through.
+    if (!m_isFlat)
+      passes.push_back({gpu::Program::Arrow3dTextured, false /* m_isShadowMesh */, color, 0.0f, kUnderlayScale});
     passes.push_back({gpu::Program::Arrow3dTextured, false /* m_isShadowMesh */, color, 0.0f, 1.0f});
   }
   else
@@ -578,7 +623,8 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
                                 glm::vec3{0.0f, 0.0f, -1.0f});
 
   // The shadow stays on the map.
-  bool const isOnSlope = !m_isFlat && screen.isPerspective() && pass.m_program != gpu::Program::Arrow3dShadow;
+  bool const isShadow = pass.m_program == gpu::Program::Arrow3dShadow && !pass.m_isHalo;
+  bool const isOnSlope = !m_isFlat && screen.isPerspective() && !isShadow;
   auto const pitch = static_cast<float>(isOnSlope ? m_pitch * arrow3d::GetTiltShare(screen.GetRotationAngle()) : 0.0);
   glm::quat const qPitch = glm::angleAxis(-pitch, glm::vec3{1.0f, 0.0f, 0.0f});
   auto const rotationMatrix = glm::mat4_cast(qz * qPitch * qy * qx);
@@ -588,7 +634,12 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
       (pitch > 0.0f ? m_rearLength : m_frontLength) * std::sin(std::fabs(pitch)) / static_cast<float>(pass.m_scaleFactor);
 
   qz = glm::angleAxis(static_cast<float>(m_meshEulerAngles.z), glm::vec3{0.0f, 0.0f, -1.0f});
-  auto const normalMatrix = glm::mat4_cast(qPitch * qz * qy * qx);
+  auto normalMatrix = glm::mat4_cast(qPitch * qz * qy * qx);
+  auto const setEye = [&normalMatrix](glm::mat4 const & transform)
+  {
+    auto const eye = GetEye(transform);
+    normalMatrix[3] = glm::vec4(glm::vec3(normalMatrix * glm::vec4(glm::vec3(eye), 0.0f)), eye.w);
+  };
 
   auto const scaleMatrix = glm::scale(
       glm::mat4(1.0f), glm::vec3{arrowScale, arrowScale, screen.isPerspective() ? arrowScale : 1.0} * m_meshScale);
@@ -613,9 +664,11 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   {
     glm::mat4 pTo3dView = glm::make_mat4x4(screen.Pto3dMatrix().m_data);
     auto postProjectionPerspective = pTo3dView * modelTransform;
+    setEye(postProjectionPerspective);
     return std::make_pair(postProjectionPerspective, normalMatrix);
   }
 
+  setEye(modelTransform);
   if (apiVersion == dp::ApiVersion::Metal)
   {
     modelTransform[3][2] = modelTransform[3][2] + 0.5f;

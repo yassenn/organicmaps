@@ -56,6 +56,7 @@ public:
     bool m_enableShadow = true;
     bool m_enableOutline = true;
     std::optional<dp::Color> m_outlineColor;
+    std::optional<dp::Color> m_haloColor;
   };
 
   /// One draw call of the marker.
@@ -69,8 +70,9 @@ public:
     float m_scaleFactor;
     /// How far above the map plane, in units of the mesh.
     float m_lift = 0.0f;
+    bool m_isHalo = false;
   };
-  using Passes = buffer_vector<Pass, 5>;
+  using Passes = buffer_vector<Pass, 6>;
 
   static PreloadedData PreloadMesh(std::optional<Arrow3dCustomDecl> const & customDecl,
                                    ref_ptr<dp::TextureManager> texMng);
@@ -118,10 +120,12 @@ public:
   {
     if (!pass.m_isShadowMesh)
       return m_state;
-    return pass.m_program == gpu::Program::Arrow3dOutline ? m_outlineState : m_shadowState;
+    // The halo is drawn like an outline: under the whole marker, without the depth test.
+    return pass.m_isHalo || pass.m_program == gpu::Program::Arrow3dOutline ? m_outlineState : m_shadowState;
   }
 
-  /// \returns transform matrix and normal transform matrix.
+  /// \returns transform matrix and normal transform matrix. The last column of the latter is not for normals: it is
+  /// the eye in the same space, in homogeneous coordinates.
   std::pair<glsl::mat4, glsl::mat4> CalculateTransform(ScreenBase const & screen, Pass const & pass,
                                                        dp::ApiVersion apiVersion) const;
 
@@ -162,5 +166,6 @@ private:
   bool m_enableShadow = true;
   bool m_enableOutline = true;
   std::optional<dp::Color> const m_outlineColor;
+  std::optional<dp::Color> const m_haloColor;
 };
 }  // namespace df

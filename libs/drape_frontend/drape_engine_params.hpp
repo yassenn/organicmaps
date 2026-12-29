@@ -48,5 +48,8 @@ struct Arrow3dCustomDecl
   bool m_enableOutline = false;
   // Colour of the outline instead of that of the map style. Such an outline is drawn in every mode.
   std::optional<dp::Color> m_outlineColor;
+  // Colour of a soft glow around the marker, drawn in every mode and instead of the outline.
+  // Shadow mesh must exist, its intensity is that of the glow.
+  std::optional<dp::Color> m_haloColor;
 };
 }  // namespace df

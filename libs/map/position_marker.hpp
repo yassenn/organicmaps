@@ -3,6 +3,7 @@
 #include "drape_frontend/drape_engine_params.hpp"
 
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -23,6 +24,7 @@ struct Car
 {
   std::string_view m_id;
   /// Of the line around the car: light for a dark car, dark for a light one, so that it stands out on every map.
+  /// The halo replaces it.
   dp::Color m_outline;
 };
 
@@ -50,8 +52,33 @@ std::string GetConnectedCarId();
 /// Empty |id|: the connected car is none of ours.
 bool SetConnectedCarId(std::string const & id);
 
+/// A soft glow around the car, off until the user turns it on. Its colour is remembered while it is off.
+uint32_t constexpr kDefaultHaloColor = 0x1E96F0;
+bool IsHaloEnabled();
+void EnableHalo(bool enable);
+dp::Color GetHaloColor();
+/// |rgb| is 0xRRGGBB.
+void SetHaloColor(uint32_t rgb);
+
+/// Of the car and its halo, in percent. The arrow keeps its size.
+int constexpr kMinCarSize = 50;
+int constexpr kDefaultCarSize = 100;
+int constexpr kMaxCarSize = 250;
+int GetCarSize();
+/// Limited to the sizes above.
+void SetCarSize(int percent);
+
+/// How much more room than usual the marker needs behind the position: 0.5 for a car of 150%, 0 for a small one.
+double GetExtraRoom();
+
+struct CarLook
+{
+  std::optional<dp::Color> m_halo;
+  int m_size = kDefaultCarSize;
+};
+
 df::Arrow3dCustomDecl GetArrowDecl();
-df::Arrow3dCustomDecl GetCarDecl(Car const & car);
+df::Arrow3dCustomDecl GetCarDecl(Car const & car, CarLook const & look = {});
 /// The marker to draw now.
 df::Arrow3dCustomDecl GetDecl();
 }  // namespace position_marker

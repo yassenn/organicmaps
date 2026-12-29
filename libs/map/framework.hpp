@@ -175,6 +175,8 @@ protected:
   TViewportChangedFn m_viewportChangedFn;
 
   drape_ptr<df::DrapeEngine> m_drapeEngine;
+  // The last one given to UpdateMyPositionRoutingOffset(), none if it was the default.
+  std::optional<int> m_routingOffsetY;
   double m_fontScaleFactor = 1.0;
 
   // POC source of raster background tiles (see tileBackgroundReadFn in CreateDrapeEngine).

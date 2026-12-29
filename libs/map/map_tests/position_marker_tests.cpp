@@ -31,7 +31,8 @@ std::string const kFord = "car-ford-kuga-iii";
 void ResetSettings()
 {
   for (auto const key : {"PositionMarker", "PositionMarkerCar", "PositionMarkerConnectedCar",
-                         "PositionMarkerUseConnectedCar", "Night3dLook", "Allow3d", "Buildings3d"})
+                         "PositionMarkerUseConnectedCar", "PositionMarkerHalo", "PositionMarkerHaloColor",
+                         "PositionMarkerCarSize", "Night3dLook", "Allow3d", "Buildings3d"})
     settings::Delete(key);
   GetStyleReader().SetCurrentStyle(kDefaultMapStyle);
 }
@@ -129,6 +130,54 @@ UNIT_TEST(PositionMarker_PickedCarWins)
   TEST_EQUAL(CarId(), kPeugeot, ());
 }
 
+UNIT_TEST(PositionMarker_HaloAndSizeOfTheCar)
+{
+  ResetSettings();
+  SCOPE_GUARD(reset, &ResetSettings);
+  position_marker::SetKind(Kind::Car);
+
+  // As the car always was, but no shadow.
+  auto decl = position_marker::GetDecl();
+  TEST(!decl.m_enableShadow && !decl.m_haloColor && decl.m_outlineColor, ());
+  TEST_EQUAL(decl.m_scale.x, 1.0f, ());
+  TEST_EQUAL(position_marker::GetExtraRoom(), 0.0, ());
+
+  // The colour is remembered while the halo is off.
+  position_marker::SetHaloColor(0xE53935);
+  TEST(!position_marker::GetDecl().m_haloColor, ());
+  position_marker::EnableHalo(true);
+  TEST(position_marker::GetDecl().m_haloColor == dp::Color(0xE5, 0x39, 0x35, 0xFF), ());
+  position_marker::EnableHalo(false);
+  TEST(!position_marker::GetDecl().m_haloColor, ());
+  position_marker::EnableHalo(true);
+
+  position_marker::SetCarSize(250);
+  decl = position_marker::GetDecl();
+  TEST(decl.m_scale.x == 2.5f && decl.m_scale.y == 2.5f && decl.m_scale.z == 2.5f, ());
+  TEST_ALMOST_EQUAL_ABS(position_marker::GetExtraRoom(), 1.5, 1e-9, ());
+  position_marker::SetCarSize(50);
+  TEST_EQUAL(position_marker::GetDecl().m_scale.x, 0.5f, ());
+  TEST_EQUAL(position_marker::GetExtraRoom(), 0.0, ());
+  position_marker::SetCarSize(1000);
+  TEST_EQUAL(position_marker::GetCarSize(), position_marker::kMaxCarSize, ());
+  position_marker::SetCarSize(-5);
+  TEST_EQUAL(position_marker::GetCarSize(), position_marker::kMinCarSize, ());
+
+  // Broken settings.
+  settings::Set("PositionMarkerCarSize", std::string("big"));
+  settings::Set("PositionMarkerHaloColor", std::string("red"));
+  TEST_EQUAL(position_marker::GetCarSize(), 100, ());
+  TEST(position_marker::GetHaloColor() == dp::Color(0x1E, 0x96, 0xF0, 0xFF), ());
+
+  // Nothing of it is for the arrow.
+  position_marker::SetCarSize(250);
+  position_marker::SetKind(Kind::Arrow);
+  decl = position_marker::GetDecl();
+  TEST(!decl.m_haloColor, ());
+  TEST_EQUAL(decl.m_scale.x, 1.0f, ());
+  TEST_EQUAL(position_marker::GetExtraRoom(), 0.0, ());
+}
+
 using MeshPtr = std::unique_ptr<fastObjMesh, decltype(&fast_obj_destroy)>;
 
 MeshPtr LoadBundledMesh(std::string const & name)
@@ -152,8 +201,8 @@ UNIT_TEST(PositionMarker_CarMeshesAreValid)
       TEST(mesh != nullptr, (name));
       TEST_GREATER(mesh->face_count, 0, (name));
       TEST_EQUAL(mesh->index_count, mesh->face_count * 3, (name, "Only triangles are drawn"));
-      // It is drawn every frame.
-      TEST_LESS(mesh->face_count, 6000, (name));
+      // It is drawn twice every frame, and 20000 triangles take 2 MB of the graphics memory.
+      TEST_LESS(mesh->face_count, 20000, (name));
       // Index 0 is a dummy; without texture coordinates the shadow is dropped and the car is not textured.
       TEST_GREATER(mesh->position_count, 1, (name));
       TEST_GREATER(mesh->normal_count, 1, (name));
@@ -177,7 +226,7 @@ UNIT_TEST(PositionMarker_CarMeshesAreValid)
       }
 
       // Symmetric, longer than wide, more of it ahead of the position (y is the heading), standing on the ground
-      // (-z is up) and about as big as the default 2.4 x 3 arrow.
+      // (-z is up) and, without the halo, about as big as the default 2.4 x 3 arrow.
       TEST_ALMOST_EQUAL_ABS(minX, -maxX, 0.02f, (name));
       TEST_GREATER(maxY - minY, 1.5f * (maxX - minX), (name));
       TEST_GREATER(maxY, -minY, (name));
