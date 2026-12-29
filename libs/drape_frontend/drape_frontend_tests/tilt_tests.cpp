@@ -800,21 +800,25 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_LowViewKeepsPlacesUnderTheSky)
   // It is under the finger there.
   TEST(GeoAt(map.Screen(), px).EqualDxDy(place, 1e-7), ());
 
-  // A rect is fit under the sky too, also when the map comes closer and the view gets lower with it.
-  for (double const scale : {kStreetScale, 4.0e-3})
+  // A rect is fit under the sky too, also when the scale of the fit changes how low the view is.
+  for (double const scale : {kStreetScale, 4.0e-3, 2.0e-2})
   {
-    Map far(scale);
-    far.Send<df::SetVisibleViewportEvent>(visible);
-    far.Swipe(-3000);
-    m2::PointD const size(0.004, 0.004);
-    m2::RectD const rect(kCenter - size * 0.5, kCenter + size * 0.5);
-    far.Send<df::SetRectEvent>(rect, true /* rotate */, df::kDoNotChangeZoom, false /* isAnim */,
-                               true /* useVisibleViewport */, nullptr);
-    m2::RectD const under = far.Screen().ClipBySky(visible);
-    for (auto const & corner : {rect.LeftTop(), rect.RightTop(), rect.LeftBottom(), rect.RightBottom()})
+    for (double const side : {0.004, 2.0, 5.0, 9.0})
     {
-      m2::PointD const cornerPx = PixelOf(far.Screen(), corner);
-      TEST(m2::Inflate(under, 1.0, 1.0).IsPointInside(cornerPx), (scale, cornerPx, under, far.Degrees()));
+      Map far(scale);
+      far.Send<df::SetVisibleViewportEvent>(visible);
+      far.Swipe(-3000);
+      m2::PointD const size(side, side);
+      m2::RectD const rect(kCenter - size * 0.5, kCenter + size * 0.5);
+      far.Send<df::SetRectEvent>(rect, true /* rotate */, df::kDoNotChangeZoom, false /* isAnim */,
+                                 true /* useVisibleViewport */, nullptr);
+      m2::RectD const under = far.Screen().ClipBySky(visible);
+      for (auto const & corner : {rect.LeftTop(), rect.RightTop(), rect.LeftBottom(), rect.RightBottom()})
+      {
+        m2::PointD const cornerPx = PixelOf(far.Screen(), corner);
+        TEST(m2::Inflate(under, 1.0, 1.0).IsPointInside(cornerPx),
+             (scale, side, cornerPx, under, far.Degrees(), far.Screen().GetScale()));
+      }
     }
   }
 
@@ -826,7 +830,8 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_LowViewKeepsPlacesUnderTheSky)
   map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Resume);
   map.FinishAnimations();
   TEST_ALMOST_EQUAL_ABS(map.Screen().GetRotationAngle(), ScreenBase::GetMaxManualTilt(), 1e-6, ());
-  TEST_GREATER(PixelOf(map.Screen(), place).y, map.Screen().GetSkyHeight(), ());
+  // Back where it was.
+  TEST_LESS(PixelOf(map.Screen(), place).Length(px), 1.0, ());
 
   // The tilt back keeps the map in its place.
   m2::PointD const anchorGeo = GeoAt(map.Screen(), kScreenCenter);

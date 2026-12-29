@@ -122,9 +122,9 @@ public:
   bool isAutoPerspective() const { return m_isAutoPerspective; }
   void SetAutoPerspective(bool isAutoPerspective);
 
-  /// The automatic angle is a mix of two angles that depend on the scale: CalculateAutoPerspectiveAngle(), which is flat
-  /// from GetStartPerspectiveScale() on, and the one for driving, CalculateDrivingTiltLimit(), which is not. Both shares
-  /// are 0 on the flat map, and a gradual change of them gives a smooth way from one look to another.
+  /// The automatic angle is a mix of two angles that depend on the scale: CalculateAutoPerspectiveAngle(), which is
+  /// flat from GetStartPerspectiveScale() on, and the one for driving, CalculateDrivingTiltLimit(), which is not.
+  /// Both shares are 0 on the flat map, and a gradual change of them gives a smooth way from one look to another.
   /// Like the methods below it keeps GetOrg().
   struct TiltShares
   {

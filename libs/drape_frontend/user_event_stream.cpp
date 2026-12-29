@@ -45,6 +45,8 @@ double constexpr kAutoTiltDurationSec = 0.6;
 // The whole range of the tilt takes this part of the screen height.
 double constexpr kTiltRangeInScreenHeights = 0.45;
 // The tilt that way gives, as when 54 degrees was the lowest view: the lower ones of now take a longer way.
+// The least height a rect is fit into under the sky, in the height of the viewport.
+double constexpr kMinFitHeight = 0.1;
 double constexpr kTiltOfRange = math::pi * 54.45 / 180.0;
 // A smaller tilt is made flat at the end of the gesture.
 double constexpr kFlatTilt = math::DegToRad(3.0);
@@ -605,9 +607,13 @@ bool UserEventStream::SetRect(m2::AnyRectD const & rect, bool isAnim, bool fitIn
     auto viewportRect = tmp.PixelRectIn3d();
     if (useVisibleViewport && m_visibleViewport.IsValid())
       viewportRect = m_visibleViewport;
-    // The scale can change the tilt and the sky with it.
-    tmp.SetFromRects(rect, tmp.ClipBySky(viewportRect));
-    tmp.SetFromRects(rect, tmp.ClipBySky(viewportRect));
+    // The closest fit has the lowest view and the most of the sky, under which the rect is then fit.
+    tmp.SetFromRects(rect, viewportRect);
+    m2::RectD underSky = tmp.ClipBySky(viewportRect);
+    // There is always something to fit into.
+    double const minHeight = std::min(viewportRect.SizeY(), kMinFitHeight * tmp.PixelRectIn3d().SizeY());
+    underSky.setMinY(std::min(underSky.minY(), underSky.maxY() - minHeight));
+    tmp.SetFromRects(rect, underSky);
     tmp.MatchGandP3d(rect.GlobalCenter(), tmp.ClipBySky(viewportRect).Center());
   }
   else
@@ -866,7 +872,7 @@ bool UserEventStream::OnManualTilt(ref_ptr<ManualTiltEvent> tiltEvent)
     if (!m_suspendedTilt)
       return false;
     ResetMapPlaneAnimations();
-    bool const isChanged = m_navigator.SetManualTilt(*m_suspendedTilt, GetTiltAnchor(true /* isLowering */));
+    bool const isChanged = m_navigator.SetManualTilt(*m_suspendedTilt, GetTiltAnchor(*m_suspendedTilt));
     m_suspendedTilt.reset();
     return isChanged;
   }
@@ -875,7 +881,7 @@ bool UserEventStream::OnManualTilt(ref_ptr<ManualTiltEvent> tiltEvent)
     if (!m_isTiltAllowed)
       return false;
     ResetMapPlaneAnimations();
-    return m_navigator.SetManualTilt(tiltEvent->GetAngle(), GetTiltAnchor(true /* isLowering */));
+    return m_navigator.SetManualTilt(tiltEvent->GetAngle(), GetTiltAnchor(tiltEvent->GetAngle()));
   }
   UNREACHABLE();
 }
@@ -1416,17 +1422,32 @@ void UserEventStream::EndScale(Touch const & t1, Touch const & t2)
   m_kineticTimer.Reset();
 }
 
-m2::PointD UserEventStream::GetTiltAnchor(bool isLowering) const
+m2::PointD UserEventStream::GetTiltAnchor(std::optional<double> manualTilt) const
 {
   auto const & screen = GetCurrentScreen();
   m2::RectD const viewport = m_visibleViewport.IsValid() ? m_visibleViewport : screen.PixelRectIn3d();
-  m2::PointD anchor = viewport.Center();
-  // Under the sky: of the lowest view, which never reaches the middle, when the tilt can grow by hand, where the
-  // anchor is the same during the whole gesture; of this view otherwise.
-  if (isLowering)
-    anchor.y = std::max(anchor.y, screen.PixelRectIn3d().Center().y);
-  else
-    anchor = screen.ClipBySky(viewport).Center();
+  // Under the sky of this view and of the one the tilt ends in.
+  m2::PointD anchor = screen.ClipBySky(viewport).Center();
+  if (manualTilt)
+  {
+    ScreenBase tilted = screen;
+    tilted.SetManualTilt(*manualTilt);
+    anchor.y = std::max(anchor.y, tilted.ClipBySky(viewport).Center().y);
+  }
+  return CorrectTiltAnchor(anchor);
+}
+
+m2::PointD UserEventStream::GetGestureTiltAnchor() const
+{
+  m2::PointD const center = GetCurrentScreen().PixelRectIn3d().Center();
+  m2::PointD anchor = m_visibleViewport.IsValid() ? m_visibleViewport.Center() : center;
+  // The same during the whole gesture and under the sky of the lowest view, which never reaches the middle.
+  anchor.y = std::max(anchor.y, center.y);
+  return CorrectTiltAnchor(anchor);
+}
+
+m2::PointD UserEventStream::CorrectTiltAnchor(m2::PointD anchor) const
+{
   // It is the place of the position mark when the map follows it.
   if (m_listener)
     m_listener->CorrectScalePoint(anchor);
@@ -1479,7 +1500,7 @@ void UserEventStream::Tilt(Touch const & t1, Touch const & t2)
 
   // At the limit of this zoom keep the larger angle that was set at another one.
   double const angle = m_tiltAngle < limit ? m_tiltAngle : std::max(limit, screen.GetManualTilt());
-  if (m_navigator.SetManualTilt(angle, GetTiltAnchor(true /* isLowering */)))
+  if (m_navigator.SetManualTilt(angle, GetGestureTiltAnchor()))
     m_modelViewChanged = true;
 }
 
@@ -1496,8 +1517,8 @@ void UserEventStream::EndTilt()
   {
     ApplyAnimations();
     // The flat map has to be kept only if there is an automatic tilt.
-    bool const isChanged = screen.isAutoPerspective() ? m_navigator.SetManualTilt(0.0, GetTiltAnchor(true /* isLowering */))
-                                                      : m_navigator.ResetManualTilt(GetTiltAnchor(true /* isLowering */));
+    bool const isChanged = screen.isAutoPerspective() ? m_navigator.SetManualTilt(0.0, GetGestureTiltAnchor())
+                                                      : m_navigator.ResetManualTilt(GetGestureTiltAnchor());
     if (isChanged)
       m_modelViewChanged = true;
   }
