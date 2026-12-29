@@ -1,0 +1,31 @@
+layout (location = 0) in vec2 v_texCoords;
+
+layout (location = 0) out vec4 v_FragColor;
+
+layout (binding = 0) uniform UBO
+{
+  mat4 u_modelView;
+  mat4 u_projection;
+  mat4 u_pivotTransform;
+  vec2 u_contrastGamma;
+  float u_opacity;
+  float u_zScale;
+  float u_interpolation;
+  float u_isOutlinePass;
+  vec4 u_terrainRow0;
+  vec4 u_terrainRow1;
+};
+
+layout (binding = 1) uniform sampler2D u_colorTex;
+
+// The shade of flat ground, synchronized with df::TerrainPatch::kFlatShade.
+const float kFlatShade = 180.0 / 255.0;
+
+void main()
+{
+  float shade = texture(u_colorTex, v_texCoords).r;
+  // u_contrastGamma is how dark the shadows and how bright the lit slopes are.
+  float dark = max(kFlatShade - shade, 0.0) / kFlatShade * u_contrastGamma.x;
+  float light = max(shade - kFlatShade, 0.0) / (1.0 - kFlatShade) * u_contrastGamma.y;
+  v_FragColor = vec4(vec3(step(dark, 0.0)), (dark + light) * u_opacity);
+}

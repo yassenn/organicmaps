@@ -52,6 +52,8 @@ double const kMaxBlockAutoZoomTimeSec = 10.0;
 
 int const kZoomThreshold = 10;
 int const kMaxScaleZoomLevel = 16;
+// How much closer the camera of the third-person view is: a bit more than a zoom level.
+double const kThirdPersonScale = 0.4;
 int const kDefaultAutoZoom = 16;
 double const kUnknownAutoZoom = -1.0;
 
@@ -489,6 +491,8 @@ void MyPositionController::OnLocationUpdate(location::GpsInfo const & info, bool
     double const mercatorPerMeter = m_errorRadius / info.m_horizontalAccuracy;
     m_autoScale2d = mercatorPerMeter * CalculateZoomBySpeed(info.m_speed, false /* isPerspectiveAllowed */);
     m_autoScale3d = mercatorPerMeter * CalculateZoomBySpeed(info.m_speed, true /* isPerspectiveAllowed */);
+    if (m_isThirdPersonView)
+      m_autoScale3d *= kThirdPersonScale;
   }
   else
   {

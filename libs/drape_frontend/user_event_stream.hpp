@@ -330,17 +330,20 @@ public:
   {
     Reset,    // Forget the tilt.
     Suspend,  // Show the map without the tilt and don't let the user tilt it.
-    Resume    // Undo Suspend.
+    Resume,   // Undo Suspend.
+    Set       // Tilt to the angle, as the user does by hand.
   };
 
-  explicit ManualTiltEvent(Action action) : m_action(action) {}
+  explicit ManualTiltEvent(Action action, double angle = 0.0) : m_action(action), m_angle(angle) {}
 
   EventType GetType() const override { return UserEvent::EventType::ManualTilt; }
 
   Action GetAction() const { return m_action; }
+  double GetAngle() const { return m_angle; }
 
 private:
   Action m_action;
+  double m_angle;
 };
 
 class RotateEvent : public UserEvent
@@ -455,6 +458,11 @@ public:
   void AddEvent(drape_ptr<UserEvent> && event);
   ScreenBase const & ProcessEvents(bool & modelViewChanged, bool & viewportChanged, bool & activeFrame);
   ScreenBase const & GetCurrentScreen() const;
+
+  /// The 3D terrain: the heights that every screen of the stream carries from the next ProcessEvents() on,
+  /// see ScreenBase::SetHeights() and SetHeightAnchor().
+  void SetHeights(std::shared_ptr<m2::HeightField const> heights, double exaggeration);
+  void SetHeightAnchor(std::optional<m2::PointD> const & viewportPixel, bool isOnRoad);
   m2::RectD const & GetVisibleViewport() const;
 
   void GetTargetScreen(ScreenBase & screen);
@@ -465,6 +473,8 @@ public:
 
   /// The map goes from one automatic tilt to another in a while, with the calls of ProcessEvents().
   void AdvanceAutoTilt(double elapsedSeconds);
+  /// Time for the late finger of a gesture, also with the calls of ProcessEvents().
+  void AdvanceTwoFingers(double elapsedSeconds);
   bool IsAutoTiltChanging() const { return m_autoTiltProgress < 1.0; }
 
   void SetListener(ref_ptr<Listener> listener) { m_listener = listener; }
@@ -598,6 +608,10 @@ private:
   bool m_needTrackCenter = false;
 
   Navigator m_navigator;
+  std::shared_ptr<m2::HeightField const> m_heights;
+  double m_heightExaggeration = 1.0;
+  std::optional<m2::PointD> m_heightAnchor;
+  bool m_isHeightAnchorOnRoad = false;
   base::Timer m_touchTimer;
   enum ERecognitionState
   {
@@ -629,6 +643,9 @@ private:
   bool m_isTwoFingersTapPossible = false;
   // The gesture of the fingers that are down. It stays when something else interrupts the gesture.
   TwoFingersGesture m_twoFingersGesture = TwoFingersGesture::Unknown;
+  // One of the fingers passed the threshold, and the time since then.
+  bool m_isTwoFingersMoved = false;
+  double m_twoFingersWaitSec = 0.0;
   // After a tilt the finger that is lifted last must not drag the map.
   bool m_ignoreMoveUntilTouchDown = false;
 

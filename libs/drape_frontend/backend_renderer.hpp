@@ -1,5 +1,6 @@
 #pragma once
 
+#include "drape_frontend/terrain/terrain_pack.hpp"
 #include "drape_frontend/arrow3d.hpp"
 #include "drape_frontend/base_renderer.hpp"
 #include "drape_frontend/batchers_pool.hpp"
@@ -126,6 +127,8 @@ private:
   MapDataProvider m_model;
   drape_ptr<BatchersPool<TileKey, TileKeyStrictComparator>> m_batchersPool;
   drape_ptr<ReadManager> m_readManager;
+  std::unique_ptr<TerrainPack> m_terrainPack;
+  bool m_isTerrainPackOpened = false;
 #ifdef SCENARIO_ENABLE
   std::shared_ptr<ScenarioViewportRequest> m_pendingScenarioViewport;
   uint64_t m_pendingScenarioViewportRevision = 0;

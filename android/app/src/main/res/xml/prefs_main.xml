@@ -47,6 +47,32 @@
       android:persistent="false"
       android:defaultValue="false"
       android:order="4" />
+    <!-- The same order as the look above: they are sorted by their titles then. -->
+    <SwitchPreferenceCompat
+      android:key="@string/pref_terrain3d"
+      android:title="@string/pref_terrain3d_title"
+      android:summary="@string/pref_terrain3d_summary"
+      app:singleLineTitle="false"
+      android:persistent="false"
+      android:defaultValue="true"
+      android:order="4" />
+    <ListPreference
+      android:key="@string/pref_terrain3d_height"
+      android:title="@string/pref_terrain3d_height_title"
+      app:singleLineTitle="false"
+      app:useSimpleSummaryProvider="true"
+      android:entries="@array/terrain3d_heights"
+      android:entryValues="@array/terrain3d_height_values"
+      android:persistent="false"
+      android:order="4" />
+    <SwitchPreferenceCompat
+      android:key="@string/pref_third_person_view"
+      android:title="@string/pref_third_person_view_title"
+      android:summary="@string/pref_third_person_view_summary"
+      app:singleLineTitle="false"
+      android:persistent="false"
+      android:defaultValue="false"
+      android:order="4" />
     <ListPreference
       android:key="@string/pref_position_marker"
       android:title="@string/pref_position_marker_title"

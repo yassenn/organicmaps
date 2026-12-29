@@ -14,7 +14,11 @@ layout (binding = 0) uniform UBO
   float u_zScale;
   float u_interpolation;
   float u_isOutlinePass;
+  vec4 u_terrainRow0;
+  vec4 u_terrainRow1;
 };
+
+layout (binding = 4) uniform HIGH_P sampler2D u_terrainTex;
 
 const vec4 kNormalizedLightDir = vec4(0.3162, 0.0, 0.9486, 0.0);
 
@@ -25,7 +29,7 @@ void main()
   normal.xyw = (normal * u_projection).xyw;
   normal.z = normal.z * u_zScale;
   pos.xyw = (pos * u_projection).xyw;
-  pos.z = a_position.z * u_zScale;
+  pos.z = a_position.z * u_zScale + terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, pos.xy, kTerrainGround);
   vec4 normDir = normal - pos;
   if (dot(normDir, normDir) != 0.0)
     v_intensity = max(0.0, -dot(kNormalizedLightDir, normalize(normDir)));

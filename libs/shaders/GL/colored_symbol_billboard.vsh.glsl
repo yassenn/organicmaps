@@ -19,7 +19,11 @@ layout (binding = 0) uniform UBO
   float u_zScale;
   float u_interpolation;
   float u_isOutlinePass;
+  vec4 u_terrainRow0;
+  vec4 u_terrainRow1;
 };
+
+layout (binding = 4) uniform HIGH_P sampler2D u_terrainTex;
 
 #ifdef ENABLE_VTF
 layout (binding = 1) uniform sampler2D u_colorTex;
@@ -29,7 +33,8 @@ void main()
 {
   vec4 pivot = vec4(a_position.xyz, 1.0) * u_modelView;
   vec4 offset = vec4(a_normal.xy + a_colorTexCoords.zw, 0.0, 0.0) * u_projection;
-  gl_Position = applyBillboardPivotTransform(pivot * u_projection, u_pivotTransform, 0.0, offset.xy);
+  gl_Position = applyBillboardPivotTransform(pivot * u_projection, u_pivotTransform,
+                                             terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, (pivot * u_projection).xy, kTerrainGround), offset.xy);
 #ifdef ENABLE_VTF
   v_color = texture(u_colorTex, a_colorTexCoords.xy);
 #else

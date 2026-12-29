@@ -198,7 +198,8 @@ android {
   // as the drawing rules, are still compressed.
   androidResources {
     ignoreAssetsPattern = '!.svn:!.git:!.DS_Store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~'
-    noCompress = ['png', 'mwm', 'ttf', 'packed_polygons.bin']
+    // sctr: the ground heights are read in place, see PackTerrain below.
+    noCompress = ['png', 'mwm', 'ttf', 'packed_polygons.bin', 'sctr']
   }
 
   testOptions {
@@ -383,10 +384,48 @@ if (project.hasProperty('timetablesDir')) {
   }
 }
 
+// Ground heights for the 3D terrain made with tools/python/terrain: -PterrainDir=<folder with terrain.sctr>. The
+// file stays outside the repository. Without the property the app has no 3D terrain. It is stored in the apk as it
+// is, and the map reads it from there.
+abstract class PackTerrain extends DefaultTask {
+  @Internal
+  abstract DirectoryProperty getSourceDir()
+
+  @InputFiles
+  @PathSensitive(PathSensitivity.NAME_ONLY)
+  FileCollection getSources() { return sourceDir.asFileTree.matching { include 'terrain.sctr' } }
+
+  @OutputDirectory
+  abstract DirectoryProperty getOutputDir()
+
+  @TaskAction
+  void pack() {
+    def source = new File(sourceDir.get().asFile, 'terrain.sctr')
+    if (!source.isFile())
+      throw new GradleException("There is no terrain.sctr in ${sourceDir.get().asFile}")
+    def target = outputDir.get().asFile
+    target.deleteDir()
+    target.mkdirs()
+    java.nio.file.Files.copy(source.toPath(), new File(target, source.name).toPath())
+  }
+}
+
+def packTerrain = null
+if (project.hasProperty('terrainDir')) {
+  packTerrain = tasks.register('packTerrain', PackTerrain) {
+    sourceDir = file(project.property('terrainDir'))
+  }
+}
+
 androidComponents {
   if (packTimetables != null) {
     onVariants(selector().all()) { variant ->
       variant.sources.assets.addGeneratedSourceDirectory(packTimetables) { it.outputDir }
+    }
+  }
+  if (packTerrain != null) {
+    onVariants(selector().all()) { variant ->
+      variant.sources.assets.addGeneratedSourceDirectory(packTerrain) { it.outputDir }
     }
   }
 

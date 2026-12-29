@@ -1,3 +1,4 @@
+#include "drape_frontend/terrain/terrain_structures.hpp"
 #include "drape_frontend/gui/drape_gui.hpp"
 
 #include "drape_frontend/backend_renderer.hpp"
@@ -34,6 +35,13 @@
 
 namespace df
 {
+namespace
+{
+// 2^-12 of a mercator degree, some 27 metres.
+double constexpr kMaxStructuresTexelSize = 1.0 / 4096.0;
+double constexpr kStructuresMargin = 0.25;
+}  // namespace
+
 using namespace std::placeholders;
 
 BackendRenderer::BackendRenderer(Params && params)
@@ -412,6 +420,37 @@ void BackendRenderer::AcceptMessage(ref_ptr<Message> message)
     break;
   }
 
+  case Message::Type::RequestTerrainPatch:
+  {
+    ref_ptr<RequestTerrainPatchMessage> msg = message;
+    if (!m_isTerrainPackOpened)
+    {
+      m_terrainPack = TerrainPack::OpenDefault();
+      m_isTerrainPackOpened = true;
+    }
+    std::shared_ptr<TerrainPatch const> patch;
+    if (m_terrainPack != nullptr)
+    {
+      std::vector<float> heights;
+      m_terrainPack->Sample(msg->GetOrigin(), msg->GetTexelSize(), TerrainPatch::kSide, heights);
+
+      // Tunnels and bridges are narrow: only where the texels are fine enough to tell them from the ground.
+      std::vector<TerrainStructure> structures;
+      if (msg->GetTexelSize() <= kMaxStructuresTexelSize)
+      {
+        double const side = msg->GetTexelSize() * TerrainPatch::kSide;
+        m2::RectD rect(msg->GetOrigin(), msg->GetOrigin() + m2::PointD(side, side));
+        // With what goes on beyond the patch: the far end of a tunnel gives its height.
+        rect.Inflate(kStructuresMargin * side, kStructuresMargin * side);
+        structures = BuildTerrainStructures(ReadStructureLines(m_model, rect), [this](m2::PointD const & pt)
+        { return m_terrainPack->GetHeight(pt); });
+      }
+      patch = std::make_shared<TerrainPatch>(msg->GetOrigin(), msg->GetTexelSize(), heights, structures);
+    }
+    m_commutator->PostMessage(ThreadsCommutator::RenderThread,
+                              make_unique_dp<FlushTerrainPatchMessage>(std::move(patch)), MessagePriority::Normal);
+    break;
+  }
   case Message::Type::Allow3dBuildings:
   {
     ref_ptr<Allow3dBuildingsMessage> msg = message;

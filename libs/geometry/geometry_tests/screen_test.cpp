@@ -107,8 +107,8 @@ namespace
 {
 double constexpr kStreetScale = 1.0e-5;
 double constexpr kTownScale = 5.0e-5;
-double constexpr kDistrictScale = 2.0e-4;
-double constexpr kRegionScale = 1.0e-3;
+double constexpr kCountryScale = 3.0e-2;
+double constexpr kWorldScale = 6.0e-2;
 
 ScreenBase MakePhoneScreen(double scale)
 {
@@ -126,12 +126,14 @@ UNIT_TEST(ScreenBase_ManualTiltLimit)
   TEST_GREATER(max, math::DegToRad(54.0), ());
 
   TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateManualTiltLimit(kTownScale), math::DegToRad(40.0), 1e-9, ());
+  // A country of a thousand km.
+  TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateManualTiltLimit(1.2e-2), math::DegToRad(40.0), 1e-9, ());
   TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateManualTiltLimit(1.0e-6), max, 1e-9, ());
-  TEST_EQUAL(ScreenBase::CalculateManualTiltLimit(kRegionScale), 0.0, ());
+  TEST_EQUAL(ScreenBase::CalculateManualTiltLimit(kWorldScale), 0.0, ());
 
   // Never less than the automatic angle, never grows or jumps on the way out.
   double prev = max;
-  for (double scale = 1.0e-6; scale < 1.0e-2; scale *= 1.01)
+  for (double scale = 1.0e-6; scale < 1.0; scale *= 1.01)
   {
     double const limit = ScreenBase::CalculateManualTiltLimit(scale);
     TEST_GREATER_OR_EQUAL(limit, std::min(max, ScreenBase::CalculateAutoPerspectiveAngle(scale)), (scale));
@@ -154,11 +156,11 @@ UNIT_TEST(ScreenBase_ManualTilt)
   TEST_ALMOST_EQUAL_ABS(screen.PixelRect().SizeX(), flatRect.SizeX() * screen.GetScale3d(), 1e-6, ());
 
   // It flattens on the way out and comes back on the way in.
-  screen.SetScale(kDistrictScale);
+  screen.SetScale(kCountryScale);
   double const reduced = screen.GetRotationAngle();
   TEST_LESS(reduced, tilt, ());
   TEST_GREATER(reduced, 0.0, ());
-  screen.SetScale(kRegionScale);
+  screen.SetScale(kWorldScale);
   TEST(!screen.isPerspective(), ());
   TEST_EQUAL(screen.GetRotationAngle(), 0.0, ());
   TEST_EQUAL(screen.PixelRect(), flatRect, ());
@@ -217,7 +219,7 @@ UNIT_TEST(ScreenBase_AutoTilt)
   TEST_EQUAL(previous, 0.0, ());
 
   // Every scale: no jumps on the way from one look to another, and no flat map for driving.
-  for (double scale = 1.0e-6; scale < 1.0e-4; scale *= 1.05)
+  for (double scale = 1.0e-6; scale < 0.1; scale *= 1.05)
   {
     screen.SetAutoTilt({});
     screen.SetScale(scale);
@@ -231,7 +233,7 @@ UNIT_TEST(ScreenBase_AutoTilt)
       previous = screen.GetRotationAngle();
     }
     TEST_ALMOST_EQUAL_ABS(previous, ScreenBase::CalculateManualTiltLimit(scale), 1e-9, (scale));
-    if (scale <= 0.8e-4)
+    if (scale <= 1.2e-2)
       TEST_GREATER_OR_EQUAL(previous, math::DegToRad(40.0) - 1e-9, (scale));
 
     screen.SetAutoTilt({.m_close = 1.0});
@@ -239,6 +241,7 @@ UNIT_TEST(ScreenBase_AutoTilt)
     TEST_ALMOST_EQUAL_ABS(screen.GetRotationAngle(), close < 1.0e-3 ? 0.0 : close, 1e-9, (scale));
   }
 
+  screen.SetScale(kTownScale);
   screen.SetAutoTilt({.m_driving = 1.0});
   screen.SetManualTilt(math::DegToRad(20.0));
   screen.SetAutoTilt({});
@@ -250,7 +253,7 @@ UNIT_TEST(ScreenBase_AutoTilt)
 
 UNIT_TEST(ScreenBase_ManualTiltRoundTrip)
 {
-  for (double const scale : {1.0e-6, kStreetScale, kTownScale, kDistrictScale})
+  for (double const scale : {1.0e-6, kStreetScale, kTownScale, kCountryScale})
   {
     for (double const degrees : {0.5, 5.0, 20.0, 40.0, 54.0})
     {

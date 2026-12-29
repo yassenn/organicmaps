@@ -2,12 +2,15 @@
 
 #include "map/framework.hpp"
 
+#include "geometry/mercator.hpp"
+
 #include "platform/platform.hpp"
 #include "platform/preferred_languages.hpp"
 #include "platform/settings.hpp"
 
 #include "base/logging.hpp"
 #include "base/math.hpp"
+#include "base/string_utils.hpp"
 
 #include "std/target_os.hpp"
 
@@ -17,6 +20,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <gflags/gflags.h>
 
@@ -40,6 +44,9 @@ DEFINE_string(log_abort_level, base::ToString(base::GetDefaultLogAbortLevel()),
               "Log messages severity that causes termination.");
 DEFINE_string(resources_path, "", "Path to resources directory.");
 DEFINE_string(lang, "", "Preferred language override.");
+DEFINE_string(view, "", "Start view: lat,lon,zoom[,tilt degrees[,azimuth degrees]].");
+DEFINE_string(position, "", "Start position: lat,lon[,bearing degrees].");
+DEFINE_double(terrain, 1.0, "Exaggeration of the 3D terrain, 0 turns it off.");
 
 #if defined(OMIM_OS_MAC) || defined(OMIM_OS_LINUX) || defined(OMIM_OS_WINDOWS)
 drape_ptr<dp::GraphicsContextFactory> CreateContextFactory(GLFWwindow * window, dp::ApiVersion api, m2::PointU size);
@@ -308,6 +315,48 @@ int main(int argc, char * argv[])
     framework.SetRenderingEnabled(nullptr);
   };
   CreateDrapeEngine(drapeParams.m_apiVersion);
+
+  // The start view is set when the engine has drawn something: before that there is no screen to turn.
+  std::vector<double> startView;
+  strings::Tokenize(std::string_view(FLAGS_view), ",", [&startView](std::string_view token)
+  {
+    double value = 0.0;
+    if (strings::to_double(token, value))
+      startView.push_back(value);
+  });
+  int framesToStartView = 60;
+  auto const applyStartView = [&]()
+  {
+    framework.Set3dTerrain(FLAGS_terrain > 0.0, FLAGS_terrain);
+    if (startView.size() < 3)
+      return;
+    framework.SetViewportCenter(mercator::FromLatLon(startView[0], startView[1]), static_cast<int>(startView[2]),
+                                false /* isAnim */);
+    if (startView.size() >= 5)
+      framework.GetDrapeEngine()->Rotate(math::DegToRad(startView[4]), false /* isAnim */);
+    if (startView.size() >= 4)
+      framework.SetManualTilt(math::DegToRad(startView[3]));
+
+    std::vector<double> position;
+    strings::Tokenize(std::string_view(FLAGS_position), ",", [&position](std::string_view token)
+    {
+      double value = 0.0;
+      if (strings::to_double(token, value))
+        position.push_back(value);
+    });
+    if (position.size() >= 2)
+    {
+      bool const hasBearing = position.size() >= 3;
+      framework.OnLocationUpdate(location::GpsInfo{.m_source = location::EUser,
+                                                   .m_timestamp = base::Timer::LocalTime(),
+                                                   .m_latitude = position[0],
+                                                   .m_longitude = position[1],
+                                                   .m_horizontalAccuracy = 10,
+                                                   .m_bearing = hasBearing ? position[2] : -1.0});
+      if (hasBearing)
+        framework.OnCompassUpdate(location::CompassInfo{.m_bearing = math::DegToRad(position[2])});
+    }
+  };
 
   auto DestroyDrapeEngine = [&]()
   {
@@ -644,6 +693,9 @@ int main(int argc, char * argv[])
   while (!glfwWindowShouldClose(window))
   {
     glfwPollEvents();
+
+    if (framesToStartView > 0 && --framesToStartView == 0)
+      applyStartView();
 
 #if defined(OMIM_OS_LINUX)
     guiThreadPtr->ExecuteTasks();

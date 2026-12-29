@@ -694,6 +694,34 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     break;
   }
 
+  case Message::Type::SetTerrain3d:
+  {
+    ref_ptr<SetTerrain3dMessage> const msg = message;
+    bool const isChanged = m_terrainRenderer.SetEnabled(msg->IsEnabled());
+    if (!isChanged && m_terrainExaggeration == msg->GetExaggeration())
+      break;
+    m_terrainExaggeration = msg->GetExaggeration();
+    m_userEventStream.SetHeights(m_terrainRenderer.GetPatch(), m_terrainExaggeration);
+    m_frameData.m_forceFullRedrawNextFrame = true;
+    break;
+  }
+
+  case Message::Type::SetThirdPersonView:
+  {
+    ref_ptr<SetThirdPersonViewMessage> const msg = message;
+    m_myPositionController->SetThirdPersonView(msg->IsEnabled());
+    break;
+  }
+
+  case Message::Type::FlushTerrainPatch:
+  {
+    ref_ptr<FlushTerrainPatchMessage> const msg = message;
+    m_terrainRenderer.SetPatch(msg->GetPatch());
+    m_userEventStream.SetHeights(m_terrainRenderer.GetPatch(), m_terrainExaggeration);
+    m_frameData.m_forceFullRedrawNextFrame = true;
+    break;
+  }
+
   case Message::Type::Allow3dMode:
   {
     ref_ptr<Allow3dModeMessage> const msg = message;
@@ -1503,6 +1531,7 @@ bool FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
     RenderTileBackgroundLayer(modelView);
 
     Render2dLayer(modelView);
+    m_terrainRenderer.RenderShade(m_context, make_ref(m_gpuProgramManager), modelView, m_frameValues);
     RenderUserMarksLayer(modelView, DepthLayer::UserLineLayer);
 
     bool const hasTransitRouteData = HasTransitRouteData();
@@ -1839,6 +1868,11 @@ void FrontendRenderer::RenderFrame()
 
   bool modelViewChanged, viewportChanged, needActiveFrame;
   UpdateAutoTilt();
+  // The car stays where it is drawn, whatever the ground does around it, and so does the road under it.
+  bool const isFollowingRoute = m_myPositionController->IsRouteFollowingActive();
+  m_userEventStream.SetHeightAnchor(
+      isFollowingRoute ? std::optional<m2::PointD>(m_myPositionController->GetRoutingRotationPixelCenter()) : std::nullopt,
+      isFollowingRoute);
   ScreenBase const & modelView = ProcessEvents(modelViewChanged, viewportChanged, needActiveFrame);
   m_myPositionController->SetTiltChanging(m_userEventStream.IsAutoTiltChanging());
   if (viewportChanged || m_needRestoreSize)
@@ -1872,6 +1906,9 @@ void FrontendRenderer::RenderFrame()
 
   if (!m_context->BeginRendering())
     return;
+
+  if (m_finishTexturesInitialization)
+    UpdateTerrain(modelView);
 
   // Check for a frame is active.
   bool isActiveFrame = modelViewChanged || viewportChanged || needActiveFrame;
@@ -1965,6 +2002,7 @@ void FrontendRenderer::RenderFrame()
   InterpolationHolder::Instance().Advance(m_frameData.m_frameTime);
   AnimationSystem::Instance().Advance(m_frameData.m_frameTime);
   m_userEventStream.AdvanceAutoTilt(m_frameData.m_frameTime);
+  m_userEventStream.AdvanceTwoFingers(m_frameData.m_frameTime);
   m_myPositionController->AdvancePitch(m_frameData.m_frameTime);
 
   // On the first inactive frame we invalidate overlay tree.
@@ -2237,7 +2275,13 @@ void FrontendRenderer::OnTap(m2::PointD const & pt, bool isLongTap)
   ScreenBase const & screen = m_userEventStream.GetCurrentScreen();
   bool isMyPosition = false;
 
+  // On the 3D terrain a tap is on the ground that is seen there.
   m2::PointD mercator = PtoGWrap(screen.P3dtoP(pt), screen);
+  if (screen.GetHeightToZ() != 0.0)
+  {
+    mercator = screen.P3dtoG(pt);
+    mercator.x = mercator::WrapX(mercator.x);
+  }
 
   // Long tap should show/hide the interface. There is no need to detect tapped features.
   if (isLongTap)
@@ -2561,6 +2605,9 @@ void FrontendRenderer::OnContextDestroy()
   m_gpsTrackRenderer->ClearRenderData();
   m_trafficRenderer->ClearContextDependentResources();
   m_tileBackgroundRenderer->ClearContextDependentResources(m_context);
+  m_terrainRenderer.ClearContextDependentResources();
+  // The flat map until the textures are back.
+  m_frameValues.m_terrainRow0 = m_frameValues.m_terrainRow1 = glsl::vec4(0.0f, 0.0f, 0.0f, 0.0f);
   m_drapeApiRenderer->Clear();
   m_postprocessRenderer->ClearContextDependentResources();
   m_transitSchemeRenderer->ClearContextDependentResources(nullptr /* overlayTree */);
@@ -2838,6 +2885,21 @@ ScreenBase const & FrontendRenderer::ProcessEvents(bool & modelViewChanged, bool
     modelViewChanged = true;
 
   return modelView;
+}
+
+void FrontendRenderer::UpdateTerrain(ScreenBase const & screen)
+{
+  if (!m_terrainRenderer.IsInitialized())
+    m_terrainRenderer.Init(m_context, m_texMng);
+  m_terrainRenderer.UpdateTextures(m_context, m_texMng);
+
+  if (auto const request = m_terrainRenderer.Update(screen))
+  {
+    m_commutator->PostMessage(ThreadsCommutator::ResourceUploadThread,
+                              make_unique_dp<RequestTerrainPatchMessage>(request->m_origin, request->m_texelSize),
+                              MessagePriority::Normal);
+  }
+  m_terrainRenderer.FillFrameValues(screen, m_frameValues);
 }
 
 void FrontendRenderer::PrepareScene(ScreenBase const & modelView)

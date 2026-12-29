@@ -14,13 +14,18 @@ layout (binding = 0) uniform UBO
   float u_zScale;
   float u_opacity;
   float u_azimut;
+  vec4 u_terrainRow0;
+  vec4 u_terrainRow1;
 };
+
+layout (binding = 4) uniform HIGH_P sampler2D u_terrainTex;
 
 void main()
 {
   vec4 position = vec4(u_position.xy, 0.0, 1.0) * u_modelView;
   vec4 normal = vec4(a_normal * u_accuracy, 0.0, 0.0);
   position = (position + normal) * u_projection;
-  gl_Position = applyPivotTransform(position, u_pivotTransform, u_position.z * u_zScale);
+  gl_Position = applyPivotTransform(position, u_pivotTransform,
+                                    u_position.z * u_zScale + terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, position.xy, kTerrainGround));
   v_colorTexCoords = a_colorTexCoords;
 }

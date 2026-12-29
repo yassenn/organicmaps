@@ -1,10 +1,14 @@
 #pragma once
 
 #include "geometry/any_rect2d.hpp"
+#include "geometry/height_field.hpp"
 #include "geometry/point2d.hpp"
 #include "geometry/rect2d.hpp"
 
 #include "base/matrix.hpp"
+
+#include <memory>
+#include <optional>
 
 class ScreenBase
 {
@@ -85,6 +89,34 @@ public:
   m2::PointD P3dtoP(m2::PointD const & pt) const;
   m2::PointD P3dtoP(m2::PointD const & pt, double ptZ) const;
 
+  /// @name Heights of the ground: the 3D terrain.
+  /// With heights and a perspective, PtoP3d() puts every point on the ground, as the shaders do, see
+  /// drape_frontend/terrain. The ground under the anchor stays in the map plane, so the map plane, which all the
+  /// other methods keep working with (the gestures and the animations too), is the right one there.
+  /// @{
+  void SetHeights(std::shared_ptr<m2::HeightField const> heights, double exaggeration);
+  std::shared_ptr<m2::HeightField const> const & GetHeights() const { return m_heights; }
+  double GetHeightExaggeration() const { return m_heightExaggeration; }
+  /// @param viewportPixel Where the anchor is seen, the center of the viewport when not set.
+  /// @param isOnRoad The anchor follows what moves up the screen, a tunnel or a bridge included.
+  void SetHeightAnchor(std::optional<m2::PointD> const & viewportPixel, bool isOnRoad);
+  /// Height of the anchor in metres above the sea.
+  double GetRefHeight() const { return m_refHeight; }
+  /// Normalized z, as in Pto3dMatrix(), in a metre of height. 0 on the flat map and without heights.
+  double GetHeightToZ() const { return m_heightToZ; }
+  /// @return Normalized z of the ground, or of what goes in |direction| (see m2::HeightField), at the mercator
+  /// point. Negative is up.
+  double GetGroundZ(m2::PointD const & globalPt, double direction = m2::HeightField::kGround) const;
+  /// @return Mercator point of the ground, that is seen in the pixel of the viewport.
+  m2::PointD P3dtoG(m2::PointD const & pt) const;
+
+  /// The ground is never drawn closer to the camera than this, in normalized z: a mountain above a tunnel would
+  /// reach the camera. Synchronized with kTerrainMaxRise in shaders_lib.glsl.
+  static double constexpr kMaxGroundRise = 0.75;
+  /// How many times higher than it is the ground is drawn, more on the zoomed out map, where it would be flat.
+  static double CalculateHeightExaggeration(double scale);
+  /// @}
+
   Matrix3dT const & Pto3dMatrix() const { return m_Pto3d; }
   bool isPerspective() const { return m_isPerspective; }
   bool isAutoPerspective() const { return m_isAutoPerspective; }
@@ -157,6 +189,10 @@ public:
 private:
   static double constexpr kNoManualTilt = -1.0;
 
+  void UpdateHeightParameters();
+  /// @param z Normalized height over the map plane, positive is up.
+  m2::PointD P3dtoPOverPlane(m2::PointD const & pt, double z) const;
+
   // Used when initializing m_GlobalRect.
   m2::PointD m_Org;
 
@@ -204,4 +240,11 @@ private:
   bool m_isAutoPerspective;
   TiltShares m_autoTilt;
   double m_manualTilt = kNoManualTilt;
+
+  std::shared_ptr<m2::HeightField const> m_heights;
+  double m_heightExaggeration = 1.0;
+  std::optional<m2::PointD> m_heightAnchor;
+  bool m_isHeightAnchorOnRoad = false;
+  double m_refHeight = 0.0;
+  double m_heightToZ = 0.0;
 };

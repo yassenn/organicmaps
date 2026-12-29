@@ -55,6 +55,7 @@ set(SRC
   robust_orientation.cpp
   robust_orientation.hpp
   screenbase.cpp
+  height_field.hpp
   screenbase.hpp
   segment2d.cpp
   segment2d.hpp

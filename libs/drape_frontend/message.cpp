@@ -58,6 +58,10 @@ std::string_view DebugPrint(Message::Type msgType)
   case Message::Type::Invalidate: return "Invalidate";
   case Message::Type::Allow3dMode: return "Allow3dMode";
   case Message::Type::Allow3dBuildings: return "Allow3dBuildings";
+  case Message::Type::SetTerrain3d: return "SetTerrain3d";
+  case Message::Type::SetThirdPersonView: return "SetThirdPersonView";
+  case Message::Type::RequestTerrainPatch: return "RequestTerrainPatch";
+  case Message::Type::FlushTerrainPatch: return "FlushTerrainPatch";
   case Message::Type::SetMapLangIndex: return "SetMapLangIndex";
   case Message::Type::FlushCirclesPack: return "FlushCirclesPack";
   case Message::Type::CacheCirclesPack: return "CacheCirclesPack";

@@ -22,6 +22,8 @@ layout (binding = 0) uniform UBO
   vec2 u_angleCosSin;
   float u_arrowHalfWidth;
   float u_opacity;
+  vec4 u_terrainRow0;
+  vec4 u_terrainRow1;
 };
 
 const float kAntialiasingThreshold = 0.92;

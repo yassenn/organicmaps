@@ -18,6 +18,8 @@ layout (binding = 0) uniform UBO
   float u_zScale;
   float u_interpolation;
   float u_isOutlinePass;
+  vec4 u_terrainRow0;
+  vec4 u_terrainRow1;
 };
 
 // Analytic 45-degree hatch (protected areas, national parks, etc.). v_maskTexCoords is a world-anchored

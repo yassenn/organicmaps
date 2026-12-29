@@ -109,6 +109,8 @@ void GLProgramParamsSetter::Apply(ref_ptr<dp::GraphicsContext> context, ref_ptr<
   Parameter::CheckApply(guard, "u_modelView", params.m_modelView);
   Parameter::CheckApply(guard, "u_projection", params.m_projection);
   Parameter::CheckApply(guard, "u_pivotTransform", params.m_pivotTransform);
+  Parameter::CheckApply(guard, "u_terrainRow0", params.m_terrainRow0);
+  Parameter::CheckApply(guard, "u_terrainRow1", params.m_terrainRow1);
   Parameter::CheckApply(guard, "u_opacity", params.m_opacity);
   Parameter::CheckApply(guard, "u_zScale", params.m_zScale);
   Parameter::CheckApply(guard, "u_interpolation", params.m_interpolation);
@@ -125,6 +127,8 @@ void GLProgramParamsSetter::Apply(ref_ptr<dp::GraphicsContext> context, ref_ptr<
   Parameter::CheckApply(guard, "u_modelView", params.m_modelView);
   Parameter::CheckApply(guard, "u_projection", params.m_projection);
   Parameter::CheckApply(guard, "u_pivotTransform", params.m_pivotTransform);
+  Parameter::CheckApply(guard, "u_terrainRow0", params.m_terrainRow0);
+  Parameter::CheckApply(guard, "u_terrainRow1", params.m_terrainRow1);
   Parameter::CheckApply(guard, "u_routeParams", params.m_routeParams);
   Parameter::CheckApply(guard, "u_color", params.m_color);
   Parameter::CheckApply(guard, "u_maskColor", params.m_maskColor);
@@ -147,6 +151,8 @@ void GLProgramParamsSetter::Apply(ref_ptr<dp::GraphicsContext> context, ref_ptr<
   Parameter::CheckApply(guard, "u_modelView", params.m_modelView);
   Parameter::CheckApply(guard, "u_projection", params.m_projection);
   Parameter::CheckApply(guard, "u_pivotTransform", params.m_pivotTransform);
+  Parameter::CheckApply(guard, "u_terrainRow0", params.m_terrainRow0);
+  Parameter::CheckApply(guard, "u_terrainRow1", params.m_terrainRow1);
   Parameter::CheckApply(guard, "u_trafficParams", params.m_trafficParams);
   Parameter::CheckApply(guard, "u_outlineColor", params.m_outlineColorAligned);
   Parameter::CheckApply(guard, "u_outline", params.m_outline);
@@ -164,6 +170,8 @@ void GLProgramParamsSetter::Apply(ref_ptr<dp::GraphicsContext> context, ref_ptr<
   Parameter::CheckApply(guard, "u_modelView", params.m_modelView);
   Parameter::CheckApply(guard, "u_projection", params.m_projection);
   Parameter::CheckApply(guard, "u_pivotTransform", params.m_pivotTransform);
+  Parameter::CheckApply(guard, "u_terrainRow0", params.m_terrainRow0);
+  Parameter::CheckApply(guard, "u_terrainRow1", params.m_terrainRow1);
   Parameter::CheckApply(guard, "u_params", params.m_paramsAligned);
   Parameter::CheckApply(guard, "u_lineHalfWidth", params.m_lineHalfWidth);
   Parameter::CheckApply(guard, "u_maxRadius", params.m_maxRadius);
@@ -193,6 +201,8 @@ void GLProgramParamsSetter::Apply(ref_ptr<dp::GraphicsContext> context, ref_ptr<
   Parameter::CheckApply(guard, "u_modelView", params.m_modelView);
   Parameter::CheckApply(guard, "u_projection", params.m_projection);
   Parameter::CheckApply(guard, "u_pivotTransform", params.m_pivotTransform);
+  Parameter::CheckApply(guard, "u_terrainRow0", params.m_terrainRow0);
+  Parameter::CheckApply(guard, "u_terrainRow1", params.m_terrainRow1);
   Parameter::CheckApply(guard, "u_position", params.m_positionAligned);
   Parameter::CheckApply(guard, "u_accuracy", params.m_accuracy);
   Parameter::CheckApply(guard, "u_lineParams", params.m_lineParams);

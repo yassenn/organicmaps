@@ -656,6 +656,24 @@ void DrapeEngine::Allow3dMode(bool allowPerspectiveInNavigation, bool allow3dBui
                                   MessagePriority::Normal);
 }
 
+void DrapeEngine::SetTerrain3d(bool isEnabled, double exaggeration)
+{
+  m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread,
+                                  make_unique_dp<SetTerrain3dMessage>(isEnabled, exaggeration),
+                                  MessagePriority::Normal);
+}
+
+void DrapeEngine::SetThirdPersonView(bool isEnabled)
+{
+  m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread,
+                                  make_unique_dp<SetThirdPersonViewMessage>(isEnabled), MessagePriority::Normal);
+}
+
+void DrapeEngine::SetManualTilt(double angle)
+{
+  AddUserEvent(make_unique_dp<ManualTiltEvent>(ManualTiltEvent::Action::Set, angle));
+}
+
 void DrapeEngine::SetMapLangIndex(int8_t mapLangIndex)
 {
   m_threadCommutator->PostMessage(ThreadsCommutator::ResourceUploadThread,

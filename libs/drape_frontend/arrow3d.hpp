@@ -85,7 +85,8 @@ public:
 
   void SetPosition(m2::PointD const & position);
   void SetAzimuth(double azimuth);
-  /// Radians, the front goes up if positive. Only for a marker with a height, and on the tilted map.
+  /// Radians, the front goes up if positive. Only for a marker with a height, and on the tilted map. On the 3D terrain
+  /// it leans with the ground instead, as steep as that is drawn.
   void SetPitch(double pitch) { m_pitch = pitch; }
   void SetPositionObsolete(bool obsolete);
 
@@ -130,6 +131,16 @@ public:
                                                        dp::ApiVersion apiVersion) const;
 
 private:
+  // How the marker stands on the ground of the 3D terrain.
+  struct Stance
+  {
+    float m_pitch = 0.0f;  // The front goes up if positive.
+    float m_roll = 0.0f;   // The right-hand side goes up if positive.
+    float m_z = 0.0f;      // Normalized z of its center.
+  };
+  /// @param pixelsInUnit Pixels of the map plane in a unit of the mesh.
+  Stance GetStanceOnGround(ScreenBase const & screen, double pixelsInUnit, double direction) const;
+
   void RenderPass(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
                   Pass const & pass);
 
@@ -147,6 +158,8 @@ private:
   // From its center to the front and to the rear end of its wheels.
   float m_frontLength = 0.0f;
   float m_rearLength = 0.0f;
+  // From its middle to the side of its wheels.
+  float m_halfWidth = 0.0f;
 
   m2::PointD m_position;
   double m_azimuth = 0.0;

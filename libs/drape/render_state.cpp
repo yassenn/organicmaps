@@ -208,6 +208,14 @@ bool RenderState::operator!=(RenderState const & other) const
 }
 
 std::vector<glConst> TextureState::m_usedTextureTypes;
+std::string TextureState::m_sharedSamplerName;
+ref_ptr<Texture> TextureState::m_sharedTexture;
+
+void TextureState::SetSharedTexture(std::string const & samplerName, ref_ptr<Texture> texture)
+{
+  m_sharedSamplerName = samplerName;
+  m_sharedTexture = texture;
+}
 
 void TextureState::ApplyTextures(ref_ptr<GraphicsContext> context, RenderState const & state,
                                  ref_ptr<GpuProgram> program)
@@ -233,6 +241,14 @@ void TextureState::ApplyTextures(ref_ptr<GraphicsContext> context, RenderState c
         m_usedTextureTypes.push_back(tex->GetHardwareTexture()->GetTarget());
       }
     }
+    int sharedLoc = -1;
+    if (m_sharedTexture != nullptr && (sharedLoc = p->GetUniformLocation(m_sharedSamplerName)) >= 0)
+    {
+      GLFunctions::glActiveTexture(gl_const::GLTexture0 + slot);
+      m_sharedTexture->Bind(context);
+      GLFunctions::glUniformValuei(sharedLoc, slot);
+      m_usedTextureTypes.push_back(m_sharedTexture->GetHardwareTexture()->GetTarget());
+    }
   }
   else if (apiVersion == dp::ApiVersion::Metal)
   {
@@ -246,33 +262,44 @@ void TextureState::ApplyTextures(ref_ptr<GraphicsContext> context, RenderState c
     vulkanContext->ClearParamDescriptors();
     ref_ptr<dp::vulkan::VulkanGpuProgram> p = program;
     auto const & bindings = p->GetTextureBindings();
-    for (auto const & texture : state.GetTextures())
+    auto const applyTexture = [&](ref_ptr<Texture> texture, int8_t textureSlot, bool setFilter)
     {
-      if (texture.second == nullptr)
-        continue;
-
-      ref_ptr<dp::vulkan::VulkanTexture> t = texture.second->GetHardwareTexture();
+      ref_ptr<dp::vulkan::VulkanTexture> t = texture->GetHardwareTexture();
       if (t == nullptr)
       {
-        texture.second->UpdateState(context);
-        t = texture.second->GetHardwareTexture();
+        texture->UpdateState(context);
+        t = texture->GetHardwareTexture();
         CHECK(t != nullptr, ());
       }
       t->Bind(context);
-      t->SetFilter(state.GetTextureFilter());
+      if (setFilter)
+        t->SetFilter(state.GetTextureFilter());
 
       dp::vulkan::ParamDescriptor descriptor;
       descriptor.m_type = dp::vulkan::ParamDescriptor::Type::Texture;
       descriptor.m_imageDescriptor.imageView = t->GetTextureView();
       descriptor.m_imageDescriptor.sampler = vulkanContext->GetSampler(t->GetSamplerKey());
       descriptor.m_imageDescriptor.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+      descriptor.m_textureSlot = textureSlot;
+      descriptor.m_id = texture->GetID();
+      vulkanContext->ApplyParamDescriptor(std::move(descriptor));
+    };
+
+    for (auto const & texture : state.GetTextures())
+    {
+      if (texture.second == nullptr)
+        continue;
 
       auto const it = bindings.find(texture.first);
       CHECK(it != bindings.end(), (texture.first, " is not found in the program", p->GetName()));
-      descriptor.m_textureSlot = it->second;
+      applyTexture(texture.second, it->second, true /* setFilter */);
+    }
 
-      descriptor.m_id = texture.second->GetID();
-      vulkanContext->ApplyParamDescriptor(std::move(descriptor));
+    if (m_sharedTexture != nullptr)
+    {
+      auto const it = bindings.find(m_sharedSamplerName);
+      if (it != bindings.end())
+        applyTexture(m_sharedTexture, it->second, false /* setFilter */);
     }
   }
   else

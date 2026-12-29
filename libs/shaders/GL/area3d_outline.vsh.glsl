@@ -17,7 +17,11 @@ layout (binding = 0) uniform UBO
   float u_zScale;
   float u_interpolation;
   float u_isOutlinePass;
+  vec4 u_terrainRow0;
+  vec4 u_terrainRow1;
 };
+
+layout (binding = 4) uniform HIGH_P sampler2D u_terrainTex;
 
 #ifdef ENABLE_VTF
 layout (binding = 1) uniform sampler2D u_colorTex;
@@ -27,7 +31,7 @@ void main()
 {
   vec4 pos = vec4(a_position, 1.0) * u_modelView;
   pos.xyw = (pos * u_projection).xyw;
-  pos.z = a_position.z * u_zScale;
+  pos.z = a_position.z * u_zScale + terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, pos.xy, kTerrainGround);
   gl_Position = u_pivotTransform * pos;
 #ifdef VULKAN
   gl_Position.y = -gl_Position.y;

@@ -195,6 +195,13 @@ public:
   void AllowAutoZoom(bool allowAutoZoom);
 
   void Allow3dMode(bool allowPerspectiveInNavigation, bool allow3dBuildings, bool tiltInFreeDrive);
+  /// The 3D terrain: the map lifted to the ground heights when it is tilted, and the relief shaded.
+  /// @param exaggeration How many times higher the ground is drawn, besides what the zoom adds.
+  void SetTerrain3d(bool isEnabled, double exaggeration);
+  /// While driving the camera follows closer behind the position, see MyPositionController::SetThirdPersonView().
+  void SetThirdPersonView(bool isEnabled);
+  /// Tilts the map as the user does by hand, radians from the view straight down.
+  void SetManualTilt(double angle);
 
   void UpdateGpsTrackPoints(std::vector<df::GpsTrackPoint> && toAdd, std::vector<uint32_t> && toRemove);
   void ClearGpsTrackPoints();

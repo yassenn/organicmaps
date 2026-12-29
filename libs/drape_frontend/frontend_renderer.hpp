@@ -15,6 +15,7 @@
 #include "drape_frontend/route_renderer.hpp"
 #include "drape_frontend/search_mark_overlay_filter.hpp"
 #include "drape_frontend/threads_commutator.hpp"
+#include "drape_frontend/terrain/terrain_renderer.hpp"
 #include "drape_frontend/tile_background_renderer.hpp"
 #include "drape_frontend/traffic_renderer.hpp"
 #include "drape_frontend/transit_scheme_renderer.hpp"
@@ -186,6 +187,7 @@ private:
   void RefreshProjection(ScreenBase const & screen);
   void RefreshZScale(ScreenBase const & screen);
   void RefreshPivotTransform(ScreenBase const & screen);
+  void UpdateTerrain(ScreenBase const & screen);
   void RefreshBgColor();
 
   struct RenderLayer
@@ -346,6 +348,8 @@ private:
 
   drape_ptr<RouteRenderer> m_routeRenderer;
   drape_ptr<TileBackgroundRenderer> m_tileBackgroundRenderer;
+  TerrainRenderer m_terrainRenderer;
+  double m_terrainExaggeration = 1.0;
   drape_ptr<TrafficRenderer> m_trafficRenderer;
   drape_ptr<TransitSchemeRenderer> m_transitSchemeRenderer;
   drape_ptr<dp::Framebuffer> m_buildingsFramebuffer;

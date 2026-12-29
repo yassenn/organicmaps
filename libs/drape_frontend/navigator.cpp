@@ -68,6 +68,17 @@ void Navigator::CenterViewport(m2::PointD const & p)
     m_StartScreen.SetOrg(pt);
 }
 
+void Navigator::SetHeights(std::shared_ptr<m2::HeightField const> const & heights, double exaggeration,
+                           std::optional<m2::PointD> const & anchorPixel, bool isAnchorOnRoad)
+{
+  for (ScreenBase * screen : {&m_Screen, &m_StartScreen})
+  {
+    if (screen->GetHeights() != heights || screen->GetHeightExaggeration() != exaggeration)
+      screen->SetHeights(heights, exaggeration);
+    screen->SetHeightAnchor(anchorPixel, isAnchorOnRoad);
+  }
+}
+
 void Navigator::OnSize(int w, int h)
 {
   m2::RectD const & worldR = df::GetWorldRect();

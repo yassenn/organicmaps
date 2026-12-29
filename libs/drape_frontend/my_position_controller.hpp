@@ -117,6 +117,9 @@ public:
   /// In the Follow mode the map is moved to a center calculated for the tilt of that moment, so it waits.
   void SetTiltChanging(bool isChanging) { m_isTiltChanging = isChanging; }
   void EnableAutoZoomInRouting(bool enableAutoZoom);
+  /// The third-person view: with the automatic zoom the tilted camera follows closer behind the position, so
+  /// the position is larger and the ground rises higher around it.
+  void SetThirdPersonView(bool isEnabled) { m_isThirdPersonView = isEnabled; }
 
   void StopLocationFollow();
   void NextMode(ScreenBase const & screen);
@@ -144,6 +147,8 @@ public:
   bool IsRotationAvailable() const { return m_isDirectionAssigned; }
   bool IsInRouting() const { return m_isInRouting; }
   bool IsRouteFollowingActive() const;
+  /// Where the position is kept on the screen while a route is followed, in pixels of the viewport.
+  m2::PointD GetRoutingRotationPixelCenter() const;
   bool IsModeChangeViewport() const;
 
   bool IsWaitingForLocation() const;
@@ -165,7 +170,6 @@ private:
   void UpdateViewport(int zoomLevel);
   bool UpdateViewportWithAutoZoom();
   m2::PointD GetRotationPixelCenter() const;
-  m2::PointD GetRoutingRotationPixelCenter() const;
 
   void CreateAnim(m2::PointD const & oldPos, double oldAzimut, ScreenBase const & screen, double minDuration);
 
@@ -217,6 +221,7 @@ private:
   bool m_isTiltChanging = false;
   // The user left following a route for a look at the map from above.
   bool m_isRouteOverview = false;
+  bool m_isThirdPersonView = false;
   bool m_enableAutoZoomInRouting;
   double m_autoScale2d;
   double m_autoScale3d;

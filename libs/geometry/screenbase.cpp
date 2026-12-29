@@ -1,5 +1,6 @@
 #include "geometry/screenbase.hpp"
 #include "geometry/angles.hpp"
+#include "geometry/mercator.hpp"
 #include "geometry/transformations.hpp"
 
 #include "base/assert.hpp"
@@ -17,14 +18,20 @@ double constexpr kEndPerspectiveScale1 = 0.3e-5;
 double constexpr kEndPerspectiveScale2 = 0.13e-5;
 
 // The limit of the manual tilt where the automatic perspective gives less. The plane is 2.9 times larger than the
-// viewport at 40 degrees (3.7 at 45, 9.4 at 54), so a phone needs up to 49 tiles, as many as the automatic
-// perspective needs at most. With 45 degrees it would be 81.
+// viewport at 40 degrees (3.7 at 45, 9.4 at 54), so a phone needs up to 64 tiles, when the
+// automatic perspective needs up to 49. It is the same at every zoom, because the tiles grow with the scale.
 double constexpr kWideTiltLimit = math::pi * 40.0 / 180.0;
-// Full limit up to the view of a town (drawing zoom 12 on a phone), no tilt from three zoom levels above it.
-double constexpr kStartTiltLimitScale = 0.8e-4;
-double constexpr kEndTiltLimitScale = 8.0 * kStartTiltLimitScale;
+// Full limit up to the view of a country, a thousand km wide on a phone, then flat in two zoom levels. With 40 degrees
+// further on the plane would reach over a pole (from 0.02 at the latitude of 65 degrees) and the map would be moved.
+double constexpr kStartTiltLimitScale = 1.28e-2;
+double constexpr kEndTiltLimitScale = 4.0 * kStartTiltLimitScale;
 // Smaller angles are drawn flat: the projection degenerates at 0.
 double constexpr kMinTilt = 1.0e-3;
+
+// Metres in a pixel up to which the ground is drawn as high as it is, and the most it is exaggerated.
+double constexpr kTrueHeightsMetresInPixel = 4.0;
+double constexpr kMaxAutoExaggeration = 12.0;
+int constexpr kGroundSearchSteps = 6;
 
 ScreenBase::ScreenBase()
   : m_Org(320, 240)
@@ -93,6 +100,69 @@ void ScreenBase::UpdateDependentParameters()
     m_3dScale = CalculateScale3d(angle);
     SetRotationAngle(angle);
   }
+  UpdateHeightParameters();
+}
+
+void ScreenBase::SetHeights(std::shared_ptr<m2::HeightField const> heights, double exaggeration)
+{
+  m_heights = std::move(heights);
+  m_heightExaggeration = exaggeration;
+  UpdateHeightParameters();
+}
+
+void ScreenBase::SetHeightAnchor(std::optional<m2::PointD> const & viewportPixel, bool isOnRoad)
+{
+  m_heightAnchor = viewportPixel;
+  m_isHeightAnchorOnRoad = isOnRoad;
+  UpdateHeightParameters();
+}
+
+// static
+double ScreenBase::CalculateHeightExaggeration(double scale)
+{
+  double const metresInPixel = scale / mercator::Bounds::kDegreesInMeter;
+  return math::Clamp(std::sqrt(metresInPixel / kTrueHeightsMetresInPixel), 1.0, kMaxAutoExaggeration);
+}
+
+void ScreenBase::UpdateHeightParameters()
+{
+  m_refHeight = 0.0;
+  m_heightToZ = 0.0;
+  if (m_heights == nullptr || !m_isPerspective || m_3dAngleX == 0.0)
+    return;
+
+  m2::PointD const anchorPixel = P3dtoP(m_heightAnchor.value_or(m_ViewportRect.Center()));
+  m2::PointD const anchor = PtoG(anchorPixel);
+  double direction = m2::HeightField::kGround;
+  if (m_isHeightAnchorOnRoad)
+  {
+    m2::PointD const up = PtoG(anchorPixel - m2::PointD(0.0, 1.0)) - anchor;
+    direction = ang::AngleIn2PI(std::atan2(up.y, up.x));
+  }
+  m_refHeight = m_heights->GetHeight(anchor, direction);
+
+  // The mercator is stretched by 1 / cos(latitude), and the normalized z is in halves of the height of the viewport.
+  double const cosLat = std::max(0.05, std::cos(math::DegToRad(mercator::YToLat(mercator::ClampY(anchor.y)))));
+  m_heightToZ = m_heightExaggeration * CalculateHeightExaggeration(m_Scale) * mercator::Bounds::kDegreesInMeter /
+                cosLat * 2.0 / (m_Scale * m_ViewportRect.SizeY());
+}
+
+double ScreenBase::GetGroundZ(m2::PointD const & globalPt, double direction) const
+{
+  if (m_heightToZ == 0.0)
+    return 0.0;
+  return std::max((m_refHeight - m_heights->GetHeight(globalPt, direction)) * m_heightToZ, -kMaxGroundRise);
+}
+
+m2::PointD ScreenBase::P3dtoG(m2::PointD const & pt) const
+{
+  m2::PointD g = PtoG(P3dtoP(pt));
+  if (m_heightToZ == 0.0)
+    return g;
+  // The sight line meets the ground where the point of the plane under it has the height of the ground.
+  for (int i = 0; i < kGroundSearchSteps; ++i)
+    g = PtoG(P3dtoPOverPlane(pt, -GetGroundZ(g)));
+  return g;
 }
 
 // static
@@ -462,6 +532,7 @@ void ScreenBase::SetRotationAngle(double rotationAngle)
 
   m_Pto3d = scaleM * rotateM * translateM * projectionM;
   m_3dtoP = math::Inverse(m_Pto3d);
+  UpdateHeightParameters();
 }
 
 void ScreenBase::ResetPerspective()
@@ -494,8 +565,11 @@ m2::PointD ScreenBase::PtoP3d(m2::PointD const & pt, double ptZ) const
 {
   if (!m_isPerspective)
     return pt;
+  double z = ptZ * GetZScale();
+  if (m_heightToZ != 0.0)
+    z += GetGroundZ(PtoG(pt));
   Vector3dT const normalizedPoint{float(2.0 * pt.x / m_PixelRect.SizeX() - 1.0),
-                                  -float(2.0 * pt.y / m_PixelRect.SizeY() - 1.0), float(ptZ * GetZScale()), 1.0};
+                                  -float(2.0 * pt.y / m_PixelRect.SizeY() - 1.0), float(z), 1.0};
 
   Vector3dT const perspectivePoint = normalizedPoint * m_Pto3d;
 
@@ -514,6 +588,11 @@ m2::PointD ScreenBase::P3dtoP(m2::PointD const & pt) const
 
 m2::PointD ScreenBase::P3dtoP(m2::PointD const & pt, double ptZ) const
 {
+  return P3dtoPOverPlane(pt, ptZ * GetZScale());
+}
+
+m2::PointD ScreenBase::P3dtoPOverPlane(m2::PointD const & pt, double z) const
+{
   if (!m_isPerspective)
     return pt;
 
@@ -530,12 +609,12 @@ m2::PointD ScreenBase::P3dtoP(m2::PointD const & pt, double ptZ) const
     double const tanX = tan(m_3dAngleX);
     double cameraDistanceZ = cameraZ * (1.0 + (normalizedY + 1.0) * tanX / (cameraZ - normalizedY * tanX));
 
-    if (ptZ != 0.0)
+    if (z != 0.0)
     {
       double const t = sqrt(cameraZ * cameraZ + normalizedY * normalizedY);
       double const cosBeta = cameraZ / t;
       double const sinBeta = normalizedY / t;
-      double const dz = ptZ * GetZScale() * cosBeta / (cos(m_3dAngleX) * cosBeta - sin(m_3dAngleX) * sinBeta);
+      double const dz = z * cosBeta / (cos(m_3dAngleX) * cosBeta - sin(m_3dAngleX) * sinBeta);
 
       cameraDistanceZ -= dz;
     }

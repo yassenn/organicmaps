@@ -13,7 +13,11 @@ layout (binding = 0) uniform UBO
   vec4 u_params;
   float u_lineHalfWidth;
   float u_maxRadius;
+  vec4 u_terrainRow0;
+  vec4 u_terrainRow1;
 };
+
+layout (binding = 4) uniform HIGH_P sampler2D u_terrainTex;
 
 void main()
 {
@@ -22,7 +26,8 @@ void main()
                      a_normal.x * u_params.y + a_normal.y * u_params.x);
   vec2 shiftedPos = normal * u_params.z + pos.xy;
   pos = vec4(shiftedPos, a_position.z, 1.0) * u_projection;
-  gl_Position = applyPivotTransform(pos, u_pivotTransform, 0.0);
+  gl_Position = applyPivotTransform(pos, u_pivotTransform,
+                                    terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, pos.xy, kTerrainGround));
   vec2 offsets = abs(a_normal.zw);
   v_offsets = vec4(a_normal.zw, offsets - 1.0);
   v_color = a_color;

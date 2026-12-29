@@ -16,6 +16,7 @@
 
 #include "coding/reader.hpp"
 
+#include "geometry/angles.hpp"
 #include "geometry/screenbase.hpp"
 
 #include "base/math.hpp"
@@ -44,6 +45,13 @@ double constexpr kFullScaleAngle = math::DegToRad(15.0);
 // A road of 6%, already a steep one, has a slope of 3.4 degrees.
 double constexpr kPitchExaggeration = 2.5;
 double constexpr kMaxPitch = math::DegToRad(15.0);
+// On the 3D terrain. No road is steeper than this: what is, is the mountain next to a bend or over a tunnel.
+double constexpr kMaxGroundGrade = 0.4;
+// Zoomed out, the ground is drawn much steeper than it is. The marker does not stand up on its end there.
+double constexpr kMaxDrawnGrade = 0.7;
+// Metres between the ground and a road in a tunnel or on a bridge, from which on it does not lean with the ground
+// beside.
+double constexpr kLevelRoadHeight = 5.0;
 
 /// \returns from 0 on the flat map to 1.
 double GetTiltShare(double tilt)
@@ -382,6 +390,7 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
       {
         m_frontLength = std::max(m_frontLength, positions[i + 1]);
         m_rearLength = std::max(m_rearLength, -positions[i + 1]);
+        m_halfWidth = std::max(m_halfWidth, std::fabs(positions[i]));
       }
     }
     if (m_isFlat)
@@ -600,6 +609,50 @@ void Arrow3d::RenderPass(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::Prog
   mesh.Render(context, gpuProgram, GetState(pass), mng->GetParamsSetter(), params);
 }
 
+Arrow3d::Stance Arrow3d::GetStanceOnGround(ScreenBase const & screen, double pixelsInUnit, double direction) const
+{
+  double const center = screen.GetGroundZ(m_position, direction);
+  double const share = arrow3d::GetTiltShare(screen.GetRotationAngle());
+  double const front = m_frontLength * pixelsInUnit;
+  double const rear = m_rearLength * pixelsInUnit;
+  double const side = m_halfWidth * pixelsInUnit;
+  if (m_isFlat || front + rear <= 0.0 || side <= 0.0)
+    return {0.0f, 0.0f, static_cast<float>(center)};
+
+  // Up is negative. A unit of the normalized z is half of the height of the viewport.
+  double const pixelsInZ = 0.5 * screen.PixelRectIn3d().SizeY();
+  double const maxGrade = arrow3d::kMaxGroundGrade * screen.GetHeightExaggeration() *
+                          ScreenBase::CalculateHeightExaggeration(screen.GetScale());
+  // How many pixels higher than the center the ground is so many pixels away.
+  auto const getRise = [&](double angle, double pixels)
+  {
+    double const distance = pixels * screen.GetScale();
+    m2::PointD const pt = m_position + m2::PointD(std::cos(angle) * distance, std::sin(angle) * distance);
+    double const rise = (center - screen.GetGroundZ(pt, direction)) * pixelsInZ;
+    return math::Clamp(rise, -maxGrade * pixels, maxGrade * pixels);
+  };
+  double const frontRise = getRise(direction, front);
+  double const rearRise = getRise(direction + math::pi, rear);
+  double const rightRise = getRise(direction - math::pi2, side);
+  double const leftRise = getRise(direction + math::pi2, side);
+
+  // Beside a road in a tunnel or on a bridge there is no ground at its height.
+  double const roadHeight = std::fabs(screen.GetGroundZ(m_position) - center) / screen.GetHeightToZ();
+  double const besideShare = 1.0 - math::Clamp(roadHeight / arrow3d::kLevelRoadHeight, 0.0, 1.0);
+
+  // On a wide screen the height of the marker is drawn smaller, see postProjectionScale.
+  double const stretch = std::max(1.0, screen.PixelRect().SizeX() / screen.PixelRect().SizeY());
+  auto const getSlope = [&](double rise, double pixels)
+  { return share * stretch * math::Clamp(rise / pixels, -arrow3d::kMaxDrawnGrade, arrow3d::kMaxDrawnGrade); };
+  double const pitch = std::atan(getSlope(frontRise - rearRise, front + rear));
+  // The side is turned with the pitch.
+  double const roll = std::atan(getSlope(besideShare * (rightRise - leftRise), 2.0 * side) * std::cos(pitch));
+
+  // In a hollow it stands on its ends, on a top on its middle.
+  double const lift = std::max(0.0, (frontRise * rear + rearRise * front) / (front + rear));
+  return {static_cast<float>(pitch), static_cast<float>(roll), static_cast<float>(center - share * lift / pixelsInZ)};
+}
+
 std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const & screen, Pass const & pass,
                                                               dp::ApiVersion apiVersion) const
 {
@@ -625,13 +678,27 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   // The shadow stays on the map.
   bool const isShadow = pass.m_program == gpu::Program::Arrow3dShadow && !pass.m_isHalo;
   bool const isOnSlope = !m_isFlat && screen.isPerspective() && !isShadow;
-  auto const pitch = static_cast<float>(isOnSlope ? m_pitch * arrow3d::GetTiltShare(screen.GetRotationAngle()) : 0.0);
-  glm::quat const qPitch = glm::angleAxis(-pitch, glm::vec3{1.0f, 0.0f, 0.0f});
+  auto pitch = static_cast<float>(isOnSlope ? m_pitch * arrow3d::GetTiltShare(screen.GetRotationAngle()) : 0.0);
+
+  // On the 3D terrain the position is on the ground, or on the road it goes along: in a tunnel, on a bridge.
+  Stance stance;
+  bool const isOnTerrain = screen.GetHeightToZ() != 0.0;
+  if (isOnTerrain)
+  {
+    // The outline and the halo are larger, but stand as the marker does.
+    stance = GetStanceOnGround(screen, arrowScale / pass.m_scaleFactor * m_meshScale.y,
+                               ang::AngleIn2PI(math::pi2 - m_azimuth));
+    pitch = stance.m_pitch;
+  }
+  glm::quat const qPitch =
+      glm::angleAxis(-pitch, glm::vec3{1.0f, 0.0f, 0.0f}) * glm::angleAxis(stance.m_roll, glm::vec3{0.0f, 1.0f, 0.0f});
   auto const rotationMatrix = glm::mat4_cast(qz * qPitch * qy * qx);
 
   // It turns around its center: lift the lower end back onto the map. The outline is larger, but goes up by the same.
-  float const slopeLift =
-      (pitch > 0.0f ? m_rearLength : m_frontLength) * std::sin(std::fabs(pitch)) / static_cast<float>(pass.m_scaleFactor);
+  // The 3D terrain is as steep as the marker, nothing of it gets under the ground.
+  float const slopeLift = isOnTerrain ? 0.0f
+                                      : (pitch > 0.0f ? m_rearLength : m_frontLength) * std::sin(std::fabs(pitch)) /
+                                            static_cast<float>(pass.m_scaleFactor);
 
   qz = glm::angleAxis(static_cast<float>(m_meshEulerAngles.z), glm::vec3{0.0f, 0.0f, -1.0f});
   auto normalMatrix = glm::mat4_cast(qPitch * qz * qy * qx);
@@ -655,7 +722,8 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   m2::PointD const pos = screen.GtoP(m_position);
   auto const dX = static_cast<float>(2.0 * pos.x / screen.PixelRect().SizeX() - 1.0);
   auto const dY = static_cast<float>(2.0 * pos.y / screen.PixelRect().SizeY() - 1.0);
-  auto const postProjectionTranslationMatrix = glm::translate(glm::mat4(1.0f), glm::vec3{dX, -dY, pass.m_dz});
+  auto const postProjectionTranslationMatrix =
+      glm::translate(glm::mat4(1.0f), glm::vec3{dX, -dY, pass.m_dz + stance.m_z});
 
   auto modelTransform = postProjectionTranslationMatrix * postProjectionScaleMatrix * scaleMatrix * translationMatrix *
                         rotationMatrix * liftMatrix;

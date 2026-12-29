@@ -19,6 +19,8 @@ layout (binding = 0) uniform UBO
   float u_zScale;
   float u_opacity;
   float u_azimut;
+  vec4 u_terrainRow0;
+  vec4 u_terrainRow1;
 };
 
 const float kAntialiasingThreshold = 0.92;

@@ -26,6 +26,7 @@ import app.organicmaps.editor.ProfileActivity;
 import app.organicmaps.help.HelpActivity;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.Night3dLook;
+import app.organicmaps.sdk.Terrain3d;
 import app.organicmaps.sdk.PositionMarker;
 import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.editor.OsmOAuth;
@@ -87,6 +88,7 @@ public class SettingsPrefsFragment
     initTransliterationPrefsCallbacks();
     init3dModePrefsCallbacks();
     initNight3dLookPrefsCallbacks();
+    initTerrain3dPrefsCallbacks();
     initPositionMarkerPrefsCallbacks();
     initPerspectivePrefsCallbacks();
     initAutoZoomPrefsCallbacks();
@@ -431,6 +433,30 @@ public class SettingsPrefsFragment
       Framework.Params3dMode current = new Framework.Params3dMode();
       Framework.nativeGet3dMode(current);
       Framework.nativeSet3dMode(current.enabled, (Boolean) newValue);
+      return true;
+    });
+  }
+
+  private void initTerrain3dPrefsCallbacks()
+  {
+    final TwoStatePreference terrain = getPreference(getString(R.string.pref_terrain3d));
+    terrain.setChecked(Terrain3d.isEnabled());
+    terrain.setOnPreferenceChangeListener((preference, newValue) -> {
+      Terrain3d.setEnabled((Boolean) newValue);
+      return true;
+    });
+
+    final ListPreference height = getPreference(getString(R.string.pref_terrain3d_height));
+    height.setValue(String.valueOf(Terrain3d.getHeightLevel()));
+    height.setOnPreferenceChangeListener((preference, newValue) -> {
+      Terrain3d.setHeightLevel(Integer.parseInt((String) newValue));
+      return true;
+    });
+
+    final TwoStatePreference thirdPerson = getPreference(getString(R.string.pref_third_person_view));
+    thirdPerson.setChecked(Terrain3d.isThirdPersonView());
+    thirdPerson.setOnPreferenceChangeListener((preference, newValue) -> {
+      Terrain3d.setThirdPersonView((Boolean) newValue);
       return true;
     });
   }

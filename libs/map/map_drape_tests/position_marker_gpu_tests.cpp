@@ -17,12 +17,16 @@
 #include "coding/reader.hpp"
 #include "coding/serdes_json.hpp"
 
+#include "geometry/height_field.hpp"
+#include "geometry/mercator.hpp"
 #include "geometry/screenbase.hpp"
 
 #include "base/logging.hpp"
 #include "base/math.hpp"
 #include "base/scope_guard.hpp"
 #include "base/visitor.hpp"
+
+#include <QtGui/QPainter>
 
 #include <algorithm>
 #include <cmath>
@@ -602,6 +606,220 @@ UNIT_TEST(PositionMarkerGpu_OnlyCarsAreTurnedByTheSlope)
       TEST_LESS(std::fabs(getHeightOnScreen(-kClimb, front) - levelFront), 0.02, (marker.m_name));
     }
   });
+}
+
+// Ground that is as steep everywhere, 500 m high at |pos|, with a level road through it if there is a tunnel.
+class PlaneField : public m2::HeightField
+{
+public:
+  PlaneField(m2::PointD const & pos, double eastGrade, double northGrade, bool hasTunnel = false)
+    : m_pos(pos)
+    , m_grade(eastGrade, northGrade)
+    , m_hasTunnel(hasTunnel)
+  {}
+
+  double GetHeight(m2::PointD const & pt, double direction) const override
+  {
+    if (m_hasTunnel && direction >= 0.0)
+      return 400.0;
+    // Metres of the mercator plane: as ScreenBase takes them at the anchor.
+    double const cosLat = std::cos(math::DegToRad(mercator::YToLat(m_pos.y)));
+    m2::PointD const d = (pt - m_pos) * (cosLat / mercator::Bounds::kDegreesInMeter);
+    return 500.0 + d.x * m_grade.x + d.y * m_grade.y;
+  }
+
+private:
+  m2::PointD const m_pos;
+  m2::PointD const m_grade;
+  bool const m_hasTunnel;
+};
+
+// The marker is kept in one place on the screen, as in navigation.
+ScreenBase MakeTerrainScreen(std::shared_ptr<m2::HeightField const> heights, m2::PointD const & pos, double tilt,
+                             double exaggeration, m2::RectI const & size = {0, 0, kSize, kSize})
+{
+  ScreenBase screen;
+  screen.OnSize(size);
+  screen.SetFromParams(pos, 0.0 /* angle */, df::GetScreenScale(17.0));
+  screen.ApplyPerspective(math::DegToRad(tilt), math::DegToRad(tilt), math::pi / 3.0);
+  m2::PointD const anchor(size.SizeX() * 0.5, size.SizeY() * 0.6);
+  screen.MatchGandP3d(pos, anchor);
+  screen.SetHeightAnchor(anchor, true /* isOnRoad */);
+  screen.SetHeights(std::move(heights), exaggeration);
+  return screen;
+}
+
+UNIT_TEST(PositionMarkerGpu_CarStandsOnTheTerrain)
+{
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+  SetStyle(MapStyleVehicleDay3d);
+
+  m2::PointD const pos(1.0, 40.0);
+  df::test_support::ShapeTestFixture fixture;
+  fixture.Render("marker-terrain", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+  {
+    for (auto const & car : position_marker::kCars)
+    {
+      for (int const size : {50, 100, 250})
+      {
+        position_marker::CarLook const look{dp::Color(0x1E, 0x96, 0xF0, 0xFF), size};
+        auto const shape = TakeOverOnRender(f, LoadOnBackend(f, position_marker::GetCarDecl(car, look)));
+        shape->SetPosition(pos);
+        // It comes from the grade of the road, and must not be added to the lean of the ground.
+        shape->SetPitch(math::DegToRad(10.0));
+
+        for (double const azimuth : {0.0, math::DegToRad(60.0), math::DegToRad(200.0)})
+        {
+          shape->SetAzimuth(azimuth);
+          for (auto const & grade : {m2::PointD(0.0, 0.15), {0.0, -0.15}, {0.12, 0.0}, {-0.1, 0.1}})
+          {
+            for (double const exaggeration : {1.0, 2.0})
+            {
+              auto const heights = std::make_shared<PlaneField>(pos, grade.x, grade.y);
+              for (auto const & rect : {m2::RectI(0, 0, kSize, kSize), m2::RectI(0, 0, 2 * kSize, kSize)})
+              {
+                auto const screen = MakeTerrainScreen(heights, pos, 45.0, exaggeration, rect);
+                TEST(screen.GetHeightToZ() != 0.0, ());
+                auto const passes = shape->GetPasses(true /* isPerspective */, true /* routingMode */);
+                TEST(passes.front().m_isHalo && passes.front().m_lift == 0.0f, ());
+                for (auto const & pass : {passes.front(), passes.back()})  // The halo and the body.
+                {
+                  // Without the perspective: normalized z, up is negative.
+                  glm::mat4 const view = glm::make_mat4x4(screen.Pto3dMatrix().m_data);
+                  auto const toMap =
+                      glm::inverse(view) * shape->CalculateTransform(screen, pass, dp::ApiVersion::OpenGLES3).first;
+                  // The middle, both ends and the wheels.
+                  for (glm::vec2 const & point :
+                       {glm::vec2{0.0f, 0.0f}, {0.0f, 0.8f}, {0.0f, -0.8f}, {0.35f, 0.6f}, {-0.35f, -0.6f}})
+                  {
+                    glm::vec4 const q = toMap * glm::vec4(point, 0.0f, 1.0f);
+                    m2::PointD const pixel((q.x / q.w + 1.0) * 0.5 * screen.PixelRect().SizeX(),
+                                           (1.0 - q.y / q.w) * 0.5 * screen.PixelRect().SizeY());
+                    double const over = screen.GetGroundZ(screen.PtoG(pixel)) - q.z / q.w;
+                    // In pixels: neither over the ground nor in it.
+                    TEST_LESS(std::fabs(over) * 0.5 * screen.PixelRectIn3d().SizeY(), 1.0,
+                              (std::string(car.m_id), size, azimuth, grade, exaggeration, point.x, point.y));
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // In a tunnel through a steep mountain the road is level, and so is the car.
+        shape->SetAzimuth(0.0);
+        auto const tunnel =
+            MakeTerrainScreen(std::make_shared<PlaneField>(pos, 0.3, 0.3, true /* hasTunnel */), pos, 45.0, 1.0);
+        ScreenBase level = tunnel;
+        level.SetHeights(nullptr, 1.0);
+        shape->SetPitch(0.0);
+        auto const body = shape->GetPasses(true, true).back();
+        for (glm::vec3 const & point : {glm::vec3{0.0f, 0.8f, 0.0f}, {0.35f, -0.6f, 0.0f}, {0.0f, 0.0f, -0.4f}})
+        {
+          auto const diff = GetOnScreen(*shape, tunnel, body, point) - GetOnScreen(*shape, level, body, point);
+          TEST_LESS(glm::length(diff), 1e-3f, (std::string(car.m_id), size, point.y));
+        }
+      }
+    }
+
+    // The arrow is where the ground is, and does not lean.
+    auto const arrow = TakeOverOnRender(f, LoadOnBackend(f, GetMarkers().front().m_decl));
+    arrow->SetPosition(pos);
+    arrow->SetAzimuth(0.0);
+    auto const slope = MakeTerrainScreen(std::make_shared<PlaneField>(pos, 0.1, 0.2), pos, 45.0, 1.0);
+    ScreenBase level = slope;
+    level.SetHeights(nullptr, 1.0);
+    auto const pass = arrow->GetPasses(true, true).back();
+    for (glm::vec3 const & point : {glm::vec3{0.0f, 0.8f, 0.0f}, {0.35f, -0.6f, 0.0f}})
+      TEST_LESS(glm::length(GetOnScreen(*arrow, slope, pass, point) - GetOnScreen(*arrow, level, pass, point)), 1e-4f,
+                ());
+  });
+}
+
+// Not a check: a car with a halo on a slope of the 3D terrain, with ARROW_TEST_IMAGES only.
+UNIT_TEST(PositionMarkerGpu_TerrainPictures)
+{
+  char const * dir = std::getenv("ARROW_TEST_IMAGES");
+  if (dir == nullptr)
+    return;
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+
+  m2::PointD const pos(1.0, 40.0);
+  for (auto const style : {MapStyleVehicleDay3d, MapStyleVehicleNight3d})
+  {
+    SetStyle(style);
+    dp::Color const ground(drule::GetCurrentRules().GetBgColor(17), 255);
+    for (auto const & [what, grade] : {std::make_pair("climb", m2::PointD(0.0, 0.2)), {"side", {0.2, 0.05}}})
+    {
+      for (int const size : {100, 250})
+      {
+        auto const screen =
+            MakeTerrainScreen(std::make_shared<PlaneField>(pos, grade.x, grade.y), pos, 50.0, 1.0 /* exaggeration */);
+        // The map plane as squares, as the shaders lift it.
+        QImage map(kSize, kSize, QImage::Format_RGB32);
+        map.fill(QColor(ground.GetRed(), ground.GetGreen(), ground.GetBlue()));
+        QPainter painter(&map);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(QColor(128, 140, 150), 1));
+        double const step = 40.0 * screen.GetScale();
+        for (int i = -12; i <= 12; ++i)
+        {
+          for (int k = -12; k < 12; ++k)
+          {
+            auto const at = [&](int x, int y)
+            {
+              m2::PointD const p = screen.PtoP3d(screen.GtoP(pos + m2::PointD(x * step, y * step)));
+              return QPointF(p.x, p.y);
+            };
+            painter.drawLine(at(i, k), at(i, k + 1));
+            painter.drawLine(at(k, i), at(k + 1, i));
+          }
+        }
+        painter.end();
+
+        position_marker::CarLook const look{dp::Color(0x1E, 0x96, 0xF0, 0xFF), size};
+        auto const decl = position_marker::GetCarDecl(position_marker::kCars[0], look);
+        QImage drawn[2];
+        for (int i : {0, 1})
+        {
+          df::test_support::ShapeTestFixture fixture;
+          fixture.Render("marker-terrain-picture", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+          {
+            f.SetBackground(i == 0 ? dp::Color::Black() : dp::Color::White());
+            auto const shape = TakeOverOnRender(f, LoadOnBackend(f, decl));
+            shape->SetPosition(pos);
+            shape->SetAzimuth(0.0);
+            f.AddDrawing([shape, screen](auto context, auto programs)
+            { shape->Render(context, programs, screen, true /* routingMode */); });
+          });
+          drawn[i] = fixture.GetLastImage().convertToFormat(QImage::Format_RGB32);
+        }
+        if (drawn[0].isNull())
+          return;  // No usable GL here.
+        // How much of the ground shows through is what differs between the two.
+        for (int y = 0; y < kSize; ++y)
+        {
+          for (int x = 0; x < kSize; ++x)
+          {
+            QColor const black = drawn[0].pixelColor(x, y);
+            double const through = (drawn[1].pixelColor(x, y).green() - black.green()) / 255.0;
+            QColor const under = map.pixelColor(x, y);
+            auto const mix = [&](int over, int below)
+            { return math::Clamp(static_cast<int>(over + through * below), 0, 255); };
+            map.setPixelColor(x, y,
+                              QColor(mix(black.red(), under.red()), mix(black.green(), under.green()),
+                                     mix(black.blue(), under.blue())));
+          }
+        }
+        map.save(QString::fromStdString(std::string(dir) + "/terrain-" + what + "-" + std::to_string(size) + "-" +
+                                        DebugPrint(style) + ".png"));
+      }
+    }
+  }
 }
 
 UNIT_TEST(PositionMarkerGpu_CarOnASlope)
