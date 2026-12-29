@@ -31,8 +31,10 @@
 #include "geometry/triangle2d.hpp"
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -285,6 +287,8 @@ private:
   drape_ptr<FrontendRenderer> m_frontend;
   drape_ptr<BackendRenderer> m_backend;
   drape_ptr<ThreadsCommutator> m_threadCommutator;
+  // See Arrow3dRecacheMessage.
+  std::shared_ptr<std::atomic<uint32_t>> const m_lastArrow3dChange = std::make_shared<std::atomic<uint32_t>>(0);
   drape_ptr<dp::TextureManager> m_textureManager;
   drape_ptr<RequestedTiles> m_requestedTiles;
   location::TMyPositionModeChanged m_myPositionModeChanged;

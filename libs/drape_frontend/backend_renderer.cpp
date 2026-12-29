@@ -683,6 +683,8 @@ void BackendRenderer::AcceptMessage(ref_ptr<Message> message)
   case Message::Type::Arrow3dRecache:
   {
     ref_ptr<Arrow3dRecacheMessage> msg = message;
+    if (msg->IsOutdated())
+      break;
 
     m_arrow3dCustomDecl = msg->GetArrow3dCustomDecl();
 

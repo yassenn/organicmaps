@@ -978,9 +978,10 @@ void DrapeEngine::UpdateMyPositionRoutingOffset(bool useDefault, int offsetY)
 
 void DrapeEngine::SetCustomArrow3d(std::optional<Arrow3dCustomDecl> arrow3dCustomDecl)
 {
-  m_threadCommutator->PostMessage(ThreadsCommutator::ResourceUploadThread,
-                                  make_unique_dp<Arrow3dRecacheMessage>(std::move(arrow3dCustomDecl)),
-                                  MessagePriority::High);
+  m_threadCommutator->PostMessage(
+      ThreadsCommutator::ResourceUploadThread,
+      make_unique_dp<Arrow3dRecacheMessage>(std::move(arrow3dCustomDecl), m_lastArrow3dChange),
+      Arrow3dRecacheMessage::kPriority);
 }
 
 void DrapeEngine::AddTileBackgroundImage(std::string const & uid, uint32_t width, uint32_t height,

@@ -1,6 +1,7 @@
 #include "testing/testing.hpp"
 
 #include "drape_frontend/message_queue.hpp"
+#include "drape_frontend/message_subclasses.hpp"
 
 #ifdef DRAPE_QUEUE_TRACE
 #include "drape_frontend/message_acceptor.hpp"
@@ -135,6 +136,29 @@ UNIT_TEST(MessageQueue_PriorityOrder)
   TEST_EQUAL(PopId(queue), 3, ());
   TEST_EQUAL(PopId(queue), 1, ());
   TEST_EQUAL(PopId(queue), 2, ());
+  TEST(queue.PopMessage(false) == nullptr, ());
+}
+
+// Several changes of the position marker while the map is hidden, the last one wins and only it is loaded.
+UNIT_TEST(MessageQueue_LastMarkerChangeWins)
+{
+  auto const last = std::make_shared<std::atomic<uint32_t>>(0);
+  df::MessageQueue queue;
+  for (float const scale : {1.0f, 1.5f, 2.0f})
+  {
+    df::Arrow3dCustomDecl decl;
+    decl.m_scale.x = scale;
+    queue.PushMessage(make_unique_dp<df::Arrow3dRecacheMessage>(decl, last), df::Arrow3dRecacheMessage::kPriority);
+  }
+
+  for (float const scale : {1.0f, 1.5f, 2.0f})
+  {
+    auto const msg = queue.PopMessage(false /* waitForMessage */);
+    TEST(msg != nullptr, ());
+    auto const & change = static_cast<df::Arrow3dRecacheMessage const &>(*msg);
+    TEST_EQUAL(change.GetArrow3dCustomDecl()->m_scale.x, scale, ());
+    TEST_EQUAL(change.IsOutdated(), scale != 2.0f, ());
+  }
   TEST(queue.PopMessage(false) == nullptr, ());
 }
 

@@ -556,7 +556,7 @@ UNIT_TEST(PositionMarkerGpu_OnlyCarsAreTurnedByTheSlope)
   df::test_support::ShapeTestFixture fixture;
   fixture.Render("marker-slope", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
   {
-    for (auto const & marker : GetMarkers())
+    for (auto const & marker : GetMarkersAndHalos())
     {
       bool const isCar = marker.m_name != "arrow";
       auto const shape = TakeOverOnRender(f, LoadOnBackend(f, marker.m_decl));
@@ -574,8 +574,9 @@ UNIT_TEST(PositionMarkerGpu_OnlyCarsAreTurnedByTheSlope)
             auto const level = GetOnScreen(*shape, screen, pass, point);
             shape->SetPitch(kClimb);
             auto const climb = GetOnScreen(*shape, screen, pass, point);
+            // The halo leans with the car, the outline does not.
             bool const isTurned =
-                isCar && screen.isPerspective() && pass.m_program != gpu::Program::Arrow3dShadow;
+                isCar && screen.isPerspective() && (HasHalo(marker) || pass.m_program != gpu::Program::Arrow3dShadow);
             TEST_EQUAL(level != climb, isTurned, (marker.m_name, screen.isPerspective(), ProgramName(pass)));
           }
         }

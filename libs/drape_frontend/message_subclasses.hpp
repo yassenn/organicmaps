@@ -34,6 +34,7 @@
 #include "geometry/rect2d.hpp"
 #include "geometry/triangle2d.hpp"
 
+#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <functional>
@@ -1474,16 +1475,29 @@ private:
 class Arrow3dRecacheMessage : public Message
 {
 public:
-  Arrow3dRecacheMessage(std::optional<Arrow3dCustomDecl> arrow3dCustomDecl)
+  // Changes wait in the queue while the map is hidden. They must be processed in the order they were made.
+  static MessagePriority constexpr kPriority = MessagePriority::Normal;
+
+  // Number of the last change, shared by all messages of an engine.
+  using Counter = std::shared_ptr<std::atomic<uint32_t>>;
+
+  Arrow3dRecacheMessage(std::optional<Arrow3dCustomDecl> arrow3dCustomDecl, Counter const & last)
     : m_arrow3dCustomDecl(std::move(arrow3dCustomDecl))
+    , m_last(last)
+    , m_number(++*last)
   {}
 
   Type GetType() const override { return Type::Arrow3dRecache; }
 
   std::optional<Arrow3dCustomDecl> const & GetArrow3dCustomDecl() const { return m_arrow3dCustomDecl; }
 
+  // A newer change is on its way, there is no need to load the mesh and the texture of this one.
+  bool IsOutdated() const { return m_number != *m_last; }
+
 private:
   std::optional<Arrow3dCustomDecl> m_arrow3dCustomDecl;
+  Counter const m_last;
+  uint32_t const m_number;
 };
 
 class AddTileBackgroundImageMessage : public Message

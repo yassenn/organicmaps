@@ -11,12 +11,11 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.annotation.ColorInt
@@ -25,6 +24,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceViewHolder
 import app.organicmaps.R
 import app.organicmaps.sdk.PositionMarker
+import com.google.android.material.R as MaterialR
 import com.google.android.material.color.MaterialColors
 
 /** How the marker car looks: which one, its size in percent and its halo, null for none. */
@@ -158,6 +158,8 @@ class HaloColorPreference(context: Context, attrs: AttributeSet?) : Preference(c
 
     @ColorInt
     private var color = 0
+    private val presets = context.resources.getIntArray(R.array.marker_halo_colors)
+    private var row: LinearLayout? = null
 
     init {
         layoutResource = R.layout.preference_halo_color
@@ -165,67 +167,67 @@ class HaloColorPreference(context: Context, attrs: AttributeSet?) : Preference(c
         isPersistent = false
     }
 
+    /** Changes the circles in place, so that a screen reader stays on the one just tapped. */
     fun setColor(@ColorInt color: Int) {
-        if (color == this.color) return
         this.color = color
-        notifyChanged()
+        update()
     }
 
     override fun onBindViewHolder(holder: PreferenceViewHolder) {
         super.onBindViewHolder(holder)
         val row = holder.findViewById(R.id.halo_colors) as LinearLayout
-        row.removeAllViews()
-        val presets = context.resources.getIntArray(R.array.marker_halo_colors)
-        val names = context.resources.getStringArray(R.array.marker_halo_color_names)
-        for ((preset, name) in presets.zip(names)) {
-            row.addView(circle(row, preset, name, preset == color) { listener?.onHaloColorPicked(preset) })
+        this.row = row
+        if (row.childCount == 0) {
+            for (name in context.resources.getStringArray(R.array.marker_halo_color_names)) row.addView(circle(name))
+            row.addView(circle(context.getString(R.string.marker_halo_custom_color)))
         }
-        val own = color !in presets
-        val custom = circle(
-            row,
-            if (own) color else MaterialColors.getColor(row, com.google.android.material.R.attr.colorSurface),
-            context.getString(R.string.marker_halo_custom_color),
-            own,
-        ) { listener?.onCustomHaloColor() }
-        custom.addView(
-            ImageView(context).apply {
-                setImageResource(R.drawable.ic_plus)
-                scaleType = ImageView.ScaleType.CENTER
-                val dark = own && MaterialColors.isColorLight(color)
-                setColorFilter(
-                    when {
-                        !own -> MaterialColors.getColor(row, android.R.attr.textColorSecondary)
-                        dark -> 0xFF000000.toInt()
-                        else -> 0xFFFFFFFF.toInt()
-                    },
-                )
-            },
-        )
-        row.addView(custom)
+        for ((i, preset) in presets.withIndex()) {
+            row.getChildAt(i).setOnClickListener { listener?.onHaloColorPicked(preset) }
+        }
+        row.getChildAt(presets.size).setOnClickListener { listener?.onCustomHaloColor() }
+        update()
     }
 
-    private fun circle(row: View, @ColorInt fill: Int, name: String, isPicked: Boolean, onClick: () -> Unit) =
-        FrameLayout(context).apply {
-            val dp = resources.displayMetrics.density
-            layoutParams = ViewGroup.LayoutParams((TOUCH_DP * dp).toInt(), (TOUCH_DP * dp).toInt())
-            // The thin line is for a white circle on a white screen.
-            val circle = oval(fill, dp.toInt().coerceAtLeast(1), RIM)
-            val inset = (9 * dp).toInt()
-            background = if (isPicked) {
-                val accent = MaterialColors.getColor(row, androidx.appcompat.R.attr.colorAccent)
-                val ring = oval(Color.TRANSPARENT, (3 * dp).toInt(), accent)
-                LayerDrawable(arrayOf(circle, ring)).apply {
-                    setLayerInset(0, inset, inset, inset, inset)
-                    val outer = (3 * dp).toInt()
-                    setLayerInset(1, outer, outer, outer, outer)
-                }
-            } else {
-                InsetDrawable(circle, inset)
-            }
-            contentDescription = name
-            isSelected = isPicked
-            setOnClickListener { onClick() }
+    private fun update() {
+        val row = row ?: return
+        for ((i, preset) in presets.withIndex()) paint(row.getChildAt(i), preset, preset == color)
+
+        val own = color !in presets
+        val custom = row.getChildAt(presets.size) as ImageView
+        paint(custom, if (own) color else MaterialColors.getColor(row, MaterialR.attr.colorSurface), own)
+        custom.setImageResource(R.drawable.ic_plus)
+        custom.setColorFilter(
+            when {
+                !own -> MaterialColors.getColor(row, android.R.attr.textColorSecondary)
+                MaterialColors.isColorLight(color) -> Color.BLACK
+                else -> Color.WHITE
+            },
+        )
+    }
+
+    private fun circle(name: String) = ImageButton(context).apply {
+        val size = (TOUCH_DP * resources.displayMetrics.density).toInt()
+        layoutParams = ViewGroup.LayoutParams(size, size)
+        scaleType = ImageView.ScaleType.CENTER
+        contentDescription = name
+    }
+
+    private fun paint(circle: View, @ColorInt fill: Int, isPicked: Boolean) {
+        val dp = circle.resources.displayMetrics.density
+        // The thin line is for a white circle on a white screen.
+        val layers = mutableListOf(oval(fill, dp.toInt().coerceAtLeast(1), RIM) to (9 * dp).toInt())
+        if (isPicked) {
+            val accent = MaterialColors.getColor(circle, androidx.appcompat.R.attr.colorAccent)
+            layers += oval(Color.TRANSPARENT, (3 * dp).toInt(), accent) to (3 * dp).toInt()
         }
+        circle.background = LayerDrawable(layers.map { it.first }.toTypedArray()).apply {
+            for ((i, layer) in layers.withIndex()) {
+                setLayerInset(i, layer.second, layer.second, layer.second, layer.second)
+            }
+        }
+        circle.setPadding(0, 0, 0, 0)
+        circle.isSelected = isPicked
+    }
 
     private fun oval(@ColorInt fill: Int, stroke: Int, @ColorInt line: Int) = GradientDrawable().apply {
         shape = GradientDrawable.OVAL

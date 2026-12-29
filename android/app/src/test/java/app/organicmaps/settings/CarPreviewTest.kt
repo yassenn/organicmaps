@@ -8,7 +8,6 @@ import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import androidx.preference.Preference
 import androidx.preference.PreferenceManager
 import androidx.preference.PreferenceViewHolder
@@ -125,7 +124,12 @@ class CarPreviewTest {
         for (i in 0 until circles.childCount) circles.getChildAt(i).performClick()
         assertEquals(presets.toList(), picked)
         assertEquals(1, custom)
-        assertTrue(circles.getChildAt(presets.size) is FrameLayout)
+
+        // The same views after a pick, for the focus of a screen reader.
+        val first = circles.getChildAt(0)
+        preference.setColor(presets[0])
+        assertTrue(first === circles.getChildAt(0) && first.isSelected)
+        assertEquals(1, (0 until circles.childCount).count { circles.getChildAt(it).isSelected })
     }
 
     @Test
