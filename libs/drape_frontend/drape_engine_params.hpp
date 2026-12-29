@@ -4,12 +4,24 @@
 
 #include "geometry/point3d.hpp"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 
 namespace df
 {
 // Declaration for custom Arrow3D object.
+/// Where a marker with a height is seen from on a tilted map. The flat arrow always lies on the map.
+enum class Arrow3dView : uint8_t
+{
+  /// By the camera of the map, from its place on the screen: low on the screen it is much more from above.
+  Camera,
+  /// As far off its top as the map is tilted, at every place.
+  MapTilt,
+  /// Lower than that, about 70 degrees off its top on the most tilted map.
+  Low
+};
+
 struct Arrow3dCustomDecl
 {
   // Path to arrow mesh .OBJ file.
@@ -51,5 +63,7 @@ struct Arrow3dCustomDecl
   // Colour of a soft glow around the marker, drawn in every mode and instead of the outline.
   // Shadow mesh must exist, its intensity is that of the glow.
   std::optional<dp::Color> m_haloColor;
+
+  Arrow3dView m_view = Arrow3dView::MapTilt;
 };
 }  // namespace df

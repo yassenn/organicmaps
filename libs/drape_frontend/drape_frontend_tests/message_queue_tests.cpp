@@ -148,6 +148,7 @@ UNIT_TEST(MessageQueue_LastMarkerChangeWins)
   {
     df::Arrow3dCustomDecl decl;
     decl.m_scale.x = scale;
+    decl.m_view = scale == 2.0f ? df::Arrow3dView::Low : df::Arrow3dView::Camera;
     queue.PushMessage(make_unique_dp<df::Arrow3dRecacheMessage>(decl, last), df::Arrow3dRecacheMessage::kPriority);
   }
 
@@ -157,6 +158,7 @@ UNIT_TEST(MessageQueue_LastMarkerChangeWins)
     TEST(msg != nullptr, ());
     auto const & change = static_cast<df::Arrow3dRecacheMessage const &>(*msg);
     TEST_EQUAL(change.GetArrow3dCustomDecl()->m_scale.x, scale, ());
+    TEST_EQUAL(change.GetArrow3dCustomDecl()->m_view == df::Arrow3dView::Low, scale == 2.0f, ());
     TEST_EQUAL(change.IsOutdated(), scale != 2.0f, ());
   }
   TEST(queue.PopMessage(false) == nullptr, ());

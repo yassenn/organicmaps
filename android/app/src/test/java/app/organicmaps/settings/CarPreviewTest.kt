@@ -4,15 +4,20 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
+import androidx.preference.ListPreference
 import androidx.preference.Preference
+import androidx.preference.PreferenceGroupAdapter
 import androidx.preference.PreferenceManager
 import androidx.preference.PreferenceViewHolder
 import androidx.preference.SeekBarPreference
 import androidx.preference.TwoStatePreference
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import app.organicmaps.R
 import app.organicmaps.sdk.PositionMarker
 import java.io.File
@@ -142,5 +147,57 @@ class CarPreviewTest {
         assertFalse(row<TwoStatePreference>(R.string.pref_marker_halo).isPersistent)
         assertNotNull(row<HaloColorPreference>(R.string.pref_marker_halo_color))
         assertNotNull(row<CarPreviewPreference>(R.string.pref_marker_car_preview))
+    }
+
+    @Test
+    fun `the lower view needs the tilt to be followed and keeps its value`() {
+        // As PreferenceFragmentCompat does.
+        val theme = TypedValue()
+        context.theme.resolveAttribute(androidx.preference.R.attr.preferenceTheme, theme, true)
+        val overlay = theme.resourceId.takeIf { it != 0 } ?: androidx.preference.R.style.PreferenceThemeOverlay
+        context.theme.applyStyle(overlay, false)
+        val manager = PreferenceManager(context)
+        val screen = manager.inflateFromResource(context, R.xml.prefs_main, null)
+        manager.setPreferences(screen)
+        fun <T : Preference> row(key: Int): T = screen.findPreference<T>(context.getString(key))!!
+        val follow = row<TwoStatePreference>(R.string.pref_marker_follow_tilt)
+        val low = row<TwoStatePreference>(R.string.pref_marker_low_view)
+        val order = listOf(row<SeekBarPreference>(R.string.pref_marker_car_size), follow, low)
+        assertEquals(order.map { it.order }.sorted().distinct(), order.map { it.order })
+        assertFalse(follow.isPersistent || low.isPersistent)
+        screen.onAttached()
+
+        // What the settings screen shows for every saved value, see SettingsPrefsFragment.
+        for (isFollowed in listOf(true, false, true)) {
+            for (isLow in listOf(false, true)) {
+                follow.isChecked = isFollowed
+                low.isChecked = isLow
+                assertEquals(isFollowed, low.isEnabled)
+                assertEquals(isLow, low.isChecked)
+            }
+        }
+
+        // The rows of the car, for a look at them.
+        row<ListPreference>(R.string.pref_position_marker).setValueIndex(1)
+        row<ListPreference>(R.string.pref_marker_car).setValueIndex(0)
+        row<TwoStatePreference>(R.string.pref_marker_car_auto).isChecked = true
+        row<SeekBarPreference>(R.string.pref_marker_car_size).value = 250
+        row<CarPreviewPreference>(R.string.pref_marker_car_preview).show(CarLook(cars[0], 250, null))
+        val rows = row<Preference>(R.string.pref_position_marker).parent!!
+        val last = row<Preference>(R.string.pref_marker_halo).order
+        for (i in 0 until rows.preferenceCount) {
+            rows.getPreference(i).isVisible = rows.getPreference(i).order in 5..last
+        }
+        for (i in 0 until screen.preferenceCount) screen.getPreference(i).isVisible = screen.getPreference(i) === rows
+        val pictures = mutableListOf<Bitmap>()
+        for (isFollowed in listOf(true, false)) {
+            follow.isChecked = isFollowed
+            low.isChecked = false
+            val list = RecyclerView(context)
+            list.layoutManager = LinearLayoutManager(context)
+            list.adapter = PreferenceGroupAdapter(screen)
+            pictures += draw(list, "settings-${if (isFollowed) "on" else "off"}")
+        }
+        assertFalse(pictures[0].sameAs(pictures[1]))
     }
 }

@@ -93,6 +93,36 @@ public final class PositionMarker
     nativeSetCarSize(percent);
   }
 
+  /** Whether the car is seen as far off its top as the map is tilted, else more from above. On by default. */
+  public static boolean isTiltFollowed()
+  {
+    return nativeIsTiltFollowed();
+  }
+
+  public static void followTilt(boolean follow)
+  {
+    nativeFollowTilt(follow);
+  }
+
+  /** Whether the car is seen from even lower. Remembered, but not used, while the tilt is not followed. */
+  public static boolean isLowViewEnabled()
+  {
+    return nativeIsLowViewEnabled();
+  }
+
+  public static void enableLowView(boolean enable)
+  {
+    nativeEnableLowView(enable);
+  }
+
+  private static native boolean nativeIsTiltFollowed();
+
+  private static native void nativeFollowTilt(boolean follow);
+
+  private static native boolean nativeIsLowViewEnabled();
+
+  private static native void nativeEnableLowView(boolean enable);
+
   private static native boolean nativeIsHaloEnabled();
 
   private static native void nativeEnableHalo(boolean enable);

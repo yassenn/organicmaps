@@ -68,6 +68,16 @@ int GetCarSize();
 /// Limited to the sizes above.
 void SetCarSize(int percent);
 
+/// Whether the car is seen as far off its top as the map is tilted. Else by the camera of the map, more from above. On
+/// until the user turns it off.
+bool IsTiltFollowed();
+void FollowTilt(bool follow);
+/// Whether the car is seen from even lower on a tilted map. Off until the user turns it on, remembered while the tilt
+/// is not followed, but not used then.
+bool IsLowViewEnabled();
+void EnableLowView(bool enable);
+df::Arrow3dView GetView();
+
 /// How much more room than usual the marker needs behind the position: 0.5 for a car of 150%, 0 for a small one.
 double GetExtraRoom();
 
@@ -75,6 +85,7 @@ struct CarLook
 {
   std::optional<dp::Color> m_halo;
   int m_size = kDefaultCarSize;
+  df::Arrow3dView m_view = df::Arrow3dView::MapTilt;
 };
 
 df::Arrow3dCustomDecl GetArrowDecl();

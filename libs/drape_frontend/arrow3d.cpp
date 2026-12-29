@@ -67,6 +67,9 @@ double GetTiltShare(double tilt)
   return t * t * (3.0 - 2.0 * t);
 }
 
+// How much lower than the map is tilted a marker is seen in the low view: 70 degrees off its top at most.
+double constexpr kLowViewShare = 1.28;
+
 double GetMaxPitch(double tilt)
 {
   return std::min(kMaxPitch, kMaxPitchShare * tilt);
@@ -197,13 +200,14 @@ struct Placement
 
 /// @param onMap The transform of what lies on the map there.
 /// @param heading Where the road goes to on the map.
-Placement GetPlacementAsInMiddle(ScreenBase const & screen, glm::mat4 const & onMap, float heading)
+/// @param tilt How far off its top the marker is seen from.
+Placement GetPlacementAsInMiddle(ScreenBase const & screen, glm::mat4 const & onMap, float heading, double tilt)
 {
   m2::RectD const & viewport = screen.PixelRectIn3d();
   auto const width = static_cast<float>(viewport.SizeX());
   auto const height = static_cast<float>(viewport.SizeY());
-  auto const cosTilt = static_cast<float>(std::cos(screen.GetRotationAngle()));
-  auto const sinTilt = static_cast<float>(std::sin(screen.GetRotationAngle()));
+  auto const cosTilt = static_cast<float>(std::cos(tilt));
+  auto const sinTilt = static_cast<float>(std::sin(tilt));
   auto const zoom = static_cast<float>(1.0 / std::tan(0.5 * screen.GetAngleFOV()));
 
   glm::vec4 const place = onMap * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
@@ -221,9 +225,9 @@ Placement GetPlacementAsInMiddle(ScreenBase const & screen, glm::mat4 const & on
   glm::vec4 const rowX = glm::vec4(zoom * 2.0f / width, 0.0f, 0.0f, 0.0f) + x * distance;
   glm::vec4 const rowY = glm::vec4(0.0f, zoom * toUnits * cosTilt, -zoom * toUnits * sinTilt, 0.0f) + y * distance;
   // The depth only sorts the parts of the marker: nothing else is in the buffer. It must not be the one of the map,
-  // whose far plane goes through the marker when the map is tilted a little. This one is 0.5 at its place and never
-  // above 1.
-  glm::vec4 const rowZ = distance - glm::vec4(0.0f, 0.0f, 0.0f, 0.5f * place.w);
+  // whose far plane goes through the marker when the map is tilted a little. This one is 0.75 at its place,
+  // never above 1, and above 0 up to a quarter of the way from the camera.
+  glm::vec4 const rowZ = distance - glm::vec4(0.0f, 0.0f, 0.0f, 0.25f * place.w);
   res.m_transform = glm::transpose(glm::mat4(rowX, rowY, rowZ, distance));
   return res;
 }
@@ -393,6 +397,7 @@ Arrow3d::PreloadedData Arrow3d::PreloadMesh(std::optional<Arrow3dCustomDecl> con
     data.m_enableOutline = customDecl->m_enableOutline;
     data.m_outlineColor = customDecl->m_outlineColor;
     data.m_haloColor = customDecl->m_haloColor;
+    data.m_view = customDecl->m_view;
   }
 
   return data;
@@ -417,6 +422,7 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
   , m_enableOutline(preloadedData.m_enableOutline)
   , m_outlineColor(preloadedData.m_outlineColor)
   , m_haloColor(preloadedData.m_haloColor)
+  , m_view(preloadedData.m_view)
 {
   m_state.SetDepthTestEnabled(true);
   m_shadowState.SetDepthTestEnabled(true);
@@ -774,7 +780,23 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   if (screen.isPerspective())
     placement.m_transform = glm::mat4(glm::make_mat4x4(screen.Pto3dMatrix().m_data)) * placement.m_transform;
   if (isOnSlope)
-    placement = GetPlacementAsInMiddle(screen, placement.m_transform, placement.m_heading);
+  {
+    double const tilt = screen.GetRotationAngle();
+    switch (m_view)
+    {
+    case Arrow3dView::Camera:
+      // Only its parts are sorted by the depth: keep it off the far plane of the map, which it stands on.
+      placement.m_transform = glm::scale(glm::mat4(1.0f), glm::vec3{1.0f, 1.0f, 0.5f}) * placement.m_transform;
+      break;
+    case Arrow3dView::MapTilt:
+      placement = GetPlacementAsInMiddle(screen, placement.m_transform, placement.m_heading, tilt);
+      break;
+    case Arrow3dView::Low:
+      placement =
+          GetPlacementAsInMiddle(screen, placement.m_transform, placement.m_heading, arrow3d::kLowViewShare * tilt);
+      break;
+    }
+  }
 
   glm::quat const qx = glm::angleAxis(m_meshEulerAngles.x, glm::vec3{1.0f, 0.0f, 0.0f});
   glm::quat const qy = glm::angleAxis(m_meshEulerAngles.y, glm::vec3{0.0f, 1.0f, 0.0f});
