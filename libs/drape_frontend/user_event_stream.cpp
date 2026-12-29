@@ -45,9 +45,9 @@ double constexpr kAutoTiltDurationSec = 0.6;
 // The whole range of the tilt takes this part of the screen height.
 double constexpr kTiltRangeInScreenHeights = 0.45;
 // The tilt that way gives, as when 54 degrees was the lowest view: the lower ones of now take a longer way.
+double constexpr kTiltOfRange = math::pi * 54.45 / 180.0;
 // The least height a rect is fit into under the sky, in the height of the viewport.
 double constexpr kMinFitHeight = 0.1;
-double constexpr kTiltOfRange = math::pi * 54.45 / 180.0;
 // A smaller tilt is made flat at the end of the gesture.
 double constexpr kFlatTilt = math::DegToRad(3.0);
 // The line between the fingers may be up to 70 degrees off the horizontal: so are the thumb and the index finger.
@@ -607,14 +607,15 @@ bool UserEventStream::SetRect(m2::AnyRectD const & rect, bool isAnim, bool fitIn
     auto viewportRect = tmp.PixelRectIn3d();
     if (useVisibleViewport && m_visibleViewport.IsValid())
       viewportRect = m_visibleViewport;
-    // The closest fit has the lowest view and the most of the sky, under which the rect is then fit.
+    // The closest fit has the lowest view and the most of the sky, under which the rect is then fit. Only the
+    // automatic perspective gets 0.5 degrees lower in a narrow range of scales, which the soft edge of the sky takes.
     tmp.SetFromRects(rect, viewportRect);
     m2::RectD underSky = tmp.ClipBySky(viewportRect);
     // There is always something to fit into.
     double const minHeight = std::min(viewportRect.SizeY(), kMinFitHeight * tmp.PixelRectIn3d().SizeY());
     underSky.setMinY(std::min(underSky.minY(), underSky.maxY() - minHeight));
     tmp.SetFromRects(rect, underSky);
-    tmp.MatchGandP3d(rect.GlobalCenter(), tmp.ClipBySky(viewportRect).Center());
+    tmp.MatchGandP3d(rect.GlobalCenter(), underSky.Center());
   }
   else
   {

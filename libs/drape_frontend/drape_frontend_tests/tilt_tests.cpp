@@ -822,6 +822,27 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_LowViewKeepsPlacesUnderTheSky)
     }
   }
 
+  // A panel over the lower half leaves only sky: the rect is still in what is visible, at its lower side.
+  {
+    m2::RectD const upperHalf(0, 0, kWidth, 1100);
+    Map covered;
+    covered.Send<df::SetVisibleViewportEvent>(upperHalf);
+    covered.Swipe(-3000);
+    double const underSky = covered.Screen().GetSkyHeight() + ScreenBase::kSkyFade * kHeight;
+    TEST_GREATER(underSky, upperHalf.maxY() - 0.1 * kHeight, ());
+    m2::PointD const size(0.004, 0.004);
+    m2::RectD const rect(kCenter - size * 0.5, kCenter + size * 0.5);
+    covered.Send<df::SetRectEvent>(rect, true /* rotate */, df::kDoNotChangeZoom, false /* isAnim */,
+                                   true /* useVisibleViewport */, nullptr);
+    for (auto const & corner : {rect.LeftTop(), rect.RightTop(), rect.LeftBottom(), rect.RightBottom()})
+    {
+      m2::PointD const cornerPx = PixelOf(covered.Screen(), corner);
+      // The nearer side is a little larger in so low a view.
+      TEST(m2::Inflate(upperHalf, 4.0, 4.0).IsPointInside(cornerPx), (cornerPx));
+      TEST_GREATER(cornerPx.y, upperHalf.maxY() - 0.1 * kHeight - 1.0, (cornerPx));
+    }
+  }
+
   // The tilt is taken away and given back: the place stays where it is seen.
   map.Send<ManualTiltEvent>(ManualTiltEvent::Action::Suspend);
   map.FinishAnimations();
