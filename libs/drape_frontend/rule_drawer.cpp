@@ -25,6 +25,7 @@
 #include "base/string_utils.hpp"
 #endif
 
+#include <cmath>
 #include <array>
 #include <functional>
 #include <vector>
@@ -154,6 +155,8 @@ void ExtractTrafficGeometry(FeatureType const & f, df::RoadClass const & roadCla
 }
 }  // namespace
 
+double constexpr kFarLineWidthScale = 1.6;
+
 RuleDrawer::RuleDrawer(TIsCountryLoadedByNameFn const & isLoadedFn, ref_ptr<EngineContext> engineContext,
                        int8_t deviceLang)
   : m_isLoadedFn(isLoadedFn)
@@ -162,6 +165,9 @@ RuleDrawer::RuleDrawer(TIsCountryLoadedByNameFn const & isLoadedFn, ref_ptr<Engi
   , m_deviceLang(deviceLang)
 {
   m_applyParams.Init(m_context->GetTileKey());
+  // And a little more, so that the thin outlines of the roads stay seen from afar.
+  if (int const levels = m_context->GetCoarserLevels(); levels > 0)
+    m_applyParams.m_lineWidthScale = kFarLineWidthScale * std::exp2(levels);
   m_zoomLevel = m_applyParams.m_tileKey.m_zoomLevel;
 
   m_mapShapes[df::OverlayType].reserve(200 /* average overlays count */);

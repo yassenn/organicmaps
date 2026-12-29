@@ -84,6 +84,8 @@ private:
   drape_ptr<base::ThreadPool> m_pool;
 
   ScreenBase m_currentViewport;
+  // The zoom level of the view: the tiles of the far part of a tilted view are of coarser ones.
+  int m_viewZoom = 0;
   bool m_have3dBuildings;
   bool m_allow3dBuildings;
   bool m_trafficEnabled;

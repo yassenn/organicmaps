@@ -614,8 +614,8 @@ double ScreenBase::GetDepth(m2::PointD const & globalPt) const
   if (!m_isPerspective || m_3dAngleX == 0.0)
     return 1.0;
   m2::PointD const pt = GtoP(globalPt);
-  Vector3dT const normalizedPoint{2.0 * pt.x / m_PixelRect.SizeX() - 1.0, -(2.0 * pt.y / m_PixelRect.SizeY() - 1.0), 0.0,
-                                  1.0};
+  Vector3dT const normalizedPoint{2.0 * pt.x / m_PixelRect.SizeX() - 1.0,
+                                  -(2.0 * pt.y / m_PixelRect.SizeY() - 1.0), 0.0, 1.0};
   Vector3dT const perspectivePoint = normalizedPoint * m_Pto3d;
   return perspectivePoint(0, 3) * tan(m_3dFOV / 2.0);
 }

@@ -93,6 +93,7 @@ private:
   drape_ptr<dp::StaticTexture> m_flatTexture;
   drape_ptr<dp::StaticTexture> m_heightsTexture;
   drape_ptr<dp::StaticTexture> m_shadeTexture;
+  drape_ptr<dp::StaticTexture> m_farShadeTexture;
   drape_ptr<dp::MeshObject> m_shadeMesh;
   dp::RenderState m_shadeState;
   dp::RenderState m_skyState;

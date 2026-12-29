@@ -32,10 +32,15 @@ double Lerp(double a, double b, double t)
 }  // namespace
 
 TerrainPatch::TerrainPatch(m2::PointD const & origin, double texelSize, std::vector<float> const & heights,
-                           std::vector<TerrainStructure> const & structures)
+                           std::vector<TerrainStructure> const & structures,
+                           std::shared_ptr<TerrainPatch const> farPart)
   : m_origin(origin)
   , m_texelSize(texelSize)
+  , m_farPart(std::move(farPart))
 {
+  ASSERT(m_farPart == nullptr || (m_farPart->GetOrigin().EqualDxDy(GetFarOrigin(origin, texelSize), 1e-9) &&
+                                  std::fabs(m_farPart->GetTexelSize() - texelSize * kFarTexels) < 1e-9 * texelSize),
+         ());
   size_t constexpr kCount = static_cast<size_t>(kSide) * kSide;
   CHECK_EQUAL(heights.size(), kCount, ());
   ASSERT_GREATER(texelSize, 0.0, ());
@@ -92,15 +97,19 @@ double TerrainPatch::GetTexelHeight(uint32_t x, uint32_t y, double direction) co
   return units * kMetresInUnit + kMinHeight;
 }
 
-double TerrainPatch::GetHeight(m2::PointD const & pt, double direction) const
+// static
+m2::PointD TerrainPatch::GetFarOrigin(m2::PointD const & origin, double texelSize)
 {
-  if (direction >= 0.0)
-    direction = ToDirection(direction);
+  double const shift = 0.5 * kSide * (kFarTexels - 1) * texelSize;
+  return {origin.x - shift, origin.y - shift};
+}
 
-  // As terrainZ() of the shaders: the texels are at the centers of their cells, the edge goes on outside.
+double TerrainPatch::GetOwnHeight(double x, double y, double direction) const
+{
+  // As terrainHeight() of the shaders: the texels are at the centers of their cells, the edge goes on outside.
   double const maxIndex = kSide - 1;
-  double const x = math::Clamp((pt.x - m_origin.x) / m_texelSize - 0.5, 0.0, maxIndex);
-  double const y = math::Clamp((pt.y - m_origin.y) / m_texelSize - 0.5, 0.0, maxIndex);
+  x = math::Clamp(x, 0.0, maxIndex);
+  y = math::Clamp(y, 0.0, maxIndex);
   auto const ix = std::min(static_cast<uint32_t>(x), kSide - 2);
   auto const iy = std::min(static_cast<uint32_t>(y), kSide - 2);
   double const fx = x - ix;
@@ -108,6 +117,55 @@ double TerrainPatch::GetHeight(m2::PointD const & pt, double direction) const
   double const bottom = Lerp(GetTexelHeight(ix, iy, direction), GetTexelHeight(ix + 1, iy, direction), fx);
   double const top = Lerp(GetTexelHeight(ix, iy + 1, direction), GetTexelHeight(ix + 1, iy + 1, direction), fx);
   return Lerp(bottom, top, fy);
+}
+
+double TerrainPatch::GetHeight(m2::PointD const & pt, double direction) const
+{
+  if (direction >= 0.0)
+    direction = ToDirection(direction);
+
+  // As terrainZ() of the shaders.
+  double const x = (pt.x - m_origin.x) / m_texelSize - 0.5;
+  double const y = (pt.y - m_origin.y) / m_texelSize - 0.5;
+  if (m_farPart == nullptr)
+    return GetOwnHeight(x, y, direction);
+
+  double const maxIndex = kSide - 1;
+  double const inside = std::min(std::min(x, y), maxIndex - std::max(x, y));
+  double height = 0.0;
+  if (inside > 0.0)
+    height = GetOwnHeight(x, y, direction);
+  if (inside < kBlendTexels)
+  {
+    double const farHeight = m_farPart->GetHeight(pt, kGround);
+    double const t = math::Clamp(inside / kBlendTexels, 0.0, 1.0);
+    height = Lerp(farHeight, height, t * t * (3.0 - 2.0 * t));
+  }
+  return height;
+}
+
+std::vector<uint32_t> TerrainPatch::GetAllTexels() const
+{
+  std::vector<uint32_t> texels = m_texels;
+  if (m_farPart != nullptr)
+  {
+    texels.insert(texels.end(), m_farPart->m_texels.begin(), m_farPart->m_texels.end());
+    return texels;
+  }
+  // The same as without it: the heights of the edge.
+  texels.reserve(2 * m_texels.size());
+  m2::PointD const farOrigin = GetFarOrigin(m_origin, m_texelSize);
+  double const farTexel = m_texelSize * kFarTexels;
+  for (uint32_t y = 0; y < kSide; ++y)
+  {
+    for (uint32_t x = 0; x < kSide; ++x)
+    {
+      uint32_t const units = ToUnits(GetHeight({farOrigin.x + (x + 0.5) * farTexel, farOrigin.y + (y + 0.5) * farTexel},
+                                               kGround));
+      texels.push_back(units | (units << kHeightBits));
+    }
+  }
+  return texels;
 }
 
 void TerrainPatch::Rasterize(TerrainStructure const & structure, std::vector<float> & distances)
