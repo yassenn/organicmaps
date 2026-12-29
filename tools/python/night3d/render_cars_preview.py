@@ -79,7 +79,8 @@ def shade(texel, n):
     mirrored = [2 * facing * a - b for a, b in zip(n, view)]
     light = 0.48 + 0.14 * (0.5 - 0.5 * n[2]) + 0.40 * max(sum(a * b for a, b in zip(n, LIGHT)) * 0.75 + 0.25, 0.0)
     sky = 0.22 + 0.40 * step(-0.45, 0.10, -mirrored[2]) + 0.38 * step(0.2, 1.0, -mirrored[2])
-    alpha = texel[3] / 255
+    alpha = min(texel[3] / 255 / 0.9, 1.0)
+    light += (1.0 - light) * max(texel[3] / 255 - 0.9, 0.0) / 0.1
     gloss = alpha * (0.10 + 0.80 * (1 - max(facing, 0.0)) ** 4)
     sun = 0.6 * alpha * max(sum(a * b for a, b in zip(mirrored, LIGHT)), 0.0) ** 70
     return tuple(min(255, round(255 * (t / 255 * light * (1 - gloss) + s * sky * gloss + sun)))
@@ -89,7 +90,7 @@ def shade(texel, n):
 def draw_car(name):
     v, vt, vn, faces = read_obj(os.path.join(SYMBOLS, name + ".obj"))
     texture = Image.open(os.path.join(SYMBOLS, name + ".png"))
-    size, texels = texture.width, texture.load()
+    size, texels = texture.size, texture.load()
     k = SCALE * FINER
     width, height = round(WIDTH * k), round(HEIGHT * k)
     depth, found = [1e9] * (width * height), [None] * (width * height)
@@ -107,7 +108,7 @@ def draw_car(name):
             continue
         face, w = hit
         u, t = (sum(a * vt[c[1]][i] for a, c in zip(w, face)) for i in (0, 1))
-        texel = texels[min(size - 1, max(0, int(u * size))), min(size - 1, max(0, int((1 - t) * size)))]
+        texel = texels[tuple(min(n - 1, max(0, int(c * n))) for c, n in zip((u, 1 - t), size))]
         pixels.append(shade(texel, [sum(a * vn[c[2]][i] for a, c in zip(w, face)) for i in range(3)]))
     image = Image.new("RGBA", (width, height))
     image.putdata(pixels)

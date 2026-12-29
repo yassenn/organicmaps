@@ -32,12 +32,15 @@ void main()
                        texture(u_colorTex, v_texCoords - dx + dy) + texture(u_colorTex, v_texCoords - dx - dy));
 
   float light = mix(0.48, 0.62, 0.5 - 0.5 * normal.z) + 0.40 * max(dot(normal, kLightDir) * 0.75 + 0.25, 0.0);
-  // The alpha channel is gloss: what the surface shows of the sky, more of it at flat angles.
+  // Alpha over 0.9 is a lamp that is on: as bright from every side.
+  light = mix(light, 1.0, clamp(color.a * 10.0 - 9.0, 0.0, 1.0));
+  // The alpha channel up to there is gloss: what the surface shows of the sky, more of it at flat angles.
   vec3 mirrored = reflect(-view, normal);
   float sky = mix(0.22, 0.62, smoothstep(-0.45, 0.10, -mirrored.z)) + 0.38 * smoothstep(0.2, 1.0, -mirrored.z);
   float away = 1.0 - max(facing, 0.0);
-  float gloss = color.a * (0.10 + 0.80 * away * away * away * away);
-  float sun = 0.6 * color.a * pow(max(dot(mirrored, kLightDir), 0.0), 70.0);
+  float shine = min(color.a / 0.9, 1.0);
+  float gloss = shine * (0.10 + 0.80 * away * away * away * away);
+  float sun = 0.6 * shine * pow(max(dot(mirrored, kLightDir), 0.0), 70.0);
   vec3 shaded = mix(color.rgb * light, kSkyColor * sky, gloss) + vec3(sun);
   v_FragColor = vec4(min(shaded, vec3(1.0)) * u_color.rgb, u_color.a * alpha);
 }

@@ -1,14 +1,20 @@
-"""The picture that covers a marker car: flat views of the car (side, top, rear, front) and of its wheel in one image.
+"""The picture that covers a marker car: flat views of the car (side, top, rear, front), its corners unrolled at twice
+that size for the lamps, and its wheel in one image.
 
 Lamps, glass, panel lines and trim are shapes with smooth edges in this picture, not triangles. The alpha channel is
-not opacity but gloss: how much of the sky the surface reflects, see arrow3d_textured.fsh.glsl.
+not opacity but gloss: how much of the sky the surface reflects, and above 0.9 it shines by itself, see
+arrow3d_textured.fsh.glsl.
 """
 
 import math
 
 from PIL import Image, ImageDraw, ImageFilter
 
-SIZE = 1024
+from car_mesh import table
+
+WIDTH, HEIGHT = 1024, 1360
+FULL_GLOSS = 0.9  # What alpha is for a gloss of 1.
+GLOW = 1 / FULL_GLOSS  # The gloss of a lamp that is on.
 SS = 4
 TALL = 1.72  # The highest point a view shows, metres.
 VIEWS = {  # name: (left, top, width, height, pixels per metre)
@@ -17,7 +23,10 @@ VIEWS = {  # name: (left, top, width, height, pixels per metre)
     "rear": (8, 574, 262, 440, 262),
     "front": (278, 574, 262, 440, 262),
     "wheel": (548, 574, 300, 300, 0),
+    "front corner": (8, 1028, 500, 324, 0),
+    "rear corner": (516, 1028, 500, 324, 0),
 }
+CORNERS = ("front corner", "rear corner")
 SWATCH = (548, 884, 28)  # left, top, step
 
 
@@ -41,6 +50,45 @@ def rounded(points, r):
     return out
 
 
+def curve(points, n=10):
+    """A smooth line through the points."""
+    out = []
+    for i in range(len(points) - 1):
+        p0, p1, p2, p3 = points[max(i - 1, 0)], points[i], points[i + 1], points[min(i + 2, len(points) - 1)]
+        for k in range(n):
+            t = k / n
+            out.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)
+                             for a, b, c, d in zip(p0, p1, p2, p3)))
+    return out + [points[-1]]
+
+
+def ribbon(points, grow=0.0, degree=0.0165):
+    """A smooth band along (degrees, height, width) points around a corner; a degree is about that many metres."""
+    line = [(a * degree, h, w) for a, h, w in curve(points)]
+    left, right = [], []
+    for i, (x, y, w) in enumerate(line):
+        (x0, y0, _), (x1, y1, _) = line[max(i - 1, 0)], line[min(i + 1, len(line) - 1)]
+        n = math.hypot(x1 - x0, y1 - y0) or 1.0
+        ox, oy = -(y1 - y0) / n * (w / 2 + grow), (x1 - x0) / n * (w / 2 + grow)
+        end = grow if i == len(line) - 1 else -grow if i == 0 else 0.0
+        x, y = x + (x1 - x0) / n * end, y + (y1 - y0) / n * end
+        left.append(((x + ox) / degree, y + oy))
+        right.append(((x - ox) / degree, y - oy))
+    return left + right[::-1]
+
+
+def inset(points, by, degree=0.0165):
+    """A (degrees, height) outline made smaller by so many metres all around."""
+    pts = [(a * degree, h) for a, h in points]
+    turn = 1 if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1])) > 0 else -1
+    out = []
+    for i, (x, y) in enumerate(pts):
+        (x0, y0), (x1, y1) = pts[i - 1], pts[(i + 1) % len(pts)]
+        n = math.hypot(x1 - x0, y1 - y0) or 1.0
+        out.append(((x - (y1 - y0) / n * by * turn) / degree, y + (x1 - x0) / n * by * turn))
+    return out
+
+
 def dense(points, step, closed=True):
     out = []
     pairs = list(zip(points, points[1:] + points[:1])) if closed else list(zip(points, points[1:]))
@@ -50,25 +98,57 @@ def dense(points, step, closed=True):
     return out if closed else out + [points[-1]]
 
 
+def alpha(gloss):
+    return min(255, round(gloss * FULL_GLOSS * 255))
+
+
 class Paint:
     def __init__(self, shape):
         self.shape = shape
-        self.image = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+        self.image = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
         self.swatches = {}
+        self.lamp_tops = {view: table(points) for view, points in shape.car["lamp_tops"].items()}
 
     # Where a point of the surface is in the picture.
     def pixel(self, view, p):
         left, top, _, _, k = VIEWS[view]
         s, x, h = p
+        if view in CORNERS:
+            return self.corner_pixel(view, self.corner(view, p))
         if view == "side":
             return left + 24 + s * k, top + (TALL - h) * k
         if view == "top":
             return left + 24 + s * k, top + abs(x) * k
         return left + abs(x) * k, top + (TALL - h) * k
 
+    def corner(self, view, p):
+        """Degrees around the corner from the middle line, and the height."""
+        s, x, h = p
+        return math.degrees(math.atan2(abs(x), 0.9 - s if view == "front corner" else s - self.shape.length + 0.9)), h
+
+    def corner_pixel(self, view, q):
+        left, top, w, height, _ = VIEWS[view]
+        a0, a1, h0, h1 = self.shape.car[view]
+        return left + (q[0] - a0) / (a1 - a0) * w, top + (h1 - q[1]) / (h1 - h0) * height
+
+    def in_corner(self, view, points, flat):
+        """Whether a triangle takes its paint from there; not if it is flat, seen from above, and over the lamp."""
+        a0, a1, h0, h1 = self.shape.car[view]
+        spots = [self.corner(view, p) for p in points]
+        if flat and all(h > self.lamp_tops[view](min(max(a, a0), a1)) + 0.004 for a, h in spots):
+            return False
+        return all(a0 <= a <= a1 and h0 <= h <= h1 for a, h in spots)
+
+    def scale(self, view):
+        """Pixels per metre."""
+        if view in CORNERS:
+            _, _, h0, h1 = self.shape.car[view]
+            return VIEWS[view][3] / (h1 - h0)
+        return VIEWS[view][4]
+
     def uv(self, view, p):
         u, v = self.pixel(view, p)
-        return u / SIZE, 1 - v / SIZE
+        return u / WIDTH, 1 - v / HEIGHT
 
     def swatch(self, colour, gloss):
         key = (colour, gloss)
@@ -76,8 +156,8 @@ class Paint:
             i = len(self.swatches)
             left, top, step = SWATCH
             x, y = left + i % 16 * step, top + i // 16 * step
-            self.image.paste(colour + (round(gloss * 255),), (x, y, x + step, y + step))
-            self.swatches[key] = ((x + step / 2) / SIZE, 1 - (y + step / 2) / SIZE)
+            self.image.paste(colour + (alpha(gloss),), (x, y, x + step, y + step))
+            self.swatches[key] = ((x + step / 2) / WIDTH, 1 - (y + step / 2) / HEIGHT)
         return self.swatches[key]
 
     def surface(self, kind, q):
@@ -101,6 +181,8 @@ class Paint:
     def outline(self, kind, points, view, closed=True):
         # A step in metres; degrees around a corner are about as fine.
         pts = dense(points, 2.0 if "corner" in kind else 0.04, closed)
+        if kind == view and kind in CORNERS:
+            return [self.corner_pixel(view, q) for q in pts]
         if kind == view:
             m = {"side": lambda q: (q[0], 0, q[1]), "top": lambda q: (q[0], q[1], 0)}.get(kind, lambda q: (0, q[0], q[1]))
             # Shapes that go over the middle line go on on the other side: keep their sign.
@@ -117,6 +199,11 @@ class Paint:
         # Only the right-hand half of the car is in the pictures.
         got = [self.surface(kind, (max(q[0], 0.0), q[1]) if kind in ("rear", "front") else q) for q in pts]
         return [self.pixel(view, p) for p in got if p]
+
+    def views(self, kind, views):
+        """The corners show what every other view shows there, but for what lies flat."""
+        views = list(views or ([] if kind in CORNERS else [kind]))
+        return views + [v for v in CORNERS if views != ["top"] and (kind not in CORNERS or v == kind)]
 
     def _mask(self, view, pixels, blur, width=None, closed=True, strength=1.0):
         left, top, w, h, _ = VIEWS[view]
@@ -149,31 +236,31 @@ class Paint:
 
     def _put(self, colour, gloss, mask, at):
         if mask:
-            self.image.paste(Image.new("RGBA", mask.size, colour + (round(gloss * 255),)), at, mask)
+            self.image.paste(Image.new("RGBA", mask.size, colour + (alpha(gloss),)), at, mask)
 
     def fill(self, kind, points, colour, gloss, views=None, blur=0.0, strength=1.0):
         """blur is in metres."""
-        for view in views or [kind]:
+        for view in self.views(kind, views):
             px = self.outline(kind, points, view)
             if len(px) > 2:
-                self._put(colour, gloss, *self._mask(view, px, blur * VIEWS[view][4], strength=strength))
+                self._put(colour, gloss, *self._mask(view, px, blur * self.scale(view), strength=strength))
 
     def line(self, kind, points, width, colour, gloss, views=None, closed=False, blur=0.0, strength=1.0):
-        for view in views or [kind]:
+        for view in self.views(kind, views):
             px = self.outline(kind, points, view, closed)
             if len(px) > 1:
-                k = VIEWS[view][4]
+                k = self.scale(view)
                 self._put(colour, gloss, *self._mask(view, px, blur * k, width * k, closed, strength))
 
     def everywhere(self, colour, gloss):
         for name, (left, top, w, h, _) in VIEWS.items():
             if name != "wheel":
-                self.image.paste(colour + (round(gloss * 255),), (left - 4, top - 4, left + w + 4, top + h + 4))
+                self.image.paste(colour + (alpha(gloss),), (left - 4, top - 4, left + w + 4, top + h + 4))
 
     # The wheel, seen from outside. Radii are parts of the picture's half width, angles are in degrees.
     def wheel_uv(self, a, r):
         left, top, w, _, _ = VIEWS["wheel"]
-        return ((left + w / 2 + math.cos(a) * r * (w / 2 - 4)) / SIZE, 1 - (top + w / 2 - math.sin(a) * r * (w / 2 - 4)) / SIZE)
+        return ((left + w / 2 + math.cos(a) * r * (w / 2 - 4)) / WIDTH, 1 - (top + w / 2 - math.sin(a) * r * (w / 2 - 4)) / HEIGHT)
 
     def wheel_fill(self, polar, colour, gloss, blur=0.0, strength=1.0):
         left, top, w, _, _ = VIEWS["wheel"]

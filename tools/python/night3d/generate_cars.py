@@ -38,7 +38,7 @@ import os
 import sys
 
 from car_mesh import Mesh, Shape, body_grid, outside_circle, sub, table, unit
-from car_paint import Paint, rounded
+from car_paint import CORNERS, GLOW, Paint, curve, inset, ribbon, rounded
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../data/symbols/default")
 SCALE = 0.727  # Marker units per metre.
@@ -55,14 +55,17 @@ TYRE = ((0x17, 0x18, 0x1B), 0.04)
 ALLOY = ((0xC3, 0xC8, 0xCF), 0.55)
 CHROME = ((0xC8, 0xCD, 0xD4), 0.9)
 RED = ((0xB4, 0x0C, 0x18), 0.75)
-RED_LIT = ((0xFF, 0x2A, 0x30), 0.5)
+RED_LIT = ((0xFF, 0x2A, 0x30), GLOW)
 LAMP = ((0xB9, 0xC6, 0xD4), 0.95)
-LIT = ((0xFF, 0xFF, 0xFF), 0.4)
+LIT = ((0xFF, 0xFF, 0xFF), GLOW)
 AMBER = ((0xF0, 0x86, 0x18), 0.6)
 PLATE = ((0xF1, 0xF1, 0xEC), 0.2)
 
 CARS = {
     "car-peugeot-208-ii": dict(
+        # Degrees around the corner and heights that the close views of the lamps show.
+        **{"front corner": (24, 76, 0.28, 0.84), "rear corner": (16, 66, 0.42, 1.06)},
+        lamp_tops={"front corner": [(33, 0.722), (47, 0.742), (60, 0.772), (71, 0.785)], "rear corner": [(20, 0.99), (48, 1.00)]},
         paint=WHITE, length=4.055, half=0.8725, height=1.43, front_axle=0.825, wheelbase=2.540, wheel_r=0.316,
         tyre_w=0.20, arch=0.045,
         width=[(0, 0.80), (0.45, 0.850), (0.85, 0.8725), (1.5, 0.862), (2.4, 0.862), (3.25, 0.8725), (3.7, 0.850),
@@ -85,6 +88,8 @@ CARS = {
         screen_radius=0.06, spoiler=(3.60, 3.84, 0.036), mirror=(1.38, 0.985), fin=3.28,
     ),
     "car-renault-megane-iv": dict(
+        **{"front corner": (24, 76, 0.26, 0.84), "rear corner": (14, 66, 0.40, 1.04)},
+        lamp_tops={"front corner": [(32, 0.720), (46, 0.750), (60, 0.775), (71, 0.782)], "rear corner": [(4, 0.927), (24, 0.952), (44, 0.970)]},
         paint=WHITE, length=4.359, half=0.907, height=1.447, front_axle=0.919, wheelbase=2.669, wheel_r=0.322,
         tyre_w=0.21, arch=0.042,
         width=[(0, 0.83), (0.5, 0.888), (0.95, 0.907), (1.6, 0.888), (2.6, 0.888), (3.45, 0.907), (3.95, 0.880),
@@ -107,6 +112,8 @@ CARS = {
         screen_radius=0.07, spoiler=(3.76, 4.00, 0.032), mirror=(1.52, 0.99), fin=3.42,
     ),
     "car-ford-kuga-iii": dict(
+        **{"front corner": (24, 76, 0.46, 1.02), "rear corner": (14, 68, 0.50, 1.20)},
+        lamp_tops={"front corner": [(33, 0.892), (50, 0.940), (69, 0.945)], "rear corner": [(17, 1.097), (30, 1.120), (45, 1.137)]},
         paint=BLACK, length=4.614, half=0.9415, height=1.675, front_axle=0.940, wheelbase=2.710, wheel_r=0.364,
         tyre_w=0.23, arch=0.050,
         width=[(0, 0.85), (0.5, 0.915), (0.95, 0.9415), (1.7, 0.925), (2.8, 0.925), (3.65, 0.9415), (4.2, 0.910),
@@ -213,10 +220,10 @@ def screens(p, front, rear, wiper=True):
     outline = [(-w0, h0), (w0, h0), (w1, h1), (-w1, h1)]
     p.fill("rear", rounded(grown, 0.05), *GLOSS, views=["rear", "top", "side"])
     p.fill("rear", rounded(outline, 0.045), *GLASS, views=["rear", "top", "side"])
-    p.fill("rear", rounded([(-w0 * 0.8, h0 + 0.02), (w0 * 0.8, h0 + 0.02), (w0 * 0.75, (h0 + h1) / 2), (-w0 * 0.75, (h0 + h1) / 2)], 0.03),
-           (0x36, 0x42, 0x50), 1.0, blur=0.05, strength=0.45)
+    p.fill("rear", rounded([(-w0 * 0.8, h0 + 0.09), (w0 * 0.8, h0 + 0.09), (w0 * 0.75, (h0 + h1) / 2), (-w0 * 0.75, (h0 + h1) / 2)], 0.03),
+           (0x36, 0x42, 0x50), 1.0, ["rear", "top"], blur=0.03, strength=0.45)
     if wiper:
-        p.line("rear", [(0.0, h0 + 0.015), (0.27, h0 + 0.035)], 0.014, (0x04, 0x05, 0x06), 0.1)
+        p.line("rear", [(0.0, h0 + 0.015), (0.27, h0 + 0.035)], 0.014, (0x04, 0x05, 0x06), 0.1, ["rear", "top"])
 
 
 def plate(p, view, h, w=0.255):
@@ -240,10 +247,29 @@ def handles(p, places):
 def crease(p, points, strength=0.35, width=0.02):
     """A soft fold in the door: a dark line under a light one."""
     dark = p.shape.car["paint"] is BLACK
+    views = ["side", "top"]  # It runs along where the car turns from one into the other.
     p.line("side", [(a, b - 0.016) for a, b in points], width, (0x06, 0x08, 0x0B) if dark else (0x7C, 0x84, 0x8E), 0.4,
-           blur=0.012, strength=strength)
+           views, blur=0.012, strength=strength)
     p.line("side", [(a, b + 0.012) for a, b in points], width * 0.7, (0x7E, 0x8A, 0x98) if dark else (0xFF, 0xFF, 0xFF), 0.6,
-           blur=0.010, strength=strength)
+           views, blur=0.010, strength=strength)
+
+
+def headlight(p, outline, r=0.012):
+    """A dark housing under a clear cover: a shut line around it, a darker rim inside, a shine along the top."""
+    shape = rounded(outline, r)
+    p.line("front corner", shape, 0.010, (0x3A, 0x3F, 0x47), 0.2, ["front", "side", "top"], closed=True)
+    p.fill("front corner", shape, (0x05, 0x06, 0x08), 0.8, ["front", "side", "top"])
+    p.fill("front corner", inset(shape, 0.010), (0x22, 0x29, 0x32), 0.9, blur=0.004)
+
+
+def lens(p, a, h, r, degree=0.0165):
+    """A round lamp unit: a bright ring, a dark tube, the lens with a spot of light."""
+    def ball(k, da=0.0, dh=0.0):
+        return [(a + da + r * k / degree * math.cos(t / 6), h + dh + r * k * math.sin(t / 6)) for t in range(38)]
+    p.fill("front corner", ball(1.0), (0xA8, 0xB2, 0xBE), 0.9)
+    p.fill("front corner", ball(0.84), (0x0B, 0x0E, 0x13), 1.0)
+    p.fill("front corner", ball(0.68), (0x8E, 0xA0, 0xB4), 1.0)
+    p.fill("front corner", ball(0.50, -0.1 * r / degree, 0.12 * r), (0xE8, 0xF0, 0xF8), 1.0, blur=r * 0.12)
 
 
 def paint_208(shape, p):
@@ -253,9 +279,9 @@ def paint_208(shape, p):
     # Doors, wings, bonnet.
     seam(p, "side", [(1.30, 0.93), (1.24, 0.70), (1.27, 0.25), (2.32, 0.25), (2.36, 0.60), (2.34, 0.96)])
     seam(p, "side", [(2.34, 0.96), (2.36, 0.60), (2.32, 0.25), (2.86, 0.25), (3.02, 0.48), (3.32, 0.80), (3.38, 1.00)])
-    seam(p, "side", [(0.02, 0.66), (0.40, 0.70), (0.52, 0.62)], r=0.03, strength=0.6)
+    seam(p, "side", [(0.36, 0.700), (0.44, 0.690), (0.52, 0.62)], r=0.03, strength=0.6)
     seam(p, "top", [(0.10, 0.0), (0.13, 0.40), (0.26, 0.66), (0.60, 0.745), (1.10, 0.735)], ["top"], r=0.1)
-    seam(p, "side", [(3.72, 0.55), (3.80, 0.66), (4.02, 0.67)], r=0.03, strength=0.6)
+    seam(p, "side", [(3.72, 0.55), (3.80, 0.655), (3.93, 0.665)], r=0.03, strength=0.6)
     crease(p, [(0.62, 0.86), (1.4, 0.885), (2.4, 0.90), (3.3, 0.935), (3.7, 0.955)])
     crease(p, [(1.32, 0.42), (2.2, 0.40), (2.9, 0.43)], 0.3)
     handles(p, [(2.02, 0.865), (3.02, 0.895)])
@@ -286,13 +312,17 @@ def paint_208(shape, p):
     for i in range(6):
         p.line("front", [(-0.47, 0.40 + i * 0.038), (0.47, 0.40 + i * 0.038)], 0.008, (0x6E, 0x76, 0x80), 0.6, strength=0.55)
     plate(p, "front", 0.46)
-    lamp = [(33.5, 0.650), (48, 0.672), (64, 0.715), (66, 0.742), (48, 0.745), (34.5, 0.725)]
-    p.fill("front corner", rounded(lamp, 0.02), *GLOSS, views=["front", "side", "top"])
-    for a in (38, 44, 50):
-        p.fill("front corner", rounded([(a, 0.682), (a + 3.4, 0.686), (a + 4.4, 0.728), (a + 1.0, 0.724)], 0.004), *LAMP, views=["front", "side", "top"])
-    p.fill("front corner", rounded([(33.8, 0.700), (64, 0.735), (64, 0.745), (34.2, 0.722)], 0), *LIT, views=["front", "side", "top"])
-    p.fill("front corner", rounded([(36.8, 0.335), (42.2, 0.335), (43.2, 0.690), (36.8, 0.680)], 0.02), *GLOSS, views=["front", "side"])
-    p.fill("front corner", rounded([(37.7, 0.350), (41.2, 0.350), (42.2, 0.690), (37.9, 0.690)], 0.01), *LIT, views=["front", "side"])
+    headlight(p, [(34.2, 0.640), (47, 0.668), (61, 0.712), (71, 0.782), (60, 0.772), (47, 0.742), (33.2, 0.720)])
+    for a in (43.5, 49.5, 55.5):  # Three slanted lamps.
+        h = 0.680 + (a - 43.5) * 0.0036
+        bar = [(a, h), (a + 2.6, h + 0.007), (a + 4.6, h + 0.050), (a + 2.0, h + 0.044)]
+        p.fill("front corner", rounded([(a0 + (0.5 if k in (1, 2) else -0.5), b + (0.005 if k > 1 else -0.005)) for k, (a0, b) in enumerate(bar)], 0.004),
+               (0x7E, 0x8A, 0x98), 0.9)
+        p.fill("front corner", rounded(bar, 0.004), *LIT, views=["front", "side", "top"])
+    # The fang: from the inner corner of the lamp down into the bumper, to a point.
+    fang = [(35.2, 0.711, 0.036), (35.6, 0.64, 0.038), (36.5, 0.54, 0.033), (37.8, 0.44, 0.022), (39.2, 0.350, 0.006)]
+    p.fill("front corner", ribbon(fang, 0.013), *GLOSS, views=["front", "side"])
+    p.fill("front corner", ribbon(fang), *LIT, views=["front", "side"])
     p.fill("front", rounded([(-0.55, 0.185), (0.55, 0.185), (0.60, 0.33), (-0.60, 0.33)], 0.04), *CLAD)
 
 
@@ -301,8 +331,8 @@ def paint_megane(shape, p):
     p.fill("side", under_line(shape, 0.215), *CLAD, views=["side"])
     seam(p, "side", [(1.45, 0.93), (1.38, 0.70), (1.42, 0.25), (2.52, 0.25), (2.56, 0.60), (2.55, 0.96)])
     seam(p, "side", [(2.55, 0.96), (2.56, 0.60), (2.52, 0.25), (3.05, 0.25), (3.22, 0.48), (3.52, 0.78), (3.60, 0.98)])
-    seam(p, "top", [(0.13, 0.0), (0.17, 0.42), (0.34, 0.68), (0.75, 0.765), (1.25, 0.750)], ["top"], r=0.1)
-    seam(p, "side", [(3.98, 0.55), (4.08, 0.66), (4.30, 0.68)], r=0.03, strength=0.6)
+    seam(p, "top", [(0.13, 0.0), (0.17, 0.42), (0.37, 0.665), (0.75, 0.750), (1.25, 0.745)], ["top"], r=0.1)
+    seam(p, "side", [(3.98, 0.55), (4.07, 0.645), (4.20, 0.655)], r=0.03, strength=0.6)
     crease(p, [(0.75, 0.80), (1.6, 0.835), (2.6, 0.855), (3.5, 0.885), (4.0, 0.905)], 0.4)
     crease(p, [(1.46, 0.385), (2.3, 0.355), (3.1, 0.395)], 0.4)
     handles(p, [(2.21, 0.850), (3.22, 0.875)])
@@ -329,15 +359,20 @@ def paint_megane(shape, p):
     p.fill("front", rounded([(-0.55, 0.560), (0.55, 0.560), (0.50, 0.705), (-0.50, 0.705)], 0.03), *GLOSS)
     for i in range(3):
         p.line("front", [(-0.50, 0.594 + i * 0.038), (0.50, 0.594 + i * 0.038)], 0.010, *CHROME, strength=0.7)
-    lamp = [(33, 0.610), (48, 0.622), (66, 0.690), (69, 0.735), (50, 0.752), (34, 0.722)]
-    p.fill("front corner", rounded(lamp, 0.02), *GLOSS, views=["front", "side", "top"])
-    p.fill("front corner", rounded([(37, 0.640), (47, 0.648), (56, 0.695), (55, 0.720), (38, 0.705)], 0.01), *LAMP, views=["front", "side", "top"])
-    p.line("front corner", [(64, 0.665), (57, 0.560), (49, 0.470), (41, 0.440)], 0.048, (0x30, 0x35, 0x3C), 0.7, views=["front", "side", "top"])
-    p.line("front corner", [(35, 0.716), (50, 0.743), (66, 0.728), (64, 0.655), (57, 0.560), (49, 0.470), (41, 0.440)], 0.022, *LIT,
-           views=["front", "side", "top"])
+    headlight(p, [(31.5, 0.600), (42, 0.602), (54, 0.640), (64, 0.704), (71, 0.778), (60, 0.772), (46, 0.748), (32, 0.716)])
+    # A strip of chrome from the grille runs on under the lamp units.
+    p.line("front corner", curve([(33, 0.622), (43, 0.625), (53, 0.660), (61, 0.710)]), 0.008, (0x9A, 0xA4, 0xB0), 0.9)
+    lens(p, 38.5, 0.674, 0.034)
+    lens(p, 45.6, 0.684, 0.034)
+    p.fill("front corner", rounded([(50.2, 0.672), (55.5, 0.696), (58.5, 0.742), (50.8, 0.732)], 0.012), (0x8E, 0xA0, 0xB4), 1.0)
+    p.fill("front corner", rounded([(51.2, 0.682), (55.0, 0.700), (57.0, 0.732), (51.6, 0.724)], 0.010), (0xD8, 0xE2, 0xEC), 1.0, blur=0.004)
+    # The C of light: along the outer edge of the lamp, round below it and into the bumper.
+    light = [(68.0, 0.762, 0.010), (65.6, 0.722, 0.022), (62.0, 0.655, 0.027), (57.4, 0.580, 0.028), (51.5, 0.515, 0.026),
+             (45.0, 0.478, 0.020), (39.0, 0.462, 0.007)]
+    p.fill("front corner", ribbon(light, 0.011), *GLOSS, views=["front", "side", "top"])
+    p.fill("front corner", ribbon(light), *LIT, views=["front", "side", "top"])
     p.fill("front", rounded([(-0.62, 0.185), (0.62, 0.185), (0.56, 0.40), (-0.56, 0.40)], 0.05), *CLAD)
     plate(p, "front", 0.455)
-    p.fill("front corner", rounded([(41, 0.285), (47, 0.290), (47, 0.330), (41, 0.330)], 0.005), *LAMP, views=["front", "side"])
 
 
 def paint_kuga(shape, p):
@@ -349,7 +384,7 @@ def paint_kuga(shape, p):
     seam(p, "side", [(1.56, 1.09), (1.47, 0.85), (1.50, 0.38), (2.60, 0.38), (2.66, 0.75), (2.66, 1.13)])
     seam(p, "side", [(2.66, 1.13), (2.66, 0.75), (2.60, 0.38), (3.10, 0.38), (3.30, 0.62), (3.62, 0.95), (3.68, 1.15)])
     seam(p, "top", [(0.13, 0.0), (0.17, 0.42), (0.34, 0.70), (0.80, 0.80), (1.36, 0.785)], ["top"], r=0.1)
-    seam(p, "side", [(4.22, 0.70), (4.32, 0.80), (4.55, 0.82)], r=0.03, strength=0.6)
+    seam(p, "side", [(4.22, 0.64), (4.31, 0.735), (4.45, 0.745)], r=0.03, strength=0.6)
     crease(p, [(0.8, 0.985), (1.7, 1.005), (2.8, 1.02), (3.7, 1.05), (4.2, 1.07)], 0.55)
     crease(p, [(1.55, 0.52), (2.4, 0.49), (3.2, 0.54)], 0.5)
     handles(p, [(2.32, 1.005), (3.34, 1.030)])
@@ -367,7 +402,7 @@ def paint_kuga(shape, p):
     p.fill("rear", rounded([(-0.36, 0.790), (0.36, 0.790), (0.33, 0.970), (-0.33, 0.970)], 0.03), (0x05, 0x06, 0x08), 0.4, blur=0.02, strength=0.5)
     plate(p, "rear", 0.880)
     bumper_line(p, 0.705, 0.87)
-    p.fill("rear", rounded([(-0.90, 0.20), (0.90, 0.20), (0.90, 0.56), (0.70, 0.60), (-0.70, 0.60), (-0.90, 0.56)], 0.05), *CLAD)
+    p.fill("rear", rounded([(-0.90, 0.20), (0.90, 0.20), (0.90, 0.56), (0.70, 0.60), (-0.70, 0.60), (-0.90, 0.56)], 0.05), *CLAD, views=["rear", "side"])
     p.fill("rear", rounded([(-0.48, 0.27), (0.48, 0.27), (0.42, 0.40), (-0.42, 0.40)], 0.04), (0x9A, 0xA0, 0xA8), 0.5)
     for a in (0.54, 0.62):
         p.fill("rear", [(a + 0.030 * math.cos(t / 4), 0.345 + 0.030 * math.sin(t / 4)) for t in range(25)], *CHROME)
@@ -379,8 +414,10 @@ def paint_kuga(shape, p):
     for i in range(5):
         p.line("front", [(-0.41, 0.640 + i * 0.046), (0.41, 0.640 + i * 0.046)], 0.009, (0x80, 0x88, 0x92), 0.7, strength=0.6)
     lamp = [(32, 0.800), (48, 0.830), (66, 0.900), (69, 0.940), (50, 0.935), (33, 0.885)]
-    p.fill("front corner", rounded(lamp, 0.02), (0x20, 0x26, 0x2E), 1.0, views=["front", "side", "top"])
-    p.fill("front corner", rounded([(36, 0.825), (47, 0.846), (57, 0.890), (56, 0.912), (37, 0.876)], 0.01), *LAMP, views=["front", "side", "top"])
+    headlight(p, lamp)
+    lens(p, 38.4, 0.850, 0.028)
+    lens(p, 44.6, 0.868, 0.028)
+    p.fill("front corner", rounded([(49.0, 0.862), (56, 0.888), (58.5, 0.914), (49.4, 0.904)], 0.010), (0x8E, 0xA0, 0xB4), 1.0)
     p.line("front corner", [(34, 0.880), (50, 0.926), (66, 0.930)], 0.020, *LIT, views=["front", "side", "top"])
     p.fill("front", rounded([(-0.74, 0.24), (0.74, 0.24), (0.68, 0.52), (-0.68, 0.52)], 0.06), *CLAD)
     p.fill("front", rounded([(-0.50, 0.255), (0.50, 0.255), (0.44, 0.345), (-0.44, 0.345)], 0.03), (0x9A, 0xA0, 0xA8), 0.5)
@@ -451,7 +488,9 @@ def add_body(shape, p, mesh):
                         break
             if len(corners) < 3:
                 continue
-            view = best_view([q[1] for q in corners[:3]])
+            flat = sum(n[2] for _, n in corners) > 0.75 * len(corners)
+            view = next((v for v in CORNERS if p.in_corner(v, [q[0] for q in corners], flat)), None)
+            view = view or best_view([q[1] for q in corners[:3]])
             mesh.polygon([(q, n, p.uv(view, q)) for q, n in corners])
     for s in axles:
         for edge in edges[s]:
