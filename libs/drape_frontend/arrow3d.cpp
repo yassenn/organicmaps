@@ -67,12 +67,40 @@ double GetTiltShare(double tilt)
   return t * t * (3.0 - 2.0 * t);
 }
 
-// How much lower than the map is tilted a marker is seen in the low view: 70 degrees off its top at most.
+// The most that the map is tilted while driving. By hand it can be tilted more, see ScreenBase::GetMaxManualTilt().
+double constexpr kMaxDrivingTilt = math::DegToRad(54.45);
+// How much lower than the map is tilted a marker is seen in the low view: 70 degrees off its top while driving.
 double constexpr kLowViewShare = 1.28;
+// And on the most tilted map: still from above.
+double constexpr kMaxLowViewAngle = math::DegToRad(82.0);
+// A marker that leans away from the camera is not seen from lower than this. From 90 degrees on it would be its bottom.
+double constexpr kMaxLeaningAngle = math::DegToRad(86.0);
+// This limit comes gradually on a map that is tilted more than while driving.
+double constexpr kLeanLimitRange = math::DegToRad(3.0);
+
+/// \returns how far off its top a marker is seen in the low view.
+double GetLowViewAngle(double tilt)
+{
+  if (tilt <= kMaxDrivingTilt)
+    return kLowViewShare * tilt;
+  double constexpr kStart = kLowViewShare * kMaxDrivingTilt;
+  double const share = (tilt - kMaxDrivingTilt) / (ScreenBase::GetMaxManualTilt() - kMaxDrivingTilt);
+  return kStart + (kMaxLowViewAngle - kStart) * std::min(share, 1.0);
+}
 
 double GetMaxPitch(double tilt)
 {
   return std::min(kMaxPitch, kMaxPitchShare * tilt);
+}
+
+/// \param angle How far off its top a marker is seen when it does not lean.
+/// \returns the part of its lean that is left, from 0 to 1.
+double GetLeanShare(double tilt, double angle)
+{
+  if (tilt <= kMaxDrivingTilt)
+    return 1.0;
+  double const limit = math::Clamp((kMaxLeaningAngle - angle) / std::hypot(GetMaxPitch(tilt), kMaxRoll), 0.0, 1.0);
+  return 1.0 - (1.0 - limit) * std::min((tilt - kMaxDrivingTilt) / kLeanLimitRange, 1.0);
 }
 
 double GetScaleForTilt(double tilt, double fullScale)
@@ -795,9 +823,15 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
       break;
     case Arrow3dView::Low:
       placement =
-          GetPlacementAsInMiddle(screen, placement.m_transform, placement.m_heading, arrow3d::kLowViewShare * tilt);
+          GetPlacementAsInMiddle(screen, placement.m_transform, placement.m_heading, arrow3d::GetLowViewAngle(tilt));
       break;
     }
+
+    // On a very tilted map the full lean would show the bottom of the marker.
+    auto const eye = glm::normalize(glm::vec3(GetEye(placement.m_transform)));
+    auto const leanShare = static_cast<float>(arrow3d::GetLeanShare(tilt, std::acos(math::Clamp(-eye.z, -1.0f, 1.0f))));
+    pitch *= leanShare;
+    stance.m_roll *= leanShare;
   }
 
   glm::quat const qx = glm::angleAxis(m_meshEulerAngles.x, glm::vec3{1.0f, 0.0f, 0.0f});

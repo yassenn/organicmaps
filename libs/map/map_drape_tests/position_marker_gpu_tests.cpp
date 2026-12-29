@@ -661,6 +661,9 @@ double GetTurnFromRoad(df::Arrow3d const & marker, ScreenBase const & screen, df
   return std::fabs(std::remainder(turn, 2.0 * math::pi));
 }
 
+// The most that the map is tilted while driving, and could be by hand once.
+double constexpr kMaxDrivingTilt = math::DegToRad(54.45);
+
 // The map tilted by hand, with |pos| in this pixel of the viewport.
 ScreenBase MakeTiltedScreen(m2::PointD const & pos, double tilt, m2::RectI const & size, m2::PointD const & pixel,
                             double zoom = 18.0, double angle = 0.0)
@@ -670,7 +673,9 @@ ScreenBase MakeTiltedScreen(m2::PointD const & pos, double tilt, m2::RectI const
   screen.SetFromParams(pos, angle, df::GetScreenScale(zoom));
   if (tilt > 0.0)
     screen.ApplyPerspective(tilt, tilt, math::pi / 3.0);
-  screen.MatchGandP3d(pos, pixel);
+  // There is no map in the sky: right under it instead.
+  double const top = screen.GetSkyHeight() > 0.0 ? screen.GetSkyHeight() + 0.05 * size.SizeY() : 0.0;
+  screen.MatchGandP3d(pos, {pixel.x, std::max(pixel.y, top)});
   return screen;
 }
 
@@ -680,7 +685,7 @@ std::vector<double> GetTilts()
   std::vector<double> res;
   for (double const degrees : {0.0, 10.0, 20.0, 30.0, 40.0})
     res.push_back(math::DegToRad(degrees));
-  res.push_back(ScreenBase::GetMaxManualTilt());
+  res.insert(res.end(), {kMaxDrivingTilt, math::DegToRad(65.0), ScreenBase::GetMaxManualTilt()});
   return res;
 }
 
@@ -785,6 +790,14 @@ QImage DrawOnRoad(ScreenBase const & screen, m2::PointD const & pos, double azim
   return map;
 }
 
+// The low view: 1.28 of the tilt as far as the map is tilted while driving, then up to 82 degrees at the most.
+double GetLowViewAngle(double tilt)
+{
+  double const start = 1.28 * kMaxDrivingTilt;
+  double const rest = std::max(0.0, tilt - kMaxDrivingTilt) / (ScreenBase::GetMaxManualTilt() - kMaxDrivingTilt);
+  return tilt <= kMaxDrivingTilt ? 1.28 * tilt : start + rest * (math::DegToRad(82.0) - start);
+}
+
 // How far off its top a marker is to be seen, in radians.
 double GetWantedAngle(df::Arrow3dView view, ScreenBase const & screen, m2::PointD const & pixel)
 {
@@ -792,7 +805,7 @@ double GetWantedAngle(df::Arrow3dView view, ScreenBase const & screen, m2::Point
   switch (view)
   {
   case df::Arrow3dView::MapTilt: return tilt;
-  case df::Arrow3dView::Low: return 1.28 * tilt;
+  case df::Arrow3dView::Low: return GetLowViewAngle(tilt);
   case df::Arrow3dView::Camera: break;
   }
   // The angle between the line of sight through this pixel and the normal of the map.
@@ -920,6 +933,81 @@ UNIT_TEST(PositionMarkerGpu_CarIsSeenAsTheMapIsTilted)
                     TEST_LESS(sight.m_around, math::pi2, (what));
                 }
               }
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+// Tilting the map slowly to the end, on the flat and on the steepest hills.
+UNIT_TEST(PositionMarkerGpu_CarIsSeenFromAboveAtEveryTilt)
+{
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+  SetStyle(MapStyleVehicleDay3d);
+
+  m2::PointD const pos(1.0, 40.0);
+  m2::RectI const size(0, 0, 1080, 2400);
+  double const maxTilt = ScreenBase::GetMaxManualTilt();
+  int constexpr kSteps = 300;
+  double const kStep = maxTilt / kSteps;
+  TEST_GREATER(maxTilt, kMaxDrivingTilt, ());
+  df::test_support::ShapeTestFixture fixture;
+  fixture.Render("marker-every-tilt", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+  {
+    for (auto const view : {df::Arrow3dView::Camera, df::Arrow3dView::MapTilt, df::Arrow3dView::Low})
+    {
+      bool const isByCamera = view == df::Arrow3dView::Camera;
+      auto const shape = TakeOverOnRender(
+          f, LoadOnBackend(f, position_marker::GetCarDecl(position_marker::kCars[0], {std::nullopt, 100, view})));
+      shape->SetPosition(pos);
+      auto const body = shape->GetPasses(true /* isPerspective */, true /* routingMode */).back();
+      // In navigation and as high on the screen as there is a map.
+      for (auto const & pixel : {m2::PointD(540.0, 2040.0), {200.0, 100.0}})
+      {
+        for (int degrees = 0; degrees < 360; degrees += 45)
+        {
+          shape->SetAzimuth(math::DegToRad(degrees));
+          for (auto const & grade :
+               {m2::PointD(0.0, 0.0), {0.0, 0.4}, {0.0, -0.4}, {0.4, 0.0}, {-0.4, 0.0}, {0.4, -0.4}, {-0.4, -0.4}})
+          {
+            double previous = 0.0;
+            for (int step = 1; step <= kSteps; ++step)
+            {
+              double const tilt = kStep * step;
+              auto screen = MakeTiltedScreen(pos, tilt, size, pixel);
+              screen.SetHeightAnchor(pixel, true /* isOnRoad */);
+              screen.SetHeights(std::make_shared<PlaneField>(pos, grade.x, grade.y), 1.0);
+              auto const sight =
+                  GetSight(*shape, screen, body, isByCamera ? glm::dvec2(0.0, 0.0) : GetPlace(screen, pos));
+              double const angle = sight.m_fromAbove;
+              auto const what = std::to_string(static_cast<int>(view)) + " tilt " +
+                                std::to_string(math::RadToDeg(tilt)) + " " + DebugPrint(grade) + " heading " +
+                                std::to_string(degrees) + " " + DebugPrint(pixel);
+              TEST(std::isfinite(angle), (what));
+              // The camera of the map is very low far up on the screen, and the limit comes in 3 degrees.
+              if (!isByCamera || tilt > kMaxDrivingTilt + math::DegToRad(3.0))
+                TEST_LESS(angle, math::DegToRad(isByCamera ? 89.0 : 87.0), (what));
+              if (grade.IsAlmostZero())
+              {
+                if (!isByCamera)
+                {
+                  // Always lower with the tilt, by small steps, and never higher than the map is tilted.
+                  TEST_GREATER(angle, previous, (what));
+                  TEST_LESS(angle - previous, 1.3 * kStep, (what));
+                  TEST_GREATER(angle, tilt - 1e-4, (what));
+                }
+                TEST_LESS(GetTurnFromRoad(*shape, screen, body, pos, math::DegToRad(degrees)), math::DegToRad(0.5),
+                          (what));
+              }
+              else if (previous > 0.0 && tilt > kMaxDrivingTilt - kStep)
+              {
+                TEST_LESS(std::fabs(angle - previous), math::DegToRad(isByCamera ? 2.0 : 1.0), (what));
+              }
+              previous = angle;
             }
           }
         }
@@ -1057,7 +1145,7 @@ UNIT_TEST(PositionMarkerGpu_CarLeansCalmlyOnSteepGround)
               TEST_GREATER(sight.m_around, 0.75 * math::pi, (what));
               TEST_GREATER(sight.m_fromAbove, 0.74 * wanted, (what));
               TEST_LESS(sight.m_fromAbove, 1.27 * wanted, (what));
-              TEST_LESS(sight.m_fromAbove, math::DegToRad(85.0), (what));
+              TEST_LESS(sight.m_fromAbove, math::DegToRad(86.1), (what));
               if (grade.x == 0.0 && grade.y != 0.0)
                 TEST_EQUAL(sight.m_fromAbove < wanted, grade.y > 0.0, (what));
             }
@@ -1073,7 +1161,8 @@ UNIT_TEST(PositionMarkerGpu_CarLeansCalmlyOnSteepGround)
                                GetOverMap(*shape, middle, body, {-0.5f, 0.0f, 0.0f});
             double const roll = std::asin(right.z / glm::length(right));
             TEST_LESS(std::fabs(roll), math::DegToRad(5.1), (what));
-            if (grade.x != 0.0 && tilt > math::DegToRad(15.0))
+            // It is calmer on a map that is tilted more than while driving, see CarIsSeenFromAboveAtEveryTilt.
+            if (grade.x != 0.0 && tilt > math::DegToRad(15.0) && tilt <= kMaxDrivingTilt)
               TEST_ALMOST_EQUAL_ABS(roll, math::DegToRad(grade.x > 0.0 ? 5.0 : -5.0), math::DegToRad(0.2), (what));
           }
         }
@@ -1119,6 +1208,7 @@ UNIT_TEST(PositionMarkerGpu_TiltPictures)
   m2::PointD const onWide(960.0, 720.0 - 156.0);
   double const maxTilt = ScreenBase::GetMaxManualTilt();
   auto const & peugeot = position_marker::kCars[0];
+  auto const steepest = {math::DegToRad(40.0), kMaxDrivingTilt, math::DegToRad(65.0), maxTilt};
 
   df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
   SetStyle(MapStyleVehicleDay3d);
@@ -1130,8 +1220,14 @@ UNIT_TEST(PositionMarkerGpu_TiltPictures)
                                     {"low", df::Arrow3dView::Low}})
   {
     auto const prefix = std::string("view-") + name + "-";
-    for (double const tilt : {0.0, math::DegToRad(20.0), math::DegToRad(40.0), maxTilt})
+    for (double const tilt : {0.0, math::DegToRad(20.0)})
       draw(prefix + degrees(tilt), tilt, phone, onPhone, 0.0, 250, peugeot, nullptr, view);
+    for (double const tilt : steepest)
+    {
+      draw(prefix + degrees(tilt), tilt, phone, onPhone, 0.0, 250, peugeot, nullptr, view);
+      draw(prefix + "descent-" + degrees(tilt), tilt, phone, onPhone, 0.0, 250, peugeot,
+           std::make_shared<PlaneField>(pos, 0.0, -0.3), view);
+    }
     for (int const azimuth : {90, 180})
       draw(prefix + "turned-" + std::to_string(azimuth), maxTilt, phone, onPhone, azimuth, 250, peugeot, nullptr, view);
   }
