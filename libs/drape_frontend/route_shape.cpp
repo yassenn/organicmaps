@@ -106,6 +106,8 @@ void CalculatePoints(m2::PolylineD const & polyline, double start, double end, s
   }
 }
 
+float constexpr kAxisNormalScale = 1e-3f;
+
 float SideByNormal(glsl::vec2 const & normal, bool isLeft)
 {
   float const kEps = 1e-5;
@@ -228,18 +230,23 @@ void RouteShape::PrepareGeometry(std::vector<m2::PointD> const & path, m2::Point
     float const projRightStart = -segments[i].m_rightWidthScalar[StartPoint].y;
     float const projRightEnd = segments[i].m_rightWidthScalar[EndPoint].y;
 
-    geometry.emplace_back(startPivot, glsl::vec2(0, 0), glsl::vec3(startLength, 0, rs::kCenter), segments[i].m_color);
+    // The axis has a normal too small to move it: the shader takes the direction of the route from the normal,
+    // to keep the route in a tunnel or on a bridge on the 3D terrain (see terrainDirection in shaders_lib.glsl).
+    glsl::vec2 const centerNormalStart = leftNormalStart * rs::kAxisNormalScale;
+    glsl::vec2 const centerNormalEnd = leftNormalEnd * rs::kAxisNormalScale;
+
+    geometry.emplace_back(startPivot, centerNormalStart, glsl::vec3(startLength, 0, rs::kCenter), segments[i].m_color);
     geometry.emplace_back(startPivot, leftNormalStart, glsl::vec3(startLength, projLeftStart, rs::kLeftSide),
                           segments[i].m_color);
-    geometry.emplace_back(endPivot, glsl::vec2(0, 0), glsl::vec3(length, 0, rs::kCenter), segments[i].m_color);
+    geometry.emplace_back(endPivot, centerNormalEnd, glsl::vec3(length, 0, rs::kCenter), segments[i].m_color);
     geometry.emplace_back(endPivot, leftNormalEnd, glsl::vec3(length, projLeftEnd, rs::kLeftSide), segments[i].m_color);
 
     geometry.emplace_back(startPivot, rightNormalStart, glsl::vec3(startLength, projRightStart, rs::kRightSide),
                           segments[i].m_color);
-    geometry.emplace_back(startPivot, glsl::vec2(0, 0), glsl::vec3(startLength, 0, rs::kCenter), segments[i].m_color);
+    geometry.emplace_back(startPivot, centerNormalStart, glsl::vec3(startLength, 0, rs::kCenter), segments[i].m_color);
     geometry.emplace_back(endPivot, rightNormalEnd, glsl::vec3(length, projRightEnd, rs::kRightSide),
                           segments[i].m_color);
-    geometry.emplace_back(endPivot, glsl::vec2(0, 0), glsl::vec3(length, 0, rs::kCenter), segments[i].m_color);
+    geometry.emplace_back(endPivot, centerNormalEnd, glsl::vec3(length, 0, rs::kCenter), segments[i].m_color);
 
     // Generate joins.
     if (segments[i].m_generateJoin && i < lastIndex)

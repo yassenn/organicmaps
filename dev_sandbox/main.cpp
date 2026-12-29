@@ -45,6 +45,7 @@ DEFINE_string(log_abort_level, base::ToString(base::GetDefaultLogAbortLevel()),
 DEFINE_string(resources_path, "", "Path to resources directory.");
 DEFINE_string(lang, "", "Preferred language override.");
 DEFINE_string(view, "", "Start view: lat,lon,zoom[,tilt degrees[,azimuth degrees]].");
+DEFINE_string(position, "", "Start position: lat,lon[,bearing degrees].");
 DEFINE_double(terrain, 1.0, "Exaggeration of the 3D terrain, 0 turns it off.");
 
 #if defined(OMIM_OS_MAC) || defined(OMIM_OS_LINUX) || defined(OMIM_OS_WINDOWS)
@@ -335,6 +336,26 @@ int main(int argc, char * argv[])
       framework.GetDrapeEngine()->Rotate(math::DegToRad(startView[4]), false /* isAnim */);
     if (startView.size() >= 4)
       framework.SetManualTilt(math::DegToRad(startView[3]));
+
+    std::vector<double> position;
+    strings::Tokenize(std::string_view(FLAGS_position), ",", [&position](std::string_view token)
+    {
+      double value = 0.0;
+      if (strings::to_double(token, value))
+        position.push_back(value);
+    });
+    if (position.size() >= 2)
+    {
+      bool const hasBearing = position.size() >= 3;
+      framework.OnLocationUpdate(location::GpsInfo{.m_source = location::EUser,
+                                                   .m_timestamp = base::Timer::LocalTime(),
+                                                   .m_latitude = position[0],
+                                                   .m_longitude = position[1],
+                                                   .m_horizontalAccuracy = 10,
+                                                   .m_bearing = hasBearing ? position[2] : -1.0});
+      if (hasBearing)
+        framework.OnCompassUpdate(location::CompassInfo{.m_bearing = math::DegToRad(position[2])});
+    }
   };
 
   auto DestroyDrapeEngine = [&]()

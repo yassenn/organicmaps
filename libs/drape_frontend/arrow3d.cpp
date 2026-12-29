@@ -16,6 +16,7 @@
 
 #include "coding/reader.hpp"
 
+#include "geometry/angles.hpp"
 #include "geometry/screenbase.hpp"
 
 #include "base/math.hpp"
@@ -604,7 +605,11 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   m2::PointD const pos = screen.GtoP(m_position);
   auto const dX = static_cast<float>(2.0 * pos.x / screen.PixelRect().SizeX() - 1.0);
   auto const dY = static_cast<float>(2.0 * pos.y / screen.PixelRect().SizeY() - 1.0);
-  auto const postProjectionTranslationMatrix = glm::translate(glm::mat4(1.0f), glm::vec3{dX, -dY, pass.m_dz});
+  // On the 3D terrain the position is on the ground, or on the road it goes along: in a tunnel, on a bridge.
+  double const direction = ang::AngleIn2PI(math::pi2 - m_azimuth);
+  auto const groundZ = static_cast<float>(screen.GetGroundZ(m_position, direction));
+  auto const postProjectionTranslationMatrix =
+      glm::translate(glm::mat4(1.0f), glm::vec3{dX, -dY, pass.m_dz + groundZ});
 
   auto modelTransform = postProjectionTranslationMatrix * postProjectionScaleMatrix * scaleMatrix * translationMatrix *
                         rotationMatrix * liftMatrix;
