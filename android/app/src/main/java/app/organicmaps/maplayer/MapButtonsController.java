@@ -393,7 +393,7 @@ public class MapButtonsController extends Fragment
 
   /**
    * Icon display-mode chip, right under the status capsule: tap to switch between
-   * "minimized / route only" (icons appear only along a set route) and "show all"
+   * "minimized / route only" (icons appear only along a set route, or near the user without one) and "show all"
    * (every camera in view). The choice is persisted in {@link HazardSettings}.
    */
   private void setupHazardModeChip()

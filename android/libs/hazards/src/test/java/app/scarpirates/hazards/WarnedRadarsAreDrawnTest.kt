@@ -29,6 +29,8 @@ class WarnedRadarsAreDrawnTest {
   class Map {
     companion object {
       val drawn = ArrayList<String>()
+      val drawnAt = ArrayList<Double>()
+      var route = DoubleArray(0)
       var pushes = 0
 
       @JvmStatic @Implementation
@@ -38,15 +40,20 @@ class WarnedRadarsAreDrawnTest {
       fun nativeGetVisibleViewport() = doubleArrayOf(41.0, 1.0, 41.1, 1.1)
 
       @JvmStatic @Implementation
-      fun nativeGetRoutePolyline() = DoubleArray(0)
+      fun nativeGetRoutePolyline() = route
 
       @JvmStatic @Implementation
-      fun nativeGetRoutePointCount() = 0
+      fun nativeGetRoutePointCount() = route.size / 2
+
+      @JvmStatic @Implementation
+      fun nativeGetRouteRoadRefs() = ""
 
       @JvmStatic @Implementation
       fun nativeSetHazardMarks(ids: Array<String>, latlons: DoubleArray, types: IntArray, headings: IntArray, otherSide: IntArray) {
         drawn.clear()
         drawn.addAll(ids)
+        drawnAt.clear()
+        ids.indices.mapTo(drawnAt) { latlons[2 * it] }
         pushes++
       }
 
@@ -64,6 +71,7 @@ class WarnedRadarsAreDrawnTest {
       HazardMapLayer::class.java.getDeclaredField(name).apply { isAccessible = true }.setDouble(null, Double.NaN)
     Map.drawn.clear()
     Map.pushes = 0
+    Map.route = DoubleArray(0)
     HazardAlertService.reset()
     settings.setLiveDgtEnabled(false) // no network
     layer = HazardMapLayer(context)
@@ -94,14 +102,14 @@ class WarnedRadarsAreDrawnTest {
     return Map.drawn.toSet()
   }
 
-  /** The hazards the driver is told of between 1.5 km before [lat] and [lat], going north without a route. */
+  /** The hazards the driver is told of between 1.5 km before [lat] and [lat], going north. */
   private fun warnedOf(lat: Double): Set<String> {
     val out = HashSet<String>()
     var clock = System.currentTimeMillis()
     for (m in 1_500 downTo 0 step 50) {
       clock += 3_000
       val fix = HazardFix(lat - m / 111_132.0, -5.0, 0.0, 16.0, "N1")
-      HazardAlertService.nextAlert(context, fix, null, clock)?.let { out.add(it.hazard.id) }
+      HazardAlertService.nextAlert(context, fix, Map.route, clock)?.let { out.add(it.hazard.id) }
     }
     return out
   }
@@ -129,6 +137,34 @@ class WarnedRadarsAreDrawnTest {
     layer.start()
     assertEquals(setOf("surveillance_camera"), warnedOf(34.0))
     assertEquals(setOf("surveillance_camera"), mapAt(33.992))
+  }
+
+  /** Its own point, the middle, is 2 km further on and 300 m off the road. */
+  @Test
+  fun anAverageSpeedSectionIsDrawnWhereItWarns() {
+    put(hazard(HazardType.FIXED_CAMERA, 34.02, "section").copy(lon = -5.0033, line = listOf(listOf(34.0, -5.0), listOf(34.04, -5.0))))
+    layer.start()
+    assertEquals(setOf("section"), warnedOf(34.0))
+    mapAt(33.992)
+    assertTrue("no pin at the entry: ${Map.drawnAt}", 34.0 in Map.drawnAt)
+    Map.route = doubleArrayOf(33.9, -5.0, 34.0, -5.0, 34.1, -5.0)
+    HazardAlertService.reset()
+    assertEquals(setOf("section"), warnedOf(34.0))
+    mapAt(33.992)
+    assertEquals("on the route", listOf(34.0), Map.drawnAt)
+    // The other way he is not warned at the entry.
+    Map.route = doubleArrayOf(34.1, -5.0, 34.0, -5.0, 33.9, -5.0)
+    mapAt(33.992)
+    assertEquals("against it", emptyList<Double>(), Map.drawnAt)
+  }
+
+  @Test
+  fun onARouteTheRadarsOfTheRouteAreDrawn() {
+    put(hazard(HazardType.FIXED_CAMERA, 34.0, "on it"), hazard(HazardType.FIXED_CAMERA, 34.0, "beside it").copy(lon = -5.01))
+    Map.route = doubleArrayOf(33.9, -5.0, 34.1, -5.0)
+    layer.start()
+    assertEquals(setOf("on it"), warnedOf(34.0))
+    assertEquals(setOf("on it"), mapAt(33.992))
   }
 
   @Test

@@ -149,6 +149,8 @@ public final class HazardLayerController {
           HazardRouteFilter.DEFAULT_MAX_HEADING_OFFSET_DEG, overrides, roads);
       final List<Hazard> enabled = warningOnly ? warningOnly(shown, mSettings) : enabledOnly(shown);
       final List<Hazard> drawn = withOwnMarks(enabled, hazards);
+      final List<Hazard> entries = sectionEntries(hazards, route);
+      drawn.addAll(warningOnly ? warningOnly(entries, mSettings) : enabledOnly(entries));
       // Tramo sections (red), jams (red/yellow), roadworks (orange) and radar zones (purple) recolour
       // the route line itself; native snaps them onto the route and only redraws it when the set
       // changes. Route-only. Measured here: a long route must not hold the main thread.
@@ -165,6 +167,20 @@ public final class HazardLayerController {
         android.util.Log.e("ScarHazard", "map repaint failed, marks left as they were", t);
       }
     });
+  }
+
+  /**
+   * The entries of the average-speed sections among [hazards], on the route if there is one: that is where
+   * the driver is warned of a section ({@link CameraSection}), its own point may be kilometres on or off the road.
+   */
+  static List<Hazard> sectionEntries(List<Hazard> hazards, double[] route) {
+    final List<Hazard> out = new ArrayList<>();
+    for (final Hazard h : hazards) {
+      final Hazard entry = CameraSection.INSTANCE.atEntry(h);
+      if (entry != null)
+        out.add(entry);
+    }
+    return out.isEmpty() ? out : HazardRouteFilter.INSTANCE.filter(out, route);
   }
 
   /**

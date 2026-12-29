@@ -138,6 +138,7 @@ public class CarAppSessionStartTest
     send(session, Lifecycle.Event.ON_STOP);
     assertEquals(Arrays.asList("sensors stop", "pins off", "no country listener"), take());
     send(session, Lifecycle.Event.ON_DESTROY);
+    assertEquals(Arrays.asList("pins off"), take());
     assertNull(FuelCarSession.getCurrent());
   }
 
