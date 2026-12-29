@@ -198,6 +198,9 @@ void TerrainRenderer::FillFrameValues(ScreenBase const & screen, FrameValues & f
     return;
   }
   CalculateFrameValues(*m_patch, screen, frameValues.m_terrainRow0, frameValues.m_terrainRow1);
+  // The sign is for the shaders: with a minus the mountains do not hide what is behind them.
+  if (!m_isOcclusionEnabled)
+    frameValues.m_terrainRow0.w = -frameValues.m_terrainRow0.w;
 }
 
 // static
@@ -257,7 +260,8 @@ void TerrainRenderer::EnsureMesh(ref_ptr<dp::GraphicsContext> context)
 void TerrainRenderer::RenderSurfaceDepth(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
                                          ScreenBase const & screen, FrameValues const & frameValues)
 {
-  if (frameValues.m_terrainRow0.w != 0.0f)
+  // Only with the mountains that hide what is behind them, see CalculateFrameValues().
+  if (frameValues.m_terrainRow0.w > 0.0f)
     RenderMesh(context, mng, screen, frameValues, true /* isDepthOnly */);
 }
 
@@ -283,8 +287,10 @@ void TerrainRenderer::RenderMesh(ref_ptr<dp::GraphicsContext> context, ref_ptr<g
   params.m_contrastGamma = glsl::vec2(kShadowStrength, kLightStrength);
   // Only the depth: nothing of its colour is left.
   params.m_opacity = isDepthOnly ? 0.0f : 1.0f;
-  // With the ground that is lifted the far side of a mountain is not seen, nor its shade.
-  m_shadeState.SetDepthTestEnabled(frameValues.m_terrainRow0.w != 0.0f);
+  // See terrain_shade.vsh.glsl.
+  params.m_interpolation = isDepthOnly ? 1.0f : 0.0f;
+  // The far side of a mountain is not seen, nor its shade.
+  m_shadeState.SetDepthTestEnabled(frameValues.m_terrainRow0.w > 0.0f);
 
   auto program = mng->GetProgram(gpu::Program::TerrainShade);
   context->PushDebugLabel(isDepthOnly ? "Terrain depth" : "Terrain shade");

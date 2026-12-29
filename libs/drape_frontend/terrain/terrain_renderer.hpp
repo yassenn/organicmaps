@@ -44,6 +44,8 @@ public:
   /// @return true when it changed.
   bool SetEnabled(bool isEnabled);
   bool IsEnabled() const { return m_isEnabled; }
+  /// Whether the mountains hide what is behind them. It needs a depth buffer of 24 bits or more.
+  void SetOcclusionEnabled(bool isEnabled) { m_isOcclusionEnabled = isEnabled; }
 
   /// @return The patch to ask for. Nothing more is asked until SetPatch() brings the answer.
   std::optional<PatchRequest> Update(ScreenBase const & screen);
@@ -85,6 +87,7 @@ private:
   bool m_isEnabled = false;
   bool m_hasNoHeights = false;
   std::shared_ptr<TerrainPatch const> m_patch;
+  bool m_isOcclusionEnabled = false;
   bool m_isWaitingForPatch = false;
   bool m_areTexturesOutdated = false;
 

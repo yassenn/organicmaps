@@ -713,6 +713,8 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     ref_ptr<SetThirdPersonViewMessage> const msg = message;
     m_myPositionController->SetThirdPersonView(msg->IsEnabled());
     m_isThirdPersonView = msg->IsEnabled();
+    // The depth buffer of OpenGL ES here is of 16 bits: not enough for the distances and the map layers together.
+    m_terrainRenderer.SetOcclusionEnabled(m_isThirdPersonView && m_apiVersion != dp::ApiVersion::OpenGLES3);
     m_frameData.m_forceFullRedrawNextFrame = true;
     break;
   }
