@@ -63,10 +63,16 @@ public:
   /// The heights of |screen| have to be the ones of GetPatch().
   void FillFrameValues(ScreenBase const & screen, FrameValues & frameValues) const;
 
+  /// The ground of the lifted map into the depth buffer, before what lies on it: so the mountains hide what is
+  /// behind them.
+  void RenderSurfaceDepth(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
+                          ScreenBase const & screen, FrameValues const & frameValues);
   void RenderShade(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
                    FrameValues const & frameValues);
 
 private:
+  void RenderMesh(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
+                  FrameValues const & frameValues, bool isDepthOnly);
   void CreateTextures(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManager> textureManager);
 
   bool m_isEnabled = false;

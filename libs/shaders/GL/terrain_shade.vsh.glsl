@@ -21,6 +21,9 @@ layout (binding = 4) uniform HIGH_P sampler2D u_terrainTex;
 void main()
 {
   vec4 pos = vec4(a_position, 0.0, 1.0) * u_modelView * u_projection;
+  // Behind everything that lies on the ground.
+  if (u_terrainRow0.w != 0.0)
+    pos.z = kTerrainSurfaceDepth * pos.w;
   gl_Position = applyPivotTransform(pos, u_pivotTransform,
                                     terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, pos.xy, kTerrainGround));
   v_texCoords = a_position;

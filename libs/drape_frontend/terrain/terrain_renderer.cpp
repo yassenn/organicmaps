@@ -31,7 +31,8 @@ int constexpr kMinTexelSizeLog2 = -14;
 double constexpr kCoarserTexelsLog2 = 1.5;
 
 // Cells of the mesh of the shading along a side: 16 bit indices.
-uint32_t constexpr kShadeCells = 128;
+// The most cells a mesh with 16 bit indices has: a cell is of two texels of heights.
+uint32_t constexpr kShadeCells = 255;
 // How dark the shadows and how bright the lit slopes are, see terrain_shade.fsh.glsl.
 float constexpr kShadowStrength = 0.55f;
 float constexpr kLightStrength = 0.3f;
@@ -40,6 +41,7 @@ float constexpr kLightStrength = 0.3f;
 TerrainRenderer::TerrainRenderer() : m_shadeState(CreateRenderState(gpu::Program::TerrainShade, DepthLayer::GeometryLayer))
 {
   m_shadeState.SetDepthTestEnabled(false);
+  m_shadeState.SetDepthFunction(dp::TestFunction::LessOrEqual);
   m_shadeState.SetBlending(dp::Blending(true));
   m_shadeState.SetTextureFilter(dp::TextureFilter::Linear);
 }
@@ -212,8 +214,21 @@ void TerrainRenderer::CalculateFrameValues(TerrainPatch const & patch, ScreenBas
                     static_cast<float>((screen.GetRefHeight() - TerrainPatch::kMinHeight) / TerrainPatch::kMetresInUnit));
 }
 
+void TerrainRenderer::RenderSurfaceDepth(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
+                                         ScreenBase const & screen, FrameValues const & frameValues)
+{
+  if (frameValues.m_terrainRow0.w != 0.0f)
+    RenderMesh(context, mng, screen, frameValues, true /* isDepthOnly */);
+}
+
 void TerrainRenderer::RenderShade(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
                                   ScreenBase const & screen, FrameValues const & frameValues)
+{
+  RenderMesh(context, mng, screen, frameValues, false /* isDepthOnly */);
+}
+
+void TerrainRenderer::RenderMesh(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
+                                 ScreenBase const & screen, FrameValues const & frameValues, bool isDepthOnly)
 {
   if (!m_isEnabled || m_patch == nullptr || m_shadeTexture == nullptr)
     return;
@@ -255,10 +270,13 @@ void TerrainRenderer::RenderShade(ref_ptr<dp::GraphicsContext> context, ref_ptr<
   math::Matrix<float, 4, 4> const modelView(screen.GetModelView(m_patch->GetOrigin(), 1.0 / side));
   params.m_modelView = glsl::make_mat4(modelView.m_data);
   params.m_contrastGamma = glsl::vec2(kShadowStrength, kLightStrength);
-  params.m_opacity = 1.0f;
+  // Only the depth: nothing of its colour is left.
+  params.m_opacity = isDepthOnly ? 0.0f : 1.0f;
+  // With the ground that is lifted the far side of a mountain is not seen, nor its shade.
+  m_shadeState.SetDepthTestEnabled(frameValues.m_terrainRow0.w != 0.0f);
 
   auto program = mng->GetProgram(gpu::Program::TerrainShade);
-  context->PushDebugLabel("Terrain shade");
+  context->PushDebugLabel(isDepthOnly ? "Terrain depth" : "Terrain shade");
   m_shadeMesh->Render(context, program, m_shadeState, mng->GetParamsSetter(), params, [&]()
   {
     // The mesh is seen from both sides: the mercator and the screen are not of the same hand.

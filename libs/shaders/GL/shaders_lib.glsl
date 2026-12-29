@@ -15,6 +15,17 @@ const float kTerrainDirectionTolerance = 2.5;
 const float kTerrainMaxRise = 0.75;
 const float kTerrainLastTexel = 511.0;
 
+// With the 3D terrain the depth of a vertex is its distance from the eye, so that the mountains hide what is behind
+// them, and the depth of the map layers is only a small part of it, for the order of what is at the same place.
+// The surface of the terrain itself is drawn a little further than anything on it (see terrain_shade.vsh.glsl).
+const float kTerrainLayersDepth = 1.0 / 256.0;
+const float kTerrainSurfaceDepth = 3.5;
+// Of the tilted map: nothing is nearer to the eye or further from it, see ScreenBase::SetRotationAngle().
+const float kTerrainNear = 0.8;
+const float kTerrainFar = 24.0;
+// Set by terrainZ() for applyPivotTransform() that follows it: 1 on the ground, 2 in a tunnel or on a bridge.
+float g_isTerrainDepth = 0.0;
+
 // Direction of a line by its normal, for the tunnels and the bridges that it may go along.
 float terrainDirection(vec2 normal)
 {
@@ -32,7 +43,11 @@ float terrainTexelHeight(HIGH_P sampler2D tex, ivec2 coords, float direction)
     float halfTurn = 0.5 * kTerrainDirections;
     float diff = abs(mod(direction - (float(structure) - 0.5) + halfTurn + kTerrainDirections, kTerrainDirections) - halfTurn);
     if (diff <= kTerrainDirectionTolerance)
+    {
+      // A tunnel is seen through its mountain.
+      g_isTerrainDepth = 2.0;
       return float((t.g >> 6) | (t.b << 2) | ((t.a & 15) << 10));
+    }
   }
   return float(t.r | ((t.g & 63) << 8));
 }
@@ -44,6 +59,7 @@ float terrainZ(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direc
 {
   if (row0.w == 0.0)
     return 0.0;
+  g_isTerrainDepth = 1.0;
   vec2 uv = clamp(vec2(dot(row0.xy, pos) + row0.z, dot(row1.xy, pos) + row1.z) - 0.5, 0.0, kTerrainLastTexel);
   ivec2 i = min(ivec2(uv), ivec2(kTerrainLastTexel) - 1);
   vec2 f = uv - vec2(i);
@@ -61,6 +77,16 @@ vec4 applyPivotTransform(vec4 pivot, mat4 pivotTransform, float pivotRealZ)
   float w = transformedPivot.w;
   transformedPivot.xyw = (pivotTransform * vec4(transformedPivot.xy, pivotRealZ, w)).xyw;
   transformedPivot.z *= transformedPivot.w / w;
+  if (g_isTerrainDepth != 0.0)
+  {
+    float distance = clamp(transformedPivot.w, kTerrainNear, kTerrainFar);
+    float depth = ((kTerrainFar + kTerrainNear) * distance - 2.0 * kTerrainFar * kTerrainNear) /
+                  (kTerrainFar - kTerrainNear);
+    if (g_isTerrainDepth > 1.5)
+      depth = -distance;
+    transformedPivot.z = depth * (1.0 - 4.0 * kTerrainLayersDepth) * transformedPivot.w / distance +
+                         transformedPivot.z * kTerrainLayersDepth;
+  }
 #ifdef VULKAN
   transformedPivot.y = -transformedPivot.y;
   transformedPivot.z = (transformedPivot.z  + transformedPivot.w) / 2.0;

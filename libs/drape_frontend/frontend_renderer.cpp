@@ -1530,6 +1530,7 @@ bool FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
 
     RenderTileBackgroundLayer(modelView);
 
+    m_terrainRenderer.RenderSurfaceDepth(m_context, make_ref(m_gpuProgramManager), modelView, m_frameValues);
     Render2dLayer(modelView);
     m_terrainRenderer.RenderShade(m_context, make_ref(m_gpuProgramManager), modelView, m_frameValues);
     RenderUserMarksLayer(modelView, DepthLayer::UserLineLayer);
