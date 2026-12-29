@@ -13,7 +13,9 @@
 #include "base/scope_guard.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <string>
 
@@ -193,7 +195,17 @@ UNIT_TEST(PositionMarker_CarMeshesAreValid)
   {
     auto const decl = position_marker::GetCarDecl(car);
     TEST(decl.m_loadFromDefaultResourceFolder && decl.m_enableOutline && decl.m_outlineColor, (car.m_id));
-    TEST_GREATER(GetStyleReader().GetDefaultResourceReader(decl.m_arrowMeshTexturePath).Size(), 0, (car.m_id));
+    // Debug builds abort on a texture with another size, see StaticTexture. Both are in the first chunk of a PNG.
+    std::string png;
+    GetStyleReader().GetDefaultResourceReader(decl.m_arrowMeshTexturePath).ReadAsString(png);
+    TEST_GREATER(png.size(), 24, (car.m_id));
+    for (size_t const at : {16, 20})
+    {
+      uint32_t size = 0;
+      for (size_t i = 0; i < 4; ++i)
+        size = size << 8 | static_cast<uint8_t>(png[at + i]);
+      TEST(std::has_single_bit(size), (car.m_id, size));
+    }
 
     for (auto const & name : {decl.m_arrowMeshPath, decl.m_shadowMeshPath})
     {

@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from car_mesh import table
 
-WIDTH, HEIGHT = 1024, 1360
+WIDTH, HEIGHT = 1024, 2048  # Powers of two, debug builds of the app insist on it. The lowest third is empty.
 FULL_GLOSS = 0.9  # What alpha is for a gloss of 1.
 GLOW = 1 / FULL_GLOSS  # The gloss of a lamp that is on.
 SS = 4
