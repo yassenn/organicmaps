@@ -155,7 +155,7 @@ void ExtractTrafficGeometry(FeatureType const & f, df::RoadClass const & roadCla
 }
 }  // namespace
 
-double constexpr kFarLineWidthScale = 1.6;
+double constexpr kFarLineWidthScale = 1.25;
 
 RuleDrawer::RuleDrawer(TIsCountryLoadedByNameFn const & isLoadedFn, ref_ptr<EngineContext> engineContext,
                        int8_t deviceLang)
@@ -357,7 +357,8 @@ void RuleDrawer::ProcessLineStyle(FeatureType & f, Stylist const & s)
     }
   }
 
-  if (m_context->IsTrafficEnabled() && m_zoomLevel >= kRoadClass0ZoomLevel)
+  // The traffic is of the tiles of the view's own zoom level.
+  if (m_context->IsTrafficEnabled() && m_zoomLevel >= kRoadClass0ZoomLevel && m_context->GetCoarserLevels() == 0)
   {
     using ftypes::HighwayClass;
     struct Checker

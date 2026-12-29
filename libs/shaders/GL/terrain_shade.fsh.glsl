@@ -48,7 +48,12 @@ void main()
     float inside = min(min(fine.x, fine.y), 1.0 - max(fine.x, fine.y)) * kSide;
     part = smoothstep(0.0, kBlendTexels, inside);
     if (u_isOutlinePass > 0.75)
+    {
       part = 1.0 - part;
+      // Nothing of the coarse ground where the fine one is alone: not its depth either.
+      if (part <= 0.0)
+        discard;
+    }
   }
   float shade = texture(u_colorTex, v_texCoords).r;
   // u_contrastGamma is how dark the shadows and how bright the lit slopes are.

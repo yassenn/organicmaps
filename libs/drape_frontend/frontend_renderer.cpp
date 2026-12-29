@@ -2570,6 +2570,11 @@ TTilesCollection FrontendRenderer::ResolveTileKeys(ScreenBase const & screen)
   {
     m_layers[i].m_isDirty |=
         RemoveGroups(removePredicate, m_layers[i].m_renderGroups, GetOverlayTree(static_cast<DepthLayer>(i)));
+    // The far part of a tilted view changes the level of its tiles back and forth: a tile that is wanted again
+    // is not read again, so its groups stay.
+    for (auto const & group : m_layers[i].m_renderGroups)
+      if (group->IsPendingOnDelete() && !isUnwanted(group))
+        group->KeepAfterAll();
   }
 
   RemoveRenderGroupsLater(isUnwanted);

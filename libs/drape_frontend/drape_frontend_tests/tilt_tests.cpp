@@ -1287,7 +1287,8 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_TilesOfWideZooms)
 
 UNIT_CLASS_TEST(PhoneFixture, Tilt_FarTilesAreCoarserAndFillTheView)
 {
-  for (double const scale : {0.3e-5, 1.0e-5, 4.0e-5, 3.0e-4})
+  // From the closest zoom levels, which have the tiles of level 17, to a view of a continent.
+  for (double const scale : {0.4e-6, 0.3e-5, 1.0e-5, 4.0e-5, 3.0e-4, 2.5e-3, 1.0e-2})
   {
     for (double const degrees : {10.0, 30.0, 45.0, 54.0, 65.0, 76.0})
     {
@@ -1303,12 +1304,15 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_FarTilesAreCoarserAndFillTheView)
         df::TTilesCollection tiles;
         df::CalcTilesCoverageByDistance(screen, zoom, tiles);
 
+        TEST_LESS(tiles.size(), 130, (scale, degrees, azimuth));
+
         // No tile covers a part of another one.
         std::vector<m2::RectD> rects;
         for (auto const & tile : tiles)
         {
           TEST_LESS_OR_EQUAL(tile.m_zoomLevel, zoom, ());
-          TEST_GREATER_OR_EQUAL(tile.m_zoomLevel, zoom - df::kMaxCoarserLevels, ());
+          TEST_GREATER_OR_EQUAL(tile.m_zoomLevel, std::min(zoom, 17) - df::kMaxCoarserLevels, ());
+          TEST(tile.m_zoomLevel == zoom || tile.m_zoomLevel < std::min(zoom, 17), (tile.m_zoomLevel, zoom));
           rects.push_back(tile.GetGlobalRect());
         }
         for (size_t i = 0; i < rects.size(); ++i)
@@ -1335,9 +1339,13 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_FarTilesAreCoarserAndFillTheView)
               if (!tile.GetGlobalRect().IsPointInside(pt))
                 continue;
               ++found;
-              double const size = std::exp2(zoom - tile.m_zoomLevel) / screen.GetDepth(pt);
+              double const size = std::exp2(std::min(zoom, 17) - std::min<int>(tile.m_zoomLevel, 17)) /
+                                  screen.GetDepth(pt);
               TEST_LESS_OR_EQUAL(size, 1.0 + 1e-6, (scale, degrees, azimuth, x, y));
-              TEST_GREATER(size, 0.12, (scale, degrees, azimuth, x, y, screen.GetDepth(pt), tile.m_zoomLevel, zoom));
+              // Where there are no tiles coarse enough, the features are as small as the distance makes them. So
+              // are they in the large tiles of level 17 that the closer zoom levels are drawn with.
+              if (tile.m_zoomLevel > 3 && zoom <= 17)
+                TEST_GREATER(size, 0.12, (scale, degrees, azimuth, x, y, screen.GetDepth(pt), tile.m_zoomLevel, zoom));
             }
             TEST_GREATER_OR_EQUAL(found, 1, (scale, degrees, azimuth, x, y));
           }

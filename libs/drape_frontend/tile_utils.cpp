@@ -113,7 +113,8 @@ private:
   {
     double const size = GetTileSize(zoom);
     m2::RectD const rect(x * size, y * size, (x + 1) * size, (y + 1) * size);
-    if (!IsSeen(rect))
+    // Nothing is beyond the poles.
+    if (!IsSeen(rect) || rect.minY() >= mercator::Bounds::kMaxY || rect.maxY() <= mercator::Bounds::kMinY)
       return;
 
     // The depth is linear, so the nearest point of the tile is one of its corners. The tiles around the eye have
@@ -124,8 +125,9 @@ private:
     int const levels = GetCoarserLevels(depth);
     if (zoom + levels >= m_dataZoom)
     {
-      // What is farther than the coarsest tiles are for is not drawn.
-      if (levels <= m_dataZoom - m_minZoom)
+      // What is farther than the map is drawn has no tiles. Where there are no tiles coarse enough, as in the
+      // views of the whole countries, the coarsest ones go on.
+      if (levels <= kMaxCoarserLevels)
         m_tiles.emplace(x, y, static_cast<uint8_t>(zoom == m_dataZoom ? m_tileZoom : zoom));
       return;
     }
