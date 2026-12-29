@@ -277,10 +277,10 @@ UNIT_TEST(ScreenBase_ManualTiltRoundTrip)
           m2::PointD const pt(x, y);
           m2::PointD const onPlane = screen.P3dtoP(pt);
           TEST(screen.PtoP3d(onPlane).EqualDxDy(pt, 0.05), (scale, degrees, pt, screen.PtoP3d(onPlane)));
-          // All that is seen has to be on the loaded part of the plane.
-          TEST_GREATER_OR_EQUAL(onPlane.x, -1.0, (scale, degrees, pt));
-          TEST_LESS_OR_EQUAL(onPlane.x, screen.PixelRect().maxX() + 1.0, (scale, degrees, pt));
-          TEST_GREATER_OR_EQUAL(onPlane.y, -1.0, (scale, degrees, pt));
+          // All that is seen is not farther than the map is drawn.
+          double const depth = screen.GetDepth(screen.PtoG(onPlane));
+          TEST_GREATER_OR_EQUAL(depth, 1.0 - 1e-6, (scale, degrees, pt));
+          TEST_LESS_OR_EQUAL(depth, ScreenBase::kFarDepth, (scale, degrees, pt));
         }
       }
     }
@@ -436,9 +436,10 @@ UNIT_TEST(ScreenBase_LowViewHasSky)
       auto screen = MakePhoneScreen(scale);
       screen.SetManualTilt(math::DegToRad(degrees));
       double const sky = screen.GetSkyHeight();
-      if (degrees <= 45.0)
+      // Not in the automatic views, which are of 55 degrees at most.
+      if (degrees <= 56.0)
         TEST_EQUAL(sky, 0.0, (degrees));
-      if (degrees >= 50.0)
+      if (degrees >= 60.0)
         TEST_GREATER(sky, 0.0, (degrees));
       // It comes gradually, and the middle of the viewport, around which the map is turned, stays on the map.
       TEST_GREATER_OR_EQUAL(sky, previous, (degrees));
@@ -446,34 +447,34 @@ UNIT_TEST(ScreenBase_LowViewHasSky)
       TEST_LESS(sky, 0.48 * 2340.0, (degrees));
       previous = sky;
 
-      // The plane is never more than 4 viewports wide and high: the tiles to draw are bounded.
+      // The plane, which is for what is near, is never more than 4 viewports wide and high.
       TEST_LESS_OR_EQUAL(screen.PixelRect().SizeX(), 4.0 * 1080.0 + 1e-6, (degrees));
       TEST_LESS_OR_EQUAL(screen.PixelRect().SizeY(), 4.0 * 2340.0 + 1e-6, (degrees));
 
-      // Under the sky everything is on the plane, between its sides.
-      for (double const x : {0.0, 540.0, 1080.0})
-      {
-        m2::PointD const onPlane = screen.P3dtoP(m2::PointD(x, sky + 0.011 * 2340.0));
-        TEST_GREATER_OR_EQUAL(onPlane.x, -1.0, (degrees, x));
-        TEST_LESS_OR_EQUAL(onPlane.x, screen.PixelRect().maxX() + 1.0, (degrees, x));
-        TEST_GREATER_OR_EQUAL(onPlane.y, -1.0, (degrees, x));
-        TEST_LESS_OR_EQUAL(onPlane.y, screen.PixelRect().maxY() + 1.0, (degrees, x));
-      }
-
-      // The sky begins where the map ends: at its far side or where it is narrower than the viewport.
+      // The map is seen up to the upper side of the viewport or to where it is not drawn any farther, which is
+      // where the sky begins. Its lower side is the nearest.
+      auto const ground = screen.GetVisibleGround();
+      TEST_ALMOST_EQUAL_ABS(screen.GetDepth(ground[0]), 1.0, 1e-6, (degrees));
+      TEST_ALMOST_EQUAL_ABS(screen.GetDepth(ground[1]), 1.0, 1e-6, (degrees));
+      TEST_ALMOST_EQUAL_ABS(screen.GetDepth(ground[2]), screen.GetDepth(ground[3]), 1e-6, (degrees));
+      double const farDepth = screen.GetDepth(ground[2]);
       if (sky > 0.0)
       {
-        auto const & plane = screen.PixelRect();
-        double const farSide = screen.PtoP3d(m2::PointD(plane.Center().x, 0.0)).y;
-        double narrow = farSide;
-        for (double y = 0.0; y <= plane.maxY(); y += 0.25)
-        {
-          if (screen.PtoP3d(m2::PointD(0.0, y)).x <= 0.0)
-            break;
-          narrow = screen.PtoP3d(m2::PointD(plane.Center().x, y)).y;
-        }
-        TEST_ALMOST_EQUAL_ABS(sky, std::max(farSide, narrow), 2.0, (degrees, scale, farSide, narrow));
+        // With a margin for the soft edge of the sky.
+        TEST_GREATER_OR_EQUAL(farDepth, ScreenBase::kFarDepth, (degrees));
+        TEST_LESS(farDepth, 1.8 * ScreenBase::kFarDepth, (degrees));
+        m2::PointD const end = screen.P3dtoP(m2::PointD(540.0, sky));
+        TEST_LESS(screen.GetDepth(screen.PtoG(end)), ScreenBase::kFarDepth, (degrees));
+        TEST_GREATER(screen.GetDepth(screen.PtoG(end)), 0.5 * ScreenBase::kFarDepth, (degrees));
       }
+      else
+      {
+        TEST_LESS_OR_EQUAL(farDepth, ScreenBase::kFarDepth * (1.0 + 1e-6), (degrees));
+        TEST(screen.PtoP3d(screen.GtoP(ground[2])).EqualDxDy(m2::PointD(1080.0, 0.0), 0.05), (degrees));
+        TEST(screen.PtoP3d(screen.GtoP(ground[3])).EqualDxDy(m2::PointD(0.0, 0.0), 0.05), (degrees));
+      }
+      TEST(screen.PtoP3d(screen.GtoP(ground[0])).EqualDxDy(m2::PointD(0.0, 2340.0), 0.05), (degrees));
+      TEST(screen.PtoP3d(screen.GtoP(ground[1])).EqualDxDy(m2::PointD(1080.0, 2340.0), 0.05), (degrees));
 
       // What is placed in a rect of the viewport is placed under the sky.
       m2::RectD const whole(0.0, 0.0, 1080.0, 2340.0);

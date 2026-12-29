@@ -2,6 +2,8 @@
 
 #include "drape_frontend/tile_key.hpp"
 
+#include "geometry/screenbase.hpp"
+
 #include <functional>
 #include <set>
 
@@ -32,6 +34,13 @@ struct CoverageResult
 // Each tile can be processed in processTile callback.
 CoverageResult CalcTilesCoverage(m2::RectD const & rect, int targetZoom,
                                  std::function<void(int, int)> const & processTile);
+
+// The tiles of a tilted view: of the zoom level near the eye and one level coarser each time the distance
+// doubles, down to kMaxCoarserLevels, so that the far part of the map, which is small in the view, takes about as
+// many tiles as the near one and has as little in it. The tiles do not overlap and leave no holes.
+// @param tileZoom is the zoom level of the view, the tiles of other levels have their own one in the key.
+int constexpr kMaxCoarserLevels = 4;
+void CalcTilesCoverageByDistance(ScreenBase const & screen, int tileZoom, TTilesCollection & tiles);
 
 // This function checks if tileKey1 and tileKey2 are neighbours
 bool IsNeighbours(TileKey const & tileKey1, TileKey const & tileKey2);

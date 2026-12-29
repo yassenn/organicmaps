@@ -232,7 +232,10 @@ void FrontendRenderer::Teardown()
 
 void FrontendRenderer::UpdateCanBeDeletedStatus()
 {
-  m2::RectD const & screenRect = m_userEventStream.GetCurrentScreen().ClipRect();
+  // With the far part of a tilted view.
+  m2::RectD screenRect = m_userEventStream.GetCurrentScreen().ClipRect();
+  for (auto const & pt : m_userEventStream.GetCurrentScreen().GetVisibleGround())
+    screenRect.Add(pt);
 
   std::vector<m2::RectD> notFinishedTileRects;
   notFinishedTileRects.reserve(m_notFinishedTiles.size());
@@ -270,7 +273,7 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     dp::RenderState const & state = msg->GetState();
     TileKey const & key = msg->GetKey();
     drape_ptr<dp::RenderBucket> bucket = msg->AcceptBuffer();
-    if (key.m_zoomLevel == GetCurrentZoom() && CheckTileGenerations(key))
+    if (IsTileWanted(key) && CheckTileGenerations(key))
     {
       PrepareBucket(state, bucket);
       AddToRenderGroup<RenderGroup>(state, std::move(bucket), key);
@@ -284,8 +287,7 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     TOverlaysRenderData renderData = msg->AcceptRenderData();
     for (auto & overlayRenderData : renderData)
     {
-      if (overlayRenderData.m_tileKey.m_zoomLevel == GetCurrentZoom() &&
-          CheckTileGenerations(overlayRenderData.m_tileKey))
+      if (IsTileWanted(overlayRenderData.m_tileKey) && CheckTileGenerations(overlayRenderData.m_tileKey))
       {
         PrepareBucket(overlayRenderData.m_state, overlayRenderData.m_bucket);
         AddToRenderGroup<RenderGroup>(overlayRenderData.m_state, std::move(overlayRenderData.m_bucket),
@@ -350,7 +352,7 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     TUserMarksRenderData marksRenderData = msg->AcceptRenderData();
     for (auto & renderData : marksRenderData)
     {
-      if (renderData.m_tileKey.m_zoomLevel == GetCurrentZoom() && CheckTileGenerations(renderData.m_tileKey))
+      if (IsTileWanted(renderData.m_tileKey) && CheckTileGenerations(renderData.m_tileKey))
       {
         PrepareBucket(renderData.m_state, renderData.m_bucket);
         AddToRenderGroup<UserMarkRenderGroup>(renderData.m_state, std::move(renderData.m_bucket), renderData.m_tileKey);
@@ -1225,17 +1227,13 @@ void FrontendRenderer::InvalidateRect(m2::RectD const & gRect)
 {
   ScreenBase const screen = m_userEventStream.GetCurrentScreen();
   m2::RectD rect = gRect;
-  if (rect.Intersect(screen.ClipRect()))
+  // Find tiles to invalidate: of the map plane and of the far part of a tilted view.
+  TTilesCollection tiles;
+  for (auto const & key : m_wantedTiles)
+    if (rect.IsIntersect(key.GetGlobalRect()))
+      tiles.insert(key);
+  if (!tiles.empty())
   {
-    // Find tiles to invalidate.
-    TTilesCollection tiles;
-    int const dataZoomLevel = ClipTileZoomByMaxDataZoom(GetCurrentZoom());
-    CalcTilesCoverage(rect, dataZoomLevel, [this, &rect, &tiles](int tileX, int tileY)
-    {
-      TileKey const key(tileX, tileY, GetCurrentZoom());
-      if (rect.IsIntersect(key.GetGlobalRect()))
-        tiles.insert(key);
-    });
 
     // Remove tiles to invalidate from screen.
     auto eraseFunction = [&tiles](drape_ptr<RenderGroup> const & group)
@@ -2540,27 +2538,33 @@ TTilesCollection FrontendRenderer::ResolveTileKeys(ScreenBase const & screen)
   TTilesCollection tiles;
   /// @todo Introduce small_set class based on buffer_vector.
   buffer_vector<TileKey, 8> tilesToDelete;
-  auto const result = CalcTilesCoverage(rect, dataZoomLevel, [this, &rect, &tiles, &tilesToDelete](int tileX, int tileY)
+  // The tiles of the map plane, which are also the ones of the traffic and of the tile background.
+  bool const isByDistance = screen.isPerspective() && screen.GetRotationAngle() != 0.0;
+  auto const result =
+      CalcTilesCoverage(rect, dataZoomLevel, [this, &rect, &tiles, &tilesToDelete, isByDistance](int tileX, int tileY)
   {
     TileKey const key(tileX, tileY, GetCurrentZoom());
-    if (rect.IsIntersect(key.GetGlobalRect()))
-    {
-      tiles.insert(key);
-      m_notFinishedTiles.insert(key);
-    }
-    else
-    {
+    if (!rect.IsIntersect(key.GetGlobalRect()))
       tilesToDelete.push_back(key);
-    }
+    else if (!isByDistance)
+      tiles.insert(key);
   });
-
-  // Remove old tiles.
-  auto removePredicate = [this, &result, &tilesToDelete](drape_ptr<RenderGroup> const & group)
+  // A tilted view has coarser tiles for its far part and reaches farther than the plane.
+  m2::RectD seenRect = rect;
+  if (isByDistance)
   {
-    TileKey const & key = group->GetTileKey();
-    return key.m_zoomLevel == GetCurrentZoom() &&
-           (key.m_x < result.m_minTileX || key.m_x >= result.m_maxTileX || key.m_y < result.m_minTileY ||
-            key.m_y >= result.m_maxTileY || base::IsExist(tilesToDelete, key));
+    CalcTilesCoverageByDistance(screen, GetCurrentZoom(), tiles);
+    for (auto const & pt : screen.GetVisibleGround())
+      seenRect.Add(pt);
+  }
+  m_notFinishedTiles = tiles;
+  m_wantedTiles = tiles;
+
+  // Remove old tiles: at once what is out of the view, and the others when the new ones are ready instead of them.
+  auto const isUnwanted = [this](drape_ptr<RenderGroup> const & group) { return !IsTileWanted(group->GetTileKey()); };
+  auto removePredicate = [&seenRect, &isUnwanted](drape_ptr<RenderGroup> const & group)
+  {
+    return isUnwanted(group) && !seenRect.IsIntersect(group->GetTileKey().GetGlobalRect());
   };
   for (size_t i = 0; i < m_layers.size(); ++i)
   {
@@ -2568,8 +2572,7 @@ TTilesCollection FrontendRenderer::ResolveTileKeys(ScreenBase const & screen)
         RemoveGroups(removePredicate, m_layers[i].m_renderGroups, GetOverlayTree(static_cast<DepthLayer>(i)));
   }
 
-  RemoveRenderGroupsLater([this](drape_ptr<RenderGroup> const & group)
-  { return group->GetTileKey().m_zoomLevel != GetCurrentZoom(); });
+  RemoveRenderGroupsLater(isUnwanted);
 
   m_trafficRenderer->OnUpdateViewport(result, GetCurrentZoom(), tilesToDelete);
   m_tileBackgroundRenderer->OnUpdateViewport(m_context, result, GetCurrentZoom());
