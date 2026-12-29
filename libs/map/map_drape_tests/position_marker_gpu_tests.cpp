@@ -589,14 +589,16 @@ struct Sight
   double m_skew = 0.0;
 };
 
-Sight GetSight(df::Arrow3d const & marker, ScreenBase const & screen, df::Arrow3d::Pass const & pass)
+/// @param stands Where the marker is on the screen, from -1 to 1. It is drawn as in the middle and moved there.
+Sight GetSight(df::Arrow3d const & marker, ScreenBase const & screen, df::Arrow3d::Pass const & pass,
+               glm::dvec2 const & stands)
 {
   auto const m = glm::transpose(glm::dmat4(marker.CalculateTransform(screen, pass, dp::ApiVersion::OpenGLES3).first));
   // In pixels: the camera is as far from the screen as its angle and the height of the viewport tell.
   m2::RectD const & viewport = screen.PixelRectIn3d();
   double const distance = 0.5 * viewport.SizeY() / std::tan(0.5 * screen.GetAngleFOV());
-  glm::dvec4 const rows[] = {m[0] * (0.5 * viewport.SizeX() / distance), m[1] * (0.5 * viewport.SizeY() / distance),
-                             m[3]};
+  glm::dvec4 const rows[] = {(m[0] - m[3] * stands.x) * (0.5 * viewport.SizeX() / distance),
+                             (m[1] - m[3] * stands.y) * (0.5 * viewport.SizeY() / distance), m[3]};
   auto const toCamera = glm::transpose(glm::dmat3(glm::dvec3(rows[0]), glm::dvec3(rows[1]), glm::dvec3(rows[2])));
   auto const & x = toCamera[0];
   auto const & y = toCamera[1];
@@ -612,6 +614,28 @@ Sight GetSight(df::Arrow3d const & marker, ScreenBase const & screen, df::Arrow3
   res.m_skew =
       std::max({std::fabs(glm::dot(x, y)), std::fabs(glm::dot(x, z)), std::fabs(glm::dot(y, z))}) / (unit * unit);
   return res;
+}
+
+glm::dvec2 GetPlace(ScreenBase const & screen, m2::PointD const & pos)
+{
+  m2::PointD const p = screen.PtoP3d(screen.GtoP(pos));
+  m2::RectD const & viewport = screen.PixelRectIn3d();
+  return {2.0 * p.x / viewport.SizeX() - 1.0, 1.0 - 2.0 * p.y / viewport.SizeY()};
+}
+
+/// \returns a point of the marker over the map plane: in pixels of the plane, positive z is up. Only for a marker in
+/// the middle of the screen. The depth of a marker is its own, so it is not used.
+glm::dvec3 GetOverMap(df::Arrow3d const & marker, ScreenBase const & screen, df::Arrow3d::Pass const & pass,
+                      glm::vec3 const & point)
+{
+  auto const onScreen =
+      glm::dvec4(marker.CalculateTransform(screen, pass, dp::ApiVersion::OpenGLES3).first * glm::vec4(point, 1.0f));
+  auto const m = glm::transpose(glm::dmat4(glm::make_mat4x4(screen.Pto3dMatrix().m_data)));
+  auto const toScreen = glm::transpose(glm::dmat3(glm::dvec3(m[0]), glm::dvec3(m[1]), glm::dvec3(m[3])));
+  auto const p =
+      glm::inverse(toScreen) * (glm::dvec3(onScreen.x, onScreen.y, onScreen.w) - glm::dvec3(m[0].w, m[1].w, m[3].w));
+  return {(p.x + 1.0) * 0.5 * screen.PixelRect().SizeX(), (1.0 - p.y) * 0.5 * screen.PixelRect().SizeY(),
+          -p.z * 0.5 * screen.PixelRectIn3d().SizeY()};
 }
 
 m2::PointD GetPixel(ScreenBase const & screen, glm::vec3 const & onScreen)
@@ -726,7 +750,7 @@ QImage DrawOnRoad(ScreenBase const & screen, m2::PointD const & pos, double azim
       if (i == 0 && screen.isPerspective())
       {
         auto const body = shape->GetPasses(true, true).back();
-        auto const sight = GetSight(*shape, screen, body);
+        auto const sight = GetSight(*shape, screen, body, GetPlace(screen, pos));
         LOG(LINFO,
             ("Map", math::RadToDeg(screen.GetRotationAngle()), "car seen from", math::RadToDeg(sight.m_fromAbove),
              "around", math::RadToDeg(sight.m_around), "height", sight.m_height, "width", sight.m_width,
@@ -783,6 +807,7 @@ UNIT_TEST(PositionMarkerGpu_CarIsSeenAsTheMapIsTilted)
           m2::PointD const pixel(place.x * size.SizeX(), place.y * size.SizeY());
           for (double const mapAngle : {0.0, 0.7})
           {
+            std::map<int, std::vector<m2::PointD>> flat;  // For every heading.
             for (double const tilt : tilts)
             {
               auto const screen = MakeTiltedScreen(pos, tilt, size, pixel, 18.0, mapAngle);
@@ -816,21 +841,48 @@ UNIT_TEST(PositionMarkerGpu_CarIsSeenAsTheMapIsTilted)
                   continue;
                 }
 
-                if (tilt < math::DegToRad(1.0))
+                // Straight from above, and no jump from the flat map, which has no perspective, to the first tilt:
+                // neither of the ends nor of the sides nor of the roof.
+                glm::vec3 const points[] = {{0.0f, 1.7f, 0.0f},
+                                            {0.0f, -1.1f, 0.0f},
+                                            {0.6f, 0.0f, 0.0f},
+                                            {-0.6f, 0.0f, 0.0f},
+                                            {0.0f, 0.0f, -1.0f}};
+                if (tilt == 0.0)
                 {
-                  // Straight from above, and no jump from the flat map, which has no perspective, to the first tilt.
-                  auto const roof = GetPixel(screen, GetOnScreen(*shape, screen, body, {0.0f, 0.0f, -1.0f}));
-                  TEST_LESS(roof.Length(stands), 1.0, (what));
+                  for (auto const & point : points)
+                    flat[degrees].push_back(GetPixel(screen, GetOnScreen(*shape, screen, body, point)) - stands);
+                }
+                else if (tilt < math::DegToRad(1.0))
+                {
+                  for (size_t i = 0; i < std::size(points); ++i)
+                  {
+                    auto const now = GetPixel(screen, GetOnScreen(*shape, screen, body, points[i])) - stands;
+                    TEST_LESS(now.Length(flat[degrees][i]), 2.0, (what, i, now, flat[degrees][i]));
+                  }
                 }
                 if (tilt == 0.0)
                   continue;
 
                 for (auto const & pass : passes)
                 {
-                  auto const sight = GetSight(*shape, screen, pass);
+                  auto const sight = GetSight(*shape, screen, pass, GetPlace(screen, pos));
                   TEST_ALMOST_EQUAL_ABS(sight.m_width, 1.0, 0.005, (what));
                   TEST_ALMOST_EQUAL_ABS(sight.m_height, 1.0, 0.005, (what));
                   TEST_LESS(sight.m_skew, 0.005, (what));
+                  // No part of it is cut off by the near or the far plane.
+                  for (float const x : {-0.9f, 0.9f})
+                  {
+                    for (float const y : {-1.6f, 2.1f})
+                    {
+                      for (float const z : {-1.4f, 0.0f})
+                      {
+                        auto const depth = GetOnScreen(*shape, screen, pass, {x, y, z}).z;
+                        TEST_GREATER(depth, 0.0f, (what));
+                        TEST_LESS(depth, 0.99f, (what));
+                      }
+                    }
+                  }
                   // The outline and the halo are also drawn higher up, where the sight line is another one.
                   if (pass.m_lift == 0.0f)
                     TEST_ALMOST_EQUAL_ABS(sight.m_fromAbove, tilt, kAngleEps, (what));
@@ -882,7 +934,7 @@ UNIT_TEST(PositionMarkerGpu_CarLeansCalmlyOnSteepGround)
             auto screen = MakeTiltedScreen(pos, tilt, size, pixel);
             screen.SetHeightAnchor(pixel, true /* isOnRoad */);
             screen.SetHeights(std::make_shared<PlaneField>(pos, grade.x, grade.y), exaggeration);
-            auto const sight = GetSight(*shape, screen, body);
+            auto const sight = GetSight(*shape, screen, body, GetPlace(screen, pos));
             auto const what = marker.m_name + " " + DebugPrint(grade) + " tilt " + std::to_string(math::RadToDeg(tilt));
             auto const center = GetPixel(screen, GetOnScreen(*shape, screen, body, {0.0f, 0.0f, 0.0f}));
             TEST_LESS(center.Length(screen.PtoP3d(screen.GtoP(pos))), 0.1, (what));
@@ -898,15 +950,12 @@ UNIT_TEST(PositionMarkerGpu_CarLeansCalmlyOnSteepGround)
             auto middle = MakeTiltedScreen(pos, tilt, size, {540.0, 1200.0});
             middle.SetHeightAnchor(std::nullopt, true /* isOnRoad */);
             middle.SetHeights(std::make_shared<PlaneField>(pos, grade.x, grade.y), exaggeration);
-            auto const m = glm::inverse(glm::mat4(glm::make_mat4x4(middle.Pto3dMatrix().m_data))) *
-                           shape->CalculateTransform(middle, body, dp::ApiVersion::OpenGLES3).first;
-            double const toPixels = 0.5 * middle.PixelRectIn3d().SizeY();
-            glm::dvec3 const right(m[0].x * 0.5 * middle.PixelRect().SizeX(), m[0].y * 0.5 * middle.PixelRect().SizeY(),
-                                   -m[0].z * toPixels);
+            auto const right = GetOverMap(*shape, middle, body, {0.5f, 0.0f, 0.0f}) -
+                               GetOverMap(*shape, middle, body, {-0.5f, 0.0f, 0.0f});
             double const roll = std::asin(right.z / glm::length(right));
             TEST_LESS(std::fabs(roll), math::DegToRad(5.1), (what));
             if (grade.x != 0.0 && tilt > math::DegToRad(15.0))
-              TEST_ALMOST_EQUAL_ABS(std::fabs(roll), math::DegToRad(5.0), math::DegToRad(0.2), (what));
+              TEST_ALMOST_EQUAL_ABS(roll, math::DegToRad(grade.x > 0.0 ? 5.0 : -5.0), math::DegToRad(0.2), (what));
           }
         }
       }
@@ -1111,20 +1160,15 @@ UNIT_TEST(PositionMarkerGpu_CarStandsOnTheTerrain)
                 TEST(passes.front().m_isHalo && passes.front().m_lift == 0.0f, ());
                 for (auto const & pass : {passes.front(), passes.back()})  // The halo and the body.
                 {
-                  // Without the perspective: normalized z, up is negative.
-                  glm::mat4 const view = glm::make_mat4x4(screen.Pto3dMatrix().m_data);
-                  auto const toMap =
-                      glm::inverse(view) * shape->CalculateTransform(screen, pass, dp::ApiVersion::OpenGLES3).first;
                   // The middle, both ends and the wheels.
                   for (glm::vec2 const & point :
                        {glm::vec2{0.0f, 0.0f}, {0.0f, 0.8f}, {0.0f, -0.8f}, {0.35f, 0.6f}, {-0.35f, -0.6f}})
                   {
-                    glm::vec4 const q = toMap * glm::vec4(point, 0.0f, 1.0f);
-                    m2::PointD const pixel((q.x / q.w + 1.0) * 0.5 * screen.PixelRect().SizeX(),
-                                           (1.0 - q.y / q.w) * 0.5 * screen.PixelRect().SizeY());
-                    double const over = screen.GetGroundZ(screen.PtoG(pixel)) - q.z / q.w;
+                    auto const p = GetOverMap(*shape, screen, pass, {point, 0.0f});
+                    double const over =
+                        p.z + screen.GetGroundZ(screen.PtoG({p.x, p.y})) * 0.5 * screen.PixelRectIn3d().SizeY();
                     // In pixels: neither over the ground nor in it.
-                    TEST_LESS(std::fabs(over) * 0.5 * screen.PixelRectIn3d().SizeY(), 1.0,
+                    TEST_LESS(std::fabs(over), 1.0,
                               (std::string(car.m_id), size, azimuth, grade, exaggeration, point.x, point.y));
                   }
                 }
@@ -1159,12 +1203,7 @@ UNIT_TEST(PositionMarkerGpu_CarStandsOnTheTerrain)
       auto const body = shape->GetPasses(true, true).back();
       // Pixels of the map plane that a point is higher than without heights.
       auto const getRise = [&](ScreenBase const & screen, glm::vec2 const & point)
-      {
-        glm::mat4 const view = glm::make_mat4x4(screen.Pto3dMatrix().m_data);
-        auto const q = glm::inverse(view) * shape->CalculateTransform(screen, body, dp::ApiVersion::OpenGLES3).first *
-                       glm::vec4(point, 0.0f, 1.0f);
-        return -q.z / q.w * 0.5 * screen.PixelRectIn3d().SizeY();
-      };
+      { return GetOverMap(*shape, screen, body, {point, 0.0f}).z; };
       glm::vec2 const front{0.0f, 0.8f};
       glm::vec2 const rear{0.0f, -0.8f};
       glm::vec2 const right{0.35f, 0.0f};
@@ -1256,14 +1295,9 @@ UNIT_TEST(PositionMarkerGpu_CarStandsOnTheTerrain)
       auto const inValley = MakeTerrainScreen(std::make_shared<AnyField>(pos, valley), pos, 45.0, 1.0);
       TEST_GREATER(getRise(inValley, {0.0f, 0.0f}), 1.0, (size));
       // No end of it is in the slopes, which rise by 0.1.
-      double const pixelsInUnit = [&]
-      {
-        glm::mat4 const view = glm::make_mat4x4(inValley.Pto3dMatrix().m_data);
-        auto const m = glm::inverse(view) * shape->CalculateTransform(inValley, body, dp::ApiVersion::OpenGLES3).first;
-        auto const f = m * glm::vec4(front, 0.0f, 1.0f);
-        auto const b = m * glm::vec4(rear, 0.0f, 1.0f);
-        return (f.y / f.w - b.y / b.w) * 0.5 * inValley.PixelRect().SizeY() / (front.y - rear.y);
-      }();
+      double const pixelsInUnit =
+          (GetOverMap(*shape, inValley, body, {rear, 0.0f}).y - GetOverMap(*shape, inValley, body, {front, 0.0f}).y) /
+          (front.y - rear.y);
       for (auto const & end : {front, rear})
       {
         double const slope = 0.1 * std::fabs(end.y) * pixelsInUnit;

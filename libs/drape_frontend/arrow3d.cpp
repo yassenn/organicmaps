@@ -183,31 +183,48 @@ glm::vec4 GetEye(glm::mat4 const & transform)
   return eye / (eye.z > 0.0f ? -size : size);
 }
 
-// How a marker with a height is turned towards the camera. The perspective shows what is low on the screen much more
-// from above than the map is tilted, or even from the other side. The marker is seen as it would be in the middle of
-// the screen instead: from as far off its top as the map is tilted.
-struct Facing
+// How a marker with a height is put on the tilted map. The perspective would show what is low on the screen much more
+// from above than the map is tilted, or even from the other side, and stretch what is away from the middle. So the
+// marker is drawn as it is seen in the middle of the screen, from as far off its top as the map is tilted, and that
+// picture is moved to its place.
+struct Placement
 {
-  glm::quat m_turn{1.0f, 0.0f, 0.0f, 0.0f};
+  // From pixels of the map plane at the marker (x - right, y - up, -z - to the observer) to the screen.
+  glm::mat4 m_transform{1.0f};
   // Clockwise from the top of the map plane, radians.
   float m_heading = 0.0f;
 };
 
-/// @param toCamera From the marker, in pixels of the map plane: x - right, y - up, -z - to the observer.
-/// @param heading Where the road goes to.
-Facing GetFacing(glm::vec3 const & toCamera, double tilt, float heading)
+/// @param onMap The transform of what lies on the map there.
+/// @param heading Where the road goes to on the map.
+Placement GetPlacementAsInMiddle(ScreenBase const & screen, glm::mat4 const & onMap, float heading)
 {
-  glm::vec3 const camera = glm::normalize(toCamera);
-  glm::vec3 const wanted(0.0f, -std::sin(tilt), -std::cos(tilt));
-  // The shortest way from one to the other. They are never opposite: the camera is above the map.
-  Facing res;
-  res.m_turn = glm::normalize(glm::quat(1.0f + glm::dot(wanted, camera), glm::cross(wanted, camera)));
+  m2::RectD const & viewport = screen.PixelRectIn3d();
+  auto const width = static_cast<float>(viewport.SizeX());
+  auto const height = static_cast<float>(viewport.SizeY());
+  auto const cosTilt = static_cast<float>(std::cos(screen.GetRotationAngle()));
+  auto const sinTilt = static_cast<float>(std::sin(screen.GetRotationAngle()));
+  auto const zoom = static_cast<float>(1.0 / std::tan(0.5 * screen.GetAngleFOV()));
 
-  // Two directions are the same on the screen when they differ only along the line of sight. This is the one of the
-  // turned plane that is seen along the road.
-  glm::vec3 const road = glm::inverse(res.m_turn) * glm::vec3(std::sin(heading), std::cos(heading), 0.0f);
-  glm::vec3 const front = road - wanted * (road.z / wanted.z);
-  res.m_heading = std::atan2(front.x, front.y);
+  glm::vec4 const place = onMap * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
+  float const x = place.x / place.w;
+  float const y = place.y / place.w;
+
+  // The direction of the road on the screen, and the one on the plane that looks the same in the middle.
+  glm::vec4 const road = onMap * glm::vec4(std::sin(heading), std::cos(heading), 0.0f, 0.0f);
+  Placement res;
+  res.m_heading = std::atan2((road.x - x * road.w) * width, (road.y - y * road.w) * height / cosTilt);
+
+  // The camera is as far as from its place. Rows of the matrix, the last one is the distance.
+  float const toUnits = 2.0f / height;
+  glm::vec4 const distance(0.0f, toUnits * sinTilt, toUnits * cosTilt, place.w);
+  glm::vec4 const rowX = glm::vec4(zoom * 2.0f / width, 0.0f, 0.0f, 0.0f) + x * distance;
+  glm::vec4 const rowY = glm::vec4(0.0f, zoom * toUnits * cosTilt, -zoom * toUnits * sinTilt, 0.0f) + y * distance;
+  // The depth only sorts the parts of the marker: nothing else is in the buffer. It must not be the one of the map,
+  // whose far plane goes through the marker when the map is tilted a little. This one is 0.5 at its place and never
+  // above 1.
+  glm::vec4 const rowZ = distance - glm::vec4(0.0f, 0.0f, 0.0f, 0.5f * place.w);
+  res.m_transform = glm::transpose(glm::mat4(rowX, rowY, rowZ, distance));
   return res;
 }
 
@@ -750,25 +767,24 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   // width.
   auto postProjectionScale = glm::vec3{2.0f / screen.PixelRect().SizeX(), 2.0f / screen.PixelRect().SizeY(), 1.0f};
   postProjectionScale.z = screen.isPerspective() ? postProjectionScale.y * screen.GetScale3d() : 0.1f;
-  auto placement = glm::translate(glm::mat4(1.0f), glm::vec3{dX, -dY, pass.m_dz + stance.m_z}) *
-                   glm::scale(glm::mat4(1.0f), postProjectionScale);
+  Placement placement;
+  placement.m_transform = glm::translate(glm::mat4(1.0f), glm::vec3{dX, -dY, pass.m_dz + stance.m_z}) *
+                          glm::scale(glm::mat4(1.0f), postProjectionScale);
+  placement.m_heading = static_cast<float>(m_azimuth + screen.GetAngle());
   if (screen.isPerspective())
-    placement = glm::mat4(glm::make_mat4x4(screen.Pto3dMatrix().m_data)) * placement;
-
-  Facing facing;
-  facing.m_heading = static_cast<float>(m_azimuth + screen.GetAngle());
+    placement.m_transform = glm::mat4(glm::make_mat4x4(screen.Pto3dMatrix().m_data)) * placement.m_transform;
   if (isOnSlope)
-    facing = GetFacing(glm::vec3(GetEye(placement)), screen.GetRotationAngle(), facing.m_heading);
+    placement = GetPlacementAsInMiddle(screen, placement.m_transform, placement.m_heading);
 
   glm::quat const qx = glm::angleAxis(m_meshEulerAngles.x, glm::vec3{1.0f, 0.0f, 0.0f});
   glm::quat const qy = glm::angleAxis(m_meshEulerAngles.y, glm::vec3{0.0f, 1.0f, 0.0f});
-  glm::quat qz = glm::angleAxis(facing.m_heading + m_meshEulerAngles.z, glm::vec3{0.0f, 0.0f, -1.0f});
+  glm::quat qz = glm::angleAxis(placement.m_heading + m_meshEulerAngles.z, glm::vec3{0.0f, 0.0f, -1.0f});
   glm::quat const qPitch =
       glm::angleAxis(-pitch, glm::vec3{1.0f, 0.0f, 0.0f}) * glm::angleAxis(stance.m_roll, glm::vec3{0.0f, 1.0f, 0.0f});
   auto const rotationMatrix = glm::mat4_cast(qz * qPitch * qy * qx);
 
   // It turns around its center: lift the lower end back onto the map. The outline is larger, but goes up by the same.
-  // The 3D terrain is as steep as the marker, nothing of it gets under the ground.
+  // On the 3D terrain its center is on the ground, and the ground never hides an end of it: it is drawn over the map.
   float const slopeLift = isOnTerrain ? 0.0f
                                       : (pitch > 0.0f ? m_rearLength : m_frontLength) * std::sin(std::fabs(pitch)) /
                                             static_cast<float>(pass.m_scaleFactor);
@@ -787,9 +803,7 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   auto const translationMatrix = glm::translate(glm::mat4(1.0f), m_meshOffset + glm::vec3{0.0f, 0.0f, -slopeLift});
   auto const liftMatrix = glm::translate(glm::mat4(1.0f), glm::vec3{0.0f, 0.0f, -pass.m_lift});
 
-  // It turns around the point where it stands.
-  auto modelTransform =
-      placement * glm::mat4_cast(facing.m_turn) * scaleMatrix * translationMatrix * rotationMatrix * liftMatrix;
+  auto modelTransform = placement.m_transform * scaleMatrix * translationMatrix * rotationMatrix * liftMatrix;
   setEye(modelTransform);
   if (!screen.isPerspective() && apiVersion == dp::ApiVersion::Metal)
   {
