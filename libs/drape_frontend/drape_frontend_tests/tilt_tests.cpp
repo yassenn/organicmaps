@@ -959,7 +959,6 @@ UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_TilesWithinLimit)
       screen.SetFromParams(kCenter, azimuth, scale);
       most = std::max(most, countTiles(screen));
     }
-    size_t mostDriving = 0;
     for (double scale = 1.0e-6; scale < kWorldScale; scale *= 1.03)
     {
       screen.SetFromParams(kCenter, azimuth, scale);
@@ -969,9 +968,7 @@ UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_TilesWithinLimit)
       TEST_LESS_OR_EQUAL(driving, countTiles(screen), (azimuth, scale));
       screen.ResetManualTilt();
       TEST_LESS_OR_EQUAL(driving, most, (azimuth, scale));
-      mostDriving = std::max(mostDriving, driving);
     }
-    LOG(LINFO, ("Tiles at the azimuth", azimuth, "close:", most, "driving:", mostDriving));
   }
 }
 
@@ -1161,6 +1158,42 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_ZoomsOfFreeMap)
     TEST(isTilt, (width));
     TEST_GREATER(map.Degrees(), 40.0 - 1e-6, (width));
   }
+}
+
+UNIT_CLASS_TEST(PhoneFixture, Tilt_TilesOfWideZooms)
+{
+  // Everywhere no more tiles than the same tilt needs from a street to a town.
+  auto const maxTiles = [](double from, double to, bool isManual)
+  {
+    size_t most = 0;
+    for (double scale = from; scale < to; scale *= 1.07)
+    {
+      for (double const lat : {41.4, 41.9, 55.3, 63.0})
+      {
+        for (int i = 0; i < 48; ++i)
+        {
+          ScreenBase screen;
+          screen.OnSize(0, 0, kWidth, kHeight);
+          m2::PointD const center(2.2, mercator::LatToY(lat));
+          screen.SetFromParams(center, i * math::pi / 24.0, scale);
+          if (isManual)
+            screen.SetManualTilt(ScreenBase::GetMaxManualTilt());
+          else
+            screen.SetAutoTilt({.m_close = 1.0});
+          screen.MatchGandP3d(center, kScreenCenter);
+          size_t count = 0;
+          df::CalcTilesCoverage(screen.ClipRect(), df::GetDrawTileScale(screen), [&count](int, int) { ++count; });
+          most = std::max(most, count);
+        }
+      }
+    }
+    return most;
+  };
+  size_t const automatic = maxTiles(0.3e-5, 0.8e-4, false);
+  size_t const town = maxTiles(1.0e-5, 0.8e-4, true);
+  size_t const wide = maxTiles(0.8e-4, kWorldScale, true);
+  LOG(LINFO, ("Tiles: automatic", automatic, "streets to town", town, "town to world", wide));
+  TEST_LESS_OR_EQUAL(wide, town, ());
 }
 
 UNIT_CLASS_TEST(PhoneFixture, Tilt_StaysInTheWorld)

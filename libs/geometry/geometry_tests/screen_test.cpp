@@ -241,6 +241,7 @@ UNIT_TEST(ScreenBase_AutoTilt)
     TEST_ALMOST_EQUAL_ABS(screen.GetRotationAngle(), close < 1.0e-3 ? 0.0 : close, 1e-9, (scale));
   }
 
+  screen.SetScale(kTownScale);
   screen.SetAutoTilt({.m_driving = 1.0});
   screen.SetManualTilt(math::DegToRad(20.0));
   screen.SetAutoTilt({});
