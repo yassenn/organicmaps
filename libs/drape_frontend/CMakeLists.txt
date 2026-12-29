@@ -188,6 +188,10 @@ set(SRC
   text_handle.hpp
   text_layout.cpp
   text_layout.hpp
+  terrain/terrain_pack.cpp
+  terrain/terrain_pack.hpp
+  terrain/terrain_patch.cpp
+  terrain/terrain_patch.hpp
   text_shape.cpp
   text_shape.hpp
   threads_commutator.cpp

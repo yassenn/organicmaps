@@ -1,0 +1,406 @@
+#include "testing/testing.hpp"
+
+#include "drape_frontend/terrain/terrain_pack.hpp"
+#include "drape_frontend/terrain/terrain_patch.hpp"
+
+#include "coding/reader.hpp"
+#include "coding/zlib.hpp"
+
+#include "geometry/mercator.hpp"
+#include "geometry/screenbase.hpp"
+
+#include "base/math.hpp"
+
+#include <cmath>
+#include <cstring>
+#include <functional>
+#include <iterator>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace terrain_tests
+{
+using namespace df;
+
+uint32_t constexpr kTile = TerrainPack::kTileSide;
+float constexpr kMetresInUnit = 2.0f;
+
+template <typename T>
+void Put(std::string & out, T value)
+{
+  out.append(reinterpret_cast<char const *>(&value), sizeof(value));
+}
+
+class StringReader : public Reader
+{
+public:
+  explicit StringReader(std::string data) : m_data(std::move(data)) {}
+  uint64_t Size() const override { return m_data.size(); }
+  void Read(uint64_t pos, void * p, size_t size) const override
+  {
+    TEST_LESS_OR_EQUAL(pos + size, m_data.size(), ());
+    memcpy(p, m_data.data() + pos, size);
+  }
+  std::unique_ptr<Reader> CreateSubReader(uint64_t pos, uint64_t size) const override
+  {
+    return std::make_unique<StringReader>(m_data.substr(pos, size));
+  }
+
+private:
+  std::string const m_data;
+};
+
+struct TestTile
+{
+  uint32_t m_x;
+  uint32_t m_y;
+  // Metres by the sample of the tile, nullptr for the sea.
+  std::function<double(uint32_t, uint32_t)> m_height;
+};
+
+struct TestLevel
+{
+  uint32_t m_zoom;
+  std::vector<TestTile> m_tiles;  // Sorted by (y, x).
+};
+
+// Writes what tools/python/terrain/build_terrain_pack.py writes.
+std::unique_ptr<TerrainPack> MakePack(std::vector<TestLevel> const & levels)
+{
+  std::vector<std::vector<std::string>> packed(levels.size());
+  size_t headerSize = 4 + 4 + 4 + 4 + 4;
+  for (size_t l = 0; l < levels.size(); ++l)
+  {
+    headerSize += 8 + levels[l].m_tiles.size() * 20;
+    for (auto const & tile : levels[l].m_tiles)
+    {
+      std::string data;
+      if (tile.m_height)
+      {
+        std::vector<int16_t> units(kTile * kTile);
+        for (uint32_t y = 0; y < kTile; ++y)
+          for (uint32_t x = 0; x < kTile; ++x)
+            units[y * kTile + x] = static_cast<int16_t>(std::lround(tile.m_height(x, y) / kMetresInUnit));
+        std::string bytes(2 * kTile * kTile, '\0');
+        for (uint32_t y = 0; y < kTile; ++y)
+        {
+          for (uint32_t x = 0; x < kTile; ++x)
+          {
+            uint32_t const i = y * kTile + x;
+            int32_t predicted = 0;
+            if (x > 0 && y > 0)
+              predicted = units[i - 1] + units[i - kTile] - units[i - kTile - 1];
+            else if (x > 0)
+              predicted = units[i - 1];
+            else if (y > 0)
+              predicted = units[i - kTile];
+            int32_t const residual = units[i] - predicted;
+            auto const zigzag = static_cast<uint32_t>((residual << 1) ^ (residual >> 31));
+            bytes[i] = static_cast<char>(zigzag & 0xFF);
+            bytes[kTile * kTile + i] = static_cast<char>((zigzag >> 8) & 0xFF);
+          }
+        }
+        coding::ZLib::Deflate const deflate(coding::ZLib::Deflate::Format::ZLib,
+                                            coding::ZLib::Deflate::Level::BestCompression);
+        TEST(deflate(bytes.data(), bytes.size(), std::back_inserter(data)), ());
+      }
+      packed[l].push_back(std::move(data));
+    }
+  }
+
+  std::string file = "SCTR";
+  Put<uint32_t>(file, 1);
+  Put<float>(file, kMetresInUnit);
+  Put<uint32_t>(file, kTile);
+  Put<uint32_t>(file, static_cast<uint32_t>(levels.size()));
+  uint64_t offset = headerSize;
+  for (size_t l = 0; l < levels.size(); ++l)
+  {
+    Put<uint32_t>(file, levels[l].m_zoom);
+    Put<uint32_t>(file, static_cast<uint32_t>(levels[l].m_tiles.size()));
+    for (size_t t = 0; t < levels[l].m_tiles.size(); ++t)
+    {
+      Put<uint32_t>(file, levels[l].m_tiles[t].m_x);
+      Put<uint32_t>(file, levels[l].m_tiles[t].m_y);
+      Put<uint64_t>(file, offset);
+      Put<uint32_t>(file, static_cast<uint32_t>(packed[l][t].size()));
+      offset += packed[l][t].size();
+    }
+  }
+  TEST_EQUAL(file.size(), headerSize, ());
+  for (auto const & level : packed)
+    for (auto const & data : level)
+      file += data;
+
+  return TerrainPack::Open(std::make_unique<StringReader>(std::move(file)));
+}
+
+// Tiles of a block, all of the same heights. A level is taken in full only where a tile has all its neighbours.
+std::vector<TestTile> Block(uint32_t x0, uint32_t x1, uint32_t y0, uint32_t y1,
+                            std::function<double(uint32_t, uint32_t)> const & height)
+{
+  std::vector<TestTile> tiles;
+  for (uint32_t y = y0; y <= y1; ++y)
+    for (uint32_t x = x0; x <= x1; ++x)
+      tiles.push_back({x, y, height});
+  return tiles;
+}
+
+// The mercator point of the sample of a tile.
+m2::PointD SamplePoint(uint32_t zoom, uint32_t tileX, uint32_t tileY, double x, double y)
+{
+  double const tiles = 1u << zoom;
+  double const size = mercator::Bounds::kRangeX / tiles;
+  return {mercator::Bounds::kMinX + (tileX + (x + 0.5) / kTile) * size,
+          mercator::Bounds::kMaxY - (tileY + (y + 0.5) / kTile) * size};
+}
+
+UNIT_TEST(TerrainPack_RejectsOtherFiles)
+{
+  std::string const other = "Not a pack of heights at all, but long enough";
+  TEST(TerrainPack::Open(std::make_unique<StringReader>(other)) == nullptr, ());
+  std::string const empty;
+  TEST(TerrainPack::Open(std::make_unique<StringReader>(empty)) == nullptr, ());
+}
+
+UNIT_TEST(TerrainPack_DecodesAndInterpolates)
+{
+  // A slope with a step in it: the predictor has to survive both.
+  auto const height = [](uint32_t x, uint32_t y) { return 10.0 * x - 4.0 * y + (x > 100 ? 600.0 : 0.0); };
+  auto pack = MakePack({{3, Block(3, 5, 2, 4, height)}});
+  TEST(pack != nullptr, ());
+  TEST_EQUAL(pack->GetLevelsCount(), 1, ());
+
+  TEST_ALMOST_EQUAL_ABS(pack->GetHeight(SamplePoint(3, 4, 3, 10, 20)), height(10, 20), 1e-3, ());
+  TEST_ALMOST_EQUAL_ABS(pack->GetHeight(SamplePoint(3, 4, 3, 200, 255)), height(200, 255), 1e-3, ());
+  TEST_ALMOST_EQUAL_ABS(pack->GetHeight(SamplePoint(3, 4, 3, 10.5, 20.5)), 0.5 * (height(10, 20) + height(11, 21)),
+                        1e-3, ());
+  // Nothing is known outside: the sea.
+  TEST_ALMOST_EQUAL_ABS(pack->GetHeight(SamplePoint(3, 1, 1, 10, 20)), 0.0, 1e-3, ());
+}
+
+UNIT_TEST(TerrainPack_SeaTileAndCoarserLevel)
+{
+  auto const fine = [](uint32_t, uint32_t) { return 1000.0; };
+  auto const coarse = [](uint32_t, uint32_t) { return 200.0; };
+  // Zoom 3 has three rows of land with a tile of sea in them. Zoom 2 covers them and more.
+  auto tiles = Block(2, 6, 3, 5, fine);
+  tiles[5 + 3].m_height = nullptr;  // (5, 4)
+  auto pack = MakePack({{3, tiles}, {2, Block(0, 3, 0, 3, coarse)}});
+  TEST(pack != nullptr, ());
+  TEST_EQUAL(pack->GetLevelsCount(), 2, ());
+
+  TEST_ALMOST_EQUAL_ABS(pack->GetHeight(SamplePoint(3, 3, 4, 128, 128)), 1000.0, 1e-3, ());
+  // The sea tile is known to be the sea, the coarser level is not asked.
+  TEST_ALMOST_EQUAL_ABS(pack->GetHeight(SamplePoint(3, 5, 4, 128, 128)), 0.0, 1e-3, ());
+  // No tile on the fine level: the coarser one.
+  TEST_ALMOST_EQUAL_ABS(pack->GetHeight(SamplePoint(3, 3, 2, 128, 128)), 200.0, 1e-3, ());
+
+  // From the fine tiles to the coarser level there is no jump.
+  double previous = pack->GetHeight(SamplePoint(3, 3, 4, 128, 128));
+  for (double y = 127.0; y >= -384.0; y -= 1.0)
+  {
+    double const h = pack->GetHeight(SamplePoint(3, 3, 4, 128, y));
+    TEST_LESS(std::fabs(h - previous), 30.0, (y, h, previous));
+    TEST(h <= 1000.0 + 1e-3 && h >= 200.0 - 1e-3, (y, h));
+    previous = h;
+  }
+  TEST_ALMOST_EQUAL_ABS(previous, 200.0, 1e-3, ());
+}
+
+UNIT_TEST(TerrainPack_SampleAveragesCells)
+{
+  auto const height = [](uint32_t x, uint32_t) { return x % 2 == 0 ? 0.0 : 100.0; };
+  auto pack = MakePack({{3, Block(3, 5, 2, 4, height)}});
+  TEST(pack != nullptr, ());
+
+  // Cells of four samples: the stripes are gone.
+  double const sample = mercator::Bounds::kRangeX / 8 / kTile;
+  m2::PointD const corner = SamplePoint(3, 4, 3, 63.5, 191.5);
+  std::vector<float> heights;
+  pack->Sample(corner, 4.0 * sample, 16, heights);
+  TEST_EQUAL(heights.size(), 256, ());
+  for (float h : heights)
+    TEST_ALMOST_EQUAL_ABS(h, 50.0f, 1.0f, ());
+
+  // Cells of a quarter of a sample: a smooth ramp between the stripes.
+  pack->Sample(SamplePoint(3, 4, 3, 64.0, 100.0), 0.25 * sample, 4, heights);
+  TEST_ALMOST_EQUAL_ABS(heights[0], 12.5f, 0.1f, ());
+  TEST_ALMOST_EQUAL_ABS(heights[3], 87.5f, 0.1f, ());
+}
+
+std::vector<float> MakeHeights(std::function<double(uint32_t, uint32_t)> const & fn)
+{
+  std::vector<float> heights(TerrainPatch::kSide * TerrainPatch::kSide);
+  for (uint32_t y = 0; y < TerrainPatch::kSide; ++y)
+    for (uint32_t x = 0; x < TerrainPatch::kSide; ++x)
+      heights[y * TerrainPatch::kSide + x] = static_cast<float>(fn(x, y));
+  return heights;
+}
+
+UNIT_TEST(TerrainPatch_GroundHeights)
+{
+  m2::PointD const origin(10.0, 20.0);
+  double const texel = 0.001;
+  TerrainPatch const patch(origin, texel, MakeHeights([](uint32_t x, uint32_t y) { return 3.0 * x + y - 100.0; }), {});
+  TEST(!patch.HasStructures(), ());
+
+  auto const at = [&](double x, double y) { return origin + m2::PointD(x + 0.5, y + 0.5) * texel; };
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(7, 9), m2::HeightField::kGround), 3.0 * 7 + 9 - 100.0, 0.26, ());
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(7.5, 9.5), m2::HeightField::kGround), 3.0 * 7.5 + 9.5 - 100.0, 0.26, ());
+  // The edge goes on outside.
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(-50, 9), m2::HeightField::kGround), 9 - 100.0, 0.26, ());
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(1000, 600), m2::HeightField::kGround), 3.0 * 511 + 511 - 100.0, 0.26, ());
+  // A direction changes nothing without structures.
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(7, 9), 1.0), 3.0 * 7 + 9 - 100.0, 0.26, ());
+
+  // Out of the range of the texel: clamped, not wrapped.
+  TerrainPatch const high({}, texel, MakeHeights([](uint32_t, uint32_t) { return 9000.0; }), {});
+  TEST_GREATER(high.GetHeight({0.1, 0.1}, m2::HeightField::kGround), 7000.0, ());
+  TerrainPatch const deep({}, texel, MakeHeights([](uint32_t, uint32_t) { return -900.0; }), {});
+  TEST_ALMOST_EQUAL_ABS(deep.GetHeight({0.1, 0.1}, m2::HeightField::kGround), TerrainPatch::kMinHeight, 1e-6, ());
+}
+
+UNIT_TEST(TerrainPatch_TunnelGoesStraight)
+{
+  double const texel = 0.001;
+  // A ridge across x, a tunnel under it along x from 100 m to 140 m.
+  auto const ground = [](uint32_t x, uint32_t) { return 100.0 + 800.0 * std::max(0.0, 1.0 - std::fabs(x - 256.0) / 100.0); };
+  TerrainStructure tunnel;
+  tunnel.m_points = {m2::PointD(150.5, 200.5) * texel, m2::PointD(350.5, 200.5) * texel};
+  tunnel.m_heights = {100.0f, 140.0f};
+  TerrainPatch const patch({}, texel, MakeHeights(ground), {tunnel});
+  TEST(patch.HasStructures(), ());
+
+  auto const at = [&](double x, double y) { return m2::PointD(x + 0.5, y + 0.5) * texel; };
+  // Along the tunnel, both ways: its own heights.
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(250, 200), 0.0), 120.0, 0.3, ());
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(250, 200), math::pi), 120.0, 0.3, ());
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(300, 200.4), 0.3), 130.0, 0.3, ());
+  // The ground and what crosses the tunnel stay on the mountain.
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(250, 200), m2::HeightField::kGround), ground(250, 0), 0.3, ());
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(250, 200), math::pi2), ground(250, 0), 0.3, ());
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(250, 200), 1.0), ground(250, 0), 0.3, ());
+  // Away from the tunnel nothing goes along it.
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(250, 204), 0.0), ground(250, 0), 0.3, ());
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(100, 200), 0.0), ground(100, 0), 0.3, ());
+}
+
+UNIT_TEST(TerrainPatch_ShadeOfFlatGroundAndSlopes)
+{
+  double const texel = 0.001;
+  TerrainPatch const flat({}, texel, MakeHeights([](uint32_t, uint32_t) { return 300.0; }), {});
+  for (uint8_t shade : flat.GetShade())
+    TEST_EQUAL(shade, TerrainPatch::kFlatShade, ());
+
+  // A ridge from south to north: its western side faces the light.
+  TerrainPatch const ridge({}, texel,
+                           MakeHeights([](uint32_t x, uint32_t) { return 2000.0 - 20.0 * std::fabs(x - 256.0); }), {});
+  auto const & shade = ridge.GetShade();
+  TEST_GREATER(shade[100 * TerrainPatch::kSide + 100], TerrainPatch::kFlatShade, ());
+  TEST_LESS(shade[100 * TerrainPatch::kSide + 400], TerrainPatch::kFlatShade, ());
+}
+
+class TestHeights : public m2::HeightField
+{
+public:
+  explicit TestHeights(std::function<double(m2::PointD const &)> fn) : m_fn(std::move(fn)) {}
+  double GetHeight(m2::PointD const & pt, double direction) const override
+  {
+    return direction >= 0.0 ? m_roadHeight : m_fn(pt);
+  }
+
+  double m_roadHeight = 0.0;
+
+private:
+  std::function<double(m2::PointD const &)> m_fn;
+};
+
+ScreenBase MakeScreen(double scale, double angle)
+{
+  ScreenBase screen;
+  screen.OnSize(0, 0, 1080, 1920);
+  screen.SetFromParams(m2::PointD(2.0, 45.0), 0.3, scale);
+  screen.ApplyPerspective(angle, angle, math::pi / 3.0);
+  return screen;
+}
+
+UNIT_TEST(ScreenBase_FlatMapIgnoresHeights)
+{
+  ScreenBase screen;
+  screen.OnSize(0, 0, 1080, 1920);
+  screen.SetFromParams(m2::PointD(2.0, 45.0), 0.3, 1e-5);
+  screen.SetHeights(std::make_shared<TestHeights>([](m2::PointD const &) { return 500.0; }), 1.0);
+  TEST_EQUAL(screen.GetHeightToZ(), 0.0, ());
+  TEST_EQUAL(screen.GetGroundZ({2.0, 45.0}), 0.0, ());
+  m2::PointD const pt(300.0, 700.0);
+  TEST(screen.P3dtoG(pt).EqualDxDy(screen.PtoG(pt), 1e-12), ());
+}
+
+UNIT_TEST(ScreenBase_AnchorStaysInThePlane)
+{
+  // A slope to the north.
+  auto const heights = std::make_shared<TestHeights>([](m2::PointD const & pt) { return 400.0 + 20000.0 * (pt.y - 45.0); });
+  for (double const scale : {2e-6, 1e-5, 1e-4})
+  {
+    ScreenBase const flat = MakeScreen(scale, 0.9);
+    ScreenBase screen = flat;
+    screen.SetHeights(heights, 1.0);
+    TEST_GREATER(screen.GetHeightToZ(), 0.0, ());
+
+    // The center of the viewport is the anchor: the same on the ground as in the plane.
+    m2::PointD const center = screen.PixelRectIn3d().Center();
+    m2::PointD const centerG = flat.PtoG(flat.P3dtoP(center));
+    TEST_ALMOST_EQUAL_ABS(screen.GetRefHeight(), 400.0 + 20000.0 * (centerG.y - 45.0), 1e-6, ());
+    TEST_ALMOST_EQUAL_ABS(screen.GetGroundZ(centerG), 0.0, 1e-9, ());
+    TEST(screen.PtoP3d(screen.GtoP(centerG)).EqualDxDy(center, 1e-3), (scale));
+    TEST(screen.P3dtoG(center).EqualDxDy(centerG, scale * 1e-3), (scale));
+
+    // The higher ground is seen higher on the screen, the lower one lower.
+    m2::PointD const up = centerG + flat.PtoG(flat.P3dtoP(center - m2::PointD(0.0, 300.0))) - centerG;
+    TEST_LESS(screen.GetGroundZ(up), 0.0, ());
+    TEST_LESS(screen.PtoP3d(screen.GtoP(up)).y, flat.PtoP3d(flat.GtoP(up)).y, (scale));
+  }
+}
+
+UNIT_TEST(ScreenBase_GroundRoundTrip)
+{
+  auto const heights = std::make_shared<TestHeights>(
+      [](m2::PointD const & pt) { return 300.0 + 20.0 * std::sin(pt.x * 1000.0) * std::cos(pt.y * 700.0); });
+  for (double const scale : {2e-6, 2e-5})
+  {
+    ScreenBase screen = MakeScreen(scale, 0.9);
+    screen.SetHeights(heights, 1.0);
+    m2::RectD const viewport = screen.PixelRectIn3d();
+    for (double x = 0.1; x < 1.0; x += 0.2)
+    {
+      for (double y = 0.2; y < 1.0; y += 0.2)
+      {
+        m2::PointD const pt(viewport.SizeX() * x, viewport.SizeY() * y);
+        m2::PointD const g = screen.P3dtoG(pt);
+        TEST(screen.PtoP3d(screen.GtoP(g)).EqualDxDy(pt, 1.5), (scale, pt, screen.PtoP3d(screen.GtoP(g))));
+      }
+    }
+  }
+}
+
+UNIT_TEST(ScreenBase_RoadAnchorAndRiseLimit)
+{
+  auto const heights = std::make_shared<TestHeights>([](m2::PointD const &) { return 3000.0; });
+  heights->m_roadHeight = 100.0;
+  ScreenBase screen = MakeScreen(2e-6, 0.9);
+  screen.SetHeights(heights, 1.0);
+  TEST_ALMOST_EQUAL_ABS(screen.GetRefHeight(), 3000.0, 1e-9, ());
+
+  // In a tunnel the anchor is as low as the road, and the mountain over it doesn't reach the camera.
+  screen.SetHeightAnchor(m2::PointD(540.0, 1500.0), true /* isOnRoad */);
+  TEST_ALMOST_EQUAL_ABS(screen.GetRefHeight(), 100.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(screen.GetGroundZ({2.0, 45.0}), -ScreenBase::kMaxGroundRise, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(screen.GetGroundZ({2.0, 45.0}, 0.5), 0.0, 1e-9, ());
+
+  // More exaggeration on the zoomed out map, none close to the ground.
+  TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateHeightExaggeration(1e-7), 1.0, 1e-9, ());
+  TEST_GREATER(ScreenBase::CalculateHeightExaggeration(1e-3), ScreenBase::CalculateHeightExaggeration(1e-4), ());
+}
+}  // namespace terrain_tests
