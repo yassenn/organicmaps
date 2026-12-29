@@ -2,6 +2,7 @@
 
 #include "drape_frontend/terrain/terrain_pack.hpp"
 #include "drape_frontend/terrain/terrain_patch.hpp"
+#include "drape_frontend/terrain/terrain_renderer.hpp"
 #include "drape_frontend/terrain/terrain_structures.hpp"
 
 #include "coding/reader.hpp"
@@ -475,3 +476,135 @@ UNIT_TEST(TerrainStructures_ForkAndUnseenEnd)
   TEST(BuildTerrainStructures({{{}, true}, {{{1.0, 1.0}}, false}}, ground).empty(), ());
 }
 }  // namespace terrain_structures_tests
+
+namespace terrain_renderer_tests
+{
+using namespace df;
+
+ScreenBase MakeScreen(m2::PointD const & center, double scale, double tilt)
+{
+  ScreenBase screen;
+  screen.OnSize(0, 0, 1080, 1920);
+  screen.SetFromParams(center, 0.7, scale);
+  if (tilt > 0.0)
+    screen.ApplyPerspective(tilt, tilt, math::pi / 3.0);
+  return screen;
+}
+
+TerrainPatch MakePatch(TerrainRenderer::PatchRequest const & request)
+{
+  return TerrainPatch(request.m_origin, request.m_texelSize,
+                      std::vector<float>(TerrainPatch::kSide * TerrainPatch::kSide, 0.0f), {});
+}
+
+UNIT_TEST(TerrainRenderer_PatchCoversTheScreen)
+{
+  for (double const tilt : {0.0, 0.7, 0.95})
+  {
+    for (double scale = 1e-6; scale < 1e-2; scale *= 3.0)
+    {
+      ScreenBase const screen = MakeScreen({-3.7, 39.9}, scale, tilt);
+      auto const request = TerrainRenderer::CalculatePatch(screen);
+
+      // Texels of a power of 2, the origin on the grid of the origins: the same patch for the screens around.
+      double const log = std::log2(request.m_texelSize);
+      TEST_ALMOST_EQUAL_ABS(log, std::round(log), 1e-9, (scale, tilt));
+      double const step = 32.0 * request.m_texelSize;
+      TEST_ALMOST_EQUAL_ABS(request.m_origin.x / step, std::round(request.m_origin.x / step), 1e-6, ());
+      TEST_ALMOST_EQUAL_ABS(request.m_origin.y / step, std::round(request.m_origin.y / step), 1e-6, ());
+
+      TerrainPatch const patch = MakePatch(request);
+      m2::RectD const clip = screen.ClipRect();
+      TEST(patch.GetRect().IsRectInside(clip), (scale, tilt, patch.GetRect(), clip));
+      TEST(TerrainRenderer::IsPatchGoodFor(patch, screen), (scale, tilt));
+
+      // Room to move by a twentieth of what is seen without a new patch.
+      ScreenBase moved = screen;
+      moved.MoveG({0.05 * clip.SizeX(), -0.05 * clip.SizeY()});
+      TEST(TerrainRenderer::IsPatchGoodFor(patch, moved), (scale, tilt));
+
+      // Not for a view four times wider, unless both are of the finest texels, nor for another place.
+      ScreenBase const wide = MakeScreen({-3.7, 39.9}, scale * 4.0, tilt);
+      if (TerrainRenderer::CalculatePatch(wide).m_texelSize != request.m_texelSize)
+        TEST(!TerrainRenderer::IsPatchGoodFor(patch, wide), (scale, tilt));
+      TEST(!TerrainRenderer::IsPatchGoodFor(patch, MakeScreen({-3.7 + 600.0 * request.m_texelSize, 39.9}, scale, tilt)), ());
+    }
+  }
+}
+
+UNIT_TEST(TerrainRenderer_FrameValuesFindTheGround)
+{
+  // What the shaders are given leads to the same ground as the screen has for the code.
+  ScreenBase screen = MakeScreen({-3.7, 39.9}, 2e-5, 0.9);
+  auto const request = TerrainRenderer::CalculatePatch(screen);
+  std::vector<float> heights(TerrainPatch::kSide * TerrainPatch::kSide);
+  for (uint32_t y = 0; y < TerrainPatch::kSide; ++y)
+    for (uint32_t x = 0; x < TerrainPatch::kSide; ++x)
+      heights[y * TerrainPatch::kSide + x] = 400.0f + 1.5f * x - 0.5f * y;
+  auto const patch = std::make_shared<TerrainPatch>(request.m_origin, request.m_texelSize, heights,
+                                                    std::vector<TerrainStructure>());
+  screen.SetHeights(patch, 1.0);
+  TEST_GREATER(screen.GetHeightToZ(), 0.0, ());
+
+  glsl::vec4 row0, row1;
+  TerrainRenderer::CalculateFrameValues(*patch, screen, row0, row1);
+
+  m2::RectD const pixelRect = screen.PixelRect();
+  for (double x = 0.05; x < 1.0; x += 0.15)
+  {
+    for (double y = 0.05; y < 1.0; y += 0.15)
+    {
+      m2::PointD const pixel(pixelRect.SizeX() * x, pixelRect.SizeY() * y);
+      // As in the shaders: the normalized point of the map plane, the texel, the height, the z.
+      double const nx = 2.0 * x - 1.0;
+      double const ny = 1.0 - 2.0 * y;
+      double const u = row0.x * nx + row0.y * ny + row0.z;
+      double const v = row1.x * nx + row1.y * ny + row1.z;
+      m2::PointD const g = screen.PtoG(pixel);
+      TEST_ALMOST_EQUAL_ABS(u, (g.x - request.m_origin.x) / request.m_texelSize, 0.01, (x, y));
+      TEST_ALMOST_EQUAL_ABS(v, (g.y - request.m_origin.y) / request.m_texelSize, 0.01, (x, y));
+
+      double const units = (patch->GetHeight(g, m2::HeightField::kGround) - TerrainPatch::kMinHeight) /
+                           TerrainPatch::kMetresInUnit;
+      double const z = std::max((row1.w - units) * row0.w, -ScreenBase::kMaxGroundRise);
+      TEST_ALMOST_EQUAL_ABS(z, screen.GetGroundZ(g), 1e-4, (x, y));
+    }
+  }
+}
+
+UNIT_TEST(TerrainRenderer_FinestTexels)
+{
+  // Zoomed in to a street the texels stop getting finer: one patch serves a district.
+  auto const close = TerrainRenderer::CalculatePatch(MakeScreen({-3.7, 39.9}, 1e-7, 0.0));
+  auto const closer = TerrainRenderer::CalculatePatch(MakeScreen({-3.7, 39.9}, 2e-8, 0.0));
+  TEST_EQUAL(close.m_texelSize, closer.m_texelSize, ());
+  TEST_EQUAL(close.m_texelSize, 1.0 / 16384.0, ());
+  TEST(close == closer, ());
+}
+
+UNIT_TEST(TerrainRenderer_AsksOnceForAPatch)
+{
+  TerrainRenderer renderer;
+  ScreenBase const screen = MakeScreen({-3.7, 39.9}, 1e-5, 0.7);
+  // Off: nothing is asked.
+  TEST(!renderer.Update(screen).has_value(), ());
+  TEST(renderer.GetPatch() == nullptr, ());
+
+  TEST(renderer.SetEnabled(true), ());
+  TEST(!renderer.SetEnabled(true), ());
+  auto const request = renderer.Update(screen);
+  TEST(request.has_value(), ());
+  TEST(*request == TerrainRenderer::CalculatePatch(screen), ());
+  // The same patch is not asked for again while it is on its way.
+  TEST(!renderer.Update(screen).has_value(), ());
+  // Another one is.
+  TEST(renderer.Update(MakeScreen({2.1, 41.4}, 1e-5, 0.7)).has_value(), ());
+
+  // Without a patch the shaders get zeros: the flat map.
+  FrameValues values;
+  values.m_terrainRow0 = glsl::vec4(1.0f, 1.0f, 1.0f, 1.0f);
+  renderer.FillFrameValues(screen, values);
+  TEST_EQUAL(values.m_terrainRow0.w, 0.0f, ());
+  TEST_EQUAL(values.m_terrainRow1.w, 0.0f, ());
+}
+}  // namespace terrain_renderer_tests

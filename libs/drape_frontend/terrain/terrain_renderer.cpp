@@ -167,25 +167,30 @@ void TerrainRenderer::CreateTextures(ref_ptr<dp::GraphicsContext> context, ref_p
 void TerrainRenderer::FillFrameValues(ScreenBase const & screen, FrameValues & frameValues) const
 {
   frameValues.m_terrainRow0 = frameValues.m_terrainRow1 = glsl::vec4(0.0f, 0.0f, 0.0f, 0.0f);
-  double const heightToZ = screen.GetHeightToZ();
-  if (!m_isEnabled || m_patch == nullptr || heightToZ == 0.0)
+  if (!m_isEnabled || m_patch == nullptr || screen.GetHeightToZ() == 0.0)
     return;
   ASSERT(screen.GetHeights() == m_patch, ());
+  CalculateFrameValues(*m_patch, screen, frameValues.m_terrainRow0, frameValues.m_terrainRow1);
+}
 
+// static
+void TerrainRenderer::CalculateFrameValues(TerrainPatch const & patch, ScreenBase const & screen, glsl::vec4 & row0,
+                                           glsl::vec4 & row1)
+{
   // From the normalized point of the map plane to the pixel, to the mercator, to the texel.
   ScreenBase::MatrixT const & m = screen.PtoGMatrix();
   double const halfWidth = 0.5 * screen.PixelRect().SizeX();
   double const halfHeight = 0.5 * screen.PixelRect().SizeY();
-  double const toTexels = 1.0 / m_patch->GetTexelSize();
-  m2::PointD const origin = m_patch->GetOrigin();
-  frameValues.m_terrainRow0 = glsl::vec4(
-      static_cast<float>(halfWidth * m(0, 0) * toTexels), static_cast<float>(-halfHeight * m(1, 0) * toTexels),
-      static_cast<float>((halfWidth * m(0, 0) + halfHeight * m(1, 0) + m(2, 0) - origin.x) * toTexels),
-      static_cast<float>(heightToZ * TerrainPatch::kMetresInUnit));
-  frameValues.m_terrainRow1 = glsl::vec4(
-      static_cast<float>(halfWidth * m(0, 1) * toTexels), static_cast<float>(-halfHeight * m(1, 1) * toTexels),
-      static_cast<float>((halfWidth * m(0, 1) + halfHeight * m(1, 1) + m(2, 1) - origin.y) * toTexels),
-      static_cast<float>((screen.GetRefHeight() - TerrainPatch::kMinHeight) / TerrainPatch::kMetresInUnit));
+  double const toTexels = 1.0 / patch.GetTexelSize();
+  m2::PointD const origin = patch.GetOrigin();
+  row0 = glsl::vec4(static_cast<float>(halfWidth * m(0, 0) * toTexels),
+                    static_cast<float>(-halfHeight * m(1, 0) * toTexels),
+                    static_cast<float>((halfWidth * m(0, 0) + halfHeight * m(1, 0) + m(2, 0) - origin.x) * toTexels),
+                    static_cast<float>(screen.GetHeightToZ() * TerrainPatch::kMetresInUnit));
+  row1 = glsl::vec4(static_cast<float>(halfWidth * m(0, 1) * toTexels),
+                    static_cast<float>(-halfHeight * m(1, 1) * toTexels),
+                    static_cast<float>((halfWidth * m(0, 1) + halfHeight * m(1, 1) + m(2, 1) - origin.y) * toTexels),
+                    static_cast<float>((screen.GetRefHeight() - TerrainPatch::kMinHeight) / TerrainPatch::kMetresInUnit));
 }
 
 void TerrainRenderer::RenderShade(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,

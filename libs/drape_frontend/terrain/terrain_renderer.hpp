@@ -54,6 +54,10 @@ public:
   /// The heights to draw with, nullptr when off.
   std::shared_ptr<TerrainPatch const> GetPatch() const { return m_isEnabled ? m_patch : nullptr; }
 
+  /// What terrainZ() of shaders_lib.glsl needs to find the ground of |patch| for a point of |screen|, whose heights
+  /// are of this patch.
+  static void CalculateFrameValues(TerrainPatch const & patch, ScreenBase const & screen, glsl::vec4 & row0,
+                                   glsl::vec4 & row1);
   /// The heights of |screen| have to be the ones of GetPatch().
   void FillFrameValues(ScreenBase const & screen, FrameValues & frameValues) const;
 
