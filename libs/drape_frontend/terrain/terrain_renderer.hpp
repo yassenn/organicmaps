@@ -70,7 +70,14 @@ public:
   void RenderShade(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
                    FrameValues const & frameValues);
 
+  /// The haze of the sky over the far end of the map that is tilted much: what a low camera sees at the horizon.
+  void RenderSky(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
+                 FrameValues const & frameValues, bool isDark);
+  /// From 0, no haze, for the tilt of the map in radians.
+  static double GetSkyStrength(double tiltAngle);
+
 private:
+  void EnsureMesh(ref_ptr<dp::GraphicsContext> context);
   void RenderMesh(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
                   FrameValues const & frameValues, bool isDepthOnly);
   void CreateTextures(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManager> textureManager);

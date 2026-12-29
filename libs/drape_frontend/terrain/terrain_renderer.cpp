@@ -36,6 +36,12 @@ uint32_t constexpr kShadeCells = 255;
 // How dark the shadows and how bright the lit slopes are, see terrain_shade.fsh.glsl.
 float constexpr kShadowStrength = 0.55f;
 float constexpr kLightStrength = 0.3f;
+// The haze of the sky: the part of the screen it takes from the top, how much of the map it hides there at most,
+// and the tilts of the map between which it comes.
+float constexpr kSkyHeight = 0.24f;
+double constexpr kSkyStrength = 0.92;
+double constexpr kSkyStartAngle = math::pi * 28.0 / 180.0;
+double constexpr kSkyFullAngle = math::pi * 40.0 / 180.0;
 }  // namespace
 
 TerrainRenderer::TerrainRenderer() : m_shadeState(CreateRenderState(gpu::Program::TerrainShade, DepthLayer::GeometryLayer))
@@ -214,6 +220,40 @@ void TerrainRenderer::CalculateFrameValues(TerrainPatch const & patch, ScreenBas
                     static_cast<float>((screen.GetRefHeight() - TerrainPatch::kMinHeight) / TerrainPatch::kMetresInUnit));
 }
 
+void TerrainRenderer::EnsureMesh(ref_ptr<dp::GraphicsContext> context)
+{
+  if (m_shadeMesh != nullptr)
+    return;
+
+  uint32_t constexpr kRow = kShadeCells + 1;
+  std::vector<float> vertices;
+  vertices.reserve(2 * kRow * kRow);
+  for (uint32_t y = 0; y < kRow; ++y)
+  {
+    for (uint32_t x = 0; x < kRow; ++x)
+    {
+      vertices.push_back(static_cast<float>(x) / kShadeCells);
+      vertices.push_back(static_cast<float>(y) / kShadeCells);
+    }
+  }
+  std::vector<uint16_t> indices;
+  indices.reserve(6 * kShadeCells * kShadeCells);
+  for (uint32_t y = 0; y < kShadeCells; ++y)
+  {
+    for (uint32_t x = 0; x < kShadeCells; ++x)
+    {
+      auto const i = static_cast<uint16_t>(y * kRow + x);
+      for (uint16_t const index : {i, uint16_t(i + 1), uint16_t(i + kRow), uint16_t(i + kRow), uint16_t(i + 1),
+                                   uint16_t(i + kRow + 1)})
+        indices.push_back(index);
+    }
+  }
+  m_shadeMesh = make_unique_dp<dp::MeshObject>(context, dp::MeshObject::DrawPrimitive::Triangles, "Terrain shade");
+  m_shadeMesh->SetBuffer(0, std::move(vertices), 2 * sizeof(float));
+  m_shadeMesh->SetAttribute("a_position", 0, 0 /* offset */, 2);
+  m_shadeMesh->SetIndexBuffer(std::move(indices));
+}
+
 void TerrainRenderer::RenderSurfaceDepth(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
                                          ScreenBase const & screen, FrameValues const & frameValues)
 {
@@ -233,36 +273,7 @@ void TerrainRenderer::RenderMesh(ref_ptr<dp::GraphicsContext> context, ref_ptr<g
   if (!m_isEnabled || m_patch == nullptr || m_shadeTexture == nullptr)
     return;
 
-  if (m_shadeMesh == nullptr)
-  {
-    uint32_t constexpr kRow = kShadeCells + 1;
-    std::vector<float> vertices;
-    vertices.reserve(2 * kRow * kRow);
-    for (uint32_t y = 0; y < kRow; ++y)
-    {
-      for (uint32_t x = 0; x < kRow; ++x)
-      {
-        vertices.push_back(static_cast<float>(x) / kShadeCells);
-        vertices.push_back(static_cast<float>(y) / kShadeCells);
-      }
-    }
-    std::vector<uint16_t> indices;
-    indices.reserve(6 * kShadeCells * kShadeCells);
-    for (uint32_t y = 0; y < kShadeCells; ++y)
-    {
-      for (uint32_t x = 0; x < kShadeCells; ++x)
-      {
-        auto const i = static_cast<uint16_t>(y * kRow + x);
-        for (uint16_t const index : {i, uint16_t(i + 1), uint16_t(i + kRow), uint16_t(i + kRow), uint16_t(i + 1),
-                                     uint16_t(i + kRow + 1)})
-          indices.push_back(index);
-      }
-    }
-    m_shadeMesh = make_unique_dp<dp::MeshObject>(context, dp::MeshObject::DrawPrimitive::Triangles, "Terrain shade");
-    m_shadeMesh->SetBuffer(0, std::move(vertices), 2 * sizeof(float));
-    m_shadeMesh->SetAttribute("a_position", 0, 0 /* offset */, 2);
-    m_shadeMesh->SetIndexBuffer(std::move(indices));
-  }
+  EnsureMesh(context);
 
   gpu::MapProgramParams params;
   frameValues.SetTo(params);
@@ -285,5 +296,48 @@ void TerrainRenderer::RenderMesh(ref_ptr<dp::GraphicsContext> context, ref_ptr<g
     context->SetCullingEnabled(true);
   });
   context->PopDebugLabel();
+}
+void TerrainRenderer::RenderSky(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
+                                ScreenBase const & screen, FrameValues const & frameValues, bool isDark)
+{
+  if (!m_isEnabled || m_patch == nullptr || m_shadeTexture == nullptr || frameValues.m_terrainRow0.w == 0.0f)
+    return;
+  double const strength = GetSkyStrength(screen.GetRotationAngle());
+  if (strength <= 0.0)
+    return;
+  EnsureMesh(context);
+
+  // The first row of cells of the mesh over the top of the screen, in the normalized coordinates of the screen.
+  math::Matrix<float, 4, 4> modelView = math::Identity<float, 4>();
+  modelView(0, 0) = 2.0f;
+  modelView(0, 3) = -1.0f;
+  modelView(1, 1) = 2.0f * kSkyHeight * kShadeCells;
+  modelView(1, 3) = 1.0f - 2.0f * kSkyHeight;
+
+  gpu::MapProgramParams params;
+  params.m_modelView = glsl::make_mat4(modelView.m_data);
+  // See terrain_shade.fsh.glsl for what is what here.
+  params.m_isOutlinePass = 2.0f;
+  params.m_projection = params.m_pivotTransform = glsl::mat4(1.0f);
+  params.m_contrastGamma = isDark ? glsl::vec2(0.05f, 0.07f) : glsl::vec2(0.74f, 0.85f);
+  params.m_zScale = isDark ? 0.13f : 0.97f;
+  params.m_opacity = static_cast<float>(strength);
+
+  m_shadeState.SetDepthTestEnabled(false);
+  auto program = mng->GetProgram(gpu::Program::TerrainShade);
+  context->PushDebugLabel("Terrain sky");
+  m_shadeMesh->Render(context, program, m_shadeState, mng->GetParamsSetter(), params, [&]()
+  {
+    context->SetCullingEnabled(false);
+    m_shadeMesh->DrawPrimitivesSubsetIndexed(context, 6 * kShadeCells, 0);
+    context->SetCullingEnabled(true);
+  });
+  context->PopDebugLabel();
+}
+
+// static
+double TerrainRenderer::GetSkyStrength(double tiltAngle)
+{
+  return kSkyStrength * math::Clamp((tiltAngle - kSkyStartAngle) / (kSkyFullAngle - kSkyStartAngle), 0.0, 1.0);
 }
 }  // namespace df
