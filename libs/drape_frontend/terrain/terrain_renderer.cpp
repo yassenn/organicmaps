@@ -37,20 +37,21 @@ uint32_t constexpr kShadeCells = 255;
 // How dark the shadows and how bright the lit slopes are, see terrain_shade.fsh.glsl.
 float constexpr kShadowStrength = 0.55f;
 float constexpr kLightStrength = 0.3f;
-// The haze of the sky: the part of the screen it takes from the top, how much of the map it hides there at most,
-// and the tilts of the map between which it comes.
-float constexpr kSkyHeight = 0.24f;
-double constexpr kSkyStrength = 0.92;
-double constexpr kSkyStartAngle = math::pi * 28.0 / 180.0;
-double constexpr kSkyFullAngle = math::pi * 40.0 / 180.0;
+// The part of the height of the screen over which the edge of the sky fades into the map under it.
+double constexpr kSkyEdge = 0.035;
 }  // namespace
 
-TerrainRenderer::TerrainRenderer() : m_shadeState(CreateRenderState(gpu::Program::TerrainShade, DepthLayer::GeometryLayer))
+TerrainRenderer::TerrainRenderer()
+  : m_shadeState(CreateRenderState(gpu::Program::TerrainShade, DepthLayer::GeometryLayer))
+  , m_skyState(CreateRenderState(gpu::Program::TerrainShade, DepthLayer::GeometryLayer))
 {
   m_shadeState.SetDepthTestEnabled(false);
   m_shadeState.SetDepthFunction(dp::TestFunction::LessOrEqual);
   m_shadeState.SetBlending(dp::Blending(true));
   m_shadeState.SetTextureFilter(dp::TextureFilter::Linear);
+
+  m_skyState.SetDepthTestEnabled(false);
+  m_skyState.SetBlending(dp::Blending(true));
 }
 
 // static
@@ -308,46 +309,41 @@ void TerrainRenderer::RenderMesh(ref_ptr<dp::GraphicsContext> context, ref_ptr<g
   context->PopDebugLabel();
 }
 void TerrainRenderer::RenderSky(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
-                                ScreenBase const & screen, FrameValues const & frameValues, bool isDark)
+                                ScreenBase const & screen, bool isDark)
 {
-  if (!m_isEnabled || m_patch == nullptr || m_shadeTexture == nullptr || frameValues.m_terrainRow0.w == 0.0f)
-    return;
-  double const strength = GetSkyStrength(screen.GetRotationAngle());
-  if (strength <= 0.0)
+  double const skyHeight = screen.GetSkyHeight();
+  if (skyHeight <= 0.0 || m_flatTexture == nullptr)
     return;
   EnsureMesh(context);
 
-  // The first row of cells of the mesh over the top of the screen, in the normalized coordinates of the screen.
+  // The first row of cells of the mesh over the top of the screen, in the normalized coordinates of the screen:
+  // from a little under the end of the map, which the edge of the sky softens, to the top.
+  double const height = std::min(skyHeight / screen.PixelRectIn3d().SizeY() + kSkyEdge, 1.0);
   math::Matrix<float, 4, 4> modelView = math::Identity<float, 4>();
   modelView(0, 0) = 2.0f;
   modelView(0, 3) = -1.0f;
-  modelView(1, 1) = 2.0f * kSkyHeight * kShadeCells;
-  modelView(1, 3) = 1.0f - 2.0f * kSkyHeight;
+  modelView(1, 1) = static_cast<float>(2.0 * height * kShadeCells);
+  modelView(1, 3) = static_cast<float>(1.0 - 2.0 * height);
 
   gpu::MapProgramParams params;
   params.m_modelView = glsl::make_mat4(modelView.m_data);
-  // See terrain_shade.fsh.glsl for what is what here.
-  params.m_isOutlinePass = 2.0f;
   params.m_projection = params.m_pivotTransform = glsl::mat4(1.0f);
-  params.m_contrastGamma = isDark ? glsl::vec2(0.05f, 0.07f) : glsl::vec2(0.74f, 0.85f);
-  params.m_zScale = isDark ? 0.13f : 0.97f;
-  params.m_opacity = static_cast<float>(strength);
+  // See terrain_shade.fsh.glsl for what is what here. One colour: blue by day, black by night.
+  params.m_isOutlinePass = 2.0f;
+  params.m_contrastGamma = isDark ? glsl::vec2(0.0f, 0.0f) : glsl::vec2(0.45f, 0.73f);
+  params.m_zScale = isDark ? 0.0f : 0.96f;
+  params.m_opacity = 1.0f;
+  params.m_interpolation = static_cast<float>(kSkyEdge / height);
 
-  m_shadeState.SetDepthTestEnabled(false);
+  m_skyState.SetColorTexture(make_ref(m_flatTexture));
   auto program = mng->GetProgram(gpu::Program::TerrainShade);
-  context->PushDebugLabel("Terrain sky");
-  m_shadeMesh->Render(context, program, m_shadeState, mng->GetParamsSetter(), params, [&]()
+  context->PushDebugLabel("Sky");
+  m_shadeMesh->Render(context, program, m_skyState, mng->GetParamsSetter(), params, [&]()
   {
     context->SetCullingEnabled(false);
     m_shadeMesh->DrawPrimitivesSubsetIndexed(context, 6 * kShadeCells, 0);
     context->SetCullingEnabled(true);
   });
   context->PopDebugLabel();
-}
-
-// static
-double TerrainRenderer::GetSkyStrength(double tiltAngle)
-{
-  return kSkyStrength * math::Clamp((tiltAngle - kSkyStartAngle) / (kSkyFullAngle - kSkyStartAngle), 0.0, 1.0);
 }
 }  // namespace df

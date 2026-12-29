@@ -269,9 +269,10 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_LimitHasNoDeadZone)
   Map map;
   map.Down({{400, 2000}, {700, 2000}});
   map.Move({0, -1800}, {0, -1800});
-  TEST_ALMOST_EQUAL_ABS(map.Degrees(), 40.0, 1e-6, ());
+  double const limit = math::RadToDeg(ScreenBase::GetMaxManualTilt());
+  TEST_ALMOST_EQUAL_ABS(map.Degrees(), limit, 1e-6, ());
   map.Move({0, 50}, {0, 50});
-  TEST_LESS(map.Degrees(), 38.0, ());
+  TEST_LESS(map.Degrees(), limit - 2.0, ());
 }
 
 UNIT_CLASS_TEST(VisualParamsFixture, Tilt_SmallBecomesFlat)
@@ -753,7 +754,7 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_RectFitsInViewport)
         map.Send<df::SetVisibleViewportEvent>(visible);
         map.Swipe(-1000);
         map.Send<df::RotateEvent>(azimuth, false /* isAnim */, nullptr);
-        TEST_ALMOST_EQUAL_ABS(map.Degrees(), 40.0, 1e-6, ());
+        TEST_GREATER(map.Degrees(), 40.0, ());
 
         m2::RectD const rect(kCenter - size * 0.5, kCenter + size * 0.5);
         map.Send<df::SetRectEvent>(rect, true /* rotate */, df::kDoNotChangeZoom, false /* isAnim */, useVisible,
@@ -1193,7 +1194,9 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_TilesOfWideZooms)
   size_t const town = maxTiles(1.0e-5, 0.8e-4, true);
   size_t const wide = maxTiles(0.8e-4, kWorldScale, true);
   LOG(LINFO, ("Tiles: automatic", automatic, "streets to town", town, "town to world", wide));
-  TEST_LESS_OR_EQUAL(wide, town, ());
+  // The lowest view takes more tiles than the 64 of the 40 degrees it was limited to, and the latitude adds some.
+  TEST_LESS_OR_EQUAL(town, 110, ());
+  TEST_LESS_OR_EQUAL(wide, town + town / 8, ());
 }
 
 UNIT_CLASS_TEST(PhoneFixture, Tilt_StaysInTheWorld)
@@ -1415,8 +1418,9 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_StatesOfFreeMap)
         // To the flat map, then up.
         auto const current = map.m_controller.GetCurrentMode();
         double const start = map.Degrees();
+        // Long enough from the lowest view too.
         if (start > 0.0)
-          Swipe(map, kTiltHands[0], -1300.0);
+          Swipe(map, kTiltHands[0], -1800.0);
         map.Wait(0.5);
         double const flat = map.Degrees();
         bool const isTilt = Swipe(map, kTiltHands[0], 600.0);

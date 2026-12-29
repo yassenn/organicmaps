@@ -1558,11 +1558,6 @@ bool FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
         RenderRouteLayer(modelView);
     }
     RenderMwmBorderLayer(modelView);
-    if (m_isThirdPersonView)
-    {
-      m_terrainRenderer.RenderSky(m_context, make_ref(m_gpuProgramManager), modelView, m_frameValues,
-                                  MapStyleIsDark(GetStyleReader().GetCurrentStyle()));
-    }
 
     m_context->Clear(dp::ClearBits::DepthBit, dp::kClearBitsStoreAll);
 
@@ -1585,6 +1580,9 @@ bool FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
       StencilWriterGuard guard(make_ref(m_postprocessRenderer), m_context);
       RenderOverlayLayer(modelView);
     }
+    // Over the map and its labels that reach the end of what a low view sees.
+    m_terrainRenderer.RenderSky(m_context, make_ref(m_gpuProgramManager), modelView,
+                                MapStyleIsDark(GetStyleReader().GetCurrentStyle()));
 
     m_gpsTrackRenderer->RenderTrack(m_context, make_ref(m_gpuProgramManager), modelView, GetCurrentZoom(),
                                     m_frameValues);

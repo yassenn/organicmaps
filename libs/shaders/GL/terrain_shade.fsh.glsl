@@ -28,10 +28,10 @@ void main()
 {
   if (u_isOutlinePass > 1.5)
   {
-    // The haze of the sky over the far end of the map, see df::TerrainRenderer::RenderSky(): its colour is in
-    // u_contrastGamma and u_zScale, and it is thicker towards the top of the screen.
-    float height = v_texCoords.y * kMeshRows;
-    v_FragColor = vec4(u_contrastGamma, u_zScale, height * height * u_opacity);
+    // The sky over the end of the map, see df::TerrainRenderer::RenderSky(): its colour is in u_contrastGamma and
+    // u_zScale, and its lower edge, u_interpolation of its height, fades into the map.
+    float edge = clamp(v_texCoords.y * kMeshRows / u_interpolation, 0.0, 1.0);
+    v_FragColor = vec4(u_contrastGamma, u_zScale, edge * edge * u_opacity);
     return;
   }
   float shade = texture(u_colorTex, v_texCoords).r;

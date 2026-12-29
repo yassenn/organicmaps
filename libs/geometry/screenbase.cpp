@@ -12,6 +12,15 @@
 double constexpr kPerspectiveAngleFOV = math::pi / 3.0;
 double constexpr kMaxPerspectiveAngle1 = math::pi4;
 double constexpr kMaxPerspectiveAngle2 = math::pi * 55.0 / 180.0;
+// The lowest view by hand: 14 degrees from level. The end of the map is then a little above the middle of the
+// viewport, and lower than this the middle, which the map is turned and tilted around, would be in the sky.
+double constexpr kMaxManualTilt = math::pi * 76.0 / 180.0;
+// The most the plane of the map is larger than the viewport. A view that needs more (from about 47 degrees, and
+// any size is not enough from 60 on) sees the end of the map, and the sky is over it, see GetSkyHeight(). It also
+// bounds the tiles a tilted view needs: 16 viewports, when 54 degrees without it took 88.
+double constexpr kMaxScale3d = 4.0;
+// The sight lines this close to the end of the map, in the normalized height of the viewport, get its end.
+double constexpr kHorizonMargin = 0.01;
 
 double constexpr kStartPerspectiveScale1 = 1.7e-5;
 double constexpr kEndPerspectiveScale1 = 0.3e-5;
@@ -25,6 +34,9 @@ double constexpr kWideTiltLimit = math::pi * 40.0 / 180.0;
 // further on the plane would reach over a pole (from 0.02 at the latitude of 65 degrees) and the map would be moved.
 double constexpr kStartTiltLimitScale = 1.28e-2;
 double constexpr kEndTiltLimitScale = 4.0 * kStartTiltLimitScale;
+// The lowest view up to the view of a region, 250 km wide on a phone, then up to the limit of the wide views in two
+// zoom levels: the plane of the lowest view is larger, and has to stay in the world as well.
+double constexpr kStartLowTiltLimitScale = kStartTiltLimitScale / 4.0;
 // Smaller angles are drawn flat: the projection degenerates at 0.
 double constexpr kMinTilt = 1.0e-3;
 
@@ -47,6 +59,7 @@ ScreenBase::ScreenBase()
   , m_3dAngleX(0.0)
   , m_3dMaxAngleX(0.0)
   , m_3dScale(1.0)
+  , m_3dHorizonY(kNoHorizon)
   , m_isPerspective(false)
   , m_isAutoPerspective(false)
 {
@@ -201,7 +214,7 @@ double ScreenBase::CalculatePerspectiveAngle(double scale) const
     return m_3dAngleX;
   else
     angle = m_autoTilt.m_close * CalculateAutoPerspectiveAngle(scale) +
-            m_autoTilt.m_driving * CalculateManualTiltLimit(scale);
+            m_autoTilt.m_driving * CalculateDrivingTiltLimit(scale);
 
   return angle < kMinTilt ? 0.0 : angle;
 }
@@ -227,11 +240,23 @@ void ScreenBase::SetAutoTilt(TiltShares const & tilt)
 // static
 double ScreenBase::GetMaxManualTilt()
 {
-  return kMaxPerspectiveAngle2 * 0.99;
+  return kMaxManualTilt;
 }
 
 // static
 double ScreenBase::CalculateManualTiltLimit(double scale)
+{
+  double const limit = CalculateDrivingTiltLimit(scale);
+  if (limit <= 0.0 || scale >= kStartTiltLimitScale)
+    return limit;
+  if (scale <= kStartLowTiltLimitScale)
+    return kMaxManualTilt;
+  double const k = std::log(kStartTiltLimitScale / scale) / std::log(kStartTiltLimitScale / kStartLowTiltLimitScale);
+  return limit + (kMaxManualTilt - limit) * k;
+}
+
+// static
+double ScreenBase::CalculateDrivingTiltLimit(double scale)
 {
   double limit = 0.0;
   if (scale <= kStartTiltLimitScale)
@@ -240,7 +265,7 @@ double ScreenBase::CalculateManualTiltLimit(double scale)
     limit = kWideTiltLimit * std::log(kEndTiltLimitScale / scale) / std::log(kEndTiltLimitScale / kStartTiltLimitScale);
 
   // The automatic angle is a bit larger than its own maximum right before the last scale.
-  return std::min(std::max(limit, CalculateAutoPerspectiveAngle(scale)), GetMaxManualTilt());
+  return std::max(limit, CalculateAutoPerspectiveAngle(scale));
 }
 
 void ScreenBase::SetManualTilt(double angle)
@@ -442,11 +467,15 @@ double ScreenBase::CalculateScale3d(double rotationAngle) const
   double const halfFOV = m_3dFOV / 2.0;
   double const cameraZ = 1.0 / tan(halfFOV);
 
+  // The upper side of the viewport looks along the plane or over it: no plane is large enough.
+  if (halfFOV + rotationAngle >= math::pi2 - 1e-3)
+    return kMaxScale3d;
+
   // Ratio of the expanded plane's size to the original size.
   double const y3dScale = cos(rotationAngle) + sin(rotationAngle) * tan(halfFOV + rotationAngle);
   double const x3dScale = 1.0 + 2 * sin(rotationAngle) * cos(halfFOV) / (cameraZ * cos(halfFOV + rotationAngle));
 
-  return std::max(x3dScale, y3dScale);
+  return std::min(std::max(x3dScale, y3dScale), kMaxScale3d);
 }
 
 m2::RectD ScreenBase::CalculatePixelRect(double scale) const
@@ -532,6 +561,22 @@ void ScreenBase::SetRotationAngle(double rotationAngle)
 
   m_Pto3d = scaleM * rotateM * translateM * projectionM;
   m_3dtoP = math::Inverse(m_Pto3d);
+
+  // Where the map ends in the viewport, when the plane does not fill it: at the far side of the plane, or nearer,
+  // where the plane gets narrower than what is seen of it.
+  m_3dHorizonY = kNoHorizon;
+  if (m_3dAngleX != 0.0)
+  {
+    double const sinA = sin(m_3dAngleX);
+    double const cosA = cos(m_3dAngleX);
+    double const farDistance = cameraZ + 2.0 * sinA * m_3dScale;
+    double const distance = std::min(farDistance, cameraZ * m_3dScale);
+    // From the near side of the plane, along it.
+    double const way = (distance - cameraZ) / sinA;
+    double const horizonY = cameraZ * (way * cosA - 1.0) / distance;
+    if (horizonY < 1.0 - 1e-6)
+      m_3dHorizonY = horizonY;
+  }
   UpdateHeightParameters();
 }
 
@@ -544,10 +589,18 @@ void ScreenBase::ResetPerspective()
   double const old_dy = m_ViewportRect.SizeY() * (m_3dScale - 1.0);
 
   m_3dScale = 1.0;
+  m_3dHorizonY = kNoHorizon;
   m_3dAngleX = 0.0;
   m_3dMaxAngleX = 0.0;
 
   Move(0.0, -old_dy / 2.0);
+}
+
+double ScreenBase::GetSkyHeight() const
+{
+  if (!m_isPerspective || m_3dHorizonY >= 1.0)
+    return 0.0;
+  return 0.5 * (1.0 - m_3dHorizonY) * PixelRectIn3d().SizeY();
 }
 
 m2::PointD ScreenBase::PtoP3d(m2::PointD const & pt) const
@@ -597,7 +650,8 @@ m2::PointD ScreenBase::P3dtoPOverPlane(m2::PointD const & pt, double z) const
     return pt;
 
   double const normalizedX = 2.0 * pt.x / PixelRectIn3d().SizeX() - 1.0;
-  double const normalizedY = -2.0 * pt.y / PixelRectIn3d().SizeY() + 1.0;
+  // A point of the sky is taken as the end of the map under it.
+  double const normalizedY = std::min(-2.0 * pt.y / PixelRectIn3d().SizeY() + 1.0, m_3dHorizonY - kHorizonMargin);
 
   double normalizedZ = 0.0;
 

@@ -123,7 +123,7 @@ public:
   void SetAutoPerspective(bool isAutoPerspective);
 
   /// The automatic angle is a mix of two angles that depend on the scale: CalculateAutoPerspectiveAngle(), which is flat
-  /// from GetStartPerspectiveScale() on, and the one for driving, CalculateManualTiltLimit(), which is not. Both shares
+  /// from GetStartPerspectiveScale() on, and the one for driving, CalculateDrivingTiltLimit(), which is not. Both shares
   /// are 0 on the flat map, and a gradual change of them gives a smooth way from one look to another.
   /// Like the methods below it keeps GetOrg().
   struct TiltShares
@@ -149,6 +149,8 @@ public:
 
   static double GetMaxManualTilt();
   static double CalculateManualTiltLimit(double scale);
+  /// The limit of the automatic angle for driving: not as low as by hand, the far end of the map stays far.
+  static double CalculateDrivingTiltLimit(double scale);
   /// @}
 
   /// @return Global rect of the flat screen with the same scale, angle and point in the center of the viewport.
@@ -160,6 +162,10 @@ public:
   m2::PointD PtoP3d(m2::PointD const & pt, double ptZ) const;
 
   m2::RectD const & PixelRectIn3d() const { return m_ViewportRect; }
+
+  /// The height of the upper part of PixelRectIn3d() where the map is not seen: a low view looks over its end.
+  /// 0 when the map fills the viewport.
+  double GetSkyHeight() const;
 
   double CalculateScale3d(double rotationAngle) const;
   m2::RectD CalculatePixelRect(double scale) const;
@@ -236,6 +242,9 @@ private:
   double m_3dAngleX;
   double m_3dMaxAngleX;
   double m_3dScale;
+  // The normalized height of the viewport where the map ends, kNoHorizon when it fills the viewport.
+  static constexpr double kNoHorizon = 1.0e9;
+  double m_3dHorizonY;
   bool m_isPerspective;
   bool m_isAutoPerspective;
   TiltShares m_autoTilt;

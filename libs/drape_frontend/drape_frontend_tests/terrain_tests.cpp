@@ -722,19 +722,6 @@ namespace terrain_view_tests
 using namespace df;
 using df::test_support::VisualParamsFixture;
 
-UNIT_TEST(TerrainRenderer_SkyComesWithTheTilt)
-{
-  TEST_EQUAL(TerrainRenderer::GetSkyStrength(0.0), 0.0, ());
-  TEST_EQUAL(TerrainRenderer::GetSkyStrength(math::DegToRad(25.0)), 0.0, ());
-  double const half = TerrainRenderer::GetSkyStrength(math::DegToRad(34.0));
-  double const full = TerrainRenderer::GetSkyStrength(math::DegToRad(40.0));
-  TEST_GREATER(half, 0.0, ());
-  TEST_LESS(half, full, ());
-  TEST_EQUAL(full, TerrainRenderer::GetSkyStrength(math::DegToRad(54.0)), ());
-  // Something of the map is always left under it.
-  TEST_LESS(full, 1.0, ());
-}
-
 UNIT_CLASS_TEST(VisualParamsFixture, Terrain_MagnifiedScales)
 {
   // Fingers bring the map closer than the last scale of the styles, by so many scales and no more, and the tiles

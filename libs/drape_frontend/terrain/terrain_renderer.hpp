@@ -72,11 +72,10 @@ public:
   void RenderShade(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
                    FrameValues const & frameValues);
 
-  /// The haze of the sky over the far end of the map that is tilted much: what a low camera sees at the horizon.
+  /// The sky over the end of the map, where a low view looks over it (see ScreenBase::GetSkyHeight()), with or
+  /// without the terrain.
   void RenderSky(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
-                 FrameValues const & frameValues, bool isDark);
-  /// From 0, no haze, for the tilt of the map in radians.
-  static double GetSkyStrength(double tiltAngle);
+                 bool isDark);
 
 private:
   void EnsureMesh(ref_ptr<dp::GraphicsContext> context);
@@ -96,6 +95,7 @@ private:
   drape_ptr<dp::StaticTexture> m_shadeTexture;
   drape_ptr<dp::MeshObject> m_shadeMesh;
   dp::RenderState m_shadeState;
+  dp::RenderState m_skyState;
 
 public:
   TerrainRenderer();

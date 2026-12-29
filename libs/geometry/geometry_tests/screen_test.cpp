@@ -122,13 +122,21 @@ ScreenBase MakePhoneScreen(double scale)
 UNIT_TEST(ScreenBase_ManualTiltLimit)
 {
   double const max = ScreenBase::GetMaxManualTilt();
-  TEST_LESS(max, math::DegToRad(55.0), ());
-  TEST_GREATER(max, math::DegToRad(54.0), ());
+  // Close to level, and the middle of the viewport is still on the map.
+  TEST_LESS(max, math::DegToRad(80.0), ());
+  TEST_GREATER(max, math::DegToRad(70.0), ());
 
-  TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateManualTiltLimit(kTownScale), math::DegToRad(40.0), 1e-9, ());
+  // The lowest view up to a region of 250 km.
+  TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateManualTiltLimit(kTownScale), max, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateManualTiltLimit(3.0e-3), max, 1e-9, ());
   // A country of a thousand km.
-  TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateManualTiltLimit(1.2e-2), math::DegToRad(40.0), 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateManualTiltLimit(1.28e-2), math::DegToRad(40.0), 1e-9, ());
   TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateManualTiltLimit(1.0e-6), max, 1e-9, ());
+  // The driving view stays as high as it was.
+  TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateDrivingTiltLimit(kTownScale), math::DegToRad(40.0), 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateDrivingTiltLimit(1.2e-2), math::DegToRad(40.0), 1e-9, ());
+  TEST_LESS(ScreenBase::CalculateDrivingTiltLimit(1.0e-6), math::DegToRad(55.0), ());
+  TEST_GREATER(ScreenBase::CalculateDrivingTiltLimit(1.0e-6), math::DegToRad(54.0), ());
   TEST_EQUAL(ScreenBase::CalculateManualTiltLimit(kWorldScale), 0.0, ());
 
   // Never less than the automatic angle, never grows or jumps on the way out.
@@ -232,7 +240,7 @@ UNIT_TEST(ScreenBase_AutoTilt)
       TEST_LESS(screen.GetRotationAngle() - previous, math::DegToRad(0.6), (scale, i));
       previous = screen.GetRotationAngle();
     }
-    TEST_ALMOST_EQUAL_ABS(previous, ScreenBase::CalculateManualTiltLimit(scale), 1e-9, (scale));
+    TEST_ALMOST_EQUAL_ABS(previous, ScreenBase::CalculateDrivingTiltLimit(scale), 1e-9, (scale));
     if (scale <= 1.2e-2)
       TEST_GREATER_OR_EQUAL(previous, math::DegToRad(40.0) - 1e-9, (scale));
 
@@ -255,7 +263,7 @@ UNIT_TEST(ScreenBase_ManualTiltRoundTrip)
 {
   for (double const scale : {1.0e-6, kStreetScale, kTownScale, kCountryScale})
   {
-    for (double const degrees : {0.5, 5.0, 20.0, 40.0, 54.0})
+    for (double const degrees : {0.5, 5.0, 20.0, 40.0, 54.0, 65.0, 76.0})
     {
       auto screen = MakePhoneScreen(scale);
       screen.SetManualTilt(math::DegToRad(degrees));
@@ -263,6 +271,9 @@ UNIT_TEST(ScreenBase_ManualTiltRoundTrip)
       {
         for (double const y : {0.0, 700.0, 1170.0, 2340.0})
         {
+          // A low view has the sky in its upper part, and nothing of the map is there.
+          if (y < screen.GetSkyHeight() + 0.01 * 2340.0)
+            continue;
           m2::PointD const pt(x, y);
           m2::PointD const onPlane = screen.P3dtoP(pt);
           TEST(screen.PtoP3d(onPlane).EqualDxDy(pt, 0.05), (scale, degrees, pt, screen.PtoP3d(onPlane)));
@@ -412,5 +423,49 @@ UNIT_TEST(ScreenBase_CombineTransforms)
 
   TEST(is_equal(p1, pp1), (p1, pp1));
   TEST(is_equal(p2, pp2), (p2, pp2));
+}
+
+UNIT_TEST(ScreenBase_LowViewHasSky)
+{
+  // Up to about 47 degrees the map fills the viewport, lower views look over its end.
+  for (double const scale : {1.0e-6, kStreetScale, kTownScale})
+  {
+    double previous = 0.0;
+    for (double degrees = 1.0; degrees <= 76.0; degrees += 1.0)
+    {
+      auto screen = MakePhoneScreen(scale);
+      screen.SetManualTilt(math::DegToRad(degrees));
+      double const sky = screen.GetSkyHeight();
+      if (degrees <= 45.0)
+        TEST_EQUAL(sky, 0.0, (degrees));
+      if (degrees >= 50.0)
+        TEST_GREATER(sky, 0.0, (degrees));
+      // It comes gradually, and the middle of the viewport, around which the map is turned, stays on the map.
+      TEST_GREATER_OR_EQUAL(sky, previous, (degrees));
+      TEST_LESS(sky - previous, 0.08 * 2340.0, (degrees));
+      TEST_LESS(sky, 0.48 * 2340.0, (degrees));
+      previous = sky;
+
+      // The plane is never more than 4 viewports wide and high: the tiles to draw are bounded.
+      TEST_LESS_OR_EQUAL(screen.PixelRect().SizeX(), 4.0 * 1080.0 + 1e-6, (degrees));
+      TEST_LESS_OR_EQUAL(screen.PixelRect().SizeY(), 4.0 * 2340.0 + 1e-6, (degrees));
+
+      // Under the sky everything is on the plane, between its sides.
+      for (double const x : {0.0, 540.0, 1080.0})
+      {
+        m2::PointD const onPlane = screen.P3dtoP(m2::PointD(x, sky + 0.011 * 2340.0));
+        TEST_GREATER_OR_EQUAL(onPlane.x, -1.0, (degrees, x));
+        TEST_LESS_OR_EQUAL(onPlane.x, screen.PixelRect().maxX() + 1.0, (degrees, x));
+        TEST_GREATER_OR_EQUAL(onPlane.y, -1.0, (degrees, x));
+        TEST_LESS_OR_EQUAL(onPlane.y, screen.PixelRect().maxY() + 1.0, (degrees, x));
+      }
+
+      // A touch in the sky is a touch of the end of the map under it.
+      m2::PointD const inSky = screen.P3dtoP(m2::PointD(540.0, 0.0));
+      m2::PointD const atEnd = screen.P3dtoP(m2::PointD(540.0, sky + 0.005 * 2340.0));
+      if (sky > 0.0)
+        TEST(inSky.EqualDxDy(atEnd, 1e-6), (degrees, inSky, atEnd));
+    }
+  }
 }
 }  // namespace screen_test

@@ -44,6 +44,8 @@ float constexpr kForceTapThreshold = 0.75;
 double constexpr kAutoTiltDurationSec = 0.6;
 // The whole range of the tilt takes this part of the screen height.
 double constexpr kTiltRangeInScreenHeights = 0.45;
+// The tilt that way gives, as when 54 degrees was the lowest view: the lower ones of now take a longer way.
+double constexpr kTiltOfRange = math::pi * 54.45 / 180.0;
 // A smaller tilt is made flat at the end of the gesture.
 double constexpr kFlatTilt = math::DegToRad(3.0);
 // The line between the fingers may be up to 70 degrees off the horizontal: so are the thumb and the index finger.
@@ -817,8 +819,8 @@ void UserEventStream::ApplyAutoTilt()
 bool UserEventStream::ReleaseManualTilt()
 {
   ScreenBase const & screen = GetCurrentScreen();
-  double const limit = ScreenBase::CalculateManualTiltLimit(screen.GetScale());
-  // The same angle, but as a share of the automatic one.
+  double const limit = ScreenBase::CalculateDrivingTiltLimit(screen.GetScale());
+  // The same angle, but as a share of the automatic one, which does not go as low as the hand does.
   double const share = limit > 0.0 ? std::min(screen.GetRotationAngle() / limit, 1.0) : 0.0;
   m_navigator.SetAutoTilt({.m_driving = share}, GetTiltAnchor());
   bool const isChanged = m_navigator.ResetManualTilt(GetTiltAnchor());
@@ -1461,7 +1463,7 @@ void UserEventStream::Tilt(Touch const & t1, Touch const & t2)
     return;
 
   double const range = kTiltRangeInScreenHeights * screen.PixelRectIn3d().SizeY();
-  m_tiltAngle = math::Clamp(m_tiltAngle + wayUp / range * ScreenBase::GetMaxManualTilt(), 0.0, limit);
+  m_tiltAngle = math::Clamp(m_tiltAngle + wayUp / range * kTiltOfRange, 0.0, limit);
 
   // At the limit of this zoom keep the larger angle that was set at another one.
   double const angle = m_tiltAngle < limit ? m_tiltAngle : std::max(limit, screen.GetManualTilt());
