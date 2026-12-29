@@ -113,72 +113,89 @@
       app:updatesContinuously="true"
       android:order="9" />
     <SwitchPreferenceCompat
+      android:key="@string/pref_marker_follow_tilt"
+      android:title="@string/pref_marker_follow_tilt_title"
+      android:summary="@string/pref_marker_follow_tilt_summary"
+      app:singleLineTitle="false"
+      android:persistent="false"
+      android:defaultValue="true"
+      android:order="10" />
+    <SwitchPreferenceCompat
+      android:key="@string/pref_marker_low_view"
+      android:title="@string/pref_marker_low_view_title"
+      android:summary="@string/pref_marker_low_view_summary"
+      app:singleLineTitle="false"
+      android:persistent="false"
+      android:defaultValue="false"
+      android:dependency="@string/pref_marker_follow_tilt"
+      android:order="11" />
+    <SwitchPreferenceCompat
       android:key="@string/pref_marker_halo"
       android:title="@string/pref_marker_halo_title"
       android:summary="@string/pref_marker_halo_summary"
       app:singleLineTitle="false"
       android:persistent="false"
-      android:order="10" />
+      android:order="12" />
     <app.organicmaps.settings.HaloColorPreference
       android:key="@string/pref_marker_halo_color"
       android:title="@string/pref_marker_halo_color_title"
-      android:order="11" />
+      android:order="13" />
     <SwitchPreferenceCompat
       android:key="@string/pref_autodownload"
       android:title="@string/autodownload"
       app:singleLineTitle="false"
-      android:order="12" />
+      android:order="14" />
     <SwitchPreferenceCompat
       android:key="@string/pref_timetable_auto_update"
       android:title="@string/timetable_update_auto"
       android:summary="@string/timetable_update_auto_hint"
       app:singleLineTitle="false"
       android:persistent="false"
-      android:order="13" />
+      android:order="15" />
     <Preference
       android:key="@string/pref_timetable_update_now"
       android:title="@string/timetable_update_now"
       app:singleLineTitle="false"
       android:persistent="false"
-      android:order="14" />
+      android:order="16" />
     <SwitchPreferenceCompat
       android:key="@string/pref_show_downloaded_regions"
       android:title="@string/show_downloaded_regions"
       app:singleLineTitle="false"
       android:defaultValue="true"
-      android:order="15" />
+      android:order="17" />
     <SwitchPreferenceCompat
       android:key="@string/pref_large_fonts_size"
       android:title="@string/big_font"
       app:singleLineTitle="false"
       android:defaultValue="false"
-      android:order="16" />
+      android:order="18" />
     <SwitchPreferenceCompat
       android:key="@string/pref_transliteration"
       android:title="@string/transliteration_title"
       app:singleLineTitle="false"
       android:defaultValue="false"
-      android:order="17" />
+      android:order="19" />
     <Preference
       android:key="@string/pref_storage"
       android:title="@string/maps_storage"
       app:singleLineTitle="false"
       android:summary="@string/maps_storage_summary"
-      android:order="18" />
+      android:order="20" />
     <SwitchPreferenceCompat
       android:key="@string/pref_enable_logging"
       android:title="@string/enable_logging"
       app:singleLineTitle="false"
       android:summary="@string/enable_logging_warning_message"
       android:defaultValue="false"
-      android:order="20" />
+      android:order="22" />
     <SwitchPreferenceCompat
       android:key="@string/pref_emulate_bad_external_storage"
       android:title="@string/setting_emulate_bad_storage"
       app:singleLineTitle="false"
       android:defaultValue="false"
       app:isPreferenceVisible="false"
-      android:order="21" />
+      android:order="23" />
     <ListPreference
       android:key="@string/pref_use_mobile_data"
       android:title="@string/mobile_data"
@@ -186,7 +203,7 @@
       android:summary="@string/mobile_data_description"
       android:entries="@array/mobile_data_options"
       android:entryValues="@array/mobile_data_options_values"
-      android:order="22" />
+      android:order="24" />
     <ListPreference
       android:key="@string/pref_power_management"
       android:title="@string/power_managment_title"
@@ -194,7 +211,7 @@
       android:summary="@string/power_managment_description"
       android:entries="@array/power_management_scheme"
       android:entryValues="@array/power_management_scheme_values"
-      android:order="23" />
+      android:order="25" />
     <ListPreference
       android:key="@string/pref_bookmarks_text_placement"
       android:title="@string/bookmarks_text_placement_title"
@@ -202,33 +219,33 @@
       android:summary="@string/bookmarks_text_placement_description"
       android:entries="@array/bookmarks_text_placement_options"
       android:entryValues="@array/bookmarks_text_placement_values"
-      android:order="24" />
+      android:order="26" />
     <SwitchPreferenceCompat
       android:key="@string/pref_keep_screen_on"
       android:title="@string/enable_keep_screen_on"
       app:singleLineTitle="false"
       android:summary="@string/enable_keep_screen_on_description"
       android:defaultValue="false"
-      android:order="25"/>
+      android:order="27"/>
     <SwitchPreferenceCompat
       android:key="@string/pref_show_on_lock_screen"
       android:title="@string/enable_show_on_lock_screen"
       app:singleLineTitle="false"
       android:summary="@string/enable_show_on_lock_screen_description"
       android:defaultValue="true"
-      android:order="26"/>
+      android:order="28"/>
     <Preference
       android:key="@string/pref_map_locale"
       android:title="@string/change_map_locale"
       app:singleLineTitle="false"
       android:persistent="false"
-        android:order="27"/>
+        android:order="29"/>
     <Preference
       android:key="@string/pref_bg_tiles_screen"
       android:title="@string/pref_bg_tiles_title"
       app:singleLineTitle="false"
       android:persistent="false"
-      android:order="28"/>
+      android:order="30"/>
     <Preference
       android:key="@string/pref_data_move_screen"
       android:title="@string/data_move_title"
@@ -236,7 +253,7 @@
       app:singleLineTitle="false"
       app:isPreferenceVisible="false"
       android:persistent="false"
-      android:order="29"/>
+      android:order="31"/>
   </androidx.preference.PreferenceCategory>
 
   <androidx.preference.PreferenceCategory

@@ -17,6 +17,8 @@ std::string_view constexpr kUseConnectedCarKey = "PositionMarkerUseConnectedCar"
 std::string_view constexpr kHaloKey = "PositionMarkerHalo";
 std::string_view constexpr kHaloColorKey = "PositionMarkerHaloColor";
 std::string_view constexpr kCarSizeKey = "PositionMarkerCarSize";
+std::string_view constexpr kFollowTiltKey = "PositionMarkerCarFollowsTilt";
+std::string_view constexpr kLowViewKey = "PositionMarkerCarLowView";
 
 std::string_view constexpr kKindCar = "Car";
 
@@ -139,6 +141,35 @@ void SetCarSize(int percent)
   settings::Set(kCarSizeKey, std::clamp(percent, kMinCarSize, kMaxCarSize));
 }
 
+bool IsTiltFollowed()
+{
+  bool follow = true;
+  return !settings::Get(kFollowTiltKey, follow) || follow;
+}
+
+void FollowTilt(bool follow)
+{
+  settings::Set(kFollowTiltKey, follow);
+}
+
+bool IsLowViewEnabled()
+{
+  bool enabled = false;
+  return settings::Get(kLowViewKey, enabled) && enabled;
+}
+
+void EnableLowView(bool enable)
+{
+  settings::Set(kLowViewKey, enable);
+}
+
+df::Arrow3dView GetView()
+{
+  if (!IsTiltFollowed())
+    return df::Arrow3dView::Camera;
+  return IsLowViewEnabled() ? df::Arrow3dView::Low : df::Arrow3dView::MapTilt;
+}
+
 double GetExtraRoom()
 {
   return GetKind() == Kind::Car ? std::max(0.0, static_cast<double>(GetCarSize()) / kDefaultCarSize - 1.0) : 0.0;
@@ -168,6 +199,7 @@ df::Arrow3dCustomDecl GetCarDecl(Car const & car, CarLook const & look)
   decl.m_enableOutline = true;
   decl.m_outlineColor = car.m_outline;
   decl.m_haloColor = look.m_halo;
+  decl.m_view = look.m_view;
   auto const scale = static_cast<float>(look.m_size) / kDefaultCarSize;
   decl.m_scale = {scale, scale, scale};
   return decl;
@@ -177,6 +209,7 @@ df::Arrow3dCustomDecl GetDecl()
 {
   if (GetKind() == Kind::Arrow)
     return GetArrowDecl();
-  return GetCarDecl(GetCar(), {IsHaloEnabled() ? std::make_optional(GetHaloColor()) : std::nullopt, GetCarSize()});
+  return GetCarDecl(GetCar(),
+                    {IsHaloEnabled() ? std::make_optional(GetHaloColor()) : std::nullopt, GetCarSize(), GetView()});
 }
 }  // namespace position_marker

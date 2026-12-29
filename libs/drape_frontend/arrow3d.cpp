@@ -46,10 +46,12 @@ double constexpr kFullScaleAngle = math::DegToRad(15.0);
 // A road of 6%, already a steep one, has a slope of 3.4 degrees.
 double constexpr kPitchExaggeration = 2.5;
 double constexpr kMaxPitch = math::DegToRad(15.0);
+// Of the tilt of the map: a climbing car is still seen from behind, and not from above.
+double constexpr kMaxPitchShare = 0.25;
+// A road is cut level into the side of a mountain.
+double constexpr kMaxRoll = math::DegToRad(5.0);
 // On the 3D terrain. No road is steeper than this: what is, is the mountain next to a bend or over a tunnel.
 double constexpr kMaxGroundGrade = 0.4;
-// Zoomed out, the ground is drawn much steeper than it is. The marker does not stand up on its end there.
-double constexpr kMaxDrawnGrade = 0.7;
 // Metres between the ground and a road in a tunnel or on a bridge, from which on it does not lean with the ground
 // beside.
 double constexpr kLevelRoadHeight = 5.0;
@@ -63,6 +65,14 @@ double GetTiltShare(double tilt)
 {
   double const t = math::Clamp(tilt / kFullScaleAngle, 0.0, 1.0);
   return t * t * (3.0 - 2.0 * t);
+}
+
+// How much lower than the map is tilted a marker is seen in the low view: 70 degrees off its top at most.
+double constexpr kLowViewShare = 1.28;
+
+double GetMaxPitch(double tilt)
+{
+  return std::min(kMaxPitch, kMaxPitchShare * tilt);
 }
 
 double GetScaleForTilt(double tilt, double fullScale)
@@ -172,8 +182,56 @@ glm::vec4 GetEye(glm::mat4 const & transform)
   float const size = glm::length(glm::vec3(eye));
   if (size <= 0.0f)
     return {0.0f, 0.0f, -1.0f, 0.0f};
-  // The eye is above the map, which is -z.
-  return eye / (eye.z > 0.0f ? -size : size);
+  // The w of a point is positive. An eye at infinity is above the map, which is -z. Any other may even be below the
+  // plane of a marker that leans away from it.
+  bool const isAtInfinity = std::fabs(eye.w) < 1e-6f * size;
+  return eye / ((isAtInfinity ? eye.z > 0.0f : eye.w < 0.0f) ? -size : size);
+}
+
+// How a marker with a height is put on the tilted map. The perspective would show what is low on the screen much more
+// from above than the map is tilted, or even from the other side, and stretch what is away from the middle. So the
+// marker is drawn as it is seen in the middle of the screen, from as far off its top as the map is tilted, and that
+// picture is moved to its place.
+struct Placement
+{
+  // From pixels of the map plane at the marker (x - right, y - up, -z - to the observer) to the screen.
+  glm::mat4 m_transform{1.0f};
+  // Clockwise from the top of the map plane, radians.
+  float m_heading = 0.0f;
+};
+
+/// @param onMap The transform of what lies on the map there.
+/// @param heading Where the road goes to on the map.
+/// @param tilt How far off its top the marker is seen from.
+Placement GetPlacementAsInMiddle(ScreenBase const & screen, glm::mat4 const & onMap, float heading, double tilt)
+{
+  m2::RectD const & viewport = screen.PixelRectIn3d();
+  auto const width = static_cast<float>(viewport.SizeX());
+  auto const height = static_cast<float>(viewport.SizeY());
+  auto const cosTilt = static_cast<float>(std::cos(tilt));
+  auto const sinTilt = static_cast<float>(std::sin(tilt));
+  auto const zoom = static_cast<float>(1.0 / std::tan(0.5 * screen.GetAngleFOV()));
+
+  glm::vec4 const place = onMap * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
+  float const x = place.x / place.w;
+  float const y = place.y / place.w;
+
+  // The direction of the road on the screen, and the one on the plane that looks the same in the middle.
+  glm::vec4 const road = onMap * glm::vec4(std::sin(heading), std::cos(heading), 0.0f, 0.0f);
+  Placement res;
+  res.m_heading = std::atan2((road.x - x * road.w) * width, (road.y - y * road.w) * height / cosTilt);
+
+  // The camera is as far as from its place. Rows of the matrix, the last one is the distance.
+  float const toUnits = 2.0f / height;
+  glm::vec4 const distance(0.0f, toUnits * sinTilt, toUnits * cosTilt, place.w);
+  glm::vec4 const rowX = glm::vec4(zoom * 2.0f / width, 0.0f, 0.0f, 0.0f) + x * distance;
+  glm::vec4 const rowY = glm::vec4(0.0f, zoom * toUnits * cosTilt, -zoom * toUnits * sinTilt, 0.0f) + y * distance;
+  // The depth only sorts the parts of the marker: nothing else is in the buffer. It must not be the one of the map,
+  // whose far plane goes through the marker when the map is tilted a little. This one is 0.75 at its place,
+  // never above 1, and above 0 up to a quarter of the way from the camera.
+  glm::vec4 const rowZ = distance - glm::vec4(0.0f, 0.0f, 0.0f, 0.25f * place.w);
+  res.m_transform = glm::transpose(glm::mat4(rowX, rowY, rowZ, distance));
+  return res;
 }
 
 bool LoadMesh(std::string const & pathToMesh, bool isDefaultResource, TLoadingCompletion const & completionHandler,
@@ -341,6 +399,7 @@ Arrow3d::PreloadedData Arrow3d::PreloadMesh(std::optional<Arrow3dCustomDecl> con
     data.m_enableOutline = customDecl->m_enableOutline;
     data.m_outlineColor = customDecl->m_outlineColor;
     data.m_haloColor = customDecl->m_haloColor;
+    data.m_view = customDecl->m_view;
   }
 
   return data;
@@ -365,6 +424,7 @@ Arrow3d::Arrow3d(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManage
   , m_enableOutline(preloadedData.m_enableOutline)
   , m_outlineColor(preloadedData.m_outlineColor)
   , m_haloColor(preloadedData.m_haloColor)
+  , m_view(preloadedData.m_view)
 {
   m_state.SetDepthTestEnabled(true);
   m_shadowState.SetDepthTestEnabled(true);
@@ -657,14 +717,13 @@ Arrow3d::Stance Arrow3d::GetStanceOnGround(ScreenBase const & screen, double pix
   double const rightRise = getRise(direction - math::pi2, side);
   double const leftRise = getRise(direction + math::pi2, side);
 
-  // Beside a road in a tunnel or on a bridge there is no ground at its height, so it does not lean there.
-  // On a wide screen the height of the marker is drawn smaller, see postProjectionScale.
-  double const stretch = std::max(1.0, screen.PixelRect().SizeX() / screen.PixelRect().SizeY());
-  auto const getSlope = [&](double rise, double pixels)
-  { return share * stretch * math::Clamp(rise / pixels, -arrow3d::kMaxDrawnGrade, arrow3d::kMaxDrawnGrade); };
-  double const pitch = std::atan(getSlope(frontRise - rearRise, front + rear));
+  // Not as steep as the ground where that is too much, see the limits. Beside a road in a tunnel or on a bridge there
+  // is no ground at its height, so it does not lean there.
+  double const maxPitch = arrow3d::GetMaxPitch(screen.GetRotationAngle());
+  double const pitch = math::Clamp(std::atan(share * (frontRise - rearRise) / (front + rear)), -maxPitch, maxPitch);
   // The side is turned with the pitch.
-  double const roll = std::atan(getSlope((1.0 - roadShare) * (rightRise - leftRise), 2.0 * side) * std::cos(pitch));
+  double const slope = share * (1.0 - roadShare) * (rightRise - leftRise) / (2.0 * side);
+  double const roll = math::Clamp(std::atan(slope * std::cos(pitch)), -arrow3d::kMaxRoll, arrow3d::kMaxRoll);
 
   // In a hollow it stands on its ends, on a top on its middle. Zoomed out it is larger than the valleys, and the exact
   // place matters more.
@@ -690,15 +749,16 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
     }
   }
 
-  glm::quat const qx = glm::angleAxis(m_meshEulerAngles.x, glm::vec3{1.0f, 0.0f, 0.0f});
-  glm::quat const qy = glm::angleAxis(m_meshEulerAngles.y, glm::vec3{0.0f, 1.0f, 0.0f});
-  glm::quat qz = glm::angleAxis(static_cast<float>(m_azimuth + screen.GetAngle() + m_meshEulerAngles.z),
-                                glm::vec3{0.0f, 0.0f, -1.0f});
+  m2::PointD const pos = screen.GtoP(m_position);
+  auto const dX = static_cast<float>(2.0 * pos.x / screen.PixelRect().SizeX() - 1.0);
+  auto const dY = static_cast<float>(2.0 * pos.y / screen.PixelRect().SizeY() - 1.0);
 
   // The shadow stays on the map.
   bool const isShadow = pass.m_program == gpu::Program::Arrow3dShadow && !pass.m_isHalo;
   bool const isOnSlope = !m_isFlat && screen.isPerspective() && !isShadow;
-  auto pitch = static_cast<float>(isOnSlope ? m_pitch * arrow3d::GetTiltShare(screen.GetRotationAngle()) : 0.0);
+  double const maxPitch = arrow3d::GetMaxPitch(screen.GetRotationAngle());
+  auto pitch = static_cast<float>(
+      isOnSlope ? math::Clamp(m_pitch * arrow3d::GetTiltShare(screen.GetRotationAngle()), -maxPitch, maxPitch) : 0.0);
 
   // On the 3D terrain the position is on the ground, or on the road it goes along: in a tunnel, on a bridge.
   Stance stance;
@@ -710,12 +770,45 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
                                ang::AngleIn2PI(math::pi2 - m_azimuth));
     pitch = stance.m_pitch;
   }
+
+  // From pixels of the map plane at the marker to the screen. The heights are in the same pixels as its length and
+  // width.
+  auto postProjectionScale = glm::vec3{2.0f / screen.PixelRect().SizeX(), 2.0f / screen.PixelRect().SizeY(), 1.0f};
+  postProjectionScale.z = screen.isPerspective() ? postProjectionScale.y * screen.GetScale3d() : 0.1f;
+  Placement placement;
+  placement.m_transform = glm::translate(glm::mat4(1.0f), glm::vec3{dX, -dY, pass.m_dz + stance.m_z}) *
+                          glm::scale(glm::mat4(1.0f), postProjectionScale);
+  placement.m_heading = static_cast<float>(m_azimuth + screen.GetAngle());
+  if (screen.isPerspective())
+    placement.m_transform = glm::mat4(glm::make_mat4x4(screen.Pto3dMatrix().m_data)) * placement.m_transform;
+  if (isOnSlope)
+  {
+    double const tilt = screen.GetRotationAngle();
+    switch (m_view)
+    {
+    case Arrow3dView::Camera:
+      // Only its parts are sorted by the depth: keep it off the far plane of the map, which it stands on.
+      placement.m_transform = glm::scale(glm::mat4(1.0f), glm::vec3{1.0f, 1.0f, 0.5f}) * placement.m_transform;
+      break;
+    case Arrow3dView::MapTilt:
+      placement = GetPlacementAsInMiddle(screen, placement.m_transform, placement.m_heading, tilt);
+      break;
+    case Arrow3dView::Low:
+      placement =
+          GetPlacementAsInMiddle(screen, placement.m_transform, placement.m_heading, arrow3d::kLowViewShare * tilt);
+      break;
+    }
+  }
+
+  glm::quat const qx = glm::angleAxis(m_meshEulerAngles.x, glm::vec3{1.0f, 0.0f, 0.0f});
+  glm::quat const qy = glm::angleAxis(m_meshEulerAngles.y, glm::vec3{0.0f, 1.0f, 0.0f});
+  glm::quat qz = glm::angleAxis(placement.m_heading + m_meshEulerAngles.z, glm::vec3{0.0f, 0.0f, -1.0f});
   glm::quat const qPitch =
       glm::angleAxis(-pitch, glm::vec3{1.0f, 0.0f, 0.0f}) * glm::angleAxis(stance.m_roll, glm::vec3{0.0f, 1.0f, 0.0f});
   auto const rotationMatrix = glm::mat4_cast(qz * qPitch * qy * qx);
 
   // It turns around its center: lift the lower end back onto the map. The outline is larger, but goes up by the same.
-  // The 3D terrain is as steep as the marker, nothing of it gets under the ground.
+  // On the 3D terrain its center is on the ground, and the ground never hides an end of it: it is drawn over the map.
   float const slopeLift = isOnTerrain ? 0.0f
                                       : (pitch > 0.0f ? m_rearLength : m_frontLength) * std::sin(std::fabs(pitch)) /
                                             static_cast<float>(pass.m_scaleFactor);
@@ -734,30 +827,9 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   auto const translationMatrix = glm::translate(glm::mat4(1.0f), m_meshOffset + glm::vec3{0.0f, 0.0f, -slopeLift});
   auto const liftMatrix = glm::translate(glm::mat4(1.0f), glm::vec3{0.0f, 0.0f, -pass.m_lift});
 
-  auto postProjectionScale = glm::vec3{2.0f / screen.PixelRect().SizeX(), 2.0f / screen.PixelRect().SizeY(), 1.0f};
-  postProjectionScale.z =
-      screen.isPerspective() ? std::min(postProjectionScale.x, postProjectionScale.y) * screen.GetScale3d() : 0.1f;
-  auto const postProjectionScaleMatrix = glm::scale(glm::mat4(1.0f), postProjectionScale);
-
-  m2::PointD const pos = screen.GtoP(m_position);
-  auto const dX = static_cast<float>(2.0 * pos.x / screen.PixelRect().SizeX() - 1.0);
-  auto const dY = static_cast<float>(2.0 * pos.y / screen.PixelRect().SizeY() - 1.0);
-  auto const postProjectionTranslationMatrix =
-      glm::translate(glm::mat4(1.0f), glm::vec3{dX, -dY, pass.m_dz + stance.m_z});
-
-  auto modelTransform = postProjectionTranslationMatrix * postProjectionScaleMatrix * scaleMatrix * translationMatrix *
-                        rotationMatrix * liftMatrix;
-
-  if (screen.isPerspective())
-  {
-    glm::mat4 pTo3dView = glm::make_mat4x4(screen.Pto3dMatrix().m_data);
-    auto postProjectionPerspective = pTo3dView * modelTransform;
-    setEye(postProjectionPerspective);
-    return std::make_pair(postProjectionPerspective, normalMatrix);
-  }
-
+  auto modelTransform = placement.m_transform * scaleMatrix * translationMatrix * rotationMatrix * liftMatrix;
   setEye(modelTransform);
-  if (apiVersion == dp::ApiVersion::Metal)
+  if (!screen.isPerspective() && apiVersion == dp::ApiVersion::Metal)
   {
     modelTransform[3][2] = modelTransform[3][2] + 0.5f;
     modelTransform[2][2] = modelTransform[2][2] * 0.5f;

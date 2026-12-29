@@ -57,6 +57,7 @@ public:
     bool m_enableOutline = true;
     std::optional<dp::Color> m_outlineColor;
     std::optional<dp::Color> m_haloColor;
+    Arrow3dView m_view = Arrow3dView::MapTilt;
   };
 
   /// One draw call of the marker.
@@ -86,7 +87,7 @@ public:
   void SetPosition(m2::PointD const & position);
   void SetAzimuth(double azimuth);
   /// Radians, the front goes up if positive. Only for a marker with a height, and on the tilted map. On the 3D terrain
-  /// it leans with the ground instead, as steep as that is drawn.
+  /// it leans with the ground instead, but less where that is steep.
   void SetPitch(double pitch) { m_pitch = pitch; }
   void SetPositionObsolete(bool obsolete);
 
@@ -180,5 +181,6 @@ private:
   bool m_enableOutline = true;
   std::optional<dp::Color> const m_outlineColor;
   std::optional<dp::Color> const m_haloColor;
+  Arrow3dView const m_view;
 };
 }  // namespace df
