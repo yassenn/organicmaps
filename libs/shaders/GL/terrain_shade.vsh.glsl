@@ -21,7 +21,22 @@ layout (binding = 4) uniform HIGH_P sampler2D u_terrainTex;
 void main()
 {
   vec4 pos = vec4(a_position, 0.0, 1.0) * u_modelView * u_projection;
-  gl_Position = applyPivotTransform(pos, u_pivotTransform,
-                                    terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, pos.xy, kTerrainGround));
+  float z = terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, pos.xy, kTerrainGround);
+  if (g_terrainDepth != kTerrainDepthOff)
+  {
+    // With the mountains that hide what is behind them, u_interpolation tells what is drawn: the ground for the
+    // depth only, which is behind everything on it, or its shade, which is before everything on it.
+    if (u_interpolation > 0.5)
+    {
+      g_terrainDepth = kTerrainDepthSurface;
+      pos.z = 1.25 * pos.w;
+    }
+    else
+    {
+      g_terrainDepth = kTerrainDepthLine;
+      pos.z = -1.25 * pos.w;
+    }
+  }
+  gl_Position = applyPivotTransform(pos, u_pivotTransform, z);
   v_texCoords = a_position;
 }

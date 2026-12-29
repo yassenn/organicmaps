@@ -23,6 +23,8 @@
 #include "drape/utils/projection.hpp"
 
 #include "indexer/drawing_rules.hpp"
+#include "indexer/map_style.hpp"
+#include "indexer/map_style_reader.hpp"
 #include "indexer/scales.hpp"
 
 #include "geometry/mercator.hpp"
@@ -710,6 +712,10 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
   {
     ref_ptr<SetThirdPersonViewMessage> const msg = message;
     m_myPositionController->SetThirdPersonView(msg->IsEnabled());
+    m_isThirdPersonView = msg->IsEnabled();
+    // The depth buffer of OpenGL ES here is of 16 bits: not enough for the distances and the map layers together.
+    m_terrainRenderer.SetOcclusionEnabled(m_isThirdPersonView && m_apiVersion != dp::ApiVersion::OpenGLES3);
+    m_frameData.m_forceFullRedrawNextFrame = true;
     break;
   }
 
@@ -1530,6 +1536,7 @@ bool FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
 
     RenderTileBackgroundLayer(modelView);
 
+    m_terrainRenderer.RenderSurfaceDepth(m_context, make_ref(m_gpuProgramManager), modelView, m_frameValues);
     Render2dLayer(modelView);
     m_terrainRenderer.RenderShade(m_context, make_ref(m_gpuProgramManager), modelView, m_frameValues);
     RenderUserMarksLayer(modelView, DepthLayer::UserLineLayer);
@@ -1551,6 +1558,11 @@ bool FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
         RenderRouteLayer(modelView);
     }
     RenderMwmBorderLayer(modelView);
+    if (m_isThirdPersonView)
+    {
+      m_terrainRenderer.RenderSky(m_context, make_ref(m_gpuProgramManager), modelView, m_frameValues,
+                                  MapStyleIsDark(GetStyleReader().GetCurrentStyle()));
+    }
 
     m_context->Clear(dp::ClearBits::DepthBit, dp::kClearBitsStoreAll);
 

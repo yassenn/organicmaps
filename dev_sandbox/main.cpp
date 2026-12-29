@@ -47,6 +47,7 @@ DEFINE_string(lang, "", "Preferred language override.");
 DEFINE_string(view, "", "Start view: lat,lon,zoom[,tilt degrees[,azimuth degrees]].");
 DEFINE_string(position, "", "Start position: lat,lon[,bearing degrees].");
 DEFINE_double(terrain, 1.0, "Exaggeration of the 3D terrain, 0 turns it off.");
+DEFINE_bool(third_person, false, "Third-person view: a closer camera while driving and the haze of the sky.");
 
 #if defined(OMIM_OS_MAC) || defined(OMIM_OS_LINUX) || defined(OMIM_OS_WINDOWS)
 drape_ptr<dp::GraphicsContextFactory> CreateContextFactory(GLFWwindow * window, dp::ApiVersion api, m2::PointU size);
@@ -328,10 +329,14 @@ int main(int argc, char * argv[])
   auto const applyStartView = [&]()
   {
     framework.Set3dTerrain(FLAGS_terrain > 0.0, FLAGS_terrain);
+    framework.SetThirdPersonView(FLAGS_third_person);
     if (startView.size() < 3)
       return;
     framework.SetViewportCenter(mercator::FromLatLon(startView[0], startView[1]), static_cast<int>(startView[2]),
                                 false /* isAnim */);
+    // Closer than the last scale that can be asked for: by magnifying, as fingers do.
+    if (startView[2] > 19.0)
+      framework.Scale(std::exp2(startView[2] - 19.0), false /* isAnim */);
     if (startView.size() >= 5)
       framework.GetDrapeEngine()->Rotate(math::DegToRad(startView[4]), false /* isAnim */);
     if (startView.size() >= 4)

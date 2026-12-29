@@ -247,6 +247,12 @@ int GetDrawTileScale(double baseScale, uint32_t tileSize, double visualScale)
 
 int GetDrawTileScale(ScreenBase const & s, uint32_t tileSize, double visualScale)
 {
+  // Closer than the last scale of the styles the map is the one of that scale, magnified.
+  return std::min(GetUnlimitedDrawTileScale(s, tileSize, visualScale), scales::GetUpperStyleScale());
+}
+
+int GetUnlimitedDrawTileScale(ScreenBase const & s, uint32_t tileSize, double visualScale)
+{
   return GetDrawTileScale(GetTileScaleBase(s, tileSize), tileSize, visualScale);
 }
 

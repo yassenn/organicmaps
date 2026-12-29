@@ -350,6 +350,7 @@ private:
   drape_ptr<TileBackgroundRenderer> m_tileBackgroundRenderer;
   TerrainRenderer m_terrainRenderer;
   double m_terrainExaggeration = 1.0;
+  bool m_isThirdPersonView = false;
   drape_ptr<TrafficRenderer> m_trafficRenderer;
   drape_ptr<TransitSchemeRenderer> m_transitSchemeRenderer;
   drape_ptr<dp::Framebuffer> m_buildingsFramebuffer;

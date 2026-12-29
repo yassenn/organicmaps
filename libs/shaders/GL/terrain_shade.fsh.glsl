@@ -21,8 +21,19 @@ layout (binding = 1) uniform sampler2D u_colorTex;
 // The shade of flat ground, synchronized with df::TerrainPatch::kFlatShade.
 const float kFlatShade = 180.0 / 255.0;
 
+// The rows of cells of the mesh, synchronized with kShadeCells of terrain_renderer.cpp.
+const float kMeshRows = 255.0;
+
 void main()
 {
+  if (u_isOutlinePass > 1.5)
+  {
+    // The haze of the sky over the far end of the map, see df::TerrainRenderer::RenderSky(): its colour is in
+    // u_contrastGamma and u_zScale, and it is thicker towards the top of the screen.
+    float height = v_texCoords.y * kMeshRows;
+    v_FragColor = vec4(u_contrastGamma, u_zScale, height * height * u_opacity);
+    return;
+  }
   float shade = texture(u_colorTex, v_texCoords).r;
   // u_contrastGamma is how dark the shadows and how bright the lit slopes are.
   float dark = max(kFlatShade - shade, 0.0) / kFlatShade * u_contrastGamma.x;

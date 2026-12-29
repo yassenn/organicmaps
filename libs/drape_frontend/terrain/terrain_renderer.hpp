@@ -44,6 +44,8 @@ public:
   /// @return true when it changed.
   bool SetEnabled(bool isEnabled);
   bool IsEnabled() const { return m_isEnabled; }
+  /// Whether the mountains hide what is behind them. It needs a depth buffer of 24 bits or more.
+  void SetOcclusionEnabled(bool isEnabled) { m_isOcclusionEnabled = isEnabled; }
 
   /// @return The patch to ask for. Nothing more is asked until SetPatch() brings the answer.
   std::optional<PatchRequest> Update(ScreenBase const & screen);
@@ -63,15 +65,29 @@ public:
   /// The heights of |screen| have to be the ones of GetPatch().
   void FillFrameValues(ScreenBase const & screen, FrameValues & frameValues) const;
 
+  /// The ground of the lifted map into the depth buffer, before what lies on it: so the mountains hide what is
+  /// behind them.
+  void RenderSurfaceDepth(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
+                          ScreenBase const & screen, FrameValues const & frameValues);
   void RenderShade(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
                    FrameValues const & frameValues);
 
+  /// The haze of the sky over the far end of the map that is tilted much: what a low camera sees at the horizon.
+  void RenderSky(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
+                 FrameValues const & frameValues, bool isDark);
+  /// From 0, no haze, for the tilt of the map in radians.
+  static double GetSkyStrength(double tiltAngle);
+
 private:
+  void EnsureMesh(ref_ptr<dp::GraphicsContext> context);
+  void RenderMesh(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
+                  FrameValues const & frameValues, bool isDepthOnly);
   void CreateTextures(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManager> textureManager);
 
   bool m_isEnabled = false;
   bool m_hasNoHeights = false;
   std::shared_ptr<TerrainPatch const> m_patch;
+  bool m_isOcclusionEnabled = false;
   bool m_isWaitingForPatch = false;
   bool m_areTexturesOutdated = false;
 
