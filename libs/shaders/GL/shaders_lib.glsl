@@ -22,7 +22,10 @@ const float kTerrainLastTexel = 511.0;
 // are, the lines more than the areas under them, and only what is well behind a mountain is hidden by it.
 const float kTerrainLayersDepth = 1.0 / 128.0;
 const float kTerrainAreaDistance = 0.97;
-const float kTerrainLineDistance = 0.95;
+// The price of the difference: close to the eye a line that should be under an area is drawn over it.
+const float kTerrainLineDistance = 0.96;
+// How much lower than the ground a tunnel is, in the units of the texels: the ends of bridges are not.
+const float kTerrainTunnelDepth = 6.0;
 // Of the tilted map: nothing is nearer to the eye or further from it, see ScreenBase::SetRotationAngle().
 const float kTerrainNear = 0.75;
 const float kTerrainFar = 24.0;
@@ -55,7 +58,7 @@ float terrainTexelHeight(HIGH_P sampler2D tex, ivec2 coords, float direction)
     {
       float height = float((t.g >> 6) | (t.b << 2) | ((t.a & 15) << 10));
       // A tunnel is seen through its mountain.
-      if (g_terrainDepth != kTerrainDepthOff && height < float(t.r | ((t.g & 63) << 8)))
+      if (g_terrainDepth != kTerrainDepthOff && height + kTerrainTunnelDepth < float(t.r | ((t.g & 63) << 8)))
         g_terrainDepth = kTerrainDepthTunnel;
       return height;
     }
