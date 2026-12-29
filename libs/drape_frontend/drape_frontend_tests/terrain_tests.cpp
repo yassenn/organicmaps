@@ -2,6 +2,7 @@
 
 #include "drape_frontend/terrain/terrain_pack.hpp"
 #include "drape_frontend/terrain/terrain_patch.hpp"
+#include "drape_frontend/terrain/terrain_structures.hpp"
 
 #include "coding/reader.hpp"
 #include "coding/zlib.hpp"
@@ -404,3 +405,73 @@ UNIT_TEST(ScreenBase_RoadAnchorAndRiseLimit)
   TEST_GREATER(ScreenBase::CalculateHeightExaggeration(1e-3), ScreenBase::CalculateHeightExaggeration(1e-4), ());
 }
 }  // namespace terrain_tests
+
+namespace terrain_structures_tests
+{
+using namespace df;
+
+UNIT_TEST(TerrainStructures_TunnelOfSeveralLines)
+{
+  // A ridge between x = 0 and x = 10: the ground is 100 at the west portal, 160 at the east one, 900 inside.
+  auto const ground = [](m2::PointD const & pt)
+  {
+    if (pt.x <= 0.0)
+      return 100.0;
+    if (pt.x >= 10.0)
+      return 160.0;
+    return 900.0;
+  };
+
+  // Three lines of one tunnel, the middle one against the others, and a bridge that starts at its east portal.
+  std::vector<StructureLine> const lines = {
+      {{{0.0, 0.0}, {2.0, 0.0}, {4.0, 0.0}}, true},
+      {{{7.0, 0.0}, {4.0, 0.0}}, true},
+      {{{7.0, 0.0}, {10.0, 0.0}}, true},
+      {{{10.0, 0.0}, {20.0, 0.0}}, false},
+  };
+  auto const structures = BuildTerrainStructures(lines, ground);
+  TEST_EQUAL(structures.size(), 4, ());
+
+  size_t checked = 0;
+  for (auto const & s : structures)
+  {
+    TEST_EQUAL(s.m_points.size(), s.m_heights.size(), ());
+    for (size_t i = 0; i < s.m_points.size(); ++i)
+    {
+      double const x = s.m_points[i].x;
+      // The tunnel climbs straight from portal to portal, the bridge is level between its ends.
+      double const expected = x <= 10.0 && s.m_points.back().x <= 10.0 && s.m_points.front().x <= 10.0 ? 100.0 + 6.0 * x
+                                                                                                        : 160.0;
+      TEST_ALMOST_EQUAL_ABS(static_cast<double>(s.m_heights[i]), expected, 1e-3, (x));
+      ++checked;
+    }
+  }
+  TEST_EQUAL(checked, 9, ());
+}
+
+UNIT_TEST(TerrainStructures_ForkAndUnseenEnd)
+{
+  auto const ground = [](m2::PointD const & pt) { return pt.x <= 0.0 ? 50.0 : 700.0; };
+
+  // A tunnel that forks inside the mountain: nothing is known beyond the fork but the portal.
+  std::vector<StructureLine> const lines = {
+      {{{0.0, 0.0}, {5.0, 0.0}}, true},
+      {{{5.0, 0.0}, {9.0, 1.0}}, true},
+      {{{5.0, 0.0}, {9.0, -1.0}}, true},
+  };
+  auto const structures = BuildTerrainStructures(lines, ground);
+  TEST_EQUAL(structures.size(), 3, ());
+  for (auto const & s : structures)
+  {
+    if (s.m_points.front().x == 0.0)
+    {
+      // From the portal to the fork: level, not up to the mountain.
+      for (float h : s.m_heights)
+        TEST_ALMOST_EQUAL_ABS(h, 50.0f, 1e-3f, ());
+    }
+  }
+
+  // Degenerate lines are skipped, not crashed on.
+  TEST(BuildTerrainStructures({{{}, true}, {{{1.0, 1.0}}, false}}, ground).empty(), ());
+}
+}  // namespace terrain_structures_tests
