@@ -107,6 +107,7 @@ class Paint:
         self.shape = shape
         self.image = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
         self.swatches = {}
+        self.zones = {}  # view: (from, to, lowest, highest); the glass there is all painted in that view.
         self.lamp_tops = {view: table(points) for view, points in shape.car["lamp_tops"].items()}
 
     # Where a point of the surface is in the picture.
@@ -138,6 +139,15 @@ class Paint:
         if flat and all(h > self.lamp_tops[view](min(max(a, a0), a1)) + 0.004 for a, h in spots):
             return False
         return all(a0 <= a <= a1 and h0 <= h <= h1 for a, h in spots)
+
+    def zone(self, corners):
+        """The view that shows the glass this triangle of (point, normal) is on, so that no edge of a pane changes views."""
+        turned = {"rear": sum(n[0] for _, n in corners) / len(corners), "side": sum(n[1] for _, n in corners) / len(corners)}
+        for view, least in (("rear", 0.28), ("side", 0.36)):
+            a0, a1, h0, h1 = self.zones[view]
+            if turned[view] > least and all(a0 <= q[1 if view == "rear" else 0] <= a1 and h0 <= q[2] <= h1 for q, _ in corners):
+                return view
+        return None
 
     def scale(self, view):
         """Pixels per metre."""
@@ -196,9 +206,16 @@ class Paint:
                     v = top + q[1] * k
                 out.append((u, v))
             return out
-        # Only the right-hand half of the car is in the pictures.
-        got = [self.surface(kind, (max(q[0], 0.0), q[1]) if kind in ("rear", "front") else q) for q in pts]
-        return [self.pixel(view, p) for p in got if p]
+        # Only the right-hand half of the car is in the pictures; what goes over the middle line goes on beyond their edge.
+        out = []
+        left, top = VIEWS[view][:2]
+        for q in pts:
+            over = kind in ("rear", "front") and q[0] < 0
+            p = self.surface(kind, (abs(q[0]) if over and view in ("top", "rear", "front") else 0.0, q[1]) if over else q)
+            if p:
+                u, v = self.pixel(view, p)
+                out.append((u, 2 * top - v) if over and view == "top" else (2 * left - u, v) if over and view in ("rear", "front") else (u, v))
+        return out
 
     def views(self, kind, views):
         """The corners show what every other view shows there, but for what lies flat."""
