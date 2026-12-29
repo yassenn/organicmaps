@@ -214,7 +214,11 @@ class HaloColorPreference(context: Context, attrs: AttributeSet?) : Preference(c
             background = if (isPicked) {
                 val accent = MaterialColors.getColor(row, androidx.appcompat.R.attr.colorAccent)
                 val ring = oval(Color.TRANSPARENT, (3 * dp).toInt(), accent)
-                LayerDrawable(arrayOf(InsetDrawable(circle, inset), InsetDrawable(ring, (3 * dp).toInt())))
+                LayerDrawable(arrayOf(circle, ring)).apply {
+                    setLayerInset(0, inset, inset, inset, inset)
+                    val outer = (3 * dp).toInt()
+                    setLayerInset(1, outer, outer, outer, outer)
+                }
             } else {
                 InsetDrawable(circle, inset)
             }
