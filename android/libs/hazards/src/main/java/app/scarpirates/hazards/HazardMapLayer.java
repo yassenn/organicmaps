@@ -7,7 +7,8 @@ import androidx.annotation.Nullable;
 import app.organicmaps.sdk.Framework;
 
 /**
- * Owns the live hazard mark layer on the phone map (SCA-54 wave 5).
+ * Owns the live hazard mark layer on the map (SCA-54 wave 5). Whoever shows the map runs its own:
+ * the phone's map screen, or the car session while the map is on the car's display.
  *
  * Wires the existing {@code Framework} viewport-change source into
  * {@link HazardLayerController#renderViewport}: the map's viewport callback is
@@ -50,11 +51,11 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
     // Live DGT/SCT incidents: pull now (throttled) and every LIVE_POLL_MS while showing.
     mMainHandler.removeCallbacks(mLivePoll);
     mMainHandler.post(mLivePoll);
-    // In the minimized (route-only) mode the launch view must stay clean: nothing but the
-    // driver's own marks is drawn until a route exists. Otherwise pin the whole Spain region once the engine
+    // In the minimized (route-only) mode the launch view must stay clean: only what may warn is
+    // drawn until a route exists. Otherwise pin the whole Spain region once the engine
     // is ready (the bundled snapshot is Spain-wide) so radars show before the user pans.
     if (mSettings.isRouteOnlyDisplay())
-      mController.renderMarksOnly();
+      renderMinimized();
     else
     {
       final double[] spain = HazardRegions.INSTANCE.getSPAIN();
@@ -121,13 +122,9 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
                                  RouteRoads.parse(Framework.nativeGetRouteRoadRefs(), route.length / 2 - 1));
       return;
     }
-    // Minimized (route-only) display mode with NO active route: hide every hazard icon
-    // but the driver's own marks.
-    // The proximity voice warning still runs (it lives in HazardAlertService, independent
-    // of what the mark layer draws), so cameras are still announced as you approach them.
     if (mSettings.isRouteOnlyDisplay())
     {
-      mController.renderMarksOnly();
+      renderMinimized();
       return;
     }
     // No route: everything in view PLUS every camera around the user's position, even when the
@@ -140,12 +137,37 @@ public final class HazardMapLayer implements Framework.ViewportChangedListener {
     }
     mLastRenderLat = lat;
     mLastRenderLon = lon;
-    final double dLat = USER_RADIUS_M / 111_320.0;
-    final double dLon = USER_RADIUS_M / (111_320.0 * Math.cos(Math.toRadians(lat)));
-    mController.renderBoxes(new double[][] {bbox, {lat - dLat, lon - dLon, lat + dLat, lon + dLon}}, null);
+    mController.renderBoxes(new double[][] {bbox, aroundUser(lat, lon)}, null);
   }
 
-  /** Radius of the always-rendered area around the user when no route is active, metres. */
+  /**
+   * Minimized (route-only) display mode with NO active route: the warnings of HazardAlertService go
+   * on, so the hazards around the user that may warn are drawn, and the driver's own marks. No other
+   * icon is, wherever the map is panned.
+   */
+  private void renderMinimized() {
+    final double lat = sUserLat, lon = sUserLon;
+    if (Double.isNaN(lat))
+    {
+      mController.renderMarksOnly();
+      return;
+    }
+    mLastRenderLat = lat;
+    mLastRenderLon = lon;
+    final double[] box = aroundUser(lat, lon);
+    mController.renderWarning(box[0], box[1], box[2], box[3]);
+  }
+
+  private static double[] aroundUser(double lat, double lon) {
+    final double dLat = USER_RADIUS_M / 111_320.0;
+    final double dLon = USER_RADIUS_M / (111_320.0 * Math.cos(Math.toRadians(lat)));
+    return new double[] {lat - dLat, lon - dLon, lat + dLat, lon + dLon};
+  }
+
+  /**
+   * Radius of the always-rendered area around the user when no route is active, metres. Larger than
+   * the box HazardAlertService warns from, by more than {@link #MOVE_REFRESH_M}.
+   */
   private static final double USER_RADIUS_M = 3000.0;
   /** Re-render once the user has moved this far since the last render (no viewport change). */
   private static final double MOVE_REFRESH_M = 250.0;

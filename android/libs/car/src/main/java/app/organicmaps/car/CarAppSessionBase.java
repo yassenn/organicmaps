@@ -31,6 +31,7 @@ import app.organicmaps.sdk.routing.RoutingController;
 import app.organicmaps.sdk.util.log.Logger;
 import app.organicmaps.sdk.widget.placepage.PlacePageData;
 import app.scarpirates.hazards.CameraCard;
+import app.scarpirates.hazards.HazardMapLayer;
 
 public abstract class CarAppSessionBase
     extends Session implements DefaultLifecycleObserver, LocationState.ModeChangeListener, PlacePageActivationListener
@@ -60,6 +61,10 @@ public abstract class CarAppSessionBase
   @SuppressWarnings("NotNullFieldNotInitialized")
   @NonNull
   protected CarSensorsManager mSensorsManager;
+  /** The radar pins. The phone's map screen has its own layer, and it is closed while the map is on the car's display. */
+  @SuppressWarnings("NotNullFieldNotInitialized")
+  @NonNull
+  private HazardMapLayer mHazardMapLayer;
 
   public CarAppSessionBase(@NonNull OrganicMaps organicMapsContext, @NonNull DisplayManager displayManager,
                            @NonNull SessionInfo sessionInfo, boolean isDebug)
@@ -88,6 +93,7 @@ public abstract class CarAppSessionBase
         RendererFactory.create(getCarContext(), mDisplayManager, mOrganicMapsContext.getLocationHelper(), owner);
     mSensorsManager = new CarSensorsManager(getCarContext(), mOrganicMapsContext.getSensorHelper(),
                                             mOrganicMapsContext.getLocationHelper());
+    mHazardMapLayer = new HazardMapLayer(getCarContext());
   }
 
   @CallSuper
@@ -141,6 +147,8 @@ public abstract class CarAppSessionBase
     {
       ThemeUtils.update(getCarContext(), mSurfaceRenderer.isRenderingActive());
       onRestoreRoute();
+      mHazardMapLayer.start();
+      mHazardMapLayer.refresh();
     }
   }
 
@@ -151,6 +159,8 @@ public abstract class CarAppSessionBase
     Logger.d(TAG);
 
     mSensorsManager.onStop();
+    // Also when the phone has the display by now: its own layer takes over.
+    mHazardMapLayer.stop();
 
     if (mDisplayManager.isCarDisplayUsed())
     {
