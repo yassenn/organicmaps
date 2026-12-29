@@ -17,12 +17,13 @@ double constexpr kEndPerspectiveScale1 = 0.3e-5;
 double constexpr kEndPerspectiveScale2 = 0.13e-5;
 
 // The limit of the manual tilt where the automatic perspective gives less. The plane is 2.9 times larger than the
-// viewport at 40 degrees (3.7 at 45, 9.4 at 54), so a phone needs up to 49 tiles, as many as the automatic
-// perspective needs at most. With 45 degrees it would be 81.
+// viewport at 40 degrees (3.7 at 45, 9.4 at 54), so a phone needs up to 64 tiles, as many as the automatic
+// perspective needs at most. It is the same at every zoom, because the tiles grow with the scale.
 double constexpr kWideTiltLimit = math::pi * 40.0 / 180.0;
-// Full limit up to the view of a town (drawing zoom 12 on a phone), no tilt from three zoom levels above it.
-double constexpr kStartTiltLimitScale = 0.8e-4;
-double constexpr kEndTiltLimitScale = 8.0 * kStartTiltLimitScale;
+// Full limit up to the view of a country, a thousand km wide on a phone, then flat in two zoom levels. With 40 degrees
+// further on the plane would reach over a pole (from 0.02 at the latitude of 65 degrees) and the map would be moved.
+double constexpr kStartTiltLimitScale = 1.28e-2;
+double constexpr kEndTiltLimitScale = 4.0 * kStartTiltLimitScale;
 // Smaller angles are drawn flat: the projection degenerates at 0.
 double constexpr kMinTilt = 1.0e-3;
 
