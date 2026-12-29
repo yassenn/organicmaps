@@ -67,14 +67,16 @@ double GetTiltShare(double tilt)
   return t * t * (3.0 - 2.0 * t);
 }
 
-// The most that the map is tilted while driving. By hand it can be tilted more, see ScreenBase::GetMaxManualTilt().
+// About the most that the map is tilted while driving. By hand it can be tilted more, see
+// ScreenBase::GetMaxManualTilt().
 double constexpr kMaxDrivingTilt = math::DegToRad(54.45);
 // How much lower than the map is tilted a marker is seen in the low view: 70 degrees off its top while driving.
 double constexpr kLowViewShare = 1.28;
 // And on the most tilted map: still from above.
 double constexpr kMaxLowViewAngle = math::DegToRad(82.0);
-// A marker that leans away from the camera is not seen from lower than this. From 90 degrees on it would be its bottom.
-double constexpr kMaxLeaningAngle = math::DegToRad(86.0);
+// A marker that leans away from the camera is not seen from lower than this. From 90 degrees on it would be its bottom,
+// and a large one that is lifted onto the map with its lower end is seen from up to 4 degrees lower.
+double constexpr kMaxLeaningAngle = math::DegToRad(85.0);
 // This limit comes gradually on a map that is tilted more than while driving.
 double constexpr kLeanLimitRange = math::DegToRad(3.0);
 

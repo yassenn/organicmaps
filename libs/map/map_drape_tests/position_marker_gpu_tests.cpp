@@ -1016,6 +1016,56 @@ UNIT_TEST(PositionMarkerGpu_CarIsSeenFromAboveAtEveryTilt)
   });
 }
 
+// Without the 3D terrain a car on a slope is lifted onto the map with its lower end: the largest one, from close.
+UNIT_TEST(PositionMarkerGpu_CarIsSeenFromAboveOnSlopes)
+{
+  classificator::Load();
+  SCOPE_GUARD(reset, &ResetAfterTest);
+
+  m2::PointD const pos(1.0, 40.0);
+  for (auto const & [size, visualScale] : {std::pair(m2::RectI(0, 0, 2400, 1080), 3.0),
+                                           {{0, 0, 1080, 2400}, 3.0},
+                                           {{0, 0, 1920, 720}, 1.5},
+                                           {{0, 0, 1920, 720}, 2.0}})
+  {
+    df::VisualParams::Init(visualScale, 1024 /* tileSize */);
+    SetStyle(MapStyleVehicleDay3d);
+    df::test_support::ShapeTestFixture fixture;
+    fixture.Render("marker-slopes", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+    {
+      for (auto const & car : position_marker::kCars)
+      {
+        for (auto const view : {df::Arrow3dView::MapTilt, df::Arrow3dView::Low})
+        {
+          position_marker::CarLook const look{std::nullopt, position_marker::kMaxCarSize, view};
+          auto const shape = TakeOverOnRender(f, LoadOnBackend(f, position_marker::GetCarDecl(car, look)));
+          shape->SetPosition(pos);
+          auto const body = shape->GetPasses(true /* isPerspective */, true /* routingMode */).back();
+          for (double degrees = 50.0; degrees <= math::RadToDeg(ScreenBase::GetMaxManualTilt()) + 1e-6; degrees += 0.5)
+          {
+            for (double const y : {0.78, 1.0})
+            {
+              auto const screen =
+                  MakeTiltedScreen(pos, math::DegToRad(degrees), size, {0.5 * size.SizeX(), y * size.SizeY()}, 21.0);
+              for (int heading = 0; heading < 360; heading += 45)
+              {
+                shape->SetAzimuth(math::DegToRad(heading));
+                for (double const pitch : {-0.5, 0.5})
+                {
+                  shape->SetPitch(pitch);
+                  auto const sight = GetSight(*shape, screen, body, GetPlace(screen, pos));
+                  TEST_LESS(sight.m_fromAbove, math::DegToRad(89.0),
+                            (car.m_id, size, visualScale, static_cast<int>(view), degrees, y, heading, pitch));
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+}
+
 // The largest cars, seen from as close as possible, at every place and leaning.
 UNIT_TEST(PositionMarkerGpu_CarIsNeverCutOrInsideOut)
 {
@@ -1145,7 +1195,7 @@ UNIT_TEST(PositionMarkerGpu_CarLeansCalmlyOnSteepGround)
               TEST_GREATER(sight.m_around, 0.75 * math::pi, (what));
               TEST_GREATER(sight.m_fromAbove, 0.74 * wanted, (what));
               TEST_LESS(sight.m_fromAbove, 1.27 * wanted, (what));
-              TEST_LESS(sight.m_fromAbove, math::DegToRad(86.1), (what));
+              TEST_LESS(sight.m_fromAbove, math::DegToRad(85.1), (what));
               if (grade.x == 0.0 && grade.y != 0.0)
                 TEST_EQUAL(sight.m_fromAbove < wanted, grade.y > 0.0, (what));
             }

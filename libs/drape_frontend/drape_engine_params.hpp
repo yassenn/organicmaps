@@ -17,7 +17,7 @@ enum class Arrow3dView : uint8_t
   Camera,
   /// As far off its top as the map is tilted, at every place.
   MapTilt,
-  /// Lower than that, about 70 degrees off its top on the most tilted map.
+  /// Lower than that, about 70 degrees off its top at the most tilt while driving and 82 on the most tilted map.
   Low
 };
 
