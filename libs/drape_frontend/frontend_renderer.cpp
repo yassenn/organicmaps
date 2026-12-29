@@ -716,8 +716,7 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
   case Message::Type::FlushTerrainPatch:
   {
     ref_ptr<FlushTerrainPatchMessage> const msg = message;
-    CHECK(m_context != nullptr, ());
-    m_terrainRenderer.SetPatch(m_context, m_texMng, msg->GetPatch());
+    m_terrainRenderer.SetPatch(msg->GetPatch());
     m_userEventStream.SetHeights(m_terrainRenderer.GetPatch(), m_terrainExaggeration);
     m_frameData.m_forceFullRedrawNextFrame = true;
     break;
@@ -2277,7 +2276,12 @@ void FrontendRenderer::OnTap(m2::PointD const & pt, bool isLongTap)
   bool isMyPosition = false;
 
   // On the 3D terrain a tap is on the ground that is seen there.
-  m2::PointD mercator = screen.GetHeightToZ() != 0.0 ? screen.P3dtoG(pt) : PtoGWrap(screen.P3dtoP(pt), screen);
+  m2::PointD mercator = PtoGWrap(screen.P3dtoP(pt), screen);
+  if (screen.GetHeightToZ() != 0.0)
+  {
+    mercator = screen.P3dtoG(pt);
+    mercator.x = mercator::WrapX(mercator.x);
+  }
 
   // Long tap should show/hide the interface. There is no need to detect tapped features.
   if (isLongTap)
@@ -2602,6 +2606,8 @@ void FrontendRenderer::OnContextDestroy()
   m_trafficRenderer->ClearContextDependentResources();
   m_tileBackgroundRenderer->ClearContextDependentResources(m_context);
   m_terrainRenderer.ClearContextDependentResources();
+  // The flat map until the textures are back.
+  m_frameValues.m_terrainRow0 = m_frameValues.m_terrainRow1 = glsl::vec4(0.0f, 0.0f, 0.0f, 0.0f);
   m_drapeApiRenderer->Clear();
   m_postprocessRenderer->ClearContextDependentResources();
   m_transitSchemeRenderer->ClearContextDependentResources(nullptr /* overlayTree */);
@@ -2885,6 +2891,7 @@ void FrontendRenderer::UpdateTerrain(ScreenBase const & screen)
 {
   if (!m_terrainRenderer.IsInitialized())
     m_terrainRenderer.Init(m_context, m_texMng);
+  m_terrainRenderer.UpdateTextures(m_context, m_texMng);
 
   if (auto const request = m_terrainRenderer.Update(screen))
   {

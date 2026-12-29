@@ -27,6 +27,8 @@ double constexpr kPatchMargin = 1.6;
 double constexpr kOriginStepTexels = 32.0;
 // No texels finer than 2^-14 of a mercator degree, some 7 metres: the heights are much coarser, the tunnels are not.
 int constexpr kMinTexelSizeLog2 = -14;
+// How much coarser than wanted, as a power of 2, the texels of a patch may be before another one is asked for.
+double constexpr kCoarserTexelsLog2 = 1.5;
 
 // Cells of the mesh of the shading along a side: 16 bit indices.
 uint32_t constexpr kShadeCells = 128;
@@ -59,7 +61,14 @@ TerrainRenderer::PatchRequest TerrainRenderer::CalculatePatch(ScreenBase const &
 // static
 bool TerrainRenderer::IsPatchGoodFor(TerrainPatch const & patch, ScreenBase const & screen)
 {
-  return patch.GetTexelSize() == CalculatePatch(screen).m_texelSize && patch.GetRect().IsRectInside(screen.ClipRect());
+  m2::RectD const rect = screen.ClipRect();
+  if (!patch.GetRect().IsRectInside(rect))
+    return false;
+  // Finer texels that still cover the screen are welcome. Coarser ones are kept for a while, so that a view that
+  // goes back and forth over the border between two sizes of texels, as when turning with a route, keeps its patch.
+  double const wanted = std::log2(std::max(rect.SizeX(), rect.SizeY()) * kPatchMargin / TerrainPatch::kSide);
+  double const has = std::log2(patch.GetTexelSize());
+  return has <= std::max(static_cast<double>(kMinTexelSizeLog2), std::ceil(wanted)) || has - wanted < kCoarserTexelsLog2;
 }
 
 void TerrainRenderer::Init(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManager> textureManager)
@@ -77,8 +86,15 @@ void TerrainRenderer::Init(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::Tex
                         },
                         make_ref(&flat));
   dp::TextureState::SetSharedTexture(kHeightsSampler, make_ref(m_flatTexture));
+  m_areTexturesOutdated = m_patch != nullptr;
+}
 
-  if (m_patch != nullptr)
+void TerrainRenderer::UpdateTextures(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManager> textureManager)
+{
+  if (!m_areTexturesOutdated)
+    return;
+  m_areTexturesOutdated = false;
+  if (m_isEnabled && m_patch != nullptr)
     CreateTextures(context, textureManager);
 }
 
@@ -100,7 +116,7 @@ bool TerrainRenderer::SetEnabled(bool isEnabled)
   {
     // The next time starts from what is seen then.
     m_patch.reset();
-    m_request.reset();
+    m_areTexturesOutdated = false;
     m_heightsTexture.reset();
     m_shadeTexture.reset();
     if (m_flatTexture != nullptr)
@@ -116,25 +132,25 @@ std::optional<TerrainRenderer::PatchRequest> TerrainRenderer::Update(ScreenBase 
   if (m_patch != nullptr && IsPatchGoodFor(*m_patch, screen))
     return {};
 
-  PatchRequest const request = CalculatePatch(screen);
-  if (m_request == request)
+  // One at a time: what is asked for after the answer is what the screen needs then, nothing in between is made.
+  if (m_isWaitingForPatch)
     return {};
-  m_request = request;
-  return request;
+  m_isWaitingForPatch = true;
+  return CalculatePatch(screen);
 }
 
-void TerrainRenderer::SetPatch(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManager> textureManager,
-                               std::shared_ptr<TerrainPatch const> patch)
+void TerrainRenderer::SetPatch(std::shared_ptr<TerrainPatch const> patch)
 {
-  if (!m_isEnabled)
-    return;
+  m_isWaitingForPatch = false;
   if (patch == nullptr)
   {
     m_hasNoHeights = true;
     return;
   }
+  if (!m_isEnabled)
+    return;
   m_patch = std::move(patch);
-  CreateTextures(context, textureManager);
+  m_areTexturesOutdated = true;
 }
 
 void TerrainRenderer::CreateTextures(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManager> textureManager)
@@ -167,9 +183,12 @@ void TerrainRenderer::CreateTextures(ref_ptr<dp::GraphicsContext> context, ref_p
 void TerrainRenderer::FillFrameValues(ScreenBase const & screen, FrameValues & frameValues) const
 {
   frameValues.m_terrainRow0 = frameValues.m_terrainRow1 = glsl::vec4(0.0f, 0.0f, 0.0f, 0.0f);
-  if (!m_isEnabled || m_patch == nullptr || screen.GetHeightToZ() == 0.0)
+  // The textures are of the patch from UpdateTextures() on.
+  if (!m_isEnabled || m_patch == nullptr || m_areTexturesOutdated || m_heightsTexture == nullptr ||
+      screen.GetHeights() != m_patch || screen.GetHeightToZ() == 0.0)
+  {
     return;
-  ASSERT(screen.GetHeights() == m_patch, ());
+  }
   CalculateFrameValues(*m_patch, screen, frameValues.m_terrainRow0, frameValues.m_terrainRow1);
 }
 

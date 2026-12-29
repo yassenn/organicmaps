@@ -163,10 +163,14 @@ std::vector<TerrainStructure> BuildTerrainStructures(std::vector<StructureLine> 
   return Builder(lines, groundHeight).Build();
 }
 
+// The roads are all on the map by this scale, the buildings and the rest of the many small things are not yet:
+// far fewer features to look through.
+int constexpr kStructuresScale = 13;
+
 std::vector<StructureLine> ReadStructureLines(MapDataProvider const & model, m2::RectD const & rect)
 {
   std::vector<FeatureID> ids;
-  model.ReadFeaturesID([&ids](FeatureID const & id) { ids.push_back(id); }, rect, scales::GetUpperScale());
+  model.ReadFeaturesID([&ids](FeatureID const & id) { ids.push_back(id); }, rect, kStructuresScale);
   // ReadFeatures() wants them so.
   base::SortUnique(ids);
 

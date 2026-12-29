@@ -45,12 +45,14 @@ public:
   bool SetEnabled(bool isEnabled);
   bool IsEnabled() const { return m_isEnabled; }
 
-  /// @return The patch to ask for, once for every new one.
+  /// @return The patch to ask for. Nothing more is asked until SetPatch() brings the answer.
   std::optional<PatchRequest> Update(ScreenBase const & screen);
 
+  /// The answer to what Update() asked for.
   /// @param patch nullptr when there are no ground heights at all.
-  void SetPatch(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManager> textureManager,
-                std::shared_ptr<TerrainPatch const> patch);
+  void SetPatch(std::shared_ptr<TerrainPatch const> patch);
+  /// Makes the textures of a new patch. Only when the textures of the map are ready.
+  void UpdateTextures(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManager> textureManager);
   /// The heights to draw with, nullptr when off.
   std::shared_ptr<TerrainPatch const> GetPatch() const { return m_isEnabled ? m_patch : nullptr; }
 
@@ -70,7 +72,8 @@ private:
   bool m_isEnabled = false;
   bool m_hasNoHeights = false;
   std::shared_ptr<TerrainPatch const> m_patch;
-  std::optional<PatchRequest> m_request;
+  bool m_isWaitingForPatch = false;
+  bool m_areTexturesOutdated = false;
 
   drape_ptr<dp::StaticTexture> m_flatTexture;
   drape_ptr<dp::StaticTexture> m_heightsTexture;

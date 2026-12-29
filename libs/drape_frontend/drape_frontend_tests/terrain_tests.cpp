@@ -523,10 +523,10 @@ UNIT_TEST(TerrainRenderer_PatchCoversTheScreen)
       moved.MoveG({0.05 * clip.SizeX(), -0.05 * clip.SizeY()});
       TEST(TerrainRenderer::IsPatchGoodFor(patch, moved), (scale, tilt));
 
-      // Not for a view four times wider, unless both are of the finest texels, nor for another place.
+      // For a view four times wider only when it still covers it, as the finest texels may. Not for another place.
       ScreenBase const wide = MakeScreen({-3.7, 39.9}, scale * 4.0, tilt);
-      if (TerrainRenderer::CalculatePatch(wide).m_texelSize != request.m_texelSize)
-        TEST(!TerrainRenderer::IsPatchGoodFor(patch, wide), (scale, tilt));
+      TEST_EQUAL(TerrainRenderer::IsPatchGoodFor(patch, wide), patch.GetRect().IsRectInside(wide.ClipRect()),
+                 (scale, tilt));
       TEST(!TerrainRenderer::IsPatchGoodFor(patch, MakeScreen({-3.7 + 600.0 * request.m_texelSize, 39.9}, scale, tilt)), ());
     }
   }
@@ -582,10 +582,35 @@ UNIT_TEST(TerrainRenderer_FinestTexels)
   TEST(close == closer, ());
 }
 
-UNIT_TEST(TerrainRenderer_AsksOnceForAPatch)
+UNIT_TEST(TerrainRenderer_KeepsThePatchOverTheBorderOfTexels)
+{
+  // Turning and zooming a little around the scale where the size of the texels changes asks for nothing new.
+  m2::PointD const center(-3.7, 39.9);
+  for (double scale = 1e-5; scale < 2e-5; scale *= 1.02)
+  {
+    ScreenBase const screen = MakeScreen(center, scale, 0.7);
+    ScreenBase const wider = MakeScreen(center, scale * 1.02, 0.7);
+    auto const request = TerrainRenderer::CalculatePatch(screen);
+    auto const widerRequest = TerrainRenderer::CalculatePatch(wider);
+    if (request.m_texelSize == widerRequest.m_texelSize)
+      continue;
+
+    TerrainPatch const coarse = MakePatch(widerRequest);
+    TEST(TerrainRenderer::IsPatchGoodFor(coarse, wider), ());
+    TEST(TerrainRenderer::IsPatchGoodFor(coarse, screen), ());
+    TEST(TerrainRenderer::IsPatchGoodFor(coarse, MakeScreen(center, scale * 0.9, 0.7)), ());
+    // Much closer the finer texels are worth a new patch.
+    TEST(!TerrainRenderer::IsPatchGoodFor(coarse, MakeScreen(center, scale * 0.4, 0.7)), ());
+    return;
+  }
+  TEST(false, ("No border of texel sizes among the scales."));
+}
+
+UNIT_TEST(TerrainRenderer_AsksOneAtATime)
 {
   TerrainRenderer renderer;
   ScreenBase const screen = MakeScreen({-3.7, 39.9}, 1e-5, 0.7);
+  ScreenBase const other = MakeScreen({2.1, 41.4}, 1e-5, 0.7);
   // Off: nothing is asked.
   TEST(!renderer.Update(screen).has_value(), ());
   TEST(renderer.GetPatch() == nullptr, ());
@@ -595,10 +620,9 @@ UNIT_TEST(TerrainRenderer_AsksOnceForAPatch)
   auto const request = renderer.Update(screen);
   TEST(request.has_value(), ());
   TEST(*request == TerrainRenderer::CalculatePatch(screen), ());
-  // The same patch is not asked for again while it is on its way.
+  // Nothing more until the answer, wherever the map goes meanwhile.
   TEST(!renderer.Update(screen).has_value(), ());
-  // Another one is.
-  TEST(renderer.Update(MakeScreen({2.1, 41.4}, 1e-5, 0.7)).has_value(), ());
+  TEST(!renderer.Update(other).has_value(), ());
 
   // Without a patch the shaders get zeros: the flat map.
   FrameValues values;
@@ -606,5 +630,65 @@ UNIT_TEST(TerrainRenderer_AsksOnceForAPatch)
   renderer.FillFrameValues(screen, values);
   TEST_EQUAL(values.m_terrainRow0.w, 0.0f, ());
   TEST_EQUAL(values.m_terrainRow1.w, 0.0f, ());
+
+  // The answer is late: the map is elsewhere, so the next patch is asked for.
+  auto const patch = std::make_shared<TerrainPatch>(MakePatch(*request));
+  renderer.SetPatch(patch);
+  TEST(renderer.GetPatch() == patch, ());
+  auto const next = renderer.Update(other);
+  TEST(next.has_value(), ());
+  TEST(*next == TerrainRenderer::CalculatePatch(other), ());
+  renderer.SetPatch(std::make_shared<TerrainPatch>(MakePatch(*next)));
+  TEST(!renderer.Update(other).has_value(), ());
+
+  // No textures yet, so still the flat map for the shaders.
+  values.m_terrainRow0 = glsl::vec4(1.0f, 1.0f, 1.0f, 1.0f);
+  renderer.FillFrameValues(other, values);
+  TEST_EQUAL(values.m_terrainRow0.w, 0.0f, ());
+}
+
+UNIT_TEST(TerrainRenderer_OffWhileWaiting)
+{
+  TerrainRenderer renderer;
+  ScreenBase const screen = MakeScreen({-3.7, 39.9}, 1e-5, 0.7);
+  renderer.SetEnabled(true);
+  auto const request = renderer.Update(screen);
+  TEST(request.has_value(), ());
+
+  // Switched off and on with the answer on its way: it is not asked twice.
+  renderer.SetEnabled(false);
+  TEST(!renderer.Update(screen).has_value(), ());
+  renderer.SetEnabled(true);
+  TEST(!renderer.Update(screen).has_value(), ());
+  renderer.SetPatch(std::make_shared<TerrainPatch>(MakePatch(*request)));
+  TEST(renderer.GetPatch() != nullptr, ());
+  TEST(!renderer.Update(screen).has_value(), ());
+
+  // The answer that comes when off is dropped, and the next time on starts anew.
+  ScreenBase const other = MakeScreen({2.1, 41.4}, 1e-5, 0.7);
+  auto const next = renderer.Update(other);
+  TEST(next.has_value(), ());
+  renderer.SetEnabled(false);
+  renderer.SetPatch(std::make_shared<TerrainPatch>(MakePatch(*next)));
+  TEST(renderer.GetPatch() == nullptr, ());
+  renderer.SetEnabled(true);
+  TEST(renderer.GetPatch() == nullptr, ());
+  TEST(renderer.Update(other).has_value(), ());
+}
+
+UNIT_TEST(TerrainRenderer_NoHeightsAtAll)
+{
+  // Without the file of heights: asked once, then the flat map for good.
+  TerrainRenderer renderer;
+  ScreenBase const screen = MakeScreen({-3.7, 39.9}, 1e-5, 0.7);
+  renderer.SetEnabled(true);
+  TEST(renderer.Update(screen).has_value(), ());
+  renderer.SetPatch(nullptr);
+  TEST(renderer.GetPatch() == nullptr, ());
+  TEST(!renderer.Update(screen).has_value(), ());
+  TEST(!renderer.Update(MakeScreen({2.1, 41.4}, 1e-5, 0.7)).has_value(), ());
+  renderer.SetEnabled(false);
+  renderer.SetEnabled(true);
+  TEST(!renderer.Update(screen).has_value(), ());
 }
 }  // namespace terrain_renderer_tests
