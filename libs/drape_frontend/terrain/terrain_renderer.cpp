@@ -37,8 +37,7 @@ uint32_t constexpr kShadeCells = 255;
 // How dark the shadows and how bright the lit slopes are, see terrain_shade.fsh.glsl.
 float constexpr kShadowStrength = 0.55f;
 float constexpr kLightStrength = 0.3f;
-// The part of the height of the screen over which the edge of the sky fades into the map under it.
-double constexpr kSkyEdge = 0.035;
+double constexpr kSkyEdge = ScreenBase::kSkyFade;
 }  // namespace
 
 TerrainRenderer::TerrainRenderer()

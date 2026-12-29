@@ -1580,10 +1580,6 @@ bool FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
       StencilWriterGuard guard(make_ref(m_postprocessRenderer), m_context);
       RenderOverlayLayer(modelView);
     }
-    // Over the map and its labels that reach the end of what a low view sees.
-    m_terrainRenderer.RenderSky(m_context, make_ref(m_gpuProgramManager), modelView,
-                                MapStyleIsDark(GetStyleReader().GetCurrentStyle()));
-
     m_gpsTrackRenderer->RenderTrack(m_context, make_ref(m_gpuProgramManager), modelView, GetCurrentZoom(),
                                     m_frameValues);
 
@@ -1608,6 +1604,10 @@ bool FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
       RenderTransitSchemeLayer(modelView);
 
     m_drapeApiRenderer->Render(m_context, make_ref(m_gpuProgramManager), modelView, m_frameValues);
+
+    // Over the map, its labels, tracks and marks that reach the end of what a low view sees.
+    m_terrainRenderer.RenderSky(m_context, make_ref(m_gpuProgramManager), modelView,
+                                MapStyleIsDark(GetStyleReader().GetCurrentStyle()));
 
     for (auto const & arrow : m_overlayTree->GetDisplacementInfo())
       m_debugRectRenderer->DrawArrow(m_context, modelView, arrow);

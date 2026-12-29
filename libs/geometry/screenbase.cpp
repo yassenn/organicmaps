@@ -603,6 +603,19 @@ double ScreenBase::GetSkyHeight() const
   return 0.5 * (1.0 - m_3dHorizonY) * PixelRectIn3d().SizeY();
 }
 
+m2::RectD ScreenBase::ClipBySky(m2::RectD const & pixelRect) const
+{
+  double const sky = GetSkyHeight();
+  if (sky == 0.0)
+    return pixelRect;
+  // The map fades into the sky over its end.
+  double const top = sky + kSkyFade * PixelRectIn3d().SizeY();
+  if (top <= pixelRect.minY())
+    return pixelRect;
+  // A rect in the sky becomes its lower side, which is the nearest to the map.
+  return m2::RectD(pixelRect.minX(), std::min(top, pixelRect.maxY()), pixelRect.maxX(), pixelRect.maxY());
+}
+
 m2::PointD ScreenBase::PtoP3d(m2::PointD const & pt) const
 {
   return PtoP3d(pt, 0.0);

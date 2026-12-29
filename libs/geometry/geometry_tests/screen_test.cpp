@@ -460,6 +460,33 @@ UNIT_TEST(ScreenBase_LowViewHasSky)
         TEST_LESS_OR_EQUAL(onPlane.y, screen.PixelRect().maxY() + 1.0, (degrees, x));
       }
 
+      // The sky begins where the map ends: at its far side or where it is narrower than the viewport.
+      if (sky > 0.0)
+      {
+        auto const & plane = screen.PixelRect();
+        double const farSide = screen.PtoP3d(m2::PointD(plane.Center().x, 0.0)).y;
+        double narrow = farSide;
+        for (double y = 0.0; y <= plane.maxY(); y += 0.25)
+        {
+          if (screen.PtoP3d(m2::PointD(0.0, y)).x <= 0.0)
+            break;
+          narrow = screen.PtoP3d(m2::PointD(plane.Center().x, y)).y;
+        }
+        TEST_ALMOST_EQUAL_ABS(sky, std::max(farSide, narrow), 2.0, (degrees, scale, farSide, narrow));
+      }
+
+      // What is placed in a rect of the viewport is placed under the sky.
+      m2::RectD const whole(0.0, 0.0, 1080.0, 2340.0);
+      m2::RectD const clipped = screen.ClipBySky(whole);
+      TEST_EQUAL(clipped.maxY(), whole.maxY(), ());
+      if (sky == 0.0)
+        TEST_EQUAL(clipped, whole, ());
+      else
+        TEST_ALMOST_EQUAL_ABS(clipped.minY(), sky + ScreenBase::kSkyFade * 2340.0, 1e-6, ());
+      TEST_EQUAL(screen.ClipBySky(m2::RectD(0.0, 2000.0, 1080.0, 2340.0)).minY(), 2000.0, ());
+      m2::RectD const inSkyRect = screen.ClipBySky(m2::RectD(0.0, 0.0, 1080.0, 10.0));
+      TEST(inSkyRect.IsValid() && inSkyRect.maxY() == 10.0, (degrees));
+
       // A touch in the sky is a touch of the end of the map under it.
       m2::PointD const inSky = screen.P3dtoP(m2::PointD(540.0, 0.0));
       m2::PointD const atEnd = screen.P3dtoP(m2::PointD(540.0, sky + 0.005 * 2340.0));

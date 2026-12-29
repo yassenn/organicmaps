@@ -166,6 +166,11 @@ public:
   /// The height of the upper part of PixelRectIn3d() where the map is not seen: a low view looks over its end.
   /// 0 when the map fills the viewport.
   double GetSkyHeight() const;
+  /// The part of a rect of the viewport under the sky and its soft edge: what is placed in a viewport,
+  /// is placed in it.
+  m2::RectD ClipBySky(m2::RectD const & pixelRect) const;
+  /// The height of the soft edge of the sky, in the height of the viewport.
+  static constexpr double kSkyFade = 0.035;
 
   double CalculateScale3d(double rotationAngle) const;
   m2::RectD CalculatePixelRect(double scale) const;

@@ -768,11 +768,43 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_RectFitsInViewport)
         for (auto const & corner : corners)
         {
           m2::PointD const px = PixelOf(map.Screen(), corner);
-          TEST(m2::Inflate(viewport, 1.0, 1.0).IsPointInside(px), (useVisible, azimuth, size, px));
+          // Under the sky of the lower views.
+          TEST(m2::Inflate(map.Screen().ClipBySky(viewport), 1.0, 1.0).IsPointInside(px),
+               (useVisible, azimuth, size, px, map.Degrees(), map.Screen().GetSkyHeight()));
         }
       }
     }
   }
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, Tilt_LowViewKeepsPlacesUnderTheSky)
+{
+  // The lower part of the screen is covered, as by a place page.
+  m2::RectD const visible(0, 0, kWidth, 1500);
+  Map map;
+  map.Send<df::SetVisibleViewportEvent>(visible);
+  map.Swipe(-3000);
+  TEST_ALMOST_EQUAL_ABS(map.Screen().GetRotationAngle(), ScreenBase::GetMaxManualTilt(), 1e-6, ());
+  double const sky = map.Screen().GetSkyHeight();
+  // The middle of the visible part is in the sky.
+  TEST_GREATER(sky, visible.Center().y, ());
+  TEST_LESS(sky, visible.maxY(), ());
+
+  m2::PointD const place = kCenter + m2::PointD(0.003, 0.002);
+  map.Send<df::SetCenterEvent>(place, df::kDoNotChangeZoom, false /* isAnim */, true /* trackVisibleViewport */,
+                               nullptr);
+  m2::PointD const px = PixelOf(map.Screen(), place);
+  TEST_GREATER(px.y, sky + ScreenBase::kSkyFade * kHeight - 1.0, (px, sky));
+  TEST_LESS(px.y, visible.maxY(), (px));
+  TEST_ALMOST_EQUAL_ABS(px.x, visible.Center().x, 1.0, ());
+  // It is under the finger there.
+  TEST(GeoAt(map.Screen(), px).EqualDxDy(place, 1e-7), ());
+
+  // The tilt back keeps the map in its place.
+  m2::PointD const anchorGeo = GeoAt(map.Screen(), kScreenCenter);
+  map.Swipe(3000);
+  TEST_EQUAL(map.Degrees(), 0.0, ());
+  TEST_LESS(PixelOf(map.Screen(), anchorGeo).Length(kScreenCenter), 1.0, ());
 }
 
 UNIT_CLASS_TEST(VisualParamsFixture, Tilt_NavigatorRedrawsOnlyChanges)

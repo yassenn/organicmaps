@@ -497,17 +497,17 @@ bool UserEventStream::OnSetCenter(ref_ptr<SetCenterEvent> centerEvent)
   if (zoom != kDoNotChangeZoom)
   {
     screen.SetFromParams(center, screen.GetAngle(), GetScreenScale(zoom));
-    screen.MatchGandP3d(center, m_visibleViewport.Center());
+    screen.MatchGandP3d(center, screen.ClipBySky(m_visibleViewport).Center());
   }
   else if (scaleFactor > 0.0)
   {
     screen.SetOrg(center);
-    ApplyScale(m_visibleViewport.Center(), scaleFactor, screen);
+    ApplyScale(screen.ClipBySky(m_visibleViewport).Center(), scaleFactor, screen);
   }
   else
   {
     GetTargetScreen(screen);
-    screen.MatchGandP3d(center, m_visibleViewport.Center());
+    screen.MatchGandP3d(center, screen.ClipBySky(m_visibleViewport).Center());
   }
 
   return SetScreen(screen, centerEvent->IsAnim(), centerEvent->GetParallelAnimCreator());
@@ -531,7 +531,7 @@ bool UserEventStream::OnNewVisibleViewport(ref_ptr<SetVisibleViewportEvent> view
   if (m_needTrackCenter)
   {
     GetTargetScreen(screen);
-    screen.MatchGandP3d(m_trackedCenter, m_visibleViewport.Center());
+    screen.MatchGandP3d(m_trackedCenter, screen.ClipBySky(m_visibleViewport).Center());
     return SetScreen(screen, true /* isAnim */);
   }
   else if (hasOffset)
@@ -562,7 +562,7 @@ bool UserEventStream::SetAngle(double azimuth, bool isAnim, TAnimationCreator co
 {
   ScreenBase screen;
   GetTargetScreen(screen);
-  m2::PointD pt = m_visibleViewport.Center();
+  m2::PointD pt = screen.ClipBySky(m_visibleViewport).Center();
   m2::PointD gPt = screen.PtoG(screen.P3dtoP(pt));
 
   if (screen.isPerspective())
@@ -602,8 +602,9 @@ bool UserEventStream::SetRect(m2::AnyRectD const & rect, bool isAnim, bool fitIn
     auto viewportRect = tmp.PixelRectIn3d();
     if (useVisibleViewport && m_visibleViewport.IsValid())
       viewportRect = m_visibleViewport;
-    tmp.SetFromRects(rect, viewportRect);
-    tmp.MatchGandP3d(rect.GlobalCenter(), viewportRect.Center());
+    tmp.SetFromRects(rect, tmp.ClipBySky(viewportRect));
+    // The scale can change the tilt and the sky with it.
+    tmp.MatchGandP3d(rect.GlobalCenter(), tmp.ClipBySky(viewportRect).Center());
   }
   else
   {
@@ -1413,8 +1414,11 @@ void UserEventStream::EndScale(Touch const & t1, Touch const & t2)
 
 m2::PointD UserEventStream::GetTiltAnchor() const
 {
-  m2::PointD anchor =
-      m_visibleViewport.IsValid() ? m_visibleViewport.Center() : GetCurrentScreen().PixelRectIn3d().Center();
+  m2::PointD const center = GetCurrentScreen().PixelRectIn3d().Center();
+  m2::PointD anchor = m_visibleViewport.IsValid() ? m_visibleViewport.Center() : center;
+  // The same during the whole tilt by hand and under the sky of the lowest view, which never reaches the middle.
+  if (m_state == STATE_TILT)
+    anchor.y = std::max(anchor.y, center.y);
   // It is the place of the position mark when the map follows it.
   if (m_listener)
     m_listener->CorrectScalePoint(anchor);
