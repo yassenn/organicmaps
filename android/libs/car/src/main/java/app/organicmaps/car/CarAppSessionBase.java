@@ -159,7 +159,7 @@ public abstract class CarAppSessionBase
     Logger.d(TAG);
 
     mSensorsManager.onStop();
-    // Also when the phone has the display by now: its own layer takes over.
+    // Also when the phone has the display by now: its map screen runs its own.
     mHazardMapLayer.stop();
 
     if (mDisplayManager.isCarDisplayUsed())
@@ -169,6 +169,14 @@ public abstract class CarAppSessionBase
     }
 
     mCurrentCountryChangedListener.onStop();
+  }
+
+  @CallSuper
+  @Override
+  public void onDestroy(@NonNull LifecycleOwner owner)
+  {
+    // The map can come to a session that is not started (another app is in front): then no stop comes either.
+    mHazardMapLayer.stop();
   }
 
   @NonNull

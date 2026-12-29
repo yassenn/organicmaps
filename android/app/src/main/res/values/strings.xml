@@ -362,7 +362,7 @@
     <string name="scar_hazard_mode_all_toast">Hazard icons: showing every camera</string>
     <string name="scar_hazard_mode_content_description">Hazard icon display mode</string>
     <string name="scar_hazard_mode_route_only_cd">Hazard icons are minimized, shown along your route, or near you without one. Tap to show all cameras.</string>
-    <string name="scar_hazard_mode_all_cd">All hazard icons are shown. Tap to minimize and show them only along a route.</string>
+    <string name="scar_hazard_mode_all_cd">All hazard icons are shown. Tap to minimize and show them only along a route, or near you without one.</string>
     <string name="scar_map_layers">Map layers</string>
     <string name="scar_parking">Parking</string>
     <string name="scar_parking_save">Save parking spot</string>
