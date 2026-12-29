@@ -1,5 +1,6 @@
 package app.organicmaps.sdk;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 
 /**
@@ -12,6 +13,9 @@ public final class PositionMarker
   public static final String CAR_PEUGEOT_208 = "car-peugeot-208-ii";
   public static final String CAR_RENAULT_MEGANE = "car-renault-megane-iv";
   public static final String CAR_FORD_KUGA = "car-ford-kuga-iii";
+
+  /** In percent, see libs/map/position_marker.hpp. */
+  public static final int DEFAULT_CAR_SIZE = 100;
 
   public static boolean isCar()
   {
@@ -53,6 +57,53 @@ public final class PositionMarker
   {
     nativeSetConnectedCar(id);
   }
+
+  public static boolean isHaloEnabled()
+  {
+    return nativeIsHaloEnabled();
+  }
+
+  /** A soft glow around the car. Its color is remembered while it is off. */
+  public static void enableHalo(boolean enable)
+  {
+    nativeEnableHalo(enable);
+  }
+
+  @ColorInt
+  public static int getHaloColor()
+  {
+    return 0xFF000000 | nativeGetHaloColor();
+  }
+
+  /** The alpha of the color is ignored. */
+  public static void setHaloColor(@ColorInt int color)
+  {
+    nativeSetHaloColor(color & 0xFFFFFF);
+  }
+
+  /** Of the car and its halo, in percent. The arrow keeps its size. */
+  public static int getCarSize()
+  {
+    return nativeGetCarSize();
+  }
+
+  /** From 50 to 250, other sizes become the nearest of them. */
+  public static void setCarSize(int percent)
+  {
+    nativeSetCarSize(percent);
+  }
+
+  private static native boolean nativeIsHaloEnabled();
+
+  private static native void nativeEnableHalo(boolean enable);
+
+  private static native int nativeGetHaloColor();
+
+  private static native void nativeSetHaloColor(int rgb);
+
+  private static native int nativeGetCarSize();
+
+  private static native void nativeSetCarSize(int percent);
 
   private static native boolean nativeIsCar();
 

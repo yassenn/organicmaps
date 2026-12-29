@@ -29,4 +29,40 @@
   <string name="pref_marker_car_auto" translatable="false">PositionMarkerCarAuto</string>
   <string name="pref_marker_car_auto_title">Use the connected car</string>
   <string name="pref_marker_car_auto_summary">Shows the car your phone is connected to, if Android Auto tells its model and it is one of these. Picking a car yourself turns this off.</string>
+
+  <string name="pref_marker_car_preview" translatable="false">PositionMarkerCarPreview</string>
+  <string name="marker_car_preview_description">The car as it looks on a light and on a dark map</string>
+  <string name="pref_marker_car_size" translatable="false">PositionMarkerCarSize</string>
+  <string name="pref_marker_car_size_title">Car size (%)</string>
+  <string name="marker_car_size_reset">Reset to 100%</string>
+  <string name="pref_marker_halo" translatable="false">PositionMarkerHalo</string>
+  <string name="pref_marker_halo_title">Halo around the car</string>
+  <string name="pref_marker_halo_summary">A soft glow in the color you choose</string>
+  <string name="pref_marker_halo_color" translatable="false">PositionMarkerHaloColor</string>
+  <string name="pref_marker_halo_color_title">Halo color</string>
+  <string name="marker_halo_custom_color">Custom color</string>
+
+  <!-- The halo colors to pick from and their names, in the same order. -->
+  <integer-array name="marker_halo_colors">
+    <item>0xFFFFFFFF</item>
+    <item>0xFF1E96F0</item>
+    <item>0xFF00BFA5</item>
+    <item>0xFF43C059</item>
+    <item>0xFFFFD600</item>
+    <item>0xFFFB8C00</item>
+    <item>0xFFE53935</item>
+    <item>0xFFFF5CA8</item>
+    <item>0xFF8E44E0</item>
+  </integer-array>
+  <string-array name="marker_halo_color_names">
+    <item>White</item>
+    <item>Blue</item>
+    <item>Teal</item>
+    <item>Green</item>
+    <item>Yellow</item>
+    <item>Orange</item>
+    <item>Red</item>
+    <item>Pink</item>
+    <item>Purple</item>
+  </string-array>
 </resources>

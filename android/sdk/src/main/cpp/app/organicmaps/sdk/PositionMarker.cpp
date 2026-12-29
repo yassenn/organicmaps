@@ -12,9 +12,11 @@ namespace
 template <class Fn>
 void Change(Fn && change)
 {
-  auto const before = position_marker::GetDecl().m_arrowMeshPath;
+  auto const before = position_marker::GetDecl();
   change();
-  if (position_marker::GetDecl().m_arrowMeshPath != before)
+  auto const now = position_marker::GetDecl();
+  if (now.m_arrowMeshPath != before.m_arrowMeshPath || now.m_haloColor != before.m_haloColor ||
+      now.m_scale != before.m_scale)
     frm()->UpdatePositionMarker();
 }
 }  // namespace
@@ -53,6 +55,37 @@ JNIEXPORT void Java_app_organicmaps_sdk_PositionMarker_nativePickCar(JNIEnv * en
     if (!position_marker::SetPickedCarId(carId))
       LOG(LERROR, ("No such marker car:", carId));
   });
+}
+
+JNIEXPORT jboolean Java_app_organicmaps_sdk_PositionMarker_nativeIsHaloEnabled(JNIEnv *, jclass)
+{
+  return position_marker::IsHaloEnabled();
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_PositionMarker_nativeEnableHalo(JNIEnv *, jclass, jboolean enable)
+{
+  Change([enable] { position_marker::EnableHalo(enable); });
+}
+
+JNIEXPORT jint Java_app_organicmaps_sdk_PositionMarker_nativeGetHaloColor(JNIEnv *, jclass)
+{
+  auto const color = position_marker::GetHaloColor();
+  return (color.GetRed() << 16) | (color.GetGreen() << 8) | color.GetBlue();
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_PositionMarker_nativeSetHaloColor(JNIEnv *, jclass, jint rgb)
+{
+  Change([rgb] { position_marker::SetHaloColor(static_cast<uint32_t>(rgb)); });
+}
+
+JNIEXPORT jint Java_app_organicmaps_sdk_PositionMarker_nativeGetCarSize(JNIEnv *, jclass)
+{
+  return position_marker::GetCarSize();
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_PositionMarker_nativeSetCarSize(JNIEnv *, jclass, jint percent)
+{
+  Change([percent] { position_marker::SetCarSize(percent); });
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_PositionMarker_nativeSetConnectedCar(JNIEnv * env, jclass, jstring id)

@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.format.Formatter;
 import android.view.View;
 import androidx.annotation.NonNull;
@@ -13,6 +15,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
+import androidx.preference.SeekBarPreference;
 import androidx.preference.TwoStatePreference;
 import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
@@ -42,18 +45,26 @@ import app.organicmaps.selfinstall.AutoState;
 import app.organicmaps.timetables.TimetableUpdates;
 import app.organicmaps.util.ThemeSwitcher;
 import app.organicmaps.util.Utils;
+import app.organicmaps.widget.colorpicker.ColorPickerFragment;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements LanguagesFragment.Listener
+public class SettingsPrefsFragment
+    extends BaseXmlSettingsFragment implements LanguagesFragment.Listener, ColorPickerFragment.OnColorChangeListener
 {
   private static final String STATE_MAY_ASK_FOR_TIMETABLES = "may_ask_for_timetables";
   @Nullable
   private AlertDialog mTimetableDialog;
   /// From the tap on "Update now" until the question about mobile data is answered.
   private boolean mMayAskForTimetables;
+  private static final long CAR_SIZE_DELAY_MS = 200;
+  private final Handler mHandler = new Handler(Looper.getMainLooper());
+  /// The size under the finger on the slider, the map gets it when the finger rests. Null if the map has it.
+  @Nullable
+  private Integer mNewCarSize;
+  private final Runnable mApplyCarSize = this::applyCarSize;
 
   @Override
   protected int getXmlResources()
@@ -459,7 +470,93 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
       return true;
     });
 
+    initCarLookPrefsCallbacks();
     updatePositionMarkerPrefs();
+  }
+
+  private void initCarLookPrefsCallbacks()
+  {
+    final CarPreviewPreference preview = getPreference(getString(R.string.pref_marker_car_preview));
+    preview.setOnResetListener(() -> {
+      mNewCarSize = PositionMarker.DEFAULT_CAR_SIZE;
+      applyCarSize();
+      updatePositionMarkerPrefs();
+    });
+
+    final SeekBarPreference size = getPreference(getString(R.string.pref_marker_car_size));
+    size.setOnPreferenceChangeListener((preference, newValue) -> {
+      mNewCarSize = (Integer) newValue;
+      updateCarPreview();
+      mHandler.removeCallbacks(mApplyCarSize);
+      mHandler.postDelayed(mApplyCarSize, CAR_SIZE_DELAY_MS);
+      return true;
+    });
+
+    final TwoStatePreference halo = getPreference(getString(R.string.pref_marker_halo));
+    halo.setOnPreferenceChangeListener((preference, newValue) -> {
+      PositionMarker.enableHalo((Boolean) newValue);
+      updatePositionMarkerPrefs();
+      return true;
+    });
+
+    final HaloColorPreference color = getPreference(getString(R.string.pref_marker_halo_color));
+    color.setListener(new HaloColorPreference.Listener() {
+      @Override
+      public void onHaloColorPicked(int picked)
+      {
+        onColorSet(picked);
+      }
+
+      @Override
+      public void onCustomHaloColor()
+      {
+        ColorPickerFragment.show(getChildFragmentManager(), PositionMarker.getHaloColor());
+      }
+    });
+  }
+
+  /// The halo color, a preset or from the color picker.
+  @Override
+  public void onColorSet(int color)
+  {
+    PositionMarker.setHaloColor(color);
+    updatePositionMarkerPrefs();
+  }
+
+  private void applyCarSize()
+  {
+    mHandler.removeCallbacks(mApplyCarSize);
+    if (mNewCarSize == null)
+      return;
+    PositionMarker.setCarSize(mNewCarSize);
+    mNewCarSize = null;
+  }
+
+  private void updateCarPreview()
+  {
+    final int size = mNewCarSize != null ? mNewCarSize : PositionMarker.getCarSize();
+    final Integer halo = PositionMarker.isHaloEnabled() ? PositionMarker.getHaloColor() : null;
+    final CarPreviewPreference preview = getPreference(getString(R.string.pref_marker_car_preview));
+    preview.show(new CarLook(PositionMarker.getCarId(), size, halo));
+  }
+
+  private void updateCarLookPrefs(boolean isCar)
+  {
+    getPreference(getString(R.string.pref_marker_car_preview)).setVisible(isCar);
+    updateCarPreview();
+
+    final SeekBarPreference size = getPreference(getString(R.string.pref_marker_car_size));
+    size.setVisible(isCar);
+    if (mNewCarSize == null)
+      size.setValue(PositionMarker.getCarSize());
+
+    final TwoStatePreference halo = getPreference(getString(R.string.pref_marker_halo));
+    halo.setVisible(isCar);
+    halo.setChecked(PositionMarker.isHaloEnabled());
+
+    final HaloColorPreference color = getPreference(getString(R.string.pref_marker_halo_color));
+    color.setVisible(isCar && PositionMarker.isHaloEnabled());
+    color.setColor(PositionMarker.getHaloColor());
   }
 
   private void updatePositionMarkerPrefs()
@@ -475,6 +572,8 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     final TwoStatePreference auto = getPreference(getString(R.string.pref_marker_car_auto));
     auto.setVisible(isCar);
     auto.setChecked(PositionMarker.isConnectedCarUsed());
+
+    updateCarLookPrefs(isCar);
   }
 
   // Argument `powerManagementValue` could be null on the first app run.
@@ -617,6 +716,13 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
                            .setNegativeButton(R.string.cancel, (dialog, which) -> onTimetableAnswer(false))
                            .setOnCancelListener(dialog -> onTimetableAnswer(false))
                            .show();
+  }
+
+  @Override
+  public void onPause()
+  {
+    super.onPause();
+    applyCarSize();
   }
 
   @Override
