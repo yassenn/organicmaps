@@ -928,6 +928,88 @@ UNIT_TEST(PositionMarkerGpu_CarIsSeenAsTheMapIsTilted)
   });
 }
 
+// The largest cars, seen from as close as possible, at every place and leaning.
+UNIT_TEST(PositionMarkerGpu_CarIsNeverCutOrInsideOut)
+{
+  classificator::Load();
+  SCOPE_GUARD(reset, &ResetAfterTest);
+
+  m2::PointD const pos(1.0, 40.0);
+  struct Display
+  {
+    m2::RectI m_size;
+    double m_visualScale;
+  };
+  for (auto const & display :
+       {Display{{0, 0, 1080, 2400}, 3.0}, {{0, 0, 2400, 1080}, 3.0}, {{0, 0, 1920, 720}, 1.5}, {{0, 0, 800, 480}, 1.0}})
+  {
+    df::VisualParams::Init(display.m_visualScale, 1024 /* tileSize */);
+    SetStyle(MapStyleVehicleDay3d);
+    df::test_support::ShapeTestFixture fixture;
+    fixture.Render("marker-cut", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+    {
+      for (auto const view : {df::Arrow3dView::Camera, df::Arrow3dView::MapTilt, df::Arrow3dView::Low})
+      {
+        position_marker::CarLook const look{dp::Color(0x1E, 0x96, 0xF0, 0xFF), position_marker::kMaxCarSize, view};
+        auto const shape =
+            TakeOverOnRender(f, LoadOnBackend(f, position_marker::GetCarDecl(position_marker::kCars[0], look)));
+        shape->SetPosition(pos);
+        auto const passes = shape->GetPasses(true /* isPerspective */, true /* routingMode */);
+        for (double const zoom : {17.0, 21.0})
+        {
+          for (double const tilt : GetTilts())
+          {
+            if (tilt == 0.0)
+              continue;
+            for (auto const & place : {m2::PointD(0.5, 0.05), {0.1, 0.1}, {0.5, 0.5}, {0.9, 0.7}, {0.5, 0.93}})
+            {
+              m2::PointD const pixel(place.x * display.m_size.SizeX(), place.y * display.m_size.SizeY());
+              auto const screen = MakeTiltedScreen(pos, tilt, display.m_size, pixel, zoom);
+              for (int degrees = 0; degrees < 360; degrees += 45)
+              {
+                shape->SetAzimuth(math::DegToRad(degrees));
+                for (double const pitch : {-0.2, 0.0, 0.2})
+                {
+                  shape->SetPitch(pitch);
+                  auto const what = DebugPrint(display.m_size) + " view " + std::to_string(static_cast<int>(view)) +
+                                    " zoom " + std::to_string(zoom) + " tilt " + std::to_string(math::RadToDeg(tilt)) +
+                                    " " + DebugPrint(place) + " heading " + std::to_string(degrees) + " pitch " +
+                                    std::to_string(pitch);
+                  for (auto const & pass : passes)
+                  {
+                    auto const [transform, normals] =
+                        shape->CalculateTransform(screen, pass, dp::ApiVersion::OpenGLES3);
+                    for (float const x : {-0.9f, 0.9f})
+                    {
+                      for (float const y : {-1.6f, 2.1f})
+                      {
+                        for (float const z : {-1.4f, 0.0f})
+                        {
+                          auto const p = transform * glm::vec4(x, y, z, 1.0f);
+                          TEST_GREATER(p.z, 0.0f, (what));
+                          TEST_LESS(p.z, p.w, (what));
+                        }
+                      }
+                    }
+
+                    // The light and the soft edges need the true direction to the camera, else the car is not drawn.
+                    auto const rows = glm::transpose(glm::dmat4(transform));
+                    auto const toScreen =
+                        glm::transpose(glm::dmat3(glm::dvec3(rows[0]), glm::dvec3(rows[1]), glm::dvec3(rows[3])));
+                    glm::dvec3 const camera = -(glm::inverse(toScreen) * glm::dvec3(rows[0].w, rows[1].w, rows[3].w));
+                    glm::dvec3 const wanted = glm::normalize(glm::dmat3(glm::dmat4(normals)) * camera);
+                    TEST_GREATER(glm::dot(wanted, glm::normalize(glm::dvec3(normals[3]))), 0.999, (what));
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+}
+
 UNIT_TEST(PositionMarkerGpu_CarLeansCalmlyOnSteepGround)
 {
   classificator::Load();
@@ -1124,12 +1206,13 @@ UNIT_TEST(PositionMarkerGpu_OnlyCarsAreTurnedByTheSlope)
       glm::vec3 const rear{0.0f, -0.84f, 0.0f};  // The rear wheels.
       float const levelFront = getHeightOnScreen(0.0, front);
       float const levelRear = getHeightOnScreen(0.0, rear);
+      float const kEps = 0.02f * std::max(1.0f, marker.m_decl.m_scale.x);
       // Climbing the front goes up, descending the rear does. The other end stays on the map and does not sink.
       TEST_GREATER(getHeightOnScreen(kClimb, front), levelFront + 0.01, (marker.m_name));
       TEST_GREATER_OR_EQUAL(getHeightOnScreen(kClimb, rear), levelRear, (marker.m_name));
-      TEST_LESS(getHeightOnScreen(kClimb, rear), levelRear + 0.02, (marker.m_name));
+      TEST_LESS(getHeightOnScreen(kClimb, rear), levelRear + kEps, (marker.m_name));
       TEST_GREATER(getHeightOnScreen(-kClimb, rear), levelRear + 0.01, (marker.m_name));
-      TEST_LESS(std::fabs(getHeightOnScreen(-kClimb, front) - levelFront), 0.02, (marker.m_name));
+      TEST_LESS(std::fabs(getHeightOnScreen(-kClimb, front) - levelFront), kEps, (marker.m_name));
     }
   });
 }

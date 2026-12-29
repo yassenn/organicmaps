@@ -182,8 +182,10 @@ glm::vec4 GetEye(glm::mat4 const & transform)
   float const size = glm::length(glm::vec3(eye));
   if (size <= 0.0f)
     return {0.0f, 0.0f, -1.0f, 0.0f};
-  // The eye is above the map, which is -z.
-  return eye / (eye.z > 0.0f ? -size : size);
+  // The w of a point is positive. An eye at infinity is above the map, which is -z. Any other may even be below the
+  // plane of a marker that leans away from it.
+  bool const isAtInfinity = std::fabs(eye.w) < 1e-6f * size;
+  return eye / ((isAtInfinity ? eye.z > 0.0f : eye.w < 0.0f) ? -size : size);
 }
 
 // How a marker with a height is put on the tilted map. The perspective would show what is low on the screen much more

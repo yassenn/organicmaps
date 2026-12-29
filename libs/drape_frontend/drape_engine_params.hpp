@@ -10,7 +10,6 @@
 
 namespace df
 {
-// Declaration for custom Arrow3D object.
 /// Where a marker with a height is seen from on a tilted map. The flat arrow always lies on the map.
 enum class Arrow3dView : uint8_t
 {
@@ -22,6 +21,7 @@ enum class Arrow3dView : uint8_t
   Low
 };
 
+// Declaration for custom Arrow3D object.
 struct Arrow3dCustomDecl
 {
   // Path to arrow mesh .OBJ file.
