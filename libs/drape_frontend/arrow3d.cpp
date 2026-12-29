@@ -17,6 +17,7 @@
 #include "coding/reader.hpp"
 
 #include "geometry/angles.hpp"
+#include "geometry/mercator.hpp"
 #include "geometry/screenbase.hpp"
 
 #include "base/math.hpp"
@@ -54,6 +55,8 @@ double constexpr kMaxDrawnGrade = 0.7;
 double constexpr kLevelRoadHeight = 5.0;
 // How far from the center the slope of such a road is taken, less than half of its width.
 double constexpr kRoadSlopePixels = 4.0;
+// But at least so many metres: the heights have steps of half a metre, and the car would nod on each.
+double constexpr kRoadSlopeMetres = 15.0;
 
 /// \returns from 0 on the flat map to 1.
 double GetTiltShare(double tilt)
@@ -643,7 +646,10 @@ Arrow3d::Stance Arrow3d::GetStanceOnGround(ScreenBase const & screen, double pix
   {
     // Tunnels and bridges are narrow: in a bend the ends are beside the road, where the mountain is. So the slope is
     // the one close to the center.
-    double const nearby = arrow3d::kRoadSlopePixels * VisualParams::Instance().GetVisualScale();
+    double const cosLat = std::cos(math::DegToRad(mercator::YToLat(m_position.y)));
+    double const pixelsInMetre = mercator::Bounds::kDegreesInMeter / (cosLat * screen.GetScale());
+    double const nearby = std::max(arrow3d::kRoadSlopePixels * VisualParams::Instance().GetVisualScale(),
+                                   arrow3d::kRoadSlopeMetres * pixelsInMetre);
     double const slope = (getRise(direction, nearby) - getRise(direction + math::pi, nearby)) / (2.0 * nearby);
     frontRise += (slope * front - frontRise) * roadShare;
     rearRise += (-slope * rear - rearRise) * roadShare;

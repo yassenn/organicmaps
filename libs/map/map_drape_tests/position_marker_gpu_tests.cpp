@@ -799,6 +799,38 @@ UNIT_TEST(PositionMarkerGpu_CarStandsOnTheTerrain)
       TEST_ALMOST_EQUAL_ABS(getRise(sloping, front), -getRise(sloping, rear), 1.0, (size));
       TEST_GREATER(getRise(sloping, front), 2.0, (size));
 
+      // Along a tunnel that climbs by 2%, seen from close: it does not nod on the steps of the heights.
+      {
+        double constexpr kZoom = 18.0;
+        m2::RectI const rect(0, 0, 1080, 2400);
+        double const metre = mercator::Bounds::kDegreesInMeter / std::cos(math::DegToRad(mercator::YToLat(pos.y)));
+        auto const getClimb = [&](ScreenBase const & screen) { return getRise(screen, front) - getRise(screen, rear); };
+        double const exact = getClimb(MakeTerrainScreen(
+            std::make_shared<AnyField>(pos, [](m2::PointD const & m, bool) { return 400.0 + 0.02 * m.y; }), pos, 45.0,
+            1.0, rect, kZoom));
+        TEST_GREATER(exact, 0.5, (size));
+
+        auto screen = MakeTerrainScreen(nullptr, pos, 45.0, 1.0, rect, kZoom);
+        auto const request = df::TerrainRenderer::CalculatePatch(screen);
+        std::vector<float> const heights(df::TerrainPatch::kSide * df::TerrainPatch::kSide, 700.0f);
+        df::TerrainStructure tunnel;
+        for (double const y : {-150.0, 150.0})
+        {
+          tunnel.m_points.push_back(pos + m2::PointD(0.0, y) * metre);
+          tunnel.m_heights.push_back(static_cast<float>(400.0 + 0.02 * y));
+        }
+        screen.SetHeights(
+            std::make_shared<df::TerrainPatch>(request.m_origin, request.m_texelSize, heights, std::vector{tunnel}),
+            1.0);
+        for (double y = -30.0; y <= 30.0; y += 1.0)
+        {
+          shape->SetPosition(pos + m2::PointD(0.0, y) * metre);
+          TEST_GREATER(getClimb(screen), 0.5 * exact, (size, y));
+          TEST_LESS(getClimb(screen), 2.0 * exact, (size, y));
+        }
+        shape->SetPosition(pos);
+      }
+
       // A bridge shorter than the car, on a road that climbs.
       auto const bridge = MakeTerrainScreen(std::make_shared<AnyField>(pos, [](m2::PointD const & m, bool isRoad)
       { return 500.0 + 0.1 * m.y - (!isRoad && std::fabs(m.y) < 10.0 ? 30.0 : 0.0); }),
