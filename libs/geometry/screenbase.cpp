@@ -291,14 +291,19 @@ double ScreenBase::CalculateFOV(double scale) const
   // A perspective that is not the automatic one keeps the lens it was applied with.
   if (!m_isAutoPerspective)
     return m_isPerspective ? m_3dFOV : kPerspectiveAngleFOV;
-  if (m_autoTilt.m_chase <= 0.0 || scale >= kChaseStartTiltScale)
-    return kPerspectiveAngleFOV;
+  return kPerspectiveAngleFOV + (kChaseFOV - kPerspectiveAngleFOV) * GetChaseCloseness(scale);
+}
+
+double ScreenBase::GetChaseCloseness(double scale) const
+{
+  if (!m_isAutoPerspective || m_autoTilt.m_chase <= 0.0 || scale >= kChaseStartTiltScale)
+    return 0.0;
   double const k = scale <= kChaseFullTiltScale
                      ? 1.0
                      : std::log(kChaseStartTiltScale / scale) / std::log(kChaseStartTiltScale / kChaseFullTiltScale);
-  // As the heights: a hand tilt takes a part of the share and gives it back, and the lens does not follow that.
-  return kPerspectiveAngleFOV +
-         (kChaseFOV - kPerspectiveAngleFOV) * k * std::min(1.0, m_autoTilt.m_chase / kChaseHeightsShare);
+  // A hand tilt takes a part of the share and gives it back: the lens, the heights and the widths do not follow
+  // that.
+  return k * std::min(1.0, m_autoTilt.m_chase / kChaseHeightsShare);
 }
 
 // static
@@ -742,15 +747,8 @@ double ScreenBase::GetZScale() const
   double averageScale3d = m_isPerspective ? 2.7 : 1.0;
   // From as close as the chase view the heights are kChaseHeights of the real ones against the ground: a building
   // of one storey stands over a car there, and lower than that it looks like a kerb.
-  if (m_isPerspective && m_isAutoPerspective && m_autoTilt.m_chase > 0.0 && m_Scale < kChaseStartTiltScale)
-  {
-    double const k = m_Scale <= kChaseFullTiltScale ? 1.0
-                                                     : std::log(kChaseStartTiltScale / m_Scale) /
-                                                           std::log(kChaseStartTiltScale / kChaseFullTiltScale);
-    // A hand tilt takes a part of the share and gives it back: the heights do not follow that.
-    double const share = std::min(1.0, m_autoTilt.m_chase / kChaseHeightsShare);
-    averageScale3d += (1.0 / kChaseHeights - averageScale3d) * k * share;
-  }
+  if (m_isPerspective)
+    averageScale3d += (1.0 / kChaseHeights - averageScale3d) * GetChaseCloseness(m_Scale);
   return m_buildingsScale * 2.0 / (m_Scale * m_ViewportRect.SizeY() * averageScale3d);
 }
 

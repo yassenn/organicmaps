@@ -2272,7 +2272,7 @@ void FrontendRenderer::RefreshProjection(ScreenBase const & screen)
 void FrontendRenderer::RefreshZScale(ScreenBase const & screen)
 {
   m_frameValues.m_zScale = static_cast<float>(screen.GetZScale());
-  m_frameValues.m_lineWidthScale = static_cast<float>(GetMagnification(screen));
+  m_frameValues.m_lineWidthScale = static_cast<float>(GetLineWidthScale(screen));
 }
 
 void FrontendRenderer::RefreshPivotTransform(ScreenBase const & screen)

@@ -72,9 +72,11 @@ void InterpolateByZoom(SubrouteConstPtr const & subroute, ScreenBase const & scr
     halfWidthInPixel = &kRouteHalfWidthInPixelTransit;
 
   halfWidth = InterpolateByZoomLevels(index, lerpCoef, *halfWidthInPixel);
-  // Wider on the magnified map, as the roads under it, but by half: it is wider than they are before that.
+  // Wider on the magnified map, as the roads under it, but by half: it is wider than they are before that. In the
+  // chase view, where the roads are wider again, it stays a little wider than a street.
   halfWidth *= static_cast<float>(df::VisualParams::Instance().GetVisualScale() *
-                                  std::max(1.0, 0.5 * GetMagnification(screen)));
+                                  std::max(1.0, 0.5 * GetMagnification(screen)) *
+                                  std::lerp(1.0, kChaseRouteWidthScale, screen.GetChaseCloseness()));
 }
 
 void ClipBorders(std::vector<ArrowBorders> & borders)

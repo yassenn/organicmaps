@@ -157,6 +157,10 @@ public:
   static double GetMaxManualTilt();
   /// The field of view at the scale: narrower in the chase view, which looks through a long lens from far behind.
   double CalculateFOV(double scale) const;
+  /// How much of the chase view the view at the scale is, from 0 to 1: by the share of it and by how close the map
+  /// is. Its lens, heights and widths of the lines come with it.
+  double GetChaseCloseness(double scale) const;
+  double GetChaseCloseness() const { return GetChaseCloseness(m_Scale); }
   /// The angle of the chase view: the lowest without the sky.
   static double GetChaseTilt();
   /// The tilt of the chase view at the scale: GetChaseTilt() on a close map, the one for driving on a farther one.
@@ -186,8 +190,7 @@ public:
   static constexpr double kFarDepth = 32.0;
   // Farther the map is a line under the horizon, and its tiles would be those of whole regions.
   static constexpr double kMaxFarDepth = 256.0;
-  // The share of the chase view from which the heights and the lens are those of the chase view, see GetZScale()
-  // and CalculateFOV().
+  // The share of the chase view from which it is the chase view in full, see GetChaseCloseness().
   static constexpr double kChaseHeightsShare = 0.25;
   double GetFarDepth() const { return m_farDepth; }
   /// The distance of a point of the map from the eye along the sight, in the distances of the lower side of the
