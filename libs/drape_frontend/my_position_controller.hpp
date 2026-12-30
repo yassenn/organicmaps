@@ -123,6 +123,9 @@ public:
   void SetThirdPersonView(bool isEnabled, double viewWidthMeters);
   /// Whether the map is seen in the chase view of the third person now.
   bool IsChaseView() const;
+  /// Whether the map is also as close as the chase view brings it: a pinch or a block of the automatic zoom may
+  /// keep it farther for a while, and it is the driving view then.
+  bool IsChaseScale() const;
   /// The scale of the chase view, not positive while unknown.
   double GetChaseScale() const;
 
@@ -189,6 +192,11 @@ private:
 
   void CheckNotFollowRouting();
   void CheckBlockAutoZoom();
+  /// Brings a map that is as close as the chase view was back to an ordinary scale, now or at the return to the
+  /// position.
+  void LeaveChaseScale();
+  /// The zoom for a return to the position: the given one, or the one after the chase view when it is due.
+  int TakeZoomAfterChase(int zoomLevel);
   void CheckUpdateLocation();
 
   ref_ptr<DrapeNotifier> m_notifier;
@@ -231,6 +239,9 @@ private:
   bool m_isRouteOverview = false;
   bool m_isThirdPersonView = false;
   double m_chaseViewWidthMeters = 12.0;
+  double m_screenScale = 0.0;
+  // The chase view ended while the map was not following: its scale is left at the next return to the position.
+  bool m_isChaseScaleLeft = false;
   bool m_enableAutoZoomInRouting;
   double m_autoScale2d;
   double m_autoScale3d;

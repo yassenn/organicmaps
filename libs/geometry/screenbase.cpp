@@ -17,6 +17,10 @@ double constexpr kMaxPerspectiveAngle2 = math::pi * 55.0 / 180.0;
 double constexpr kMaxManualTilt = math::pi * 76.0 / 180.0;
 // The chase view looks along the road, 8 degrees from level: the end of the map is at 0.37 of the viewport then.
 double constexpr kChaseTilt = math::pi * 82.0 / 180.0;
+// Only a map as close as the chase view brings it is seen so low: farther, where a pinch or a block of the
+// automatic zoom may leave it, the view rises to the one for driving, or it would be a horizon of ordinary tiles.
+double constexpr kChaseFullTiltScale = 1.0e-6;
+double constexpr kChaseStartTiltScale = 4.0e-6;
 // The most the plane of the map is larger than the viewport. A view that needs more (from about 47 degrees, and
 // any size is not enough from 60 on) sees the end of the map, and the sky is over it, see GetSkyHeight(). It also
 // bounds the tiles a tilted view needs: 16 viewports, when 54 degrees without it took 88.
@@ -216,7 +220,7 @@ double ScreenBase::CalculatePerspectiveAngle(double scale) const
     return m_3dAngleX;
   else
     angle = m_autoTilt.m_close * CalculateAutoPerspectiveAngle(scale) +
-            m_autoTilt.m_driving * CalculateDrivingTiltLimit(scale) + m_autoTilt.m_chase * kChaseTilt;
+            m_autoTilt.m_driving * CalculateDrivingTiltLimit(scale) + m_autoTilt.m_chase * CalculateChaseTilt(scale);
 
   return angle < kMinTilt ? 0.0 : angle;
 }
@@ -244,6 +248,18 @@ void ScreenBase::SetAutoTilt(TiltShares const & tilt)
 double ScreenBase::GetChaseTilt()
 {
   return kChaseTilt;
+}
+
+// static
+double ScreenBase::CalculateChaseTilt(double scale)
+{
+  if (scale <= kChaseFullTiltScale)
+    return kChaseTilt;
+  double const driving = CalculateDrivingTiltLimit(scale);
+  if (scale >= kChaseStartTiltScale)
+    return driving;
+  double const k = std::log(kChaseStartTiltScale / scale) / std::log(kChaseStartTiltScale / kChaseFullTiltScale);
+  return driving + (kChaseTilt - driving) * k;
 }
 
 // static

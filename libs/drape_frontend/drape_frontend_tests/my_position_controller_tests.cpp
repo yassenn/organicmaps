@@ -305,10 +305,14 @@ UNIT_CLASS_TEST(VisualParamsFixture, ChaseView_DistanceAndTilt)
   TEST_ALMOST_EQUAL_ABS(listener.m_autoScale, scaleAt12, 1e-3 * scaleAt12, ());
   TEST_ALMOST_EQUAL_ABS(controller.GetChaseScale(), scaleAt12, 1e-3 * scaleAt12, ());
 
-  // Off again: the driving view.
+  // Off again: the driving view, and the map, as close as the view had it, is not left there.
+  auto const close = MakeScreen(scaleAt12, df::AutoTilt::Flat);
+  controller.OnUpdateScreen(close);
+  TEST(controller.IsChaseScale(), ());
   listener.m_zoomLevel = 0;
   controller.SetThirdPersonView(false, 12.0);
   TEST_EQUAL(listener.m_zoomLevel, 17, ());
+  TEST(!controller.IsChaseScale(), ());
   TEST(!controller.IsChaseView(), ());
   TEST(controller.GetAutoTilt() == df::AutoTilt::Driving, ());
   listener.m_autoScale = 0.0;
@@ -331,6 +335,52 @@ UNIT_CLASS_TEST(VisualParamsFixture, ChaseView_DistanceAndTilt)
   controller.DeactivateRouting();
   TEST(!controller.IsChaseView(), ());
   TEST_EQUAL(listener.m_zoomLevel, 17, ());
+
+  // A map the user brought farther is left where it is.
+  controller.ActivateRouting(17 /* zoomLevel */, true /* enableAutoZoom */, true /* isArrowGlued */);
+  TEST(controller.IsChaseView(), ());
+  controller.OnUpdateScreen(MakeScreen(1.0e-4, df::AutoTilt::Flat));
+  TEST(!controller.IsChaseScale(), ());
+  listener.m_zoomLevel = 0;
+  controller.DeactivateRouting();
+  TEST_EQUAL(listener.m_zoomLevel, df::kDoNotChangeZoom, ());
+}
+
+// A route started while the map follows without turning: the chase view does not wait for the block of the
+// automatic zoom. A dragged map takes the ordinary scale at its return when the view ended meanwhile.
+UNIT_CLASS_TEST(VisualParamsFixture, ChaseView_StartAndReturn)
+{
+  ViewListener listener;
+  df::MyPositionController controller(
+      {location::Follow, 0.0 /* timeInBackground */, {}, false /* isRoutingActive */, true, {}}, nullptr);
+  controller.SetListener(make_ref(&listener));
+  controller.EnablePerspectiveInRouting(true);
+  controller.SetThirdPersonView(true, 12.0);
+  auto const screen = MakeScreen(1.0e-5, df::AutoTilt::Flat);
+  controller.OnUpdateScreen(screen);
+  controller.OnLocationUpdate(MakeFix(1.0, 0.0), true /* isNavigable */, screen);
+  TEST_EQUAL(controller.GetCurrentMode(), location::Follow, ());
+
+  controller.ActivateRouting(17 /* zoomLevel */, true /* enableAutoZoom */, true /* isArrowGlued */);
+  TEST(controller.IsChaseView(), ());
+  listener.m_autoScale = 0.0;
+  controller.OnLocationUpdate(MakeFix(2.0, 0.0), true /* isNavigable */, screen);
+  controller.FollowPosition();
+  TEST_ALMOST_EQUAL_ABS(listener.m_autoScale, controller.GetChaseScale(), 1e-12, ());
+  TEST_GREATER(listener.m_autoScale, 0.0, ());
+
+  // Dragged away in the chase view, which is then turned off.
+  auto const close = MakeScreen(listener.m_autoScale, df::AutoTilt::Flat);
+  controller.OnUpdateScreen(close);
+  controller.StopLocationFollow();
+  TEST_EQUAL(controller.GetCurrentMode(), location::NotFollow, ());
+  listener.m_zoomLevel = 0;
+  controller.SetThirdPersonView(false, 12.0);
+  TEST_EQUAL(listener.m_zoomLevel, 0, ("Nothing moves a dragged map"));
+  controller.NextMode(close);
+  TEST_EQUAL(controller.GetCurrentMode(), location::FollowAndRotate, ());
+  TEST_EQUAL(listener.m_zoomLevel, 17, ());
+  controller.DeactivateRouting();
 }
 
 // The automatic zoom gets into the chase view, a hundred times closer, in seconds, and small steps take as before.
