@@ -3846,8 +3846,7 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Rank)
   auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
   {
     builder.Add(city);
-    for (auto const * poi :
-         {&port, &parking, &marina, &restaurant, &church, &station, &otherStation, &ferry, &tickets})
+    for (auto const * poi : {&port, &parking, &marina, &restaurant, &church, &station, &otherStation, &ferry, &tickets})
       builder.Add(*poi);
   });
 
@@ -3863,8 +3862,8 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Rank)
   {
     auto const request = MakeRequest(query, locale);
     auto const & results = request->Results();
-    auto const it = std::find_if(results.begin(), results.end(), [&](Result const & r)
-    { return ResultsMatch({r}, {ExactMatch(countryId, feature)}); });
+    auto const it = std::find_if(results.begin(), results.end(),
+                                 [&](Result const & r) { return ResultsMatch({r}, {ExactMatch(countryId, feature)}); });
     return std::distance(results.begin(), it);
   };
 
@@ -3873,7 +3872,8 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Rank)
   {
     SetViewport(ll, 10000 /* radiusM */);
 
-    // "Ferry" is matched by the type only, so the order is by types like for any category: "Tickets Ferry" can be first.
+    // "Ferry" is matched by the type only, so the order is by types like for any category: "Tickets Ferry" can be
+    // first.
     TEST_LESS_OR_EQUAL(getPosition("Algeciras ferry ", "en", ferry), 1, (ll));
 
     testFirst("puerto de Algeciras", "es", port);
@@ -4196,8 +4196,8 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Category)
   }
 }
 
-// Places matched by the type only, and other types with the requested words in the name (bus stop), have no preference by
-// the city in the name. So real hospitals are not worse than they are without this preference.
+// Places matched by the type only, and other types with the requested words in the name (bus stop), have no preference
+// by the city in the name. So real hospitals are not worse than they are without this preference.
 UNIT_CLASS_TEST(ProcessorTest, CityInName_CategoryByAddress)
 {
   using namespace mercator;
@@ -4338,8 +4338,10 @@ UNIT_CLASS_TEST(ProcessorTest, Port_NoPuerto)
   using namespace mercator;
 
   // Places with "Puerto" are nearer.
-  TestStreet const puertoStreet({FromLatLon(36.131, -5.451), FromLatLon(36.131, -5.449)}, "Calle Puerto Real", "default");
-  TestStreet const portugalStreet({FromLatLon(36.180, -5.451), FromLatLon(36.180, -5.449)}, "Calle Portugal", "default");
+  TestStreet const puertoStreet({FromLatLon(36.131, -5.451), FromLatLon(36.131, -5.449)}, "Calle Puerto Real",
+                                "default");
+  TestStreet const portugalStreet({FromLatLon(36.180, -5.451), FromLatLon(36.180, -5.449)}, "Calle Portugal",
+                                  "default");
   TestPOI puertoBar(FromLatLon(36.132, -5.450), "Bar El Puerto", "default");
   puertoBar.SetTypes({{"amenity", "bar"}});
   TestPOI portBar(FromLatLon(36.500, -5.450), "Port Side", "default");
@@ -4727,6 +4729,112 @@ UNIT_CLASS_TEST(ProcessorTest, LinkWord_City)
   SetViewport(ms::LatLon(48.0, 2.0), 10000 /* radiusM */);
   testFirst("port of spa", city);
   testFirst("city of lond", cityOfLondon);
+}
+
+// Stops and taxi ranks called after a hospital are not better than hospitals for the "hospital algeciras" query.
+UNIT_CLASS_TEST(ProcessorTest, CategoryInTown_Stops)
+{
+  using namespace mercator;
+
+  TestCity city(FromLatLon(36.131, -5.447), "Algeciras", "default", 100 /* rank */);
+  // Has no hospitals. The one of the namesake is on the other side of the ocean.
+  TestCity valencia(FromLatLon(39.47, -0.376), "Valencia", "default", 100 /* rank */);
+  TestCity valenciaFar(FromLatLon(10.17, -68.0), "Valencia", "default", 100 /* rank */);
+
+  auto const makePlace = [](double lat, double lon, std::string const & name, base::StringIL type)
+  {
+    TestPOI poi(FromLatLon(lat, lon), name, "default");
+    poi.SetTypes({type});
+    return poi;
+  };
+  auto const hospital = makePlace(36.1109, -5.4437, "Hospital Universitario Punta de Europa", {"amenity", "hospital"});
+  auto const hospitalFar = makePlace(36.1854, -5.4309, "Quirónsalud Campo de Gibraltar", {"amenity", "hospital"});
+  auto const stop1 = makePlace(36.1310, -5.4471, "Hospital - Consultas Externas", {"highway", "bus_stop"});
+  auto const stop2 = makePlace(36.1312, -5.4471, "Hospital - Urgencias", {"highway", "bus_stop"});
+  auto const stop3 = makePlace(36.1313, -5.4471, "Hospital", {"highway", "bus_stop"});
+  auto const stop4 = makePlace(36.1314, -5.4471, "Hospital de Algeciras", {"highway", "bus_stop"});
+  auto const tram = makePlace(36.1315, -5.4471, "Hospital Norte", {"railway", "tram_stop"});
+  auto const taxi = makePlace(36.1316, -5.4471, "Hospital Quirón", {"amenity", "taxi"});
+  auto const train = makePlace(36.1330, -5.4530, "Algeciras-Paco de Lucía", {"railway", "station"});
+  auto const buses = makePlace(36.1320, -5.4520, "San Bernardo", {"amenity", "bus_station"});
+  auto const stationStop = makePlace(36.1311, -5.4472, "Estación de Autobuses", {"highway", "bus_stop"});
+  TestPOI metro(FromLatLon(36.1500, -5.4600), "Hospital", "default");
+  metro.SetTypes({{"railway", "station", "subway"}});
+
+  auto const stopValencia = makePlace(39.47, -0.377, "Hospital Clínic", {"highway", "bus_stop"});
+  auto const hospitalValenciaFar = makePlace(10.17, -68.01, "Ángel Larralde", {"amenity", "hospital"});
+
+  BuildWorld([&](TestMwmBuilder & builder)
+  {
+    builder.Add(city);
+    builder.Add(valencia);
+    builder.Add(valenciaFar);
+  });
+  auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(city);
+    builder.Add(valencia);
+    builder.Add(valenciaFar);
+    for (auto const * poi : {&hospital, &hospitalFar, &stop1, &stop2, &stop3, &stop4, &tram, &taxi, &train, &buses,
+                             &stationStop, &metro, &stopValencia, &hospitalValenciaFar})
+    {
+      builder.Add(*poi);
+    }
+  });
+
+  std::vector<Result> results;
+  auto const search = [&](std::string const & query)
+  {
+    auto const request = MakeRequest(query, "es");
+    results = request->Results();
+    base::EraseIf(results, [](Result const & r) { return r.IsSuggest(); });
+  };
+  auto const getPosition = [&](TestFeature const & feature)
+  {
+    auto const it = std::find_if(results.begin(), results.end(),
+                                 [&](Result const & r) { return ResultsMatch({r}, {ExactMatch(countryId, feature)}); });
+    TEST(it != results.end(), (feature, results));
+    return std::distance(results.begin(), it);
+  };
+
+  // Algeciras, Barcelona.
+  for (auto const & ll : {ms::LatLon(36.13, -5.45), ms::LatLon(41.39, 2.17)})
+  {
+    SetViewport(ll, 10000 /* radiusM */);
+
+    for (auto const * query :
+         {"hospital algeciras", "hospital algeciras ", "hospital de algeciras ", "algeciras hospital "})
+    {
+      search(query);
+      auto const last = std::max(getPosition(hospital), getPosition(hospitalFar));
+      for (auto const * poi : {&stop1, &stop2, &stop3, &stop4, &tram, &taxi})
+        TEST_LESS(last, getPosition(*poi), (query, ll, *poi, results));
+      // Not a stop, so keeps its place.
+      TEST_LESS(getPosition(metro), getPosition(hospital), (query, ll, results));
+    }
+
+    search("estación algeciras ");
+    TEST_LESS(getPosition(train), getPosition(stationStop), (ll, results));
+    TEST_LESS(getPosition(buses), getPosition(stationStop), (ll, results));
+
+    // Stops are requested.
+    search("parada hospital algeciras ");
+    TEST_LESS(getPosition(stop1), 6, (ll, results));
+    search("taxi hospital algeciras ");
+    TEST_EQUAL(getPosition(taxi), 0, (ll, results));
+    search("estación de autobuses algeciras ");
+    TEST_EQUAL(getPosition(stationStop), 0, (ll, results));
+
+    // All words of the name are typed.
+    search("hospital urgencias algeciras ");
+    TEST_EQUAL(getPosition(stop2), 0, (ll, results));
+    search("hospital consultas externas algeciras ");
+    TEST_EQUAL(getPosition(stop1), 0, (ll, results));
+
+    // No hospitals near the stop.
+    search("hospital valencia ");
+    TEST_LESS(getPosition(stopValencia), getPosition(hospitalValenciaFar), (ll, results));
+  }
 }
 
 }  // namespace processor_test
