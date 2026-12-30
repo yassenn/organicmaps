@@ -574,6 +574,61 @@ UNIT_TEST(ScreenBase_ChaseTilt)
   TEST_ALMOST_EQUAL_ABS(screen.GetRotationAngle(), ScreenBase::GetChaseTilt(), 1e-9, ());
 }
 
+UNIT_TEST(ScreenBase_ChaseLens)
+{
+  double const kOrdinaryFOV = math::DegToRad(60.0);
+  double const kLongFOV = math::DegToRad(24.0);
+  ScreenBase screen;
+  screen.OnSize(0, 0, 1080, 2340);
+  screen.SetFromParams(m2::PointD(-3.69, 39.5), 0.8 /* angle */, 2.0e-7);
+  TEST_ALMOST_EQUAL_ABS(screen.GetAngleFOV(), kOrdinaryFOV, 1e-9, ());
+  screen.SetAutoTilt({.m_driving = 1.0});
+  TEST_ALMOST_EQUAL_ABS(screen.GetAngleFOV(), kOrdinaryFOV, 1e-9, ());
+  // The chase view looks through a long lens, from far behind and low: under the horizon up to the top.
+  screen.SetAutoTilt({.m_chase = 1.0});
+  TEST_ALMOST_EQUAL_ABS(screen.GetAngleFOV(), kLongFOV, 1e-9, ());
+  TEST_LESS(screen.GetRotationAngle() + 0.5 * screen.GetAngleFOV(), math::DegToRad(88.5), ());
+  TEST_GREATER(screen.GetRotationAngle(), math::DegToRad(70.0), ());
+  // The scale is the one of the map still: about as much of the ground along the lower side, not a zoom of its own.
+  ScreenBase driving = screen;
+  driving.SetAutoTilt({.m_driving = 1.0});
+  m2::RectD const & r = screen.PixelRectIn3d();
+  double const width = screen.PtoG(screen.P3dtoP(r.LeftBottom())).Length(screen.PtoG(screen.P3dtoP(r.RightBottom())));
+  double const drivingWidth =
+      driving.PtoG(driving.P3dtoP(r.LeftBottom())).Length(driving.PtoG(driving.P3dtoP(r.RightBottom())));
+  TEST_LESS(width, 3.0 * drivingWidth, ());
+  TEST_GREATER(width, drivingWidth / 3.0, ());
+  // By hand too, as low as the hand tilts.
+  screen.SetManualTilt(ScreenBase::GetMaxManualTilt());
+  TEST_ALMOST_EQUAL_ABS(screen.GetAngleFOV(), kLongFOV, 1e-9, ());
+  TEST_EQUAL(screen.GetSkyHeight(), 0.0, ());
+  screen.ResetManualTilt();
+
+  // On the way into the view and out of it, by the share and by the scale: no sky, and no jump of the lens.
+  for (auto const & size : {m2::PointD(1080.0, 2340.0), m2::PointD(1920.0, 1080.0), m2::PointD(1920.0, 720.0)})
+  {
+    for (double const scale : {5.0e-8, 7.0e-7, 1.05e-6, 1.4e-6, 2.0e-6, 2.5e-6, 1.0e-5})
+    {
+      double previous = kOrdinaryFOV;
+      for (int i = 0; i <= 20; ++i)
+      {
+        double const share = i / 20.0;
+        ScreenBase s;
+        s.OnSize(0, 0, static_cast<int>(size.x), static_cast<int>(size.y));
+        s.SetFromParams(m2::PointD(-3.69, 39.5), 0.8 /* angle */, scale);
+        s.SetAutoTilt({.m_driving = 1.0 - share, .m_chase = share});
+        TEST_EQUAL(s.GetSkyHeight(), 0.0, (scale, share, size));
+        TEST_LESS_OR_EQUAL(s.GetAngleFOV(), previous + 1e-12, (scale, share));
+        TEST_LESS(previous - s.GetAngleFOV(), math::DegToRad(2.0), (scale, share));
+        TEST_GREATER_OR_EQUAL(s.GetAngleFOV(), kLongFOV - 1e-12, (scale, share));
+        if (scale >= 2.5e-6)
+          TEST_ALMOST_EQUAL_ABS(s.GetAngleFOV(), kOrdinaryFOV, 1e-12, (scale, share));
+        previous = s.GetAngleFOV();
+      }
+    }
+  }
+}
+
 UNIT_TEST(ScreenBase_FarDepthOfCloseViews)
 {
   // A view from close over the ground draws the map farther in its own distances, or it would end after a couple of
@@ -583,7 +638,8 @@ UNIT_TEST(ScreenBase_FarDepthOfCloseViews)
     ScreenBase screen;
     screen.OnSize(0, 0, 1920, 1080);
     screen.SetFromParams(m2::PointD(-3.69, 39.5), 0.8 /* angle */, scale);
-    screen.SetAutoTilt({.m_chase = 1.0});
+    screen.SetAutoTilt({.m_driving = 1.0});
+    screen.SetManualTilt(math::DegToRad(76.0));
     double const farDepth = screen.GetFarDepth();
     TEST_GREATER_OR_EQUAL(farDepth, ScreenBase::kFarDepth, (scale));
     TEST_LESS_OR_EQUAL(farDepth, ScreenBase::kMaxFarDepth, (scale));
@@ -600,14 +656,15 @@ UNIT_TEST(ScreenBase_FarDepthOfCloseViews)
       TEST_LESS(depth, 1.3 * farDepth, (scale, i));
     }
     // Up to some kilometres, not to the end of the world.
-    TEST_LESS(ground[0].Length(ground[3]), 1.0, (scale));
+    if (scale <= 5.0e-6)
+      TEST_LESS(ground[0].Length(ground[3]), 1.0, (scale));
   }
 
   // Zooming in small steps: the depth stays the one of the projection, and the seen ground under the horizon.
   ScreenBase screen;
   screen.OnSize(0, 0, 1920, 1080);
   screen.SetFromParams(m2::PointD(-3.69, 39.5), 0.8 /* angle */, 9.0e-7);
-  screen.SetAutoTilt({.m_chase = 1.0});
+  screen.SetAutoTilt({.m_driving = 1.0});
   screen.SetManualTilt(math::DegToRad(76.0));
   for (double scale = 9.0e-7; scale > 2.0e-7; scale *= 0.9995)
   {

@@ -942,6 +942,7 @@ UNIT_CLASS_TEST(VisualParamsFixture, Terrain_ChaseViewTiles)
     TEST_LESS(tiles.size(), 60, (scale));
     TEST_GREATER(tiles.size(), 0, (scale));
 
+    screen.SetAutoTilt({.m_driving = 1.0});
     screen.SetManualTilt(math::DegToRad(76.0));
     tiles.clear();
     CalcTilesCoverageByDistance(screen, 20 /* tileZoom */, tiles);
