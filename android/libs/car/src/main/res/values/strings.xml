@@ -114,7 +114,6 @@
     <!-- SECTION: Hazards (Scar Hazard Maps) -->
     <string name="hazards_screen_title">Hazards</string>
     <string name="hazards_none_nearby">No hazards nearby</string>
-    <string name="hazards_row_title_prefix">Upcoming:</string>
     <string name="hazards_radar_here">Radar here</string>
     <string name="hazards_radar_here_saved">Radar saved</string>
     <string name="hazards_radar_here_already">This radar is already in the app</string>
@@ -124,9 +123,11 @@
     <string name="hazards_radar_here_undo">Undo</string>
     <string name="hazards_radar_here_removed">Radar removed</string>
     <string name="hazards_radar_here_remove_failed">Couldn\'t remove the radar. Tap it on the phone\'s map.</string>
-    <!-- Length of a radar zone still to drive. -->
-    <string name="hazards_warning_zone">next %1$d km</string>
-    <string name="hazards_warning_zone_approximate">approximate, next %1$d km</string>
+    <!-- The distance is first: a narrow car screen cuts off the end. 450 m: fixed camera -->
+    <string name="hazards_warning_at">%1$d m: %2$s</string>
+    <!-- Length of a radar zone still to drive, then its type. -->
+    <string name="hazards_warning_zone">Next %1$d km: %2$s</string>
+    <string name="hazards_warning_zone_approximate">Next %1$d km: %2$s, approximate</string>
     <!-- Speed limit of the road, with its unit: Speed limit: 90 km/h -->
     <string name="hazards_warning_speed_limit">Speed limit: %1$s</string>
 </resources>

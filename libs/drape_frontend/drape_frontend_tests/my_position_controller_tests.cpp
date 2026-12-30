@@ -1,5 +1,6 @@
 #include "testing/testing.hpp"
 
+#include "drape_frontend/animation_system.hpp"
 #include "drape_frontend/drape_frontend_tests/visual_params_fixture.hpp"
 #include "drape_frontend/frontend_renderer.hpp"
 #include "drape_frontend/my_position_controller.hpp"
@@ -11,7 +12,9 @@
 
 #include "base/logging.hpp"
 #include "base/math.hpp"
+#include "base/scope_guard.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace my_position_controller_tests
@@ -242,6 +245,55 @@ UNIT_CLASS_TEST(VisualParamsFixture, RoadGrade_TurnsTheMarkerSmoothly)
   advanceTo(-0.2, -math::DegToRad(15.0));
   // Off the route or no heights.
   advanceTo({}, 0.0);
+}
+
+// The line of the route starts at the marker, which is still on its way to the last position.
+UNIT_CLASS_TEST(VisualParamsFixture, DistanceBehindUpdate_IsWhereTheMarkerIsDrawn)
+{
+  SCOPE_GUARD(finish, [] { df::AnimationSystem::Instance().Advance(100.0); });
+  auto const screen = MakeScreen(1.0e-6, df::AutoTilt::Flat);
+  double constexpr kFrame = 1.0 / 30.0;
+  double constexpr kSpeedMps = 40.0 / 3.6;
+  // North and south-west.
+  for (double const azimuth : {0.0, 225.0})
+  {
+    df::MyPositionController controller(
+        {location::NotFollow, 0.0 /* timeInBackground */, {}, true /* isRoutingActive */, false, {}}, nullptr);
+    controller.OnUpdateScreen(screen);
+    TEST_EQUAL(controller.GetDistanceBehindUpdate(), 0.0, ());
+    m2::PointD const start = mercator::FromLatLon(36.1, -5.45);
+    double const mercatorInMetre = mercator::MetersToXY(-5.45, 36.1, 1.0).SizeX() * 0.5;
+    m2::PointD const direction(std::sin(math::DegToRad(azimuth)), std::cos(math::DegToRad(azimuth)));
+    double maxBehindM = 0.0;
+    for (int frame = 0; frame < 150; ++frame)
+    {
+      df::AnimationSystem::Instance().Advance(kFrame);
+      double const metres = (frame / 6) * 0.2 * kSpeedMps;
+      m2::PointD const position = start + direction * (metres * mercatorInMetre);
+      if (frame % 6 == 0)
+      {
+        auto fix = MakeFix(1.0 + frame * kFrame, 40.0);
+        fix.m_latitude = mercator::YToLat(position.y);
+        fix.m_longitude = mercator::XToLon(position.x);
+        fix.m_bearing = azimuth;
+        controller.OnLocationUpdate(fix, true /* isNavigable */, screen);
+      }
+      double const behind = controller.GetDistanceBehindUpdate();
+      TEST_LESS(controller.GetDrawablePosition().Length(position - direction * behind), 0.05 * mercatorInMetre,
+                (azimuth, frame));
+      maxBehindM = std::max(maxBehindM, behind / mercatorInMetre);
+    }
+    LOG(LINFO, ("The marker is up to", maxBehindM, "m behind"));
+    TEST_GREATER(maxBehindM, 1.0, ());
+    TEST_LESS(maxBehindM, 0.6 * kSpeedMps, ());
+
+    // Another place: the line does not go back there.
+    auto fix = MakeFix(100.0, 40.0);
+    fix.m_latitude = 36.2;
+    controller.OnLocationUpdate(fix, true /* isNavigable */, screen);
+    TEST_EQUAL(controller.GetDistanceBehindUpdate(), 0.0, ());
+    df::AnimationSystem::Instance().Advance(100.0);
+  }
 }
 }  // namespace my_position_controller_tests
 

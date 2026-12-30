@@ -41,6 +41,8 @@ double const kGpsBearingLifetimeSec = 3.0;
 // so the marker is still moving when it gets its next target. With a shorter move it stops and starts every time, on a
 // busy phone that draws few frames too: there the next one may come after 0.4 s.
 double const kPositionUpdateDurationSec = 0.5;
+// The marker is never so far behind just because it is moving: at 250 km/h it is about 40 m.
+double const kMaxDistanceBehindM = 100.0;
 
 // In this time the marker does two thirds of its way to the pitch of the road.
 double const kPitchSmoothingSec = 0.5;
@@ -899,6 +901,19 @@ double MyPositionController::GetDrawableAzimut()
     return m_oldDrawDirection;
 
   return m_drawDirection;
+}
+
+double MyPositionController::GetDistanceBehindUpdate()
+{
+  m2::PointD const drawn = GetDrawablePosition();
+  if (!m_isPositionAssigned || mercator::DistanceOnEarth(drawn, m_fixPosition) > kMaxDistanceBehindM)
+    return 0.0;
+
+  m2::PointD const way = m_fixPosition - drawn;
+  // In a sharp turn the drawn direction is not the one of the update yet.
+  auto const isAlong = [&way](double azimuth) { return way.x * std::sin(azimuth) + way.y * std::cos(azimuth) >= 0.0; };
+  bool const isBehind = isAlong(GetDrawableAzimut()) || isAlong(m_drawDirection);
+  return isBehind ? way.Length() : -way.Length();
 }
 
 void MyPositionController::CreateAnim(m2::PointD const & oldPos, double oldAzimut, ScreenBase const & screen,
