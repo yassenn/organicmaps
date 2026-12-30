@@ -16,7 +16,7 @@ double constexpr kMaxPerspectiveAngle2 = math::pi * 55.0 / 180.0;
 // viewport, and lower than this the middle, which the map is turned and tilted around, would be in the sky.
 double constexpr kMaxManualTilt = math::pi * 76.0 / 180.0;
 // The chase view is the lowest view without the sky: the top of the screen is 2 degrees under the horizon, and the
-// ground there 25 times as far as at the bottom, which is nearer than kFarDepth.
+// ground there nearer than kFarDepth.
 // With its long lens, kChaseFOV: the camera is far behind and low, and the top of the screen still 2 degrees under
 // the horizon.
 double constexpr kChaseFOV = math::pi * 24.0 / 180.0;
@@ -98,6 +98,10 @@ ScreenBase::ScreenBase(ScreenBase const & s, m2::PointD const & org, double scal
 
 void ScreenBase::UpdateDependentParameters()
 {
+  // The lens first: the pixel rect depends on it.
+  double const fov = CalculateFOV(m_Scale);
+  bool const isFOVChanged = std::fabs(fov - m_3dFOV) > 1e-9;
+  m_3dFOV = fov;
   m_PixelRect = CalculatePixelRect(m_Scale);
 
   m_PtoG = math::Shift(         /// 5. shifting on (E0, N0)
@@ -123,9 +127,6 @@ void ScreenBase::UpdateDependentParameters()
   m_ClipRect = m_GlobalRect.GetGlobalRect();
 
   double constexpr kEps = 1.0E-5;
-  double const fov = CalculateFOV(m_Scale);
-  bool const isFOVChanged = std::fabs(fov - m_3dFOV) > 1e-6;
-  m_3dFOV = fov;
   double const angle = CalculatePerspectiveAngle(m_Scale);
   m_isPerspective = angle > 0.0;
   // The far depth is the one the projection was made with: it follows the scale in steps, not in every trifle.
@@ -287,12 +288,17 @@ double ScreenBase::CalculateChaseTilt(double scale)
 
 double ScreenBase::CalculateFOV(double scale) const
 {
-  if (!m_isAutoPerspective || m_autoTilt.m_chase <= 0.0 || scale >= kChaseStartTiltScale)
+  // A perspective that is not the automatic one keeps the lens it was applied with.
+  if (!m_isAutoPerspective)
+    return m_isPerspective ? m_3dFOV : kPerspectiveAngleFOV;
+  if (m_autoTilt.m_chase <= 0.0 || scale >= kChaseStartTiltScale)
     return kPerspectiveAngleFOV;
   double const k = scale <= kChaseFullTiltScale
                      ? 1.0
                      : std::log(kChaseStartTiltScale / scale) / std::log(kChaseStartTiltScale / kChaseFullTiltScale);
-  return kPerspectiveAngleFOV + (kChaseFOV - kPerspectiveAngleFOV) * k * m_autoTilt.m_chase;
+  // As the heights: a hand tilt takes a part of the share and gives it back, and the lens does not follow that.
+  return kPerspectiveAngleFOV +
+         (kChaseFOV - kPerspectiveAngleFOV) * k * std::min(1.0, m_autoTilt.m_chase / kChaseHeightsShare);
 }
 
 // static

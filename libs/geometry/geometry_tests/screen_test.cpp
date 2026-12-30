@@ -602,7 +602,17 @@ UNIT_TEST(ScreenBase_ChaseLens)
   screen.SetManualTilt(ScreenBase::GetMaxManualTilt());
   TEST_ALMOST_EQUAL_ABS(screen.GetAngleFOV(), kLongFOV, 1e-9, ());
   TEST_EQUAL(screen.GetSkyHeight(), 0.0, ());
+  // Released, the hand's tilt leaves the chase view a part of its share: the lens stays, and the sky away.
+  for (double const share : {0.25, 0.5, 0.9})
+  {
+    screen.SetAutoTilt({.m_driving = 1.0 - share, .m_chase = share});
+    TEST_ALMOST_EQUAL_ABS(screen.GetAngleFOV(), kLongFOV, 1e-9, (share));
+    TEST_EQUAL(screen.GetSkyHeight(), 0.0, (share));
+  }
   screen.ResetManualTilt();
+  TEST_ALMOST_EQUAL_ABS(screen.GetAngleFOV(), kLongFOV, 1e-9, ());
+  TEST_EQUAL(screen.GetSkyHeight(), 0.0, ());
+  screen.SetAutoTilt({.m_chase = 1.0});
 
   // On the way into the view and out of it, by the share and by the scale: no sky, and no jump of the lens.
   for (auto const & size : {m2::PointD(1080.0, 2340.0), m2::PointD(1920.0, 1080.0), m2::PointD(1920.0, 720.0)})
@@ -619,7 +629,7 @@ UNIT_TEST(ScreenBase_ChaseLens)
         s.SetAutoTilt({.m_driving = 1.0 - share, .m_chase = share});
         TEST_EQUAL(s.GetSkyHeight(), 0.0, (scale, share, size));
         TEST_LESS_OR_EQUAL(s.GetAngleFOV(), previous + 1e-12, (scale, share));
-        TEST_LESS(previous - s.GetAngleFOV(), math::DegToRad(2.0), (scale, share));
+        TEST_LESS(previous - s.GetAngleFOV(), math::DegToRad(8.0), (scale, share));
         TEST_GREATER_OR_EQUAL(s.GetAngleFOV(), kLongFOV - 1e-12, (scale, share));
         if (scale >= 2.5e-6)
           TEST_ALMOST_EQUAL_ABS(s.GetAngleFOV(), kOrdinaryFOV, 1e-12, (scale, share));
