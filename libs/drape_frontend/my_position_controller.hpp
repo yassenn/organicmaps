@@ -117,13 +117,14 @@ public:
   /// In the Follow mode the map is moved to a center calculated for the tilt of that moment, so it waits.
   void SetTiltChanging(bool isChanging) { m_isTiltChanging = isChanging; }
   void EnableAutoZoomInRouting(bool enableAutoZoom);
-  /// The third-person view: with the automatic zoom the tilted camera follows closer behind the position, so
-  /// the position is larger and the ground rises higher around it.
-  /// The third person: while a route is followed the camera is low behind the position and looks along the road.
+  /// The third person: while a route is followed with the automatic zoom, the camera is low behind the position and
+  /// looks along the road.
   /// @param viewWidthMeters How much of the road is across the lower side of the screen: the distance of the camera.
   void SetThirdPersonView(bool isEnabled, double viewWidthMeters);
   /// Whether the map is seen in the chase view of the third person now.
   bool IsChaseView() const;
+  /// The scale of the chase view, not positive while unknown.
+  double GetChaseScale() const;
 
   void StopLocationFollow();
   void NextMode(ScreenBase const & screen);

@@ -776,9 +776,13 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
     {
       double const zoom = GetNormalizedZoomLevel(screen.GetScale(), arrow3d::kArrow3dMinZoom);
       arrowScale *= GetVolumeScale(screen.GetRotationAngle(), zoom);
-      // In pixels of the map plane at the marker, as the sizes below are.
-      if (m_realLength > 0.0 && m_meshScale.y > 0.0f)
-        arrowScale = std::max(arrowScale, pass.m_scaleFactor * m_realLength / screen.GetScale() / m_meshScale.y);
+    }
+    // In pixels of the map plane at the marker, as the sizes below are. The flat arrow, wider than a car against
+    // its length, by half of it.
+    if (m_realLength > 0.0 && m_meshScale.y > 0.0f)
+    {
+      double const length = m_isFlat ? 0.5 * m_realLength : m_realLength;
+      arrowScale = std::max(arrowScale, pass.m_scaleFactor * length / screen.GetScale() / m_meshScale.y);
     }
   }
 

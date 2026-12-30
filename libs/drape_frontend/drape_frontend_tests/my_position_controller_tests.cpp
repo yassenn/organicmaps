@@ -297,14 +297,40 @@ UNIT_CLASS_TEST(VisualParamsFixture, ChaseView_DistanceAndTilt)
   chase.SetAutoTilt({.m_chase = 1.0});
   TEST_ALMOST_EQUAL_ABS(chase.GetRotationAngle(), ScreenBase::GetChaseTilt(), 1e-9, ());
 
+  // A standing position keeps the distance too, and the width of the screen of that moment counts.
+  controller.SetThirdPersonView(true, 12.0);
+  listener.m_autoScale = 0.0;
+  controller.OnLocationUpdate(MakeFix(150.0, 0.0), true /* isNavigable */, screen);
+  controller.FollowPosition();
+  TEST_ALMOST_EQUAL_ABS(listener.m_autoScale, scaleAt12, 1e-3 * scaleAt12, ());
+  TEST_ALMOST_EQUAL_ABS(controller.GetChaseScale(), scaleAt12, 1e-3 * scaleAt12, ());
+
   // Off again: the driving view.
+  listener.m_zoomLevel = 0;
   controller.SetThirdPersonView(false, 12.0);
+  TEST_EQUAL(listener.m_zoomLevel, 17, ());
   TEST(!controller.IsChaseView(), ());
   TEST(controller.GetAutoTilt() == df::AutoTilt::Driving, ());
   listener.m_autoScale = 0.0;
   controller.OnLocationUpdate(MakeFix(200.0, 50.0), true /* isNavigable */, screen);
   controller.FollowPosition();
   TEST_GREATER(listener.m_autoScale, 4.0 * scaleAt12, ());
+
+  controller.SetThirdPersonView(true, 12.0);
+  // Without the automatic zoom, as on foot, it is the driving view, and the map is not left so close.
+  listener.m_zoomLevel = 0;
+  controller.EnableAutoZoomInRouting(false);
+  TEST(!controller.IsChaseView(), ());
+  TEST(controller.GetAutoTilt() == df::AutoTilt::Driving, ());
+  TEST_EQUAL(listener.m_zoomLevel, 17, ());
+  controller.EnableAutoZoomInRouting(true);
+  TEST(controller.IsChaseView(), ());
+
+  // The end of the route does not leave the map in the scale of the chase view.
+  listener.m_zoomLevel = 0;
+  controller.DeactivateRouting();
+  TEST(!controller.IsChaseView(), ());
+  TEST_EQUAL(listener.m_zoomLevel, 17, ());
 }
 
 // The automatic zoom gets into the chase view, a hundred times closer, in seconds, and small steps take as before.

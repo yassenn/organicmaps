@@ -49,7 +49,8 @@ DEFINE_string(position, "", "Start position: lat,lon[,bearing degrees].");
 DEFINE_double(terrain, 1.0, "Exaggeration of the 3D terrain, 0 turns it off.");
 DEFINE_double(buildings_height, 1.0, "How many times higher than they are the 3D buildings are drawn.");
 DEFINE_bool(third_person, false, "Third-person view: with a position, the chase view of a followed route.");
-DEFINE_bool(follow, false, "With a position: as while a route is followed, a straight one.");
+DEFINE_bool(follow, false,
+            "With a position: the driving view of a followed straight route, or the chase view with third_person.");
 DEFINE_double(chase_distance, 12.0, "Metres of the road across the lower side of the screen in the chase view.");
 
 #if defined(OMIM_OS_MAC) || defined(OMIM_OS_LINUX) || defined(OMIM_OS_WINDOWS)
@@ -335,7 +336,8 @@ int main(int argc, char * argv[])
   auto const applyStartView = [&]()
   {
     framework.Set3dTerrain(FLAGS_terrain > 0.0, FLAGS_terrain);
-    Framework::SaveThirdPersonDistance(FLAGS_chase_distance);
+    if (FLAGS_third_person)
+      Framework::SaveThirdPersonDistance(FLAGS_chase_distance);
     framework.SetThirdPersonView(FLAGS_third_person);
     framework.SetBuildingsHeightScale(FLAGS_buildings_height);
     if (startView.size() < 3)
