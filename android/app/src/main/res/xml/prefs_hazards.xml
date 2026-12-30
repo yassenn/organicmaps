@@ -161,6 +161,12 @@
       android:selectable="false" />
 
   <Preference
+      android:key="hazards_data_sources_other"
+      android:title="@string/pref_hazards_sources_other_title"
+      android:summary="@string/pref_hazards_sources_other_summary"
+      android:selectable="false" />
+
+  <Preference
       android:key="hazards_report_info"
       android:title="@string/pref_hazards_report_title"
       android:summary="@string/pref_hazards_report_summary"
