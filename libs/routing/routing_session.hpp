@@ -102,6 +102,8 @@ public:
 
   bool MatchLocationToRoute(location::GpsInfo & location, location::RouteMatchingInfo & routeMatchingInfo);
   void MatchLocationToRoadGraph(location::GpsInfo & location);
+  /// \returns the route if the car is on it now.
+  Route const * GetRouteUnderCar() const;
   /// \brief The first real position after estimated ones: it may be behind them on the route.
   void ReturnOnRoute(location::GpsInfo const & info);
   // Get traffic speed for the current route position.

@@ -715,6 +715,41 @@ bool Route::MoveIteratorBack(location::GpsInfo const & info, double maxBackM)
   return m_poly.StepBack(rect, direction, startIdx, maxBackM);
 }
 
+std::optional<double> Route::FindDistance(location::GpsInfo const & info) const
+{
+  if (!IsValid())
+    return {};
+
+  // Farther away it is not the same place of the route or the car has left it.
+  double constexpr kMaxBackM = 150.0;
+  double constexpr kMaxAheadM = 300.0;
+  double constexpr kMinSpeedForBearingMPS = 2.5;
+
+  double const radiusM = m_routingSettings.m_matchingThresholdM;
+  m2::RectD const rect = mercator::MetersToXY(info.m_longitude, info.m_latitude, radiusM);
+  double const angle = math::DegToRad(info.m_bearing);
+  bool const isBearingKnown = info.HasBearing() && info.HasSpeed() && info.m_speed > kMinSpeedForBearingMPS;
+  m2::PointD const direction = isBearingKnown ? m2::PointD(std::sin(angle), std::cos(angle)) : m2::PointD::Zero();
+
+  auto const iter = m_poly.FindNearCurrent(rect, direction, kMaxBackM, kMaxAheadM);
+  if (!iter.IsValid() || m_poly.IsFakeSegment(iter.m_ind) ||
+      mercator::DistanceOnEarth(iter.m_pt, mercator::FromLatLon(info.m_latitude, info.m_longitude)) >= radiusM)
+  {
+    return {};
+  }
+  return m_poly.GetDistanceFromStartMeters(iter);
+}
+
+std::optional<Route::Place> Route::GetPlace(double distM) const
+{
+  if (!IsValid())
+    return {};
+  auto const iter = m_poly.GetIterAtDistance(distM);
+  if (m_poly.IsFakeSegment(iter.m_ind))
+    return {};
+  return Place{iter.m_pt, location::AngleToBearing(GetPolySegAngle(iter.m_ind))};
+}
+
 double Route::GetPolySegAngle(size_t ind) const
 {
   auto const & poly = m_poly.GetPolyline();

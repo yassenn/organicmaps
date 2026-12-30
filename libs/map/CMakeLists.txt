@@ -17,6 +17,8 @@ set(SRC
   everywhere_search_params.hpp
   extrapolation/extrapolator.cpp
   extrapolation/extrapolator.hpp
+  extrapolation/motion_predictor.cpp
+  extrapolation/motion_predictor.hpp
   features_fetcher.cpp
   features_fetcher.hpp
   framework.cpp

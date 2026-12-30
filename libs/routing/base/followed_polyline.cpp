@@ -3,8 +3,10 @@
 #include "geometry/mercator.hpp"
 
 #include "base/assert.hpp"
+#include "base/math.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 namespace routing
@@ -65,8 +67,28 @@ double FollowedPolyline::GetDistanceFromStartMeters() const
     return 0;
   }
 
-  return (m_current.m_ind > 0 ? m_segDistance[m_current.m_ind - 1] : 0.0) +
-         mercator::DistanceOnEarth(m_current.m_pt, m_poly.GetPoint(m_current.m_ind));
+  return GetDistanceFromStartMeters(m_current);
+}
+
+double FollowedPolyline::GetDistanceFromStartMeters(Iter const & it) const
+{
+  ASSERT(it.IsValid(), ());
+  return (it.m_ind > 0 ? m_segDistance[it.m_ind - 1] : 0.0) +
+         mercator::DistanceOnEarth(it.m_pt, m_poly.GetPoint(it.m_ind));
+}
+
+Iter FollowedPolyline::GetIterAtDistance(double distM) const
+{
+  ASSERT(IsValid(), ());
+  if (m_nextCheckpointIndex > 0 && m_nextCheckpointIndex <= m_segDistance.size())
+    distM = std::min(distM, m_segDistance[m_nextCheckpointIndex - 1]);
+  auto const it = std::lower_bound(m_segDistance.begin(), m_segDistance.end(), distM);
+  size_t const i = std::min(static_cast<size_t>(std::distance(m_segDistance.begin(), it)), m_segDistance.size() - 1);
+  double const beginM = i > 0 ? m_segDistance[i - 1] : 0.0;
+  double const lengthM = m_segDistance[i] - beginM;
+  double const part = lengthM > 0.0 ? math::Clamp((distM - beginM) / lengthM, 0.0, 1.0) : 0.0;
+  auto const & p1 = m_poly.GetPoint(i);
+  return Iter(p1 + (m_poly.GetPoint(i + 1) - p1) * part, i);
 }
 
 double FollowedPolyline::GetDistanceToEndMeters() const
@@ -201,6 +223,46 @@ bool FollowedPolyline::StepBack(m2::RectD const & posRect, m2::PointD const & di
 
   m_current = back;
   return true;
+}
+
+Iter FollowedPolyline::FindNearCurrent(m2::RectD const & posRect, m2::PointD const & direction, double backM,
+                                       double aheadM) const
+{
+  ASSERT(IsValid(), ());
+  m2::PointD const pos = posRect.Center();
+  // Up to 60 degrees off: a bend is drawn by a few points only.
+  double const minCos = 0.5 * direction.Length();
+  double const currentM = GetDistanceFromStartMeters();
+
+  // The way back may lead along the same road: of places as near as each other it is the next one along the route.
+  double constexpr kAlongWeight = 0.02;
+  Iter best;
+  double bestCost = std::numeric_limits<double>::max();
+  auto const check = [&](size_t i)
+  {
+    auto const way = m_poly.GetPoint(i + 1) - m_poly.GetPoint(i);
+    if (m2::DotProduct(way, direction) < minCos * way.Length())
+      return;
+    m2::PointD const pt = m_segProj[i].ClosestPointTo(pos);
+    if (!posRect.IsPointInside(pt))
+      return;
+    Iter const it(pt, i);
+    double const cost =
+        mercator::DistanceOnEarth(pt, pos) + kAlongWeight * std::fabs(GetDistanceFromStartMeters(it) - currentM);
+    if (cost < bestCost)
+    {
+      best = it;
+      bestCost = cost;
+    }
+  };
+
+  size_t const current = std::min(m_current.m_ind, m_segProj.size() - 1);
+  size_t const end = std::min(m_segProj.size(), std::max(m_nextCheckpointIndex, current + 1));
+  for (size_t i = current; i < end && (i == current || m_segDistance[i - 1] < currentM + aheadM); ++i)
+    check(i);
+  for (size_t i = current; i-- > 0 && m_segDistance[i] > currentM - backM;)
+    check(i);
+  return best;
 }
 
 Iter FollowedPolyline::UpdateProjection(m2::RectD const & posRect)

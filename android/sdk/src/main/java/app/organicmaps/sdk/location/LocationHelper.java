@@ -335,7 +335,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
         mSavedLocation.getTime(), mSavedLocation.getLatitude(), mSavedLocation.getLongitude(),
         mSavedLocation.getAccuracy(), altitude != null ? altitude.altitude() : 0,
         altitude != null ? altitude.accuracy() : -1, mSavedLocation.hasSpeed() ? mSavedLocation.getSpeed() : -1,
-        mSavedLocation.hasBearing() ? mSavedLocation.getBearing() : -1, LocationUtils.isEstimated(mSavedLocation));
+        mSavedLocation.hasBearing() ? mSavedLocation.getBearing() : -1, LocationUtils.isEstimated(mSavedLocation),
+        (SystemClock.elapsedRealtimeNanos() - mSavedLocation.getElapsedRealtimeNanos()) * 1.0E-9);
   }
 
   private void notifyLocationUpdateTimeout()
