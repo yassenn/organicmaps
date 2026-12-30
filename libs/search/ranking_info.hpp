@@ -227,6 +227,7 @@ public:
 
   // Bus or tram stop, taxi rank.
   static bool IsStreetStop(uint32_t t);
+  static bool IsHospital(uint32_t t);
   // Airport or railway, metro, bus, ferry station.
   static bool IsAirportOrStation(uint32_t t);
   // Railway, metro, bus or ferry station.

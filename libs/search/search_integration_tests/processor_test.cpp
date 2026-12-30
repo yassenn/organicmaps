@@ -5204,4 +5204,362 @@ UNIT_CLASS_TEST(StopsTest, StreetLikeCity)
   }
 }
 
+// Hospital's own name matters, when only a hospital and a city are requested: "hospital algeciras".
+class HospitalsTest : public StopsTest
+{
+public:
+  static std::vector<m2::PointD> MakeBoundary(std::vector<ms::LatLon> const & points)
+  {
+    std::vector<m2::PointD> res;
+    for (auto const & ll : points)
+      res.push_back(mercator::FromLatLon(ll));
+    return res;
+  }
+
+  void Build(std::vector<TestCity> const & cities, std::vector<TestPOI> const & places,
+             std::vector<TestStreet> const & streets = {})
+  {
+    BuildWorld([&](TestMwmBuilder & builder)
+    {
+      for (auto const & c : cities)
+        builder.Add(c);
+    });
+    BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+    {
+      for (auto const & c : cities)
+        builder.Add(c);
+      for (auto const & s : streets)
+        builder.Add(s);
+      for (auto const & p : places)
+        builder.Add(p);
+    });
+  }
+
+  void TestFirst(std::string const & query, std::string const & locale, std::string const & name)
+  {
+    auto const results = Search(query, locale);
+    TEST_EQUAL(GetPosition(results, name), 0, (query, locale, results));
+  }
+
+  // True if the hospital, matched by its category, has points for the own name.
+  static bool IsNameCounted(std::vector<Result> const & results, std::string const & name)
+  {
+    auto const i = GetPosition(results, name);
+    if (i == results.size())
+      return false;
+    auto const & info = results[i].GetRankingInfo();
+    return info.m_pureCats && info.m_nameScore >= NameScore::FULL_PREFIX;
+  }
+};
+
+UNIT_CLASS_TEST(HospitalsTest, OwnName)
+{
+  // Limit rect of the first city has the second one inside.
+  TestCity const algeciras(MakeBoundary({{36.05, -5.55}, {36.05, -5.35}, {36.25, -5.55}}), "Algeciras", "default",
+                           100 /* rank */);
+  TestCity const barrios(MakeBoundary({{36.19, -5.41}, {36.19, -5.36}, {36.24, -5.36}, {36.24, -5.41}}), "Los Barrios",
+                         "default", 80 /* rank */);
+
+  auto museum = MakePlace({36.1171, -5.4835}, "Hospital de la Caridad", {"tourism", "museum"});
+  museum.SetTypes({{"tourism", "museum"}, {"amenity", "hospital"}});
+
+  Build({algeciras, barrios},
+        {
+            MakePlace({36.0800, -5.5200}, "Hospital Norte", {"amenity", "hospital"}),
+            MakePlace({36.0801, -5.5210}, "Hospital Virgen de Algeciras", {"amenity", "hospital"}),
+            MakePlace({36.1172, -5.4835}, "Nuevo Hospital Sur", {"amenity", "hospital"}),
+            MakePlace({36.1173, -5.4835}, "Hospital Viejo", {"building"}),
+            MakePlace({36.1174, -5.4835}, "Hospital Animal", {"amenity", "veterinary"}),
+            MakePlace({36.1175, -5.4835}, "Hospital de Día", {"amenity", "clinic"}),
+            MakePlace({36.2100, -5.3900}, "Hospital Vecino", {"amenity", "hospital"}),
+            MakePlace({36.2101, -5.3900}, "Hospital Vecino de Algeciras", {"amenity", "hospital"}),
+            museum,
+        });
+
+  for (auto const & ll : {ms::LatLon(36.13, -5.45), ms::LatLon(41.39, 2.17)})
+  {
+    SetViewport(ll, 10000 /* radiusM */);
+    for (auto const * query :
+         {"hospital algeciras", "hospital algeciras ", "hospital de algeciras ", "algeciras hospital "})
+    {
+      auto const results = Search(query, "es");
+      for (auto const * name : {"Nuevo Hospital Sur", "Hospital Viejo", "Hospital Animal", "Hospital de Día",
+                                "Hospital Vecino", "Hospital de la Caridad"})
+      {
+        TestOrder(results, {"Hospital Norte", name}, query);
+      }
+      // The name isn't matched as a whole when the city is typed first.
+      if (!std::string_view(query).starts_with("algeciras"))
+        TestOrder(results, {"Hospital Virgen de Algeciras", "Hospital Norte"}, query);
+      // Name with the city inside is good even in the neighbour city, but not better than in the requested one.
+      TestOrder(results, {"Hospital Virgen de Algeciras", "Hospital Vecino de Algeciras"}, query);
+    }
+  }
+}
+
+UNIT_CLASS_TEST(HospitalsTest, Languages)
+{
+  TestCity const madrid(mercator::FromLatLon(40.4168, -3.7035), "Madrid", "default", 100 /* rank */);
+  TestCity const nice(mercator::FromLatLon(43.7, 7.266), "Nice", "default", 100 /* rank */);
+  Build({madrid, nice}, {
+                            MakePlace({40.4400, -3.7200}, "Hospital General", {"amenity", "hospital"}),
+                            MakePlace({40.4170, -3.7035}, "Sanatorio", {"amenity", "hospital"}),
+                            MakePlace({40.4171, -3.7035}, "Centro Médico", {"amenity", "clinic"}),
+                            MakePlace({43.7200, 7.2800}, "Hôpital Pasteur", {"amenity", "hospital"}),
+                            MakePlace({43.7001, 7.2660}, "Lenval", {"amenity", "hospital"}),
+                            MakePlace({43.7002, 7.2660}, "Centre Médical", {"amenity", "clinic"}),
+                        });
+
+  SetViewport(ms::LatLon(36.13, -5.45), 10000 /* radiusM */);
+  for (auto const & [query, locale] : std::vector<std::pair<std::string, std::string>>{
+           {"hospital madrid ", "en"},
+           {"hospital madrid ", "es"},
+           {"hospital madrid ", "fr"},
+           {"hôpital madrid ", "fr"},
+           {"hôpital de madrid ", "fr"},
+           {"hopital madrid ", "fr"},
+           {"hopital de madrid", "fr"},
+       })
+  {
+    auto const results = Search(query, locale);
+    TestOrder(results, {"Hospital General", "Sanatorio"}, query);
+    TestOrder(results, {"Hospital General", "Centro Médico"}, query);
+  }
+
+  for (auto const & [query, locale] : std::vector<std::pair<std::string, std::string>>{
+           {"hospital nice ", "en"},
+           {"hospital nice ", "es"},
+           {"hôpital nice ", "fr"},
+           {"hopital nice", "fr"},
+           {"hôpital de nice ", "fr"},
+       })
+  {
+    auto const results = Search(query, locale);
+    TestOrder(results, {"Hôpital Pasteur", "Lenval"}, query);
+    TestOrder(results, {"Hôpital Pasteur", "Centre Médical"}, query);
+  }
+}
+
+// "Hôpital" is not a misprint for "hospital", when the name of the hospital has the city too.
+UNIT_CLASS_TEST(HospitalsTest, LanguagesAndCityInName)
+{
+  TestCity const madrid(mercator::FromLatLon(40.4168, -3.7035), "Madrid", "default", 100 /* rank */);
+  TestCity const nice(mercator::FromLatLon(43.7, 7.266), "Nice", "default", 100 /* rank */);
+  Build({madrid, nice}, {
+                            MakePlace({40.4400, -3.7200}, "Hospital HM Madrid", {"amenity", "hospital"}),
+                            MakePlace({40.4170, -3.7035}, "Hospital General", {"amenity", "hospital"}),
+                            MakePlace({40.4171, -3.7035}, "Centro Médico", {"amenity", "clinic"}),
+                            MakePlace({43.7200, 7.2800}, "Hôpital de Nice", {"amenity", "hospital"}),
+                            MakePlace({43.7201, 7.2800}, "Hôpital Lenval de Nice", {"amenity", "hospital"}),
+                            MakePlace({43.7001, 7.2660}, "Hôpital Pasteur", {"amenity", "hospital"}),
+                            MakePlace({43.7002, 7.2660}, "Centre Médical", {"amenity", "clinic"}),
+                            // Neither of them is a hospital, so the misprint counts.
+                            MakePlace({43.7003, 7.2660}, "Hôpital Vétérinaire de Nice", {"amenity", "veterinary"}),
+                        });
+
+  SetViewport(ms::LatLon(36.13, -5.45), 10000 /* radiusM */);
+  for (auto const & [query, locale] : std::vector<std::pair<std::string, std::string>>{
+           {"hospital madrid ", "es"},
+           {"hospital madrid", "fr"},
+           {"hôpital madrid ", "fr"},
+           {"hôpital de madrid ", "fr"},
+           {"hopital madrid", "fr"},
+       })
+  {
+    TestOrder(Search(query, locale), {"Hospital HM Madrid", "Hospital General", "Centro Médico"}, query);
+  }
+
+  for (auto const & [query, locale] : std::vector<std::pair<std::string, std::string>>{
+           {"hospital nice ", "en"},
+           {"hospital nice", "es"},
+           {"hospital de nice ", "es"},
+           {"hôpital nice ", "fr"},
+           {"hôpital de nice", "fr"},
+       })
+  {
+    auto const results = Search(query, locale);
+    TestOrder(results, {"Hôpital de Nice", "Hôpital Lenval de Nice", "Hôpital Pasteur", "Centre Médical"}, query);
+    TestOrder(results, {"Hôpital Pasteur", "Hôpital Vétérinaire de Nice"}, query);
+  }
+}
+
+// Only the main names count.
+UNIT_CLASS_TEST(HospitalsTest, AltAndOldNames)
+{
+  TestCity const city(mercator::FromLatLon(36.131, -5.447), "Algeciras", "default", 100 /* rank */);
+  auto const hospital = MakePlace({36.1500, -5.4600}, "Hospital Norte", {"amenity", "hospital"});
+  TestMultilingualPOI alt(mercator::FromLatLon(36.1310, -5.4471), "Sanatorio Alto", {{"alt_name", "Hospital Alto"}});
+  alt.SetTypes({{"amenity", "hospital"}});
+  TestMultilingualPOI old(mercator::FromLatLon(36.1311, -5.4471), "Sanatorio Viejo", {{"old_name", "Hospital Viejo"}});
+  old.SetTypes({{"amenity", "hospital"}});
+
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(city); });
+  BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(city);
+    builder.Add(hospital);
+    builder.Add(alt);
+    builder.Add(old);
+  });
+
+  SetViewport(ms::LatLon(41.39, 2.17), 10000 /* radiusM */);
+  for (auto const * query : {"hospital algeciras", "hospital algeciras "})
+  {
+    auto const results = Search(query, "es");
+    TestOrder(results, {"Hospital Norte", "Sanatorio Alto (Hospital Alto)"}, query);
+    TestOrder(results, {"Hospital Norte", "Sanatorio Viejo (Hospital Viejo)"}, query);
+    TEST(IsNameCounted(results, "Hospital Norte"), (query, results));
+    TEST(!IsNameCounted(results, "Sanatorio Alto (Hospital Alto)"), (query, results));
+    TEST(!IsNameCounted(results, "Sanatorio Viejo (Hospital Viejo)"), (query, results));
+  }
+}
+
+// City is not typed till the end or is followed by its region and country.
+UNIT_CLASS_TEST(HospitalsTest, UnfinishedCityAndRegions)
+{
+  TestCity const madrid(mercator::FromLatLon(40.4168, -3.7035), "Madrid", "default", 100 /* rank */);
+  TestCountry const spain(mercator::FromLatLon(40.0, -4.0), "España", "default");
+  TestState const region(mercator::FromLatLon(40.5, -3.7), "Comunidad", "CM", "default");
+  std::vector<TestPOI> const places = {
+      MakePlace({40.4400, -3.7200}, "Hospital General", {"amenity", "hospital"}),
+      MakePlace({40.4170, -3.7035}, "Sanatorio", {"amenity", "hospital"}),
+      MakePlace({40.4171, -3.7035}, "Hospital Viejo", {"building"}),
+  };
+  BuildWorld([&](TestMwmBuilder & builder)
+  {
+    builder.Add(madrid);
+    builder.Add(region);
+    builder.Add(spain);
+  });
+  RegisterCountry("España_Comunidad", mercator::RectByCenterXYAndSizeInMeters(mercator::FromLatLon(40.0, -4.0), 8.0E5));
+  BuildCountry("España_Comunidad", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(madrid);
+    for (auto const & p : places)
+      builder.Add(p);
+  });
+
+  SetViewport(ms::LatLon(36.13, -5.45), 10000 /* radiusM */);
+  for (auto const * query : {"hospital mad", "hospital madri", "hospital madrid españa ", "hospital madrid comunidad "})
+  {
+    auto const results = Search(query, "es");
+    TestOrder(results, {"Hospital General", "Sanatorio"}, query);
+    TestOrder(results, {"Hospital General", "Hospital Viejo"}, query);
+    TEST(IsNameCounted(results, "Hospital General"), (query, results));
+  }
+}
+
+// Order in the viewport is the same as without own names.
+UNIT_CLASS_TEST(HospitalsTest, Viewport)
+{
+  TestCity const city(mercator::FromLatLon(36.131, -5.447), "Algeciras", "default", 100 /* rank */);
+  Build({city}, {
+                    MakePlace({36.1330, -5.4490}, "Hospital Norte", {"amenity", "hospital"}),
+                    MakePlace({36.1311, -5.4471}, "Sanatorio Sur", {"amenity", "hospital"}),
+                });
+
+  SetViewport(ms::LatLon(36.131, -5.447), 5000 /* radiusM */);
+  auto params = GetDefaultSearchParams("hospital algeciras ", "es");
+  params.m_mode = Mode::Viewport;
+  auto const request = MakeRequest(params);
+  auto const & results = request->Results();
+  TEST_EQUAL(results.size(), 2, (results));
+  TEST(!IsNameCounted(results, "Hospital Norte"), (results));
+}
+
+// The word is a part of the city's name, so the order of hospitals in this city stays.
+UNIT_CLASS_TEST(HospitalsTest, CityLikeHospital)
+{
+  TestCity const orbigo(mercator::FromLatLon(42.464, -5.883), "Hospital de Órbigo", "default", 50 /* rank */);
+  TestCity const hospitalet(mercator::FromLatLon(41.36, 2.1), "L'Hospitalet de Llobregat", "default", 90 /* rank */);
+  Build({orbigo, hospitalet},
+        {
+            MakePlace({42.4700, -5.8900}, "Hospital Santiago de Órbigo", {"amenity", "hospital"}),
+            MakePlace({42.4641, -5.8831}, "Nuevo Hospital de Órbigo", {"amenity", "hospital"}),
+            MakePlace({41.3700, 2.1100}, "Hospital General de L'Hospitalet", {"amenity", "hospital"}),
+            MakePlace({41.3601, 2.1001}, "Sanatorio de L'Hospitalet", {"amenity", "hospital"}),
+        });
+
+  SetViewport(ms::LatLon(40.4168, -3.7035), 10000 /* radiusM */);
+  for (auto const * query : {"hospital de órbigo", "hospital de órbigo "})
+  {
+    auto const results = Search(query, "es");
+    TestOrder(results, {"Hospital de Órbigo", "Hospital Santiago de Órbigo", "Nuevo Hospital de Órbigo"}, query);
+    TEST(!IsNameCounted(results, "Hospital Santiago de Órbigo"), (query, results));
+  }
+  for (auto const * query : {"l'hospitalet", "l'hospitalet "})
+  {
+    auto const results = Search(query, "es");
+    TestOrder(results, {"L'Hospitalet de Llobregat", "Sanatorio de L'Hospitalet", "Hospital General de L'Hospitalet"},
+              query);
+    TEST(!IsNameCounted(results, "Hospital General de L'Hospitalet"), (query, results));
+  }
+}
+
+// Hospital near the street called after the city is not worse than others.
+UNIT_CLASS_TEST(HospitalsTest, StreetLikeCity)
+{
+  TestCity const city(mercator::FromLatLon(36.131, -5.447), "Algeciras", "default", 100 /* rank */);
+  TestStreet const street({mercator::FromLatLon(36.140, -5.440), mercator::FromLatLon(36.140, -5.436)},
+                          "Avenida Algeciras", "default");
+  std::vector<TestPOI> const places = {
+      MakePlace({36.1402, -5.4380}, "Hospital Norte", {"amenity", "hospital"}),
+      MakePlace({36.1310, -5.4471}, "Hospital Viejo", {"building"}),
+      MakePlace({36.1311, -5.4471}, "Sanatorio Sur", {"amenity", "hospital"}),
+  };
+  Build({city}, places, {street});
+
+  for (auto const & ll : {ms::LatLon(36.13, -5.45), ms::LatLon(41.39, 2.17)})
+  {
+    SetViewport(ll, 10000 /* radiusM */);
+    for (auto const * query : {"hospital algeciras", "hospital algeciras ", "algeciras hospital "})
+    {
+      auto const results = Search(query, "es");
+      TestOrder(results, {"Hospital Norte", "Hospital Viejo"}, query);
+      TestOrder(results, {"Hospital Norte", "Sanatorio Sur"}, query);
+    }
+  }
+}
+
+// Own name of the hospital changes nothing in all other queries.
+UNIT_CLASS_TEST(HospitalsTest, OtherQueries)
+{
+  TestCity const algeciras(mercator::FromLatLon(36.131, -5.447), "Algeciras", "default", 100 /* rank */);
+  TestCity const orbigo(mercator::FromLatLon(42.464, -5.883), "Hospital de Órbigo", "default", 50 /* rank */);
+  TestCity const hospitalet(mercator::FromLatLon(41.36, 2.1), "L'Hospitalet de Llobregat", "default", 90 /* rank */);
+  TestStreet const street({mercator::FromLatLon(36.150, -5.450), mercator::FromLatLon(36.150, -5.446)},
+                          "Hospital Street", "default");
+  Build({algeciras, orbigo, hospitalet},
+        {
+            MakePlace({36.1500, -5.4600}, "Hospital Norte", {"amenity", "hospital"}),
+            MakePlace({36.1501, -5.4610}, "Hospital La Paz", {"amenity", "hospital"}),
+            MakePlace({36.1502, -5.4620}, "Clinic Norte", {"amenity", "hospital"}),
+            MakePlace({36.1311, -5.4471}, "Sanatorio Sur", {"amenity", "hospital"}),
+            MakePlace({36.1312, -5.4471}, "Clinic Sur", {"amenity", "clinic"}),
+            MakePlace({36.1313, -5.4471}, "Clínica Centro", {"amenity", "clinic"}),
+            MakePlace({36.1314, -5.4471}, "Hospital Veterinario", {"amenity", "veterinary"}),
+            MakePlace({36.1315, -5.4471}, "Parada Hospital", {"highway", "bus_stop"}),
+            MakePlace({36.1316, -5.4471}, "Gran Hotel Centro", {"tourism", "hotel"}),
+            MakePlace({36.1501, -5.4600}, "Hotel Norte", {"tourism", "hotel"}),
+            MakePlace({36.1317, -5.4471}, "Nueva Farmacia Centro", {"amenity", "pharmacy"}),
+            MakePlace({36.1502, -5.4600}, "Farmacia Norte", {"amenity", "pharmacy"}),
+            MakePlace({42.4650, -5.8840}, "Hospital Santiago", {"amenity", "hospital"}),
+            MakePlace({41.3610, 2.1010}, "Hospital General", {"amenity", "hospital"}),
+        },
+        {street});
+
+  SetViewport(ms::LatLon(36.131, -5.447), 10000 /* radiusM */);
+  TestOrder(Search("hospital ", "es"), {"Sanatorio Sur", "Hospital Norte"}, "hospital");
+  TestFirst("clínica algeciras ", "es", "Clínica Centro");
+  TestOrder(Search("clinic algeciras ", "en"), {"Clinic Sur", "Clinic Norte"}, "clinic algeciras");
+  TestFirst("hospital veterinario algeciras ", "es", "Hospital Veterinario");
+  TestFirst("hospital la paz algeciras ", "es", "Hospital La Paz");
+  TestFirst("hospital street ", "en", "Hospital Street");
+  TestFirst("parada hospital algeciras ", "es", "Parada Hospital");
+  TestOrder(Search("hotel algeciras ", "es"), {"Gran Hotel Centro", "Hotel Norte"}, "hotel algeciras");
+  TestOrder(Search("farmacia algeciras ", "es"), {"Nueva Farmacia Centro", "Farmacia Norte"}, "farmacia algeciras");
+  TestFirst("hospital de órbigo ", "es", "Hospital de Órbigo");
+  TestFirst("l'hospitalet ", "es", "L'Hospitalet de Llobregat");
+}
+
 }  // namespace processor_test
