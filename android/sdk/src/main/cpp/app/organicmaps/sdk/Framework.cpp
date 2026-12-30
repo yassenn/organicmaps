@@ -1634,7 +1634,7 @@ JNIEXPORT jobjectArray Java_app_organicmaps_sdk_Framework_nativeGetRouteAlternat
     double const distM = segments.empty() ? 0.0 : segments.back().GetDistFromBeginningMeters();
     jni::TScopedLocalRef const alt(env,
                                    env->NewObject(altClass, altConstructor, static_cast<jint>(i),
-                                                  static_cast<jint>(std::lround(route.GetTotalTimeSec())), distM,
+                                                  static_cast<jint>(route.GetTotalTimeSec()), distM,
                                                   static_cast<jboolean>(i == result->m_activeIdx), ll.m_lat, ll.m_lon));
     CHECK(alt.get(), ());
     env->SetObjectArrayElement(jAlts, static_cast<jsize>(i), alt.get());
