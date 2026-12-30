@@ -87,9 +87,9 @@ double GetMagnification(ScreenBase const & s, uint32_t tileSize, double visualSc
 double GetMagnification(ScreenBase const & s);
 /// The roads of the styles are schematic: a street of the closest zoom is a metre or two wide on the ground. Next to
 /// a marker of a real size, in the chase view, they are so many times wider.
-double constexpr kChaseLineWidthScale = 4.0;
+double constexpr kChaseLineWidthScale = 7.0;
 /// The line of the route is wide already: so many times wider there.
-double constexpr kChaseRouteWidthScale = 1.5;
+double constexpr kChaseRouteWidthScale = 2.5;
 /// How many times wider than in the styles the lines are drawn: by the magnification, and more in the chase view.
 double GetLineWidthScale(ScreenBase const & s);
 int GetDrawTileScale(m2::RectD const & r, uint32_t tileSize, double visualScale);
