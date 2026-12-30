@@ -144,6 +144,12 @@ double TerrainPatch::GetHeight(m2::PointD const & pt, double direction) const
   return height;
 }
 
+// static
+bool TerrainPatch::HasFarPart(double texelSize)
+{
+  return texelSize * kFarTexels * kSide <= 2.0 * mercator::Bounds::kRangeX;
+}
+
 std::vector<uint32_t> TerrainPatch::GetAllTexels() const
 {
   std::vector<uint32_t> texels = m_texels;
