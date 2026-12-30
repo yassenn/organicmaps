@@ -1732,6 +1732,9 @@ void FrontendRenderer::PreRender3dLayer(ScreenBase const & modelView)
   layer.Sort(make_ref(m_overlayTree));
   for (drape_ptr<RenderGroup> const & group : layer.m_renderGroups)
     RenderSingleGroup(m_context, modelView, make_ref(group));
+
+  // On OpenGL ES the clearing of the next framebuffer goes by the viewport of now.
+  m_viewport.Apply(m_context);
 }
 
 void FrontendRenderer::Render3dLayer(ScreenBase const & modelView)
