@@ -14,16 +14,23 @@ namespace vulkan
 namespace
 {
 // Only shared geometry blocks profit from a minimal size, an exclusive block holds a single allocation.
-std::array<uint32_t, VulkanMemoryManager::kResourcesCount> const kMinBlockSizeInBytes = {{
-    1024 * 1024,  // Geometry
-    0,            // Uniform
-    0,            // Storage
-    0,            // Staging
-    0,            // Image
-}};
+// Every tile has blocks of its own: most tiles need much less than the largest block, so the blocks of a tile begin
+// small and every next one is twice as large.
+uint32_t constexpr kFirstGeometryBlockSizeInBytes = 64 * 1024;
+uint32_t constexpr kMaxGeometryBlockSizeInBytes = 1024 * 1024;
+
+uint32_t GetMinBlockSize(VulkanMemoryManager::ResourceType resourceType, size_t blocksCount)
+{
+  if (resourceType != VulkanMemoryManager::ResourceType::Geometry)
+    return 0;
+  uint32_t size = kFirstGeometryBlockSizeInBytes;
+  for (size_t i = 0; i < blocksCount && size < kMaxGeometryBlockSizeInBytes; ++i)
+    size *= 2;
+  return size;
+}
 
 std::array<uint32_t, VulkanMemoryManager::kResourcesCount> const kDesiredSizeInBytes = {{
-    80 * 1024 * 1024,                      // Geometry
+    32 * 1024 * 1024,                      // Geometry
     std::numeric_limits<uint32_t>::max(),  // Uniform (unlimited)
     std::numeric_limits<uint32_t>::max(),  // Storage (unlimited)
     20 * 1024 * 1024,                      // Staging
@@ -219,7 +226,7 @@ VulkanMemoryManager::AllocationPtr VulkanMemoryManager::Allocate(ResourceType re
   CHECK(memoryTypeIndex, ("Unsupported memory allocation configuration."));
 
   // Create new memory block.
-  auto const blockSize = std::max(kMinBlockSizeInBytes[intResType], alignedSize);
+  auto const blockSize = std::max(GetMinBlockSize(resourceType, m[blockHash].size()), alignedSize);
   VkDeviceMemory memory = {};
   VkMemoryAllocateInfo memAllocInfo = {};
   memAllocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
