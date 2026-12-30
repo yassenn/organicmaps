@@ -62,6 +62,10 @@ public:
     // The rows go down, the mercator up.
     m_minY = static_cast<int64_t>(std::floor(ToSampleY(origin.y + size))) - 1;
     m_maxY = static_cast<int64_t>(std::floor(ToSampleY(origin.y))) + 2;
+    // Nothing is over the poles: one row of zeros there is enough.
+    auto const rows = static_cast<int64_t>(m_samplesInWorld);
+    m_minY = math::Clamp(m_minY, int64_t{-1}, rows - 1);
+    m_maxY = math::Clamp(m_maxY, int64_t{0}, rows);
 
     int64_t const tileSide = kTileSide;
     m_minTileX = FloorDiv(m_minX, tileSide);
