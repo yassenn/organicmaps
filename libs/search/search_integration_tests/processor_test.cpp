@@ -4753,9 +4753,6 @@ UNIT_CLASS_TEST(ProcessorTest, CategoryInTown_Stops)
   auto const stop4 = makePlace(36.1314, -5.4471, "Hospital de Algeciras", {"highway", "bus_stop"});
   auto const tram = makePlace(36.1315, -5.4471, "Hospital Norte", {"railway", "tram_stop"});
   auto const taxi = makePlace(36.1316, -5.4471, "Hospital Quirón", {"amenity", "taxi"});
-  auto const train = makePlace(36.1330, -5.4530, "Algeciras-Paco de Lucía", {"railway", "station"});
-  auto const buses = makePlace(36.1320, -5.4520, "San Bernardo", {"amenity", "bus_station"});
-  auto const stationStop = makePlace(36.1311, -5.4472, "Estación de Autobuses", {"highway", "bus_stop"});
   auto const metro = makePlace(36.1500, -5.4600, "Hospital", {"railway", "station", "subway"});
 
   auto const stopValencia = makePlace(39.47, -0.377, "Hospital Clínic", {"highway", "bus_stop"});
@@ -4772,8 +4769,8 @@ UNIT_CLASS_TEST(ProcessorTest, CategoryInTown_Stops)
     builder.Add(city);
     builder.Add(valencia);
     builder.Add(valenciaFar);
-    for (auto const * poi : {&hospital, &hospitalFar, &stop1, &stop2, &stop3, &stop4, &tram, &taxi, &train, &buses,
-                             &stationStop, &metro, &stopValencia, &hospitalValenciaFar})
+    for (auto const * poi : {&hospital, &hospitalFar, &stop1, &stop2, &stop3, &stop4, &tram, &taxi, &metro,
+                             &stopValencia, &hospitalValenciaFar})
     {
       builder.Add(*poi);
     }
@@ -4809,10 +4806,6 @@ UNIT_CLASS_TEST(ProcessorTest, CategoryInTown_Stops)
       // Not a stop, so keeps its place.
       TEST_LESS(getPosition(metro), getPosition(hospital), (query, ll, results));
     }
-
-    search("estación algeciras ");
-    TEST_LESS(getPosition(train), getPosition(stationStop), (ll, results));
-    TEST_LESS(getPosition(buses), getPosition(stationStop), (ll, results));
 
     // All words of the name are typed.
     search("hospital urgencias algeciras ");
@@ -4942,9 +4935,69 @@ UNIT_CLASS_TEST(StopsTest, Exceptions)
   test("hospital consultas externas algeciras ", "es",
        {"Hospital - Consultas Externas", "Consultas Externas del Hospital"});
 
-  // Station is not a stop.
-  test("estación de autobuses algeciras ", "es", {"San Bernardo", "Estación de Autobuses"});
-  test("bus station algeciras ", "en", {"San Bernardo", "Bus Station"});
+  // Stops near stations are useful too, so the order is not changed for them.
+  test("estación de autobuses algeciras ", "es", {"Estación de Autobuses", "San Bernardo"});
+  test("bus station algeciras ", "en", {"Bus Station", "San Bernardo"});
+}
+
+// Stops near airports and stations are useful, so they are not moved. They are moved for all other categories.
+UNIT_CLASS_TEST(StopsTest, AirportsAndStations)
+{
+  TestCity algeciras(mercator::FromLatLon(36.131, -5.447), "Algeciras", "default", 100 /* rank */);
+  std::vector<TestPOI> const places = {
+      MakePlace({36.2500, -5.4437}, "Campo de Vuelo", {"aeroway", "aerodrome"}),
+      MakePlace({36.1310, -5.4471}, "Aeropuerto - Llegadas", {"highway", "bus_stop"}),
+      MakePlace({36.1311, -5.4471}, "Airport", {"amenity", "taxi"}),
+      MakePlace({36.1330, -5.4530}, "Paco de Lucía", {"railway", "station"}),
+      MakePlace({36.1331, -5.4600}, "Centro", {"railway", "station", "subway"}),
+      MakePlace({36.1420, -5.4520}, "San Bernardo", {"amenity", "bus_station"}),
+      MakePlace({36.1312, -5.4471}, "Estación Norte", {"highway", "bus_stop"}),
+      MakePlace({36.1313, -5.4471}, "Station Road", {"highway", "bus_stop"}),
+      MakePlace({36.1314, -5.4471}, "Bus Station - North", {"highway", "bus_stop"}),
+      MakePlace({36.1315, -5.4471}, "Estación de Autobuses - Norte", {"highway", "bus_stop"}),
+      MakePlace({36.1316, -5.4471}, "Metro", {"highway", "bus_stop"}),
+      MakePlace({36.1510, -5.4437}, "La Línea", {"amenity", "ferry_terminal"}),
+      MakePlace({36.1317, -5.4471}, "Ferry", {"highway", "bus_stop"}),
+
+      MakePlace({36.1511, -5.4437}, "Punta de Europa", {"amenity", "hospital"}),
+      MakePlace({36.1318, -5.4471}, "Hospital Norte", {"highway", "bus_stop"}),
+      MakePlace({36.1512, -5.4437}, "Ingeniero Torroja", {"amenity", "marketplace"}),
+      MakePlace({36.1319, -5.4471}, "Mercado Norte", {"highway", "bus_stop"}),
+      MakePlace({36.1513, -5.4437}, "San José", {"amenity", "school"}),
+      MakePlace({36.1320, -5.4471}, "Colegio Norte", {"highway", "bus_stop"}),
+      MakePlace({36.1514, -5.4437}, "Getares", {"natural", "beach"}),
+      MakePlace({36.1321, -5.4471}, "Playa Norte", {"highway", "bus_stop"}),
+      MakePlace({36.1515, -5.4437}, "Jefatura", {"amenity", "police"}),
+      MakePlace({36.1322, -5.4471}, "Police Station - North", {"highway", "bus_stop"}),
+  };
+
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(algeciras); });
+  BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(algeciras);
+    for (auto const & p : places)
+      builder.Add(p);
+  });
+
+  SetViewport(ms::LatLon(41.39, 2.17), 10000 /* radiusM */);
+  auto const test = [&](std::string const & query, std::string const & locale, std::vector<std::string> const & names)
+  { TestOrder(Search(query, locale), names, query); };
+
+  test("aeropuerto algeciras ", "es", {"Aeropuerto - Llegadas", "Campo de Vuelo"});
+  test("airport algeciras ", "en", {"Airport", "Campo de Vuelo"});
+  test("estación algeciras ", "es", {"Estación Norte", "San Bernardo"});
+  test("station algeciras ", "en", {"Station Road", "San Bernardo"});
+  test("estación de autobuses algeciras ", "es", {"Estación de Autobuses - Norte", "San Bernardo"});
+  test("bus station algeciras ", "en", {"Bus Station - North", "San Bernardo"});
+  test("metro algeciras ", "es", {"Metro", "Centro"});
+  test("ferry algeciras ", "es", {"Ferry", "La Línea"});
+
+  test("hospital algeciras ", "es", {"Punta de Europa", "Hospital Norte"});
+  test("mercado algeciras ", "es", {"Ingeniero Torroja", "Mercado Norte"});
+  test("colegio algeciras ", "es", {"San José", "Colegio Norte"});
+  test("playa algeciras ", "es", {"Getares", "Playa Norte"});
+  // One of the words is a station, but both words together are not.
+  test("police station algeciras ", "en", {"Jefatura", "Police Station - North"});
 }
 
 // Stop should not disappear behind a lot of hospitals, and other results keep their order.
