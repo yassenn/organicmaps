@@ -51,7 +51,7 @@ JNIEXPORT void Java_app_organicmaps_sdk_location_LocationState_nativeOnLocationE
 
 JNIEXPORT void Java_app_organicmaps_sdk_location_LocationState_nativeLocationUpdated(
     JNIEnv * env, jclass clazz, jlong time, jdouble lat, jdouble lon, jfloat accuracyH, jdouble altitude,
-    jfloat accuracyV, jfloat speed, jfloat bearing, jboolean isEstimated)
+    jfloat accuracyV, jfloat speed, jfloat bearing, jboolean isEstimated, jdouble ageS)
 {
   location::GpsInfo info;
   // Recorded tracks leave the estimated positions out.
@@ -75,6 +75,9 @@ JNIEXPORT void Java_app_organicmaps_sdk_location_LocationState_nativeLocationUpd
 
   if (speed >= 0)
     info.m_speed = speed;
+
+  if (ageS > 0)
+    info.m_ageS = ageS;
 
   g_framework->OnLocationUpdated(info);
   GpsTracker::Instance().OnLocationUpdated(info);

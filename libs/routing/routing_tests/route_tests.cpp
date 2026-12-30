@@ -384,6 +384,41 @@ UNIT_TEST(SelfIntersectedRouteMatchingTest)
   testMachedPos(pos9, selfIntersectionPos, 4 /* expectedIndexInRoute */);
 }
 
+UNIT_TEST(Route_DistanceAndPlace)
+{
+  Route route;
+  route.SetRoutingSettings(GetRoutingSettings(VehicleType::Car));
+  vector<m2::PointD> const geometry = {{0, 0}, {0, 0}, {0.001, 0.001}, {0.001, 0.002}, {0.001, 0.003}, {0.001, 0.004}};
+  vector<RouteSegment> routeSegments;
+  // The first and the last segment lead between the road and the start or the finish.
+  vector<Segment> const segments = GetSegments()[1];
+  RouteSegmentsFrom(segments, geometry, kTestTurns, {}, routeSegments);
+  FillSegmentInfo(kTestTimes, routeSegments);
+  route.SetRouteSegments(std::move(routeSegments));
+  route.SetGeometry(geometry.begin(), geometry.end());
+  route.SetSubroutes(vector<Route::SubrouteAttrs>(
+      {Route::SubrouteAttrs(geometry::PointWithAltitude(geometry.front(), geometry::kDefaultAltitudeMeters),
+                            geometry::PointWithAltitude(geometry.back(), geometry::kDefaultAltitudeMeters), 0,
+                            kTestSegments.size())}));
+
+  auto info = GetGps(0.0011, 0.0025);
+  info.m_speed = 10.0;
+  info.m_bearing = 5.0;
+  auto const distM = route.FindDistance(info);
+  TEST(distM, ());
+  auto const place = route.GetPlace(*distM);
+  TEST(place, ());
+  TEST(AlmostEqualAbs(place->m_pt, m2::PointD(0.001, 0.0025), 1e-7), (place->m_pt));
+  TEST_ALMOST_EQUAL_ABS(place->m_bearing, 0.0, 1e-5, ());
+
+  info.m_bearing = 180.0;
+  TEST(!route.FindDistance(info), ("Drives away"));
+  info.m_speed = 1.0;
+  TEST(route.FindDistance(info), ("The bearing of a slow car is noise"));
+  TEST(!route.FindDistance(GetGps(0.002, 0.0025)), ("Beside the road"));
+  TEST(!route.GetPlace(route.GetTotalDistanceMeters() - 1.0), ("Fake"));
+}
+
 UNIT_TEST(RouteNameTest)
 {
   Route route;

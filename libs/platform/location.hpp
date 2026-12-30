@@ -53,6 +53,7 @@ public:
   double m_verticalAccuracy = -1.0;     //!< metres
   double m_bearing = -1.0;              //!< positive degrees from the true North
   double m_speed = -1.0;                //!< metres per second
+  double m_ageS = 0.0;                  //!< how old the position was when it came, seconds; 0 if not known
 
   bool IsValid() const { return m_source != EUndefined; }
   bool HasBearing() const { return m_bearing >= 0.0; }

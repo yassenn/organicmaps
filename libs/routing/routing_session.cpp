@@ -740,6 +740,12 @@ bool RoutingSession::MatchLocationToRoute(location::GpsInfo & location, location
   return matchedToRoute;
 }
 
+Route const * RoutingSession::GetRouteUnderCar() const
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  return IsOnRoute() && IsRouteValid() ? m_route.get() : nullptr;
+}
+
 void RoutingSession::ReturnOnRoute(location::GpsInfo const & info)
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());
