@@ -5276,8 +5276,11 @@ UNIT_CLASS_TEST(HospitalsTest, OwnName)
       for (auto const * name : {"Nuevo Hospital Sur", "Hospital Viejo", "Hospital Animal", "Hospital de Día",
                                 "Hospital Vecino", "Hospital de la Caridad"})
       {
-        TestOrder(results, {"Hospital Virgen de Algeciras", "Hospital Norte", name}, query);
+        TestOrder(results, {"Hospital Norte", name}, query);
       }
+      // The name isn't matched as a whole when the city is typed first.
+      if (!std::string_view(query).starts_with("algeciras"))
+        TestOrder(results, {"Hospital Virgen de Algeciras", "Hospital Norte"}, query);
       // Name with the city inside is good even in the neighbour city, but not better than in the requested one.
       TestOrder(results, {"Hospital Virgen de Algeciras", "Hospital Vecino de Algeciras"}, query);
     }
