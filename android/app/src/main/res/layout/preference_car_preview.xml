@@ -22,5 +22,6 @@
     android:layout_height="wrap_content"
     android:layout_gravity="end"
     android:minHeight="48dp"
-    android:text="@string/marker_car_size_reset" />
+    android:text="@string/marker_car_size_reset"
+    android:textColor="@color/settings_text_button" />
 </LinearLayout>
