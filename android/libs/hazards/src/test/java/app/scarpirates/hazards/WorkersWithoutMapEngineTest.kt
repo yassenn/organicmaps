@@ -45,6 +45,7 @@ class WorkersWithoutMapEngineTest {
   @Before
   fun setUp() {
     clean()
+    HazardSettings(context).setOpenSourcesEnabled(true) // off by default
     MapEngine.isReady = false
     MapEngine.findCountry = { _, _ -> engineCalls.add("findCountry"); REGION }
     MapEngine.leafRect = { engineCalls.add("leafRect $it"); null }
@@ -163,6 +164,16 @@ class WorkersWithoutMapEngineTest {
     HazardSettings(context).setOpenSourcesEnabled(false)
     assertEquals(Result.success(), regionJob(attempt = 0))
     assertEquals(emptyList<String>(), engineCalls)
+  }
+
+  /** The public OpenStreetMap servers are only asked by people who chose to. */
+  @Test
+  fun nothingIsAskedOfTheOpenSourcesByDefault() {
+    context.getSharedPreferences("hazards_settings", Context.MODE_PRIVATE).edit().clear().commit()
+    MapEngine.isReady = true
+    assertEquals(Result.success(), routeJob(attempt = 0))
+    assertEquals(Result.success(), regionJob(attempt = 0))
+    assertEquals(0, requests)
   }
 
   /** Nothing listens there: only its being set matters. */

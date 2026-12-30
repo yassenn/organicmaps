@@ -1157,7 +1157,7 @@
     <string name="pref_hazards_sources_other_summary">© OpenStreetMap contributors, ODbL 1.0. Data: Lufop.net and OpenStreetMap contributors, ODbL 1.0. Morocco: Bulletin officiel n° 7052 (arrêté 3885.21). Radar positions read from photos by Mapillary contributors, mapillary.com, CC BY-SA 4.0.</string>
     <string name="pref_hazards_licence_title">Licence of the radar and truck data</string>
     <!-- Shown on Android in a settings row of 10 lines at most. -->
-    <string name="pref_hazards_licence_summary">The radar list and the truck limits in this app are made from OpenStreetMap and the sources named here. You may copy, change and share both under the Open Database License (ODbL) 1.0, opendatacommons.org/licenses/odbl/1-0. The files are inside the app package. The entries of the Servei Català de Trànsit stay under its own open licence and are marked in the file.</string>
+    <string name="pref_hazards_licence_summary">The radar list and the truck limits in this app are made from OpenStreetMap and the sources named above and in the truck settings. You may copy, change and share both under the Open Database License (ODbL) 1.0, opendatacommons.org/licenses/odbl/1-0. The files are inside the app package. Marked entries keep their own licence: Servei Català de Trànsit (its open licence) and Mapillary (CC BY-SA 4.0).</string>
     <!-- Settings: arrival times learn from the finished drives -->
     <string name="scar_drive_learning_title">Learn arrival times from my drives</string>
     <string name="scar_drive_learning_summary">Compares the calculated time with the real one by place, day and hour. Stays on this phone.</string>
