@@ -81,13 +81,13 @@
           app:layout_constraintVertical_bias="0.5">
           <LinearLayout
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:orientation="vertical"
             android:layout_gravity="center">
 
           <TextView
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/margin_half"
             android:text="@string/about_proposition_1"
             android:textAppearance="@style/MwmTextAppearance.Body1"
@@ -95,7 +95,7 @@
 
           <TextView
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/margin_half"
             android:text="@string/about_proposition_2"
             android:textAppearance="@style/MwmTextAppearance.Body1"
@@ -103,7 +103,7 @@
 
           <TextView
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/margin_half"
             android:text="@string/about_proposition_3"
             android:textAppearance="@style/MwmTextAppearance.Body1"
