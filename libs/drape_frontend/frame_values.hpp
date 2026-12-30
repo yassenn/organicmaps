@@ -35,6 +35,8 @@ struct FrameValues
   glsl::mat4 m_projection{1.0f};
   glsl::mat4 m_pivotTransform{1.0f};
   float m_zScale = 1.0f;
+  // See GetMagnification().
+  float m_lineWidthScale = 1.0f;
   // The 3D terrain, see terrainZ() in shaders_lib.glsl. Zeros without it.
   glsl::vec4 m_terrainRow0{0.0f, 0.0f, 0.0f, 0.0f};
   glsl::vec4 m_terrainRow1{0.0f, 0.0f, 0.0f, 0.0f};
@@ -45,6 +47,7 @@ struct FrameValues
     SetProjection(params);
     SetPivotTransform(params);
     SetZScale(params);
+    SetLineWidthScale(params);
     SetTerrainRow0(params);
     SetTerrainRow1(params);
   }
@@ -53,6 +56,7 @@ private:
   DECLARE_SETTER(SetProjection, m_projection)
   DECLARE_SETTER(SetPivotTransform, m_pivotTransform)
   DECLARE_SETTER(SetZScale, m_zScale)
+  DECLARE_SETTER(SetLineWidthScale, m_lineWidthScale)
   DECLARE_SETTER(SetTerrainRow0, m_terrainRow0)
   DECLARE_SETTER(SetTerrainRow1, m_terrainRow1)
 };

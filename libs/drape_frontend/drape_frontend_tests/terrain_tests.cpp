@@ -1,5 +1,6 @@
 #include "testing/testing.hpp"
 
+#include "drape_frontend/frontend_renderer.hpp"
 #include "drape_frontend/terrain/terrain_pack.hpp"
 #include "drape_frontend/terrain/terrain_patch.hpp"
 #include "drape_frontend/drape_frontend_tests/visual_params_fixture.hpp"
@@ -804,5 +805,55 @@ UNIT_CLASS_TEST(VisualParamsFixture, Terrain_MagnifiedScales)
   TEST_LESS(navigator.Screen().GetScale(), startScale / 4.0, ());
   TEST_GREATER(navigator.Screen().GetScale(), startScale / 16.0, ());
   TEST_EQUAL(GetDrawTileScale(navigator.Screen()), scales::GetUpperStyleScale(), ());
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, Terrain_LinesGrowWithTheMagnifiedMap)
+{
+  // The widths of the lines are in pixels: up to the last scale of the styles they are those of the styles, closer
+  // they grow as the map does, so that a street keeps its width against the buildings beside it.
+  Navigator navigator;
+  navigator.OnSize(1080, 1920);
+  m2::PointD const center = mercator::FromLatLon(36.7335, -3.69);
+  navigator.SetFromRect(m2::AnyRectD(GetRectForDrawScale(scales::GetUpperStyleScale() - 2, center)));
+  VisualParams const & p = VisualParams::Instance();
+
+  m2::PointD const pixelCenter = navigator.Screen().PixelRect().Center();
+  double lastMagnification = 1.0;
+  double lastScale = navigator.Screen().GetScale();
+  bool wasMagnified = false;
+  for (int i = 0; i < 60; ++i)
+  {
+    navigator.Scale(pixelCenter, 1.1);
+    ScreenBase const & screen = navigator.Screen();
+    double const magnification = GetMagnification(screen);
+    int const scale = GetUnlimitedDrawTileScale(screen, p.GetTileSize(), p.GetVisualScale());
+    if (scale <= scales::GetUpperStyleScale())
+    {
+      TEST_EQUAL(magnification, 1.0, (i, scale));
+    }
+    else
+    {
+      TEST_GREATER(magnification, 1.0, (i, scale));
+      // By as much as the map itself since the step before.
+      if (wasMagnified)
+        TEST_ALMOST_EQUAL_ABS(magnification / lastMagnification, lastScale / screen.GetScale(), 1e-6, (i));
+      wasMagnified = true;
+    }
+    TEST_GREATER_OR_EQUAL(magnification, lastMagnification, (i));
+    lastMagnification = magnification;
+    lastScale = screen.GetScale();
+  }
+  TEST(wasMagnified, ());
+  // No jump where the magnifying starts, and about 2^kMagnifiedScales at the closest.
+  TEST_GREATER(lastMagnification, 0.9 * (1 << kMagnifiedScales), ());
+  TEST_LESS(lastMagnification, 1.5 * (1 << kMagnifiedScales), ());
+}
+
+UNIT_TEST(Terrain_FrameRateLimits)
+{
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true /* followsPosition */, false /* inUserAction */), 1.0 / 30.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true, true), 1.0 / 60.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, false), 1.0 / 60.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true), 1.0 / 60.0, 1e-9, ());
 }
 }  // namespace terrain_view_tests

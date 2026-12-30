@@ -715,8 +715,10 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     ref_ptr<SetThirdPersonViewMessage> const msg = message;
     m_myPositionController->SetThirdPersonView(msg->IsEnabled());
     m_isThirdPersonView = msg->IsEnabled();
-    // The depth buffer of OpenGL ES here is of 16 bits: not enough for the distances and the map layers together.
-    m_terrainRenderer.SetOcclusionEnabled(m_isThirdPersonView && m_apiVersion != dp::ApiVersion::OpenGLES3);
+    // The mountains do not hide what is behind them anymore: the depth buffer is not enough for the distances and
+    // the map layers together, 16 bits of OpenGL ES here and 32 of Vulkan alike. Areas of close layers, which are
+    // in the order of their sizes, cut each other and the roads on them along the sides of their triangles.
+    m_terrainRenderer.SetOcclusionEnabled(false);
     m_frameData.m_forceFullRedrawNextFrame = true;
     break;
   }
@@ -2071,10 +2073,11 @@ void FrontendRenderer::RenderFrame()
 #endif
 #endif
 
-  // Limit fps in following mode.
-  double constexpr kFrameTime = 1.0 / 30.0;
+  // Limit fps: a phone that draws a moving map at the full rate of its screen heats up.
+  double const kFrameTime =
+      CalculateMinFrameTime(m_myPositionController->IsModeChangeViewport(), m_userEventStream.IsInUserAction());
   auto const ft = m_frameData.m_timer.ElapsedSeconds();
-  if (!canSuspend && ft < kFrameTime && m_myPositionController->IsRouteFollowingActive())
+  if (!canSuspend && ft < kFrameTime)
   {
     auto const ms = static_cast<uint32_t>((kFrameTime - ft) * 1000);
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
@@ -2163,6 +2166,14 @@ void FrontendRenderer::RenderSingleGroup(ref_ptr<dp::GraphicsContext> context, S
   group->Render(context, make_ref(m_gpuProgramManager), modelView, m_frameValues, make_ref(m_debugRectRenderer));
 }
 
+double CalculateMinFrameTime(bool followsPosition, bool inUserAction)
+{
+  // The map that follows the position moves by itself all the time, the fingers need a quicker answer.
+  double constexpr kFollowingFrameTime = 1.0 / 30.0;
+  double constexpr kFrameTime = 1.0 / 60.0;
+  return followsPosition && !inUserAction ? kFollowingFrameTime : kFrameTime;
+}
+
 void FrontendRenderer::RefreshProjection(ScreenBase const & screen)
 {
   auto m = dp::MakeProjection(m_apiVersion, 0.0f, screen.GetWidth(), screen.GetHeight(), 0.0f);
@@ -2172,6 +2183,7 @@ void FrontendRenderer::RefreshProjection(ScreenBase const & screen)
 void FrontendRenderer::RefreshZScale(ScreenBase const & screen)
 {
   m_frameValues.m_zScale = static_cast<float>(screen.GetZScale());
+  m_frameValues.m_lineWidthScale = static_cast<float>(GetMagnification(screen));
 }
 
 void FrontendRenderer::RefreshPivotTransform(ScreenBase const & screen)

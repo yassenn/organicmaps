@@ -71,8 +71,10 @@ struct ALIGNMENT MapProgramParams
   float m_zScale = 1.0f;
   float m_interpolation = 1.0f;
   float m_isOutlinePass = 1.0f;
+  // Widths of the lines of a magnified map, see df::GetMagnification(). Only the line shaders declare it.
+  float m_lineWidthScale = 1.0f;
   // The 3D terrain, see terrainZ() in shaders_lib.glsl. The last in the block: other backends may ignore them.
-  float m_terrainPadding[2] = {0.0f, 0.0f};
+  float m_terrainPadding = 0.0f;
   glsl::vec4 m_terrainRow0{0.0f, 0.0f, 0.0f, 0.0f};
   glsl::vec4 m_terrainRow1{0.0f, 0.0f, 0.0f, 0.0f};
 
