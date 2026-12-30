@@ -87,8 +87,11 @@ class HazardSettings(context: Context) {
 
   /** Master voice-alerts switch (independent of the route voice instructions). */
   /** Pull live DGT/SCT incidents straight from DGT whenever there is internet (default on). */
-  /** Query OpenStreetMap / the Catalan radar file directly when the backend has nothing fresh. */
-  fun isOpenSourcesEnabled(): Boolean = prefs.getBoolean(KEY_OPEN_SOURCES, true)
+  /**
+   * Query OpenStreetMap / the Catalan radar file directly when the backend has nothing fresh. Off by
+   * default: the public Overpass servers ask apps with many users to run their own instance.
+   */
+  fun isOpenSourcesEnabled(): Boolean = prefs.getBoolean(KEY_OPEN_SOURCES, false)
 
   fun setOpenSourcesEnabled(enabled: Boolean) {
     prefs.edit().putBoolean(KEY_OPEN_SOURCES, enabled).apply()
