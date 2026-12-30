@@ -864,11 +864,10 @@ public class SettingsPrefsFragment
   {
     final Preference pref = getPreference(getString(R.string.pref_keep_screen_on));
 
-    final boolean isKeepScreenOnEnabled = Config.isKeepScreenOnEnabled();
-    ((TwoStatePreference) pref).setChecked(isKeepScreenOnEnabled);
+    ((TwoStatePreference) pref).setChecked(Config.isKeepScreenOnEnabled());
     pref.setOnPreferenceChangeListener((preference, newValue) -> {
       boolean newVal = (Boolean) newValue;
-      if (isKeepScreenOnEnabled != newVal)
+      if (Config.isKeepScreenOnEnabled() != newVal)
       {
         Config.setKeepScreenOnEnabled(newVal);
         // No need to call Utils.keepScreenOn() here, as relevant activities do it when starting / stopping.
@@ -881,11 +880,10 @@ public class SettingsPrefsFragment
   {
     final Preference pref = getPreference(getString(R.string.pref_show_on_lock_screen));
 
-    final boolean isShowOnLockScreenEnabled = Config.isShowOnLockScreenEnabled();
-    ((TwoStatePreference) pref).setChecked(isShowOnLockScreenEnabled);
+    ((TwoStatePreference) pref).setChecked(Config.isShowOnLockScreenEnabled());
     pref.setOnPreferenceChangeListener((preference, newValue) -> {
       boolean newVal = (Boolean) newValue;
-      if (isShowOnLockScreenEnabled != newVal)
+      if (Config.isShowOnLockScreenEnabled() != newVal)
       {
         Config.setShowOnLockScreenEnabled(newVal);
         Utils.showOnLockScreen(newVal, requireActivity());
