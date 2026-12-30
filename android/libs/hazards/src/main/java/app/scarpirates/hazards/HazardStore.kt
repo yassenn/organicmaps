@@ -202,11 +202,15 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
     }
   }
 
-  /** The upsert itself, inside the caller's transaction on the caller's open database. */
-  private fun write(db: SQLiteDatabase, hazards: Collection<Hazard>, carried: MutableList<Carry>) {
+  /**
+   * The upsert itself, inside the caller's transaction on the caller's open database. [complete]:
+   * these rows say all there is to say, so what they leave out is taken off the stored rows too.
+   */
+  private fun write(db: SQLiteDatabase, hazards: Collection<Hazard>, carried: MutableList<Carry>, complete: Boolean = false) {
     if (hazards.isEmpty()) return
     run {
-      val plan = CameraTwins.plan(hazards.map(cameraDirections::applyTo)) { storedNear(db, it) }
+      val incoming = hazards.map(cameraDirections::applyTo).map { if (complete) it else keepKnown(db, it) }
+      val plan = CameraTwins.plan(incoming) { storedNear(db, it) }
       val leaving = answeredRows(db, plan.deleteIds, merged = true)
       plan.deleteIds.forEach { db.delete("hazards", "id = ?", arrayOf(it)) }
       val stmt = db.compileStatement(SQL_UPSERT)
@@ -229,6 +233,21 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
       }
       carried.addAll(carryAnswers(db, leaving))
     }
+  }
+
+  /**
+   * [h] with the direction and section line its stored row has and it lacks. The Catalan radar file
+   * gives neither: written as it is, it took both off the trip pack's rows, and a camera without
+   * them also counts as the twin of the other carriageway's OpenStreetMap camera, which then went.
+   */
+  private fun keepKnown(db: SQLiteDatabase, h: Hazard): Hazard {
+    if (h.heading != null && h.line != null || !CameraTwins.isOfficialCamera(h)) return h
+    val old = db.rawQuery("SELECT $HAZARD_COLUMNS FROM hazards WHERE id = ?", arrayOf(h.id)).use { c ->
+      if (c.moveToFirst()) rowToHazard(c) else null
+    } ?: return h
+    if (WatchedZone.meters(h.lat, h.lon, old.lat, old.lon) > CameraDirections.MOVED_M) return h
+    // The shipped list has the last word: a camera it says watches both ways gets no direction back.
+    return cameraDirections.applyTo(h.copy(heading = h.heading ?: old.heading, line = h.line ?: old.line))
   }
 
   /**
@@ -415,7 +434,7 @@ class HazardStore(context: Context) : HazardStoreReader, HazardSyncStore, Region
       // cover for the OpenStreetMap row that takes its place ([CameraTwins]), or neither is left.
       val leaving = answeredRows(db, plan.delete, merged = false)
       plan.delete.forEach { db.delete("hazards", "id = ?", arrayOf(it)) }
-      write(db, hazards, carried)
+      write(db, hazards, carried, complete = regionId == TripPack.REGION_ID)
       carried.addAll(carryAnswers(db, leaving))
       plan.handOver.forEach {
         db.execSQL(

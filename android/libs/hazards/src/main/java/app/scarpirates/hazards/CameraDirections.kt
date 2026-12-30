@@ -27,7 +27,9 @@ class CameraDirections private constructor(private val known: Map<String, Known>
 
   companion object {
     private const val ASSET_PATH = "hazards/camera-directions.txt"
-    private const val MOVED_M = 30.0
+
+    /** A camera further than this from where it was known is another one. */
+    internal const val MOVED_M = 30.0
 
     @Volatile internal var loaded: CameraDirections? = null
 
