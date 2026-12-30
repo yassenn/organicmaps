@@ -224,6 +224,20 @@ ResultTypeResolver::IsSkipRegionInfo::IsSkipRegionInfo()
 {}
 
 // static
+bool ResultTypeResolver::IsStreetStop(uint32_t t)
+{
+  static ftypes::BaseCheckerEx const checker({{"highway", "bus_stop"}, {"railway", "tram_stop"}, {"amenity", "taxi"}});
+  return checker(t);
+}
+
+// static
+bool ResultTypeResolver::IsBusStation(uint32_t t)
+{
+  static ftypes::BaseCheckerEx const checker({{"amenity", "bus_station"}});
+  return checker(t);
+}
+
+// static
 void RankingInfo::PrintCSVHeader(std::ostream & os)
 {
   os << "DistanceToPivot"
@@ -465,6 +479,13 @@ PoiType ResultTypeResolver::GetPoiType(feature::TypesHolder const & th) const
     return PoiType::Service;
 
   return PoiType::General;
+}
+
+bool ResultTypeResolver::IsStation(feature::TypesHolder const & th) const
+{
+  // All other public transport stops are stations: bus, ferry and aerialway ones, railway halts.
+  return m_isRwStation(th) || m_isSbStation(th) ||
+         base::AnyOf(th, [this](uint32_t t) { return m_isPtStop(t) && !IsStreetStop(t); });
 }
 
 std::string DebugPrint(PoiType type)

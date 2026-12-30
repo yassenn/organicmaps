@@ -225,6 +225,12 @@ public:
   PoiType GetPoiType(feature::TypesHolder const & th) const;
   bool IsSkipRegionInfo(uint32_t t) const { return m_isSkipRegion(t); }
 
+  // Bus or tram stop, taxi rank.
+  static bool IsStreetStop(uint32_t t);
+  static bool IsBusStation(uint32_t t);
+  // Railway, metro, bus or ferry station.
+  bool IsStation(feature::TypesHolder const & th) const;
+
   ftypes::IsAddressChecker const & m_isAddress = ftypes::IsAddressChecker::Instance();
   ftypes::IsAddressObjectChecker const & m_isAddressObject = ftypes::IsAddressObjectChecker::Instance();
   ftypes::IsCapitalChecker const & m_isCapital = ftypes::IsCapitalChecker::Instance();

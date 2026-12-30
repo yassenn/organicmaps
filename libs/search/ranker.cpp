@@ -346,8 +346,8 @@ public:
     return m_params.GetToken(idx).AnyOfOriginalOrSynonyms([&text](strings::UniString const & s) { return s == text; });
   }
 
-  // True if the token is a name of some categories, but the feature has no one of them.
-  bool IsOtherCategoryToken(size_t idx, feature::TypesHolder const & featureTypes)
+  // Types of all categories that have the token in their names.
+  std::vector<uint32_t> const & GetCategoryTypes(size_t idx)
   {
     if (m_categoryTypes.empty())
     {
@@ -359,7 +359,13 @@ public:
         base::SortUnique(types);
     }
 
-    auto const & types = m_categoryTypes[idx];
+    return m_categoryTypes[idx];
+  }
+
+  // True if the token is a name of some categories, but the feature has no one of them.
+  bool IsOtherCategoryToken(size_t idx, feature::TypesHolder const & featureTypes)
+  {
+    auto const & types = GetCategoryTypes(idx);
     return !types.empty() &&
            std::none_of(types.begin(), types.end(), [&](uint32_t t) { return featureTypes.HasWithSubclass(t); });
   }
@@ -531,6 +537,80 @@ public:
       res.m_farNameMismatch = m_cityInNameMismatch;
   }
 
+  // City (village) requested together with the feature.
+  struct RequestedCity
+  {
+    FeatureID m_id;
+    TokenRange m_range;
+    // False, if the city's tokens are a part of the feature's tokens, because its name has them too.
+    bool m_isSeparate = false;
+  };
+
+  static RequestedCity GetRequestedCity(PreRankingInfo const & preInfo)
+  {
+    if (!preInfo.m_cityId.IsValid())
+      return {preInfo.m_cityInNameId, preInfo.m_cityInNameRange, false /* m_isSeparate */};
+
+    auto range = preInfo.m_tokenRanges[Model::TYPE_CITY];
+    if (range.Empty())
+      range = preInfo.m_tokenRanges[Model::TYPE_VILLAGE];
+    return {preInfo.m_cityId, range, true /* m_isSeparate */};
+  }
+
+  // Sets flags for DemoteStops, when only a category and a city are requested: "hospital algeciras".
+  void SetCategoryInCityFlags(feature::TypesHolder const & featureTypes, PreRankingInfo const & preInfo,
+                              RankingInfo const & info, RankerResult & res)
+  {
+    if (m_isViewportMode || info.m_categorialRequest || !info.m_allTokensUsed)
+      return;
+    if (!Model::IsPoiOrBuilding(info.m_type) && info.m_type != Model::TYPE_UNCLASSIFIED)
+      return;
+
+    auto const city = GetRequestedCity(preInfo);
+    if (!city.m_id.IsValid() || city.m_range.Empty())
+      return;
+
+    auto const & range = preInfo.InnermostTokenRange();
+    if (range.Size() + (city.m_isSeparate ? city.m_range.Size() : 0) != m_params.GetNumTokens())
+      return;
+
+    using Resolver = ResultTypeResolver;
+    size_t count = 0;
+    bool isCategory = true;
+    bool isOtherCategory = true;
+    bool isBusStation = true;
+    for (size_t const i : range)
+    {
+      if (i >= city.m_range.Begin() && i < city.m_range.End())
+        continue;
+
+      ++count;
+      auto const & types = GetCategoryTypes(i);
+      // Other words mean a name. Stops can be requested too: "parada hospital", "taxi algeciras".
+      if (types.empty() || base::AnyOf(types, &Resolver::IsStreetStop))
+        return;
+
+      isCategory &= base::AnyOf(types, [&](uint32_t t) { return featureTypes.HasWithSubclass(t); });
+      isOtherCategory &= IsOtherCategoryToken(i, featureTypes);
+      isBusStation &= base::AnyOf(types, &Resolver::IsBusStation);
+    }
+
+    // "estación de autobuses" is about buses too, unlike "estación".
+    if (count == 0 || (count > 1 && isBusStation))
+      return;
+
+    if (isCategory)
+    {
+      res.m_isCategoryInCity = info.m_errorsMade.IsValid() && info.m_errorsMade.m_errorsMade == 0;
+    }
+    else if (isOtherCategory && base::AnyOf(featureTypes, &Resolver::IsStreetStop) &&
+             !m_ranker.m_typeResolver.IsStation(featureTypes))
+    {
+      // "hospital urgencias" is the whole name of the stop, but "hospital" is not enough.
+      res.m_isStopByCategory = count == 1 || info.m_nameScore != NameScore::FULL_MATCH;
+    }
+  }
+
   // Feature with the city in its own name should be ranked not worse than other features in this city, so distance is
   // measured from the city's center for both. Near features with the same name are processed in PreferExactNames.
   // Streets are skipped, because "Calle Algeciras" is usually not in Algeciras.
@@ -544,18 +624,9 @@ public:
       return;
     }
 
-    bool const isSeparateCity = preInfo.m_cityId.IsValid();
-    auto const & cityId = isSeparateCity ? preInfo.m_cityId : preInfo.m_cityInNameId;
+    auto const [cityId, cityRange, isSeparateCity] = GetRequestedCity(preInfo);
     if (!cityId.IsValid())
       return;
-
-    auto cityRange = preInfo.m_cityInNameRange;
-    if (isSeparateCity)
-    {
-      cityRange = preInfo.m_tokenRanges[Model::TYPE_CITY];
-      if (cityRange.Empty())
-        cityRange = preInfo.m_tokenRanges[Model::TYPE_VILLAGE];
-    }
 
     // All the requested words should be in the feature's name or in the city, without streets, suburbs or missed words.
     auto const & range = preInfo.InnermostTokenRange();
@@ -675,6 +746,7 @@ public:
     }
 
     SetExactNameFlags(*ft, center, info, res);
+    SetCategoryInCityFlags(res.GetTypes(), preResult.GetInfo(), info, res);
     res.SetRankingInfo(info, m_isViewportMode);
     if (m_params.m_useDebugInfo)
       res.m_dbgInfo = std::make_shared<RankingInfo>(std::move(info));
@@ -1145,6 +1217,7 @@ void Ranker::UpdateResults(bool lastUpdate)
   /// @todo Unroll this function into loop here with Cancelled check.
   MakeRankerResults();
   PreferExactNames();
+  DemoteStops();
   RemoveDuplicatingLinear(m_tentativeResults);
 
   if (m_tentativeResults.empty())
@@ -1277,8 +1350,8 @@ void Ranker::PreferExactNames()
   // Some results can be left from the previous batch, start from their own ranks.
   for (auto & r : m_tentativeResults)
   {
-    r.m_finalRank -= r.m_exactNameBonus;
-    r.m_exactNameBonus = 0.0;
+    r.m_finalRank -= r.m_rankBonus;
+    r.m_rankBonus = 0.0;
   }
 
   // Moves all |isPreferred| results above the best |isOther| one and keeps their order.
@@ -1302,7 +1375,7 @@ void Ranker::PreferExactNames()
       if (isPreferred(r))
       {
         r.m_finalRank += delta;
-        r.m_exactNameBonus += delta;
+        r.m_rankBonus += delta;
       }
     }
   };
@@ -1335,6 +1408,39 @@ void Ranker::PreferExactNames()
     prefer(isNear, [](RankerResult const & r) { return r.m_farNameMismatch.has_value(); });
     // And "Pizzeria Napoli" is better than "Pizzeria Napoli Gràcia".
     prefer([&](RankerResult const & r) { return isNear(r) && !r.m_isNearNameLonger; }, isNear);
+  }
+}
+
+void Ranker::DemoteStops()
+{
+  // Another city can have the same name.
+  double constexpr kSameCityM = 25.0E3;
+  // Keeps the order of the stops.
+  double constexpr kEps = 1.0E-6;
+  double constexpr kOrderFactor = 1.0E-7;
+
+  std::vector<RankerResult const *> places;
+  for (auto const & r : m_tentativeResults)
+    if (r.m_isCategoryInCity)
+      places.push_back(&r);
+  if (places.empty())
+    return;
+
+  for (auto & r : m_tentativeResults)
+  {
+    if (!r.m_isStopByCategory)
+      continue;
+
+    std::optional<double> lowest;
+    for (auto const * p : places)
+      if (mercator::DistanceOnEarth(r.GetCenter(), p->GetCenter()) <= kSameCityM)
+        lowest = std::min(lowest.value_or(p->m_finalRank), p->m_finalRank);
+    if (!lowest || r.m_finalRank < *lowest)
+      continue;
+
+    double const delta = *lowest - kEps + kOrderFactor * (r.m_finalRank - *lowest) - r.m_finalRank;
+    r.m_finalRank += delta;
+    r.m_rankBonus += delta;
   }
 }
 
