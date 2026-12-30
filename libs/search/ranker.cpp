@@ -1455,7 +1455,7 @@ void Ranker::PreferExactNames()
 
 Ranker::Place Ranker::MakePlace(RankerResult const & res) const
 {
-  return {res.GetCenter(), res.GetName(), res.GetBestType(&m_params.m_preferredTypes)};
+  return {res.GetCenter(), res.GetName(), res.GetBestType()};
 }
 
 void Ranker::DemoteStops()
@@ -1467,27 +1467,43 @@ void Ranker::DemoteStops()
   if (!base::AnyOf(results, [](RankerResult const & r) { return r.m_isStopByCategory; }))
     return;
 
-  // Already shown places, then the ones that will be shown, without duplicates (see Result::IsEqualFeature).
+  // All results that will be above, without duplicates, because they are not shown (see Result::IsEqualFeature).
+  std::vector<Place> unique;
+  for (auto const & r : m_emitter.GetResults())
+    if (r.GetResultType() == Result::Type::Feature)
+      unique.push_back({r.GetFeatureCenter(), r.GetString(), r.GetFeatureType()});
+
+  // Already shown places, then the ones that will be shown.
   auto places = m_shownPlaces;
   std::vector<size_t> placeIndices(places.size(), 0);
   size_t const shownCount = m_emitter.GetResults().GetCount();
   size_t const limit = m_params.m_limit > shownCount ? m_params.m_limit - shownCount : 0;
-  for (size_t i = 0; i < std::min(limit, results.size()); ++i)
+  for (size_t i = 0, above = 0; i < results.size() && above < limit; ++i)
   {
-    if (!results[i].m_isCategoryInCity)
+    // Stops can be moved, so they don't hide the next places.
+    if (results[i].m_isStopByCategory)
       continue;
 
-    auto place = MakePlace(results[i]);
-    auto const isDuplicate = [&place](Place const & p)
+    auto const type = results[i].GetResultType();
+    if (type == RankerResult::Type::Feature || type == RankerResult::Type::Building)
     {
-      return p.m_type == place.m_type && p.m_name == place.m_name &&
-             mercator::DistanceOnEarth(p.m_center, place.m_center) < 10.0;
-    };
-    if (base::AnyOf(places, isDuplicate))
-      continue;
+      auto const place = MakePlace(results[i]);
+      auto const isDuplicate = [&place](Place const & p)
+      {
+        return p.m_type == place.m_type && p.m_name == place.m_name &&
+               mercator::DistanceOnEarth(p.m_center, place.m_center) < 10.0;
+      };
+      if (base::AnyOf(unique, isDuplicate))
+        continue;
 
-    places.push_back(std::move(place));
-    placeIndices.push_back(i);
+      unique.push_back(place);
+      if (results[i].m_isCategoryInCity)
+      {
+        places.push_back(place);
+        placeIndices.push_back(i);
+      }
+    }
+    ++above;
   }
 
   // Index of the last place that should be above -> indices of stops.
