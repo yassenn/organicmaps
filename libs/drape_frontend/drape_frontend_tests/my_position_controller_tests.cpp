@@ -1,5 +1,6 @@
 #include "testing/testing.hpp"
 
+#include "drape_frontend/frontend_renderer.hpp"
 #include "drape_frontend/drape_frontend_tests/visual_params_fixture.hpp"
 #include "drape_frontend/my_position_controller.hpp"
 #include "drape_frontend/user_event_stream.hpp"
@@ -243,3 +244,12 @@ UNIT_CLASS_TEST(VisualParamsFixture, RoadGrade_TurnsTheMarkerSmoothly)
   advanceTo({}, 0.0);
 }
 }  // namespace my_position_controller_tests
+
+UNIT_TEST(FrameRateLimits)
+{
+  using df::CalculateMinFrameTime;
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true /* followsPosition */, false /* inUserAction */), 1.0 / 30.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true, true), 1.0 / 60.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, false), 1.0 / 60.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true), 1.0 / 60.0, 1e-9, ());
+}
