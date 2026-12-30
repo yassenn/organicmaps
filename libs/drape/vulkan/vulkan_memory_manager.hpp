@@ -98,6 +98,7 @@ private:
   std::array<std::unordered_map<uint64_t, MemoryBlocks>, kResourcesCount> m_memory;
   std::array<MemoryBlocks, kResourcesCount> m_freeBlocks;
   std::array<uint32_t, kResourcesCount> m_sizes = {};
+  std::array<uint32_t, kResourcesCount> m_freeSizes = {};
 };
 }  // namespace vulkan
 }  // namespace dp
