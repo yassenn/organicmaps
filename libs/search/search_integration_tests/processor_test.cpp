@@ -5406,11 +5406,11 @@ UNIT_CLASS_TEST(HospitalsTest, AltAndOldNames)
   for (auto const * query : {"hospital algeciras", "hospital algeciras "})
   {
     auto const results = Search(query, "es");
-    TestOrder(results, {"Hospital Norte", "Sanatorio Alto"}, query);
-    TestOrder(results, {"Hospital Norte", "Sanatorio Viejo"}, query);
+    TestOrder(results, {"Hospital Norte", "Sanatorio Alto (Hospital Alto)"}, query);
+    TestOrder(results, {"Hospital Norte", "Sanatorio Viejo (Hospital Viejo)"}, query);
     TEST(IsNameCounted(results, "Hospital Norte"), (query, results));
-    TEST(!IsNameCounted(results, "Sanatorio Alto"), (query, results));
-    TEST(!IsNameCounted(results, "Sanatorio Viejo"), (query, results));
+    TEST(!IsNameCounted(results, "Sanatorio Alto (Hospital Alto)"), (query, results));
+    TEST(!IsNameCounted(results, "Sanatorio Viejo (Hospital Viejo)"), (query, results));
   }
 }
 
@@ -5419,7 +5419,7 @@ UNIT_CLASS_TEST(HospitalsTest, UnfinishedCityAndRegions)
 {
   TestCity const madrid(mercator::FromLatLon(40.4168, -3.7035), "Madrid", "default", 100 /* rank */);
   TestCountry const spain(mercator::FromLatLon(40.0, -4.0), "España", "default");
-  TestState const region(mercator::FromLatLon(40.5, -3.7), "Comunidad", "default");
+  TestState const region(mercator::FromLatLon(40.5, -3.7), "Comunidad", "CM", "default");
   std::vector<TestPOI> const places = {
       MakePlace({40.4400, -3.7200}, "Hospital General", {"amenity", "hospital"}),
       MakePlace({40.4170, -3.7035}, "Sanatorio", {"amenity", "hospital"}),
@@ -5431,7 +5431,8 @@ UNIT_CLASS_TEST(HospitalsTest, UnfinishedCityAndRegions)
     builder.Add(region);
     builder.Add(spain);
   });
-  BuildCountry("España", [&](TestMwmBuilder & builder)
+  RegisterCountry("España_Comunidad", mercator::RectByCenterXYAndSizeInMeters(mercator::FromLatLon(40.0, -4.0), 8.0E5));
+  BuildCountry("España_Comunidad", [&](TestMwmBuilder & builder)
   {
     builder.Add(madrid);
     for (auto const & p : places)

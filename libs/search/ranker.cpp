@@ -390,6 +390,8 @@ public:
     bool m_isAltOrOldName = false;
     bool m_isPrefixUsed = false;
     bool m_isAllNameUsed = false;
+    // True if the first word of the name is matched.
+    bool m_isFirstWordUsed = false;
   };
 
   // Checks that all |queryTokens| are matched by the different words of the |name| in any order.
@@ -439,6 +441,7 @@ public:
       match.m_errorsMade += errors;
     }
     match.m_isAllNameUsed = usedCount == name.Size();
+    match.m_isFirstWordUsed = !isUsed.empty() && isUsed.front();
     return match;
   }
 
@@ -579,10 +582,11 @@ public:
   // True if the tokens are the main name of the hospital category: "hospital", "hôpital", but not "clinic".
   bool IsHospitalRequested(TokenRange const & range)
   {
-    if (!m_isHospitalRequested)
+    auto const [it, isInserted] = m_isHospitalRequested.try_emplace(range, false);
+    if (isInserted)
     {
       uint32_t const type = classif().GetTypeByPath({"amenity", "hospital"});
-      m_isHospitalRequested = base::AnyOf(m_ranker.m_params.m_categoryLocales, [&](auto locale)
+      it->second = base::AnyOf(m_ranker.m_params.m_categoryLocales, [&](auto locale)
       {
         std::string name;
         if (!m_ranker.m_categories.GetNameByType(type, static_cast<int8_t>(locale), name))
@@ -596,7 +600,7 @@ public:
         return true;
       });
     }
-    return *m_isHospitalRequested;
+    return it->second;
   }
 
   // True for the hospital from the requested city, when only a hospital and a city are requested: "hospital madrid".
@@ -611,8 +615,18 @@ public:
     if (!ResultTypeResolver::IsHospital(types.GetBestType()))
       return false;
 
-    auto const & range = preInfo.InnermostTokenRange();
+    auto range = preInfo.InnermostTokenRange();
     auto const city = GetRequestedCity(preInfo);
+    if (city.m_id.IsValid() && !city.m_isSeparate)
+    {
+      // Name with the city inside is matched by all the words, so leave only the words of the hospital.
+      if (city.m_range.Begin() == range.Begin())
+        range = TokenRange(city.m_range.End(), range.End());
+      else if (city.m_range.End() == range.End())
+        range = TokenRange(range.Begin(), city.m_range.Begin());
+      else
+        return false;
+    }
     if (!IsOnlyInCity(preInfo, city) || !IsHospitalRequested(range))
       return false;
 
@@ -755,6 +769,12 @@ public:
     else if (match->m_isAltOrOldName != info.m_isAltOrOldName)
       updated.m_nameScore = NameScore::SUBSTRING;  // Previous score is for the other name.
     updated.m_errorsMade = match->m_errorsMade;
+    // The same as for the pure categories: "Hôpital de Nice" is not a misprint for "hospital nice".
+    if (!match->m_errorsMade.IsZero() && match->m_isFirstWordUsed && !match->m_isAltOrOldName &&
+        IsHospitalInRequestedCity(center, featureTypes, preInfo, info))
+    {
+      updated.m_errorsMade = ErrorsMade(0);
+    }
     updated.m_isAltOrOldName = match->m_isAltOrOldName;
     updated.m_matchedFraction = 1.0f;
 
@@ -1179,7 +1199,7 @@ private:
   std::map<std::pair<FeatureID, TokenRange>, CityNames> m_cityNames;
   // Category types for each token of the query, filled on demand.
   std::vector<std::vector<uint32_t>> m_categoryTypes;
-  std::optional<bool> m_isHospitalRequested;
+  std::map<TokenRange, bool> m_isHospitalRequested;
 
   std::unique_ptr<FeaturesLoaderGuard> m_loader;
 };
