@@ -10,7 +10,9 @@
   <string name="pref_buildings_height_title">3D building height</string>
   <string name="pref_third_person_view" translatable="false">ThirdPersonView</string>
   <string name="pref_third_person_view_title">Third-person view</string>
-  <string name="pref_third_person_view_summary">While driving with automatic zoom, the camera follows closer behind your position.</string>
+  <string name="pref_third_person_view_summary">While you follow a route, the camera sits low behind your car and looks along the road, as in a driving game.</string>
+  <string name="pref_third_person_distance" translatable="false">ThirdPersonDistance</string>
+  <string name="pref_third_person_distance_title">Third-person camera distance</string>
   <string-array name="terrain3d_heights">
     <item>Low</item>
     <item>Normal</item>
@@ -22,6 +24,12 @@
     <item>Taller</item>
     <item>Twice as tall</item>
     <item>Three times as tall</item>
+  </string-array>
+  <string-array name="third_person_distances">
+    <item>Closest</item>
+    <item>Close</item>
+    <item>Far</item>
+    <item>Farthest</item>
   </string-array>
   <string-array name="terrain3d_height_values" translatable="false">
     <item>0</item>

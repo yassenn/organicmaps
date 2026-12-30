@@ -34,4 +34,13 @@ public class Terrain3dTest
     assertEquals(3, Terrain3d.buildingsLevelOf(4.0));
     assertEquals(0, Terrain3d.buildingsLevelOf(0.2));
   }
+
+  @Test
+  public void thirdPersonDistanceLevelIsTheNearest()
+  {
+    assertEquals(0, Terrain3d.thirdPersonDistanceLevelOf(6.0));
+    assertEquals(Terrain3d.DEFAULT_THIRD_PERSON_DISTANCE_LEVEL, Terrain3d.thirdPersonDistanceLevelOf(12.0));
+    assertEquals(2, Terrain3d.thirdPersonDistanceLevelOf(20.0));
+    assertEquals(3, Terrain3d.thirdPersonDistanceLevelOf(60.0));
+  }
 }

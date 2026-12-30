@@ -863,9 +863,9 @@ UNIT_CLASS_TEST(VisualParamsFixture, Terrain_MagnifiedScales)
   VisualParams const & p = VisualParams::Instance();
   int const reached = GetUnlimitedDrawTileScale(navigator.Screen(), p.GetTileSize(), p.GetVisualScale());
   TEST_EQUAL(reached, scales::GetUpperStyleScale() + kMagnifiedScales, ());
-  // About four times closer than before, where it stopped at the last scale.
-  TEST_LESS(navigator.Screen().GetScale(), startScale / 4.0, ());
-  TEST_GREATER(navigator.Screen().GetScale(), startScale / 16.0, ());
+  // So many scales closer than before, where it stopped at the last scale.
+  TEST_LESS(navigator.Screen().GetScale(), startScale / (1 << kMagnifiedScales), ());
+  TEST_GREATER(navigator.Screen().GetScale(), startScale / (4 << kMagnifiedScales), ());
   TEST_EQUAL(GetDrawTileScale(navigator.Screen()), scales::GetUpperStyleScale(), ());
 }
 
@@ -883,7 +883,7 @@ UNIT_CLASS_TEST(VisualParamsFixture, Terrain_LinesGrowWithTheMagnifiedMap)
   double lastMagnification = 1.0;
   double lastScale = navigator.Screen().GetScale();
   bool wasMagnified = false;
-  for (int i = 0; i < 60; ++i)
+  for (int i = 0; i < 100; ++i)
   {
     navigator.Scale(pixelCenter, 1.1);
     ScreenBase const & screen = navigator.Screen();

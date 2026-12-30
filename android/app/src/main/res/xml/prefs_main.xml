@@ -91,6 +91,15 @@
       android:defaultValue="false"
       android:order="4" />
     <ListPreference
+      android:key="@string/pref_third_person_distance"
+      android:title="@string/pref_third_person_distance_title"
+      app:singleLineTitle="false"
+      app:useSimpleSummaryProvider="true"
+      android:entries="@array/third_person_distances"
+      android:entryValues="@array/terrain3d_height_values"
+      android:persistent="false"
+      android:order="4" />
+    <ListPreference
       android:key="@string/pref_position_marker"
       android:title="@string/pref_position_marker_title"
       app:singleLineTitle="false"

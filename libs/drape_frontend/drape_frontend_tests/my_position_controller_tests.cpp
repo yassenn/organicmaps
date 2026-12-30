@@ -1,10 +1,14 @@
 #include "testing/testing.hpp"
 
+#include "drape_frontend/animation/interpolators.hpp"
 #include "drape_frontend/animation_system.hpp"
 #include "drape_frontend/drape_frontend_tests/visual_params_fixture.hpp"
 #include "drape_frontend/my_position_controller.hpp"
+#include "drape_frontend/screen_operations.hpp"
 #include "drape_frontend/user_event_stream.hpp"
 #include "drape_frontend/visual_params.hpp"
+
+#include "indexer/scales.hpp"
 
 #include "geometry/mercator.hpp"
 #include "geometry/screenbase.hpp"
@@ -244,6 +248,77 @@ UNIT_CLASS_TEST(VisualParamsFixture, RoadGrade_TurnsTheMarkerSmoothly)
   advanceTo(-0.2, -math::DegToRad(15.0));
   // Off the route or no heights.
   advanceTo({}, 0.0);
+}
+
+// The third-person view while a route is followed: from low behind the position and so close that the chosen
+// metres of the road cross the screen, at every speed, and not closer than the map can be brought.
+UNIT_CLASS_TEST(VisualParamsFixture, ChaseView_DistanceAndTilt)
+{
+  ViewListener listener;
+  df::MyPositionController controller(
+      {location::FollowAndRotate, 0.0 /* timeInBackground */, {}, false /* isRoutingActive */, true, {}}, nullptr);
+  controller.SetListener(make_ref(&listener));
+  controller.EnablePerspectiveInRouting(true);
+  auto const screen = MakeScreen(1.0e-5, df::AutoTilt::Flat);
+  controller.OnUpdateScreen(screen);
+  controller.OnLocationUpdate(MakeFix(1.0, 20.0), true /* isNavigable */, screen);
+
+  // Not without a route.
+  controller.SetThirdPersonView(true, 12.0);
+  TEST(!controller.IsChaseView(), ());
+  TEST(controller.GetAutoTilt() != df::AutoTilt::Chase, ());
+
+  controller.ActivateRouting(17 /* zoomLevel */, true /* enableAutoZoom */, true /* isArrowGlued */);
+  TEST(controller.IsChaseView(), ());
+  TEST(controller.GetAutoTilt() == df::AutoTilt::Chase, ());
+
+  double const mercatorInMetre = mercator::MetersToXY(-5.45, 36.1, 1.0).SizeX() * 0.5;
+  double const closest = df::GetScreenScale(scales::GetUpperStyleScale() + df::kMagnifiedScales);
+  double scaleAt12 = 0.0;
+  for (double const metres : {12.0, 35.0, 1.0})
+  {
+    controller.SetThirdPersonView(true, metres);
+    for (double const speed : {5.0, 50.0, 120.0})
+    {
+      listener.m_autoScale = 0.0;
+      controller.OnLocationUpdate(MakeFix(10.0 + speed, speed), true /* isNavigable */, screen);
+      controller.FollowPosition();
+      if (metres > 1.0)
+        TEST_ALMOST_EQUAL_ABS(listener.m_autoScale * 1080.0 / mercatorInMetre, metres, 0.01 * metres, (speed));
+      else
+        TEST_GREATER(listener.m_autoScale, closest, ("Within the limit of the zoom", speed));
+    }
+    if (metres == 12.0)
+      scaleAt12 = listener.m_autoScale;
+  }
+  // The map lets it come so close.
+  ScreenBase chase = MakeScreen(scaleAt12, df::AutoTilt::Flat);
+  TEST(df::CheckMaxScale(chase), ());
+  chase.SetAutoTilt({.m_chase = 1.0});
+  TEST_ALMOST_EQUAL_ABS(chase.GetRotationAngle(), ScreenBase::GetChaseTilt(), 1e-9, ());
+
+  // Off again: the driving view.
+  controller.SetThirdPersonView(false, 12.0);
+  TEST(!controller.IsChaseView(), ());
+  TEST(controller.GetAutoTilt() == df::AutoTilt::Driving, ());
+  listener.m_autoScale = 0.0;
+  controller.OnLocationUpdate(MakeFix(200.0, 50.0), true /* isNavigable */, screen);
+  controller.FollowPosition();
+  TEST_GREATER(listener.m_autoScale, 4.0 * scaleAt12, ());
+}
+
+// The automatic zoom gets into the chase view, a hundred times closer, in seconds, and small steps take as before.
+UNIT_TEST(ChaseView_ZoomDuration)
+{
+  using df::ScaleInterpolator;
+  TEST_ALMOST_EQUAL_ABS(ScaleInterpolator::GetScaleDuration(1.0, 2.0, true /* isAutoZoom */), 1.2, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(ScaleInterpolator::GetScaleDuration(1.5, 1.0, true), 0.9, 1e-9, ());
+  double const far = ScaleInterpolator::GetScaleDuration(100.0, 1.0, true);
+  TEST_GREATER(far, 1.2, ());
+  TEST_LESS(far, 5.0, ());
+  // No jump where the long way starts.
+  TEST_ALMOST_EQUAL_ABS(ScaleInterpolator::GetScaleDuration(1.0, 2.001, true), 1.2, 1e-2, ());
+  TEST_ALMOST_EQUAL_ABS(ScaleInterpolator::GetScaleDuration(1.0, 100.0, false), 10.0, 1e-9, ());
 }
 
 // The line of the route starts at the marker, which is still on its way to the last position.
