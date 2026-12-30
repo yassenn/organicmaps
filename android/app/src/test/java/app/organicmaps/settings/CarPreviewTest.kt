@@ -9,6 +9,8 @@ import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
+import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceGroupAdapter
@@ -93,6 +95,19 @@ class CarPreviewTest {
         assertTrue(button.isEnabled)
         button.performClick()
         assertEquals(1, resets)
+    }
+
+    @Test
+    fun `the reset is readable by day and at night`() {
+        for ((mode, background) in listOf("notnight" to Color.WHITE, "night" to Color.rgb(48, 48, 48))) {
+            RuntimeEnvironment.setQualifiers("+$mode")
+            val themed = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.MwmTheme)
+            val row = View.inflate(themed, CarPreviewPreference(themed, null).layoutResource, null)
+            val button = row.findViewById<TextView>(R.id.car_size_reset)
+            button.isEnabled = true
+            val text = ColorUtils.compositeColors(button.currentTextColor, background)
+            assertTrue(mode, ColorUtils.calculateContrast(text, background) >= 4.5)
+        }
     }
 
     @Test
