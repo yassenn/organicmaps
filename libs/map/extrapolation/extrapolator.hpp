@@ -21,7 +21,8 @@ location::GpsInfo LinearExtrapolation(location::GpsInfo const & gpsInfo1, locati
 /// \param info2 the latest location information.
 bool AreCoordsGoodForExtrapolation(location::GpsInfo const & info1, location::GpsInfo const & info2);
 
-/// \brief Calls back about five times a second with the place where the marker of the car should be, see MotionPredictor.
+/// \brief Calls back about five times a second with the place where the marker of the car should be, see
+/// MotionPredictor.
 ///
 /// The calls go on in even steps when a new fix comes: in uneven ones the marker would drive unevenly. They end
 /// |kMaxExtrapolationTimeMs| after the last fix.

@@ -99,6 +99,10 @@ MotionPredictor::State MotionPredictor::Advance(State const & from, double timeS
     }
   }
 
+  // The road ends here and nobody knows where the car goes.
+  if (!from.m_isBearingKnown)
+    return from;
+
   res.m_roadM.reset();
   double const scale = 1.0 / GetMetersInMercator(from.m_pt);
   double const turnS = std::min(timeS, kMaxTurnTimeS);
@@ -274,8 +278,11 @@ void MotionPredictor::OnFix(location::GpsInfo const & info, double now, Road con
   }
   m_stateTime = now;
 
-  if (!m_isTold && hasSpeed && (expected.m_roadM || expected.m_isBearingKnown) && sinceLast >= kMinTimeForAccelerationS && sinceLast <= kMaxTimeForAccelerationS)
+  if (!m_isTold && hasSpeed && (expected.m_roadM || expected.m_isBearingKnown) &&
+      sinceLast >= kMinTimeForAccelerationS && sinceLast <= kMaxTimeForAccelerationS)
+  {
     m_speedCorrection += kSpeedLearningRate * gain * alongM / sinceLast;
+  }
   double const maxCorrection = kMaxSpeedCorrection * m_state.m_speed;
   m_speedCorrection = math::Clamp(m_speedCorrection, -maxCorrection, maxCorrection);
   if (m_state.m_speed > kMinSpeedForTurnMPS)
