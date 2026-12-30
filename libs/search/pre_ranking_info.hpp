@@ -22,6 +22,7 @@ struct PreRankingInfo
     , m_exactMatch(true)
     , m_centerLoaded(false)
     , m_isCommonMatchOnly(false)
+    , m_isOnlyInCity(false)
   {
     ASSERT_LESS(type, Model::TYPE_COUNT, ());
     m_type = type;
@@ -79,6 +80,10 @@ struct PreRankingInfo
 
   // Result is matched by "common" tokens only, see QuaryParams::IsCommonToken. Low-scored if true.
   bool m_isCommonMatchOnly : 1;
+
+  // True if some parse of the query matches the feature by its own words and by the city only, without streets or
+  // suburbs, even if a better parse is used for the ranking.
+  bool m_isOnlyInCity : 1;
 };
 
 std::string DebugPrint(PreRankingInfo const & info);

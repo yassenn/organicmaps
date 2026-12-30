@@ -184,6 +184,29 @@ void KeepCityFromWorseMatch(PreRankingInfo & best, PreRankingInfo const & worse)
     best.m_cityInNameRange = range;
   }
 }
+
+// Feature near "Avenida Algeciras" is matched by the city and by the street for the "hospital algeciras" query. Both
+// parses are equal, so remember that there was the one with the city only.
+bool IsOnlyInCity(PreRankingInfo const & info)
+{
+  if (!info.m_cityId.IsValid() || !info.m_allTokensUsed || !info.m_postcodeRange.Empty())
+    return false;
+
+  for (size_t type = 0; type < info.m_tokenRanges.size(); ++type)
+  {
+    switch (type)
+    {
+    case Model::TYPE_CITY:
+    case Model::TYPE_VILLAGE:
+    case Model::TYPE_STATE:
+    case Model::TYPE_COUNTRY: break;
+    default:
+      if (type != info.m_type && !info.m_tokenRanges[type].Empty())
+        return false;
+    }
+  }
+  return true;
+}
 }  // namespace
 
 void PreRanker::DbgFindAndLog(std::set<uint32_t> const & ids) const
@@ -212,7 +235,11 @@ void PreRanker::Filter()
   for (size_t best = 0, i = 1; i < m_results.size(); ++i)
   {
     if (m_results[best].GetId() == m_results[i].GetId())
+    {
       KeepCityFromWorseMatch(m_results[best].GetInfo(), m_results[i].GetInfo());
+      if (IsOnlyInCity(m_results[i].GetInfo()))
+        m_results[best].GetInfo().m_isOnlyInCity = true;
+    }
     else
       best = i;
   }

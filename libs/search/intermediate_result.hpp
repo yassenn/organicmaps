@@ -188,6 +188,10 @@ private:
   feature::GeomType m_geomType = feature::GeomType::Undefined;
   bool m_hnPrefixMatch = false;
 
+  // See Ranker::DemoteStops.
+  bool m_isCategoryInCity = false;  // Has the requested category in the requested city.
+  bool m_isStopByCategory = false;  // Stop or taxi rank with the requested category only in its name.
+
   // See Ranker::PreferExactNames.
   // How bad the name is matched. For near places whose name begins with the query, and far ones with the city in it.
   std::optional<size_t> m_nearNameMismatch;
