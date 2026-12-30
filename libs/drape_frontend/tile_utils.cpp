@@ -38,13 +38,19 @@ int constexpr kMinCoarseZoom = 3;
 // The seen part of the map is taken a little larger, for what comes into the view next.
 double constexpr kGroundExtension = 1.04;
 
-int GetCoarserLevels(double depth, double coarserDepth)
+// The coarser levels of a view whose map is drawn up to the depth: one for every doubling of it but the first.
+int GetMaxCoarserLevels(double farDepth)
 {
-  // The end of the drawn map: twice smaller than at the lower side of the viewport once more than the coarsest level.
-  if (depth >= 2 << kMaxCoarserLevels)
-    return kMaxCoarserLevels + 1;
+  return std::max(kMaxCoarserLevels, static_cast<int>(std::ceil(std::log2(farDepth) - 1e-9)) - 1);
+}
+
+int GetCoarserLevels(double depth, double coarserDepth, double farDepth, int maxLevels)
+{
+  // The end of the drawn map.
+  if (depth >= farDepth)
+    return maxLevels + 1;
   int levels = 0;
-  for (double d = coarserDepth; depth >= d && levels < kMaxCoarserLevels; d *= 2.0)
+  for (double d = coarserDepth; depth >= d && levels < maxLevels; d *= 2.0)
     ++levels;
   return levels;
 }
@@ -57,7 +63,8 @@ public:
     , m_coarserDepth(coarserDepth)
     , m_tileZoom(tileZoom)
     , m_dataZoom(ClipTileZoomByMaxDataZoom(tileZoom))
-    , m_minZoom(std::max(std::min(m_dataZoom, kMinCoarseZoom), m_dataZoom - kMaxCoarserLevels))
+    , m_maxLevels(GetMaxCoarserLevels(screen.GetFarDepth()))
+    , m_minZoom(std::max(std::min(m_dataZoom, kMinCoarseZoom), m_dataZoom - m_maxLevels))
     , m_ground(screen.GetVisibleGround())
     , m_tiles(tiles)
   {
@@ -125,12 +132,12 @@ private:
     double depth = std::numeric_limits<double>::max();
     for (auto const & corner : {rect.LeftBottom(), rect.RightBottom(), rect.RightTop(), rect.LeftTop()})
       depth = std::min(depth, m_screen.GetDepth(corner));
-    int const levels = GetCoarserLevels(depth, m_coarserDepth);
+    int const levels = GetCoarserLevels(depth, m_coarserDepth, m_screen.GetFarDepth(), m_maxLevels);
     if (zoom + levels >= m_dataZoom)
     {
       // What is farther than the map is drawn has no tiles. Where there are no tiles coarse enough, as in the
       // views of the whole countries, the coarsest ones go on.
-      if (levels <= kMaxCoarserLevels)
+      if (levels <= m_maxLevels)
         m_tiles.emplace(x, y, static_cast<uint8_t>(zoom == m_dataZoom ? m_tileZoom : zoom));
       return;
     }
@@ -143,6 +150,7 @@ private:
   double const m_coarserDepth;
   int const m_tileZoom;
   int const m_dataZoom;
+  int const m_maxLevels;
   int const m_minZoom;
   std::array<m2::PointD, 4> m_ground;
   m2::PointD m_center;

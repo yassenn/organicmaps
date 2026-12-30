@@ -264,8 +264,9 @@ void RuleDrawer::ProcessAreaAndPointStyle(FeatureType & f, Stylist const & s)
   float areaMinHeight = 0.0f;
   if (is3dBuilding)
   {
-    double const heightInMeters = GetBuildingHeightInMeters(f);
     double const minHeightInMeters = GetBuildingMinHeightInMeters(f);
+    // Not lower than one storey, whatever the data say: lower ones look like kerbs from close.
+    double const heightInMeters = std::max(GetBuildingHeightInMeters(f), minHeightInMeters + kMetersPerLevel);
     // Loads geometry of the feature.
     featureCenter = feature::GetCenter(f, m_zoomLevel);
     double const lon = mercator::XToLon(featureCenter.x);

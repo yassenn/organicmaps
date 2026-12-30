@@ -555,4 +555,51 @@ UNIT_TEST(ScreenBase_ChaseTilt)
   screen.SetScale(2.0e-7);
   TEST_ALMOST_EQUAL_ABS(screen.GetRotationAngle(), ScreenBase::GetChaseTilt(), 1e-9, ());
 }
+
+UNIT_TEST(ScreenBase_FarDepthOfCloseViews)
+{
+  // A view from close over the ground draws the map farther in its own distances, or it would end after a couple of
+  // hundred metres; what is seen of the ground stays under the horizon, a little beyond the end of the map.
+  for (double const scale : {5.0e-8, 2.4e-7, 4.5e-7, 7.0e-7, 1.5e-6, 5.0e-6, 1.0e-4})
+  {
+    ScreenBase screen;
+    screen.OnSize(0, 0, 1920, 1080);
+    screen.SetFromParams(m2::PointD(-3.69, 39.5), 0.8 /* angle */, scale);
+    screen.SetAutoTilt({.m_chase = 1.0});
+    double const farDepth = screen.GetFarDepth();
+    TEST_GREATER_OR_EQUAL(farDepth, ScreenBase::kFarDepth, (scale));
+    TEST_LESS_OR_EQUAL(farDepth, ScreenBase::kMaxFarDepth, (scale));
+    if (scale < 1.0e-6)
+      TEST_GREATER(farDepth, 2.0 * ScreenBase::kFarDepth, (scale));
+    if (scale >= 5.0e-6)
+      TEST_EQUAL(farDepth, ScreenBase::kFarDepth, (scale));
+
+    auto const ground = screen.GetVisibleGround();
+    for (size_t i = 0; i < ground.size(); ++i)
+    {
+      double const depth = screen.GetDepth(ground[i]);
+      TEST_GREATER(depth, 0.99, (scale, i));
+      TEST_LESS(depth, 1.3 * farDepth, (scale, i));
+    }
+    // Up to some kilometres, not to the end of the world.
+    TEST_LESS(ground[0].Length(ground[3]), 1.0, (scale));
+  }
+}
+
+UNIT_TEST(ScreenBase_ChaseHeights)
+{
+  // In the chase view the heights are the real ones against the ground, 2.7 times those of the other tilted views.
+  ScreenBase screen;
+  screen.OnSize(0, 0, 1080, 1920);
+  screen.SetFromParams(m2::PointD(0.0, 0.0), 0.0 /* angle */, 2.0e-7);
+  screen.SetAutoTilt({.m_driving = 1.0});
+  double const driving = screen.GetZScale();
+  screen.SetAutoTilt({.m_chase = 1.0});
+  TEST_ALMOST_EQUAL_ABS(screen.GetZScale() / driving, 2.7, 1e-9, ());
+  // Not on a farther map, where the view is the one for driving.
+  screen.SetScale(1.0e-5);
+  double const far = screen.GetZScale();
+  screen.SetAutoTilt({.m_driving = 1.0});
+  TEST_ALMOST_EQUAL_ABS(screen.GetZScale(), far, 1e-12 * far, ());
+}
 }  // namespace screen_test

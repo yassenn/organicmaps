@@ -22,6 +22,12 @@ void main()
   vec3 normal = normalize(v_normal);
   vec3 view = normalize(v_view);
   float facing = dot(normal, view);
+  // The inner side of a thin part, as the tread of a tyre seen from behind and low, is not a hole in the marker.
+  if (facing < 0.0)
+  {
+    normal = -normal;
+    facing = -facing;
+  }
   // The surface turns away from the eye at the outline: it fades out over the last pixel there, for smooth edges.
   float alpha = clamp(facing / max(fwidth(facing), 0.0001), 0.0, 1.0);
 

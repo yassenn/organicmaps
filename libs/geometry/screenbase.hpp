@@ -179,7 +179,11 @@ public:
   double GetSkyHeight() const;
   /// How far the map is drawn in a tilted view, in the distances of its nearest part, the lower side of the
   /// viewport. The plane of the map (PixelRect(), ClipRect()) is smaller: it is for what is near.
+  /// kFarDepth is the least: a view from close over the ground, where that would be a few hundred metres, goes
+  /// farther, see GetFarDepth().
   static constexpr double kFarDepth = 32.0;
+  static constexpr double kMaxFarDepth = 1024.0;
+  double GetFarDepth() const { return m_farDepth; }
   /// The distance of a point of the map from the eye along the sight, in the distances of the lower side of the
   /// viewport; 1 on the flat map. It is a linear function of the point.
   double GetDepth(m2::PointD const & globalPt) const;
@@ -192,6 +196,7 @@ public:
   /// The height of the soft edge of the sky, in the height of the viewport.
   static constexpr double kSkyFade = 0.035;
 
+  double CalculateFarDepth() const;
   double CalculateScale3d(double rotationAngle) const;
   m2::RectD CalculatePixelRect(double scale) const;
   double CalculatePerspectiveAngle(double scale) const;
@@ -263,6 +268,7 @@ private:
   ang::AngleD m_Angle;
 
   double m_3dFOV;
+  double m_farDepth = kFarDepth;
   double m_3dNearZ;
   double m_3dFarZ;
   double m_3dAngleX;
