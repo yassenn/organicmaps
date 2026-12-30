@@ -40,6 +40,27 @@ class OppositeCarriagewayTest {
 
   private fun known(text: String) = CameraDirections.parse(text.reader())
 
+  /** The Catalan list fetched live has no direction and replaces the pack's row: the camera must keep the one it had. */
+  @Test
+  fun aLiveRowWithoutDirectionDoesNotCostTheCameraItsOwn() {
+    CameraDirections.loaded = shipped
+    val published = listOf("dgt-", "sct-", "madrid-")
+    val directed = pack.values.filter { h ->
+      published.any(h.id::startsWith) && CameraTwins.mergeable(h) && shipped.applyTo(h).heading != null
+    }
+    assertTrue(directed.count { it.id.startsWith("sct-") } >= 85)
+    val before = directed.associate { it.id to shipped.applyTo(it).heading }
+    assertEquals(before, directed.associate { it.id to shipped.applyTo(it.copy(heading = null)).heading })
+
+    val own = pack.getValue("sct-A-2@522.046")
+    // The camera of the other carriageway, a few metres away: no twin as long as the direction is known.
+    val other = camera("osm-n1", own.lat + 0.0002, own.lon, (own.heading!! + 180) % 360)
+    store.upsert(listOf(own, other))
+    store.upsert(listOf(own.copy(heading = null)))
+    assertEquals(own.heading, store.activeHazardById(own.id, "2026-12-25T00:00:00Z")!!.heading)
+    assertTrue("osm-n1" in store.ids())
+  }
+
   /** 4 km north, a point every 100 m; [back] the same road southwards, 12 m to the west. */
   private val north = (0..40).flatMap { listOf(40.0 + it * 0.0009, -3.0) }.toDoubleArray()
   private val back = (40 downTo 0).flatMap { listOf(40.0 + it * 0.0009, -3.00014) }.toDoubleArray()
