@@ -49,7 +49,8 @@ public final class LocationState
   public static native void nativeOnLocationError(int errorCode);
 
   static native void nativeLocationUpdated(long time, double lat, double lon, float accuracyH, double altitude,
-                                           float accuracyV, float speed, float bearing, boolean isEstimated);
+                                           float accuracyV, float speed, float bearing, boolean isEstimated,
+                                           double ageS);
 
   private LocationState() {}
 

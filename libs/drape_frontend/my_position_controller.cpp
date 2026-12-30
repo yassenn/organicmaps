@@ -38,8 +38,9 @@ double const kStandingSettleSec = 2.0;
 double const kGpsBearingLifetimeSec = 3.0;
 
 // A move to a new position lasts longer than the 0.2 s after which the next one comes (extrapolation::Extrapolator),
-// so the marker is still moving when it gets its next target. With a shorter move it stops and starts every time.
-double const kPositionUpdateDurationSec = 0.3;
+// so the marker is still moving when it gets its next target. With a shorter move it stops and starts every time, on a
+// busy phone that draws few frames too: there the next one may come after 0.4 s.
+double const kPositionUpdateDurationSec = 0.5;
 
 // In this time the marker does two thirds of its way to the pitch of the road.
 double const kPitchSmoothingSec = 0.5;

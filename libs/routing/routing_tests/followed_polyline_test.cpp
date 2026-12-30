@@ -168,4 +168,52 @@ UNIT_TEST(FollowedPolylineStepBackOnTheSameRoad)
   TEST(polyline.StepBack(rect(0.0025), {1.0, 0.0}, 0 /* startIdx */, 2000.0 /* maxBackM */), ());
   TEST_EQUAL(polyline.GetCurrentIter().m_ind, 1, ());
 }
+
+UNIT_TEST(FollowedPolylinePlaceAtDistance)
+{
+  // With a segment of no length, as after a checkpoint.
+  std::vector<m2::PointD> const points = {{0.0, 0.0}, {0.002, 0.0}, {0.002, 0.0}, {0.002, 0.003}};
+  FollowedPolyline const polyline(points.begin(), points.end());
+  double const total = polyline.GetTotalDistanceMeters();
+  for (double distM = 0.0; distM < total; distM += 7.0)
+  {
+    auto const it = polyline.GetIterAtDistance(distM);
+    TEST_ALMOST_EQUAL_ABS(polyline.GetDistanceFromStartMeters(it), distM, 0.01, ());
+  }
+  TEST(AlmostEqualAbs(polyline.GetIterAtDistance(-5.0).m_pt, points.front(), 1e-9), ());
+  TEST(AlmostEqualAbs(polyline.GetIterAtDistance(total + 5.0).m_pt, points.back(), 1e-9), ());
+}
+
+UNIT_TEST(FollowedPolylineFindNearCurrent)
+{
+  auto const rect = [](double x, double y) { return mercator::RectByCenterXYAndSizeInMeters({x, y}, 40.0); };
+  // There and back again, 445 m each way.
+  std::vector<m2::PointD> const points = {{0.0, 0.0}, {0.002, 0.0}, {0.004, 0.0}, {0.002, 0.0}, {0.0, 0.0}};
+  FollowedPolyline polyline(points.begin(), points.end());
+  TEST(polyline.UpdateMatchingProjection(rect(0.0035, 0.0)), ());
+
+  // A bit off the road and behind the current place.
+  auto it = polyline.FindNearCurrent(rect(0.003, 0.0001), {1.0, 0.0}, 100.0, 300.0);
+  TEST(it.IsValid(), ());
+  TEST_EQUAL(it.m_ind, 1, ());
+  TEST(AlmostEqualAbs(it.m_pt, m2::PointD(0.003, 0.0), 1e-9), ());
+  // The same place on the way back.
+  it = polyline.FindNearCurrent(rect(0.003, 0.0001), {-1.0, 0.1}, 100.0, 300.0);
+  TEST(it.IsValid(), ());
+  TEST_EQUAL(it.m_ind, 2, ());
+  // Another road, too far beside, too far behind.
+  TEST(!polyline.FindNearCurrent(rect(0.003, 0.0), {0.0, 1.0}, 100.0, 300.0).IsValid(), ());
+  TEST(!polyline.FindNearCurrent(rect(0.003, 0.001), {}, 100.0, 300.0).IsValid(), ());
+  TEST(!polyline.FindNearCurrent(rect(0.0005, 0.0), {1.0, 0.0}, 100.0, 300.0).IsValid(), ());
+  // Without a direction the nearest one along the route, also behind the current place.
+  it = polyline.FindNearCurrent(rect(0.003, 0.0001), {}, 100.0, 300.0);
+  TEST(it.IsValid(), ());
+  TEST_EQUAL(it.m_ind, 1, ());
+  // Not past the next checkpoint.
+  polyline.SetNextCheckpointIndex(2);
+  TEST(!polyline.FindNearCurrent(rect(0.003, 0.0), {-1.0, 0.0}, 100.0, 300.0).IsValid(), ());
+  TEST(AlmostEqualAbs(polyline.GetIterAtDistance(600.0).m_pt, points[2], 1e-9), ());
+  // Looking changes nothing.
+  TEST_EQUAL(polyline.GetCurrentIter().m_ind, 1, ());
+}
 }  // namespace followed_polyline_test

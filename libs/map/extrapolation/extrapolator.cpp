@@ -1,17 +1,15 @@
 #include "map/extrapolation/extrapolator.hpp"
 
 #include "geometry/distance_on_sphere.hpp"
-#include "geometry/mercator.hpp"
 
 #include "platform/platform.hpp"
 
-#include "base/logging.hpp"
+#include "base/assert.hpp"
 #include "base/math.hpp"
 
 #include <algorithm>
 #include <chrono>
-#include <cmath>
-#include <memory>
+#include <utility>
 
 namespace
 {
@@ -22,15 +20,10 @@ double constexpr kMaxExtrapolationSpeedMPS = 75.0;
 double constexpr kMaxExtrapolationDistMeters = 100.0;
 double constexpr kMaxExtrapolationTimeSeconds = 2.1;
 
-// A car does not brake or accelerate harder than this, more is an error of the reported speed.
-double constexpr kMaxAccelerationMPS2 = 8.0;
-// Fixes closer in time than this say nothing about acceleration: they may come from two different providers.
-double constexpr kMinTimeForAccelerationSeconds = 0.4;
-// Nobody accelerates evenly for long; braking is followed until the car stands.
-double constexpr kMaxAccelerationTimeSeconds = 1.0;
-double constexpr kMinDrivingSpeedMPS = 2.5;
-// Slower than this it stands: the way between two fixes is their error, and carrying it on makes it larger.
-double constexpr kStandingSpeedMPS = 0.5;
+double ToSeconds(std::chrono::steady_clock::time_point const & time)
+{
+  return std::chrono::duration<double>(time.time_since_epoch()).count();
+}
 
 class LinearExtrapolator
 {
@@ -128,134 +121,58 @@ bool AreCoordsGoodForExtrapolation(location::GpsInfo const & info1, location::Gp
          timeS <= kMaxExtrapolationTimeSeconds;
 }
 
-location::GpsInfo PredictMotion(location::GpsInfo const & gpsInfo1, location::GpsInfo const & gpsInfo2,
-                                uint64_t timeAfterPoint2Ms)
-{
-  if (gpsInfo2.HasSpeed() && gpsInfo2.m_speed < kStandingSpeedMPS)
-    return gpsInfo2;
-
-  if (!gpsInfo2.HasSpeed() || !gpsInfo2.HasBearing() || gpsInfo2.m_speed > kMaxExtrapolationSpeedMPS)
-  {
-    return AreCoordsGoodForExtrapolation(gpsInfo1, gpsInfo2)
-             ? LinearExtrapolation(gpsInfo1, gpsInfo2, timeAfterPoint2Ms)
-             : gpsInfo2;
-  }
-
-  double const timeS = static_cast<double>(timeAfterPoint2Ms) / 1000.0;
-  double const speed = gpsInfo2.m_speed;
-
-  double acceleration = 0.0;
-  double const betweenS = gpsInfo2.m_timestamp - gpsInfo1.m_timestamp;
-  if (gpsInfo1.IsValid() && gpsInfo1.HasSpeed() && betweenS >= kMinTimeForAccelerationSeconds &&
-      betweenS <= kMaxExtrapolationTimeSeconds)
-  {
-    acceleration = math::Clamp((speed - gpsInfo1.m_speed) / betweenS, -kMaxAccelerationMPS2, kMaxAccelerationMPS2);
-  }
-
-  // The speed changes for |changeS| and then stays.
-  double const changeS =
-      std::min(timeS, acceleration < 0.0 ? speed / -acceleration : kMaxAccelerationTimeSeconds);
-  double const newSpeed = std::max(0.0, speed + acceleration * changeS);
-  double const distM = (speed + newSpeed) * 0.5 * changeS + newSpeed * (timeS - changeS);
-
-  double const bearing = math::DegToRad(gpsInfo2.m_bearing);
-  auto const pt = mercator::GetSmPoint(mercator::FromLatLon(gpsInfo2.m_latitude, gpsInfo2.m_longitude),
-                                       distM * std::sin(bearing), distM * std::cos(bearing));
-
-  location::GpsInfo result = gpsInfo2;
-  result.m_timestamp += timeS;
-  result.m_latitude = mercator::YToLat(pt.y);
-  result.m_longitude = mercator::XToLon(pt.x);
-  result.m_speed = newSpeed;
-  return result;
-}
-
 // Extrapolator ------------------------------------------------------------------------------------
-Extrapolator::Extrapolator(ExtrapolatedLocationUpdateFn const & update)
+Extrapolator::Extrapolator(ExtrapolatedLocationUpdateFn const & update, std::unique_ptr<Road> road)
   : m_extrapolatedLocationUpdate(update)
-{
-  RunTaskOnBackgroundThread(false /* delayed */);
-}
+  , m_road(std::move(road))
+{}
 
 void Extrapolator::OnLocationUpdate(location::GpsInfo const & gpsInfo)
 {
+  if (!gpsInfo.IsValid())
+    return;
+
+  m_lastGpsInfo = gpsInfo;
+  m_lastGpsInfoTime = Clock::now();
+  m_predictor.OnFix(gpsInfo, ToSeconds(m_lastGpsInfoTime), m_road.get());
+
+  if (!m_isRunning)
   {
-    std::lock_guard<std::mutex> guard(m_mutex);
-    m_beforeLastGpsInfo = m_lastGpsInfo;
-    m_lastGpsInfo = gpsInfo;
-    m_lastGpsInfoTime = std::chrono::steady_clock::now();
-    // Canceling all background tasks which are put to the queue before the task run in this method.
-    ++m_locationUpdateCounter;
-    m_locationUpdateMinValid = m_locationUpdateCounter;
+    m_isRunning = true;
+    m_nextUpdateTime = m_lastGpsInfoTime;
+    GetPlatform().RunTask(Platform::Thread::Gui, [this] { Update(); });
   }
-  RunTaskOnBackgroundThread(false /* delayed */);
 }
 
-void Extrapolator::SetMode(Mode mode)
+void Extrapolator::Update()
 {
-  std::lock_guard<std::mutex> guard(m_mutex);
-  m_mode = mode;
-}
-
-// static
-bool Extrapolator::IsPredicted(Mode mode, location::GpsInfo const & info)
-{
-  switch (mode)
+  auto const now = Clock::now();
+  if (now - m_lastGpsInfoTime >= std::chrono::milliseconds(kMaxExtrapolationTimeMs))
   {
-  case Mode::Off: return false;
-  case Mode::Driving: return info.HasSpeed() && info.m_speed >= kMinDrivingSpeedMPS;
-  case Mode::Always: return true;
-  }
-  UNREACHABLE();
-}
-
-void Extrapolator::ExtrapolatedLocationUpdate(uint64_t locationUpdateCounter)
-{
-  location::GpsInfo gpsInfo;
-  {
-    std::lock_guard<std::mutex> guard(m_mutex);
-    // Canceling all calls of the method which were activated before |m_locationUpdateMinValid|.
-    if (locationUpdateCounter < m_locationUpdateMinValid)
-      return;
-
-    // The time that has really passed: the tasks come later than every |kExtrapolationPeriodMs|, and counted in periods
-    // the position would fall behind and catch up with every fix.
-    auto const passed = std::chrono::steady_clock::now() - m_lastGpsInfoTime;
-    auto const passedMs =
-        static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(passed).count());
-    if (passedMs < kMaxExtrapolationTimeMs && m_lastGpsInfo.IsValid())
-    {
-      gpsInfo = IsPredicted(m_mode, m_lastGpsInfo) ? PredictMotion(m_beforeLastGpsInfo, m_lastGpsInfo, passedMs)
-                                                  : m_lastGpsInfo;
-    }
+    m_isRunning = false;
+    return;
   }
 
-  if (gpsInfo.IsValid())
-    GetPlatform().RunTask(Platform::Thread::Gui, [this, gpsInfo]() { m_extrapolatedLocationUpdate(gpsInfo); });
-
-  // Calling ExtrapolatedLocationUpdate() in |kExtrapolationPeriodMs| milliseconds.
-  RunTaskOnBackgroundThread(true /* delayed */);
-}
-
-void Extrapolator::RunTaskOnBackgroundThread(bool delayed)
-{
-  uint64_t locationUpdateCounter = 0;
+  if (m_mode == Mode::Off)
   {
-    std::lock_guard<std::mutex> guard(m_mutex);
-    locationUpdateCounter = m_locationUpdateCounter;
-  }
-
-  if (delayed)
-  {
-    auto constexpr period = std::chrono::milliseconds(kExtrapolationPeriodMs);
-    GetPlatform().RunDelayedTask(Platform::Thread::Background, period,
-                                 [this, locationUpdateCounter] { ExtrapolatedLocationUpdate(locationUpdateCounter); });
+    m_extrapolatedLocationUpdate(m_lastGpsInfo);
   }
   else
   {
-    GetPlatform().RunTask(Platform::Thread::Background,
-                          [this, locationUpdateCounter] { ExtrapolatedLocationUpdate(locationUpdateCounter); });
+    auto const time = ToSeconds(now + std::chrono::milliseconds(kLookAheadMs));
+    bool const isPredicted = m_mode == Mode::Always || m_predictor.IsDriving(ToSeconds(now));
+    m_extrapolatedLocationUpdate(m_predictor.Move(time, m_road.get(), isPredicted));
   }
+  ScheduleUpdate();
 }
 
+void Extrapolator::ScheduleUpdate()
+{
+  // Counted from when this one was due, not from when it came. After a longer delay there is nothing to make up for.
+  auto const now = Clock::now();
+  m_nextUpdateTime = std::max(m_nextUpdateTime + std::chrono::milliseconds(kExtrapolationPeriodMs), now);
+  auto const delay = std::chrono::duration_cast<std::chrono::milliseconds>(m_nextUpdateTime - now);
+  GetPlatform().RunDelayedTask(Platform::Thread::Background, delay, [this]
+  { GetPlatform().RunTask(Platform::Thread::Gui, [this] { Update(); }); });
+}
 }  // namespace extrapolation

@@ -382,12 +382,54 @@ void LoadDriveHistory(std::shared_ptr<routing::DriveHistory> const & history)
       LOG(LWARNING, ("The drive history is broken, starting a new one."));
   });
 }
+
+/// The followed route.
+class RouteRoad : public extrapolation::Road
+{
+public:
+  explicit RouteRoad(RoutingSession const & session) : m_session(session) {}
+
+  uint64_t GetId() const override
+  {
+    auto const * route = m_session.GetRouteUnderCar();
+    if (route != m_route || (route && route->GetTotalDistanceMeters() != m_lengthM))
+    {
+      m_route = route;
+      m_lengthM = route ? route->GetTotalDistanceMeters() : 0.0;
+      ++m_id;
+    }
+    return route ? m_id : 0;
+  }
+
+  std::optional<double> Find(location::GpsInfo const & info) const override
+  {
+    auto const * route = m_session.GetRouteUnderCar();
+    return route ? route->FindDistance(info) : std::nullopt;
+  }
+
+  std::optional<Point> At(double distM) const override
+  {
+    auto const * route = m_session.GetRouteUnderCar();
+    auto const place = route ? route->GetPlace(distM) : std::nullopt;
+    if (!place)
+      return {};
+    return Point{place->m_pt, place->m_bearing};
+  }
+
+private:
+  RoutingSession const & m_session;
+  // Only to see that it is another one.
+  mutable void const * m_route = nullptr;
+  mutable double m_lengthM = 0.0;
+  mutable uint64_t m_id = 0;
+};
 }  // namespace
 
 RoutingManager::RoutingManager(Callbacks && callbacks, Delegate & delegate)
   : m_callbacks(std::move(callbacks))
   , m_delegate(delegate)
-  , m_extrapolator([this](location::GpsInfo const & gpsInfo) { this->OnExtrapolatedLocationUpdate(gpsInfo); })
+  , m_extrapolator([this](location::GpsInfo const & gpsInfo) { this->OnExtrapolatedLocationUpdate(gpsInfo); },
+                   std::make_unique<RouteRoad>(m_routingSession))
   , m_timetables(std::make_shared<TimetableStore>(GetPlatform().SettingsDir() + "timetables"))
 {
   m_routingSession.Init(

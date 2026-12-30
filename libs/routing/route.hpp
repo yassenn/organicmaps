@@ -584,6 +584,18 @@ public:
   /// fields accordingly.
   bool MatchLocationToRoute(location::GpsInfo & location, location::RouteMatchingInfo & routeMatchingInfo) const;
 
+  /// \returns how many metres after the start the car is if it is next to the route near the current position and drives
+  /// its way.
+  std::optional<double> FindDistance(location::GpsInfo const & info) const;
+
+  struct Place
+  {
+    m2::PointD m_pt;
+    double m_bearing;  // Degrees.
+  };
+  /// \returns nothing on the way between the start or the finish and the road.
+  std::optional<Place> GetPlace(double distM) const;
+
   /// \brief Moves the current position back along the current subroute to |info|, see FollowedPolyline::StepBack().
   bool MoveIteratorBack(location::GpsInfo const & info, double maxBackM);
 
