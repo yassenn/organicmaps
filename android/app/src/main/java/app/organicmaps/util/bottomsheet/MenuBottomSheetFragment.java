@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import app.organicmaps.R;
@@ -37,6 +38,14 @@ public class MenuBottomSheetFragment extends BottomSheetDialogFragment
     args.putString("id", id);
     MenuBottomSheetFragment f = new MenuBottomSheetFragment();
     f.setArguments(args);
+    return f;
+  }
+
+  /** A menu with the map data credit under its items. */
+  public static MenuBottomSheetFragment newInstanceWithMapDataCredit(String id)
+  {
+    MenuBottomSheetFragment f = newInstance(id);
+    f.requireArguments().putBoolean("mapDataCredit", true);
     return f;
   }
 
@@ -111,7 +120,8 @@ public class MenuBottomSheetFragment extends BottomSheetDialogFragment
     if (mMenuBottomSheetItems != null)
     {
       MenuAdapter menuAdapter = new MenuAdapter(mMenuBottomSheetItems, this::dismiss);
-      recyclerView.setAdapter(menuAdapter);
+      final boolean withCredit = getArguments() != null && getArguments().getBoolean("mapDataCredit");
+      recyclerView.setAdapter(withCredit ? new ConcatAdapter(menuAdapter, new MapDataCreditAdapter()) : menuAdapter);
       recyclerView.setLayoutManager(new LinearLayoutManager(requireActivity()));
     }
     if (mHeaderFragment != null)

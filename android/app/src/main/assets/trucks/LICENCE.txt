@@ -1,0 +1,26 @@
+Licence of the truck limits in this folder
+==========================================
+
+These files are a database made from OpenStreetMap and other open sources. It is made available
+under the Open Database License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/
+Any rights in individual contents of the database are licensed under the Database Contents License
+1.0: https://opendatacommons.org/licenses/dbcl/1-0/
+You may copy, change and share it if you credit the sources below and keep the same licence.
+
+Files
+-----
+about.json   Date of the data and the countries it covers.
+*.trk        Limits of one square of one degree, named after its south-west corner.
+
+Sources
+-------
+All countries   (c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright, ODbL 1.0
+France          IGN, BD TOPO, Licence Ouverte 2.0
+Finland         Digiroad, Finnish Transport Infrastructure Agency, CC BY 4.0
+Norway          Inneholder data under norsk lisens for offentlige data (NLOD) tilgjengeliggjort av
+                Statens vegvesen
+Netherlands     Rijkswaterstaat, Wegkenmerkendatabase
+Austria         Datenquelle: gip.gv.at, CC BY 4.0
+
+The sources were changed for this app: merged, simplified and cut into squares. No source endorses
+this app. Road signs always come first.

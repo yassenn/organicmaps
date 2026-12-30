@@ -627,4 +627,27 @@ UNIT_TEST(ShapeText_LangParameterPlumbing)
   TEST_EQUAL(fiTr.m_glyphs.size(), 2, ("Turkish must suppress the fi ligature"));
 }
 
+// Android 12+ ships several of these scripts only as variable fonts, which GetSystemFontNames skips.
+UNIT_TEST(GlyphManager_BundledFontsCoverScripts)
+{
+  dp::GlyphManager::Params args;
+  args.m_uniBlocks = base::JoinPath("fonts", "unicode_blocks.txt");
+  args.m_whitelist = base::JoinPath("fonts", "whitelist.txt");
+  args.m_blacklist = base::JoinPath("fonts", "blacklist.txt");
+  GetPlatform().GetFontNames(args.m_fonts);
+  std::erase_if(args.m_fonts, [](std::string const & name) { return !name.starts_with("fonts/"); });
+  dp::GlyphManager mng(args);
+
+  // The first letter of each script.
+  std::pair<char const *, strings::UniChar> constexpr letters[] = {
+      {"Hebrew", 0x05D0},    {"Arabic", 0x0627},  {"Syriac", 0x0710},   {"Thaana", 0x0780},    {"Devanagari", 0x0905},
+      {"Bengali", 0x0985},   {"Gurmukhi", 0x0A05}, {"Gujarati", 0x0A85}, {"Oriya", 0x0B05},     {"Tamil", 0x0B85},
+      {"Telugu", 0x0C05},    {"Kannada", 0x0C85}, {"Malayalam", 0x0D05}, {"Thai", 0x0E01},      {"Tibetan", 0x0F40},
+      {"Myanmar", 0x1000},   {"Georgian", 0x10D0}, {"Ethiopic", 0x1200}, {"Cherokee", 0x13A0},  {"Khmer", 0x1780},
+      {"Tifinagh", 0x2D30},  {"Hiragana", 0x3042}, {"CJK", 0x4E2D},      {"Hangul", 0xAC00},
+  };
+  for (auto const & [script, letter] : letters)
+    TEST_NOT_EQUAL(mng.GetFontIndex(letter), -1, (script));
+}
+
 }  // namespace glyph_mng_tests

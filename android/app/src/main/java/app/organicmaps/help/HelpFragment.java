@@ -3,6 +3,7 @@ package app.organicmaps.help;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.text.method.LinkMovementMethod;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -93,6 +94,7 @@ public class HelpFragment extends BaseMwmFragment implements View.OnClickListene
     else
       setupItem(R.id.rate, true, root);
 
+    ((TextView) root.findViewById(R.id.map_data_credit)).setMovementMethod(LinkMovementMethod.getInstance());
     setupItem(R.id.copyright, false, root);
     View termOfUseView = root.findViewById(R.id.term_of_use_link);
     View privacyPolicyView = root.findViewById(R.id.privacy_policy);
