@@ -1114,7 +1114,7 @@ private:
       if (!info.m_errorsMade.IsValid())
         info.m_errorsMade = ErrorsMade(0);
 
-      // "Hospital Clínic" is better than "Clínic" and not worse than the "Hospital ..." building or metro station.
+      // "Hospital Clínic" should not be worse than buildings and shops called "Hospital ...".
       if (info.m_nameScore == NameScore::SUBSTRING && ownScores.m_nameScore >= NameScore::FULL_PREFIX &&
           !ownScores.m_isAltOrOldName && IsHospitalInRequestedCity(center, featureTypes, preInfo, info))
       {

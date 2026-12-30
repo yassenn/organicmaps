@@ -5262,7 +5262,7 @@ UNIT_CLASS_TEST(HospitalsTest, OwnName)
             MakePlace({36.1174, -5.4835}, "Hospital Animal", {"amenity", "veterinary"}),
             MakePlace({36.1175, -5.4835}, "Hospital de Día", {"amenity", "clinic"}),
             MakePlace({36.2100, -5.3900}, "Hospital Vecino", {"amenity", "hospital"}),
-            MakePlace({36.2101, -5.3900}, "Hospital Algeciras Vecino", {"amenity", "hospital"}),
+            MakePlace({36.2101, -5.3900}, "Hospital Vecino de Algeciras", {"amenity", "hospital"}),
             museum,
         });
 
@@ -5274,7 +5274,7 @@ UNIT_CLASS_TEST(HospitalsTest, OwnName)
     {
       auto const results = Search(query, "es");
       for (auto const * name : {"Nuevo Hospital Sur", "Hospital Viejo", "Hospital Animal", "Hospital de Día",
-                                "Hospital Vecino", "Hospital Algeciras Vecino", "Hospital de la Caridad"})
+                                "Hospital Vecino", "Hospital Vecino de Algeciras", "Hospital de la Caridad"})
       {
         TestOrder(results, {"Hospital Virgen de Algeciras", "Hospital Norte", name}, query);
       }
