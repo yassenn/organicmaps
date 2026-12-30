@@ -710,6 +710,16 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     break;
   }
 
+  case Message::Type::SetBuildingsScale:
+  {
+    ref_ptr<SetBuildingsScaleMessage> const msg = message;
+    m_userEventStream.SetBuildingsScale(msg->GetScale());
+    // The screen is the same for the comparison, but its buildings are not.
+    m_frameData.m_forceFullRedrawNextFrame = true;
+    m_forceUpdateScene = true;
+    break;
+  }
+
   case Message::Type::SetThirdPersonView:
   {
     ref_ptr<SetThirdPersonViewMessage> const msg = message;

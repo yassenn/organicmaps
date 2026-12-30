@@ -659,7 +659,7 @@ m2::PointD ScreenBase::PtoP3d(m2::PointD const & pt) const
 double ScreenBase::GetZScale() const
 {
   double const averageScale3d = m_isPerspective ? 2.7 : 1.0;
-  return 2.0 / (m_Scale * m_ViewportRect.SizeY() * averageScale3d);
+  return m_buildingsScale * 2.0 / (m_Scale * m_ViewportRect.SizeY() * averageScale3d);
 }
 
 m2::PointD ScreenBase::PtoP3d(m2::PointD const & pt, double ptZ) const

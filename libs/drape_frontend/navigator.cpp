@@ -68,6 +68,12 @@ void Navigator::CenterViewport(m2::PointD const & p)
     m_StartScreen.SetOrg(pt);
 }
 
+void Navigator::SetBuildingsScale(double scale)
+{
+  m_Screen.SetBuildingsScale(scale);
+  m_StartScreen.SetBuildingsScale(scale);
+}
+
 void Navigator::SetHeights(std::shared_ptr<m2::HeightField const> const & heights, double exaggeration,
                            std::optional<m2::PointD> const & anchorPixel, bool isAnchorOnRoad)
 {

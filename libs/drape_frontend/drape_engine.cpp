@@ -669,6 +669,12 @@ void DrapeEngine::SetThirdPersonView(bool isEnabled)
                                   make_unique_dp<SetThirdPersonViewMessage>(isEnabled), MessagePriority::Normal);
 }
 
+void DrapeEngine::SetBuildingsScale(double scale)
+{
+  m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread, make_unique_dp<SetBuildingsScaleMessage>(scale),
+                                  MessagePriority::Normal);
+}
+
 void DrapeEngine::SetManualTilt(double angle)
 {
   AddUserEvent(make_unique_dp<ManualTiltEvent>(ManualTiltEvent::Action::Set, angle));

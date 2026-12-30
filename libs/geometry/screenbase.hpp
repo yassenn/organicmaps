@@ -83,7 +83,11 @@ public:
   double GetMaxRotationAngle() const { return m_3dMaxAngleX; }
   double GetAngleFOV() const { return m_3dFOV; }
   double GetScale3d() const { return m_3dScale; }
+  /// The scale of the heights of what stands on the map, the buildings first of all, into the normalized z.
   double GetZScale() const;
+  /// How many times higher than they are the buildings are drawn, 1 by default.
+  void SetBuildingsScale(double scale) { m_buildingsScale = scale; }
+  double GetBuildingsScale() const { return m_buildingsScale; }
 
   double GetDepth3d() const { return m_3dFarZ - m_3dNearZ; }
 
@@ -268,6 +272,7 @@ private:
 
   std::shared_ptr<m2::HeightField const> m_heights;
   double m_heightExaggeration = 1.0;
+  double m_buildingsScale = 1.0;
   std::optional<m2::PointD> m_heightAnchor;
   bool m_isHeightAnchorOnRoad = false;
   double m_refHeight = 0.0;
