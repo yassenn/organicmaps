@@ -271,6 +271,28 @@ UNIT_TEST(TerrainPatch_GroundHeights)
   TEST_ALMOST_EQUAL_ABS(deep.GetHeight({0.1, 0.1}, m2::HeightField::kGround), TerrainPatch::kMinHeight, 1e-6, ());
 }
 
+UNIT_TEST(TerrainPatch_NoFarPartAroundTheWorld)
+{
+  // From the whole world on the screen to the smallest view that is tilted.
+  ScreenBase screen;
+  screen.OnSize(0, 0, 1080, 1920);
+  auto const hasFarPart = [&screen](double scale)
+  {
+    screen.SetFromParams({-3.7, 39.9}, 0.0, scale);
+    return TerrainPatch::HasFarPart(TerrainRenderer::CalculatePatch(screen).m_texelSize);
+  };
+  TEST(!hasFarPart(360.0 / 1080.0), ());
+  size_t tilted = 0;
+  for (double scale = 360.0 / 1080.0; scale > 1e-7; scale *= 0.7)
+  {
+    if (ScreenBase::CalculateManualTiltLimit(scale) <= 0.0)
+      continue;
+    ++tilted;
+    TEST(hasFarPart(scale), (scale));
+  }
+  TEST_GREATER(tilted, 0, ());
+}
+
 UNIT_TEST(TerrainPatch_FarPartAround)
 {
   // A slope of the fine square, which the coarse one around it knows as a plateau of another height.
