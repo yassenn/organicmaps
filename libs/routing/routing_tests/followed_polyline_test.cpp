@@ -205,6 +205,14 @@ UNIT_TEST(FollowedPolylineFindNearCurrent)
   TEST(!polyline.FindNearCurrent(rect(0.003, 0.0), {0.0, 1.0}, 100.0, 300.0).IsValid(), ());
   TEST(!polyline.FindNearCurrent(rect(0.003, 0.001), {}, 100.0, 300.0).IsValid(), ());
   TEST(!polyline.FindNearCurrent(rect(0.0005, 0.0), {1.0, 0.0}, 100.0, 300.0).IsValid(), ());
+  // Without a direction the nearest one along the route, also behind the current place.
+  it = polyline.FindNearCurrent(rect(0.003, 0.0001), {}, 100.0, 300.0);
+  TEST(it.IsValid(), ());
+  TEST_EQUAL(it.m_ind, 1, ());
+  // Not past the next checkpoint.
+  polyline.SetNextCheckpointIndex(2);
+  TEST(!polyline.FindNearCurrent(rect(0.003, 0.0), {-1.0, 0.0}, 100.0, 300.0).IsValid(), ());
+  TEST(AlmostEqualAbs(polyline.GetIterAtDistance(600.0).m_pt, points[2], 1e-9), ());
   // Looking changes nothing.
   TEST_EQUAL(polyline.GetCurrentIter().m_ind, 1, ());
 }

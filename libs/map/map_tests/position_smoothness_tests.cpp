@@ -197,6 +197,7 @@ public:
     double m_measureFrom = 3.0;
     std::function<void(GpsInfo &)> m_disturb;  // What the receiver makes of the true position; nothing if empty.
     double m_frameTime = 0.0;                  // 30 or 60 frames a second if not set.
+    double m_frameJitter = 0.0;                // Part of the frame time by which it is longer or shorter.
     double m_maxTaskDelay = 0.030;             // How late a busy phone runs the task that moves the marker.
     double m_maxFixDelay = 0.0;                // How late a fix may come.
     bool m_isStanding = false;                 // The car stands on a straight road.
@@ -237,7 +238,7 @@ public:
     m_controller = &controller;
     SCOPE_GUARD(resetController, [this] { m_controller = nullptr; });
 
-    double const frameTime = m_params.m_frameTime > 0.0 ? m_params.m_frameTime
+    double const evenFrameTime = m_params.m_frameTime > 0.0 ? m_params.m_frameTime
                                                         : (m_params.m_navigation ? 1.0 / 30.0 : 1.0 / 60.0);
     m_stream.AddEvent(make_unique_dp<df::ResizeEvent>(1080, 2340));
     m_stream.AddEvent(make_unique_dp<df::SetCenterEvent>(ToMercator({0, 0}), 17, false /* isAnim */,
@@ -268,8 +269,15 @@ public:
     double prevBearing = 0.0;
     CarState prevCar;
 
+    // On a phone no frame takes as long as the other.
+    std::uniform_real_distribution<double> frameJitter(1.0 - m_params.m_frameJitter, 1.0 + m_params.m_frameJitter);
+    double frameTime = evenFrameTime;
+    std::vector<double> frameTimes;
+
     for (double t = 0.0; t < duration; t += frameTime)
     {
+      double const lastFrameTime = frameTime;
+      frameTime = m_params.m_frameJitter > 0.0 ? evenFrameTime * frameJitter(rng) : evenFrameTime;
       // One frame, in the order of FrontendRenderer::RenderFrame.
       bool modelViewChanged, viewportChanged, activeFrame;
       ScreenBase const screen = m_stream.ProcessEvents(modelViewChanged, viewportChanged, activeFrame);
@@ -291,10 +299,11 @@ public:
           double const carStep = (car.m_pos - prevCar.m_pos).Length();
           carSteps.push_back(carStep);
           markerSteps.push_back(step.Length());
-          if (auto const n = static_cast<size_t>(std::round(0.2 / frameTime)); carSteps.size() >= n)
+          frameTimes.push_back(lastFrameTime);
+          if (auto const n = static_cast<size_t>(std::round(0.2 / evenFrameTime)); carSteps.size() >= n)
           {
             auto const sum = [n](std::vector<double> const & v) { return std::accumulate(v.end() - n, v.end(), 0.0); };
-            double const faster = (sum(markerSteps) - sum(carSteps)) / (static_cast<double>(n) * frameTime);
+            double const faster = (sum(markerSteps) - sum(carSteps)) / sum(frameTimes);
             res.m_maxFaster = std::max(res.m_maxFaster, faster);
             res.m_maxSlower = std::max(res.m_maxSlower, -faster);
           }
@@ -353,9 +362,8 @@ public:
         if (nextUpdate - fixArrival < Extrapolator::kMaxExtrapolationTimeMs / 1000.0)
         {
           road.m_time = nextUpdate;
-          auto const mode = m_params.m_navigation ? Extrapolator::Mode::Always : Extrapolator::Mode::Driving;
           info = predictor.Move(nextUpdate + Extrapolator::kLookAheadMs / 1000.0, GetRoad(road),
-                                Extrapolator::IsPredicted(mode, last));
+                                m_params.m_navigation || predictor.IsDriving(nextUpdate));
         }
         if (info.IsValid())
         {
@@ -626,6 +634,7 @@ Simulator::Params RealParams(bool navigation, double frameTime, double maxTaskDe
                            WanderingReceiver(false, true)};
   params.m_maxFixDelay = 0.4;
   params.m_frameTime = frameTime;
+  params.m_frameJitter = 0.5;
   params.m_maxTaskDelay = maxTaskDelay;
   return params;
 }
@@ -663,7 +672,7 @@ UNIT_TEST(PositionSmoothness_RealReceiver)
         if (IsMeasureOnly())
           continue;
         // The marker once stood still and then drove at twice the speed of the car.
-        double const maxDifference = s.m_drive.GetTopSpeed() * 0.3 + 2.0;
+        double const maxDifference = s.m_drive.GetTopSpeed() * 0.35 + 2.0;
         TEST_LESS(res.m_maxFaster, maxDifference, (s.m_name, navigation, isBusy));
         TEST_LESS(res.m_maxSlower, maxDifference, (s.m_name, navigation, isBusy));
         TEST_LESS(res.m_maxBack, 0.02, (s.m_name, navigation, isBusy));

@@ -49,13 +49,10 @@ public:
   enum class Mode
   {
     Off,      // Positions are passed on as they are.
-    Driving,  // Predicted when faster than a pedestrian.
+    Driving,  // Predicted when faster than a pedestrian, see MotionPredictor::IsDriving().
     Always
   };
   void SetMode(Mode mode) { m_mode = mode; }
-
-  /// \returns true if positions after |info| are predicted in this |mode|.
-  static bool IsPredicted(Mode mode, location::GpsInfo const & info);
 
 private:
   using Clock = std::chrono::steady_clock;

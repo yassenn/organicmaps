@@ -6,10 +6,12 @@
 #include "geometry/mercator.hpp"
 
 #include "platform/location.hpp"
+#include "platform/platform.hpp"
 
 #include "base/math.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <optional>
 
@@ -270,15 +272,148 @@ UNIT_TEST(MotionPredictor_FollowsRoad)
   TEST_ALMOST_EQUAL_ABS(DistanceM(corner, res), 11.0, 6.0, ());
 }
 
-UNIT_TEST(Extrapolator_IsPredicted)
+UNIT_TEST(MotionPredictor_PedestrianIsNotPredicted)
 {
-  auto const walking = GetMovingInfo(0.0, 1.4, 0.0);
-  auto const driving = GetMovingInfo(0.0, 8.0, 0.0);
-  using Mode = Extrapolator::Mode;
-  TEST(!Extrapolator::IsPredicted(Mode::Off, driving), ());
-  TEST(!Extrapolator::IsPredicted(Mode::Driving, walking), ());
-  TEST(Extrapolator::IsPredicted(Mode::Driving, driving), ());
-  TEST(Extrapolator::IsPredicted(Mode::Always, walking), ());
+  MotionPredictor predictor;
+  predictor.OnFix(GetFixAt(0, 20.0, 0.0), 100.0, nullptr);
+  TEST(!predictor.IsDriving(100.0), ());
+  predictor.Move(100.2, nullptr, false);
+  // The fix itself, at once.
+  auto const fix = GetFixAt(1, 0.0, 1.4);
+  predictor.OnFix(fix, 101.0, nullptr);
+  auto const res = predictor.Move(101.6, nullptr, predictor.IsDriving(101.6));
+  TestGpsInfo(res, fix);
+  TEST_EQUAL(res.m_timestamp, fix.m_timestamp, ());
+
+  // A car, and in a jam it still is one for a while.
+  predictor.OnFix(GetFixAt(2, 5.0, 5.0), 102.0, nullptr);
+  predictor.OnFix(GetFixAt(3, 7.0, 1.0), 103.0, nullptr);
+  TEST(predictor.IsDriving(103.0), ());
+  TEST(!predictor.IsDriving(113.0), ());
+}
+
+UNIT_TEST(MotionPredictor_TimeDoesNotGoBack)
+{
+  // Also with fixes that are left out or come late.
+  MotionPredictor predictor;
+  double last = 0.0;
+  for (int i = 0; i < 40; ++i)
+  {
+    double const t = i * 0.2;
+    if (i % 5 == 0)
+    {
+      auto fix = GetFixAt(t - 0.3, t * 10.0 + (i % 15 == 0 ? 200.0 : 0.0), 10.0);
+      fix.m_ageS = 0.3;
+      predictor.OnFix(fix, 100.0 + t, nullptr);
+    }
+    double const time = predictor.Move(100.0 + t, nullptr, true).m_timestamp;
+    if (i > 0)
+      TEST_ALMOST_EQUAL_ABS(time - last, 0.2, 1e-6, (i));
+    last = time;
+  }
+}
+
+UNIT_TEST(MotionPredictor_WithoutBearing)
+{
+  MotionPredictor predictor;
+  auto const fix = [](double t)
+  {
+    auto info = GetFixAt(t, -t * 10.0, 10.0);
+    info.m_bearing = -1.0;
+    return info;
+  };
+  // The direction is not known yet: neither north nor anywhere else.
+  predictor.OnFix(fix(0), 100.0, nullptr);
+  auto res = predictor.Move(100.5, nullptr, true);
+  TEST(!res.HasBearing(), ());
+  TEST_ALMOST_EQUAL_ABS(GetMetersNorth(res), 0.0, 0.01, ());
+  for (int i = 1; i < 4; ++i)
+    predictor.OnFix(fix(i), 100.0 + i, nullptr);
+  res = predictor.Move(103.5, nullptr, true);
+  TEST_ALMOST_EQUAL_ABS(res.m_bearing, 180.0, 0.01, ());
+  TEST_ALMOST_EQUAL_ABS(GetMetersNorth(res), -35.0, 0.5, ());
+}
+
+UNIT_TEST(MotionPredictor_SpeedOfInterleavedProviders)
+{
+  // Every other fix has no speed: the learned correction is not added to itself.
+  MotionPredictor predictor;
+  for (int i = 0; i < 40; ++i)
+  {
+    predictor.OnFix(GetFixAt(i, i * 21.0, 20.0), 100.0 + i, nullptr);
+    predictor.OnFix(GetFixAt(i + 0.2, (i + 0.2) * 21.0, -1.0), 100.2 + i, nullptr);
+  }
+  TEST_LESS(predictor.Move(139.5, nullptr, true).m_speed, 22.1, ());
+}
+
+UNIT_TEST(MotionPredictor_TunnelEstimateMovesBack)
+{
+  MotionPredictor predictor;
+  auto const estimate = [](double t, double north)
+  {
+    auto info = GetFixAt(t, north, 10.0);
+    info.m_source = EPredictor;
+    info.m_horizontalAccuracy = 60.0;
+    return info;
+  };
+  for (int i = 0; i < 5; ++i)
+    predictor.OnFix(estimate(i, i * 10.0), 100.0 + i, nullptr);
+  TEST_ALMOST_EQUAL_ABS(GetMetersNorth(predictor.Move(104.5, nullptr, true)), 45.0, 0.1, ());
+  predictor.OnFix(estimate(5, -10.0), 105.0, nullptr);
+  TEST_ALMOST_EQUAL_ABS(GetMetersNorth(predictor.Move(105.5, nullptr, true)), -5.0, 0.1, ());
+}
+
+UNIT_TEST(MotionPredictor_FixesBesideTheRoad)
+{
+  // 30 m beside the road all the time: the car is seen braking at once.
+  CornerRoad road;
+  MotionPredictor predictor;
+  auto const fix = [](double t, double north, double speed)
+  {
+    auto info = GetFixAt(t, north, speed);
+    info.m_longitude -= 30.0 / (111194.9 * std::cos(math::DegToRad(36.7)));
+    return info;
+  };
+  predictor.OnFix(fix(0, 0.0, 10.0), 100.0, &road);
+  predictor.OnFix(fix(1, 10.0, 10.0), 101.0, &road);
+  predictor.OnFix(fix(2, 20.0, 10.0), 102.0, &road);
+  predictor.OnFix(fix(3, 28.0, 6.0), 103.0, &road);
+  TEST_ALMOST_EQUAL_ABS(predictor.Move(103.0, &road, true).m_speed, 6.0, 0.5, ());
+}
+
+UNIT_TEST(Extrapolator_UpdatesUntilFixesEnd)
+{
+  Platform::ThreadRunner runner;
+  int count = 0;
+  Extrapolator extrapolator([&count](GpsInfo const & info)
+  {
+    TEST(info.IsValid(), ());
+    ++count;
+  });
+  auto const wait = [](int ms)
+  {
+    GetPlatform().RunDelayedTask(Platform::Thread::Background, std::chrono::milliseconds(ms),
+                                 [] { GetPlatform().RunTask(Platform::Thread::Gui, [] { testing::StopEventLoop(); }); });
+    testing::RunEventLoop();
+  };
+  extrapolator.OnLocationUpdate(GpsInfo());
+  wait(300);
+  TEST_EQUAL(count, 0, ());
+
+  extrapolator.OnLocationUpdate(GetFixAt(0, 0.0, 10.0));
+  extrapolator.OnLocationUpdate(GetFixAt(0.1, 1.0, 10.0));
+  wait(2500);
+  // One chain of updates, not one for every fix.
+  TEST_GREATER(count, 3, ());
+  TEST_LESS(count, 12, ());
+
+  int const before = count;
+  wait(500);
+  TEST_EQUAL(count, before, ("They have ended"));
+  extrapolator.OnLocationUpdate(GetFixAt(3, 30.0, 10.0));
+  wait(300);
+  TEST_GREATER(count, before, ("They start again"));
+  wait(2300);
 }
 
 UNIT_TEST(AreCoordsGoodForExtrapolation)

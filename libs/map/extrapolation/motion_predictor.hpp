@@ -41,19 +41,23 @@ class MotionPredictor
 public:
   void OnFix(location::GpsInfo const & info, double now, Road const * road);
 
-  /// \param isPredicted false: the car stays where the fix was until there is a newer one.
+  /// \param isPredicted false: the marker is where the last fix was.
   /// \returns invalid info before the first fix.
   location::GpsInfo Move(double now, Road const * road, bool isPredicted);
 
-  void Reset() { *this = {}; }
+  /// \returns true if it was faster than a pedestrian not long ago. A car in a jam still is a car.
+  bool IsDriving(double now) const { return m_drivingTime && now - *m_drivingTime < kDrivingTimeS; }
 
 private:
+  static double constexpr kDrivingTimeS = 10.0;
+
   struct State
   {
     m2::PointD m_pt{0.0, 0.0};
     std::optional<double> m_roadM;
     double m_speed = 0.0;
     double m_bearing = 0.0;
+    bool m_isBearingKnown = false;
   };
 
   /// \returns the state |timeS| later. Negative times are not supported.
@@ -61,6 +65,8 @@ private:
   void MatchToRoad(Road const * road);
 
   location::GpsInfo m_lastFix;
+  double m_lastFixTime = 0.0;  // When it came.
+  std::optional<double> m_drivingTime;
   // The one which the acceleration was counted from.
   location::GpsInfo m_reference;
 
@@ -72,6 +78,8 @@ private:
   double m_speedCorrection = 0.0;  // Learned from the distance between the fixes, m/s.
   double m_variance = 0.0;         // Of the place, m^2.
   bool m_wasOutlier = false;
+  // The last fix came out of or after an estimate in a tunnel: it may take the car back, and the route went back too.
+  bool m_isTold = false;
 
   // What is drawn.
   std::optional<State> m_drawn;

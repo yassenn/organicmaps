@@ -84,11 +84,11 @@ public:
   bool StepBack(m2::RectD const & posRect, m2::PointD const & direction, size_t startIdx, double maxBackM);
 
   /// \returns the place of the route next to |posRect| which leads its way, not farther than |backM| behind and |aheadM|
-  /// ahead of the current position. Not valid if there is none inside |posRect|.
+  /// ahead of the current position and not after the next checkpoint. Not valid if there is none inside |posRect|.
   /// \param direction of the car in mercator or zero, if that is not known.
   Iter FindNearCurrent(m2::RectD const & posRect, m2::PointD const & direction, double backM, double aheadM) const;
 
-  /// \returns the place |distM| after the start, or the nearest end of the route.
+  /// \returns the place |distM| after the start, but not before it and not after the next checkpoint.
   Iter GetIterAtDistance(double distM) const;
   double GetDistanceFromStartMeters(Iter const & it) const;
 

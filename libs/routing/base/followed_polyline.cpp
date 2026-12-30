@@ -6,6 +6,7 @@
 #include "base/math.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 namespace routing
@@ -79,6 +80,8 @@ double FollowedPolyline::GetDistanceFromStartMeters(Iter const & it) const
 Iter FollowedPolyline::GetIterAtDistance(double distM) const
 {
   ASSERT(IsValid(), ());
+  if (m_nextCheckpointIndex > 0 && m_nextCheckpointIndex <= m_segDistance.size())
+    distM = std::min(distM, m_segDistance[m_nextCheckpointIndex - 1]);
   auto const it = std::lower_bound(m_segDistance.begin(), m_segDistance.end(), distM);
   size_t const i = std::min(static_cast<size_t>(std::distance(m_segDistance.begin(), it)), m_segDistance.size() - 1);
   double const beginM = i > 0 ? m_segDistance[i - 1] : 0.0;
@@ -231,24 +234,31 @@ Iter FollowedPolyline::FindNearCurrent(m2::RectD const & posRect, m2::PointD con
   double const minCos = 0.5 * direction.Length();
   double const currentM = GetDistanceFromStartMeters();
 
+  // The way back may lead along the same road: of places as near as each other it is the next one along the route.
+  double constexpr kAlongWeight = 0.02;
   Iter best;
-  double bestM = std::numeric_limits<double>::max();
+  double bestCost = std::numeric_limits<double>::max();
   auto const check = [&](size_t i)
   {
     auto const way = m_poly.GetPoint(i + 1) - m_poly.GetPoint(i);
     if (m2::DotProduct(way, direction) < minCos * way.Length())
       return;
     m2::PointD const pt = m_segProj[i].ClosestPointTo(pos);
-    double const distM = mercator::DistanceOnEarth(pt, pos);
-    if (distM < bestM && posRect.IsPointInside(pt))
+    if (!posRect.IsPointInside(pt))
+      return;
+    Iter const it(pt, i);
+    double const cost =
+        mercator::DistanceOnEarth(pt, pos) + kAlongWeight * std::fabs(GetDistanceFromStartMeters(it) - currentM);
+    if (cost < bestCost)
     {
-      best = Iter(pt, i);
-      bestM = distM;
+      best = it;
+      bestCost = cost;
     }
   };
 
   size_t const current = std::min(m_current.m_ind, m_segProj.size() - 1);
-  for (size_t i = current; i < m_segProj.size() && (i == current || m_segDistance[i - 1] < currentM + aheadM); ++i)
+  size_t const end = std::min(m_segProj.size(), std::max(m_nextCheckpointIndex, current + 1));
+  for (size_t i = current; i < end && (i == current || m_segDistance[i - 1] < currentM + aheadM); ++i)
     check(i);
   for (size_t i = current; i-- > 0 && m_segDistance[i] > currentM - backM;)
     check(i);

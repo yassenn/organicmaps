@@ -20,8 +20,6 @@ double constexpr kMaxExtrapolationSpeedMPS = 75.0;
 double constexpr kMaxExtrapolationDistMeters = 100.0;
 double constexpr kMaxExtrapolationTimeSeconds = 2.1;
 
-double constexpr kMinDrivingSpeedMPS = 2.5;
-
 double ToSeconds(std::chrono::steady_clock::time_point const & time)
 {
   return std::chrono::duration<double>(time.time_since_epoch()).count();
@@ -146,18 +144,6 @@ void Extrapolator::OnLocationUpdate(location::GpsInfo const & gpsInfo)
   }
 }
 
-// static
-bool Extrapolator::IsPredicted(Mode mode, location::GpsInfo const & info)
-{
-  switch (mode)
-  {
-  case Mode::Off: return false;
-  case Mode::Driving: return info.HasSpeed() && info.m_speed >= kMinDrivingSpeedMPS;
-  case Mode::Always: return true;
-  }
-  UNREACHABLE();
-}
-
 void Extrapolator::Update()
 {
   auto const now = Clock::now();
@@ -174,7 +160,8 @@ void Extrapolator::Update()
   else
   {
     auto const time = ToSeconds(now + std::chrono::milliseconds(kLookAheadMs));
-    m_extrapolatedLocationUpdate(m_predictor.Move(time, m_road.get(), IsPredicted(m_mode, m_lastGpsInfo)));
+    bool const isPredicted = m_mode == Mode::Always || m_predictor.IsDriving(ToSeconds(now));
+    m_extrapolatedLocationUpdate(m_predictor.Move(time, m_road.get(), isPredicted));
   }
   ScheduleUpdate();
 }
