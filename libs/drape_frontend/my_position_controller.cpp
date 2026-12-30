@@ -910,8 +910,9 @@ double MyPositionController::GetDistanceBehindUpdate()
     return 0.0;
 
   m2::PointD const way = m_fixPosition - drawn;
-  double const azimuth = GetDrawableAzimut();
-  bool const isBehind = way.x * std::sin(azimuth) + way.y * std::cos(azimuth) >= 0.0;
+  // In a sharp turn the drawn direction is not the one of the update yet.
+  auto const isAlong = [&way](double azimuth) { return way.x * std::sin(azimuth) + way.y * std::cos(azimuth) >= 0.0; };
+  bool const isBehind = isAlong(GetDrawableAzimut()) || isAlong(m_drawDirection);
   return isBehind ? way.Length() : -way.Length();
 }
 
