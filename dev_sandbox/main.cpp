@@ -50,7 +50,7 @@ DEFINE_double(terrain, 1.0, "Exaggeration of the 3D terrain, 0 turns it off.");
 DEFINE_double(buildings_height, 1.0, "How many times higher than they are the 3D buildings are drawn.");
 DEFINE_bool(third_person, false, "Third-person view: with a position, the chase view of a followed route.");
 DEFINE_bool(follow, false, "With a position: as while a route is followed, a straight one.");
-DEFINE_double(chase_distance, 15.0, "Metres of the road across the lower side of the screen in the chase view.");
+DEFINE_double(chase_distance, 12.0, "Metres of the road across the lower side of the screen in the chase view.");
 
 #if defined(OMIM_OS_MAC) || defined(OMIM_OS_LINUX) || defined(OMIM_OS_WINDOWS)
 drape_ptr<dp::GraphicsContextFactory> CreateContextFactory(GLFWwindow * window, dp::ApiVersion api, m2::PointU size);

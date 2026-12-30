@@ -229,7 +229,7 @@ private:
   // The user left following a route for a look at the map from above.
   bool m_isRouteOverview = false;
   bool m_isThirdPersonView = false;
-  double m_chaseViewWidthMeters = 15.0;
+  double m_chaseViewWidthMeters = 12.0;
   bool m_enableAutoZoomInRouting;
   double m_autoScale2d;
   double m_autoScale3d;

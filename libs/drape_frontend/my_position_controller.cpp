@@ -500,7 +500,11 @@ void MyPositionController::OnLocationUpdate(location::GpsInfo const & info, bool
     m_autoScale3d = mercatorPerMeter * CalculateZoomBySpeed(info.m_speed, true /* isPerspectiveAllowed */);
     // The chase view keeps its distance at every speed.
     if (m_isThirdPersonView && m_pixelRect.SizeX() > 0.0)
-      m_autoScale3d = mercatorPerMeter * m_chaseViewWidthMeters / m_pixelRect.SizeX();
+    {
+      // Not closer than the map can be brought, or the view would not change at all.
+      m_autoScale3d = std::max(mercatorPerMeter * m_chaseViewWidthMeters / m_pixelRect.SizeX(),
+                               GetScreenScale(scales::GetUpperStyleScale() + kMagnifiedScales - 0.5));
+    }
   }
   else
   {
