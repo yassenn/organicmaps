@@ -975,11 +975,18 @@ UNIT_TEST(PositionMarkerGpu_CarIsSeenFromAboveAtEveryTilt)
                {m2::PointD(0.0, 0.0), {0.0, 0.4}, {0.0, -0.4}, {0.4, 0.0}, {-0.4, 0.0}, {0.4, -0.4}, {-0.4, -0.4}})
           {
             double previous = 0.0;
+            bool hadSky = false;
             for (int step = 1; step <= kSteps; ++step)
             {
               double const tilt = kStep * step;
               auto screen = MakeTiltedScreen(pos, tilt, size, pixel);
-              screen.SetHeightAnchor(pixel, true /* isOnRoad */);
+              // Under the sky it is placed lower than the pixel: from there on the angles are compared anew.
+              bool const hasSky = screen.GetSkyHeight() > 0.0;
+              if (hasSky != hadSky && pixel.y < size.SizeY() / 2)
+                previous = 0.0;
+              hadSky = hasSky;
+              // The heights are from where the marker stands, as in navigation.
+              screen.SetHeightAnchor(screen.PtoP3d(screen.GtoP(pos)), true /* isOnRoad */);
               screen.SetHeights(std::make_shared<PlaneField>(pos, grade.x, grade.y), 1.0);
               auto const sight =
                   GetSight(*shape, screen, body, isByCamera ? glm::dvec2(0.0, 0.0) : GetPlace(screen, pos));
@@ -996,8 +1003,11 @@ UNIT_TEST(PositionMarkerGpu_CarIsSeenFromAboveAtEveryTilt)
                 if (!isByCamera)
                 {
                   // Always lower with the tilt, by small steps, and never higher than the map is tilted.
-                  TEST_GREATER(angle, previous, (what));
-                  TEST_LESS(angle - previous, 1.3 * kStep, (what));
+                  if (previous > 0.0 || step == 1)
+                  {
+                    TEST_GREATER(angle, previous, (what));
+                    TEST_LESS(angle - previous, 1.3 * kStep, (what));
+                  }
                   TEST_GREATER(angle, tilt - 1e-4, (what));
                 }
                 TEST_LESS(GetTurnFromRoad(*shape, screen, body, pos, math::DegToRad(degrees)), math::DegToRad(0.5),
