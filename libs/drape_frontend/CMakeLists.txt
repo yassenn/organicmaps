@@ -59,6 +59,8 @@ set(SRC
   custom_features_context.hpp
   debug_rect_renderer.cpp
   debug_rect_renderer.hpp
+  detail_level.cpp
+  detail_level.hpp
   drape_api.cpp
   drape_api.hpp
   drape_api_builder.cpp

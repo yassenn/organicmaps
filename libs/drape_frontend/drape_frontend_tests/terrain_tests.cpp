@@ -20,6 +20,7 @@
 
 #include "base/math.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -269,6 +270,60 @@ UNIT_TEST(TerrainPatch_GroundHeights)
   TEST_GREATER(high.GetHeight({0.1, 0.1}, m2::HeightField::kGround), 7000.0, ());
   TerrainPatch const deep({}, texel, MakeHeights([](uint32_t, uint32_t) { return -900.0; }), {});
   TEST_ALMOST_EQUAL_ABS(deep.GetHeight({0.1, 0.1}, m2::HeightField::kGround), TerrainPatch::kMinHeight, 1e-6, ());
+}
+
+UNIT_TEST(TerrainPatch_FarPartOnlyWhereItIsSeen)
+{
+  ScreenBase world;
+  world.OnSize(0, 0, 1080, 1920);
+  world.SetFromParams({0.0, 0.0}, 0.0, 360.0 / 1080.0);
+  TEST(!TerrainPatch::HasFarPart(TerrainRenderer::CalculatePatch(world).m_texelSize), ());
+
+  size_t seen = 0;
+  for (auto const & size : {m2::PointI(1080, 1920), m2::PointI(1440, 3200), m2::PointI(1920, 720)})
+  {
+    for (double const azimuth : {0.0, 0.8})
+    {
+      for (double scale = 1e-6; scale < 0.1; scale *= 1.1)
+      {
+        ScreenBase screen;
+        screen.OnSize(0, 0, size.x, size.y);
+        screen.SetFromParams({-3.7, 39.9}, azimuth, scale);
+        double const tilt = ScreenBase::CalculateManualTiltLimit(scale);
+        if (tilt <= 0.0)
+          continue;
+        screen.ApplyPerspective(tilt, tilt, math::pi / 3.0);
+        auto const request = TerrainRenderer::CalculatePatch(screen);
+        double const side = request.m_texelSize * TerrainPatch::kSide;
+        m2::RectD const rect(request.m_origin, request.m_origin + m2::PointD(side, side));
+        auto const ground = screen.GetVisibleGround();
+        if (std::all_of(ground.begin(), ground.end(),
+                        [&rect](m2::PointD const & pt) { return rect.IsPointInside(pt); }))
+          continue;
+        ++seen;
+        TEST(TerrainPatch::HasFarPart(request.m_texelSize), (size, azimuth, scale, request.m_texelSize));
+      }
+    }
+  }
+  TEST_GREATER(seen, 0, ());
+}
+
+UNIT_TEST(TerrainPack_ManyWorldsSideBySide)
+{
+  // As the far part of a wide view: beyond the poles there is the sea level.
+  auto pack = MakePack({{2, Block(0, 3, 0, 3, [](uint32_t, uint32_t) { return 500.0; })}});
+  std::vector<float> heights;
+  uint32_t constexpr kCells = 64;
+  double constexpr kStep = 64.0;
+  pack->Sample({-0.5 * kCells * kStep, -0.5 * kCells * kStep}, kStep, kCells, heights);
+  TEST_EQUAL(heights.size(), kCells * kCells, ());
+  for (uint32_t i = 0; i < kCells; ++i)
+  {
+    TEST_EQUAL(heights[i], 0.0f, (i));
+    TEST_EQUAL(heights[(kCells - 1) * kCells + i], 0.0f, (i));
+    // Every world has its land.
+    TEST_GREATER(heights[kCells / 2 * kCells + i], 100.0f, (i));
+  }
 }
 
 UNIT_TEST(TerrainPatch_FarPartAround)
@@ -556,8 +611,15 @@ ScreenBase MakeScreen(m2::PointD const & center, double scale, double tilt)
 
 TerrainPatch MakePatch(TerrainRenderer::PatchRequest const & request)
 {
-  return TerrainPatch(request.m_origin, request.m_texelSize,
-                      std::vector<float>(TerrainPatch::kSide * TerrainPatch::kSide, 0.0f), {});
+  std::vector<float> const heights(TerrainPatch::kSide * TerrainPatch::kSide, 0.0f);
+  std::shared_ptr<TerrainPatch const> farPart;
+  if (TerrainPatch::HasFarPart(request.m_texelSize))
+  {
+    farPart = std::make_shared<TerrainPatch>(TerrainPatch::GetFarOrigin(request.m_origin, request.m_texelSize),
+                                             request.m_texelSize * TerrainPatch::kFarTexels, heights,
+                                             std::vector<TerrainStructure>());
+  }
+  return TerrainPatch(request.m_origin, request.m_texelSize, heights, {}, farPart);
 }
 
 UNIT_TEST(TerrainRenderer_PatchCoversTheScreen)
@@ -851,10 +913,17 @@ UNIT_CLASS_TEST(VisualParamsFixture, Terrain_LinesGrowWithTheMagnifiedMap)
 
 UNIT_TEST(Terrain_FrameRateLimits)
 {
-  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true /* followsPosition */, false /* inUserAction */), 1.0 / 30.0, 1e-9,
-                        ());
-  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true, true), 1.0 / 60.0, 1e-9, ());
-  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, false), 1.0 / 60.0, 1e-9, ());
-  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true), 1.0 / 60.0, 1e-9, ());
+  auto const & high = GetDetailParams(DetailLevel::High);
+  TEST_ALMOST_EQUAL_ABS(
+      CalculateMinFrameTime(true /* followsPosition */, false /* inUserAction */, true /* is3dView */, high),
+      1.0 / 30.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true, true, true, high), 1.0 / 60.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, false, true, high), 1.0 / 60.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true, true, high), 1.0 / 60.0, 1e-9, ());
+  // A slow phone gives a steady rate under the fingers, too. The flat map is as quick as ever.
+  auto const & low = GetDetailParams(DetailLevel::Low);
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true, true, low), 1.0 / 30.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true, false, low), 1.0 / 60.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true, false, false, low), 1.0 / 30.0, 1e-9, ());
 }
 }  // namespace terrain_view_tests

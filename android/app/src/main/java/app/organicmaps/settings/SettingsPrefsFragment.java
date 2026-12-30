@@ -24,10 +24,11 @@ import app.organicmaps.downloader.OnmapDownloader;
 import app.organicmaps.editor.LanguagesFragment;
 import app.organicmaps.editor.ProfileActivity;
 import app.organicmaps.help.HelpActivity;
+import app.organicmaps.sdk.Detail3d;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.Night3dLook;
-import app.organicmaps.sdk.Terrain3d;
 import app.organicmaps.sdk.PositionMarker;
+import app.organicmaps.sdk.Terrain3d;
 import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.editor.OsmOAuth;
 import app.organicmaps.sdk.editor.data.Language;
@@ -450,6 +451,20 @@ public class SettingsPrefsFragment
     height.setValue(String.valueOf(Terrain3d.getHeightLevel()));
     height.setOnPreferenceChangeListener((preference, newValue) -> {
       Terrain3d.setHeightLevel(Integer.parseInt((String) newValue));
+      return true;
+    });
+
+    // Shown with the level of now, when it is chosen automatically.
+    final ListPreference detail = getPreference(getString(R.string.pref_detail3d));
+    detail.setValue(String.valueOf(Detail3d.getChoice()));
+    detail.setSummaryProvider(preference -> {
+      if (!String.valueOf(Detail3d.AUTOMATIC).equals(detail.getValue()))
+        return detail.getEntry();
+      final CharSequence level = detail.getEntries()[detail.findIndexOfValue(String.valueOf(Detail3d.getLevel()))];
+      return getString(R.string.pref_detail3d_automatic_now, level);
+    });
+    detail.setOnPreferenceChangeListener((preference, newValue) -> {
+      Detail3d.setChoice(Integer.parseInt((String) newValue));
       return true;
     });
 

@@ -245,6 +245,8 @@ public:
   // Please note, that number of active cores can vary at runtime.
   // DO NOT assume for the same return value between calls.
   static unsigned CpuCores();
+  /// @return Bytes of memory of the device, 0 when it is not known.
+  static uint64_t GetTotalMemory();
 
   void GetFontNames(FilesList & res) const;
 

@@ -6,6 +6,8 @@
 #include "base/logging.hpp"
 #include "base/string_utils.hpp"
 
+#include <cmath>
+
 namespace dp
 {
 Framebuffer::DepthStencil::DepthStencil(bool depthEnabled, bool stencilEnabled)
@@ -104,6 +106,8 @@ void Framebuffer::SetSize(ref_ptr<dp::GraphicsContext> context, uint32_t width, 
   if (!m_isSupported)
     return;
 
+  width = GetScaledSize(width, m_scale);
+  height = GetScaledSize(height, m_scale);
   if (m_width == width && m_height == height)
     return;
 
@@ -161,6 +165,18 @@ void Framebuffer::SetSize(ref_ptr<dp::GraphicsContext> context, uint32_t width, 
     if (m_framebufferFallback != nullptr)
       m_framebufferFallback();
   }
+}
+
+void Framebuffer::SetScale(double scale)
+{
+  ASSERT(scale > 0.0 && scale <= 1.0, (scale));
+  m_scale = scale;
+}
+
+// static
+uint32_t Framebuffer::GetScaledSize(uint32_t size, double scale)
+{
+  return static_cast<uint32_t>(std::ceil(size * scale));
 }
 
 void Framebuffer::SetDepthStencilRef(ref_ptr<DepthStencil> depthStencilRef)

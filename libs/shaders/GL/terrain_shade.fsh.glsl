@@ -26,7 +26,7 @@ const float kSide = 512.0;
 const float kFarTexels = 16.0;
 const float kBlendTexels = 48.0;
 
-// The rows of cells of the mesh, synchronized with kShadeCells of terrain_renderer.cpp.
+// The rows of cells of the mesh, synchronized with kSkyRow of terrain_renderer.cpp.
 const float kMeshRows = 255.0;
 
 void main()

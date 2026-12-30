@@ -447,12 +447,15 @@ void BackendRenderer::AcceptMessage(ref_ptr<Message> message)
         { return m_terrainPack->GetHeight(pt); });
       }
       // Around it, coarsely, for the far part of a tilted view.
-      std::vector<float> farHeights;
-      m2::PointD const farOrigin = TerrainPatch::GetFarOrigin(msg->GetOrigin(), msg->GetTexelSize());
-      double const farTexelSize = msg->GetTexelSize() * TerrainPatch::kFarTexels;
-      m_terrainPack->Sample(farOrigin, farTexelSize, TerrainPatch::kSide, farHeights);
-      auto farPart =
-          std::make_shared<TerrainPatch>(farOrigin, farTexelSize, farHeights, std::vector<TerrainStructure>());
+      std::shared_ptr<TerrainPatch const> farPart;
+      if (TerrainPatch::HasFarPart(msg->GetTexelSize()))
+      {
+        std::vector<float> farHeights;
+        m2::PointD const farOrigin = TerrainPatch::GetFarOrigin(msg->GetOrigin(), msg->GetTexelSize());
+        double const farTexelSize = msg->GetTexelSize() * TerrainPatch::kFarTexels;
+        m_terrainPack->Sample(farOrigin, farTexelSize, TerrainPatch::kSide, farHeights);
+        farPart = std::make_shared<TerrainPatch>(farOrigin, farTexelSize, farHeights, std::vector<TerrainStructure>());
+      }
 
       patch = std::make_shared<TerrainPatch>(msg->GetOrigin(), msg->GetTexelSize(), heights, structures,
                                              std::move(farPart));

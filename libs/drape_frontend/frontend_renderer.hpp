@@ -1,6 +1,7 @@
 #pragma once
 
 #include "drape_frontend/base_renderer.hpp"
+#include "drape_frontend/detail_level.hpp"
 #include "drape_frontend/drape_api_renderer.hpp"
 #include "drape_frontend/frame_values.hpp"
 #include "drape_frontend/gps_track_renderer.hpp"
@@ -14,8 +15,8 @@
 #include "drape_frontend/requested_tiles.hpp"
 #include "drape_frontend/route_renderer.hpp"
 #include "drape_frontend/search_mark_overlay_filter.hpp"
-#include "drape_frontend/threads_commutator.hpp"
 #include "drape_frontend/terrain/terrain_renderer.hpp"
+#include "drape_frontend/threads_commutator.hpp"
 #include "drape_frontend/tile_background_renderer.hpp"
 #include "drape_frontend/traffic_renderer.hpp"
 #include "drape_frontend/transit_scheme_renderer.hpp"
@@ -505,12 +506,27 @@ private:
   };
   FrameData m_frameData;
 
+  /// Draws with the level of the governor from now on, if it is another one.
+  void ApplyDetailLevel();
+  void ResizeBuildingsFramebuffer();
+  /// The map stays flat while a new place is chosen and without any 3D detail.
+  void UpdateManualTiltAllowed();
+  DetailGovernor m_detailGovernor;
+  DetailLevel m_detailLevel = DetailLevel::High;
+  bool m_isAddNewPlaceMode = false;
+  bool m_isManualTiltAllowed = true;
+  /// What the listener was told last.
+  std::optional<DetailLevel> m_keptDetailLevel;
+  DetailMode::Listener m_detailListener;
+  /// Runs all the time, unlike the timer of a frame.
+  base::Timer m_detailTimer;
+
 #ifdef DEBUG
   bool m_isTeardowned;
 #endif
 };
 
 /// The least time of a frame: 30 frames a second while the map follows the position and no finger moves it, 60
-/// otherwise.
-double CalculateMinFrameTime(bool followsPosition, bool inUserAction);
+/// otherwise, or less for the 3D view of slow phones.
+double CalculateMinFrameTime(bool followsPosition, bool inUserAction, bool is3dView, DetailParams const & detail);
 }  // namespace df

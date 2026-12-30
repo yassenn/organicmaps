@@ -199,6 +199,15 @@ UNIT_TEST(CpuCores)
   TEST_LESS_OR_EQUAL(coresNum, 128, ());
 }
 
+#ifndef OMIM_OS_WINDOWS
+UNIT_TEST(GetTotalMemory)
+{
+  uint64_t constexpr kGiB = 1024ull * 1024 * 1024;
+  TEST_GREATER(Platform::GetTotalMemory(), kGiB / 4, ());
+  TEST_LESS(Platform::GetTotalMemory(), 16 * 1024 * kGiB, ());
+}
+#endif
+
 UNIT_TEST(GetWritableStorageStatus)
 {
   TEST_EQUAL(Platform::STORAGE_OK, GetPlatform().GetWritableStorageStatus(100000), ());

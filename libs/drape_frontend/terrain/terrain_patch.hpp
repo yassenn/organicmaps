@@ -38,6 +38,8 @@ public:
   /// The far part of a tilted view has a square of coarse texels around this one, with the same center: a texel
   /// of it is kFarTexels of these. The heights go over from one to the other in kBlendTexels at the edge.
   static uint32_t constexpr kFarTexels = 16;
+  /// Not with the whole world in view: nothing is seen around it, and the square around would be of dozens of worlds.
+  static bool HasFarPart(double texelSize);
   static double constexpr kBlendTexels = 48.0;
   static m2::PointD GetFarOrigin(m2::PointD const & origin, double texelSize);
 

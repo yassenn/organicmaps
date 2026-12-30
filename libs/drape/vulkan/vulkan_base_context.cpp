@@ -430,8 +430,8 @@ void VulkanBaseContext::ApplyFramebuffer(std::string const & framebufferLabel)
       frameBufferCreateInfo.renderPass = fbData.m_renderPass;
       frameBufferCreateInfo.attachmentCount = attachmentsCount;
       frameBufferCreateInfo.pAttachments = attachmentsViews.data();
-      frameBufferCreateInfo.width = m_surfaceCapabilities.currentExtent.width;
-      frameBufferCreateInfo.height = m_surfaceCapabilities.currentExtent.height;
+      frameBufferCreateInfo.width = framebuffer->GetTextureWidth();
+      frameBufferCreateInfo.height = framebuffer->GetTextureHeight();
       frameBufferCreateInfo.layers = 1;
 
       fbData.m_framebuffers.resize(1);
@@ -496,6 +496,11 @@ void VulkanBaseContext::ApplyFramebuffer(std::string const & framebufferLabel)
   renderPassBeginInfo.renderArea.offset.x = 0;
   renderPassBeginInfo.renderArea.offset.y = 0;
   renderPassBeginInfo.renderArea.extent = m_surfaceCapabilities.currentExtent;
+  if (m_currentFramebuffer != nullptr)
+  {
+    ref_ptr<dp::Framebuffer> framebuffer = m_currentFramebuffer;
+    renderPassBeginInfo.renderArea.extent = {framebuffer->GetTextureWidth(), framebuffer->GetTextureHeight()};
+  }
   renderPassBeginInfo.clearValueCount = 2;
   renderPassBeginInfo.pClearValues = clearValues;
   renderPassBeginInfo.framebuffer = fbData.m_framebuffers[m_currentFramebuffer == nullptr ? m_imageIndex : 0];

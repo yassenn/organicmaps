@@ -1,6 +1,7 @@
 #include "testing/testing.hpp"
 
 #include "drape_frontend/animation_system.hpp"
+#include "drape_frontend/detail_level.hpp"
 #include "drape_frontend/drape_frontend_tests/visual_params_fixture.hpp"
 #include "drape_frontend/my_position_controller.hpp"
 #include "drape_frontend/navigator.hpp"
@@ -1250,7 +1251,7 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_ZoomsOfFreeMap)
 UNIT_CLASS_TEST(PhoneFixture, Tilt_TilesOfWideZooms)
 {
   // Everywhere no more tiles than the same tilt needs from a street to a town.
-  auto const maxTiles = [](double from, double to, bool isManual)
+  auto const maxTiles = [](double from, double to, bool isManual, double coarserDepth = 2.0)
   {
     size_t most = 0;
     for (double scale = from; scale < to; scale *= 1.07)
@@ -1269,7 +1270,7 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_TilesOfWideZooms)
             screen.SetAutoTilt({.m_close = 1.0});
           screen.MatchGandP3d(center, kScreenCenter);
           df::TTilesCollection tiles;
-          df::CalcTilesCoverageByDistance(screen, df::GetDrawTileScale(screen), tiles);
+          df::CalcTilesCoverageByDistance(screen, df::GetDrawTileScale(screen), tiles, coarserDepth);
           most = std::max(most, tiles.size());
         }
       }
@@ -1280,12 +1281,20 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_TilesOfWideZooms)
   size_t const town = maxTiles(1.0e-5, 0.8e-4, true);
   size_t const wide = maxTiles(0.8e-4, kWorldScale, true);
   LOG(LINFO, ("Tiles: automatic", automatic, "streets to town", town, "town to world", wide));
+  for (auto const level : {df::DetailLevel::Medium, df::DetailLevel::Low})
+  {
+    double const depth = df::GetDetailParams(level).m_coarserTilesDepth;
+    size_t const fewer = maxTiles(1.0e-5, 0.8e-4, true, depth);
+    LOG(LINFO, ("Tiles with the detail", level, ": automatic", maxTiles(0.3e-5, 0.8e-4, false, depth),
+                "streets to town", fewer));
+    TEST_LESS(fewer, town, (level));
+  }
   // The lowest view takes more tiles than the 64 of the 40 degrees it was limited to, and the latitude adds some.
   TEST_LESS_OR_EQUAL(town, 110, ());
   TEST_LESS_OR_EQUAL(wide, town + town / 8, ());
 }
 
-UNIT_CLASS_TEST(PhoneFixture, Tilt_FarTilesAreCoarserAndFillTheView)
+void TestFarTiles(double coarserDepth)
 {
   // From the closest zoom levels, which have the tiles of level 17, to a view of a continent.
   for (double const scale : {0.4e-6, 0.3e-5, 1.0e-5, 4.0e-5, 3.0e-4, 2.5e-3, 6.0e-3, 1.0e-2})
@@ -1302,7 +1311,7 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_FarTilesAreCoarserAndFillTheView)
         screen.MatchGandP3d(center, kScreenCenter);
         int const zoom = df::GetDrawTileScale(screen);
         df::TTilesCollection tiles;
-        df::CalcTilesCoverageByDistance(screen, zoom, tiles);
+        df::CalcTilesCoverageByDistance(screen, zoom, tiles, coarserDepth);
 
         TEST_LESS(tiles.size(), 130, (scale, degrees, azimuth));
 
@@ -1326,7 +1335,8 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_FarTilesAreCoarserAndFillTheView)
         }
 
         // Every pixel of the map has its tile, whose features are at most of the size they have in a tile of the
-        // zoom level at the lower side of the viewport, and not many times smaller.
+        // zoom level at the lower side of the viewport, or a little larger with fewer tiles, and not many times
+        // smaller.
         double const sky = screen.GetSkyHeight();
         for (double y = sky + 0.012 * kHeight; y <= kHeight; y += kHeight / 97.0)
         {
@@ -1344,7 +1354,7 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_FarTilesAreCoarserAndFillTheView)
               ++found;
               double const size = std::exp2(std::min(zoom, 17) - std::min<int>(tile.m_zoomLevel, 17)) /
                                   screen.GetDepth(pt);
-              TEST_LESS_OR_EQUAL(size, 1.0 + 1e-6, (scale, degrees, azimuth, x, y));
+              TEST_LESS_OR_EQUAL(size, 2.0 / coarserDepth + 1e-6, (coarserDepth, scale, degrees, azimuth, x, y));
               // Where there are no tiles coarse enough, the features are as small as the distance makes them. So
               // are they in the large tiles of level 17 that the closer zoom levels are drawn with.
               if (tile.m_zoomLevel > 3 && zoom <= 17)
@@ -1356,6 +1366,17 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_FarTilesAreCoarserAndFillTheView)
       }
     }
   }
+}
+
+UNIT_CLASS_TEST(PhoneFixture, Tilt_FarTilesAreCoarserAndFillTheView)
+{
+  TestFarTiles(df::GetDetailParams(df::DetailLevel::High).m_coarserTilesDepth);
+}
+
+UNIT_CLASS_TEST(PhoneFixture, Tilt_FewerFarTilesFillTheView)
+{
+  TestFarTiles(df::GetDetailParams(df::DetailLevel::Medium).m_coarserTilesDepth);
+  TestFarTiles(df::GetDetailParams(df::DetailLevel::Low).m_coarserTilesDepth);
 }
 
 UNIT_CLASS_TEST(PhoneFixture, Tilt_StaysInTheWorld)
