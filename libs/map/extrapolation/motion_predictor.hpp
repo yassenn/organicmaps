@@ -63,6 +63,8 @@ private:
   /// \returns the state |timeS| later. Negative times are not supported.
   State Advance(State const & from, double timeS, Road const * road) const;
   void MatchToRoad(Road const * road);
+  /// \returns |timestamp| or the one told last, if that is a bit later.
+  double KeepTimeGoing(double timestamp);
 
   location::GpsInfo m_lastFix;
   double m_lastFixTime = 0.0;  // When it came.
@@ -84,6 +86,7 @@ private:
   // What is drawn.
   std::optional<State> m_drawn;
   double m_drawnTime = 0.0;
+  double m_lastTimestamp = 0.0;
 
   uint64_t m_roadId = 0;
 };

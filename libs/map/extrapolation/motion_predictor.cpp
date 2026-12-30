@@ -47,10 +47,10 @@ double constexpr kMaxReturnSpeedMPS = 0.5;
 // Farther than this and than |kLostTimeS| of driving it is moved at once: the way there would take too long.
 double constexpr kLostDistanceM = 25.0;
 double constexpr kLostTimeS = 2.5;
-double constexpr kLostDistanceInTunnelM = 15.0;
+double constexpr kLostDistanceInTunnelM = 5.0;
 double constexpr kMinDrivingSpeedMPS = 2.5;
 // The driver has left the road, or the receiver is wrong.
-double constexpr kFarFromRoadM = 80.0;
+double constexpr kFarFromRoadM = 50.0;
 
 double GetMetersInMercator(m2::PointD const & pt)
 {
@@ -129,7 +129,7 @@ void MotionPredictor::MatchToRoad(Road const * road)
     auto info = m_lastFix;
     info.m_latitude = mercator::YToLat(state.m_pt.y);
     info.m_longitude = mercator::XToLon(state.m_pt.x);
-    info.m_bearing = state.m_bearing;
+    info.m_bearing = state.m_isBearingKnown ? state.m_bearing : -1.0;
     state.m_roadM = road->Find(info);
   };
   match(m_state);
@@ -184,8 +184,6 @@ void MotionPredictor::OnFix(location::GpsInfo const & info, double now, Road con
       fix.m_isBearingKnown = true;
     }
   }
-  if (fix.m_speed >= kMinDrivingSpeedMPS)
-    m_drivingTime = now;
 
   double const deviation = std::max(kMinDeviationM, info.m_horizontalAccuracy * kAccuracyToDeviation);
   double const fixVariance = deviation * deviation;
@@ -213,6 +211,9 @@ void MotionPredictor::OnFix(location::GpsInfo const & info, double now, Road con
     return;
   }
   m_wasOutlier = false;
+  // A speed counted from two fixes may be nothing but their errors.
+  if (hasSpeed && info.m_speed >= kMinDrivingSpeedMPS)
+    m_drivingTime = now;
 
   if (isComparable && hasSpeed && m_reference.HasSpeed())
   {
@@ -281,6 +282,16 @@ void MotionPredictor::OnFix(location::GpsInfo const & info, double now, Road con
     m_state.m_speed += m_speedCorrection;
 }
 
+double MotionPredictor::KeepTimeGoing(double timestamp)
+{
+  // Later fixes may come from a clock that is set anew.
+  double constexpr kMaxStepBackS = 5.0;
+  if (timestamp < m_lastTimestamp && timestamp > m_lastTimestamp - kMaxStepBackS)
+    timestamp = m_lastTimestamp;
+  m_lastTimestamp = timestamp;
+  return timestamp;
+}
+
 location::GpsInfo MotionPredictor::Move(double now, Road const * road, bool isPredicted)
 {
   if (!m_lastFix.IsValid())
@@ -293,13 +304,15 @@ location::GpsInfo MotionPredictor::Move(double now, Road const * road, bool isPr
   if (!isPredicted)
   {
     m_drawn.reset();
-    return m_lastFix;
+    auto info = m_lastFix;
+    info.m_timestamp = KeepTimeGoing(info.m_timestamp);
+    return info;
   }
 
   State const target = Advance(m_state, now - m_stateTime, road);
   double const timeS = now - m_drawnTime;
   double const metersInMercator = GetMetersInMercator(target.m_pt);
-  double const carM = target.m_speed * timeS;
+  double const carM = target.m_roadM || target.m_isBearingKnown ? target.m_speed * timeS : 0.0;
   double const lostM = m_isTold ? kLostDistanceInTunnelM : std::max(kLostDistanceM, target.m_speed * kLostTimeS);
 
   auto const catchUp = [&](double differenceM)
@@ -315,7 +328,7 @@ location::GpsInfo MotionPredictor::Move(double now, Road const * road, bool isPr
     auto info = m_lastFix;
     info.m_latitude = mercator::YToLat(m_drawn->m_pt.y);
     info.m_longitude = mercator::XToLon(m_drawn->m_pt.x);
-    info.m_bearing = m_drawn->m_bearing;
+    info.m_bearing = m_drawn->m_isBearingKnown ? m_drawn->m_bearing : -1.0;
     m_drawn->m_roadM = road->Find(info);
   }
 
@@ -352,7 +365,8 @@ location::GpsInfo MotionPredictor::Move(double now, Road const * road, bool isPr
 
   auto info = m_lastFix;
   info.m_ageS = 0.0;
-  info.m_timestamp += GetFixAge(m_lastFix) + std::max(0.0, now - m_lastFixTime);
+  info.m_timestamp =
+      KeepTimeGoing(info.m_timestamp + GetFixAge(m_lastFix) + std::max(0.0, now - m_lastFixTime));
   info.m_latitude = mercator::YToLat(drawn.m_pt.y);
   info.m_longitude = mercator::XToLon(drawn.m_pt.x);
   if (info.HasSpeed())

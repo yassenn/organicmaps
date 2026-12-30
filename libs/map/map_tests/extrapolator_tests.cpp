@@ -285,6 +285,10 @@ UNIT_TEST(MotionPredictor_PedestrianIsNotPredicted)
   TestGpsInfo(res, fix);
   TEST_EQUAL(res.m_timestamp, fix.m_timestamp, ());
 
+  // A place without a speed 15 m away is not a drive.
+  predictor.OnFix(GetFixAt(1.9, 15.0, -1.0), 101.9, nullptr);
+  TEST(!predictor.IsDriving(101.9), ());
+
   // A car, and in a jam it still is one for a while.
   predictor.OnFix(GetFixAt(2, 5.0, 5.0), 102.0, nullptr);
   predictor.OnFix(GetFixAt(3, 7.0, 1.0), 103.0, nullptr);
@@ -327,6 +331,7 @@ UNIT_TEST(MotionPredictor_WithoutBearing)
   auto res = predictor.Move(100.5, nullptr, true);
   TEST(!res.HasBearing(), ());
   TEST_ALMOST_EQUAL_ABS(GetMetersNorth(res), 0.0, 0.01, ());
+  TEST_ALMOST_EQUAL_ABS(GetMetersNorth(predictor.Move(100.9, nullptr, true)), 0.0, 0.01, ());
   for (int i = 1; i < 4; ++i)
     predictor.OnFix(fix(i), 100.0 + i, nullptr);
   res = predictor.Move(103.5, nullptr, true);
