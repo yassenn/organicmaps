@@ -55,7 +55,7 @@ double const kMaxBlockAutoZoomTimeSec = 10.0;
 
 int const kZoomThreshold = 10;
 int const kMaxScaleZoomLevel = 16;
-// The marker of the chase view keeps its size against the roads: about as wide as a road of two lanes is drawn.
+// The marker of the chase view keeps its size against the roads: about as wide as a lane of a street is drawn.
 // Chosen by eye: the meshes are not of a unit length and the roads are not drawn in their real widths.
 double constexpr kChaseCarLengthMeters = 1.7;
 // Where the position is in the chase view, from the lower side of the visible viewport, in its height.
