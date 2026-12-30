@@ -842,8 +842,9 @@ bool UserEventStream::ReleaseManualTilt()
   double const chaseTilt = ScreenBase::CalculateChaseTilt(screen.GetScale());
   double const chase = std::min(screen.GetAutoTilt().m_chase, angle / chaseTilt);
   double const share = limit > 0.0 ? std::clamp((angle - chase * chaseTilt) / limit, 0.0, 1.0 - chase) : 0.0;
-  m_navigator.SetAutoTilt({.m_driving = share, .m_chase = chase}, GetTiltAnchor());
-  bool const isChanged = m_navigator.ResetManualTilt(GetTiltAnchor());
+  // Either may change the screen: the first one the lens only.
+  bool isChanged = m_navigator.SetAutoTilt({.m_driving = share, .m_chase = chase}, GetTiltAnchor());
+  isChanged = m_navigator.ResetManualTilt(GetTiltAnchor()) || isChanged;
   StartAutoTilt(m_autoTiltTo);
   return isChanged;
 }
