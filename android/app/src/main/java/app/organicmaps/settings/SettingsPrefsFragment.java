@@ -468,6 +468,13 @@ public class SettingsPrefsFragment
       return true;
     });
 
+    final ListPreference buildings = getPreference(getString(R.string.pref_buildings_height));
+    buildings.setValue(String.valueOf(Terrain3d.getBuildingsHeightLevel()));
+    buildings.setOnPreferenceChangeListener((preference, newValue) -> {
+      Terrain3d.setBuildingsHeightLevel(Integer.parseInt((String) newValue));
+      return true;
+    });
+
     final TwoStatePreference thirdPerson = getPreference(getString(R.string.pref_third_person_view));
     thirdPerson.setChecked(Terrain3d.isThirdPersonView());
     thirdPerson.setOnPreferenceChangeListener((preference, newValue) -> {

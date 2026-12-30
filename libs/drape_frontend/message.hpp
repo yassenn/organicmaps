@@ -64,6 +64,7 @@ public:
     SetDetailMode,
     SetHeat,
     MemoryWarning,
+    SetBuildingsScale,
     RequestTerrainPatch,
     FlushTerrainPatch,
     SetMapLangIndex,

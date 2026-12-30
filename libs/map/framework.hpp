@@ -794,6 +794,10 @@ public:
   void OnMemoryCritical();
   static void Save3dTerrain(bool enabled, double exaggeration);
   static void Load3dTerrain(bool & enabled, double & exaggeration);
+  /// How many times higher than they are the 3D buildings are drawn: 1 is the usual look.
+  void SetBuildingsHeightScale(double scale);
+  static void SaveBuildingsHeightScale(double scale);
+  static double LoadBuildingsHeightScale();
   /// The third-person view: while driving the camera follows closer behind the position.
   void SetThirdPersonView(bool enabled);
   static void SaveThirdPersonView(bool enabled);

@@ -352,6 +352,8 @@ private:
   TerrainRenderer m_terrainRenderer;
   double m_terrainExaggeration = 1.0;
   bool m_isThirdPersonView = false;
+  // The z scale of the frames is to be taken again from a screen that did not move.
+  bool m_isBuildingsScaleChanged = false;
   drape_ptr<TrafficRenderer> m_trafficRenderer;
   drape_ptr<TransitSchemeRenderer> m_transitSchemeRenderer;
   drape_ptr<dp::Framebuffer> m_buildingsFramebuffer;

@@ -958,6 +958,19 @@ public:
   Type GetType() const override { return Type::MemoryWarning; }
 };
 
+class SetBuildingsScaleMessage : public Message
+{
+public:
+  explicit SetBuildingsScaleMessage(double scale) : m_scale(scale) {}
+
+  Type GetType() const override { return Type::SetBuildingsScale; }
+
+  double GetScale() const { return m_scale; }
+
+private:
+  double const m_scale;
+};
+
 class RequestTerrainPatchMessage : public Message
 {
 public:

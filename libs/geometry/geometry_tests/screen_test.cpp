@@ -497,4 +497,36 @@ UNIT_TEST(ScreenBase_LowViewHasSky)
     }
   }
 }
+UNIT_TEST(ScreenBase_BuildingsScale)
+{
+  // Taller buildings: the scale of their heights grows, in the flat view and in the tilted one, and what stands
+  // on a roof is seen higher on the screen.
+  ScreenBase screen;
+  screen.OnSize(0, 0, 1080, 1920);
+  screen.SetFromRect(m2::AnyRectD(m2::RectD(0.0, 0.0, 0.01, 0.01)));
+  double const flatScale = screen.GetZScale();
+  screen.SetBuildingsScale(2.0);
+  TEST_ALMOST_EQUAL_ABS(screen.GetZScale(), 2.0 * flatScale, 1e-12 * flatScale, ());
+  TEST_EQUAL(screen.GetBuildingsScale(), 2.0, ());
+
+  screen.SetBuildingsScale(1.0);
+  screen.ApplyPerspective(math::pi4, math::pi4, math::pi / 3.0);
+  double const scale = screen.GetZScale();
+  m2::PointD const pt = screen.PixelRect().Center();
+  double constexpr kHeight = 1e-5;
+  m2::PointD const roof = screen.PtoP3d(pt, kHeight);
+  m2::PointD const ground = screen.PtoP3d(pt, 0.0);
+  screen.SetBuildingsScale(3.0);
+  TEST_ALMOST_EQUAL_ABS(screen.GetZScale(), 3.0 * scale, 1e-12 * scale, ());
+  m2::PointD const tallerRoof = screen.PtoP3d(pt, kHeight);
+  TEST(screen.PtoP3d(pt, 0.0).EqualDxDy(ground, 1e-9), ());
+  double const rise = roof.Length(ground);
+  TEST_GREATER(rise, 0.0, ());
+  TEST_GREATER(tallerRoof.Length(ground), 2.0 * rise, (rise));
+  // To the same side.
+  TEST_GREATER(m2::DotProduct(tallerRoof - ground, roof - ground), 0.0, ());
+  // A copy keeps it.
+  ScreenBase const copy = screen;
+  TEST_EQUAL(copy.GetBuildingsScale(), 3.0, ());
+}
 }  // namespace screen_test

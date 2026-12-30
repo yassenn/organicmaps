@@ -63,6 +63,7 @@ std::string_view DebugPrint(Message::Type msgType)
   case Message::Type::SetHeat: return "SetHeat";
   case Message::Type::MemoryWarning: return "MemoryWarning";
   case Message::Type::SetThirdPersonView: return "SetThirdPersonView";
+  case Message::Type::SetBuildingsScale: return "SetBuildingsScale";
   case Message::Type::RequestTerrainPatch: return "RequestTerrainPatch";
   case Message::Type::FlushTerrainPatch: return "FlushTerrainPatch";
   case Message::Type::SetMapLangIndex: return "SetMapLangIndex";
