@@ -5472,20 +5472,27 @@ UNIT_CLASS_TEST(HospitalsTest, CityLikeHospital)
 {
   TestCity const orbigo(mercator::FromLatLon(42.464, -5.883), "Hospital de Órbigo", "default", 50 /* rank */);
   TestCity const hospitalet(mercator::FromLatLon(41.36, 2.1), "L'Hospitalet de Llobregat", "default", 90 /* rank */);
-  Build({orbigo, hospitalet}, {
-                                  MakePlace({42.4700, -5.8900}, "Hospital Santiago", {"amenity", "hospital"}),
-                                  MakePlace({42.4641, -5.8831}, "Sanatorio Santiago", {"amenity", "hospital"}),
-                                  MakePlace({41.3700, 2.1100}, "Hospital General", {"amenity", "hospital"}),
-                                  MakePlace({41.3601, 2.1001}, "Sanatorio General", {"amenity", "hospital"}),
-                              });
+  Build({orbigo, hospitalet},
+        {
+            MakePlace({42.4700, -5.8900}, "Hospital Santiago de Órbigo", {"amenity", "hospital"}),
+            MakePlace({42.4641, -5.8831}, "Nuevo Hospital de Órbigo", {"amenity", "hospital"}),
+            MakePlace({41.3700, 2.1100}, "Hospital General de L'Hospitalet", {"amenity", "hospital"}),
+            MakePlace({41.3601, 2.1001}, "Sanatorio de L'Hospitalet", {"amenity", "hospital"}),
+        });
 
   SetViewport(ms::LatLon(40.4168, -3.7035), 10000 /* radiusM */);
-  for (auto const * query : {"hospital de órbigo", "hospital de órbigo ", "l'hospitalet", "l'hospitalet "})
+  for (auto const * query : {"hospital de órbigo", "hospital de órbigo "})
   {
     auto const results = Search(query, "es");
-    TEST(!results.empty(), (query));
-    for (auto const * name : {"Hospital Santiago", "Hospital General"})
-      TEST(!IsNameCounted(results, name), (query, name, results));
+    TestOrder(results, {"Hospital de Órbigo", "Hospital Santiago de Órbigo", "Nuevo Hospital de Órbigo"}, query);
+    TEST(!IsNameCounted(results, "Hospital Santiago de Órbigo"), (query, results));
+  }
+  for (auto const * query : {"l'hospitalet", "l'hospitalet "})
+  {
+    auto const results = Search(query, "es");
+    TestOrder(results, {"L'Hospitalet de Llobregat", "Sanatorio de L'Hospitalet", "Hospital General de L'Hospitalet"},
+              query);
+    TEST(!IsNameCounted(results, "Hospital General de L'Hospitalet"), (query, results));
   }
 }
 
