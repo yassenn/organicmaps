@@ -929,8 +929,8 @@ UNIT_TEST(Terrain_FrameRateLimits)
 
 UNIT_CLASS_TEST(VisualParamsFixture, Terrain_ChaseViewTiles)
 {
-  // The chase view, and the way into it, sees the map for kilometres: with coarser tiles the farther, and no more
-  // tiles than a tilted view of a town takes.
+  // The chase view, and the way into it, takes no more tiles than a tilted view of a town. With the hand's lowest
+  // tilt it sees the map for kilometres, with coarser tiles the farther.
   for (double const scale : {5.26e-8, 2.36e-7, 4.5e-7, 6.95e-7, 1.5e-6})
   {
     ScreenBase screen;
@@ -938,6 +938,12 @@ UNIT_CLASS_TEST(VisualParamsFixture, Terrain_ChaseViewTiles)
     screen.SetFromParams(mercator::FromLatLon(36.73735, -3.68975), 0.8 /* angle */, scale);
     screen.SetAutoTilt({.m_chase = 1.0});
     TTilesCollection tiles;
+    CalcTilesCoverageByDistance(screen, 20 /* tileZoom */, tiles);
+    TEST_LESS(tiles.size(), 60, (scale));
+    TEST_GREATER(tiles.size(), 0, (scale));
+
+    screen.SetManualTilt(math::DegToRad(76.0));
+    tiles.clear();
     CalcTilesCoverageByDistance(screen, 20 /* tileZoom */, tiles);
     TEST_LESS(tiles.size(), 60, (scale));
     TEST_GREATER(tiles.size(), 5, (scale));

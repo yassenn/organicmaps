@@ -542,9 +542,26 @@ UNIT_TEST(ScreenBase_ChaseTilt)
   for (double scale = 1.0e-6; scale <= 2.5e-6; scale *= 1.02)
   {
     double const tilt = ScreenBase::CalculateChaseTilt(scale);
-    TEST_LESS_OR_EQUAL(tilt, previous, (scale));
-    TEST_LESS(previous - tilt, math::DegToRad(2.0), (scale));
+    double const driving = ScreenBase::CalculateDrivingTiltLimit(scale);
+    TEST_GREATER_OR_EQUAL(tilt, std::min(driving, ScreenBase::GetChaseTilt()) - 1e-12, (scale));
+    TEST_LESS_OR_EQUAL(tilt, std::max(driving, ScreenBase::GetChaseTilt()) + 1e-12, (scale));
+    TEST_LESS(std::fabs(previous - tilt), math::DegToRad(2.0), (scale));
     previous = tilt;
+  }
+
+  // No sky in the chase view: the ground fills the screen, and all of it is nearer than the end of the map.
+  for (double const scale : {5.0e-8, 2.4e-7, 7.0e-7, 1.05e-6})
+  {
+    for (auto const & size : {m2::PointD(1080.0, 2340.0), m2::PointD(1920.0, 1080.0), m2::PointD(1920.0, 720.0)})
+    {
+      ScreenBase chase;
+      chase.OnSize(0, 0, static_cast<int>(size.x), static_cast<int>(size.y));
+      chase.SetFromParams(m2::PointD(-3.69, 39.5), 0.8 /* angle */, scale);
+      chase.SetAutoTilt({.m_chase = 1.0});
+      TEST_ALMOST_EQUAL_ABS(chase.GetRotationAngle(), ScreenBase::GetChaseTilt(), 1e-9, ());
+      for (auto const & pt : chase.GetVisibleGround())
+        TEST_LESS(chase.GetDepth(pt), ScreenBase::kFarDepth, (scale, size));
+    }
   }
 
   ScreenBase screen;
@@ -590,6 +607,7 @@ UNIT_TEST(ScreenBase_FarDepthOfCloseViews)
   screen.OnSize(0, 0, 1920, 1080);
   screen.SetFromParams(m2::PointD(-3.69, 39.5), 0.8 /* angle */, 9.0e-7);
   screen.SetAutoTilt({.m_chase = 1.0});
+  screen.SetManualTilt(math::DegToRad(76.0));
   for (double scale = 9.0e-7; scale > 2.0e-7; scale *= 0.9995)
   {
     screen.SetScale(scale);
@@ -602,20 +620,21 @@ UNIT_TEST(ScreenBase_FarDepthOfCloseViews)
 
 UNIT_TEST(ScreenBase_ChaseHeights)
 {
-  // In the chase view the heights are the real ones against the ground, 2.7 times those of the other tilted views.
+  // In the chase view the heights are 1.5 times the real ones against the ground, 4.05 times those of the other
+  // tilted views.
   ScreenBase screen;
   screen.OnSize(0, 0, 1080, 1920);
   screen.SetFromParams(m2::PointD(0.0, 0.0), 0.0 /* angle */, 2.0e-7);
   screen.SetAutoTilt({.m_driving = 1.0});
   double const driving = screen.GetZScale();
   screen.SetAutoTilt({.m_chase = 1.0});
-  TEST_ALMOST_EQUAL_ABS(screen.GetZScale() / driving, 2.7, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(screen.GetZScale() / driving, 4.05, 1e-9, ());
   // A hand tilt and its release, which leaves the chase view a part of its share, do not change them.
   screen.SetManualTilt(math::DegToRad(40.0));
-  TEST_ALMOST_EQUAL_ABS(screen.GetZScale() / driving, 2.7, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(screen.GetZScale() / driving, 4.05, 1e-9, ());
   screen.SetAutoTilt({.m_driving = 0.5, .m_chase = 0.4});
   screen.ResetManualTilt();
-  TEST_ALMOST_EQUAL_ABS(screen.GetZScale() / driving, 2.7, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(screen.GetZScale() / driving, 4.05, 1e-9, ());
   // They come without a step when the view starts.
   screen.SetAutoTilt({.m_driving = 0.99, .m_chase = 0.01});
   TEST_LESS(screen.GetZScale() / driving, 1.1, ());

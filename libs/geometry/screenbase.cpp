@@ -16,7 +16,12 @@ double constexpr kMaxPerspectiveAngle2 = math::pi * 55.0 / 180.0;
 // viewport, and lower than this the middle, which the map is turned and tilted around, would be in the sky.
 double constexpr kMaxManualTilt = math::pi * 76.0 / 180.0;
 // The chase view looks along the road, 8 degrees from level: the end of the map is at 0.37 of the viewport then.
-double constexpr kChaseTilt = math::pi * 82.0 / 180.0;
+// The lowest view without the sky: the top of the screen is 2 degrees under the horizon, and the ground there
+// 25 times as far as at the bottom, which is nearer than kFarDepth.
+double constexpr kChaseTilt = math::pi * 58.0 / 180.0;
+// How many times higher than real the buildings are in the chase view: from close and above they look low
+// against the marker, which stands in front of them.
+double constexpr kChaseHeights = 1.5;
 // Only a map as close as the chase view brings it is seen so low: farther, where a pinch or a block of the
 // automatic zoom may leave it, the view rises to the one for driving, or it would be a horizon of ordinary tiles.
 // The farthest chase view, 60 m across a narrow screen, is at about 1.0e-6, and the scale a route starts in is
@@ -722,7 +727,7 @@ double ScreenBase::GetZScale() const
                                                      : std::log(kChaseStartTiltScale / m_Scale) /
                                                            std::log(kChaseStartTiltScale / kChaseFullTiltScale);
     // A hand tilt takes a part of the share and gives it back: the heights do not follow that.
-    averageScale3d += (1.0 - averageScale3d) * k * std::min(1.0, m_autoTilt.m_chase / kChaseHeightsShare);
+    averageScale3d += (1.0 / kChaseHeights - averageScale3d) * k * std::min(1.0, m_autoTilt.m_chase / kChaseHeightsShare);
   }
   return m_buildingsScale * 2.0 / (m_Scale * m_ViewportRect.SizeY() * averageScale3d);
 }
