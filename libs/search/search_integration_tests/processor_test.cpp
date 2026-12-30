@@ -3846,7 +3846,8 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Rank)
   auto const countryId = BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
   {
     builder.Add(city);
-    for (auto const * poi : {&port, &parking, &marina, &restaurant, &church, &station, &otherStation, &ferry, &tickets})
+    for (auto const * poi :
+         {&port, &parking, &marina, &restaurant, &church, &station, &otherStation, &ferry, &tickets})
       builder.Add(*poi);
   });
 
@@ -3862,8 +3863,8 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Rank)
   {
     auto const request = MakeRequest(query, locale);
     auto const & results = request->Results();
-    auto const it = std::find_if(results.begin(), results.end(),
-                                 [&](Result const & r) { return ResultsMatch({r}, {ExactMatch(countryId, feature)}); });
+    auto const it = std::find_if(results.begin(), results.end(), [&](Result const & r)
+    { return ResultsMatch({r}, {ExactMatch(countryId, feature)}); });
     return std::distance(results.begin(), it);
   };
 
@@ -3872,8 +3873,7 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Rank)
   {
     SetViewport(ll, 10000 /* radiusM */);
 
-    // "Ferry" is matched by the type only, so the order is by types like for any category: "Tickets Ferry" can be
-    // first.
+    // "Ferry" is matched by the type only, so the order is by types like for any category: "Tickets Ferry" can be first.
     TEST_LESS_OR_EQUAL(getPosition("Algeciras ferry ", "en", ferry), 1, (ll));
 
     testFirst("puerto de Algeciras", "es", port);
@@ -4196,8 +4196,8 @@ UNIT_CLASS_TEST(ProcessorTest, CityInName_Category)
   }
 }
 
-// Places matched by the type only, and other types with the requested words in the name (bus stop), have no preference
-// by the city in the name. So real hospitals are not worse than they are without this preference.
+// Places matched by the type only, and other types with the requested words in the name (bus stop), have no preference by
+// the city in the name. So real hospitals are not worse than they are without this preference.
 UNIT_CLASS_TEST(ProcessorTest, CityInName_CategoryByAddress)
 {
   using namespace mercator;
@@ -4338,10 +4338,8 @@ UNIT_CLASS_TEST(ProcessorTest, Port_NoPuerto)
   using namespace mercator;
 
   // Places with "Puerto" are nearer.
-  TestStreet const puertoStreet({FromLatLon(36.131, -5.451), FromLatLon(36.131, -5.449)}, "Calle Puerto Real",
-                                "default");
-  TestStreet const portugalStreet({FromLatLon(36.180, -5.451), FromLatLon(36.180, -5.449)}, "Calle Portugal",
-                                  "default");
+  TestStreet const puertoStreet({FromLatLon(36.131, -5.451), FromLatLon(36.131, -5.449)}, "Calle Puerto Real", "default");
+  TestStreet const portugalStreet({FromLatLon(36.180, -5.451), FromLatLon(36.180, -5.449)}, "Calle Portugal", "default");
   TestPOI puertoBar(FromLatLon(36.132, -5.450), "Bar El Puerto", "default");
   puertoBar.SetTypes({{"amenity", "bar"}});
   TestPOI portBar(FromLatLon(36.500, -5.450), "Port Side", "default");
@@ -4758,8 +4756,7 @@ UNIT_CLASS_TEST(ProcessorTest, CategoryInTown_Stops)
   auto const train = makePlace(36.1330, -5.4530, "Algeciras-Paco de Lucía", {"railway", "station"});
   auto const buses = makePlace(36.1320, -5.4520, "San Bernardo", {"amenity", "bus_station"});
   auto const stationStop = makePlace(36.1311, -5.4472, "Estación de Autobuses", {"highway", "bus_stop"});
-  TestPOI metro(FromLatLon(36.1500, -5.4600), "Hospital", "default");
-  metro.SetTypes({{"railway", "station", "subway"}});
+  auto const metro = makePlace(36.1500, -5.4600, "Hospital", {"railway", "station", "subway"});
 
   auto const stopValencia = makePlace(39.47, -0.377, "Hospital Clínic", {"highway", "bus_stop"});
   auto const hospitalValenciaFar = makePlace(10.17, -68.01, "Ángel Larralde", {"amenity", "hospital"});
@@ -4808,7 +4805,7 @@ UNIT_CLASS_TEST(ProcessorTest, CategoryInTown_Stops)
       search(query);
       auto const last = std::max(getPosition(hospital), getPosition(hospitalFar));
       for (auto const * poi : {&stop1, &stop2, &stop3, &stop4, &tram, &taxi})
-        TEST_LESS(last, getPosition(*poi), (query, ll, *poi, results));
+        TEST_LESS(last, getPosition(*poi), (query, ll, results));
       // Not a stop, so keeps its place.
       TEST_LESS(getPosition(metro), getPosition(hospital), (query, ll, results));
     }
