@@ -2895,11 +2895,16 @@ public class MwmActivity extends BaseMwmFragmentActivity
   /** A resized loop may lead nowhere, into the sea for one: then the loop before it was better than an error. */
   private boolean undoRandomDriveCorrection()
   {
-    final RandomDriveFit fit = isRandomDrivePlanned() ? mRandomDriveFit : null;
-    mRandomDriveFit = null;
-    final double[] stops = fit != null ? fit.stopsBefore(RoutingController.get().getStopPositions()) : null;
+    if (!isRandomDrivePlanned())
+    {
+      mRandomDriveFit = null;
+      return false;
+    }
+    final double[] stops = mRandomDriveFit.stopsBefore(RoutingController.get().getStopPositions());
+    // The first loop: its length is still to be fitted once the missing map is there.
     if (stops == null)
       return false;
+    mRandomDriveFit = null;
     app.organicmaps.sdk.util.concurrency.UiThread.runLater(() -> RoutingController.get().moveStops(stops));
     return true;
   }
