@@ -559,8 +559,7 @@ def add_wheels(shape, p, mesh):
     face = [(0.90, 0.0), (0.82, 0.004), (0.785, 0.010), (0.72, 0.030), (0.30, 0.024), (0.17, 0.016), (0.0, 0.016)]
     for s in (car["front_axle"], car["front_axle"] + car["wheelbase"]):
         x = shape.hit((s, 0.0, 2 * r + car["arch"] + 0.03), (s, 1.3, 2 * r + car["arch"] + 0.03))[1] - 0.022
-        # The side towards the car is closed too: from low behind the car one looks into the wheel there.
-        for profile, pictured in (([(0.0, w), (0.90, w)], False), (tread, False), (face, True)):
+        for profile, pictured in ((tread, False), (face, True)):
             bend = []
             for i, (q, d) in enumerate(profile):
                 q0, d0 = profile[max(0, i - 1)]
@@ -575,7 +574,7 @@ def add_wheels(shape, p, mesh):
                         c, t = math.cos(a), math.sin(a)
                         ring.append(((s + c * q * r, x - d, r + t * q * r), unit((c * nr, nx + 1e-6, t * nr)),
                                      p.wheel_uv(a, q) if pictured else tyre))
-                    mesh.polygon(ring[1:] if q0 == 0 else ring if q1 > 0 else ring[:3])
+                    mesh.polygon(ring if q1 > 0 else ring[:3])
 
 
 def blob(mesh, center, radii, power, colour_of, rows=9, cols=14, bend=None):

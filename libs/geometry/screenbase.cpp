@@ -719,15 +719,16 @@ m2::PointD ScreenBase::PtoP3d(m2::PointD const & pt) const
 double ScreenBase::GetZScale() const
 {
   double averageScale3d = m_isPerspective ? 2.7 : 1.0;
-  // From as low and close as the chase view the heights are the real ones against the ground: a building of one
-  // storey stands over a car there, and lower than that it looks like a kerb.
+  // From as close as the chase view the heights are kChaseHeights of the real ones against the ground: a building
+  // of one storey stands over a car there, and lower than that it looks like a kerb.
   if (m_isPerspective && m_isAutoPerspective && m_autoTilt.m_chase > 0.0 && m_Scale < kChaseStartTiltScale)
   {
     double const k = m_Scale <= kChaseFullTiltScale ? 1.0
                                                      : std::log(kChaseStartTiltScale / m_Scale) /
                                                            std::log(kChaseStartTiltScale / kChaseFullTiltScale);
     // A hand tilt takes a part of the share and gives it back: the heights do not follow that.
-    averageScale3d += (1.0 / kChaseHeights - averageScale3d) * k * std::min(1.0, m_autoTilt.m_chase / kChaseHeightsShare);
+    double const share = std::min(1.0, m_autoTilt.m_chase / kChaseHeightsShare);
+    averageScale3d += (1.0 / kChaseHeights - averageScale3d) * k * share;
   }
   return m_buildingsScale * 2.0 / (m_Scale * m_ViewportRect.SizeY() * averageScale3d);
 }
