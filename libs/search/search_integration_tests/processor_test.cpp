@@ -4814,14 +4814,6 @@ UNIT_CLASS_TEST(ProcessorTest, CategoryInTown_Stops)
     TEST_LESS(getPosition(train), getPosition(stationStop), (ll, results));
     TEST_LESS(getPosition(buses), getPosition(stationStop), (ll, results));
 
-    // Stops are requested.
-    search("parada hospital algeciras ");
-    TEST_LESS(getPosition(stop1), 6, (ll, results));
-    search("taxi hospital algeciras ");
-    TEST_EQUAL(getPosition(taxi), 0, (ll, results));
-    search("estación de autobuses algeciras ");
-    TEST_EQUAL(getPosition(stationStop), 0, (ll, results));
-
     // All words of the name are typed.
     search("hospital urgencias algeciras ");
     TEST_EQUAL(getPosition(stop2), 0, (ll, results));
@@ -4831,6 +4823,196 @@ UNIT_CLASS_TEST(ProcessorTest, CategoryInTown_Stops)
     // No hospitals near the stop.
     search("hospital valencia ");
     TEST_LESS(getPosition(stopValencia), getPosition(hospitalValenciaFar), (ll, results));
+  }
+}
+
+// The rules of moving stops for the "category + city" queries.
+class StopsTest : public ProcessorTest
+{
+public:
+  static TestPOI MakePlace(ms::LatLon const & ll, std::string const & name, base::StringIL type)
+  {
+    TestPOI poi(mercator::FromLatLon(ll), name, "default");
+    poi.SetTypes({type});
+    return poi;
+  }
+
+  // Results without suggests.
+  std::vector<Result> Search(std::string const & query, std::string const & locale)
+  {
+    auto const request = MakeRequest(query, locale);
+    auto results = request->Results();
+    base::EraseIf(results, [](Result const & r) { return r.IsSuggest(); });
+    return results;
+  }
+
+  static size_t GetPosition(std::vector<Result> const & results, std::string const & name)
+  {
+    auto const it =
+        std::find_if(results.begin(), results.end(), [&](Result const & r) { return r.GetString() == name; });
+    return static_cast<size_t>(std::distance(results.begin(), it));
+  }
+
+  // Names in the order of results.
+  static void TestOrder(std::vector<Result> const & results, std::vector<std::string> const & names,
+                        std::string const & query)
+  {
+    for (size_t i = 0; i < names.size(); ++i)
+    {
+      TEST_LESS(GetPosition(results, names[i]), results.size(), (query, names[i], results));
+      if (i > 0)
+        TEST_LESS(GetPosition(results, names[i - 1]), GetPosition(results, names[i]), (query, names[i], results));
+    }
+  }
+};
+
+UNIT_CLASS_TEST(StopsTest, NameErrorsAndRegion)
+{
+  TestCity algeciras(mercator::FromLatLon(36.131, -5.447), "Algeciras", "default", 100 /* rank */);
+  TestCity nice(mercator::FromLatLon(43.7, 7.266), "Nice", "default", 100 /* rank */);
+  TestCountry spain(mercator::FromLatLon(40.0, -4.0), "España", "default");
+  auto const hospital = MakePlace({36.1109, -5.4437}, "Hospital Punta de Europa", {"amenity", "hospital"});
+  auto const stop = MakePlace({36.1310, -5.4471}, "Hospital - Consultas", {"highway", "bus_stop"});
+  auto const hospitalNice = MakePlace({43.72, 7.28}, "Hôpital Pasteur", {"amenity", "hospital"});
+  auto const stopNice = MakePlace({43.701, 7.267}, "Hospital Pasteur", {"highway", "bus_stop"});
+
+  BuildWorld([&](TestMwmBuilder & builder)
+  {
+    builder.Add(algeciras);
+    builder.Add(nice);
+    builder.Add(spain);
+  });
+  RegisterCountry("España", mercator::RectByCenterXYAndSizeInMeters(mercator::FromLatLon(40.0, -4.0), 8.0E5));
+  BuildCountry("España", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(algeciras);
+    builder.Add(hospital);
+    builder.Add(stop);
+  });
+  BuildCountry("France", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(nice);
+    builder.Add(hospitalNice);
+    builder.Add(stopNice);
+  });
+
+  SetViewport(ms::LatLon(41.39, 2.17), 10000 /* radiusM */);
+  for (auto const * query : {"hospital nice ", "nice hospital "})
+    TestOrder(Search(query, "en"), {"Hôpital Pasteur", "Hospital Pasteur"}, query);
+  for (auto const * query : {"hospital algeciras españa ", "hospital algeciraz ", "hospital algec"})
+    TestOrder(Search(query, "es"), {"Hospital Punta de Europa", "Hospital - Consultas"}, query);
+}
+
+UNIT_CLASS_TEST(StopsTest, Exceptions)
+{
+  TestCity algeciras(mercator::FromLatLon(36.131, -5.447), "Algeciras", "default", 100 /* rank */);
+  std::vector<TestPOI> const places = {
+      MakePlace({36.1109, -5.4437}, "Clínica Sur", {"amenity", "hospital"}),
+      MakePlace({36.1110, -5.4437}, "Consultas Externas del Hospital", {"amenity", "hospital"}),
+      MakePlace({36.1310, -5.4471}, "Medical Center", {"highway", "bus_stop"}),
+      MakePlace({36.1311, -5.4471}, "Medical Center Norte", {"highway", "bus_stop"}),
+      MakePlace({36.1312, -5.4471}, "Hospital - Consultas Externas", {"highway", "bus_stop"}),
+      MakePlace({36.1313, -5.4471}, "Taxi", {"highway", "bus_stop"}),
+      MakePlace({36.1410, -5.4471}, "Radio Algeciras", {"amenity", "taxi"}),
+      MakePlace({36.1314, -5.4471}, "Parada", {"amenity", "taxi"}),
+      MakePlace({36.1411, -5.4471}, "Venus", {"highway", "bus_stop"}),
+      MakePlace({36.1420, -5.4520}, "San Bernardo", {"amenity", "bus_station"}),
+      MakePlace({36.1315, -5.4472}, "Estación de Autobuses", {"highway", "bus_stop"}),
+      MakePlace({36.1316, -5.4472}, "Bus Station", {"highway", "bus_stop"}),
+  };
+
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(algeciras); });
+  BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(algeciras);
+    for (auto const & p : places)
+      builder.Add(p);
+  });
+
+  SetViewport(ms::LatLon(41.39, 2.17), 10000 /* radiusM */);
+  auto const test = [&](std::string const & query, std::string const & locale, std::vector<std::string> const & names)
+  { TestOrder(Search(query, locale), names, query); };
+
+  // Stops are requested.
+  test("taxi algeciras ", "es", {"Taxi", "Radio Algeciras"});
+  test("parada algeciras ", "es", {"Parada", "Venus"});
+  // The whole name of the stop is typed, although all its words are from the category "medical center".
+  for (auto const * query : {"medical center algeciras ", "algeciras medical center ", "medical center algec"})
+    test(query, "en", {"Medical Center", "Clínica Sur", "Medical Center Norte"});
+  test("hospital consultas externas algeciras ", "es",
+       {"Hospital - Consultas Externas", "Consultas Externas del Hospital"});
+
+  // Station is not a stop.
+  test("estación de autobuses algeciras ", "es", {"San Bernardo", "Estación de Autobuses"});
+  test("bus station algeciras ", "en", {"San Bernardo", "Bus Station"});
+}
+
+// Stop should not disappear behind a lot of hospitals, and other results keep their order.
+UNIT_CLASS_TEST(StopsTest, ManyPlaces)
+{
+  TestCity city(mercator::FromLatLon(40.417, -3.703), "Madrid", "default", 200 /* rank */);
+  std::vector<TestPOI> places;
+  for (size_t i = 0; i < 35; ++i)
+    places.push_back(MakePlace({40.42 + 0.002 * i, -3.70}, "Sanatorio " + std::to_string(i), {"amenity", "hospital"}));
+  auto const stop1 = MakePlace({40.4171, -3.7031}, "Hospital Norte", {"highway", "bus_stop"});
+  auto const stop2 = MakePlace({40.4180, -3.7031}, "Hospital Sur", {"highway", "bus_stop"});
+  auto const cafe = MakePlace({40.4190, -3.7031}, "Hospital Bar", {"amenity", "cafe"});
+
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(city); });
+  BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(city);
+    for (auto const & p : places)
+      builder.Add(p);
+    builder.Add(stop1);
+    builder.Add(stop2);
+    builder.Add(cafe);
+  });
+
+  SetViewport(ms::LatLon(40.417, -3.703), 10000 /* radiusM */);
+  for (auto const * query : {"hospital madrid", "hospital madrid "})
+  {
+    // Cafe and 10 hospitals are before the stops. The first batch has 10 results.
+    std::vector<std::string> expected = {"Hospital Bar"};
+    for (size_t i = 0; i < 35; ++i)
+    {
+      if (i == 10)
+      {
+        expected.push_back("Hospital Norte");
+        expected.push_back("Hospital Sur");
+      }
+      expected.push_back("Sanatorio " + std::to_string(i));
+    }
+    auto const results = Search(query, "es");
+    TEST_EQUAL(results.size(), 30, (query));
+    for (size_t i = 0; i < results.size(); ++i)
+      TEST_EQUAL(results[i].GetString(), expected[i], (query, i, results));
+  }
+}
+
+// Stop is matched by the city and by the street with the same name.
+UNIT_CLASS_TEST(StopsTest, StreetLikeCity)
+{
+  using mercator::FromLatLon;
+  TestCity city(FromLatLon(36.131, -5.447), "Algeciras", "default", 100 /* rank */);
+  TestStreet const street({FromLatLon(36.140, -5.440), FromLatLon(36.140, -5.436)}, "Avenida Algeciras", "default");
+  auto const hospital = MakePlace({36.1109, -5.4437}, "Punta de Europa", {"amenity", "hospital"});
+  auto const stop = MakePlace({36.1401, -5.4380}, "Hospital Norte", {"highway", "bus_stop"});
+
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(city); });
+  BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(city);
+    builder.Add(street);
+    builder.Add(hospital);
+    builder.Add(stop);
+  });
+
+  for (auto const & ll : {ms::LatLon(36.13, -5.45), ms::LatLon(41.39, 2.17)})
+  {
+    SetViewport(ll, 10000 /* radiusM */);
+    for (auto const * query : {"hospital algeciras", "hospital algeciras "})
+      TestOrder(Search(query, "es"), {"Punta de Europa", "Hospital Norte"}, query);
   }
 }
 
