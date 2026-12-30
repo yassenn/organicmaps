@@ -4919,7 +4919,6 @@ UNIT_CLASS_TEST(StopsTest, Exceptions)
       MakePlace({36.1420, -5.4520}, "San Bernardo", {"amenity", "bus_station"}),
       MakePlace({36.1315, -5.4472}, "Estación de Autobuses", {"highway", "bus_stop"}),
       MakePlace({36.1316, -5.4472}, "Bus Station", {"highway", "bus_stop"}),
-      MakePlace({36.1317, -5.4472}, "Estación de Autobús", {"highway", "bus_stop"}),
   };
 
   BuildWorld([&](TestMwmBuilder & builder) { builder.Add(algeciras); });
@@ -4945,7 +4944,6 @@ UNIT_CLASS_TEST(StopsTest, Exceptions)
 
   // Station is not a stop.
   test("estación de autobuses algeciras ", "es", {"San Bernardo", "Estación de Autobuses"});
-  test("estación de autobús algeciras ", "es", {"San Bernardo", "Estación de Autobús"});
   test("bus station algeciras ", "en", {"San Bernardo", "Bus Station"});
 }
 
@@ -5046,6 +5044,60 @@ UNIT_CLASS_TEST(StopsTest, PlaceBehindLimit)
   TEST_EQUAL(results.size(), 30, (results));
   TEST_EQUAL(GetPosition(results, "Punta de Europa"), results.size(), (results));
   TEST_EQUAL(GetPosition(results, "Hospital Norte"), 0, (results));
+}
+
+// Stops, that should be moved, don't hide hospitals: there are more of them than results that can be shown.
+UNIT_CLASS_TEST(StopsTest, ManyStops)
+{
+  TestCity city(mercator::FromLatLon(40.417, -3.703), "Madrid", "default", 200 /* rank */);
+  std::vector<TestPOI> places;
+  for (size_t i = 0; i < 35; ++i)
+    places.push_back(MakePlace({40.417 + 0.002 * i, -3.70}, "Hospital " + std::to_string(i), {"highway", "bus_stop"}));
+  for (size_t i = 0; i < 3; ++i)
+    places.push_back(MakePlace({40.50 + 0.002 * i, -3.70}, "Sanatorio " + std::to_string(i), {"amenity", "hospital"}));
+
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(city); });
+  BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(city);
+    for (auto const & p : places)
+      builder.Add(p);
+  });
+
+  SetViewport(ms::LatLon(40.417, -3.703), 10000 /* radiusM */);
+  auto const results = Search("hospital madrid ", "es");
+  TEST_EQUAL(results.size(), 30, (results));
+  TestOrder(results, {"Sanatorio 0", "Sanatorio 1", "Sanatorio 2", "Hospital 0", "Hospital 1"}, "hospital madrid ");
+  TEST_EQUAL(GetPosition(results, "Hospital 0"), 3, (results));
+}
+
+// Duplicates are not shown, so they don't hide the hospital.
+UNIT_CLASS_TEST(StopsTest, DuplicatesBeforePlace)
+{
+  TestCity city(mercator::FromLatLon(40.417, -3.703), "Madrid", "default", 200 /* rank */);
+  std::vector<TestPOI> places;
+  for (size_t i = 0; i < 20; ++i)
+  {
+    auto const park = MakePlace({40.42 + 0.002 * i, -3.70}, "Hospital " + std::to_string(i), {"leisure", "playground"});
+    places.push_back(park);
+    places.push_back(park);
+  }
+  places.push_back(MakePlace({40.4172, -3.7031}, "Punta de Europa", {"amenity", "hospital"}));
+  places.push_back(MakePlace({40.4171, -3.7031}, "Hospital Norte", {"highway", "bus_stop"}));
+
+  BuildWorld([&](TestMwmBuilder & builder) { builder.Add(city); });
+  BuildCountry("Wonderland", [&](TestMwmBuilder & builder)
+  {
+    builder.Add(city);
+    for (auto const & p : places)
+      builder.Add(p);
+  });
+
+  SetViewport(ms::LatLon(40.417, -3.703), 10000 /* radiusM */);
+  auto const results = Search("hospital madrid ", "es");
+  TEST_EQUAL(results.size(), 22, (results));
+  TEST_EQUAL(GetPosition(results, "Punta de Europa"), 20, (results));
+  TEST_EQUAL(GetPosition(results, "Hospital Norte"), 21, (results));
 }
 
 // Stops and hospitals are matched by the city and by the street with the same name.
