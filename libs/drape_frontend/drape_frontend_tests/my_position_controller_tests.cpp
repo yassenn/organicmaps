@@ -1,7 +1,7 @@
 #include "testing/testing.hpp"
 
-#include "drape_frontend/frontend_renderer.hpp"
 #include "drape_frontend/drape_frontend_tests/visual_params_fixture.hpp"
+#include "drape_frontend/frontend_renderer.hpp"
 #include "drape_frontend/my_position_controller.hpp"
 #include "drape_frontend/user_event_stream.hpp"
 #include "drape_frontend/visual_params.hpp"
