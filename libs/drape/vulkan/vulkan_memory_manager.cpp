@@ -14,20 +14,28 @@ namespace vulkan
 namespace
 {
 // Only shared geometry blocks profit from a minimal size, an exclusive block holds a single allocation.
-std::array<uint32_t, VulkanMemoryManager::kResourcesCount> const kMinBlockSizeInBytes = {{
-    1024 * 1024,  // Geometry
-    0,            // Uniform
-    0,            // Storage
-    0,            // Staging
-    0,            // Image
-}};
+// Every tile has blocks of its own: most tiles need much less than the largest block, so the blocks of a tile begin
+// small and every next one is twice as large.
+uint32_t constexpr kFirstGeometryBlockSizeInBytes = 64 * 1024;
+uint32_t constexpr kMaxGeometryBlockSizeInBytes = 1024 * 1024;
 
-std::array<uint32_t, VulkanMemoryManager::kResourcesCount> const kDesiredSizeInBytes = {{
-    80 * 1024 * 1024,                      // Geometry
+uint32_t GetBlockSize(VulkanMemoryManager::ResourceType resourceType, size_t blocksCount, uint32_t neededSize)
+{
+  if (resourceType != VulkanMemoryManager::ResourceType::Geometry)
+    return neededSize;
+  uint32_t size = kFirstGeometryBlockSizeInBytes;
+  for (size_t i = 0; i < blocksCount && size < kMaxGeometryBlockSizeInBytes; ++i)
+    size *= 2;
+  return std::max(size, neededSize);
+}
+
+// How much of the unused blocks is kept to be used again, the rest is given back.
+std::array<uint32_t, VulkanMemoryManager::kResourcesCount> const kMaxFreeSizeInBytes = {{
+    16 * 1024 * 1024,                      // Geometry
     std::numeric_limits<uint32_t>::max(),  // Uniform (unlimited)
     std::numeric_limits<uint32_t>::max(),  // Storage (unlimited)
-    20 * 1024 * 1024,                      // Staging
-    100 * 1024 * 1024,                     // Image
+    10 * 1024 * 1024,                      // Staging
+    16 * 1024 * 1024,                      // Image
 }};
 
 // Uniform, storage and staging buffers are mapped outside of the VulkanObjectManager lock, for an upload or for
@@ -196,6 +204,7 @@ VulkanMemoryManager::AllocationPtr VulkanMemoryManager::Allocate(ResourceType re
       CHECK_LESS_OR_EQUAL(alignedSize, freeBlock->m_blockSize, ());
       CHECK(!freeBlock->m_isBlocked, ());
       fm.erase(freeBlockIt);
+      m_freeSizes[intResType] -= freeBlock->m_blockSize;
 
       freeBlock->m_freeOffset = alignedSize;
       freeBlock->m_allocationCounter++;
@@ -219,7 +228,7 @@ VulkanMemoryManager::AllocationPtr VulkanMemoryManager::Allocate(ResourceType re
   CHECK(memoryTypeIndex, ("Unsupported memory allocation configuration."));
 
   // Create new memory block.
-  auto const blockSize = std::max(kMinBlockSizeInBytes[intResType], alignedSize);
+  auto const blockSize = GetBlockSize(resourceType, m[blockHash].size(), alignedSize);
   VkDeviceMemory memory = {};
   VkMemoryAllocateInfo memAllocInfo = {};
   memAllocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
@@ -298,7 +307,7 @@ void VulkanMemoryManager::EndDeallocationSession()
         if (b->m_allocationCounter != 0)
           return false;
 
-        if (m_sizes[i] > kDesiredSizeInBytes[i])
+        if (b->m_blockSize > kMaxFreeSizeInBytes[i] - m_freeSizes[i])
         {
           CHECK_LESS_OR_EQUAL(b->m_blockSize, m_sizes[i], ());
           m_sizes[i] -= b->m_blockSize;
@@ -309,6 +318,7 @@ void VulkanMemoryManager::EndDeallocationSession()
         {
           auto block = std::move(b);
           block->m_freeOffset = 0;
+          m_freeSizes[i] += block->m_blockSize;
           fm.push_back(std::move(block));
         }
         return true;

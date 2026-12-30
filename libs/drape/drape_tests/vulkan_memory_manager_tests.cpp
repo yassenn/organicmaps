@@ -5,6 +5,7 @@
 #include <vulkan_wrapper.h>
 
 #include <cstdint>
+#include <vector>
 
 namespace vulkan_memory_manager_tests
 {
@@ -16,6 +17,7 @@ uint32_t constexpr kMB = 1024 * kKB;
 
 // Vulkan entry points are function pointers in vulkan_wrapper, so the allocator is testable without a device.
 uint64_t g_lastMemoryHandle = 0;
+size_t g_freedCount = 0;
 
 VKAPI_ATTR VkResult VKAPI_CALL FakeAllocateMemory(VkDevice, VkMemoryAllocateInfo const *, VkAllocationCallbacks const *,
                                                   VkDeviceMemory * memory)
@@ -29,7 +31,10 @@ VKAPI_ATTR VkResult VKAPI_CALL FakeAllocateMemory(VkDevice, VkMemoryAllocateInfo
   return VK_SUCCESS;
 }
 
-VKAPI_ATTR void VKAPI_CALL FakeFreeMemory(VkDevice, VkDeviceMemory, VkAllocationCallbacks const *) {}
+VKAPI_ATTR void VKAPI_CALL FakeFreeMemory(VkDevice, VkDeviceMemory, VkAllocationCallbacks const *)
+{
+  ++g_freedCount;
+}
 
 VulkanMemoryManager CreateManager()
 {
@@ -73,14 +78,66 @@ UNIT_TEST(VulkanMemoryManager_GeometryBlocksAreShared)
   auto mm = CreateManager();
   uint64_t constexpr kBatcherHash = 1;
 
-  auto const a1 = mm.Allocate(ResourceType::Geometry, Requirements(100 * kKB), kBatcherHash);
-  auto const a2 = mm.Allocate(ResourceType::Geometry, Requirements(100 * kKB), kBatcherHash);
+  auto const a1 = mm.Allocate(ResourceType::Geometry, Requirements(20 * kKB), kBatcherHash);
+  auto const a2 = mm.Allocate(ResourceType::Geometry, Requirements(20 * kKB), kBatcherHash);
   TEST(a1->m_memoryBlock->m_memory == a2->m_memoryBlock->m_memory, ());
   TEST_EQUAL(a1->m_alignedOffset, 0, ());
   TEST_GREATER_OR_EQUAL(a2->m_alignedOffset, a1->m_alignedSize, ());
 
   Deallocate(mm, a1);
   Deallocate(mm, a2);
+}
+
+UNIT_TEST(VulkanMemoryManager_GeometryBlocksGrow)
+{
+  auto mm = CreateManager();
+  uint64_t constexpr kTile = 1;
+  std::vector<VulkanMemoryManager::AllocationPtr> allocations;
+  std::vector<uint32_t> sizes;
+  for (size_t i = 0; i < 200; ++i)
+  {
+    allocations.push_back(mm.Allocate(ResourceType::Geometry, Requirements(16 * kKB), kTile));
+    if (allocations.back()->m_alignedOffset == 0)
+      sizes.push_back(allocations.back()->m_memoryBlock->m_blockSize / kKB);
+  }
+  TEST_EQUAL(sizes, std::vector<uint32_t>({64, 128, 256, 512, 1024, 1024, 1024}), ());
+
+  // Another tile begins small again, a large buffer takes what it needs.
+  allocations.push_back(mm.Allocate(ResourceType::Geometry, Requirements(16 * kKB), kTile + 1));
+  TEST_EQUAL(allocations.back()->m_memoryBlock->m_blockSize, 64 * kKB, ());
+  allocations.push_back(mm.Allocate(ResourceType::Geometry, Requirements(3 * kMB), kTile + 2));
+  TEST_EQUAL(allocations.back()->m_memoryBlock->m_blockSize, 3 * kMB, ());
+
+  for (auto const & allocation : allocations)
+    Deallocate(mm, allocation);
+}
+
+UNIT_TEST(VulkanMemoryManager_KeepsSomeFreeBlocks)
+{
+  auto mm = CreateManager();
+  size_t constexpr kBlocks = 40;
+  auto const allocate = [&mm]
+  {
+    std::vector<VulkanMemoryManager::AllocationPtr> allocations;
+    for (size_t i = 0; i < kBlocks; ++i)
+      allocations.push_back(mm.Allocate(ResourceType::Geometry, Requirements(kMB), i /* blockHash */));
+    return allocations;
+  };
+
+  g_freedCount = 0;
+  auto allocations = allocate();
+  mm.BeginDeallocationSession();
+  for (auto const & allocation : allocations)
+    mm.Deallocate(allocation);
+  mm.EndDeallocationSession();
+  TEST_EQUAL(g_freedCount, kBlocks - 16, ());
+
+  // The kept ones are used first.
+  auto const lastHandle = g_lastMemoryHandle;
+  allocations = allocate();
+  TEST_EQUAL(g_lastMemoryHandle - lastHandle, kBlocks - 16, ());
+  for (auto const & allocation : allocations)
+    Deallocate(mm, allocation);
 }
 
 UNIT_TEST(VulkanMemoryManager_MappedBuffersDoNotShareBlocks)
