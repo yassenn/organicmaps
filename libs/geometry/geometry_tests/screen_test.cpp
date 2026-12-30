@@ -584,6 +584,20 @@ UNIT_TEST(ScreenBase_FarDepthOfCloseViews)
     // Up to some kilometres, not to the end of the world.
     TEST_LESS(ground[0].Length(ground[3]), 1.0, (scale));
   }
+
+  // Zooming in small steps: the depth stays the one of the projection, and the seen ground under the horizon.
+  ScreenBase screen;
+  screen.OnSize(0, 0, 1920, 1080);
+  screen.SetFromParams(m2::PointD(-3.69, 39.5), 0.8 /* angle */, 9.0e-7);
+  screen.SetAutoTilt({.m_chase = 1.0});
+  for (double scale = 9.0e-7; scale > 2.0e-7; scale *= 0.9995)
+  {
+    screen.SetScale(scale);
+    auto const ground = screen.GetVisibleGround();
+    double const depth = screen.GetDepth(ground[3]);
+    TEST_GREATER(depth, 0.99 * screen.GetFarDepth(), (scale));
+    TEST_LESS(depth, 1.3 * screen.GetFarDepth(), (scale));
+  }
 }
 
 UNIT_TEST(ScreenBase_ChaseHeights)

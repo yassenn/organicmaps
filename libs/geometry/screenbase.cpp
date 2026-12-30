@@ -118,9 +118,11 @@ void ScreenBase::UpdateDependentParameters()
   double constexpr kEps = 1.0E-5;
   double const angle = CalculatePerspectiveAngle(m_Scale);
   m_isPerspective = angle > 0.0;
+  // The far depth is the one the projection was made with: it follows the scale in steps, not in every trifle.
   double const farDepth = CalculateFarDepth();
   bool const isFarDepthChanged = m_isPerspective && std::fabs(farDepth - m_farDepth) > 1e-3 * m_farDepth;
-  m_farDepth = farDepth;
+  if (isFarDepthChanged || !m_isPerspective)
+    m_farDepth = farDepth;
   if (std::fabs(angle - m_3dAngleX) > kEps || isFarDepthChanged)
   {
     m_3dMaxAngleX = angle;
@@ -711,8 +713,7 @@ double ScreenBase::GetZScale() const
   double averageScale3d = m_isPerspective ? 2.7 : 1.0;
   // From as low and close as the chase view the heights are the real ones against the ground: a building of one
   // storey stands over a car there, and lower than that it looks like a kerb.
-  if (m_isPerspective && m_isAutoPerspective && !HasManualTilt() && m_autoTilt.m_chase > 0.0 &&
-      m_Scale < kChaseStartTiltScale)
+  if (m_isPerspective && m_isAutoPerspective && m_autoTilt.m_chase > 0.0 && m_Scale < kChaseStartTiltScale)
   {
     double const k = m_Scale <= kChaseFullTiltScale ? 1.0
                                                      : std::log(kChaseStartTiltScale / m_Scale) /

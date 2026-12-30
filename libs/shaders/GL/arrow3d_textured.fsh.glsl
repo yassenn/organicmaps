@@ -22,14 +22,18 @@ void main()
   vec3 normal = normalize(v_normal);
   vec3 view = normalize(v_view);
   float facing = dot(normal, view);
-  // The inner side of a thin part, as the tread of a tyre seen from behind and low, is not a hole in the marker.
-  if (facing < 0.0)
+  // The surface turns away from the eye at the outline: it fades out over the last pixel there, for smooth edges.
+  // The outline fades within a pixel, but not farther than kOutline of the facing: small parts with quickly turning
+  // normals, as the tread of a tyre seen from behind and low, are no holes in the marker.
+  const float kOutline = 0.1;
+  float alpha = clamp(facing / min(max(fwidth(facing), 0.0001), kOutline), 0.0, 1.0);
+  // A surface whose normal is well away from the eye is not at the outline either: it is the inner side of a thin part.
+  if (facing < -kOutline)
   {
+    alpha = clamp(-facing / kOutline - 1.0, 0.0, 1.0);
     normal = -normal;
     facing = -facing;
   }
-  // The surface turns away from the eye at the outline: it fades out over the last pixel there, for smooth edges.
-  float alpha = clamp(facing / max(fwidth(facing), 0.0001), 0.0, 1.0);
 
   // The picture is several times finer than the screen and has no mip levels.
   vec2 dx = dFdx(v_texCoords) * 0.25;

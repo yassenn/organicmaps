@@ -182,7 +182,8 @@ public:
   /// kFarDepth is the least: a view from close over the ground, where that would be a few hundred metres, goes
   /// farther, see GetFarDepth().
   static constexpr double kFarDepth = 32.0;
-  static constexpr double kMaxFarDepth = 1024.0;
+  // Farther the map is a line under the horizon, and its tiles would be those of whole regions.
+  static constexpr double kMaxFarDepth = 256.0;
   double GetFarDepth() const { return m_farDepth; }
   /// The distance of a point of the map from the eye along the sight, in the distances of the lower side of the
   /// viewport; 1 on the flat map. It is a linear function of the point.
