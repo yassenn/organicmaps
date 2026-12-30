@@ -802,6 +802,10 @@ public:
   void SetThirdPersonView(bool enabled);
   static void SaveThirdPersonView(bool enabled);
   static bool LoadThirdPersonView();
+  /// The distance of the camera of the third-person view, as the metres of the road across the lower side of the
+  /// screen. Applied by SetThirdPersonView().
+  static void SaveThirdPersonDistance(double viewWidthMeters);
+  static double LoadThirdPersonDistance();
   /// Tilts the map as two fingers do, radians from the view straight down.
   void SetManualTilt(double angle);
 

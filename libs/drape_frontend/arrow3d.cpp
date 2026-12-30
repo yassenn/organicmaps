@@ -776,6 +776,9 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
     {
       double const zoom = GetNormalizedZoomLevel(screen.GetScale(), arrow3d::kArrow3dMinZoom);
       arrowScale *= GetVolumeScale(screen.GetRotationAngle(), zoom);
+      // In pixels of the map plane at the marker, as the sizes below are.
+      if (m_realLength > 0.0 && m_meshScale.y > 0.0f)
+        arrowScale = std::max(arrowScale, pass.m_scaleFactor * m_realLength / screen.GetScale() / m_meshScale.y);
     }
   }
 

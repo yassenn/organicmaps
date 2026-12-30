@@ -109,6 +109,10 @@ std::string_view constexpr kAllow3dKey = "Allow3d";
 std::string_view constexpr kAllow3dBuildingsKey = "Buildings3d";
 std::string_view constexpr kTerrain3dKey = "Terrain3d";
 std::string_view constexpr kThirdPersonViewKey = "ThirdPersonView";
+std::string_view constexpr kThirdPersonDistanceKey = "ThirdPersonDistance";
+double constexpr kDefaultThirdPersonDistance = 15.0;
+double constexpr kMinThirdPersonDistance = 6.0;
+double constexpr kMaxThirdPersonDistance = 60.0;
 std::string_view constexpr kTerrain3dExaggerationKey = "Terrain3dExaggeration";
 std::string_view constexpr kDetail3dKey = "Detail3d";
 std::string_view constexpr kKeptDetail3dKey = "Detail3dKept";
@@ -3378,7 +3382,20 @@ double Framework::LoadBuildingsHeightScale()
 void Framework::SetThirdPersonView(bool enabled)
 {
   if (m_drapeEngine != nullptr)
-    m_drapeEngine->SetThirdPersonView(enabled);
+    m_drapeEngine->SetThirdPersonView(enabled, LoadThirdPersonDistance());
+}
+
+void Framework::SaveThirdPersonDistance(double viewWidthMeters)
+{
+  settings::Set(kThirdPersonDistanceKey, viewWidthMeters);
+}
+
+double Framework::LoadThirdPersonDistance()
+{
+  double viewWidthMeters = kDefaultThirdPersonDistance;
+  if (!settings::Get(kThirdPersonDistanceKey, viewWidthMeters))
+    return kDefaultThirdPersonDistance;
+  return math::Clamp(viewWidthMeters, kMinThirdPersonDistance, kMaxThirdPersonDistance);
 }
 
 void Framework::SaveThirdPersonView(bool enabled)

@@ -34,6 +34,8 @@ public:
   void SetIsValidAzimuth(bool isValid);
   void SetAccuracy(float accuracy);
   void SetRoutingMode(bool routingMode);
+  /// See Arrow3d::SetRealLength().
+  void SetRealLength(double mercatorLength);
   void SetPositionObsolete(bool obsolete);
 
   void RenderAccuracy(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,

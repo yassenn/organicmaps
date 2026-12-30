@@ -56,7 +56,11 @@ double const kMaxBlockAutoZoomTimeSec = 10.0;
 int const kZoomThreshold = 10;
 int const kMaxScaleZoomLevel = 16;
 // How much closer the camera of the third-person view is: a bit more than a zoom level.
-double const kThirdPersonScale = 0.4;
+// The marker of the chase view keeps its size against the roads: about as wide as a road of two lanes is drawn.
+// Chosen by eye: the meshes are not of a unit length and the roads are not drawn in their real widths.
+double constexpr kChaseCarLengthMeters = 2.1;
+// Where the position is in the chase view, from the lower side of the visible viewport, in its height.
+double constexpr kChasePositionShare = 0.2;
 int const kDefaultAutoZoom = 16;
 double const kUnknownAutoZoom = -1.0;
 
@@ -494,8 +498,9 @@ void MyPositionController::OnLocationUpdate(location::GpsInfo const & info, bool
     double const mercatorPerMeter = m_errorRadius / info.m_horizontalAccuracy;
     m_autoScale2d = mercatorPerMeter * CalculateZoomBySpeed(info.m_speed, false /* isPerspectiveAllowed */);
     m_autoScale3d = mercatorPerMeter * CalculateZoomBySpeed(info.m_speed, true /* isPerspectiveAllowed */);
-    if (m_isThirdPersonView)
-      m_autoScale3d *= kThirdPersonScale;
+    // The chase view keeps its distance at every speed.
+    if (m_isThirdPersonView && m_pixelRect.SizeX() > 0.0)
+      m_autoScale3d = mercatorPerMeter * m_chaseViewWidthMeters / m_pixelRect.SizeX();
   }
   else
   {
@@ -698,8 +703,12 @@ void MyPositionController::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<
     m_shape->SetAzimuth(static_cast<float>(GetDrawableAzimut()));
     m_shape->SetPitch(m_pitch);
     m_shape->SetIsValidAzimuth(IsRotationAvailable());
-    m_shape->SetAccuracy(static_cast<float>(m_errorRadius));
+    // From low behind the position the circle of the accuracy would cover the road.
+    m_shape->SetAccuracy(IsChaseView() ? 0.0f : static_cast<float>(m_errorRadius));
     m_shape->SetRoutingMode(IsInRouting());
+    m_shape->SetRealLength(IsChaseView() && m_horizontalAccuracy > 0.0
+                               ? kChaseCarLengthMeters * m_errorRadius / m_horizontalAccuracy
+                               : 0.0);
 
     if (!m_hints.m_screenshotMode)
     {
@@ -868,7 +877,10 @@ m2::PointD MyPositionController::GetRotationPixelCenter() const
 
 m2::PointD MyPositionController::GetRoutingRotationPixelCenter() const
 {
-  return {m_visiblePixelRect.Center().x, m_visiblePixelRect.maxY() - m_positionRoutingOffsetY};
+  double offsetY = m_positionRoutingOffsetY;
+  if (IsChaseView())
+    offsetY = std::max(offsetY, kChasePositionShare * m_visiblePixelRect.SizeY());
+  return {m_visiblePixelRect.Center().x, m_visiblePixelRect.maxY() - offsetY};
 }
 
 void MyPositionController::UpdateRoutingOffsetY(bool useDefault, int offsetY)
@@ -965,12 +977,26 @@ void MyPositionController::EnablePerspectiveInRouting(bool enablePerspective)
   m_enablePerspectiveInRouting = enablePerspective;
 }
 
+void MyPositionController::SetThirdPersonView(bool isEnabled, double viewWidthMeters)
+{
+  m_isThirdPersonView = isEnabled;
+  m_chaseViewWidthMeters = viewWidthMeters;
+  // The next position sets the new distance.
+  m_autoScale2d = m_autoScale3d = kUnknownAutoZoom;
+}
+
+bool MyPositionController::IsChaseView() const
+{
+  return m_isThirdPersonView && m_enablePerspectiveInRouting && m_isInRouting && !m_isRouteOverview &&
+         m_mode == location::FollowAndRotate;
+}
+
 AutoTilt MyPositionController::GetAutoTilt() const
 {
   if (!m_enablePerspectiveInRouting)
     return AutoTilt::Flat;
   if (m_isInRouting)
-    return m_isRouteOverview ? AutoTilt::Overview : AutoTilt::Driving;
+    return m_isRouteOverview ? AutoTilt::Overview : (m_isThirdPersonView ? AutoTilt::Chase : AutoTilt::Driving);
   return m_enableTiltInFreeDrive && m_mode == location::FollowAndRotate ? AutoTilt::Driving : AutoTilt::Flat;
 }
 

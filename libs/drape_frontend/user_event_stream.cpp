@@ -779,7 +779,9 @@ void UserEventStream::SetAutoPerspective(AutoTilt tilt)
   }
 
   StartAutoTilt(
-      {.m_close = tilt == AutoTilt::Overview ? 1.0 : 0.0, .m_driving = tilt == AutoTilt::Driving ? 1.0 : 0.0});
+      {.m_close = tilt == AutoTilt::Overview ? 1.0 : 0.0,
+       .m_driving = tilt == AutoTilt::Driving ? 1.0 : 0.0,
+       .m_chase = tilt == AutoTilt::Chase ? 1.0 : 0.0});
 }
 
 void UserEventStream::StartAutoTilt(ScreenBase::TiltShares const & to)
@@ -824,6 +826,7 @@ void UserEventStream::ApplyAutoTilt()
     double const t = m_autoTiltProgress * m_autoTiltProgress * (3.0 - 2.0 * m_autoTiltProgress);
     tilt.m_close = std::lerp(m_autoTiltFrom.m_close, m_autoTiltTo.m_close, t);
     tilt.m_driving = std::lerp(m_autoTiltFrom.m_driving, m_autoTiltTo.m_driving, t);
+    tilt.m_chase = std::lerp(m_autoTiltFrom.m_chase, m_autoTiltTo.m_chase, t);
   }
   if (m_navigator.SetAutoTilt(tilt, GetTiltAnchor()))
     m_modelViewChanged = true;

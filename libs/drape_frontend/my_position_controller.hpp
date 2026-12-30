@@ -119,7 +119,11 @@ public:
   void EnableAutoZoomInRouting(bool enableAutoZoom);
   /// The third-person view: with the automatic zoom the tilted camera follows closer behind the position, so
   /// the position is larger and the ground rises higher around it.
-  void SetThirdPersonView(bool isEnabled) { m_isThirdPersonView = isEnabled; }
+  /// The third person: while a route is followed the camera is low behind the position and looks along the road.
+  /// @param viewWidthMeters How much of the road is across the lower side of the screen: the distance of the camera.
+  void SetThirdPersonView(bool isEnabled, double viewWidthMeters);
+  /// Whether the map is seen in the chase view of the third person now.
+  bool IsChaseView() const;
 
   void StopLocationFollow();
   void NextMode(ScreenBase const & screen);
@@ -225,6 +229,7 @@ private:
   // The user left following a route for a look at the map from above.
   bool m_isRouteOverview = false;
   bool m_isThirdPersonView = false;
+  double m_chaseViewWidthMeters = 15.0;
   bool m_enableAutoZoomInRouting;
   double m_autoScale2d;
   double m_autoScale3d;

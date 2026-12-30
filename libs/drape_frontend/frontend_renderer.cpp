@@ -736,7 +736,7 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
   case Message::Type::SetThirdPersonView:
   {
     ref_ptr<SetThirdPersonViewMessage> const msg = message;
-    m_myPositionController->SetThirdPersonView(msg->IsEnabled());
+    m_myPositionController->SetThirdPersonView(msg->IsEnabled(), msg->GetViewWidthMeters());
     m_isThirdPersonView = msg->IsEnabled();
     // The mountains do not hide what is behind them anymore: the depth buffer is not enough for the distances and
     // the map layers together, 16 bits of OpenGL ES here and 32 of Vulkan alike. Areas of close layers, which are

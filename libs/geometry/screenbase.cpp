@@ -15,6 +15,8 @@ double constexpr kMaxPerspectiveAngle2 = math::pi * 55.0 / 180.0;
 // The lowest view by hand: 14 degrees from level. The end of the map is then a little above the middle of the
 // viewport, and lower than this the middle, which the map is turned and tilted around, would be in the sky.
 double constexpr kMaxManualTilt = math::pi * 76.0 / 180.0;
+// The chase view looks along the road, 8 degrees from level: the end of the map is at 0.37 of the viewport then.
+double constexpr kChaseTilt = math::pi * 82.0 / 180.0;
 // The most the plane of the map is larger than the viewport. A view that needs more (from about 47 degrees, and
 // any size is not enough from 60 on) sees the end of the map, and the sky is over it, see GetSkyHeight(). It also
 // bounds the tiles a tilted view needs: 16 viewports, when 54 degrees without it took 88.
@@ -214,7 +216,7 @@ double ScreenBase::CalculatePerspectiveAngle(double scale) const
     return m_3dAngleX;
   else
     angle = m_autoTilt.m_close * CalculateAutoPerspectiveAngle(scale) +
-            m_autoTilt.m_driving * CalculateDrivingTiltLimit(scale);
+            m_autoTilt.m_driving * CalculateDrivingTiltLimit(scale) + m_autoTilt.m_chase * kChaseTilt;
 
   return angle < kMinTilt ? 0.0 : angle;
 }
@@ -228,13 +230,20 @@ void ScreenBase::SetAutoPerspective(bool isAutoPerspective)
 
 void ScreenBase::SetAutoTilt(TiltShares const & tilt)
 {
-  ASSERT(tilt.m_close >= 0.0 && tilt.m_driving >= 0.0 && tilt.m_close + tilt.m_driving < 1.0 + 1e-9,
-         (tilt.m_close, tilt.m_driving));
+  ASSERT(tilt.m_close >= 0.0 && tilt.m_driving >= 0.0 && tilt.m_chase >= 0.0 &&
+             tilt.m_close + tilt.m_driving + tilt.m_chase < 1.0 + 1e-9,
+         (tilt.m_close, tilt.m_driving, tilt.m_chase));
   m_autoTilt = tilt;
   // Without the automatic perspective the angle is not calculated, but kept: make it 0 before.
   m_isAutoPerspective = true;
   UpdateDependentParameters();
   m_isAutoPerspective = tilt != TiltShares();
+}
+
+// static
+double ScreenBase::GetChaseTilt()
+{
+  return kChaseTilt;
 }
 
 // static
