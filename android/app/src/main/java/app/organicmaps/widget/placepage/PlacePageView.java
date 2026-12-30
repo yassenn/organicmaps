@@ -494,7 +494,8 @@ public class PlacePageView extends Fragment implements View.OnClickListener, Vie
 
   private boolean hasProductsEntry()
   {
-    return Framework.nativeShouldShowProducts();
+    // The core offers Organic Maps' donations: hidden as everywhere else, see Utils.getDonateUrl().
+    return !TextUtils.isEmpty(Utils.getDonateUrl(requireContext())) && Framework.nativeShouldShowProducts();
   }
 
   private void updateProductsView()
