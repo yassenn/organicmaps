@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/map_data_credit"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:lineSpacingMultiplier="1.3"
+  android:paddingStart="@dimen/scar_space_4"
+  android:paddingTop="@dimen/margin_half"
+  android:paddingEnd="@dimen/scar_space_4"
+  android:paddingBottom="@dimen/margin_base"
+  android:text="@string/map_data_credit"
+  android:textAlignment="viewStart"
+  android:textAppearance="@style/MwmTextAppearance.Body3" />

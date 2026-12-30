@@ -934,7 +934,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     case menu ->
     {
       closeFloatingPanels();
-      showBottomSheet(MAIN_MENU_ID);
+      MenuBottomSheetFragment.newInstanceWithMapDataCredit(MAIN_MENU_ID)
+          .show(getSupportFragmentManager(), MAIN_MENU_ID);
     }
     case help -> showHelp();
     case directions -> startLocationToPoint(null);
