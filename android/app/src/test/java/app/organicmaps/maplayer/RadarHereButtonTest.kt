@@ -256,6 +256,34 @@ class RadarHereButtonTest {
     assertTrue("$label: card on screen ${rect(card)}", rect(card).top >= 0)
   }
 
+  /** The map draws the own car in the middle of the screen, above this room over the menu. */
+  @Test
+  fun theOwnCarIsAboveTheButtonInNavigation() {
+    val split = listOf("split-wide" to "w400dp-h340dp-land")
+    for ((name, size) in screens + split) for (offered in listOf(false, true)) for (lang in listOf("en", "es", "ar")) {
+      clean()
+      inZone(offered)
+      if (name == "big-font") RuntimeEnvironment.setFontScale(2f)
+      show(true, "$lang-${if (lang == "ar") "ldrtl" else "ldltr"}-$size-notnight-xhdpi")
+      val label = "$name-$lang-${if (offered) "zone" else "road"}"
+      val room = RadarHereButton.getRoomOverNavMenu(root.resources)
+      val carBottom = root.height - root.resources.getDimensionPixelSize(R.dimen.nav_menu_height) - room
+      // The car of the usual size, with its outline.
+      val car = Rect(root.width / 2 - dp(32), carBottom - dp(64), root.width / 2 + dp(32), carBottom)
+      assertFalse("$label: ${rect(main)} on the car $car", Rect.intersects(rect(main), car))
+      touch.performClick()
+      awaitWrites()
+      layout()
+      assertFalse("$label: saved, ${rect(main)} on the car $car", Rect.intersects(rect(main), car))
+      assertTrue(label, isUp(undo))
+      if (name != "split-wide") assertFalse("$label: undo ${rect(undo)} on the car $car", Rect.intersects(rect(undo), car))
+      RuntimeEnvironment.setFontScale(1f)
+      this.button!!.stop()
+      awaitWrites()
+      root.context.deleteDatabase("hazards.db")
+    }
+  }
+
   private fun marks(): Int {
     awaitWrites()
     val db = root.context.getDatabasePath("hazards.db")

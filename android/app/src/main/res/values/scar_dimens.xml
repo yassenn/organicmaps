@@ -16,6 +16,8 @@
   <dimen name="scar_radar_here_width">192dp</dimen>
   <dimen name="scar_radar_here_height">80dp</dimen>
   <dimen name="scar_radar_here_small_height">56dp</dimen>
+  <!-- While navigating Undo is over the bookmarks and the search button of the start side. -->
+  <dimen name="scar_radar_here_undo_over_search">64dp</dimen>
   <!-- The speed box and the limit, under it or beside it; they grow with the font size. -->
   <dimen name="scar_radar_here_speed_width">136sp</dimen>
   <!-- The round buttons of the end side and a gap: the nickname card ends before them. -->
