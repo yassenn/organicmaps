@@ -15,8 +15,8 @@ double constexpr kMaxPerspectiveAngle2 = math::pi * 55.0 / 180.0;
 // The lowest view by hand: 14 degrees from level. The end of the map is then a little above the middle of the
 // viewport, and lower than this the middle, which the map is turned and tilted around, would be in the sky.
 double constexpr kMaxManualTilt = math::pi * 76.0 / 180.0;
-// The chase view is the lowest view without the sky: the top of the screen is 2 degrees under the horizon, and the ground there
-// 25 times as far as at the bottom, which is nearer than kFarDepth.
+// The chase view is the lowest view without the sky: the top of the screen is 2 degrees under the horizon, and the
+// ground there 25 times as far as at the bottom, which is nearer than kFarDepth.
 double constexpr kChaseTilt = math::pi * 58.0 / 180.0;
 // How many times higher than real the buildings are in the chase view: from close and above they look low
 // against the marker, which stands in front of them.
