@@ -724,8 +724,8 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   auto const rotationMatrix = glm::mat4_cast(qz * qPitch * qy * qx);
 
   // It turns around its center: lift the lower end back onto the map. The outline is larger, but goes up by the same.
-  float const slopeLift =
-      (pitch > 0.0f ? m_rearLength : m_frontLength) * std::sin(std::fabs(pitch)) / static_cast<float>(pass.m_scaleFactor);
+  float const slopeLift = (pitch > 0.0f ? m_rearLength : m_frontLength) * std::sin(std::fabs(pitch)) /
+                          static_cast<float>(pass.m_scaleFactor);
 
   qz = glm::angleAxis(static_cast<float>(m_meshEulerAngles.z), glm::vec3{0.0f, 0.0f, -1.0f});
   auto normalMatrix = glm::mat4_cast(qPitch * qz * qy * qx);
