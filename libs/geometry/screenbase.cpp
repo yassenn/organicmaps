@@ -17,7 +17,10 @@ double constexpr kMaxPerspectiveAngle2 = math::pi * 55.0 / 180.0;
 double constexpr kMaxManualTilt = math::pi * 76.0 / 180.0;
 // The chase view is the lowest view without the sky: the top of the screen is 2 degrees under the horizon, and the
 // ground there 25 times as far as at the bottom, which is nearer than kFarDepth.
-double constexpr kChaseTilt = math::pi * 58.0 / 180.0;
+// With its long lens, kChaseFOV: the camera is far behind and low, and the top of the screen still 2 degrees under
+// the horizon.
+double constexpr kChaseFOV = math::pi * 24.0 / 180.0;
+double constexpr kChaseTilt = math::pi * 76.0 / 180.0;
 // How many times higher than real the buildings are in the chase view: from close and above they look low
 // against the marker, which stands in front of them.
 double constexpr kChaseHeights = 1.5;
@@ -120,6 +123,9 @@ void ScreenBase::UpdateDependentParameters()
   m_ClipRect = m_GlobalRect.GetGlobalRect();
 
   double constexpr kEps = 1.0E-5;
+  double const fov = CalculateFOV(m_Scale);
+  bool const isFOVChanged = std::fabs(fov - m_3dFOV) > 1e-6;
+  m_3dFOV = fov;
   double const angle = CalculatePerspectiveAngle(m_Scale);
   m_isPerspective = angle > 0.0;
   // The far depth is the one the projection was made with: it follows the scale in steps, not in every trifle.
@@ -130,7 +136,7 @@ void ScreenBase::UpdateDependentParameters()
                           (farDepth != m_farDepth && (farDepth == kFarDepth || farDepth == kMaxFarDepth)));
   if (isFarDepthChanged || !m_isPerspective)
     m_farDepth = farDepth;
-  if (std::fabs(angle - m_3dAngleX) > kEps || isFarDepthChanged)
+  if (std::fabs(angle - m_3dAngleX) > kEps || isFarDepthChanged || (isFOVChanged && m_isPerspective))
   {
     m_3dMaxAngleX = angle;
     m_3dScale = CalculateScale3d(angle);
@@ -277,6 +283,16 @@ double ScreenBase::CalculateChaseTilt(double scale)
     return driving;
   double const k = std::log(kChaseStartTiltScale / scale) / std::log(kChaseStartTiltScale / kChaseFullTiltScale);
   return driving + (kChaseTilt - driving) * k;
+}
+
+double ScreenBase::CalculateFOV(double scale) const
+{
+  if (!m_isAutoPerspective || m_autoTilt.m_chase <= 0.0 || scale >= kChaseStartTiltScale)
+    return kPerspectiveAngleFOV;
+  double const k = scale <= kChaseFullTiltScale
+                     ? 1.0
+                     : std::log(kChaseStartTiltScale / scale) / std::log(kChaseStartTiltScale / kChaseFullTiltScale);
+  return kPerspectiveAngleFOV + (kChaseFOV - kPerspectiveAngleFOV) * k * m_autoTilt.m_chase;
 }
 
 // static

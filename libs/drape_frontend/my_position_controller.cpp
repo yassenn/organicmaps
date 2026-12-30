@@ -59,7 +59,7 @@ int const kMaxScaleZoomLevel = 16;
 // Chosen by eye: the meshes are not of a unit length and the roads are not drawn in their real widths.
 double constexpr kChaseCarLengthMeters = 2.1;
 // Where the position is in the chase view, from the lower side of the visible viewport, in its height.
-double constexpr kChasePositionShare = 0.33;
+double constexpr kChasePositionShare = 0.2;
 // Where the map is left when the chase view ends with nothing else setting its scale.
 int constexpr kAfterChaseZoom = 17;
 int const kDefaultAutoZoom = 16;

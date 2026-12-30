@@ -155,6 +155,8 @@ public:
   void ResetManualTilt();
 
   static double GetMaxManualTilt();
+  /// The field of view at the scale: narrower in the chase view, which looks through a long lens from far behind.
+  double CalculateFOV(double scale) const;
   /// The angle of the chase view: the lowest without the sky.
   static double GetChaseTilt();
   /// The tilt of the chase view at the scale: GetChaseTilt() on a close map, the one for driving on a farther one.

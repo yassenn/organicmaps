@@ -647,7 +647,8 @@ Arrow3d::Passes Arrow3d::GetPasses(bool isPerspective, bool routingMode) const
     passes.push_back({gpu::Program::Arrow3dShadow, true /* m_isShadowMesh */,
                       dp::Color(c.GetRed(), c.GetGreen(), c.GetBlue(), alpha), 0.0f /* m_dz */,
                       kOutlineScale /* m_scaleFactor */, 0.0f /* m_lift */, true /* m_isHalo */});
-    if (isTilted)
+    // Around a marker of a real size, seen from low behind, the higher ones would show between its wheels.
+    if (isTilted && m_realLength <= 0.0)
       pushHigher(passes.back());
   }
 
@@ -830,7 +831,11 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   {
     double const tilt = screen.GetRotationAngle();
     // The marker of a real size, in the chase view.
-    float const lens = m_realLength > 0.0 ? kRealSizeLens : 1.0f;
+    // Less so when the map is seen through a long lens itself.
+    float const lens = m_realLength > 0.0
+                         ? std::max(1.0f, kRealSizeLens * static_cast<float>(std::tan(0.5 * screen.GetAngleFOV()) /
+                                                                              std::tan(math::pi / 6.0)))
+                         : 1.0f;
     switch (m_view)
     {
     case Arrow3dView::Camera:
