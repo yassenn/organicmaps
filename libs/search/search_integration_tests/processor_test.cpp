@@ -4945,7 +4945,7 @@ UNIT_CLASS_TEST(StopsTest, AirportsAndStations)
 {
   TestCity algeciras(mercator::FromLatLon(36.131, -5.447), "Algeciras", "default", 100 /* rank */);
   std::vector<TestPOI> const places = {
-      MakePlace({36.2500, -5.4437}, "Campo de Vuelo", {"aeroway", "aerodrome"}),
+      MakePlace({36.1509, -5.4437}, "Campo de Vuelo", {"aeroway", "aerodrome"}),
       MakePlace({36.1310, -5.4471}, "Aeropuerto - Llegadas", {"highway", "bus_stop"}),
       MakePlace({36.1311, -5.4471}, "Airport", {"amenity", "taxi"}),
       MakePlace({36.1330, -5.4530}, "Paco de Lucía", {"railway", "station"}),
