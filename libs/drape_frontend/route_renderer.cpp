@@ -485,7 +485,7 @@ void RouteRenderer::RenderSubroute(ref_ptr<dp::GraphicsContext> context, ref_ptr
   if (m_followingEnabled)
   {
     auto const distanceOffset = subrouteInfo.m_subroute->m_baseDistance + subrouteData->m_distanceOffset;
-    dist = static_cast<float>(m_distanceFromBegin - distanceOffset);
+    dist = static_cast<float>(m_distanceFromBegin - m_markerDistanceBehind - distanceOffset);
   }
 
   dp::RenderState const & state = subrouteData->m_renderProperty.m_state;
@@ -811,6 +811,11 @@ void RouteRenderer::ClearContextDependentResources()
 void RouteRenderer::UpdateDistanceFromBegin(double distanceFromBegin)
 {
   m_distanceFromBegin = distanceFromBegin;
+}
+
+void RouteRenderer::SetMarkerDistanceBehind(double distance)
+{
+  m_markerDistanceBehind = distance;
 }
 
 void RouteRenderer::SetFollowingEnabled(bool enabled)

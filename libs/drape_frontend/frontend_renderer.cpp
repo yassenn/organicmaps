@@ -457,6 +457,11 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
 
     location::RouteMatchingInfo const & info = msg->GetRouteInfo();
     m_myPositionController->SetRoadGrade(info.GetRoadGrade());
+    // Beside the route the marker has nothing to do with the line.
+    m_isMarkerOnRoute =
+        info.HasDistanceFromBegin() &&
+        mercator::DistanceOnEarth(info.GetPosition(),
+                                  mercator::FromLatLon(msg->GetInfo().m_latitude, msg->GetInfo().m_longitude)) < 1.0;
     if (info.HasDistanceFromBegin())
     {
       m_routeRenderer->UpdateDistanceFromBegin(info.GetDistanceFromBegin());
@@ -1802,6 +1807,8 @@ void FrontendRenderer::RenderRouteLayer(ScreenBase const & modelView)
     CHECK(m_context != nullptr, ());
     DEBUG_LABEL(m_context, "Route Layer");
     m_context->Clear(dp::ClearBits::DepthBit, dp::kClearBitsStoreAll);
+    // The marker is on its way to the last position: the line starts at the marker, not at the position ahead of it.
+    m_routeRenderer->SetMarkerDistanceBehind(m_isMarkerOnRoute ? m_myPositionController->GetDistanceBehindUpdate() : 0.0);
     m_routeRenderer->RenderRoute(m_context, make_ref(m_gpuProgramManager), modelView,
                                  m_trafficRenderer->HasRenderData(), m_frameValues);
   }

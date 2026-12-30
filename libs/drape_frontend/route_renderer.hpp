@@ -87,6 +87,8 @@ public:
   void RemoveAlternativeSubroutes();
 
   void UpdateDistanceFromBegin(double distanceFromBegin);
+  /// @param distance How far in mercator the marker is drawn behind the distance from begin: the line starts there.
+  void SetMarkerDistanceBehind(double distance);
   void SetFollowingEnabled(bool enabled);
 
   void AddPreviewSegment(dp::DrapeID id, PreviewInfo && info);
@@ -132,6 +134,7 @@ private:
   dp::Color GetArrowMaskColor(RouteType routeType, double baseDistance) const;
 
   double m_distanceFromBegin;
+  double m_markerDistanceBehind = 0.0;
   bool m_followingEnabled;
   Subroutes m_subroutes;
   std::unordered_set<dp::DrapeID> m_hiddenSubroutes;

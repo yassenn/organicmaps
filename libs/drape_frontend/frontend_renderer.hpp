@@ -412,6 +412,7 @@ private:
   uint64_t m_maxUserMarksGeneration;
 
   int m_lastRecacheRouteId = 0;
+  bool m_isMarkerOnRoute = false;
 
   struct FollowRouteData
   {
