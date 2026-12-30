@@ -606,8 +606,8 @@ public:
     bool isCategory = true;
     bool isOtherCategory = true;
     bool isStopRequested = false;
-    // "estación de autobuses", but "bus" can be a stop too.
-    bool isBusStationRequested = tokens.size() > 1;
+    // Types that have all the words in their names: only a police office for the "police station".
+    std::vector<uint32_t> commonTypes = GetCategoryTypes(tokens.front());
     for (size_t const i : tokens)
     {
       auto const & types = GetCategoryTypes(i);
@@ -618,11 +618,15 @@ public:
       isCategory &= base::AnyOf(types, [&](uint32_t t) { return featureTypes.HasWithSubclass(t); });
       isOtherCategory &= IsOtherCategoryToken(i, featureTypes);
       isStopRequested |= base::AnyOf(types, &ResultTypeResolver::IsStreetStop);
-      isBusStationRequested &= base::AnyOf(types, &ResultTypeResolver::IsBusStation);
+      base::EraseIf(commonTypes, [&](uint32_t t) { return !std::binary_search(types.begin(), types.end(), t); });
     }
 
     // "parada hospital", "taxi algeciras".
-    if (isStopRequested && !isBusStationRequested)
+    if (isStopRequested)
+      return;
+
+    // Stops near airports and stations are useful too, so keep the order.
+    if (base::AnyOf(commonTypes, &ResultTypeResolver::IsAirportOrStation))
       return;
 
     if (isCategory)
@@ -636,14 +640,13 @@ public:
       res.m_isCategoryInCity =
           preInfo.m_isOnlyInCity || (city.m_id.IsValid() && !city.m_range.Empty() && count == m_params.GetNumTokens());
     }
-    else if ((isOtherCategory || isBusStationRequested) &&
-             base::AnyOf(featureTypes, &ResultTypeResolver::IsStreetStop) &&
+    else if (isOtherCategory && base::AnyOf(featureTypes, &ResultTypeResolver::IsStreetStop) &&
              !m_ranker.m_typeResolver.IsStation(featureTypes))
     {
       // Only hospitals from the requested city are above the stop, so it doesn't matter how the other words are
       // matched: the stop can be near the street called after the city. Two words can be the whole name of the stop,
       // but "hospital" is not enough.
-      res.m_isStopByCategory = isBusStationRequested || tokens.size() == 1 || !HasExactName(ft, tokens);
+      res.m_isStopByCategory = tokens.size() == 1 || !HasExactName(ft, tokens);
     }
   }
 
