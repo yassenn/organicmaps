@@ -184,6 +184,8 @@ public:
   static constexpr double kFarDepth = 32.0;
   // Farther the map is a line under the horizon, and its tiles would be those of whole regions.
   static constexpr double kMaxFarDepth = 256.0;
+  // The share of the chase view from which the heights are the real ones, see GetZScale().
+  static constexpr double kChaseHeightsShare = 0.25;
   double GetFarDepth() const { return m_farDepth; }
   /// The distance of a point of the map from the eye along the sight, in the distances of the lower side of the
   /// viewport; 1 on the flat map. It is a linear function of the point.

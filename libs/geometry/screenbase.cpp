@@ -120,7 +120,10 @@ void ScreenBase::UpdateDependentParameters()
   m_isPerspective = angle > 0.0;
   // The far depth is the one the projection was made with: it follows the scale in steps, not in every trifle.
   double const farDepth = CalculateFarDepth();
-  bool const isFarDepthChanged = m_isPerspective && std::fabs(farDepth - m_farDepth) > 1e-3 * m_farDepth;
+  // Its ends are taken exactly: the levels of the far tiles are counted from them.
+  bool const isFarDepthChanged =
+      m_isPerspective && (std::fabs(farDepth - m_farDepth) > 1e-3 * m_farDepth ||
+                          (farDepth != m_farDepth && (farDepth == kFarDepth || farDepth == kMaxFarDepth)));
   if (isFarDepthChanged || !m_isPerspective)
     m_farDepth = farDepth;
   if (std::fabs(angle - m_3dAngleX) > kEps || isFarDepthChanged)
@@ -718,7 +721,8 @@ double ScreenBase::GetZScale() const
     double const k = m_Scale <= kChaseFullTiltScale ? 1.0
                                                      : std::log(kChaseStartTiltScale / m_Scale) /
                                                            std::log(kChaseStartTiltScale / kChaseFullTiltScale);
-    averageScale3d += (1.0 - averageScale3d) * k * m_autoTilt.m_chase;
+    // A hand tilt takes a part of the share and gives it back: the heights do not follow that.
+    averageScale3d += (1.0 - averageScale3d) * k * std::min(1.0, m_autoTilt.m_chase / kChaseHeightsShare);
   }
   return m_buildingsScale * 2.0 / (m_Scale * m_ViewportRect.SizeY() * averageScale3d);
 }

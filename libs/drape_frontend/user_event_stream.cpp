@@ -837,8 +837,12 @@ bool UserEventStream::ReleaseManualTilt()
   ScreenBase const & screen = GetCurrentScreen();
   double const limit = ScreenBase::CalculateDrivingTiltLimit(screen.GetScale());
   // The same angle, but as a share of the automatic one, which does not go as low as the hand does.
-  double const share = limit > 0.0 ? std::min(screen.GetRotationAngle() / limit, 1.0) : 0.0;
-  m_navigator.SetAutoTilt({.m_driving = share}, GetTiltAnchor());
+  // The chase view keeps as much of its share as the angle holds, and with it the heights of the buildings.
+  double const angle = screen.GetRotationAngle();
+  double const chaseTilt = ScreenBase::CalculateChaseTilt(screen.GetScale());
+  double const chase = std::min(screen.GetAutoTilt().m_chase, angle / chaseTilt);
+  double const share = limit > 0.0 ? std::clamp((angle - chase * chaseTilt) / limit, 0.0, 1.0 - chase) : 0.0;
+  m_navigator.SetAutoTilt({.m_driving = share, .m_chase = chase}, GetTiltAnchor());
   bool const isChanged = m_navigator.ResetManualTilt(GetTiltAnchor());
   StartAutoTilt(m_autoTiltTo);
   return isChanged;

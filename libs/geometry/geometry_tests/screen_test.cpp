@@ -610,10 +610,33 @@ UNIT_TEST(ScreenBase_ChaseHeights)
   double const driving = screen.GetZScale();
   screen.SetAutoTilt({.m_chase = 1.0});
   TEST_ALMOST_EQUAL_ABS(screen.GetZScale() / driving, 2.7, 1e-9, ());
+  // A hand tilt and its release, which leaves the chase view a part of its share, do not change them.
+  screen.SetManualTilt(math::DegToRad(40.0));
+  TEST_ALMOST_EQUAL_ABS(screen.GetZScale() / driving, 2.7, 1e-9, ());
+  screen.SetAutoTilt({.m_driving = 0.5, .m_chase = 0.4});
+  screen.ResetManualTilt();
+  TEST_ALMOST_EQUAL_ABS(screen.GetZScale() / driving, 2.7, 1e-9, ());
+  // They come without a step when the view starts.
+  screen.SetAutoTilt({.m_driving = 0.99, .m_chase = 0.01});
+  TEST_LESS(screen.GetZScale() / driving, 1.1, ());
   // Not on a farther map, where the view is the one for driving.
+  screen.SetAutoTilt({.m_chase = 1.0});
   screen.SetScale(1.0e-5);
   double const far = screen.GetZScale();
   screen.SetAutoTilt({.m_driving = 1.0});
   TEST_ALMOST_EQUAL_ABS(screen.GetZScale(), far, 1e-12 * far, ());
+}
+
+UNIT_TEST(ScreenBase_FarDepthBackToTheOrdinary)
+{
+  // Zooming out of a close view in small steps ends exactly at the depth of the ordinary views.
+  ScreenBase screen;
+  screen.OnSize(0, 0, 1920, 1080);
+  screen.SetFromParams(m2::PointD(-3.69, 39.5), 0.0 /* angle */, 1.0e-6);
+  screen.SetAutoTilt({.m_driving = 1.0});
+  TEST_GREATER(screen.GetFarDepth(), ScreenBase::kFarDepth, ());
+  for (double scale = 1.0e-6; scale < 4.0e-6; scale *= 1.0002)
+    screen.SetScale(scale);
+  TEST_EQUAL(screen.GetFarDepth(), ScreenBase::kFarDepth, ());
 }
 }  // namespace screen_test
