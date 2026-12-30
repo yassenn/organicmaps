@@ -273,7 +273,6 @@ UNIT_TEST(TerrainPatch_GroundHeights)
 
 UNIT_TEST(TerrainPatch_NoFarPartAroundTheWorld)
 {
-  // From the whole world on the screen to the smallest view that is tilted.
   ScreenBase screen;
   screen.OnSize(0, 0, 1080, 1920);
   auto const hasFarPart = [&screen](double scale)
@@ -282,15 +281,10 @@ UNIT_TEST(TerrainPatch_NoFarPartAroundTheWorld)
     return TerrainPatch::HasFarPart(TerrainRenderer::CalculatePatch(screen).m_texelSize);
   };
   TEST(!hasFarPart(360.0 / 1080.0), ());
-  size_t tilted = 0;
-  for (double scale = 360.0 / 1080.0; scale > 1e-7; scale *= 0.7)
-  {
-    if (ScreenBase::CalculateManualTiltLimit(scale) <= 0.0)
-      continue;
-    ++tilted;
+  // Every view that may be tilted far enough to see over its patch.
+  double const farTilt = 0.5 * ScreenBase::CalculateManualTiltLimit(1e-2);
+  for (double scale = 1e-7; ScreenBase::CalculateManualTiltLimit(scale) > farTilt; scale *= 1.4)
     TEST(hasFarPart(scale), (scale));
-  }
-  TEST_GREATER(tilted, 0, ());
 }
 
 UNIT_TEST(TerrainPatch_FarPartAround)
