@@ -1165,6 +1165,41 @@ public class RoutingController
     return true;
   }
 
+  /** The stops of the plan in their order, as lat0, lon0, lat1, lon1 and so on. */
+  @NonNull
+  public double[] getStopPositions()
+  {
+    final RouteMarkData[] points = Framework.nativeGetRoutePoints();
+    int count = 0;
+    for (final RouteMarkData point : points)
+      if (point.mPointType == RouteMarkType.Intermediate)
+        ++count;
+    final double[] positions = new double[2 * count];
+    for (final RouteMarkData point : points)
+    {
+      if (point.mPointType != RouteMarkType.Intermediate)
+        continue;
+      positions[2 * point.mIntermediateIndex] = point.mLat;
+      positions[2 * point.mIntermediateIndex + 1] = point.mLon;
+    }
+    return positions;
+  }
+
+  /** Moves every stop to its place in {@code positions} (as {@link #getStopPositions()}) and builds the route again. */
+  public void moveStops(@NonNull double[] positions)
+  {
+    if (!isPlanning())
+      return;
+    for (final RouteMarkData point : Framework.nativeGetRoutePoints())
+    {
+      final int i = 2 * point.mIntermediateIndex;
+      if (point.mPointType == RouteMarkType.Intermediate && i + 1 < positions.length)
+        Framework.nativeReplaceRoutePoint(point.mTitle, point.mSubtitle, point.mPointType, point.mIntermediateIndex,
+                                          false /* isMyPosition */, positions[i], positions[i + 1]);
+    }
+    checkAndBuildRoute();
+  }
+
   private static void replaceRoutePoint(@NonNull RouteMarkType type, @NonNull MapObject point, int replaceStopIndex)
   {
     Pair<String, String> description = getDescriptionForPoint(point);

@@ -11,6 +11,15 @@
 
 namespace routing
 {
+namespace
+{
+double GetLengthM(RoutesResult const & result)
+{
+  auto const & segments = result.GetActive().GetRouteSegments();
+  return segments.empty() ? 0.0 : segments.back().GetDistFromBeginningMeters();
+}
+}  // namespace
+
 using std::lock_guard;
 // ----------------------------------------------------------------------------------------------------------------------------
 
@@ -385,11 +394,11 @@ void AsyncRouter::CalculateRoute()
   base::Timer timer;
   double elapsedSec = 0.0;
 
-  auto const returnAbsentRegions = [&]
+  auto const returnAbsentRegions = [&](double foundRouteM)
   {
     AbsentRegionsFinder::RegionsSetT absent;
     if (absentRegionsFinder)
-      absent = absentRegionsFinder->GetAbsentRegions();
+      absent = absentRegionsFinder->GetAbsentRegions(foundRouteM);
     if (absent.empty())
       return false;
 
@@ -417,7 +426,7 @@ void AsyncRouter::CalculateRoute()
       // |added| stays with the router, the ui thread gets its own copy.
       GetPlatform().RunTask(Platform::Thread::Gui, [delegateProxy, copy = std::make_shared<RoutesResult>(added)]()
       { delegateProxy->OnReady(copy, RouterResultCode::NoError); });
-      returnAbsentRegions();
+      returnAbsentRegions(GetLengthM(added));
       delegateProxy->OnAbsentRegionsReturned();
       return;
     }
@@ -472,6 +481,8 @@ void AsyncRouter::CalculateRoute()
     return;
 
   bool const isTimetableTrip = result->m_timetableStatus == TimetableStatus::Trips;
+  double const foundRouteM =
+      code == RouterResultCode::NoError && result->IsValid() ? GetLengthM(*result) : 0.0;
 
   // Draw route without waiting network latency.
   if (code == RouterResultCode::NoError)
@@ -483,8 +494,8 @@ void AsyncRouter::CalculateRoute()
   }
 
   // A trip from a timetable needs no maps, they only make its walks exact.
-  // |result| may already be in use on the ui thread, so its status is read before.
-  if (code != RouterResultCode::Cancelled && !isTimetableTrip && returnAbsentRegions())
+  // |result| may already be in use on the ui thread, so its status and length are read before.
+  if (code != RouterResultCode::Cancelled && !isTimetableTrip && returnAbsentRegions(foundRouteM))
     code = RouterResultCode::NeedMoreMaps;
 
   elapsedSec = timer.ElapsedSeconds();  // routing time + absents fetch time

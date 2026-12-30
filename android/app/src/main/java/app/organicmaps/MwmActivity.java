@@ -89,6 +89,7 @@ import app.organicmaps.sdk.MapController;
 import app.scarpirates.drive.DriveStyle;
 import app.scarpirates.drive.LatLon;
 import app.scarpirates.drive.RandomDrive;
+import app.scarpirates.drive.RandomDriveFit;
 import app.scarpirates.drive.RoundTripPlan;
 import app.scarpirates.hazards.CameraCard;
 import app.scarpirates.hazards.HazardMapLayer;
@@ -127,7 +128,9 @@ import app.organicmaps.sdk.location.LocationUtils;
 import app.organicmaps.sdk.location.SensorListener;
 import app.organicmaps.sdk.location.TrackRecorder;
 import app.organicmaps.sdk.maplayer.isolines.IsolinesState;
+import app.organicmaps.sdk.routing.ResultCodes;
 import app.organicmaps.sdk.routing.RoutingController;
+import app.organicmaps.sdk.routing.RoutingInfo;
 import app.organicmaps.sdk.routing.RoutingOptions;
 import app.organicmaps.sdk.search.SearchEngine;
 import app.organicmaps.sdk.settings.RoadType;
@@ -1489,6 +1492,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void onStartRouteBuilding()
   {
+    closeRouteErrorDialogs();
     Fragment fragment = getSupportFragmentManager().findFragmentByTag(RoutingPlanFragment.TAG);
     if (fragment instanceof RoutingPlanFragment plan)
       plan.onBuildStarted();
@@ -1618,6 +1622,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
     HazardMapLayer.requestRefresh();
     // Corridor tiles our backend has no fresh bundle for: get the open radar data directly.
     app.scarpirates.hazards.OpenAreaWorker.fetchRoute(this);
+    // Not from inside the callback of the route that may have to be replaced.
+    if (mRandomDriveFit != null)
+      app.organicmaps.sdk.util.concurrency.UiThread.runLater(this::fitRandomDrive);
   }
 
   @Override
@@ -1641,9 +1648,20 @@ public class MwmActivity extends BaseMwmFragmentActivity
       plan.onRouteHeightsReady();
   }
 
+  /** A question about an earlier route has no meaning any more, and answering it could cancel the new one. */
+  private void closeRouteErrorDialogs()
+  {
+    for (final Fragment fragment : getSupportFragmentManager().getFragments())
+      if (fragment instanceof RoutingErrorDialogFragment dialog)
+        dialog.dismissAllowingStateLoss();
+  }
+
   @Override
   public void onCommonBuildError(int lastResultCode, @NonNull String[] lastMissingMaps)
   {
+    if (lastResultCode != ResultCodes.NEED_MORE_MAPS && undoRandomDriveCorrection())
+      return;
+    closeRouteErrorDialogs();
     RoutingErrorDialogFragment fragment = RoutingErrorDialogFragment.create(
         getSupportFragmentManager().getFragmentFactory(), getApplicationContext(), lastResultCode, lastMissingMaps);
     fragment.show(getSupportFragmentManager(), RoutingErrorDialogFragment.class.getSimpleName());
@@ -1652,6 +1670,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void onDrivingOptionsBuildError()
   {
+    if (undoRandomDriveCorrection())
+      return;
     mRoutingPlanViewModel.triggerDrivingOptionsError();
   }
   @Override
@@ -2740,6 +2760,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Nullable
   private DriveStyle mPendingDriveStyle;
 
+  /** The random drive on screen while its length is still being brought to the time asked for. */
+  @Nullable
+  private RandomDriveFit mRandomDriveFit;
+
   /** Duration choices (minutes) offered by the Random Drive duration sheet. */
   private static final int[] RANDOM_DRIVE_DURATION_MINUTES = { 15, 30, 45, 60 };
   /** Matching labels, index-aligned with {@link #RANDOM_DRIVE_DURATION_MINUTES}. */
@@ -2839,6 +2863,36 @@ public class MwmActivity extends BaseMwmFragmentActivity
     controller.prepare(start, finish, Router.Vehicle);
     for (final LatLon via : plan.getWaypoints())
       controller.addStop(MapObject.createMapObject(MapObject.API_POINT, title, "", via.getLat(), via.getLon()));
+    mRandomDriveFit = new RandomDriveFit(new LatLon(lat, lon), durationMinutes, controller.getStopPositions());
+  }
+
+  /** How long a loop takes only the finished route tells: a loop far from the time asked for is resized and built again. */
+  private void fitRandomDrive()
+  {
+    final RoutingController controller = RoutingController.get();
+    final RoutingInfo info = controller.getCachedRoutingInfo();
+    // Still building: this comes again with that route.
+    if (mRandomDriveFit == null || controller.isBuilding())
+      return;
+    final double[] stops = controller.isPlanning() && controller.isBuilt() && info != null
+                             ? mRandomDriveFit.nextStops(controller.getStopPositions(), info.totalTimeInSeconds)
+                             : null;
+    if (stops == null)
+      mRandomDriveFit = null;
+    else
+      controller.moveStops(stops);
+  }
+
+  /** A resized loop may lead nowhere, into the sea for one: then the loop before it was better than an error. */
+  private boolean undoRandomDriveCorrection()
+  {
+    final RandomDriveFit fit = mRandomDriveFit;
+    mRandomDriveFit = null;
+    final double[] stops = fit != null ? fit.stopsBefore(RoutingController.get().getStopPositions()) : null;
+    if (stops == null)
+      return false;
+    app.organicmaps.sdk.util.concurrency.UiThread.runLater(() -> RoutingController.get().moveStops(stops));
+    return true;
   }
 
   /**

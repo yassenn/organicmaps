@@ -377,12 +377,14 @@ class HazardAlertEngine(
   /**
    * Two rows of one camera for this driver: published camera rows and the driver's own marks (never a report) of the
    * same type, both points (a section with a line is its own thing), at most 50 m apart, with
-   * headings that do not tell them apart (one unknown, or at most 30 degrees between them). Two
+   * headings that do not tell them apart (one unknown, or at most [SAME_WARNING_DEG] between them). Two
    * cabins for the two directions, or a speed camera beside a red-light camera, stay two warnings.
-   * Same rule as [CameraTwins], which merges such rows at storage when one of them is official.
+   * Like [CameraTwins], which merges such rows at storage when one of them is official, but with a
+   * wider angle: in a bend two sources give one camera directions 40 or 50 degrees apart. Merging
+   * them would lose one for good, one warning for both loses nothing.
    */
   private fun isSameCamera(a: Hazard, b: Hazard): Boolean =
-    isPublishedRow(a) && isPublishedRow(b) && CameraTwins.areTwins(a, b)
+    isPublishedRow(a) && isPublishedRow(b) && CameraTwins.areTwins(a, b, SAME_WARNING_DEG)
 
   /** Told of the section at its entry a short while ago. Not for ever: he may have parked beside it since. */
   private fun isSectionTold(id: String, nowMs: Long): Boolean =
@@ -764,6 +766,8 @@ class HazardAlertEngine(
     const val WAY_BACK_M = 200.0
     /** Stretches of one road that begin this near to each other are one warning. */
     const val JOIN_M = 300.0
+    /** Two rows this near in direction, at one place, are one warning. Well below a right angle: a crossing road's camera is another. */
+    const val SAME_WARNING_DEG = 60
     /** How far past the way in a zone that was kept quiet about still speaks. */
     const val LATE_ENTRY_M = 600.0
     /** How long a zone he was near, and kept quiet about, stays in question away from it. */

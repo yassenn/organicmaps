@@ -59,6 +59,20 @@ class CloseCamerasTest {
     assertEquals(listOf("dgt-b"), drive(listOf(a, b), 40.0, -3.7, north = false))
   }
 
+  /** In a bend OpenStreetMap and the DGT give one camera other directions, as on the M-404 and the M-305 near Madrid. */
+  @Test
+  fun aCameraWhoseSourcesDisagreeByAnAngleWarnsOnce() {
+    for ((osm, dgt) in listOf(45 to 83, 50 to 100)) {
+      val a = cam("osm-n1", HazardType.FIXED_CAMERA, 40.0, -3.7, heading = osm)
+      val b = cam("dgt-a", HazardType.FIXED_CAMERA, north(40.0), -3.7, heading = dgt)
+      assertEquals("$osm and $dgt", 1, drive(listOf(a, b), 40.0, -3.7).size)
+      assertEquals("$osm and $dgt stay two rows", false, CameraTwins.areTwins(a, b))
+    }
+    // The camera of a crossing road is another one.
+    val a = cam("osm-n1", HazardType.FIXED_CAMERA, 40.0, -3.7, heading = 0)
+    assertEquals(2, drive(listOf(a, a.copy(id = "dgt-a", heading = 90)), 40.0, -3.7).size)
+  }
+
   @Test
   fun camerasWhoseDirectionsDifferButBothFaceTheDriverStayTwoWarnings() {
     // 100 degrees between them: not the same camera. Both within what counts as the driver's way.

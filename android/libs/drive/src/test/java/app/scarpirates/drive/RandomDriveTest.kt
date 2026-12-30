@@ -10,9 +10,9 @@ import org.junit.Test
 class RandomDriveTest {
   @Test
   fun targetDistanceUsesNominalSpeed() {
-    // 60 km/h => 1 km per minute.
-    assertEquals(15_000.0, RandomDrive.targetDistanceM(15), 0.001)
-    assertEquals(30_000.0, RandomDrive.targetDistanceM(30), 0.001)
+    // 36 km/h => 600 m per minute.
+    assertEquals(9_000.0, RandomDrive.targetDistanceM(15), 0.001)
+    assertEquals(18_000.0, RandomDrive.targetDistanceM(30), 0.001)
   }
 
   @Test

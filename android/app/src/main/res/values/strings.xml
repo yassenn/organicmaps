@@ -1141,6 +1141,8 @@
     <string name="scar_radar_mark_title">Radar you marked</string>
     <string name="scar_radar_mark_fixed">Fixed radar · kept until you remove it</string>
     <string name="scar_radar_mark_mobile">Mobile radar · disappears after 2 hours</string>
+    <!-- The card of a hazard that has no name of its own; asked for by the core (Framework::FillHazardMarkInfo). -->
+    <string name="hazard">Hazard</string>
     <string name="scar_radar_mark_remove">Remove radar</string>
     <string name="scar_radar_mark_remove_failed">Couldn\'t remove the radar. Tap again.</string>
     <!-- Free-drive speedometer: accessibility label of the road's speed limit sign -->
