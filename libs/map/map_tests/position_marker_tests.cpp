@@ -32,9 +32,10 @@ std::string const kFord = "car-ford-kuga-iii";
 
 void ResetSettings()
 {
-  for (auto const key : {"PositionMarker", "PositionMarkerCar", "PositionMarkerConnectedCar",
-                         "PositionMarkerUseConnectedCar", "PositionMarkerHalo", "PositionMarkerHaloColor",
-                         "PositionMarkerCarSize", "Night3dLook", "Allow3d", "Buildings3d"})
+  for (auto const key :
+       {"PositionMarker", "PositionMarkerCar", "PositionMarkerConnectedCar", "PositionMarkerUseConnectedCar",
+        "PositionMarkerHalo", "PositionMarkerHaloColor", "PositionMarkerCarSize", "PositionMarkerCarFollowsTilt",
+        "PositionMarkerCarLowView", "Night3dLook", "Allow3d", "Buildings3d"})
     settings::Delete(key);
   GetStyleReader().SetCurrentStyle(kDefaultMapStyle);
 }
@@ -178,6 +179,43 @@ UNIT_TEST(PositionMarker_HaloAndSizeOfTheCar)
   TEST(!decl.m_haloColor, ());
   TEST_EQUAL(decl.m_scale.x, 1.0f, ());
   TEST_EQUAL(position_marker::GetExtraRoom(), 0.0, ());
+}
+
+UNIT_TEST(PositionMarker_ViewOfTheCar)
+{
+  ResetSettings();
+  SCOPE_GUARD(reset, &ResetSettings);
+  position_marker::SetKind(Kind::Car);
+
+  TEST(position_marker::IsTiltFollowed() && !position_marker::IsLowViewEnabled(), ());
+  TEST(position_marker::GetDecl().m_view == df::Arrow3dView::MapTilt, ());
+
+  // As the app reads them at its start.
+  for (bool const follow : {false, true})
+  {
+    for (bool const low : {false, true})
+    {
+      settings::Set("PositionMarkerCarFollowsTilt", follow);
+      settings::Set("PositionMarkerCarLowView", low);
+      auto const wanted = !follow ? df::Arrow3dView::Camera : low ? df::Arrow3dView::Low : df::Arrow3dView::MapTilt;
+      TEST(position_marker::GetDecl().m_view == wanted, (follow, low));
+      TEST_EQUAL(position_marker::IsTiltFollowed(), follow, ());
+      TEST_EQUAL(position_marker::IsLowViewEnabled(), low, ());
+    }
+  }
+
+  // The low view is remembered while the tilt is not followed.
+  position_marker::EnableLowView(true);
+  position_marker::FollowTilt(false);
+  TEST(position_marker::IsLowViewEnabled(), ());
+  TEST(position_marker::GetView() == df::Arrow3dView::Camera, ());
+  position_marker::FollowTilt(true);
+  TEST(position_marker::GetView() == df::Arrow3dView::Low, ());
+
+  // Broken settings.
+  settings::Set("PositionMarkerCarFollowsTilt", std::string("maybe"));
+  settings::Set("PositionMarkerCarLowView", std::string("maybe"));
+  TEST(position_marker::GetView() == df::Arrow3dView::MapTilt, ());
 }
 
 using MeshPtr = std::unique_ptr<fastObjMesh, decltype(&fast_obj_destroy)>;

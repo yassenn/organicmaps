@@ -17,12 +17,15 @@
 #include "coding/reader.hpp"
 #include "coding/serdes_json.hpp"
 
+#include "geometry/angles.hpp"
 #include "geometry/screenbase.hpp"
 
 #include "base/logging.hpp"
 #include "base/math.hpp"
 #include "base/scope_guard.hpp"
 #include "base/visitor.hpp"
+
+#include <QtGui/QPainter>
 
 #include <algorithm>
 #include <cmath>
@@ -119,7 +122,7 @@ std::string ProgramName(df::Arrow3d::Pass const & pass)
   return std::string(DebugPrint(pass.m_program));
 }
 
-// The arrow, and every car as it is and with a halo in another size.
+// The arrow, and every car as it is, with a halo in another size and in the other views.
 std::vector<Marker> GetMarkersAndHalos()
 {
   auto res = GetMarkers();
@@ -127,6 +130,10 @@ std::vector<Marker> GetMarkersAndHalos()
   {
     res.push_back({std::string(car.m_id) + "-halo",
                    position_marker::GetCarDecl(car, {dp::Color(0x1E, 0x96, 0xF0, 0xFF), 150 /* m_size */})});
+    res.push_back({std::string(car.m_id) + "-camera",
+                   position_marker::GetCarDecl(car, {std::nullopt, 250, df::Arrow3dView::Camera})});
+    res.push_back({std::string(car.m_id) + "-low",
+                   position_marker::GetCarDecl(car, {dp::Color(0x1E, 0x96, 0xF0, 0xFF), 250, df::Arrow3dView::Low})});
   }
   return res;
 }
@@ -542,6 +549,538 @@ glm::vec3 GetOnScreen(df::Arrow3d const & marker, ScreenBase const & screen, df:
   return glm::vec3(res) / res.w;
 }
 
+// How the camera sees a marker: all of it is taken from the matrix the marker is drawn with.
+struct Sight
+{
+  // Radians between the line of sight and the up of the marker, 0 is straight from above.
+  double m_fromAbove = 0.0;
+  // Where the camera is around the marker: 0 is in front of it, pi behind it.
+  double m_around = 0.0;
+  // Its width and height, 1 if they are as true as its length is, and how far it is from rectangular.
+  double m_width = 0.0;
+  double m_height = 0.0;
+  double m_skew = 0.0;
+};
+
+/// @param stands Where the marker is on the screen, from -1 to 1. It is drawn as in the middle and moved there.
+Sight GetSight(df::Arrow3d const & marker, ScreenBase const & screen, df::Arrow3d::Pass const & pass,
+               glm::dvec2 const & stands)
+{
+  auto const m = glm::transpose(glm::dmat4(marker.CalculateTransform(screen, pass, dp::ApiVersion::OpenGLES3).first));
+  // In pixels: the camera is as far from the screen as its angle and the height of the viewport tell.
+  m2::RectD const & viewport = screen.PixelRectIn3d();
+  double const distance = 0.5 * viewport.SizeY() / std::tan(0.5 * screen.GetAngleFOV());
+  glm::dvec4 const rows[] = {(m[0] - m[3] * stands.x) * (0.5 * viewport.SizeX() / distance),
+                             (m[1] - m[3] * stands.y) * (0.5 * viewport.SizeY() / distance), m[3]};
+  auto const toCamera = glm::transpose(glm::dmat3(glm::dvec3(rows[0]), glm::dvec3(rows[1]), glm::dvec3(rows[2])));
+  auto const & x = toCamera[0];
+  auto const & y = toCamera[1];
+  auto const & z = toCamera[2];
+  double const unit = glm::length(y);
+  glm::dvec3 const camera = -(glm::inverse(toCamera) * glm::dvec3(rows[0].w, rows[1].w, rows[2].w));
+
+  Sight res;
+  res.m_fromAbove = std::acos(-camera.z / glm::length(camera));
+  res.m_around = std::fabs(std::atan2(camera.x, camera.y));
+  res.m_width = glm::length(x) / unit;
+  res.m_height = glm::length(z) / unit;
+  res.m_skew =
+      std::max({std::fabs(glm::dot(x, y)), std::fabs(glm::dot(x, z)), std::fabs(glm::dot(y, z))}) / (unit * unit);
+  return res;
+}
+
+glm::dvec2 GetPlace(ScreenBase const & screen, m2::PointD const & pos)
+{
+  m2::PointD const p = screen.PtoP3d(screen.GtoP(pos));
+  m2::RectD const & viewport = screen.PixelRectIn3d();
+  return {2.0 * p.x / viewport.SizeX() - 1.0, 1.0 - 2.0 * p.y / viewport.SizeY()};
+}
+
+m2::PointD GetPixel(ScreenBase const & screen, glm::vec3 const & onScreen)
+{
+  m2::RectD const & viewport = screen.PixelRectIn3d();
+  return {(onScreen.x + 1.0) * 0.5 * viewport.SizeX(), (1.0 - onScreen.y) * 0.5 * viewport.SizeY()};
+}
+
+/// \returns radians on the screen between the marker and the road to |azimuth| under it.
+double GetTurnFromRoad(df::Arrow3d const & marker, ScreenBase const & screen, df::Arrow3d::Pass const & pass,
+                       m2::PointD const & pos, double azimuth)
+{
+  auto const rear = GetPixel(screen, GetOnScreen(marker, screen, pass, {0.0f, -0.05f, 0.0f}));
+  auto const front = GetPixel(screen, GetOnScreen(marker, screen, pass, {0.0f, 0.05f, 0.0f}));
+  m2::PointD const step = m2::PointD(std::sin(azimuth), std::cos(azimuth)) * (4.0 * screen.GetScale());
+  auto const roadRear = screen.PtoP3d(screen.GtoP(pos - step));
+  auto const roadFront = screen.PtoP3d(screen.GtoP(pos + step));
+  double const turn = ang::AngleTo(rear, front) - ang::AngleTo(roadRear, roadFront);
+  return std::fabs(std::remainder(turn, 2.0 * math::pi));
+}
+
+// The map tilted by hand, with |pos| in this pixel of the viewport.
+ScreenBase MakeTiltedScreen(m2::PointD const & pos, double tilt, m2::RectI const & size, m2::PointD const & pixel,
+                            double zoom = 18.0, double angle = 0.0)
+{
+  ScreenBase screen;
+  screen.OnSize(size);
+  screen.SetFromParams(pos, angle, df::GetScreenScale(zoom));
+  if (tilt > 0.0)
+    screen.ApplyPerspective(tilt, tilt, math::pi / 3.0);
+  screen.MatchGandP3d(pos, pixel);
+  return screen;
+}
+
+// The largest one is the most that the map can be tilted by hand.
+std::vector<double> GetTilts()
+{
+  std::vector<double> res;
+  for (double const degrees : {0.0, 10.0, 20.0, 30.0, 40.0})
+    res.push_back(math::DegToRad(degrees));
+  res.push_back(ScreenBase::GetMaxManualTilt());
+  return res;
+}
+
+// The marker on a map that is only squares and a road along it.
+QImage DrawOnRoad(ScreenBase const & screen, m2::PointD const & pos, double azimuth, df::Arrow3dCustomDecl const & decl,
+                  double roadWidth)
+{
+  dp::Color const bg(drule::GetCurrentRules().GetBgColor(17), 255);
+  QColor const ground(bg.GetRed(), bg.GetGreen(), bg.GetBlue());
+  bool const isDark = ground.lightness() < 128;
+  int const width = static_cast<int>(screen.PixelRectIn3d().SizeX());
+  int const height = static_cast<int>(screen.PixelRectIn3d().SizeY());
+  QImage map(width, height, QImage::Format_RGB32);
+  map.fill(ground);
+  QPainter painter(&map);
+  painter.setRenderHint(QPainter::Antialiasing);
+
+  // Pixels of the map plane along the road and to its right-hand side.
+  m2::PointD const along = m2::PointD(std::sin(azimuth), std::cos(azimuth)) * screen.GetScale();
+  m2::PointD const right(along.y, -along.x);
+  // Close to the horizon the lines are endless.
+  auto const isSeen = [&](double x, double y)
+  {
+    m2::PointD const plane = screen.GtoP(pos + right * x + along * y);
+    m2::PointD const p = screen.PtoP3d(plane);
+    return !screen.IsReverseProjection3d(plane) && std::fabs(p.x) < 4.0 * width && std::fabs(p.y) < 4.0 * height;
+  };
+  auto const at = [&](double x, double y)
+  {
+    m2::PointD const p = screen.PtoP3d(screen.GtoP(pos + right * x + along * y));
+    return QPointF(p.x, p.y);
+  };
+  double constexpr kStep = 50.0;
+  int constexpr kCount = 24;
+  for (int k = -kCount; k < kCount; ++k)
+  {
+    if (!isSeen(-0.5 * roadWidth, k * kStep) || !isSeen(0.5 * roadWidth, k * kStep) ||
+        !isSeen(-0.5 * roadWidth, (k + 1) * kStep) || !isSeen(0.5 * roadWidth, (k + 1) * kStep))
+      continue;
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(isDark ? QColor(70, 84, 110) : QColor(190, 198, 208));
+    QPointF const road[] = {at(-0.5 * roadWidth, k * kStep), at(0.5 * roadWidth, k * kStep),
+                            at(0.5 * roadWidth, (k + 1) * kStep), at(-0.5 * roadWidth, (k + 1) * kStep)};
+    painter.drawPolygon(road, 4);
+  }
+  painter.setPen(QPen(isDark ? QColor(110, 122, 140) : QColor(128, 140, 150), 1.5));
+  for (int i = -kCount; i <= kCount; ++i)
+  {
+    for (int k = -kCount; k < kCount; ++k)
+    {
+      if (isSeen(i * kStep, k * kStep) && isSeen(i * kStep, (k + 1) * kStep))
+        painter.drawLine(at(i * kStep, k * kStep), at(i * kStep, (k + 1) * kStep));
+      if (isSeen(k * kStep, i * kStep) && isSeen((k + 1) * kStep, i * kStep))
+        painter.drawLine(at(k * kStep, i * kStep), at((k + 1) * kStep, i * kStep));
+    }
+  }
+  painter.end();
+
+  QImage drawn[2];
+  for (int i : {0, 1})
+  {
+    df::test_support::ShapeTestFixture fixture;
+    fixture.Render("marker-on-road", width, height, [&](df::test_support::ShapeTestFixture & f)
+    {
+      f.SetBackground(i == 0 ? dp::Color::Black() : dp::Color::White());
+      auto const shape = TakeOverOnRender(f, LoadOnBackend(f, decl));
+      shape->SetPosition(pos);
+      shape->SetAzimuth(azimuth);
+      f.AddDrawing([shape, screen](auto context, auto programs)
+      { shape->Render(context, programs, screen, true /* routingMode */); });
+      if (i == 0 && screen.isPerspective())
+      {
+        auto const body = shape->GetPasses(true, true).back();
+        auto const sight = GetSight(*shape, screen, body, GetPlace(screen, pos));
+        LOG(LINFO,
+            ("Map", math::RadToDeg(screen.GetRotationAngle()), "car seen from", math::RadToDeg(sight.m_fromAbove),
+             "around", math::RadToDeg(sight.m_around), "height", sight.m_height, "width", sight.m_width,
+             "turned from the road", math::RadToDeg(GetTurnFromRoad(*shape, screen, body, pos, azimuth))));
+      }
+    });
+    drawn[i] = fixture.GetLastImage().convertToFormat(QImage::Format_RGB32);
+  }
+  if (drawn[0].isNull())
+    return {};  // No usable GL here.
+  // How much of the ground shows through is what differs between the two.
+  for (int y = 0; y < height; ++y)
+  {
+    for (int x = 0; x < width; ++x)
+    {
+      QColor const black = drawn[0].pixelColor(x, y);
+      double const through = (drawn[1].pixelColor(x, y).green() - black.green()) / 255.0;
+      if (through >= 1.0)
+        continue;
+      QColor const under = map.pixelColor(x, y);
+      auto const mix = [&](int over, int below)
+      { return math::Clamp(static_cast<int>(over + through * below), 0, 255); };
+      map.setPixelColor(
+          x, y,
+          QColor(mix(black.red(), under.red()), mix(black.green(), under.green()), mix(black.blue(), under.blue())));
+    }
+  }
+  return map;
+}
+
+// How far off its top a marker is to be seen, in radians.
+double GetWantedAngle(df::Arrow3dView view, ScreenBase const & screen, m2::PointD const & pixel)
+{
+  double const tilt = screen.GetRotationAngle();
+  switch (view)
+  {
+  case df::Arrow3dView::MapTilt: return tilt;
+  case df::Arrow3dView::Low: return 1.28 * tilt;
+  case df::Arrow3dView::Camera: break;
+  }
+  // The angle between the line of sight through this pixel and the normal of the map.
+  m2::RectD const & viewport = screen.PixelRectIn3d();
+  glm::dvec3 const toCamera(viewport.Center().x - pixel.x, pixel.y - viewport.Center().y,
+                            0.5 * viewport.SizeY() / std::tan(0.5 * screen.GetAngleFOV()));
+  return std::acos(glm::dot(glm::normalize(toCamera), glm::dvec3(0.0, std::sin(tilt), std::cos(tilt))));
+}
+
+UNIT_TEST(PositionMarkerGpu_CarIsSeenAsTheMapIsTilted)
+{
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+  SetStyle(MapStyleVehicleDay3d);
+
+  double constexpr kAngleEps = math::DegToRad(0.1);
+  m2::PointD const pos(1.0, 40.0);
+  auto tilts = GetTilts();
+  tilts.insert(tilts.begin() + 1, {math::DegToRad(0.2), math::DegToRad(2.0)});
+  df::test_support::ShapeTestFixture fixture;
+  fixture.Render("marker-tilt", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+  {
+    for (auto const & marker : GetMarkersAndHalos())
+    {
+      auto const shape = TakeOverOnRender(f, LoadOnBackend(f, marker.m_decl));
+      auto const view = marker.m_decl.m_view;
+      bool const isByCamera = view == df::Arrow3dView::Camera;
+      shape->SetPosition(pos);
+      for (auto const & size : {m2::RectI(0, 0, 1080, 2400), {0, 0, 2400, 1080}, {0, 0, 1920, 720}})
+      {
+        // The last but one is where the car is in navigation.
+        for (auto const & place : {m2::PointD(0.5, 0.5), {0.5, 0.3}, {0.2, 0.6}, {0.85, 0.7}, {0.5, 0.85}, {0.1, 0.9}})
+        {
+          m2::PointD const pixel(place.x * size.SizeX(), place.y * size.SizeY());
+          for (double const mapAngle : {0.0, 0.7})
+          {
+            std::map<int, std::vector<m2::PointD>> flat;  // For every heading.
+            for (double const tilt : tilts)
+            {
+              auto const screen = MakeTiltedScreen(pos, tilt, size, pixel, 18.0, mapAngle);
+              auto const stands = screen.PtoP3d(screen.GtoP(pos));
+              for (int degrees = 0; degrees < 360; degrees += 45)
+              {
+                double const onScreen = math::DegToRad(degrees);
+                double const azimuth = onScreen - mapAngle;
+                shape->SetAzimuth(azimuth);
+                auto const passes = shape->GetPasses(screen.isPerspective(), true /* routingMode */);
+                auto const what = marker.m_name + " " + DebugPrint(size) + " " + DebugPrint(place) + " tilt " +
+                                  std::to_string(math::RadToDeg(tilt)) + " heading " + std::to_string(degrees);
+
+                // It stands where the position is, and goes along its road.
+                auto const & body = passes.back();
+                auto const center = GetPixel(screen, GetOnScreen(*shape, screen, body, {0.0f, 0.0f, 0.0f}));
+                TEST_LESS(center.Length(stands), 0.1, (what));
+                TEST_LESS(GetTurnFromRoad(*shape, screen, body, pos, azimuth), math::DegToRad(0.5), (what));
+
+                if (shape->IsFlat())
+                {
+                  // The arrow lies on the map.
+                  auto const onMap = [&](glm::vec3 const & point)
+                  {
+                    return screen.P3dtoP(GetPixel(screen, GetOnScreen(*shape, screen, body, point))) - screen.GtoP(pos);
+                  };
+                  auto const front = onMap({0.0f, 1.0f, 0.0f});
+                  auto const right = onMap({1.0f, 0.0f, 0.0f});
+                  TEST_ALMOST_EQUAL_ABS(front.Length() / right.Length(), 1.0, 0.01, (what));
+                  TEST_LESS(std::fabs(m2::DotProduct(front.Normalize(), right.Normalize())), 0.01, (what));
+                  continue;
+                }
+
+                // Straight from above, and no jump from the flat map, which has no perspective, to the first tilt:
+                // neither of the ends nor of the sides nor of the roof.
+                glm::vec3 const points[] = {{0.0f, 1.7f, 0.0f},
+                                            {0.0f, -1.1f, 0.0f},
+                                            {0.6f, 0.0f, 0.0f},
+                                            {-0.6f, 0.0f, 0.0f},
+                                            {0.0f, 0.0f, -1.0f}};
+                if (tilt == 0.0)
+                {
+                  for (auto const & point : points)
+                    flat[degrees].push_back(GetPixel(screen, GetOnScreen(*shape, screen, body, point)) - stands);
+                }
+                else if (tilt < math::DegToRad(1.0) && !isByCamera)
+                {
+                  for (size_t i = 0; i < std::size(points); ++i)
+                  {
+                    auto const now = GetPixel(screen, GetOnScreen(*shape, screen, body, points[i])) - stands;
+                    TEST_LESS(now.Length(flat[degrees][i]), 2.0, (what, i, now, flat[degrees][i]));
+                  }
+                }
+                if (tilt == 0.0)
+                  continue;
+
+                for (auto const & pass : passes)
+                {
+                  auto const sight =
+                      GetSight(*shape, screen, pass, isByCamera ? glm::dvec2(0.0, 0.0) : GetPlace(screen, pos));
+                  TEST_ALMOST_EQUAL_ABS(sight.m_width, 1.0, 0.005, (what));
+                  TEST_ALMOST_EQUAL_ABS(sight.m_height, 1.0, 0.005, (what));
+                  TEST_LESS(sight.m_skew, 0.005, (what));
+                  // No part of it is cut off by the near or the far plane.
+                  for (float const x : {-0.9f, 0.9f})
+                  {
+                    for (float const y : {-1.6f, 2.1f})
+                    {
+                      for (float const z : {-1.4f, 0.0f})
+                      {
+                        auto const depth = GetOnScreen(*shape, screen, pass, {x, y, z}).z;
+                        TEST_GREATER(depth, 0.0f, (what));
+                        TEST_LESS(depth, 0.99f, (what));
+                      }
+                    }
+                  }
+                  // The outline and the halo are also drawn higher up, where the sight line is another one.
+                  if (pass.m_lift == 0.0f)
+                    TEST_ALMOST_EQUAL_ABS(sight.m_fromAbove, GetWantedAngle(view, screen, stands), kAngleEps, (what));
+                  // The camera of the map does see the front of what is low on the screen.
+                  if (isByCamera)
+                    continue;
+                  // Never the front of a car that drives away.
+                  if (degrees == 0 && tilt > math::DegToRad(1.0))
+                    TEST_GREATER(sight.m_around, math::pi2, (what));
+                  if (degrees == 180 && tilt > math::DegToRad(1.0))
+                    TEST_LESS(sight.m_around, math::pi2, (what));
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+// The largest cars, seen from as close as possible, at every place and leaning.
+UNIT_TEST(PositionMarkerGpu_CarIsNeverCutOrInsideOut)
+{
+  classificator::Load();
+  SCOPE_GUARD(reset, &ResetAfterTest);
+
+  m2::PointD const pos(1.0, 40.0);
+  struct Display
+  {
+    m2::RectI m_size;
+    double m_visualScale;
+  };
+  for (auto const & display :
+       {Display{{0, 0, 1080, 2400}, 3.0}, {{0, 0, 2400, 1080}, 3.0}, {{0, 0, 1920, 720}, 1.5}, {{0, 0, 800, 480}, 1.0}})
+  {
+    df::VisualParams::Init(display.m_visualScale, 1024 /* tileSize */);
+    SetStyle(MapStyleVehicleDay3d);
+    df::test_support::ShapeTestFixture fixture;
+    fixture.Render("marker-cut", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+    {
+      for (auto const view : {df::Arrow3dView::Camera, df::Arrow3dView::MapTilt, df::Arrow3dView::Low})
+      {
+        position_marker::CarLook const look{dp::Color(0x1E, 0x96, 0xF0, 0xFF), position_marker::kMaxCarSize, view};
+        auto const shape =
+            TakeOverOnRender(f, LoadOnBackend(f, position_marker::GetCarDecl(position_marker::kCars[0], look)));
+        shape->SetPosition(pos);
+        auto const passes = shape->GetPasses(true /* isPerspective */, true /* routingMode */);
+        for (double const zoom : {17.0, 21.0})
+        {
+          for (double const tilt : GetTilts())
+          {
+            if (tilt == 0.0)
+              continue;
+            for (auto const & place : {m2::PointD(0.5, 0.05), {0.1, 0.1}, {0.5, 0.5}, {0.9, 0.7}, {0.5, 0.93}})
+            {
+              m2::PointD const pixel(place.x * display.m_size.SizeX(), place.y * display.m_size.SizeY());
+              auto const screen = MakeTiltedScreen(pos, tilt, display.m_size, pixel, zoom);
+              for (int degrees = 0; degrees < 360; degrees += 45)
+              {
+                shape->SetAzimuth(math::DegToRad(degrees));
+                for (double const pitch : {-0.2, 0.0, 0.2})
+                {
+                  shape->SetPitch(pitch);
+                  auto const what = DebugPrint(display.m_size) + " view " + std::to_string(static_cast<int>(view)) +
+                                    " zoom " + std::to_string(zoom) + " tilt " + std::to_string(math::RadToDeg(tilt)) +
+                                    " " + DebugPrint(place) + " heading " + std::to_string(degrees) + " pitch " +
+                                    std::to_string(pitch);
+                  for (auto const & pass : passes)
+                  {
+                    auto const [transform, normals] =
+                        shape->CalculateTransform(screen, pass, dp::ApiVersion::OpenGLES3);
+                    for (float const x : {-0.9f, 0.9f})
+                    {
+                      for (float const y : {-1.6f, 2.1f})
+                      {
+                        for (float const z : {-1.4f, 0.0f})
+                        {
+                          auto const p = transform * glm::vec4(x, y, z, 1.0f);
+                          TEST_GREATER(p.z, 0.0f, (what));
+                          TEST_LESS(p.z, p.w, (what));
+                        }
+                      }
+                    }
+
+                    // The light and the soft edges need the true direction to the camera, else the car is not drawn.
+                    auto const rows = glm::transpose(glm::dmat4(transform));
+                    auto const toScreen =
+                        glm::transpose(glm::dmat3(glm::dvec3(rows[0]), glm::dvec3(rows[1]), glm::dvec3(rows[3])));
+                    glm::dvec3 const camera = -(glm::inverse(toScreen) * glm::dvec3(rows[0].w, rows[1].w, rows[3].w));
+                    glm::dvec3 const wanted = glm::normalize(glm::dmat3(glm::dmat4(normals)) * camera);
+                    TEST_GREATER(glm::dot(wanted, glm::normalize(glm::dvec3(normals[3]))), 0.999, (what));
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+}
+
+UNIT_TEST(PositionMarkerGpu_CarLeansCalmlyOnSteepRoad)
+{
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+  SetStyle(MapStyleVehicleDay3d);
+
+  m2::PointD const pos(1.0, 40.0);
+  m2::RectI const size(0, 0, 1080, 2400);
+  m2::PointD const pixel(540.0, 2040.0);
+  df::test_support::ShapeTestFixture fixture;
+  fixture.Render("marker-lean", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+  {
+    for (auto const & marker : GetMarkersAndHalos())
+    {
+      auto const shape = TakeOverOnRender(f, LoadOnBackend(f, marker.m_decl));
+      if (shape->IsFlat())
+        continue;
+      auto const view = marker.m_decl.m_view;
+      shape->SetPosition(pos);
+      shape->SetAzimuth(0.0);
+      auto const body = shape->GetPasses(true, true).back();
+      for (double const tilt : GetTilts())
+      {
+        if (tilt == 0.0)
+          continue;
+        for (double const grade : {0.0, 0.05, 0.4, -0.05, -0.4})
+        {
+          shape->SetPitch(df::Arrow3d::GetPitchForGrade(grade));
+          auto const screen = MakeTiltedScreen(pos, tilt, size, pixel);
+          auto const sight = GetSight(*shape, screen, body,
+                                      view == df::Arrow3dView::Camera ? glm::dvec2(0.0, 0.0) : GetPlace(screen, pos));
+          auto const what =
+              marker.m_name + " " + std::to_string(grade) + " tilt " + std::to_string(math::RadToDeg(tilt));
+          TEST_ALMOST_EQUAL_ABS(sight.m_height, 1.0, 0.005, (what));
+          if (view == df::Arrow3dView::Camera)
+            continue;
+          // From behind on every slope, a bit more from above uphill and a bit less downhill.
+          double const wanted = GetWantedAngle(view, screen, pixel);
+          TEST_GREATER(sight.m_around, 0.75 * math::pi, (what));
+          TEST_GREATER(sight.m_fromAbove, 0.74 * wanted, (what));
+          TEST_LESS(sight.m_fromAbove, 1.27 * wanted, (what));
+          TEST_LESS(sight.m_fromAbove, math::DegToRad(85.0), (what));
+          if (grade != 0.0)
+            TEST_EQUAL(sight.m_fromAbove < wanted, grade > 0.0, (what));
+        }
+      }
+    }
+  });
+}
+
+// Not a check: pictures to look at, with ARROW_TEST_IMAGES only.
+UNIT_TEST(PositionMarkerGpu_TiltPictures)
+{
+  char const * dir = std::getenv("ARROW_TEST_IMAGES");
+  if (dir == nullptr)
+    return;
+  classificator::Load();
+  SCOPE_GUARD(reset, &ResetAfterTest);
+
+  m2::PointD const pos(1.0, 40.0);
+  dp::Color const halo(0x1E, 0x96, 0xF0, 0xFF);
+  auto const draw = [&](std::string const & name, double tilt, m2::RectI const & size, m2::PointD const & pixel,
+                        double azimuth, int percent, position_marker::Car const & car,
+                        df::Arrow3dView view = df::Arrow3dView::MapTilt)
+  {
+    // Every picture takes seconds: ARROW_TEST_NAMES is the beginning of the names to draw.
+    if (char const * names = std::getenv("ARROW_TEST_NAMES"); names != nullptr && !name.starts_with(names))
+      return;
+    auto const screen = MakeTiltedScreen(pos, tilt, size, pixel);
+    auto const decl = position_marker::GetCarDecl(car, {halo, percent, view});
+    double const roadWidth = df::VisualParams::Instance().GetVisualScale() * 0.45 * std::max(percent, 100);
+    LOG(LINFO, (name));
+    DrawOnRoad(screen, pos, math::DegToRad(azimuth), decl, roadWidth)
+        .save(QString::fromStdString(std::string(dir) + "/tilt-" + name + ".png"));
+  };
+  auto const degrees = [](double tilt) { return std::to_string(math::iround(math::RadToDeg(tilt))); };
+
+  // Where the car is in navigation: over the bar at the bottom of a phone, and on the screen of a car.
+  m2::RectI const phone(0, 0, 1080, 2400);
+  m2::PointD const onPhone(540.0, 2400.0 - 360.0);
+  m2::RectI const wide(0, 0, 1920, 720);
+  m2::PointD const onWide(960.0, 720.0 - 156.0);
+  double const maxTilt = ScreenBase::GetMaxManualTilt();
+  auto const & peugeot = position_marker::kCars[0];
+
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SetStyle(MapStyleVehicleDay3d);
+  for (double const tilt : GetTilts())
+    for (int const percent : {100, 250})
+      draw("away-" + std::to_string(percent) + "-" + degrees(tilt), tilt, phone, onPhone, 0.0, percent, peugeot);
+  for (auto const & [name, view] : {std::pair("camera", df::Arrow3dView::Camera),
+                                    {"tilt", df::Arrow3dView::MapTilt},
+                                    {"low", df::Arrow3dView::Low}})
+  {
+    auto const prefix = std::string("view-") + name + "-";
+    for (double const tilt : {0.0, math::DegToRad(20.0), math::DegToRad(40.0), maxTilt})
+      draw(prefix + degrees(tilt), tilt, phone, onPhone, 0.0, 250, peugeot, view);
+    for (int const azimuth : {90, 180})
+      draw(prefix + "turned-" + std::to_string(azimuth), maxTilt, phone, onPhone, azimuth, 250, peugeot, view);
+  }
+  for (double const tilt : {math::DegToRad(30.0), maxTilt})
+    for (int const azimuth : {45, 90, 180})
+      draw("turned-" + std::to_string(azimuth) + "-" + degrees(tilt), tilt, phone, onPhone, azimuth, 250, peugeot);
+  for (auto const & car : position_marker::kCars)
+    draw("car-" + std::string(car.m_id), maxTilt, phone, onPhone, 0.0, 250, car);
+  SetStyle(MapStyleVehicleNight3d);
+  for (auto const & car : position_marker::kCars)
+    draw("night-" + std::string(car.m_id), maxTilt, phone, onPhone, 0.0, 250, car);
+
+  df::VisualParams::Init(1.5 /* visualScale */, 1024 /* tileSize */);
+  SetStyle(MapStyleVehicleDay3d);
+  for (double const tilt : {math::DegToRad(30.0), maxTilt})
+    for (int const percent : {100, 250})
+      draw("wide-" + std::to_string(percent) + "-" + degrees(tilt), tilt, wide, onWide, 0.0, percent, peugeot);
+}
+
 UNIT_TEST(PositionMarkerGpu_OnlyCarsAreTurnedByTheSlope)
 {
   classificator::Load();
@@ -594,12 +1133,13 @@ UNIT_TEST(PositionMarkerGpu_OnlyCarsAreTurnedByTheSlope)
       glm::vec3 const rear{0.0f, -0.84f, 0.0f};  // The rear wheels.
       float const levelFront = getHeightOnScreen(0.0, front);
       float const levelRear = getHeightOnScreen(0.0, rear);
+      float const kEps = 0.02f * std::max(1.0f, marker.m_decl.m_scale.x);
       // Climbing the front goes up, descending the rear does. The other end stays on the map and does not sink.
       TEST_GREATER(getHeightOnScreen(kClimb, front), levelFront + 0.01, (marker.m_name));
       TEST_GREATER_OR_EQUAL(getHeightOnScreen(kClimb, rear), levelRear, (marker.m_name));
-      TEST_LESS(getHeightOnScreen(kClimb, rear), levelRear + 0.02, (marker.m_name));
+      TEST_LESS(getHeightOnScreen(kClimb, rear), levelRear + kEps, (marker.m_name));
       TEST_GREATER(getHeightOnScreen(-kClimb, rear), levelRear + 0.01, (marker.m_name));
-      TEST_LESS(std::fabs(getHeightOnScreen(-kClimb, front) - levelFront), 0.02, (marker.m_name));
+      TEST_LESS(std::fabs(getHeightOnScreen(-kClimb, front) - levelFront), kEps, (marker.m_name));
     }
   });
 }

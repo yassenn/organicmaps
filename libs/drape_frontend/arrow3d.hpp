@@ -57,6 +57,7 @@ public:
     bool m_enableOutline = true;
     std::optional<dp::Color> m_outlineColor;
     std::optional<dp::Color> m_haloColor;
+    Arrow3dView m_view = Arrow3dView::MapTilt;
   };
 
   /// One draw call of the marker.
@@ -167,5 +168,6 @@ private:
   bool m_enableOutline = true;
   std::optional<dp::Color> const m_outlineColor;
   std::optional<dp::Color> const m_haloColor;
+  Arrow3dView const m_view;
 };
 }  // namespace df

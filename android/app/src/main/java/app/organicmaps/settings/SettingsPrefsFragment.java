@@ -492,6 +492,19 @@ public class SettingsPrefsFragment
       return true;
     });
 
+    // The low view is a kind of following the tilt: prefs_main.xml disables it with it.
+    final TwoStatePreference followTilt = getPreference(getString(R.string.pref_marker_follow_tilt));
+    followTilt.setOnPreferenceChangeListener((preference, newValue) -> {
+      PositionMarker.followTilt((Boolean) newValue);
+      return true;
+    });
+
+    final TwoStatePreference lowView = getPreference(getString(R.string.pref_marker_low_view));
+    lowView.setOnPreferenceChangeListener((preference, newValue) -> {
+      PositionMarker.enableLowView((Boolean) newValue);
+      return true;
+    });
+
     final TwoStatePreference halo = getPreference(getString(R.string.pref_marker_halo));
     halo.setOnPreferenceChangeListener((preference, newValue) -> {
       PositionMarker.enableHalo((Boolean) newValue);
@@ -549,6 +562,14 @@ public class SettingsPrefsFragment
     size.setVisible(isCar);
     if (mNewCarSize == null)
       size.setValue(PositionMarker.getCarSize());
+
+    final TwoStatePreference followTilt = getPreference(getString(R.string.pref_marker_follow_tilt));
+    followTilt.setVisible(isCar);
+    followTilt.setChecked(PositionMarker.isTiltFollowed());
+
+    final TwoStatePreference lowView = getPreference(getString(R.string.pref_marker_low_view));
+    lowView.setVisible(isCar);
+    lowView.setChecked(PositionMarker.isLowViewEnabled());
 
     final TwoStatePreference halo = getPreference(getString(R.string.pref_marker_halo));
     halo.setVisible(isCar);

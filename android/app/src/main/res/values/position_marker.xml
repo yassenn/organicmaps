@@ -35,6 +35,12 @@
   <string name="pref_marker_car_size" translatable="false">PositionMarkerCarSize</string>
   <string name="pref_marker_car_size_title">Car size (%)</string>
   <string name="marker_car_size_reset">Reset to 100%</string>
+  <string name="pref_marker_follow_tilt" translatable="false">PositionMarkerCarFollowsTilt</string>
+  <string name="pref_marker_follow_tilt_title">Car follows the map\'s tilt</string>
+  <string name="pref_marker_follow_tilt_summary">See more of the back of the car as the map tilts.</string>
+  <string name="pref_marker_low_view" translatable="false">PositionMarkerCarLowView</string>
+  <string name="pref_marker_low_view_title">Lower car view</string>
+  <string name="pref_marker_low_view_summary">On a tilted map, see the car from lower down, like in a racing game.</string>
   <string name="pref_marker_halo" translatable="false">PositionMarkerHalo</string>
   <string name="pref_marker_halo_title">Halo around the car</string>
   <string name="pref_marker_halo_summary">A soft glow in the color you choose</string>

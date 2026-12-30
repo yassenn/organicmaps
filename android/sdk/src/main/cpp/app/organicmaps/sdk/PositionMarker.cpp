@@ -16,7 +16,7 @@ void Change(Fn && change)
   change();
   auto const now = position_marker::GetDecl();
   if (now.m_arrowMeshPath != before.m_arrowMeshPath || now.m_haloColor != before.m_haloColor ||
-      now.m_scale != before.m_scale)
+      now.m_scale != before.m_scale || now.m_view != before.m_view)
     frm()->UpdatePositionMarker();
 }
 }  // namespace
@@ -86,6 +86,26 @@ JNIEXPORT jint Java_app_organicmaps_sdk_PositionMarker_nativeGetCarSize(JNIEnv *
 JNIEXPORT void Java_app_organicmaps_sdk_PositionMarker_nativeSetCarSize(JNIEnv *, jclass, jint percent)
 {
   Change([percent] { position_marker::SetCarSize(percent); });
+}
+
+JNIEXPORT jboolean Java_app_organicmaps_sdk_PositionMarker_nativeIsTiltFollowed(JNIEnv *, jclass)
+{
+  return position_marker::IsTiltFollowed();
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_PositionMarker_nativeFollowTilt(JNIEnv *, jclass, jboolean follow)
+{
+  Change([follow] { position_marker::FollowTilt(follow); });
+}
+
+JNIEXPORT jboolean Java_app_organicmaps_sdk_PositionMarker_nativeIsLowViewEnabled(JNIEnv *, jclass)
+{
+  return position_marker::IsLowViewEnabled();
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_PositionMarker_nativeEnableLowView(JNIEnv *, jclass, jboolean enable)
+{
+  Change([enable] { position_marker::EnableLowView(enable); });
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_PositionMarker_nativeSetConnectedCar(JNIEnv * env, jclass, jstring id)
