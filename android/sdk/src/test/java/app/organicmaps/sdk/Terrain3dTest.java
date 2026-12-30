@@ -24,4 +24,14 @@ public class Terrain3dTest
     assertEquals(2, Terrain3d.levelOf(1.4));
     assertEquals(3, Terrain3d.levelOf(4.0));
   }
+
+  @Test
+  public void buildingsLevelIsTheNearestHeight()
+  {
+    assertEquals(Terrain3d.DEFAULT_BUILDINGS_HEIGHT_LEVEL, Terrain3d.buildingsLevelOf(1.0));
+    assertEquals(1, Terrain3d.buildingsLevelOf(1.5));
+    assertEquals(2, Terrain3d.buildingsLevelOf(2.1));
+    assertEquals(3, Terrain3d.buildingsLevelOf(4.0));
+    assertEquals(0, Terrain3d.buildingsLevelOf(0.2));
+  }
 }

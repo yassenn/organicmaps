@@ -350,6 +350,7 @@ ScreenBase const & UserEventStream::ProcessEvents(bool & modelViewChanged, bool 
   }
 
   m_navigator.SetHeights(m_heights, m_heightExaggeration, m_heightAnchor, m_isHeightAnchorOnRoad);
+  m_navigator.SetBuildingsScale(m_buildingsScale);
   return m_navigator.Screen();
 }
 

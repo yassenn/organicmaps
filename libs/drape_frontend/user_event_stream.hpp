@@ -462,6 +462,8 @@ public:
   /// The 3D terrain: the heights that every screen of the stream carries from the next ProcessEvents() on,
   /// see ScreenBase::SetHeights() and SetHeightAnchor().
   void SetHeights(std::shared_ptr<m2::HeightField const> heights, double exaggeration);
+  /// See ScreenBase::SetBuildingsScale(). Of the screens from the next ProcessEvents() on.
+  void SetBuildingsScale(double scale) { m_buildingsScale = scale; }
   void SetHeightAnchor(std::optional<m2::PointD> const & viewportPixel, bool isOnRoad);
   m2::RectD const & GetVisibleViewport() const;
 
@@ -613,6 +615,7 @@ private:
   Navigator m_navigator;
   std::shared_ptr<m2::HeightField const> m_heights;
   double m_heightExaggeration = 1.0;
+  double m_buildingsScale = 1.0;
   std::optional<m2::PointD> m_heightAnchor;
   bool m_isHeightAnchorOnRoad = false;
   base::Timer m_touchTimer;

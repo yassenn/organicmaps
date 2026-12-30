@@ -26,6 +26,17 @@ JNIEXPORT void Java_app_organicmaps_sdk_Terrain3d_nativeSet(JNIEnv *, jclass, jb
   frm()->Set3dTerrain(enabled, exaggeration);
 }
 
+JNIEXPORT jdouble Java_app_organicmaps_sdk_Terrain3d_nativeGetBuildingsHeightScale(JNIEnv *, jclass)
+{
+  return Framework::LoadBuildingsHeightScale();
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Terrain3d_nativeSetBuildingsHeightScale(JNIEnv *, jclass, jdouble scale)
+{
+  Framework::SaveBuildingsHeightScale(scale);
+  frm()->SetBuildingsHeightScale(scale);
+}
+
 JNIEXPORT jboolean Java_app_organicmaps_sdk_Terrain3d_nativeIsThirdPersonView(JNIEnv *, jclass)
 {
   return Framework::LoadThirdPersonView();

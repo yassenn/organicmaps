@@ -710,6 +710,18 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     break;
   }
 
+  case Message::Type::SetBuildingsScale:
+  {
+    ref_ptr<SetBuildingsScaleMessage> const msg = message;
+    m_userEventStream.SetBuildingsScale(msg->GetScale());
+    // The screen is the same for the comparison, but its buildings and what stands on their roofs are not.
+    m_isBuildingsScaleChanged = true;
+    m_frameData.m_forceFullRedrawNextFrame = true;
+    m_overlayTree->InvalidateOnNextFrame();
+    m_searchMarkTextOverlayTree->InvalidateOnNextFrame();
+    break;
+  }
+
   case Message::Type::SetThirdPersonView:
   {
     ref_ptr<SetThirdPersonViewMessage> const msg = message;
@@ -1919,6 +1931,12 @@ void FrontendRenderer::RenderFrame()
 
   if (m_finishTexturesInitialization)
     UpdateTerrain(modelView);
+
+  if (m_isBuildingsScaleChanged)
+  {
+    m_isBuildingsScaleChanged = false;
+    RefreshZScale(modelView);
+  }
 
   // Check for a frame is active.
   bool isActiveFrame = modelViewChanged || viewportChanged || needActiveFrame;

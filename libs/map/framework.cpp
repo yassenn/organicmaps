@@ -112,6 +112,9 @@ std::string_view constexpr kThirdPersonViewKey = "ThirdPersonView";
 std::string_view constexpr kTerrain3dExaggerationKey = "Terrain3dExaggeration";
 double constexpr kMinTerrainExaggeration = 0.25;
 double constexpr kMaxTerrainExaggeration = 4.0;
+std::string_view constexpr kBuildingsHeightScaleKey = "BuildingsHeightScale";
+double constexpr kMinBuildingsHeightScale = 1.0;
+double constexpr kMaxBuildingsHeightScale = 4.0;
 std::string_view constexpr kAllowAutoZoom = "AutoZoom";
 std::string_view constexpr kTrafficEnabledKey = "TrafficEnabled";
 std::string_view constexpr kTransitSchemeEnabledKey = "TransitSchemeEnabled";
@@ -1917,6 +1920,7 @@ void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFac
   Load3dTerrain(isTerrain3d, terrainExaggeration);
   Set3dTerrain(isTerrain3d, terrainExaggeration);
   SetThirdPersonView(LoadThirdPersonView());
+  SetBuildingsHeightScale(LoadBuildingsHeightScale());
 
   ApplyMapLanguageCode(GetMapLanguageCode());
 
@@ -3253,6 +3257,25 @@ void Framework::Load3dTerrain(bool & enabled, double & exaggeration)
   if (!settings::Get(kTerrain3dExaggerationKey, exaggeration))
     exaggeration = 1.0;
   exaggeration = math::Clamp(exaggeration, kMinTerrainExaggeration, kMaxTerrainExaggeration);
+}
+
+void Framework::SetBuildingsHeightScale(double scale)
+{
+  if (m_drapeEngine != nullptr)
+    m_drapeEngine->SetBuildingsScale(math::Clamp(scale, kMinBuildingsHeightScale, kMaxBuildingsHeightScale));
+}
+
+void Framework::SaveBuildingsHeightScale(double scale)
+{
+  settings::Set(kBuildingsHeightScaleKey, scale);
+}
+
+double Framework::LoadBuildingsHeightScale()
+{
+  double scale = 1.0;
+  if (!settings::Get(kBuildingsHeightScaleKey, scale))
+    return 1.0;
+  return math::Clamp(scale, kMinBuildingsHeightScale, kMaxBuildingsHeightScale);
 }
 
 void Framework::SetThirdPersonView(bool enabled)

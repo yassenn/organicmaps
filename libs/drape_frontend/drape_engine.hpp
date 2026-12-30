@@ -200,6 +200,8 @@ public:
   void SetTerrain3d(bool isEnabled, double exaggeration);
   /// While driving the camera follows closer behind the position, see MyPositionController::SetThirdPersonView().
   void SetThirdPersonView(bool isEnabled);
+  /// How many times higher than they are the 3D buildings are drawn.
+  void SetBuildingsScale(double scale);
   /// Tilts the map as the user does by hand, radians from the view straight down.
   void SetManualTilt(double angle);
 

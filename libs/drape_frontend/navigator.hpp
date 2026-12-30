@@ -23,6 +23,8 @@ public:
 
   void OnSize(int w, int h);
 
+  /// See ScreenBase::SetBuildingsScale().
+  void SetBuildingsScale(double scale);
   /// The 3D terrain, see ScreenBase::SetHeights() and SetHeightAnchor().
   void SetHeights(std::shared_ptr<m2::HeightField const> const & heights, double exaggeration,
                   std::optional<m2::PointD> const & anchorPixel, bool isAnchorOnRoad);

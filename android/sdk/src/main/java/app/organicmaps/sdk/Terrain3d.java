@@ -10,6 +10,9 @@ public final class Terrain3d
   /** The heights the user can choose: how many times higher than usual the ground is drawn. */
   private static final double[] HEIGHTS = {0.6, 1.0, 1.6, 2.5};
   public static final int DEFAULT_HEIGHT_LEVEL = 1;
+  /** The heights of the 3D buildings the user can choose: how many times higher than they are. */
+  private static final double[] BUILDINGS_HEIGHTS = {1.0, 1.5, 2.0, 3.0};
+  public static final int DEFAULT_BUILDINGS_HEIGHT_LEVEL = 0;
 
   /** Whether the ground is drawn with its heights. On by default. */
   public static boolean isEnabled()
@@ -38,9 +41,32 @@ public final class Terrain3d
   /** The level whose height is the nearest to the given one. */
   static int levelOf(double exaggeration)
   {
+    return nearest(HEIGHTS, exaggeration);
+  }
+
+  /** The index of the chosen height of the 3D buildings, from the real one. */
+  public static int getBuildingsHeightLevel()
+  {
+    return buildingsLevelOf(nativeGetBuildingsHeightScale());
+  }
+
+  /** Saves the height of the 3D buildings and applies it to the map at once. */
+  public static void setBuildingsHeightLevel(int level)
+  {
+    nativeSetBuildingsHeightScale(BUILDINGS_HEIGHTS[Math.max(0, Math.min(level, BUILDINGS_HEIGHTS.length - 1))]);
+  }
+
+  /** The level of the buildings whose height is the nearest to the given one. */
+  static int buildingsLevelOf(double scale)
+  {
+    return nearest(BUILDINGS_HEIGHTS, scale);
+  }
+
+  private static int nearest(double[] values, double value)
+  {
     int best = 0;
-    for (int i = 1; i < HEIGHTS.length; ++i)
-      if (Math.abs(HEIGHTS[i] - exaggeration) < Math.abs(HEIGHTS[best] - exaggeration))
+    for (int i = 1; i < values.length; ++i)
+      if (Math.abs(values[i] - value) < Math.abs(values[best] - value))
         best = i;
     return best;
   }
@@ -62,6 +88,10 @@ public final class Terrain3d
   private static native double nativeGetExaggeration();
 
   private static native void nativeSet(boolean enabled, double exaggeration);
+
+  private static native double nativeGetBuildingsHeightScale();
+
+  private static native void nativeSetBuildingsHeightScale(double scale);
 
   private static native boolean nativeIsThirdPersonView();
 
