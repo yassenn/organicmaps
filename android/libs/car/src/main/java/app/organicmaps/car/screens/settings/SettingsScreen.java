@@ -108,6 +108,8 @@ public class SettingsScreen extends BaseMapScreen
 
     final Toggle.OnCheckedChangeListener listener = (unused) ->
     {
+      // As it is now: it may have changed on the phone or by a tap just before.
+      Framework.nativeGet3dMode(_3d);
       Framework.nativeSet3dMode(_3d.enabled, !_3d.buildings);
       invalidate();
     };
@@ -131,15 +133,14 @@ public class SettingsScreen extends BaseMapScreen
   @NonNull
   private Row createSharedPrefsToggle(@StringRes int titleRes, @NonNull PrefsGetter getter, @NonNull PrefsSetter setter)
   {
-    final boolean enabled = getter.get();
     final Toggle.OnCheckedChangeListener listener = (unused) ->
     {
-      setter.set(!enabled);
+      setter.set(!getter.get());
       invalidate();
     };
     final Row.Builder toggle = new Row.Builder();
     toggle.setTitle(getCarContext().getString(titleRes));
-    toggle.setToggle(new Toggle.Builder(listener).setChecked(enabled).build());
+    toggle.setToggle(new Toggle.Builder(listener).setChecked(getter.get()).build());
     return toggle.build();
   }
 }
