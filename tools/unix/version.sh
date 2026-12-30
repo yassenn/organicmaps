@@ -26,6 +26,11 @@ function init {
 
   DATE="${COUNT_AND_DATE[1]}"
   COUNT="${COUNT_AND_DATE[0]}"
+  # A branch with fewer commits that day than the version on the phone could not update it: Android refuses a lower
+  # code. MIN_VERSION_COUNT is the least count to use then.
+  if (( COUNT < ${MIN_VERSION_COUNT:-0} )); then
+    COUNT="$MIN_VERSION_COUNT"
+  fi
 }
 
 function ios_version {
