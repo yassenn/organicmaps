@@ -90,8 +90,8 @@ bool RemoveGroups(ToDo && filter, std::vector<drape_ptr<RenderGroup>> & groups, 
 
 dp::Viewport GetScaledViewport(dp::Viewport const & viewport, double scale)
 {
-  auto const toScaled = [scale](uint32_t size) { return static_cast<uint32_t>(std::ceil(size * scale)); };
-  return {0, 0, toScaled(viewport.GetWidth()), toScaled(viewport.GetHeight())};
+  return {0, 0, dp::Framebuffer::GetScaledSize(viewport.GetWidth(), scale),
+          dp::Framebuffer::GetScaledSize(viewport.GetHeight(), scale)};
 }
 
 class DebugLabelGuard
@@ -890,8 +890,8 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     m_userEventStream.SetKineticScrollEnabled(msg->IsKineticScrollEnabled());
     m_dragBoundArea = msg->AcceptBoundArea();
     // A position is chosen on the flat map.
-    AddUserEvent(make_unique_dp<ManualTiltEvent>(msg->IsEnabled() ? ManualTiltEvent::Action::Suspend
-                                                                  : ManualTiltEvent::Action::Resume));
+    m_isAddNewPlaceMode = msg->IsEnabled();
+    UpdateManualTiltAllowed();
     if (msg->IsEnabled() && msg->ShouldChangeViewport())
     {
       auto const pt = msg->GetOptionalPosition();
@@ -2138,17 +2138,19 @@ void FrontendRenderer::RenderFrame()
 
 #if !defined(SCENARIO_ENABLE) && !defined(DRAPE_MEASURER_BENCHMARK)
   // Limit fps: a phone that draws a moving map at the full rate of its screen heats up.
-  double const kFrameTime = CalculateMinFrameTime(m_myPositionController->IsModeChangeViewport(),
-                                                  m_userEventStream.IsInUserAction(), GetDetailParams(m_detailLevel));
+  bool const is3dView = m_isIsometry || modelView.isPerspective();
+  double const minFrameTime =
+      CalculateMinFrameTime(m_myPositionController->IsModeChangeViewport(), m_userEventStream.IsInUserAction(),
+                            is3dView, GetDetailParams(m_detailLevel));
   auto const ft = m_frameData.m_timer.ElapsedSeconds();
   // Only the 3D map tells whether the phone keeps up with it.
-  if (!canSuspend && isActiveFrameForScene && (m_isIsometry || modelView.isPerspective()))
+  if (!canSuspend && isActiveFrameForScene && is3dView)
     m_detailGovernor.OnFrame(ft);
   m_detailGovernor.OnTime(m_detailTimer.ElapsedSeconds());
   ApplyDetailLevel();
-  if (!canSuspend && ft < kFrameTime)
+  if (!canSuspend && ft < minFrameTime)
   {
-    auto const ms = static_cast<uint32_t>((kFrameTime - ft) * 1000);
+    auto const ms = static_cast<uint32_t>((minFrameTime - ft) * 1000);
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
   }
 #endif
@@ -2236,10 +2238,18 @@ void FrontendRenderer::RenderSingleGroup(ref_ptr<dp::GraphicsContext> context, S
   group->Render(context, make_ref(m_gpuProgramManager), modelView, m_frameValues, make_ref(m_debugRectRenderer));
 }
 
-double CalculateMinFrameTime(bool followsPosition, bool inUserAction, DetailParams const & detail)
+namespace
+{
+double constexpr kFollowingFrameTime = 1.0 / 30.0;
+double constexpr kFrameTime = 1.0 / 60.0;
+}  // namespace
+
+double CalculateMinFrameTime(bool followsPosition, bool inUserAction, bool is3dView, DetailParams const & detail)
 {
   // The map that follows the position moves by itself all the time, the fingers need a quicker answer.
-  return followsPosition && !inUserAction ? detail.m_followingFrameTime : detail.m_frameTime;
+  if (followsPosition && !inUserAction)
+    return kFollowingFrameTime;
+  return is3dView ? detail.m_frameTime : kFrameTime;
 }
 
 void FrontendRenderer::RefreshProjection(ScreenBase const & screen)
@@ -2992,7 +3002,11 @@ void FrontendRenderer::ApplyDetailLevel()
     m_terrainRenderer.SetDetail(GetDetailParams(level));
     // Otherwise the size of everything is set with the next frame.
     if (m_buildingsFramebuffer != nullptr && !m_needRestoreSize)
+    {
+      m_context->ForgetFramebuffer(make_ref(m_buildingsFramebuffer));
       ResizeBuildingsFramebuffer();
+    }
+    UpdateManualTiltAllowed();
     // The far tiles are other ones.
     m_forceUpdateScene = true;
     m_frameData.m_forceFullRedrawNextFrame = true;
@@ -3007,8 +3021,18 @@ void FrontendRenderer::ApplyDetailLevel()
 
 void FrontendRenderer::ResizeBuildingsFramebuffer()
 {
-  auto const viewport = GetScaledViewport(m_viewport, GetDetailParams(m_detailLevel).m_buildingsScale);
-  m_buildingsFramebuffer->SetSize(m_context, viewport.GetWidth(), viewport.GetHeight());
+  m_buildingsFramebuffer->SetScale(GetDetailParams(m_detailLevel).m_buildingsScale);
+  m_buildingsFramebuffer->SetSize(m_context, m_viewport.GetWidth(), m_viewport.GetHeight());
+}
+
+void FrontendRenderer::UpdateManualTiltAllowed()
+{
+  bool const isAllowed = !m_isAddNewPlaceMode && m_detailLevel != DetailLevel::Off;
+  if (m_isManualTiltAllowed == isAllowed)
+    return;
+  m_isManualTiltAllowed = isAllowed;
+  AddUserEvent(
+      make_unique_dp<ManualTiltEvent>(isAllowed ? ManualTiltEvent::Action::Resume : ManualTiltEvent::Action::Suspend));
 }
 
 void FrontendRenderer::UpdateTerrain(ScreenBase const & screen)

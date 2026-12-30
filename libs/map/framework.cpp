@@ -3264,17 +3264,17 @@ void Framework::Set3dTerrain(bool enabled, double exaggeration)
 
 void Framework::Set3dDetail(Detail3d detail)
 {
-  if (detail)
-    OnDetailLevelChanged(*detail);
-  if (m_drapeEngine == nullptr)
-    return;
-
   df::DetailMode mode;
   mode.m_fixed = detail;
   mode.m_memoryBytes = Platform::GetTotalMemory();
   int kept;
   if (settings::Get(kKeptDetail3dKey, kept))
     mode.m_kept = ToDetailLevel(kept);
+  // The automatic level comes with the next frame, until then it is taken as the one of before.
+  OnDetailLevelChanged(detail.value_or(mode.m_kept.value_or(df::DetailLevel::High)));
+  if (m_drapeEngine == nullptr)
+    return;
+
   mode.m_listener = [this, isAutomatic = !detail](df::DetailLevel level, df::DetailLevel levelToKeep)
   {
     GetPlatform().RunTask(Platform::Thread::Gui, [this, isAutomatic, level, levelToKeep]

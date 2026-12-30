@@ -92,7 +92,7 @@ public:
   /// @return How many blocks along a side a part of the relief needs: cells much smaller than the samples of the
   /// file of heights would show nothing more.
   static uint32_t CalculateBlocks(double texelSize, uint32_t maxBlocks);
-  /// Blocks of one row, one after another in the index buffer.
+  /// Blocks one after another in the index buffer.
   struct BlockRange
   {
     uint32_t m_first = 0;

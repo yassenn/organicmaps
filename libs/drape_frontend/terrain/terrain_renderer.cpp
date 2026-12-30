@@ -323,7 +323,13 @@ std::vector<TerrainRenderer::BlockRange> TerrainRenderer::CalculateSeenBlocks(Te
     auto const last = static_cast<uint32_t>(std::min(blocks - 1.0, std::floor(maxX) + 1.0));
     if (first > last)
       continue;
-    ranges.push_back({row * blocks + first, last - first + 1});
+    uint32_t const start = row * blocks + first;
+    uint32_t const count = last - first + 1;
+    // Whole rows follow each other: fewer draw calls.
+    if (!ranges.empty() && ranges.back().m_first + ranges.back().m_count == start)
+      ranges.back().m_count += count;
+    else
+      ranges.push_back({start, count});
   }
   return ranges;
 }

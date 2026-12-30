@@ -852,12 +852,16 @@ UNIT_CLASS_TEST(VisualParamsFixture, Terrain_LinesGrowWithTheMagnifiedMap)
 UNIT_TEST(Terrain_FrameRateLimits)
 {
   auto const & high = GetDetailParams(DetailLevel::High);
-  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true /* followsPosition */, false /* inUserAction */, high), 1.0 / 30.0,
-                        1e-9, ());
-  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true, true, high), 1.0 / 60.0, 1e-9, ());
-  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, false, high), 1.0 / 60.0, 1e-9, ());
-  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true, high), 1.0 / 60.0, 1e-9, ());
-  // A slow phone gives a steady rate under the fingers, too.
-  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true, GetDetailParams(DetailLevel::Low)), 1.0 / 30.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(
+      CalculateMinFrameTime(true /* followsPosition */, false /* inUserAction */, true /* is3dView */, high),
+      1.0 / 30.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true, true, true, high), 1.0 / 60.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, false, true, high), 1.0 / 60.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true, true, high), 1.0 / 60.0, 1e-9, ());
+  // A slow phone gives a steady rate under the fingers, too. The flat map is as quick as ever.
+  auto const & low = GetDetailParams(DetailLevel::Low);
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true, true, low), 1.0 / 30.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true, false, low), 1.0 / 60.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true, false, false, low), 1.0 / 30.0, 1e-9, ());
 }
 }  // namespace terrain_view_tests

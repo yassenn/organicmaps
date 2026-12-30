@@ -508,8 +508,12 @@ private:
   /// Draws with the level of the governor from now on, if it is another one.
   void ApplyDetailLevel();
   void ResizeBuildingsFramebuffer();
+  /// The map stays flat while a new place is chosen and without any 3D detail.
+  void UpdateManualTiltAllowed();
   DetailGovernor m_detailGovernor;
   DetailLevel m_detailLevel = DetailLevel::High;
+  bool m_isAddNewPlaceMode = false;
+  bool m_isManualTiltAllowed = true;
   /// What the listener was told last.
   std::optional<DetailLevel> m_keptDetailLevel;
   DetailMode::Listener m_detailListener;
@@ -522,6 +526,6 @@ private:
 };
 
 /// The least time of a frame: 30 frames a second while the map follows the position and no finger moves it, 60
-/// otherwise, or less on slow phones.
-double CalculateMinFrameTime(bool followsPosition, bool inUserAction, DetailParams const & detail);
+/// otherwise, or less for the 3D view of slow phones.
+double CalculateMinFrameTime(bool followsPosition, bool inUserAction, bool is3dView, DetailParams const & detail);
 }  // namespace df

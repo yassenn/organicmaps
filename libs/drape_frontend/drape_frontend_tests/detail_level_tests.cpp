@@ -117,6 +117,19 @@ UNIT_TEST(DetailLevel_FixedByTheUser)
   TEST_EQUAL(governor.GetLevel(), DetailLevel::Off, ());
 }
 
+UNIT_TEST(DetailLevel_LearnedForTheWholeSession)
+{
+  auto governor = MakeGovernor(DetailLevel::High);
+  DrawAfterChange(governor, kSlow, DetailGovernor::kSlowWindows);
+  TEST_EQUAL(governor.GetLevel(), DetailLevel::Medium, ());
+  // Another choice and back: what was too slow is not tried again.
+  governor.SetFixed(DetailLevel::High);
+  governor.SetAutomatic({DetailLevel::High, DetailLevel::High});
+  TEST_EQUAL(governor.GetLevel(), DetailLevel::Medium, ());
+  DrawAfterChange(governor, kSmooth, 3 * DetailGovernor::kFastWindows);
+  TEST_EQUAL(governor.GetLevel(), DetailLevel::Medium, ());
+}
+
 UNIT_TEST(DetailLevel_HeatLimitsAndCoolsDown)
 {
   auto governor = MakeGovernor(DetailLevel::High);
@@ -225,8 +238,6 @@ UNIT_TEST(DetailLevel_SeenBlocksCoverTheView)
           {
             TEST_GREATER(range.m_count, 0, ());
             TEST_LESS_OR_EQUAL(range.m_first + range.m_count, isSeen.size(), ());
-            // Of one row.
-            TEST_EQUAL(range.m_first / blocks, (range.m_first + range.m_count - 1) / blocks, ());
             for (uint32_t i = 0; i < range.m_count; ++i)
             {
               TEST(!isSeen[range.m_first + i], ("Drawn twice"));

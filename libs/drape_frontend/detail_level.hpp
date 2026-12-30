@@ -28,8 +28,7 @@ struct DetailParams
   double m_buildingsScale;
   /// The distance, in the distances of the nearest ground, where the coarser tiles of a tilted view begin.
   double m_coarserTilesDepth;
-  /// Limits of the frame rate: when the map follows the position by itself, and in all other cases.
-  double m_followingFrameTime;
+  /// The least time of a frame of the 3D view that does not follow the position, see CalculateMinFrameTime().
   double m_frameTime;
 };
 
@@ -89,11 +88,15 @@ public:
 
 private:
   void SetOwnLevel(DetailLevel level);
+  void GiveUpLevel();
   void ResetWindow();
 
   std::optional<DetailLevel> m_fixed = DetailLevel::High;
   DetailLevel m_level = DetailLevel::High;
   DetailLevel m_max = DetailLevel::High;
+  // The levels above it were too much for the phone: not tried again, also when the user switches the automatic mode
+  // off and on.
+  DetailLevel m_learnedMax = DetailLevel::High;
 
   Heat m_heat = Heat::Normal;
   DetailLevel m_heatLimit = DetailLevel::High;

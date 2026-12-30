@@ -91,15 +91,15 @@ DetailLevel EstimateByGpu(std::string_view name)
 DetailParams const & GetDetailParams(DetailLevel level)
 {
   static std::array<DetailParams, 4> constexpr kParams = {{
-      // Off: what is left of the 3D is a map that the user tilts by hand.
+      // Off: the map is flat, this is for the frames until it is.
       {4 /* reliefBlocks */, false /* hasFarRelief */, 0.5 /* buildingsScale */, 1.4 /* coarserTilesDepth */,
-       1.0 / 30.0 /* followingFrameTime */, 1.0 / 30.0 /* frameTime */},
+       1.0 / 30.0 /* frameTime */},
       // Low
-      {4, false, 0.5, 1.4, 1.0 / 30.0, 1.0 / 30.0},
+      {4, false, 0.5, 1.4, 1.0 / 30.0},
       // Medium
-      {8, true, 0.7, 1.7, 1.0 / 30.0, 1.0 / 60.0},
+      {8, true, 0.7, 1.7, 1.0 / 60.0},
       // High
-      {17, true, 1.0, 2.0, 1.0 / 30.0, 1.0 / 60.0},
+      {17, true, 1.0, 2.0, 1.0 / 60.0},
   }};
   return kParams[static_cast<size_t>(level)];
 }
@@ -129,8 +129,8 @@ void DetailGovernor::SetFixed(DetailLevel level)
 void DetailGovernor::SetAutomatic(DetailEstimate const & estimate)
 {
   m_fixed.reset();
-  m_max = estimate.m_max;
-  SetOwnLevel(std::min(estimate.m_start, estimate.m_max));
+  m_max = std::min(estimate.m_max, m_learnedMax);
+  SetOwnLevel(std::min(estimate.m_start, m_max));
 }
 
 void DetailGovernor::SetHeat(Heat heat, double nowSeconds)
@@ -160,7 +160,12 @@ void DetailGovernor::OnMemoryWarning()
 {
   if (m_level <= DetailLevel::Low)
     return;
-  m_max = Lower(m_level);
+  GiveUpLevel();
+}
+
+void DetailGovernor::GiveUpLevel()
+{
+  m_max = m_learnedMax = Lower(m_level);
   SetOwnLevel(m_max);
 }
 
@@ -192,8 +197,7 @@ void DetailGovernor::OnFrame(double workSeconds)
 
   if (m_slowWindows >= kSlowWindows)
   {
-    m_max = Lower(m_level);
-    SetOwnLevel(m_max);
+    GiveUpLevel();
   }
   else if (m_fastWindows >= kFastWindows && m_level < m_max)
   {
