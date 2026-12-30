@@ -127,6 +127,12 @@ UNIT_TEST(DetailLevel_MemoryWarningWithAnotherLevelDrawn)
   governor.SetHeat(Heat::Severe, 0.0);
   governor.OnMemoryWarning();
   TEST_EQUAL(governor.GetLevelToKeep(), DetailLevel::High, ());
+
+  // Medium because of the heat, and even that takes too much memory.
+  auto warm = MakeGovernor(DetailLevel::High);
+  warm.SetHeat(Heat::Moderate, 0.0);
+  warm.OnMemoryWarning();
+  TEST_EQUAL(warm.GetLevel(), DetailLevel::Low, ());
 }
 
 UNIT_TEST(DetailLevel_LearnedForTheWholeSession)

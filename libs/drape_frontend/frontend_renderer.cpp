@@ -1734,7 +1734,8 @@ void FrontendRenderer::PreRender3dLayer(ScreenBase const & modelView)
     RenderSingleGroup(m_context, modelView, make_ref(group));
 
   // On OpenGL ES the clearing of the next framebuffer goes by the viewport of now.
-  m_viewport.Apply(m_context);
+  if (m_apiVersion == dp::ApiVersion::OpenGLES3)
+    m_viewport.Apply(m_context);
 }
 
 void FrontendRenderer::Render3dLayer(ScreenBase const & modelView)

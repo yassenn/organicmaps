@@ -158,9 +158,10 @@ void DetailGovernor::OnTime(double nowSeconds)
 
 void DetailGovernor::OnMemoryWarning()
 {
-  // Only what is drawn can be too much.
-  if (!IsAutomatic() || GetLevel() != m_level || m_level <= DetailLevel::Low)
+  // What is drawn is too much, which may be less than the own level when the phone is hot.
+  if (!IsAutomatic() || GetLevel() <= DetailLevel::Low)
     return;
+  m_level = GetLevel();
   GiveUpLevel();
 }
 
