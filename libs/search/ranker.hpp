@@ -103,6 +103,9 @@ private:
   void MakeRankerResults();
   // Puts results with exactly the requested name above the results, which are better only by other factors.
   void PreferExactNames();
+  // Puts stops and taxi ranks "Hospital ..." below the best hospitals of the same city for the "hospital algeciras"
+  // query. Results should be sorted.
+  void DemoteStops();
   std::string ResolveAddress(RankerResult const & res) const;
 
   void GetBestMatchName(FeatureType & f, std::string & name) const;
@@ -128,6 +131,16 @@ private:
 
   std::vector<PreRankerResult> m_preRankerResults;
   std::vector<RankerResult> m_tentativeResults;
+
+  struct Place
+  {
+    m2::PointD m_center;
+    std::string m_name;
+    uint32_t m_type;
+  };
+  Place MakePlace(RankerResult const & res) const;
+  // Already emitted results with RankerResult::m_isCategoryInCity.
+  std::vector<Place> m_shownPlaces;
   bool m_noSuggests = false;
 };
 }  // namespace search
