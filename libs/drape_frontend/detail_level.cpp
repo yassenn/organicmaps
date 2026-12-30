@@ -158,7 +158,8 @@ void DetailGovernor::OnTime(double nowSeconds)
 
 void DetailGovernor::OnMemoryWarning()
 {
-  if (m_level <= DetailLevel::Low)
+  // Only what is drawn can be too much.
+  if (!IsAutomatic() || GetLevel() != m_level || m_level <= DetailLevel::Low)
     return;
   GiveUpLevel();
 }

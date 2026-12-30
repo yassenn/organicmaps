@@ -117,6 +117,18 @@ UNIT_TEST(DetailLevel_FixedByTheUser)
   TEST_EQUAL(governor.GetLevel(), DetailLevel::Off, ());
 }
 
+UNIT_TEST(DetailLevel_MemoryWarningWithAnotherLevelDrawn)
+{
+  auto governor = MakeGovernor(DetailLevel::High);
+  governor.SetFixed(DetailLevel::Low);
+  governor.OnMemoryWarning();
+  governor.SetAutomatic({DetailLevel::High, DetailLevel::High});
+  TEST_EQUAL(governor.GetLevel(), DetailLevel::High, ());
+  governor.SetHeat(Heat::Severe, 0.0);
+  governor.OnMemoryWarning();
+  TEST_EQUAL(governor.GetLevelToKeep(), DetailLevel::High, ());
+}
+
 UNIT_TEST(DetailLevel_LearnedForTheWholeSession)
 {
   auto governor = MakeGovernor(DetailLevel::High);
