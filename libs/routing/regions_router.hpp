@@ -26,6 +26,10 @@ public:
 
   std::set<std::string> MoveMwmNames() { return std::move(m_mwmNames); }
 
+  // The way through the regions in straight lines from border to border, never longer than the road.
+  // Subroutes inside a single region are not in it.
+  double GetPathLengthM() const { return m_pathLengthM; }
+
 private:
   template <typename Vertex, typename Edge, typename Weight>
   RouterResultCode ConvertResult(typename AStarAlgorithm<Vertex, Edge, Weight>::Result result) const;
@@ -42,6 +46,7 @@ private:
   DataSource & m_dataSource;
   Checkpoints const m_checkpoints;
   std::set<std::string> m_mwmNames;
+  double m_pathLengthM = 0.0;
 
   RouterDelegate const & m_delegate;
 };

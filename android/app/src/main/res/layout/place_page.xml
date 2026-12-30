@@ -22,6 +22,7 @@
     android:minHeight="56dp"
     android:text="@string/scar_radar_mark_remove"
     android:textAllCaps="false"
+    android:textColor="@color/settings_text_button"
     android:visibility="gone" />
   <include
     android:id="@+id/pp__details_frame"

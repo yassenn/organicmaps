@@ -1001,7 +1001,9 @@ void RoutingManager::CreateRouteAltMarks(routing::RoutesResult const & result)
     // to the geometric midpoint of the whole route.
     auto const & diffMid = r.GetDiffMidpoint();
     m2::PointD const pivot = diffMid ? *diffMid : r.GetMidpoint();
-    infos.push_back({pivot, platform::Duration(std::lround(r.GetTotalTimeSec())).GetHoursMinutesString(), i,
+    // Whole minutes past, at least one, as in the panels: rounded up it said another time than they do.
+    auto const minutes = std::max(1UL, static_cast<unsigned long>(r.GetTotalTimeSec()) / 60);
+    infos.push_back({pivot, platform::Duration(minutes * 60).GetHoursMinutesString(), i,
                      i == result.m_activeIdx});
   }
 

@@ -34,13 +34,13 @@ object CameraTwins {
 
   fun mergeable(h: Hazard) = h.type in TYPES && h.line == null
 
-  fun areTwins(a: Hazard, b: Hazard): Boolean {
+  fun areTwins(a: Hazard, b: Hazard, maxHeadingDiff: Int = MAX_HEADING_DIFF): Boolean {
     if (a.type != b.type || !mergeable(a) || !mergeable(b)) return false
     if (metres(a.lat, a.lon, b.lat, b.lon) > RADIUS_M) return false
     val ha = a.heading ?: return true
     val hb = b.heading ?: return true
     val d = abs(((ha - hb) % 360 + 540) % 360 - 180)
-    return d <= MAX_HEADING_DIFF
+    return d <= maxHeadingDiff
   }
 
   data class Plan(val write: List<Hazard>, val deleteIds: Set<String>)

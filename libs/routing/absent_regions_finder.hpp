@@ -29,15 +29,23 @@ public:
   using RegionsSetT = std::set<std::string>;
 
   // Waits for the routing thread |m_routerThread| to finish and returns results from it.
-  RegionsSetT GetAllRegions();
+  // |pathM| gets the length of the way through them, see RegionsRouter::GetPathLengthM().
+  RegionsSetT GetAllRegions(double * pathM = nullptr);
   // Waits for the results from GetAllRegions() and returns only regions absent on the device.
-  RegionsSetT GetAbsentRegions();
+  // |foundRouteM| is the length of the route already found without them, 0 when there is none.
+  RegionsSetT GetAbsentRegions(double foundRouteM = 0.0);
+
+  // The graph of the regions knows no ferries: across a strait it goes round the whole sea, through
+  // dozens of maps. They are of no use when the found route is much shorter.
+  static bool IsBetterRoutePossible(double foundRouteM, double regionsPathM);
 
 private:
   CountryFileGetterFn const m_countryFileGetterFn;
   LocalFileCheckerFn const m_localFileCheckerFn;
 
   RegionsSetT m_absentRegions;
+  // From checkpoint to checkpoint in straight lines.
+  double m_directM = 0.0;
 
   std::shared_ptr<NumMwmIds> m_numMwmIds;
   DataSource & m_dataSource;

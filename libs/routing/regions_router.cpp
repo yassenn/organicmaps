@@ -6,6 +6,7 @@
 #include "routing/regions_sparse_graph.hpp"
 #include "routing/routing_helpers.hpp"
 
+#include "geometry/distance_on_sphere.hpp"
 #include "geometry/mercator.hpp"
 
 #include "base/scope_guard.hpp"
@@ -84,6 +85,7 @@ RouterResultCode RegionsRouter::CalculateSubrouteNoLeapsMode(IndexGraphStarter &
 void RegionsRouter::Do()
 {
   m_mwmNames.clear();
+  m_pathLengthM = 0.0;
 
   auto sparseGraph = std::make_shared<RegionsSparseGraph>(m_countryFileGetterFn, m_numMwmIds, m_dataSource);
   sparseGraph->LoadRegionsSparseGraph();
@@ -119,11 +121,15 @@ void RegionsRouter::Do()
     if (result != RouterResultCode::NoError)
       return;
 
+    // The segments are short pieces across a border, the way between two of them is no segment.
+    auto prevPoint = mercator::ToLatLon(m_checkpoints.GetPoint(i));
     for (auto const & s : subroute)
     {
       for (bool front : {false, true})
       {
-        auto const & ll = subrouteStarter.GetJunction(s, front).GetLatLon();
+        auto const ll = subrouteStarter.GetJunction(s, front).GetLatLon();
+        m_pathLengthM += ms::DistanceOnEarth(prevPoint, ll);
+        prevPoint = ll;
 
         std::string name = m_countryFileGetterFn(mercator::FromLatLon(ll));
         if (name.empty() && !IndexGraphStarter::IsFakeSegment(s))

@@ -12,8 +12,12 @@ import app.organicmaps.sdk.Framework
  * feature works fully offline.
  */
 object RandomDrive {
-  /** Nominal speed used to turn a chosen duration into a target loop distance (~a country drive). */
-  const val AVERAGE_SPEED_KMH = 60.0
+  /**
+   * Turns a chosen duration into the length of the loop. That length is measured in straight lines
+   * between the stops and roads are longer, so this is well below the speed driven. A first guess:
+   * [RandomDriveFit] corrects it with the time of the finished route.
+   */
+  const val AVERAGE_SPEED_KMH = 36.0
 
   /**
    * Via-points per loop. Three gives a rounded loop that still reads as "a drive around" rather than
