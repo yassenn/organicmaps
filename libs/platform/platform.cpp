@@ -12,6 +12,10 @@
 #include <system_error>
 #include <thread>
 
+#ifndef OMIM_OS_WINDOWS
+#include <unistd.h>  // sysconf
+#endif
+
 #include "private.h"
 
 #include <cerrno>
@@ -317,6 +321,18 @@ unsigned Platform::CpuCores()
 {
   unsigned const cores = std::thread::hardware_concurrency();
   return cores > 0 ? cores : 1;
+}
+
+// static
+uint64_t Platform::GetTotalMemory()
+{
+#if defined(_SC_PHYS_PAGES) && defined(_SC_PAGESIZE)
+  long const pages = sysconf(_SC_PHYS_PAGES);
+  long const pageSize = sysconf(_SC_PAGESIZE);
+  if (pages > 0 && pageSize > 0)
+    return static_cast<uint64_t>(pages) * static_cast<uint64_t>(pageSize);
+#endif
+  return 0;
 }
 
 void Platform::ShutdownThreads()

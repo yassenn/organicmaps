@@ -47,6 +47,14 @@
       android:persistent="false"
       android:defaultValue="false"
       android:order="4" />
+    <ListPreference
+      android:key="@string/pref_detail3d"
+      android:title="@string/pref_detail3d_title"
+      app:singleLineTitle="false"
+      android:entries="@array/detail3d_choices"
+      android:entryValues="@array/detail3d_choice_values"
+      android:persistent="false"
+      android:order="4" />
     <!-- The same order as the look above: they are sorted by their titles then. -->
     <SwitchPreferenceCompat
       android:key="@string/pref_terrain3d"

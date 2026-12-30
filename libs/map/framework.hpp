@@ -23,6 +23,7 @@
 #include "map/traffic_manager.hpp"
 #include "map/transit/transit_reader.hpp"
 
+#include "drape_frontend/detail_level.hpp"
 #include "drape_frontend/drape_api.hpp"
 #include "drape_frontend/drape_engine.hpp"
 #include "drape_frontend/gui/skin.hpp"
@@ -175,6 +176,9 @@ protected:
   TViewportChangedFn m_viewportChangedFn;
 
   drape_ptr<df::DrapeEngine> m_drapeEngine;
+  df::DetailLevel m_detailLevel = df::DetailLevel::High;
+  df::Heat m_heat = df::Heat::Normal;
+  void OnDetailLevelChanged(df::DetailLevel level);
   // The last one given to UpdateMyPositionRoutingOffset(), none if it was the default.
   std::optional<int> m_routingOffsetY;
   double m_fontScaleFactor = 1.0;
@@ -778,6 +782,16 @@ public:
   /// The 3D terrain: the tilted map follows the heights of the ground, and the relief is shaded.
   /// @param exaggeration How many times higher the ground is drawn: 1 is the usual look.
   void Set3dTerrain(bool enabled, double exaggeration);
+  /// How much of the 3D is drawn. Not set: chosen from what the phone manages, see df::DetailGovernor.
+  using Detail3d = std::optional<df::DetailLevel>;
+  void Set3dDetail(Detail3d detail);
+  static void Save3dDetail(Detail3d detail);
+  static Detail3d Load3dDetail();
+  /// The level of now, the user's or the automatic one.
+  df::DetailLevel Get3dDetailLevel() const { return m_detailLevel; }
+  void SetHeat(df::Heat heat);
+  /// The memory is nearly out while the map is on the screen. MemoryWarning() is for the background, too.
+  void OnMemoryCritical();
   static void Save3dTerrain(bool enabled, double exaggeration);
   static void Load3dTerrain(bool & enabled, double & exaggeration);
   /// The third-person view: while driving the camera follows closer behind the position.

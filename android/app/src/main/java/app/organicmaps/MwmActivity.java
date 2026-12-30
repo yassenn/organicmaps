@@ -81,6 +81,7 @@ import app.organicmaps.routing.RoutingPlanController;
 import app.organicmaps.routing.RoutingPlanFragment;
 import app.organicmaps.routing.RoutingPlanViewModel;
 import app.organicmaps.sdk.ChoosePositionMode;
+import app.organicmaps.sdk.Detail3d;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.Map;
 import app.organicmaps.sdk.MapController;
@@ -3145,6 +3146,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     Logger.d(TAG, "Trim memory, level = " + level);
     if (level >= TRIM_MEMORY_RUNNING_LOW && level != TRIM_MEMORY_UI_HIDDEN)
       Framework.nativeMemoryWarning();
+    if (level == TRIM_MEMORY_RUNNING_CRITICAL)
+      Detail3d.onMemoryCritical();
   }
 
   private void reportUnsupported()

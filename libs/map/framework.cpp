@@ -110,6 +110,9 @@ std::string_view constexpr kAllow3dBuildingsKey = "Buildings3d";
 std::string_view constexpr kTerrain3dKey = "Terrain3d";
 std::string_view constexpr kThirdPersonViewKey = "ThirdPersonView";
 std::string_view constexpr kTerrain3dExaggerationKey = "Terrain3dExaggeration";
+std::string_view constexpr kDetail3dKey = "Detail3d";
+std::string_view constexpr kKeptDetail3dKey = "Detail3dKept";
+int constexpr kAutomaticDetail3d = -1;
 double constexpr kMinTerrainExaggeration = 0.25;
 double constexpr kMaxTerrainExaggeration = 4.0;
 std::string_view constexpr kAllowAutoZoom = "AutoZoom";
@@ -145,6 +148,12 @@ auto const kCrowdfundingEndTime = base::YYMMDDToSecondsSinceEpoch(260120);
 
 auto constexpr kLargeFontsScaleFactor = 1.6;
 size_t constexpr kMaxTrafficCacheSizeBytes = 64 /* Mb */ * 1024 * 1024;
+
+df::DetailLevel ToDetailLevel(int value)
+{
+  return static_cast<df::DetailLevel>(
+      math::Clamp(value, static_cast<int>(df::DetailLevel::Off), static_cast<int>(df::DetailLevel::High)));
+}
 
 // TODO!
 // To adjust GpsTrackFilter was added secret command "?gpstrackaccuracy:xxx;"
@@ -1910,6 +1919,10 @@ void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFac
 
   OnSize(params.m_surfaceWidth, params.m_surfaceHeight);
 
+  // Before the other modes of the 3D, which depend on it.
+  Set3dDetail(Load3dDetail());
+  m_drapeEngine->SetHeat(m_heat);
+
   Allow3dMode(allow3d, allow3dBuildings);
 
   bool isTerrain3d;
@@ -3230,13 +3243,97 @@ void Framework::Allow3dMode(bool allow3d, bool allow3dBuildings)
   if (!m_powerManager.IsFacilityEnabled(power_management::Facility::Buildings3d))
     allow3dBuildings = false;
 
+  if (m_detailLevel == df::DetailLevel::Off)
+    allow3d = allow3dBuildings = false;
+
   m_drapeEngine->Allow3dMode(allow3d, allow3dBuildings, allow3d && night3d_look::IsEnabled() /* tiltInFreeDrive */);
 }
 
 void Framework::Set3dTerrain(bool enabled, double exaggeration)
 {
   if (m_drapeEngine != nullptr)
-    m_drapeEngine->SetTerrain3d(enabled, math::Clamp(exaggeration, kMinTerrainExaggeration, kMaxTerrainExaggeration));
+  {
+    m_drapeEngine->SetTerrain3d(enabled && m_detailLevel != df::DetailLevel::Off,
+                                math::Clamp(exaggeration, kMinTerrainExaggeration, kMaxTerrainExaggeration));
+  }
+}
+
+void Framework::Set3dDetail(Detail3d detail)
+{
+  if (detail)
+    OnDetailLevelChanged(*detail);
+  if (m_drapeEngine == nullptr)
+    return;
+
+  df::DetailMode mode;
+  mode.m_fixed = detail;
+  mode.m_memoryBytes = Platform::GetTotalMemory();
+  int kept;
+  if (settings::Get(kKeptDetail3dKey, kept))
+    mode.m_kept = ToDetailLevel(kept);
+  mode.m_listener = [this, isAutomatic = !detail](df::DetailLevel level, df::DetailLevel levelToKeep)
+  {
+    GetPlatform().RunTask(Platform::Thread::Gui, [this, isAutomatic, level, levelToKeep]
+    {
+      // The answer to a choice that is not the user's anymore.
+      if (Load3dDetail().has_value() == isAutomatic)
+        return;
+      if (isAutomatic)
+        settings::Set(kKeptDetail3dKey, static_cast<int>(levelToKeep));
+      OnDetailLevelChanged(level);
+    });
+  };
+  m_drapeEngine->SetDetailMode(std::move(mode));
+}
+
+void Framework::OnDetailLevelChanged(df::DetailLevel level)
+{
+  bool const wasFlat = m_detailLevel == df::DetailLevel::Off;
+  m_detailLevel = level;
+  if (wasFlat == (level == df::DetailLevel::Off))
+    return;
+
+  bool allow3d, allow3dBuildings;
+  Load3dMode(allow3d, allow3dBuildings);
+  Allow3dMode(allow3d, allow3dBuildings);
+  bool isTerrain;
+  double exaggeration;
+  Load3dTerrain(isTerrain, exaggeration);
+  Set3dTerrain(isTerrain, exaggeration);
+}
+
+void Framework::Save3dDetail(Detail3d detail)
+{
+  settings::Set(kDetail3dKey, detail ? static_cast<int>(*detail) : kAutomaticDetail3d);
+}
+
+Framework::Detail3d Framework::Load3dDetail()
+{
+  int value;
+  if (!settings::Get(kDetail3dKey, value))
+  {
+#ifdef OMIM_OS_ANDROID
+    return {};
+#else
+    return df::DetailLevel::High;
+#endif
+  }
+  if (value == kAutomaticDetail3d)
+    return {};
+  return ToDetailLevel(value);
+}
+
+void Framework::SetHeat(df::Heat heat)
+{
+  m_heat = heat;
+  if (m_drapeEngine != nullptr)
+    m_drapeEngine->SetHeat(heat);
+}
+
+void Framework::OnMemoryCritical()
+{
+  if (m_drapeEngine != nullptr)
+    m_drapeEngine->OnMemoryWarning();
 }
 
 void Framework::Save3dTerrain(bool enabled, double exaggeration)

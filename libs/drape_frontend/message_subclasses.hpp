@@ -2,6 +2,7 @@
 
 #include "drape_frontend/circles_pack_shape.hpp"
 #include "drape_frontend/custom_features_context.hpp"
+#include "drape_frontend/detail_level.hpp"
 #include "drape_frontend/drape_api.hpp"
 #include "drape_frontend/drape_api_builder.hpp"
 #include "drape_frontend/drape_engine_params.hpp"
@@ -923,6 +924,38 @@ public:
 
 private:
   bool const m_isEnabled;
+};
+
+class SetDetailModeMessage : public Message
+{
+public:
+  explicit SetDetailModeMessage(DetailMode && mode) : m_mode(std::move(mode)) {}
+
+  Type GetType() const override { return Type::SetDetailMode; }
+
+  DetailMode const & GetMode() const { return m_mode; }
+
+private:
+  DetailMode const m_mode;
+};
+
+class SetHeatMessage : public Message
+{
+public:
+  explicit SetHeatMessage(Heat heat) : m_heat(heat) {}
+
+  Type GetType() const override { return Type::SetHeat; }
+
+  Heat GetHeat() const { return m_heat; }
+
+private:
+  Heat const m_heat;
+};
+
+class MemoryWarningMessage : public Message
+{
+public:
+  Type GetType() const override { return Type::MemoryWarning; }
 };
 
 class RequestTerrainPatchMessage : public Message

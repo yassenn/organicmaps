@@ -59,6 +59,9 @@ std::string_view DebugPrint(Message::Type msgType)
   case Message::Type::Allow3dMode: return "Allow3dMode";
   case Message::Type::Allow3dBuildings: return "Allow3dBuildings";
   case Message::Type::SetTerrain3d: return "SetTerrain3d";
+  case Message::Type::SetDetailMode: return "SetDetailMode";
+  case Message::Type::SetHeat: return "SetHeat";
+  case Message::Type::MemoryWarning: return "MemoryWarning";
   case Message::Type::SetThirdPersonView: return "SetThirdPersonView";
   case Message::Type::RequestTerrainPatch: return "RequestTerrainPatch";
   case Message::Type::FlushTerrainPatch: return "FlushTerrainPatch";

@@ -851,10 +851,13 @@ UNIT_CLASS_TEST(VisualParamsFixture, Terrain_LinesGrowWithTheMagnifiedMap)
 
 UNIT_TEST(Terrain_FrameRateLimits)
 {
-  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true /* followsPosition */, false /* inUserAction */), 1.0 / 30.0, 1e-9,
-                        ());
-  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true, true), 1.0 / 60.0, 1e-9, ());
-  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, false), 1.0 / 60.0, 1e-9, ());
-  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true), 1.0 / 60.0, 1e-9, ());
+  auto const & high = GetDetailParams(DetailLevel::High);
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true /* followsPosition */, false /* inUserAction */, high), 1.0 / 30.0,
+                        1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true, true, high), 1.0 / 60.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, false, high), 1.0 / 60.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true, high), 1.0 / 60.0, 1e-9, ());
+  // A slow phone gives a steady rate under the fingers, too.
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true, GetDetailParams(DetailLevel::Low)), 1.0 / 30.0, 1e-9, ());
 }
 }  // namespace terrain_view_tests

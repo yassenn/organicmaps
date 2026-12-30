@@ -88,6 +88,12 @@ bool RemoveGroups(ToDo && filter, std::vector<drape_ptr<RenderGroup>> & groups, 
   return false;
 }
 
+dp::Viewport GetScaledViewport(dp::Viewport const & viewport, double scale)
+{
+  auto const toScaled = [scale](uint32_t size) { return static_cast<uint32_t>(std::ceil(size * scale)); };
+  return {0, 0, toScaled(viewport.GetWidth()), toScaled(viewport.GetHeight())};
+}
+
 class DebugLabelGuard
 {
 public:
@@ -723,6 +729,45 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
     break;
   }
 
+  case Message::Type::SetDetailMode:
+  {
+    ref_ptr<SetDetailModeMessage> const msg = message;
+    auto const & mode = msg->GetMode();
+    m_detailListener = mode.m_listener;
+    m_keptDetailLevel.reset();
+    if (mode.m_fixed)
+    {
+      m_detailGovernor.SetFixed(*mode.m_fixed);
+    }
+    else
+    {
+      CHECK(m_context != nullptr, ());
+      auto const gpuName = m_context->GetRendererName();
+      auto estimate = EstimateDetail(gpuName, mode.m_memoryBytes);
+      LOG(LINFO, ("Automatic 3D detail: GPU", gpuName, "memory", mode.m_memoryBytes, "estimate", estimate.m_start,
+                  "at most", estimate.m_max, "kept", mode.m_kept.value_or(estimate.m_start)));
+      estimate.m_start = mode.m_kept.value_or(estimate.m_start);
+      m_detailGovernor.SetAutomatic(estimate);
+    }
+    ApplyDetailLevel();
+    break;
+  }
+
+  case Message::Type::SetHeat:
+  {
+    ref_ptr<SetHeatMessage> const msg = message;
+    m_detailGovernor.SetHeat(msg->GetHeat(), m_detailTimer.ElapsedSeconds());
+    ApplyDetailLevel();
+    break;
+  }
+
+  case Message::Type::MemoryWarning:
+  {
+    m_detailGovernor.OnMemoryWarning();
+    ApplyDetailLevel();
+    break;
+  }
+
   case Message::Type::FlushTerrainPatch:
   {
     ref_ptr<FlushTerrainPatchMessage> const msg = message;
@@ -1279,7 +1324,7 @@ void FrontendRenderer::OnResize(ScreenBase const & screen)
   CHECK(m_context != nullptr, ());
   // All resize methods must be protected from setting up the same size.
   m_context->Resize(sx, sy);
-  m_buildingsFramebuffer->SetSize(m_context, sx, sy);
+  ResizeBuildingsFramebuffer();
   m_postprocessRenderer->Resize(m_context, sx, sy);
   m_needRestoreSize = false;
 
@@ -1670,7 +1715,7 @@ void FrontendRenderer::PreRender3dLayer(ScreenBase const & modelView)
   m_context->SetClearColor(dp::Color::Transparent());
   m_context->Clear(dp::ClearBits::ColorBit | dp::ClearBits::DepthBit, dp::ClearBits::ColorBit /* storeBits */);
   m_context->ApplyFramebuffer("Buildings");
-  m_viewport.Apply(m_context);
+  GetScaledViewport(m_viewport, GetDetailParams(m_detailLevel).m_buildingsScale).Apply(m_context);
 
   layer.Sort(make_ref(m_overlayTree));
   for (drape_ptr<RenderGroup> const & group : layer.m_renderGroups)
@@ -2075,9 +2120,14 @@ void FrontendRenderer::RenderFrame()
 
 #if !defined(SCENARIO_ENABLE) && !defined(DRAPE_MEASURER_BENCHMARK)
   // Limit fps: a phone that draws a moving map at the full rate of its screen heats up.
-  double const kFrameTime =
-      CalculateMinFrameTime(m_myPositionController->IsModeChangeViewport(), m_userEventStream.IsInUserAction());
+  double const kFrameTime = CalculateMinFrameTime(m_myPositionController->IsModeChangeViewport(),
+                                                  m_userEventStream.IsInUserAction(), GetDetailParams(m_detailLevel));
   auto const ft = m_frameData.m_timer.ElapsedSeconds();
+  // Only the 3D map tells whether the phone keeps up with it.
+  if (!canSuspend && isActiveFrameForScene && (m_isIsometry || modelView.isPerspective()))
+    m_detailGovernor.OnFrame(ft);
+  m_detailGovernor.OnTime(m_detailTimer.ElapsedSeconds());
+  ApplyDetailLevel();
   if (!canSuspend && ft < kFrameTime)
   {
     auto const ms = static_cast<uint32_t>((kFrameTime - ft) * 1000);
@@ -2168,12 +2218,10 @@ void FrontendRenderer::RenderSingleGroup(ref_ptr<dp::GraphicsContext> context, S
   group->Render(context, make_ref(m_gpuProgramManager), modelView, m_frameValues, make_ref(m_debugRectRenderer));
 }
 
-double CalculateMinFrameTime(bool followsPosition, bool inUserAction)
+double CalculateMinFrameTime(bool followsPosition, bool inUserAction, DetailParams const & detail)
 {
   // The map that follows the position moves by itself all the time, the fingers need a quicker answer.
-  double constexpr kFollowingFrameTime = 1.0 / 30.0;
-  double constexpr kFrameTime = 1.0 / 60.0;
-  return followsPosition && !inUserAction ? kFollowingFrameTime : kFrameTime;
+  return followsPosition && !inUserAction ? detail.m_followingFrameTime : detail.m_frameTime;
 }
 
 void FrontendRenderer::RefreshProjection(ScreenBase const & screen)
@@ -2567,7 +2615,7 @@ TTilesCollection FrontendRenderer::ResolveTileKeys(ScreenBase const & screen)
   m2::RectD seenRect = rect;
   if (isByDistance)
   {
-    CalcTilesCoverageByDistance(screen, GetCurrentZoom(), tiles);
+    CalcTilesCoverageByDistance(screen, GetCurrentZoom(), tiles, GetDetailParams(m_detailLevel).m_coarserTilesDepth);
     for (auto const & pt : screen.GetVisibleGround())
       seenRect.Add(pt);
   }
@@ -2912,6 +2960,37 @@ ScreenBase const & FrontendRenderer::ProcessEvents(bool & modelViewChanged, bool
     modelViewChanged = true;
 
   return modelView;
+}
+
+void FrontendRenderer::ApplyDetailLevel()
+{
+  auto const level = m_detailGovernor.GetLevel();
+  auto const levelToKeep = m_detailGovernor.GetLevelToKeep();
+  bool const isChanged = level != m_detailLevel;
+  if (isChanged)
+  {
+    LOG(LINFO, ("3D detail:", m_detailLevel, "->", level));
+    m_detailLevel = level;
+    m_terrainRenderer.SetDetail(GetDetailParams(level));
+    // Otherwise the size of everything is set with the next frame.
+    if (m_buildingsFramebuffer != nullptr && !m_needRestoreSize)
+      ResizeBuildingsFramebuffer();
+    // The far tiles are other ones.
+    m_forceUpdateScene = true;
+    m_frameData.m_forceFullRedrawNextFrame = true;
+  }
+  if (isChanged || m_keptDetailLevel != levelToKeep)
+  {
+    m_keptDetailLevel = levelToKeep;
+    if (m_detailListener)
+      m_detailListener(level, levelToKeep);
+  }
+}
+
+void FrontendRenderer::ResizeBuildingsFramebuffer()
+{
+  auto const viewport = GetScaledViewport(m_viewport, GetDetailParams(m_detailLevel).m_buildingsScale);
+  m_buildingsFramebuffer->SetSize(m_context, viewport.GetWidth(), viewport.GetHeight());
 }
 
 void FrontendRenderer::UpdateTerrain(ScreenBase const & screen)

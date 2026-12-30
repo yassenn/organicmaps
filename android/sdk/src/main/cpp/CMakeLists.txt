@@ -31,6 +31,7 @@ set(SRC
   app/organicmaps/sdk/routing/RoutingJni.hpp
   app/organicmaps/sdk/ChoosePositionMode.cpp
   app/organicmaps/sdk/MapStyle.cpp
+  app/organicmaps/sdk/Detail3d.cpp
   app/organicmaps/sdk/Night3dLook.cpp
   app/organicmaps/sdk/Terrain3d.cpp
   app/organicmaps/sdk/PositionMarker.cpp

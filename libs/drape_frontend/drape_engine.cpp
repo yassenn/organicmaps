@@ -663,6 +663,24 @@ void DrapeEngine::SetTerrain3d(bool isEnabled, double exaggeration)
                                   MessagePriority::Normal);
 }
 
+void DrapeEngine::SetDetailMode(DetailMode && mode)
+{
+  m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread,
+                                  make_unique_dp<SetDetailModeMessage>(std::move(mode)), MessagePriority::Normal);
+}
+
+void DrapeEngine::SetHeat(Heat heat)
+{
+  m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread, make_unique_dp<SetHeatMessage>(heat),
+                                  MessagePriority::Normal);
+}
+
+void DrapeEngine::OnMemoryWarning()
+{
+  m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread, make_unique_dp<MemoryWarningMessage>(),
+                                  MessagePriority::Normal);
+}
+
 void DrapeEngine::SetThirdPersonView(bool isEnabled)
 {
   m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread,

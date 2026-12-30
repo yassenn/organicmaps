@@ -4,6 +4,7 @@
 
 #include "drape_frontend/backend_renderer.hpp"
 #include "drape_frontend/custom_features_context.hpp"
+#include "drape_frontend/detail_level.hpp"
 #include "drape_frontend/drape_engine_params.hpp"
 #include "drape_frontend/drape_hints.hpp"
 #include "drape_frontend/frontend_renderer.hpp"
@@ -198,6 +199,10 @@ public:
   /// The 3D terrain: the map lifted to the ground heights when it is tilted, and the relief shaded.
   /// @param exaggeration How many times higher the ground is drawn, besides what the zoom adds.
   void SetTerrain3d(bool isEnabled, double exaggeration);
+  /// How much of the 3D is drawn, see DetailGovernor.
+  void SetDetailMode(DetailMode && mode);
+  void SetHeat(Heat heat);
+  void OnMemoryWarning();
   /// While driving the camera follows closer behind the position, see MyPositionController::SetThirdPersonView().
   void SetThirdPersonView(bool isEnabled);
   /// Tilts the map as the user does by hand, radians from the view straight down.

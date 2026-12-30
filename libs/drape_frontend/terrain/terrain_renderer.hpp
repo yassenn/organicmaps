@@ -1,5 +1,6 @@
 #pragma once
 
+#include "drape_frontend/detail_level.hpp"
 #include "drape_frontend/frame_values.hpp"
 #include "drape_frontend/terrain/terrain_patch.hpp"
 
@@ -14,8 +15,11 @@
 #include "geometry/point2d.hpp"
 #include "geometry/screenbase.hpp"
 
+#include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace df
 {
@@ -48,6 +52,9 @@ public:
   /// for it with the layers of the map as they are.
   void SetOcclusionEnabled(bool isEnabled) { m_isOcclusionEnabled = isEnabled; }
 
+  /// How fine the relief is drawn.
+  void SetDetail(DetailParams const & params);
+
   /// @return The patch to ask for. Nothing more is asked until SetPatch() brings the answer.
   std::optional<PatchRequest> Update(ScreenBase const & screen);
 
@@ -78,8 +85,29 @@ public:
   void RenderSky(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
                  bool isDark);
 
+  /// The relief is drawn with a mesh of blocks of cells, and only those of the blocks that may be seen.
+  static uint32_t constexpr kBlockCells = 15;
+  /// The most blocks that 16 bit indices allow.
+  static uint32_t constexpr kMaxBlocks = 17;
+  /// @return How many blocks along a side a part of the relief needs: cells much smaller than the samples of the
+  /// file of heights would show nothing more.
+  static uint32_t CalculateBlocks(double texelSize, uint32_t maxBlocks);
+  /// Blocks of one row, one after another in the index buffer.
+  struct BlockRange
+  {
+    uint32_t m_first = 0;
+    uint32_t m_count = 0;
+
+    bool operator==(BlockRange const &) const = default;
+  };
+  /// The blocks of |patch| that |screen| may see.
+  static std::vector<BlockRange> CalculateSeenBlocks(TerrainPatch const & patch, ScreenBase const & screen,
+                                                     uint32_t blocks);
+
 private:
-  void EnsureMesh(ref_ptr<dp::GraphicsContext> context);
+  using MeshPtr = drape_ptr<dp::MeshObject>;
+  static MeshPtr CreateMesh(ref_ptr<dp::GraphicsContext> context, uint32_t blocks);
+  static MeshPtr CreatePlane(ref_ptr<dp::GraphicsContext> context, float height);
   void RenderMesh(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng, ScreenBase const & screen,
                   FrameValues const & frameValues, bool isDepthOnly);
   void CreateTextures(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManager> textureManager);
@@ -95,7 +123,13 @@ private:
   drape_ptr<dp::StaticTexture> m_heightsTexture;
   drape_ptr<dp::StaticTexture> m_shadeTexture;
   drape_ptr<dp::StaticTexture> m_farShadeTexture;
-  drape_ptr<dp::MeshObject> m_shadeMesh;
+  uint32_t m_maxBlocks = kMaxBlocks;
+  bool m_hasFarRelief = true;
+  /// By the number of blocks along a side.
+  std::map<uint32_t, MeshPtr> m_meshes;
+  /// For the flat map.
+  MeshPtr m_planeMesh;
+  MeshPtr m_skyMesh;
   dp::RenderState m_shadeState;
   dp::RenderState m_skyState;
 

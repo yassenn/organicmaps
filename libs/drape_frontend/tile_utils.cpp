@@ -38,11 +38,13 @@ int constexpr kMinCoarseZoom = 3;
 // The seen part of the map is taken a little larger, for what comes into the view next.
 double constexpr kGroundExtension = 1.04;
 
-int GetCoarserLevels(double depth)
+int GetCoarserLevels(double depth, double coarserDepth)
 {
-  // Twice smaller than at the lower side of the viewport, and so on.
+  // The end of the drawn map: twice smaller than at the lower side of the viewport once more than the coarsest level.
+  if (depth >= 2 << kMaxCoarserLevels)
+    return kMaxCoarserLevels + 1;
   int levels = 0;
-  for (double d = 2.0; depth >= d && levels <= kMaxCoarserLevels; d *= 2.0)
+  for (double d = coarserDepth; depth >= d && levels < kMaxCoarserLevels; d *= 2.0)
     ++levels;
   return levels;
 }
@@ -50,8 +52,9 @@ int GetCoarserLevels(double depth)
 class DistanceCoverage
 {
 public:
-  DistanceCoverage(ScreenBase const & screen, int tileZoom, TTilesCollection & tiles)
+  DistanceCoverage(ScreenBase const & screen, int tileZoom, TTilesCollection & tiles, double coarserDepth)
     : m_screen(screen)
+    , m_coarserDepth(coarserDepth)
     , m_tileZoom(tileZoom)
     , m_dataZoom(ClipTileZoomByMaxDataZoom(tileZoom))
     , m_minZoom(std::max(std::min(m_dataZoom, kMinCoarseZoom), m_dataZoom - kMaxCoarserLevels))
@@ -122,7 +125,7 @@ private:
     double depth = std::numeric_limits<double>::max();
     for (auto const & corner : {rect.LeftBottom(), rect.RightBottom(), rect.RightTop(), rect.LeftTop()})
       depth = std::min(depth, m_screen.GetDepth(corner));
-    int const levels = GetCoarserLevels(depth);
+    int const levels = GetCoarserLevels(depth, m_coarserDepth);
     if (zoom + levels >= m_dataZoom)
     {
       // What is farther than the map is drawn has no tiles. Where there are no tiles coarse enough, as in the
@@ -137,6 +140,7 @@ private:
   }
 
   ScreenBase const & m_screen;
+  double const m_coarserDepth;
   int const m_tileZoom;
   int const m_dataZoom;
   int const m_minZoom;
@@ -147,10 +151,12 @@ private:
 };
 }  // namespace
 
-void CalcTilesCoverageByDistance(ScreenBase const & screen, int tileZoom, TTilesCollection & tiles)
+void CalcTilesCoverageByDistance(ScreenBase const & screen, int tileZoom, TTilesCollection & tiles, double coarserDepth)
 {
   ASSERT_GREATER(tileZoom, 0, ());
-  DistanceCoverage(screen, tileZoom, tiles).Run();
+  // From 1 on everything in the view would be coarser.
+  ASSERT_GREATER(coarserDepth, 1.0, ());
+  DistanceCoverage(screen, tileZoom, tiles, coarserDepth).Run();
 }
 
 bool IsNeighbours(TileKey const & tileKey1, TileKey const & tileKey2)

@@ -5,6 +5,7 @@ set(SRC
   area_shape_tests.cpp
   arrow_marker_gpu_test.cpp
   clip_splines_builder_tests.cpp
+  detail_level_tests.cpp
   frame_values_tests.cpp
   message_queue_tests.cpp
   my_position_controller_tests.cpp
