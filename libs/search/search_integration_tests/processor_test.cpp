@@ -4967,8 +4967,8 @@ UNIT_CLASS_TEST(StopsTest, AirportsAndStations)
       MakePlace({36.1320, -5.4471}, "Colegio Norte", {"highway", "bus_stop"}),
       MakePlace({36.1514, -5.4437}, "Getares", {"natural", "beach"}),
       MakePlace({36.1321, -5.4471}, "Playa Norte", {"highway", "bus_stop"}),
-      MakePlace({36.1515, -5.4437}, "Jefatura", {"amenity", "police"}),
-      MakePlace({36.1322, -5.4471}, "Police Station - North", {"highway", "bus_stop"}),
+      MakePlace({36.1515, -5.4437}, "Cepsa", {"amenity", "fuel"}),
+      MakePlace({36.1322, -5.4471}, "Gas Station - North", {"highway", "bus_stop"}),
   };
 
   BuildWorld([&](TestMwmBuilder & builder) { builder.Add(algeciras); });
@@ -4997,7 +4997,7 @@ UNIT_CLASS_TEST(StopsTest, AirportsAndStations)
   test("colegio algeciras ", "es", {"San José", "Colegio Norte"});
   test("playa algeciras ", "es", {"Getares", "Playa Norte"});
   // One of the words is a station, but both words together are not.
-  test("police station algeciras ", "en", {"Jefatura", "Police Station - North"});
+  test("gas station algeciras ", "en", {"Cepsa", "Gas Station - North"});
 }
 
 // Stop should not disappear behind a lot of hospitals, and other results keep their order.

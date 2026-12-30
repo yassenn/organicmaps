@@ -606,7 +606,7 @@ public:
     bool isCategory = true;
     bool isOtherCategory = true;
     bool isStopRequested = false;
-    // Types that have all the words in their names: only a police office for the "police station".
+    // Types that have all the words in their names: only a fuel station for the "gas station".
     std::vector<uint32_t> commonTypes = GetCategoryTypes(tokens.front());
     for (size_t const i : tokens)
     {
