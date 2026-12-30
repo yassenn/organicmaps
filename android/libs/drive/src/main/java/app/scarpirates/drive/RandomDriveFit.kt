@@ -31,6 +31,9 @@ class RandomDriveFit(private val start: LatLon, durationMinutes: Int, private va
   /** The stops before the last [nextStops], when no route was found for it and they are [now] on the map. */
   fun stopsBefore(now: DoubleArray): DoubleArray? = before?.takeIf { isSame(now, stops) }
 
+  /** Whether a route's end at [lat], [lon] is where this loop starts and finishes. */
+  fun isAtStart(lat: Double, lon: Double) = isSame(doubleArrayOf(lat, lon), doubleArrayOf(start.lat, start.lon))
+
   private fun scaled(positions: DoubleArray, factor: Double) = DoubleArray(positions.size) { i ->
     val from = if (i % 2 == 0) start.lat else start.lon
     from + (positions[i] - from) * factor

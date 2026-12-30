@@ -1164,6 +1164,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     super.onResumeFragments();
     RoutingController.get().restore();
+    // A random drive that was found while the app was away.
+    if (mRandomDriveFit != null)
+      fitRandomDrive();
   }
 
   @Override
@@ -1621,9 +1624,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
     // Route-aware hazard layer: a route now exists, so restrict radars/cameras to the route.
     HazardMapLayer.requestRefresh();
     // Corridor tiles our backend has no fresh bundle for: get the open radar data directly.
-    app.scarpirates.hazards.OpenAreaWorker.fetchRoute(this);
-    // Not from inside the callback of the route that may have to be replaced.
-    if (mRandomDriveFit != null)
+    // A random drive may still be replaced, and not from inside this callback.
+    if (mRandomDriveFit == null)
+      app.scarpirates.hazards.OpenAreaWorker.fetchRoute(this);
+    else
       app.organicmaps.sdk.util.concurrency.UiThread.runLater(this::fitRandomDrive);
   }
 
@@ -1659,7 +1663,9 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void onCommonBuildError(int lastResultCode, @NonNull String[] lastMissingMaps)
   {
-    if (lastResultCode != ResultCodes.NEED_MORE_MAPS && undoRandomDriveCorrection())
+    // Missing maps are also told of after a route that was found; that one stays.
+    final boolean isRouteFound = lastResultCode == ResultCodes.NEED_MORE_MAPS && RoutingController.get().isBuilt();
+    if (!isRouteFound && undoRandomDriveCorrection())
       return;
     closeRouteErrorDialogs();
     RoutingErrorDialogFragment fragment = RoutingErrorDialogFragment.create(
@@ -2874,23 +2880,43 @@ public class MwmActivity extends BaseMwmFragmentActivity
     // Still building: this comes again with that route.
     if (mRandomDriveFit == null || controller.isBuilding())
       return;
-    final double[] stops = controller.isPlanning() && controller.isBuilt() && info != null
+    final double[] stops = isRandomDrivePlanned() && controller.isBuilt() && info != null
                              ? mRandomDriveFit.nextStops(controller.getStopPositions(), info.totalTimeInSeconds)
                              : null;
-    if (stops == null)
-      mRandomDriveFit = null;
-    else
+    if (stops != null)
+    {
       controller.moveStops(stops);
+      return;
+    }
+    mRandomDriveFit = null;
+    if (controller.isBuilt())
+      app.scarpirates.hazards.OpenAreaWorker.fetchRoute(this);
+  }
+
+  /** False once the user has planned something else: another start or destination, or on foot. */
+  private boolean isRandomDrivePlanned()
+  {
+    final RoutingController controller = RoutingController.get();
+    final MapObject start = controller.getStartPoint();
+    final MapObject finish = controller.getEndPoint();
+    return mRandomDriveFit != null && controller.isPlanning() && controller.isVehicleRouterType() && start != null
+ && finish != null && mRandomDriveFit.isAtStart(start.getLat(), start.getLon())
+ && mRandomDriveFit.isAtStart(finish.getLat(), finish.getLon());
   }
 
   /** A resized loop may lead nowhere, into the sea for one: then the loop before it was better than an error. */
   private boolean undoRandomDriveCorrection()
   {
-    final RandomDriveFit fit = mRandomDriveFit;
-    mRandomDriveFit = null;
-    final double[] stops = fit != null ? fit.stopsBefore(RoutingController.get().getStopPositions()) : null;
+    if (!isRandomDrivePlanned())
+    {
+      mRandomDriveFit = null;
+      return false;
+    }
+    final double[] stops = mRandomDriveFit.stopsBefore(RoutingController.get().getStopPositions());
+    // The first loop: its length is still to be fitted once the missing map is there.
     if (stops == null)
       return false;
+    mRandomDriveFit = null;
     app.organicmaps.sdk.util.concurrency.UiThread.runLater(() -> RoutingController.get().moveStops(stops));
     return true;
   }
