@@ -498,4 +498,8 @@ private:
   bool m_isTeardowned;
 #endif
 };
+
+/// The least time of a frame: 30 frames a second while the map follows the position and no finger moves it, 60
+/// otherwise.
+double CalculateMinFrameTime(bool followsPosition, bool inUserAction);
 }  // namespace df

@@ -2026,14 +2026,17 @@ void FrontendRenderer::RenderFrame()
 #endif
 #endif
 
-  // Limit fps in following mode.
-  double constexpr kFrameTime = 1.0 / 30.0;
+#if !defined(SCENARIO_ENABLE) && !defined(DRAPE_MEASURER_BENCHMARK)
+  // Limit fps: a phone that draws a moving map at the full rate of its screen heats up.
+  double const kFrameTime =
+      CalculateMinFrameTime(m_myPositionController->IsModeChangeViewport(), m_userEventStream.IsInUserAction());
   auto const ft = m_frameData.m_timer.ElapsedSeconds();
-  if (!canSuspend && ft < kFrameTime && m_myPositionController->IsRouteFollowingActive())
+  if (!canSuspend && ft < kFrameTime)
   {
     auto const ms = static_cast<uint32_t>((kFrameTime - ft) * 1000);
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
   }
+#endif
 
   m_frameData.m_frameTime = m_frameData.m_timer.ElapsedSeconds();
   scaleFpsHelper.SetFrameTime(m_frameData.m_frameTime,
@@ -2116,6 +2119,14 @@ void FrontendRenderer::RenderSingleGroup(ref_ptr<dp::GraphicsContext> context, S
 {
   group->UpdateAnimation();
   group->Render(context, make_ref(m_gpuProgramManager), modelView, m_frameValues, make_ref(m_debugRectRenderer));
+}
+
+double CalculateMinFrameTime(bool followsPosition, bool inUserAction)
+{
+  // The map that follows the position moves by itself all the time, the fingers need a quicker answer.
+  double constexpr kFollowingFrameTime = 1.0 / 30.0;
+  double constexpr kFrameTime = 1.0 / 60.0;
+  return followsPosition && !inUserAction ? kFollowingFrameTime : kFrameTime;
 }
 
 void FrontendRenderer::RefreshProjection(ScreenBase const & screen)
