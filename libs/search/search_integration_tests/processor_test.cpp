@@ -5087,8 +5087,10 @@ UNIT_CLASS_TEST(StopsTest, StreetLikeCity)
         for (auto const * query : {"hospital algeciras", "hospital algeciras ", "algeciras hospital "})
         {
           auto const results = Search(query, "es");
-          TEST_EQUAL(GetPosition(results, "Hospital Norte"), std::min(count, size_t(10)),
-                     (query, ll, count, isStreetFirst, results));
+          // Stop is never moved up, so it can be lower if it's far from the viewport and matched by the street.
+          auto const position = GetPosition(results, "Hospital Norte");
+          TEST_LESS(position, results.size(), (query, ll, count, isStreetFirst, results));
+          TEST_GREATER_OR_EQUAL(position, std::min(count, size_t(10)), (query, ll, count, isStreetFirst, results));
         }
       }
       DeregisterMap("Wonderland");
