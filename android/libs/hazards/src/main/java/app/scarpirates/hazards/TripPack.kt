@@ -20,6 +20,12 @@ object TripPack {
   private const val ASSET_PATH = "hazards/trip-es-ma.hazards"
   private const val PREFS = "hazards_trip_pack"
   private const val KEY_APPLIED = "applied_server_time"
+  /**
+   * Raise to have the same pack applied once more on phones that already have it. 1: a refresh of the
+   * Catalan radars had taken directions, section lines and neighbouring cameras off its rows.
+   */
+  private const val REPAIR = 1
+  private const val KEY_REPAIR = "applied_repair"
   private const val TAG = "ScarHazard"
   private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "hazard-trip-pack") }
 
@@ -53,20 +59,25 @@ object TripPack {
   }
 
   private fun applyNow(context: Context) {
-    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val parsed = context.assets.open(ASSET_PATH).use { read(it) }
     if (parsed == null) {
       Log.w(TAG, "trip pack not applied: unreadable")
       return
     }
-    if (prefs.getString(KEY_APPLIED, null) == parsed.serverTime) return
+    applyOnce(context, parsed)
+  }
+
+  /** Applies [parsed] unless this very pack, with its latest [REPAIR], is already in. */
+  internal fun applyOnce(context: Context, parsed: Parsed) {
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    if (prefs.getString(KEY_APPLIED, null) == parsed.serverTime && prefs.getInt(KEY_REPAIR, 0) >= REPAIR) return
     val store = HazardStore(context)
     try {
       apply(store, parsed.rows)
     } finally {
       store.close()
     }
-    prefs.edit().putString(KEY_APPLIED, parsed.serverTime).apply()
+    prefs.edit().putString(KEY_APPLIED, parsed.serverTime).putInt(KEY_REPAIR, REPAIR).apply()
     Log.i(TAG, "trip pack ${parsed.serverTime}: ${parsed.rows.size} rows applied")
   }
 

@@ -27,6 +27,9 @@ object CameraTwins {
   /** DGT, Catalan (SCT) and Madrid city rows: the publishers whose cameras the trip pack carries. */
   fun isOfficial(h: Hazard) = h.id.startsWith("dgt-") || h.id.startsWith("sct-") || h.id.startsWith("madrid-")
 
+  /** A camera or section of those publishers, not one of the DGT's live incidents ("dgt-live-"). */
+  fun isOfficialCamera(h: Hazard) = h.type in TYPES && isOfficial(h)
+
   fun isOsm(h: Hazard) = h.id.startsWith("osm-")
 
   fun mergeable(h: Hazard) = h.type in TYPES && h.line == null
