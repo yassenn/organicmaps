@@ -5257,7 +5257,7 @@ UNIT_CLASS_TEST(HospitalsTest, OwnName)
         {
             MakePlace({36.0800, -5.5200}, "Hospital Norte", {"amenity", "hospital"}),
             MakePlace({36.0801, -5.5210}, "Hospital Virgen de Algeciras", {"amenity", "hospital"}),
-            MakePlace({36.1172, -5.4835}, "Sanatorio Sur", {"amenity", "hospital"}),
+            MakePlace({36.1172, -5.4835}, "Nuevo Hospital Sur", {"amenity", "hospital"}),
             MakePlace({36.1173, -5.4835}, "Hospital Viejo", {"building"}),
             MakePlace({36.1174, -5.4835}, "Hospital Animal", {"amenity", "veterinary"}),
             MakePlace({36.1175, -5.4835}, "Hospital de Día", {"amenity", "clinic"}),
@@ -5273,7 +5273,7 @@ UNIT_CLASS_TEST(HospitalsTest, OwnName)
          {"hospital algeciras", "hospital algeciras ", "hospital de algeciras ", "algeciras hospital "})
     {
       auto const results = Search(query, "es");
-      for (auto const * name : {"Sanatorio Sur", "Hospital Viejo", "Hospital Animal", "Hospital de Día",
+      for (auto const * name : {"Nuevo Hospital Sur", "Hospital Viejo", "Hospital Animal", "Hospital de Día",
                                 "Hospital Vecino", "Hospital Algeciras Vecino", "Hospital de la Caridad"})
       {
         TestOrder(results, {"Hospital Virgen de Algeciras", "Hospital Norte", name}, query);
@@ -5368,9 +5368,9 @@ UNIT_CLASS_TEST(HospitalsTest, OtherQueries)
             MakePlace({36.1313, -5.4471}, "Clínica Centro", {"amenity", "clinic"}),
             MakePlace({36.1314, -5.4471}, "Hospital Veterinario", {"amenity", "veterinary"}),
             MakePlace({36.1315, -5.4471}, "Parada Hospital", {"highway", "bus_stop"}),
-            MakePlace({36.1316, -5.4471}, "Reina Cristina", {"tourism", "hotel"}),
+            MakePlace({36.1316, -5.4471}, "Gran Hotel Centro", {"tourism", "hotel"}),
             MakePlace({36.1501, -5.4600}, "Hotel Norte", {"tourism", "hotel"}),
-            MakePlace({36.1317, -5.4471}, "Botica", {"amenity", "pharmacy"}),
+            MakePlace({36.1317, -5.4471}, "Nueva Farmacia Centro", {"amenity", "pharmacy"}),
             MakePlace({36.1502, -5.4600}, "Farmacia Norte", {"amenity", "pharmacy"}),
             MakePlace({42.4650, -5.8840}, "Hospital Santiago", {"amenity", "hospital"}),
             MakePlace({41.3610, 2.1010}, "Hospital General", {"amenity", "hospital"}),
@@ -5385,8 +5385,8 @@ UNIT_CLASS_TEST(HospitalsTest, OtherQueries)
   TestFirst("hospital la paz algeciras ", "es", "Hospital La Paz");
   TestFirst("hospital street ", "en", "Hospital Street");
   TestFirst("parada hospital algeciras ", "es", "Parada Hospital");
-  TestOrder(Search("hotel algeciras ", "es"), {"Reina Cristina", "Hotel Norte"}, "hotel algeciras");
-  TestOrder(Search("farmacia algeciras ", "es"), {"Botica", "Farmacia Norte"}, "farmacia algeciras");
+  TestOrder(Search("hotel algeciras ", "es"), {"Gran Hotel Centro", "Hotel Norte"}, "hotel algeciras");
+  TestOrder(Search("farmacia algeciras ", "es"), {"Nueva Farmacia Centro", "Farmacia Norte"}, "farmacia algeciras");
   TestFirst("hospital de órbigo ", "es", "Hospital de Órbigo");
   TestFirst("l'hospitalet ", "es", "L'Hospitalet de Llobregat");
 }
