@@ -535,11 +535,11 @@ UNIT_TEST(ScreenBase_ChaseTilt)
   // As low as the chase view only on a map as close as it brings it; farther it is the view for driving.
   TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateChaseTilt(1.0e-7), ScreenBase::GetChaseTilt(), 1e-12, ());
   TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateChaseTilt(1.0e-6), ScreenBase::GetChaseTilt(), 1e-12, ());
-  for (double const scale : {4.0e-6, 1.0e-5, 1.0e-3})
+  for (double const scale : {2.5e-6, 1.0e-5, 1.0e-3})
     TEST_ALMOST_EQUAL_ABS(ScreenBase::CalculateChaseTilt(scale), ScreenBase::CalculateDrivingTiltLimit(scale), 1e-12,
                           (scale));
   double previous = ScreenBase::GetChaseTilt();
-  for (double scale = 1.0e-6; scale <= 4.0e-6; scale *= 1.05)
+  for (double scale = 1.0e-6; scale <= 2.5e-6; scale *= 1.02)
   {
     double const tilt = ScreenBase::CalculateChaseTilt(scale);
     TEST_LESS_OR_EQUAL(tilt, previous, (scale));

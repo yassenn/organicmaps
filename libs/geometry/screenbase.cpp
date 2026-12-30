@@ -19,8 +19,10 @@ double constexpr kMaxManualTilt = math::pi * 76.0 / 180.0;
 double constexpr kChaseTilt = math::pi * 82.0 / 180.0;
 // Only a map as close as the chase view brings it is seen so low: farther, where a pinch or a block of the
 // automatic zoom may leave it, the view rises to the one for driving, or it would be a horizon of ordinary tiles.
-double constexpr kChaseFullTiltScale = 1.0e-6;
-double constexpr kChaseStartTiltScale = 4.0e-6;
+// The farthest chase view, 60 m across a narrow screen, is at about 1.0e-6, and the scale a route starts in is
+// not under 2.7e-6 on the densest screens.
+double constexpr kChaseFullTiltScale = 1.05e-6;
+double constexpr kChaseStartTiltScale = 2.5e-6;
 // The most the plane of the map is larger than the viewport. A view that needs more (from about 47 degrees, and
 // any size is not enough from 60 on) sees the end of the map, and the sky is over it, see GetSkyHeight(). It also
 // bounds the tiles a tilted view needs: 16 viewports, when 54 degrees without it took 88.

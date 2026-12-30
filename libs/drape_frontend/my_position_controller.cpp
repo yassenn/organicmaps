@@ -786,7 +786,7 @@ void MyPositionController::OnEnterForeground(double backgroundTime)
     if (m_mode == location::NotFollow)
     {
       ChangeMode(m_isInRouting ? location::FollowAndRotate : location::Follow);
-      UpdateViewport(kDoNotChangeZoom);
+      UpdateViewport(TakeZoomAfterChase(kDoNotChangeZoom));
     }
 
     // When location was stopped by the user manually app will try to find position but without following.
@@ -1014,7 +1014,9 @@ void MyPositionController::LeaveChaseScale()
 
 int MyPositionController::TakeZoomAfterChase(int zoomLevel)
 {
-  bool const isLeft = m_isChaseScaleLeft && !IsChaseView();
+  // Only a map that is still that close: the user may have brought it farther meanwhile.
+  bool const isLeft = m_isChaseScaleLeft && !IsChaseView() && m_screenScale > 0.0 &&
+                      m_screenScale < GetScreenScale(kAfterChaseZoom);
   m_isChaseScaleLeft = false;
   return isLeft && zoomLevel == kDoNotChangeZoom ? kAfterChaseZoom : zoomLevel;
 }
@@ -1057,7 +1059,12 @@ void MyPositionController::ActivateRouting(int zoomLevel, bool enableAutoZoom, b
 
     ChangeMode(location::FollowAndRotate);
     ChangeModelView(m_position, m_isDirectionAssigned ? m_drawDirection : 0.0, GetRoutingRotationPixelCenter(),
-                    zoomLevel, [this](ref_ptr<Animation> anim) { UpdateViewport(kDoNotChangeZoom); });
+                    zoomLevel, [this](ref_ptr<Animation> anim)
+    {
+      // Into the chase view from there, standing too, when nothing else would ask for it.
+      if (!(IsChaseView() && UpdateViewportWithAutoZoom()))
+        UpdateViewport(kDoNotChangeZoom);
+    });
     ResetRoutingNotFollowTimer();
     // The chase view does not wait for the block of the automatic zoom that the change of the mode started.
     if (IsChaseView())
@@ -1078,7 +1085,8 @@ void MyPositionController::DeactivateRouting()
 
     ChangeMode(location::Follow);
     // Not left as close as the chase view was.
-    bool const isClose = wasChaseView && m_screenScale > 0.0 && m_screenScale < GetScreenScale(kAfterChaseZoom);
+    bool const isClose = (wasChaseView || m_isChaseScaleLeft) && m_screenScale > 0.0 &&
+                         m_screenScale < GetScreenScale(kAfterChaseZoom);
     m_isChaseScaleLeft = false;
     ChangeModelView(m_position, 0.0, m_visiblePixelRect.Center(), isClose ? kAfterChaseZoom : kDoNotChangeZoom);
   }

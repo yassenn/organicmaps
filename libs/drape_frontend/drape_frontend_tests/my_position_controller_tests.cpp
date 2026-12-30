@@ -380,7 +380,27 @@ UNIT_CLASS_TEST(VisualParamsFixture, ChaseView_StartAndReturn)
   controller.NextMode(close);
   TEST_EQUAL(controller.GetCurrentMode(), location::FollowAndRotate, ());
   TEST_EQUAL(listener.m_zoomLevel, 17, ());
+
+  // The same, but the user brings the map farther before the return: it stays there.
+  controller.SetThirdPersonView(true, 12.0);
+  controller.OnUpdateScreen(close);
+  controller.StopLocationFollow();
+  controller.SetThirdPersonView(false, 12.0);
+  auto const far = MakeScreen(1.0e-4, df::AutoTilt::Flat);
+  controller.OnUpdateScreen(far);
+  listener.m_zoomLevel = 0;
+  controller.NextMode(far);
+  TEST_EQUAL(controller.GetCurrentMode(), location::FollowAndRotate, ());
+  TEST_NOT_EQUAL(listener.m_zoomLevel, 17, ());
+
+  // Dragged, turned off, and the route ends: not left as close as the view was.
+  controller.SetThirdPersonView(true, 12.0);
+  controller.OnUpdateScreen(close);
+  controller.StopLocationFollow();
+  controller.SetThirdPersonView(false, 12.0);
+  listener.m_zoomLevel = 0;
   controller.DeactivateRouting();
+  TEST_EQUAL(listener.m_zoomLevel, 17, ());
 }
 
 // The automatic zoom gets into the chase view, a hundred times closer, in seconds, and small steps take as before.
