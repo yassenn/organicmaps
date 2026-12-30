@@ -183,6 +183,13 @@ bool IsCountryOrCity(ftypes::LocalityType type)
   UNREACHABLE();
 }
 
+// Another city can have the same name.
+bool IsSameCity(m2::PointD const & p1, m2::PointD const & p2)
+{
+  double constexpr kMaxDistanceM = 25.0E3;
+  return mercator::DistanceOnEarth(p1, p2) <= kMaxDistanceM;
+}
+
 }  // namespace
 
 class RankerResultMaker
@@ -557,9 +564,30 @@ public:
     return {preInfo.m_cityId, range, true /* m_isSeparate */};
   }
 
+  // True if one of the names has all the requested words and nothing else.
+  bool HasExactName(FeatureType & ft, std::vector<size_t> const & queryTokens)
+  {
+    auto const isExact = [&](std::string_view name)
+    {
+      auto const match = MatchName(queryTokens, TokensVector(name));
+      return match && match->IsFull() && match->m_errorsMade.IsZero();
+    };
+
+    bool res = false;
+    for (auto const lang : m_params.GetLangs())
+    {
+      std::string_view const name = ft.GetName(lang);
+      if (StringUtf8Multilang::IsAltOrOldName(lang))
+        strings::Tokenize(name, ";", [&](std::string_view n) { res = res || isExact(n); });
+      else if (!name.empty())
+        res = res || isExact(name);
+    }
+    return res;
+  }
+
   // Sets flags for DemoteStops, when only a category and a city are requested: "hospital algeciras".
-  void SetCategoryInCityFlags(feature::TypesHolder const & featureTypes, PreRankingInfo const & preInfo,
-                              RankingInfo const & info, RankerResult & res)
+  void SetCategoryInCityFlags(FeatureType & ft, PreRankingInfo const & preInfo, RankingInfo const & info,
+                              RankerResult & res)
   {
     if (m_isViewportMode || info.m_categorialRequest || !info.m_allTokensUsed)
       return;
@@ -567,47 +595,54 @@ public:
       return;
 
     auto const city = GetRequestedCity(preInfo);
-    if (!city.m_id.IsValid() || city.m_range.Empty())
+    std::vector<size_t> tokens;
+    for (size_t const i : preInfo.InnermostTokenRange())
+      if (!city.m_id.IsValid() || i < city.m_range.Begin() || i >= city.m_range.End())
+        tokens.push_back(i);
+    if (tokens.empty())
       return;
 
-    auto const & range = preInfo.InnermostTokenRange();
-    if (range.Size() + (city.m_isSeparate ? city.m_range.Size() : 0) != m_params.GetNumTokens())
-      return;
-
-    using Resolver = ResultTypeResolver;
-    size_t count = 0;
+    auto const & featureTypes = res.GetTypes();
     bool isCategory = true;
     bool isOtherCategory = true;
-    bool isBusStation = true;
-    for (size_t const i : range)
+    bool isStopRequested = false;
+    // "estación de autobuses", but "bus" can be a stop too.
+    bool isBusStationRequested = tokens.size() > 1;
+    for (size_t const i : tokens)
     {
-      if (i >= city.m_range.Begin() && i < city.m_range.End())
-        continue;
-
-      ++count;
       auto const & types = GetCategoryTypes(i);
-      // Other words mean a name. Stops can be requested too: "parada hospital", "taxi algeciras".
-      if (types.empty() || base::AnyOf(types, &Resolver::IsStreetStop))
+      // Not a category, so it's a name.
+      if (types.empty())
         return;
 
       isCategory &= base::AnyOf(types, [&](uint32_t t) { return featureTypes.HasWithSubclass(t); });
       isOtherCategory &= IsOtherCategoryToken(i, featureTypes);
-      isBusStation &= base::AnyOf(types, &Resolver::IsBusStation);
+      isStopRequested |= base::AnyOf(types, &ResultTypeResolver::IsStreetStop);
+      isBusStationRequested &= base::AnyOf(types, &ResultTypeResolver::IsBusStation);
     }
 
-    // "estación de autobuses" is about buses too, unlike "estación".
-    if (count == 0 || (count > 1 && isBusStation))
+    // "parada hospital", "taxi algeciras".
+    if (isStopRequested && !isBusStationRequested)
       return;
 
     if (isCategory)
     {
-      res.m_isCategoryInCity = info.m_errorsMade.IsValid() && info.m_errorsMade.m_errorsMade == 0;
+      // The city can be followed by its region and country. Any other words mean another place.
+      size_t count = preInfo.InnermostTokenRange().Size();
+      if (city.m_isSeparate)
+        count += city.m_range.Size();
+      for (auto const type : {Model::TYPE_STATE, Model::TYPE_COUNTRY})
+        count += preInfo.m_tokenRanges[type].Size();
+      res.m_isCategoryInCity = city.m_id.IsValid() && !city.m_range.Empty() && count == m_params.GetNumTokens();
     }
-    else if (isOtherCategory && base::AnyOf(featureTypes, &Resolver::IsStreetStop) &&
+    else if ((isOtherCategory || isBusStationRequested) &&
+             base::AnyOf(featureTypes, &ResultTypeResolver::IsStreetStop) &&
              !m_ranker.m_typeResolver.IsStation(featureTypes))
     {
-      // "hospital urgencias" is the whole name of the stop, but "hospital" is not enough.
-      res.m_isStopByCategory = count == 1 || info.m_nameScore != NameScore::FULL_MATCH;
+      // Only hospitals from the requested city are above the stop, so it doesn't matter how the other words are
+      // matched: the stop can be near the street called after the city. Two words can be the whole name of the stop,
+      // but "hospital" is not enough.
+      res.m_isStopByCategory = isBusStationRequested || tokens.size() == 1 || !HasExactName(ft, tokens);
     }
   }
 
@@ -746,7 +781,7 @@ public:
     }
 
     SetExactNameFlags(*ft, center, info, res);
-    SetCategoryInCityFlags(res.GetTypes(), preResult.GetInfo(), info, res);
+    SetCategoryInCityFlags(*ft, preResult.GetInfo(), info, res);
     res.SetRankingInfo(info, m_isViewportMode);
     if (m_params.m_useDebugInfo)
       res.m_dbgInfo = std::make_shared<RankingInfo>(std::move(info));
@@ -1094,6 +1129,7 @@ void Ranker::Init(Params const & params, Geocoder::Params const & geocoderParams
   m_geocoderParams = geocoderParams;
   m_preRankerResults.clear();
   m_tentativeResults.clear();
+  m_shownPlaces.clear();
   m_noSuggests = false;
 }
 
@@ -1217,7 +1253,6 @@ void Ranker::UpdateResults(bool lastUpdate)
   /// @todo Unroll this function into loop here with Cancelled check.
   MakeRankerResults();
   PreferExactNames();
-  DemoteStops();
   RemoveDuplicatingLinear(m_tentativeResults);
 
   if (m_tentativeResults.empty())
@@ -1252,6 +1287,7 @@ void Ranker::UpdateResults(bool lastUpdate)
       return r1.GetLinearModelRank() > r2.GetLinearModelRank();
     }, base::EqualsBy(&RankerResult::GetID));
 
+    DemoteStops();
     ProcessSuggestions(m_tentativeResults);
   }
 
@@ -1297,6 +1333,13 @@ void Ranker::UpdateResults(bool lastUpdate)
       if (m_emitter.AddResult(std::move(result)))
         ++count;
     }
+  }
+
+  if (!m_params.m_viewportSearch)
+  {
+    for (size_t j = 0; j < i; ++j)
+      if (m_tentativeResults[j].m_isCategoryInCity)
+        m_shownPlaces.push_back(m_tentativeResults[j].GetCenter());
   }
 
   /// @todo Use deque for m_tentativeResults?
@@ -1350,8 +1393,8 @@ void Ranker::PreferExactNames()
   // Some results can be left from the previous batch, start from their own ranks.
   for (auto & r : m_tentativeResults)
   {
-    r.m_finalRank -= r.m_rankBonus;
-    r.m_rankBonus = 0.0;
+    r.m_finalRank -= r.m_exactNameBonus;
+    r.m_exactNameBonus = 0.0;
   }
 
   // Moves all |isPreferred| results above the best |isOther| one and keeps their order.
@@ -1375,7 +1418,7 @@ void Ranker::PreferExactNames()
       if (isPreferred(r))
       {
         r.m_finalRank += delta;
-        r.m_rankBonus += delta;
+        r.m_exactNameBonus += delta;
       }
     }
   };
@@ -1413,35 +1456,51 @@ void Ranker::PreferExactNames()
 
 void Ranker::DemoteStops()
 {
-  // Another city can have the same name.
-  double constexpr kSameCityM = 25.0E3;
-  // Keeps the order of the stops.
-  double constexpr kEps = 1.0E-6;
-  double constexpr kOrderFactor = 1.0E-7;
+  // Stops should not disappear in a big city.
+  size_t constexpr kMaxPlacesAbove = 10;
 
-  std::vector<RankerResult const *> places;
-  for (auto const & r : m_tentativeResults)
-    if (r.m_isCategoryInCity)
-      places.push_back(&r);
-  if (places.empty())
+  auto & results = m_tentativeResults;
+  // Index of the last place that should be above -> indices of stops.
+  std::map<size_t, std::vector<size_t>> stops;
+  for (size_t i = 0; i < results.size(); ++i)
+  {
+    if (!results[i].m_isStopByCategory)
+      continue;
+
+    auto const isNear = [&](m2::PointD const & place) { return IsSameCity(results[i].GetCenter(), place); };
+    size_t count = std::count_if(m_shownPlaces.begin(), m_shownPlaces.end(), isNear);
+    size_t last = i;
+    for (size_t j = 0; j < results.size() && count < kMaxPlacesAbove; ++j)
+    {
+      if (results[j].m_isCategoryInCity && isNear(results[j].GetCenter()))
+      {
+        ++count;
+        last = j;
+      }
+    }
+    if (last > i)
+      stops[last].push_back(i);
+  }
+  if (stops.empty())
     return;
 
-  for (auto & r : m_tentativeResults)
+  std::vector<bool> isMoved(results.size(), false);
+  for (auto const & [_, indices] : stops)
+    for (size_t const i : indices)
+      isMoved[i] = true;
+
+  // Ranks and the order of all other results are the same.
+  std::vector<RankerResult> ordered;
+  ordered.reserve(results.size());
+  for (size_t i = 0; i < results.size(); ++i)
   {
-    if (!r.m_isStopByCategory)
-      continue;
-
-    std::optional<double> lowest;
-    for (auto const * p : places)
-      if (mercator::DistanceOnEarth(r.GetCenter(), p->GetCenter()) <= kSameCityM)
-        lowest = std::min(lowest.value_or(p->m_finalRank), p->m_finalRank);
-    if (!lowest || r.m_finalRank < *lowest)
-      continue;
-
-    double const delta = *lowest - kEps + kOrderFactor * (r.m_finalRank - *lowest) - r.m_finalRank;
-    r.m_finalRank += delta;
-    r.m_rankBonus += delta;
+    if (!isMoved[i])
+      ordered.push_back(std::move(results[i]));
+    if (auto const it = stops.find(i); it != stops.end())
+      for (size_t const j : it->second)
+        ordered.push_back(std::move(results[j]));
   }
+  results = std::move(ordered);
 }
 
 void Ranker::GetBestMatchName(FeatureType & f, std::string & name) const

@@ -197,7 +197,7 @@ private:
   std::optional<size_t> m_nearNameMismatch;
   bool m_isNearNameLonger = false;
   std::optional<size_t> m_farNameMismatch;
-  double m_rankBonus = 0.0;  // From PreferExactNames and DemoteStops. Already included into m_finalRank.
+  double m_exactNameBonus = 0.0;  // Already included into m_finalRank.
 
 #ifdef SEARCH_USE_PROVENANCE
   // The call path in the Geocoder that leads to this result.
