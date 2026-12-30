@@ -916,14 +916,19 @@ private:
 class SetThirdPersonViewMessage : public Message
 {
 public:
-  explicit SetThirdPersonViewMessage(bool isEnabled) : m_isEnabled(isEnabled) {}
+  SetThirdPersonViewMessage(bool isEnabled, double viewWidthMeters)
+    : m_isEnabled(isEnabled)
+    , m_viewWidthMeters(viewWidthMeters)
+  {}
 
   Type GetType() const override { return Type::SetThirdPersonView; }
 
   bool IsEnabled() const { return m_isEnabled; }
+  double GetViewWidthMeters() const { return m_viewWidthMeters; }
 
 private:
   bool const m_isEnabled;
+  double const m_viewWidthMeters;
 };
 
 class SetDetailModeMessage : public Message

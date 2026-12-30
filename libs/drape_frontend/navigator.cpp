@@ -343,7 +343,9 @@ bool Navigator::ResetManualTilt(m2::PointD const & pxAnchor)
 
 bool Navigator::ApplyTilt(ScreenBase tilted, m2::PointD const & pxAnchor)
 {
-  bool const isChanged = tilted.GetRotationAngle() != m_Screen.GetRotationAngle();
+  // The lens changes with the shares even where a hand tilt holds the angle.
+  bool const isChanged = tilted.GetRotationAngle() != m_Screen.GetRotationAngle() ||
+                         tilted.GetAngleFOV() != m_Screen.GetAngleFOV();
   if (isChanged)
   {
     tilted.MatchGandP3d(m_Screen.PtoG(m_Screen.P3dtoP(pxAnchor)), pxAnchor);

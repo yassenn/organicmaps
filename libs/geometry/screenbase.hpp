@@ -135,6 +135,8 @@ public:
   {
     double m_close = 0.0;
     double m_driving = 0.0;
+    /// The share of the chase view, CalculateChaseTilt(): from behind the position on a close map.
+    double m_chase = 0.0;
 
     bool operator==(TiltShares const &) const = default;
   };
@@ -153,6 +155,16 @@ public:
   void ResetManualTilt();
 
   static double GetMaxManualTilt();
+  /// The field of view at the scale: narrower in the chase view, which looks through a long lens from far behind.
+  double CalculateFOV(double scale) const;
+  /// How much of the chase view the view at the scale is, from 0 to 1: by the share of it and by how close the map
+  /// is. Its lens, heights and widths of the lines come with it.
+  double GetChaseCloseness(double scale) const;
+  double GetChaseCloseness() const { return GetChaseCloseness(m_Scale); }
+  /// The angle of the chase view: the lowest without the sky.
+  static double GetChaseTilt();
+  /// The tilt of the chase view at the scale: GetChaseTilt() on a close map, the one for driving on a farther one.
+  static double CalculateChaseTilt(double scale);
   static double CalculateManualTiltLimit(double scale);
   /// The limit of the automatic angle for driving: not as low as by hand, the far end of the map stays far.
   static double CalculateDrivingTiltLimit(double scale);
@@ -173,7 +185,14 @@ public:
   double GetSkyHeight() const;
   /// How far the map is drawn in a tilted view, in the distances of its nearest part, the lower side of the
   /// viewport. The plane of the map (PixelRect(), ClipRect()) is smaller: it is for what is near.
+  /// kFarDepth is the least: a view from close over the ground, where that would be a few hundred metres, goes
+  /// farther, see GetFarDepth().
   static constexpr double kFarDepth = 32.0;
+  // Farther the map is a line under the horizon, and its tiles would be those of whole regions.
+  static constexpr double kMaxFarDepth = 256.0;
+  // The share of the chase view from which it is the chase view in full, see GetChaseCloseness().
+  static constexpr double kChaseHeightsShare = 0.25;
+  double GetFarDepth() const { return m_farDepth; }
   /// The distance of a point of the map from the eye along the sight, in the distances of the lower side of the
   /// viewport; 1 on the flat map. It is a linear function of the point.
   double GetDepth(m2::PointD const & globalPt) const;
@@ -186,6 +205,7 @@ public:
   /// The height of the soft edge of the sky, in the height of the viewport.
   static constexpr double kSkyFade = 0.035;
 
+  double CalculateFarDepth() const;
   double CalculateScale3d(double rotationAngle) const;
   m2::RectD CalculatePixelRect(double scale) const;
   double CalculatePerspectiveAngle(double scale) const;
@@ -257,6 +277,7 @@ private:
   ang::AngleD m_Angle;
 
   double m_3dFOV;
+  double m_farDepth = kFarDepth;
   double m_3dNearZ;
   double m_3dFarZ;
   double m_3dAngleX;

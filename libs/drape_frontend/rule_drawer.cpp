@@ -243,12 +243,14 @@ void RuleDrawer::ProcessAreaAndPointStyle(FeatureType & f, Stylist const & s)
   bool isBuilding = false;
   bool is3dBuilding = false;
   bool isBuildingOutline = false;
+  bool isBuildingPart = false;
 
   feature::TypesHolder const types(f);
   if (f.GetLayer() >= 0)  // 90% true
   {
     bool const hasParts = m_isBuildingHasParts(types);  // possible to do this checks beforehand in stylist?
     bool const isPart = m_isBuildingPart(types);
+    isBuildingPart = isPart;
 
     // Looks like nonsense, but there are some osm objects with types
     // highway-path-bridge and building (sic!) at the same time (pedestrian crossing).
@@ -264,8 +266,12 @@ void RuleDrawer::ProcessAreaAndPointStyle(FeatureType & f, Stylist const & s)
   float areaMinHeight = 0.0f;
   if (is3dBuilding)
   {
-    double const heightInMeters = GetBuildingHeightInMeters(f);
     double const minHeightInMeters = GetBuildingMinHeightInMeters(f);
+    // A whole building is not lower than one storey, whatever the data say: lower ones look like kerbs from
+    // close. Its parts are as they are: steps, canopies and roofs are low or thin.
+    double heightInMeters = GetBuildingHeightInMeters(f);
+    if (!isBuildingPart && minHeightInMeters == 0.0)
+      heightInMeters = std::max(heightInMeters, kMetersPerLevel);
     // Loads geometry of the feature.
     featureCenter = feature::GetCenter(f, m_zoomLevel);
     double const lon = mercator::XToLon(featureCenter.x);

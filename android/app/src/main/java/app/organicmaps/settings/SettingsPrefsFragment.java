@@ -481,6 +481,13 @@ public class SettingsPrefsFragment
       Terrain3d.setThirdPersonView((Boolean) newValue);
       return true;
     });
+
+    final ListPreference distance = getPreference(getString(R.string.pref_third_person_distance));
+    distance.setValue(String.valueOf(Terrain3d.getThirdPersonDistanceLevel()));
+    distance.setOnPreferenceChangeListener((preference, newValue) -> {
+      Terrain3d.setThirdPersonDistanceLevel(Integer.parseInt((String) newValue));
+      return true;
+    });
   }
 
   private void initNight3dLookPrefsCallbacks()

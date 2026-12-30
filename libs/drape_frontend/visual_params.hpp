@@ -73,7 +73,7 @@ private:
 m2::RectD GetWorldRect();
 
 /// How many scales closer than the last one of the styles the map can be brought, see GetUnlimitedDrawTileScale().
-int constexpr kMagnifiedScales = 2;
+int constexpr kMagnifiedScales = 6;
 
 /// The scale of the tiles and of the styles for a screen: not above scales::GetUpperStyleScale().
 int GetDrawTileScale(ScreenBase const & s, uint32_t tileSize, double visualScale);
@@ -85,6 +85,13 @@ int GetUnlimitedDrawTileScale(ScreenBase const & s, uint32_t tileSize, double vi
 /// thinnest ones, which are drawn as lines of the graphics API, nor the route and the traffic.
 double GetMagnification(ScreenBase const & s, uint32_t tileSize, double visualScale);
 double GetMagnification(ScreenBase const & s);
+/// The roads of the styles are schematic: a street of the closest zoom is a metre or two wide on the ground. Next to
+/// a marker of a real size, in the chase view, they are so many times wider.
+double constexpr kChaseLineWidthScale = 5.5;
+/// The line of the route is wide already: so many times wider there.
+double constexpr kChaseRouteWidthScale = 2.0;
+/// How many times wider than in the styles the lines are drawn: by the magnification, and more in the chase view.
+double GetLineWidthScale(ScreenBase const & s);
 int GetDrawTileScale(m2::RectD const & r, uint32_t tileSize, double visualScale);
 int GetDrawTileScale(ScreenBase const & s);
 int GetDrawTileScale(m2::RectD const & r);

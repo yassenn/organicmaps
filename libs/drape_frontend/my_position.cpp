@@ -99,6 +99,12 @@ void MyPosition::SetRoutingMode(bool routingMode)
   m_isRoutingMode = routingMode;
 }
 
+void MyPosition::SetRealLength(double mercatorLength)
+{
+  CHECK(m_arrow3d != nullptr, ());
+  m_arrow3d->SetRealLength(mercatorLength);
+}
+
 void MyPosition::SetPositionObsolete(bool obsolete)
 {
   CHECK(m_arrow3d != nullptr, ());

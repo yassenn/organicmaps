@@ -263,6 +263,11 @@ double GetMagnification(ScreenBase const & s, uint32_t tileSize, double visualSc
   return std::max(1.0, std::pow(2.0, scale - (scales::GetUpperStyleScale() + 0.5)));
 }
 
+double GetLineWidthScale(ScreenBase const & s)
+{
+  return GetMagnification(s) * std::lerp(1.0, kChaseLineWidthScale, s.GetChaseCloseness());
+}
+
 double GetMagnification(ScreenBase const & s)
 {
   VisualParams const & p = VisualParams::Instance();

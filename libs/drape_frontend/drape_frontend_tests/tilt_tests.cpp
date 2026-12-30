@@ -1320,7 +1320,10 @@ void TestFarTiles(double coarserDepth)
         for (auto const & tile : tiles)
         {
           TEST_LESS_OR_EQUAL(tile.m_zoomLevel, zoom, ());
-          TEST_GREATER_OR_EQUAL(tile.m_zoomLevel, std::min(zoom, 17) - df::kMaxCoarserLevels, ());
+          // One coarser level for every doubling of the depth of the view but the first, see ScreenBase::GetFarDepth().
+          int const levels =
+              std::max(df::kMaxCoarserLevels, static_cast<int>(std::ceil(std::log2(screen.GetFarDepth()))) - 1);
+          TEST_GREATER_OR_EQUAL(tile.m_zoomLevel, std::min(zoom, 17) - levels, ());
           TEST(tile.m_zoomLevel == zoom || tile.m_zoomLevel < std::min(zoom, 17), (tile.m_zoomLevel, zoom));
           rects.push_back(tile.GetGlobalRect());
         }

@@ -67,8 +67,8 @@ double GetTiltShare(double tilt)
   return t * t * (3.0 - 2.0 * t);
 }
 
-// About the most that the map is tilted while driving. By hand it can be tilted more, see
-// ScreenBase::GetMaxManualTilt().
+// About the most that the map is tilted while driving. In the chase view and by hand it can be tilted more, see
+// ScreenBase::GetChaseTilt() and ScreenBase::GetMaxManualTilt().
 double constexpr kMaxDrivingTilt = math::DegToRad(54.45);
 // How much lower than the map is tilted a marker is seen in the low view: 70 degrees off its top while driving.
 double constexpr kLowViewShare = 1.28;
@@ -230,10 +230,17 @@ struct Placement
   float m_heading = 0.0f;
 };
 
+// The lens of a marker of a real size against the one of the map.
+float constexpr kRealSizeLens = 3.0f;
+
 /// @param onMap The transform of what lies on the map there.
 /// @param heading Where the road goes to on the map.
 /// @param tilt How far off its top the marker is seen from.
-Placement GetPlacementAsInMiddle(ScreenBase const & screen, glm::mat4 const & onMap, float heading, double tilt)
+/// @param lens How many times longer the lens is than the one of the map, from as many times farther: the marker
+/// keeps its size, and its near end is less large against its far one. A marker of a real size close to the eye
+/// looks as through a fisheye otherwise.
+Placement GetPlacementAsInMiddle(ScreenBase const & screen, glm::mat4 const & onMap, float heading, double tilt,
+                                 float lens = 1.0f)
 {
   m2::RectD const & viewport = screen.PixelRectIn3d();
   auto const width = static_cast<float>(viewport.SizeX());
@@ -253,13 +260,14 @@ Placement GetPlacementAsInMiddle(ScreenBase const & screen, glm::mat4 const & on
 
   // The camera is as far as from its place. Rows of the matrix, the last one is the distance.
   float const toUnits = 2.0f / height;
-  glm::vec4 const distance(0.0f, toUnits * sinTilt, toUnits * cosTilt, place.w);
-  glm::vec4 const rowX = glm::vec4(zoom * 2.0f / width, 0.0f, 0.0f, 0.0f) + x * distance;
-  glm::vec4 const rowY = glm::vec4(0.0f, zoom * toUnits * cosTilt, -zoom * toUnits * sinTilt, 0.0f) + y * distance;
+  glm::vec4 const distance(0.0f, toUnits * sinTilt, toUnits * cosTilt, lens * place.w);
+  glm::vec4 const rowX = glm::vec4(lens * zoom * 2.0f / width, 0.0f, 0.0f, 0.0f) + x * distance;
+  glm::vec4 const rowY =
+      glm::vec4(0.0f, lens * zoom * toUnits * cosTilt, -lens * zoom * toUnits * sinTilt, 0.0f) + y * distance;
   // The depth only sorts the parts of the marker: nothing else is in the buffer. It must not be the one of the map,
   // whose far plane goes through the marker when the map is tilted a little. This one is 0.75 at its place,
   // never above 1, and above 0 up to a quarter of the way from the camera.
-  glm::vec4 const rowZ = distance - glm::vec4(0.0f, 0.0f, 0.0f, 0.25f * place.w);
+  glm::vec4 const rowZ = distance - glm::vec4(0.0f, 0.0f, 0.0f, 0.25f * lens * place.w);
   res.m_transform = glm::transpose(glm::mat4(rowX, rowY, rowZ, distance));
   return res;
 }
@@ -639,7 +647,8 @@ Arrow3d::Passes Arrow3d::GetPasses(bool isPerspective, bool routingMode) const
     passes.push_back({gpu::Program::Arrow3dShadow, true /* m_isShadowMesh */,
                       dp::Color(c.GetRed(), c.GetGreen(), c.GetBlue(), alpha), 0.0f /* m_dz */,
                       kOutlineScale /* m_scaleFactor */, 0.0f /* m_lift */, true /* m_isHalo */});
-    if (isTilted)
+    // Around a marker of a real size, seen from low behind, the higher ones would show between its wheels.
+    if (isTilted && m_realLength <= 0.0)
       pushHigher(passes.back());
   }
 
@@ -777,6 +786,13 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
       double const zoom = GetNormalizedZoomLevel(screen.GetScale(), arrow3d::kArrow3dMinZoom);
       arrowScale *= GetVolumeScale(screen.GetRotationAngle(), zoom);
     }
+    // In pixels of the map plane at the marker, as the sizes below are. The flat arrow, wider than a car against
+    // its length, by half of it.
+    if (m_realLength > 0.0 && m_meshScale.y > 0.0f)
+    {
+      double const length = m_isFlat ? 0.5 * m_realLength : m_realLength;
+      arrowScale = std::max(arrowScale, pass.m_scaleFactor * length / screen.GetScale() / m_meshScale.y);
+    }
   }
 
   m2::PointD const pos = screen.GtoP(m_position);
@@ -814,6 +830,12 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
   if (isOnSlope)
   {
     double const tilt = screen.GetRotationAngle();
+    // The marker of a real size, in the chase view.
+    // Less so when the map is seen through a long lens itself.
+    float const lens = m_realLength > 0.0
+                         ? std::max(1.0f, kRealSizeLens * static_cast<float>(std::tan(0.5 * screen.GetAngleFOV()) /
+                                                                              std::tan(math::pi / 6.0)))
+                         : 1.0f;
     switch (m_view)
     {
     case Arrow3dView::Camera:
@@ -821,11 +843,11 @@ std::pair<glsl::mat4, glsl::mat4> Arrow3d::CalculateTransform(ScreenBase const &
       placement.m_transform = glm::scale(glm::mat4(1.0f), glm::vec3{1.0f, 1.0f, 0.5f}) * placement.m_transform;
       break;
     case Arrow3dView::MapTilt:
-      placement = GetPlacementAsInMiddle(screen, placement.m_transform, placement.m_heading, tilt);
+      placement = GetPlacementAsInMiddle(screen, placement.m_transform, placement.m_heading, tilt, lens);
       break;
     case Arrow3dView::Low:
-      placement =
-          GetPlacementAsInMiddle(screen, placement.m_transform, placement.m_heading, arrow3d::GetLowViewAngle(tilt));
+      placement = GetPlacementAsInMiddle(screen, placement.m_transform, placement.m_heading,
+                                         arrow3d::GetLowViewAngle(tilt), lens);
       break;
     }
 

@@ -55,8 +55,13 @@ double const kMaxBlockAutoZoomTimeSec = 10.0;
 
 int const kZoomThreshold = 10;
 int const kMaxScaleZoomLevel = 16;
-// How much closer the camera of the third-person view is: a bit more than a zoom level.
-double const kThirdPersonScale = 0.4;
+// The marker of the chase view keeps its size against the roads: about as wide as a lane of a street is drawn.
+// Chosen by eye: the meshes are not of a unit length and the roads are not drawn in their real widths.
+double constexpr kChaseCarLengthMeters = 1.7;
+// Where the position is in the chase view, from the lower side of the visible viewport, in its height.
+double constexpr kChasePositionShare = 0.2;
+// Where the map is left when the chase view ends with nothing else setting its scale.
+int constexpr kAfterChaseZoom = 17;
 int const kDefaultAutoZoom = 16;
 double const kUnknownAutoZoom = -1.0;
 
@@ -208,6 +213,7 @@ void MyPositionController::UpdatePosition()
 void MyPositionController::OnUpdateScreen(ScreenBase const & screen)
 {
   m_pixelRect = screen.PixelRectIn3d();
+  m_screenScale = screen.GetScale();
   if (m_visiblePixelRect.IsEmptyInterior())
     SetVisibleViewport(m_pixelRect);
 }
@@ -408,7 +414,7 @@ void MyPositionController::NextMode(ScreenBase const & screen)
   if (m_mode == location::NotFollow)
   {
     ChangeMode(m_isInRouting ? location::FollowAndRotate : location::Follow);
-    UpdateViewport(preferredZoomLevel);
+    UpdateViewport(TakeZoomAfterChase(preferredZoomLevel));
     return;
   }
 
@@ -494,8 +500,6 @@ void MyPositionController::OnLocationUpdate(location::GpsInfo const & info, bool
     double const mercatorPerMeter = m_errorRadius / info.m_horizontalAccuracy;
     m_autoScale2d = mercatorPerMeter * CalculateZoomBySpeed(info.m_speed, false /* isPerspectiveAllowed */);
     m_autoScale3d = mercatorPerMeter * CalculateZoomBySpeed(info.m_speed, true /* isPerspectiveAllowed */);
-    if (m_isThirdPersonView)
-      m_autoScale3d *= kThirdPersonScale;
   }
   else
   {
@@ -654,7 +658,9 @@ void MyPositionController::AdvancePitch(double elapsedSeconds)
 
 bool MyPositionController::UpdateViewportWithAutoZoom()
 {
-  double const autoScale = m_enablePerspectiveInRouting ? m_autoScale3d : m_autoScale2d;
+  // The chase view keeps its distance at every speed, standing too.
+  double const autoScale =
+      IsChaseView() ? GetChaseScale() : (m_enablePerspectiveInRouting ? m_autoScale3d : m_autoScale2d);
   if (autoScale > 0.0 && m_mode == location::FollowAndRotate && m_isInRouting && m_enableAutoZoomInRouting &&
       !m_needBlockAutoZoom)
   {
@@ -698,8 +704,12 @@ void MyPositionController::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<
     m_shape->SetAzimuth(static_cast<float>(GetDrawableAzimut()));
     m_shape->SetPitch(m_pitch);
     m_shape->SetIsValidAzimuth(IsRotationAvailable());
-    m_shape->SetAccuracy(static_cast<float>(m_errorRadius));
+    // From low behind the position the circle of the accuracy would cover the road.
+    m_shape->SetAccuracy(IsChaseScale() ? 0.0f : static_cast<float>(m_errorRadius));
     m_shape->SetRoutingMode(IsInRouting());
+    m_shape->SetRealLength(IsChaseView() && m_horizontalAccuracy > 0.0
+                               ? kChaseCarLengthMeters * m_errorRadius / m_horizontalAccuracy
+                               : 0.0);
 
     if (!m_hints.m_screenshotMode)
     {
@@ -776,7 +786,7 @@ void MyPositionController::OnEnterForeground(double backgroundTime)
     if (m_mode == location::NotFollow)
     {
       ChangeMode(m_isInRouting ? location::FollowAndRotate : location::Follow);
-      UpdateViewport(kDoNotChangeZoom);
+      UpdateViewport(TakeZoomAfterChase(kDoNotChangeZoom));
     }
 
     // When location was stopped by the user manually app will try to find position but without following.
@@ -868,7 +878,10 @@ m2::PointD MyPositionController::GetRotationPixelCenter() const
 
 m2::PointD MyPositionController::GetRoutingRotationPixelCenter() const
 {
-  return {m_visiblePixelRect.Center().x, m_visiblePixelRect.maxY() - m_positionRoutingOffsetY};
+  double offsetY = m_positionRoutingOffsetY;
+  if (IsChaseView())
+    offsetY = std::max(offsetY, kChasePositionShare * m_visiblePixelRect.SizeY());
+  return {m_visiblePixelRect.Center().x, m_visiblePixelRect.maxY() - offsetY};
 }
 
 void MyPositionController::UpdateRoutingOffsetY(bool useDefault, int offsetY)
@@ -965,19 +978,75 @@ void MyPositionController::EnablePerspectiveInRouting(bool enablePerspective)
   m_enablePerspectiveInRouting = enablePerspective;
 }
 
+void MyPositionController::SetThirdPersonView(bool isEnabled, double viewWidthMeters)
+{
+  bool const wasChaseView = IsChaseView();
+  m_isThirdPersonView = isEnabled;
+  m_chaseViewWidthMeters = viewWidthMeters;
+  if (IsChaseView())
+    UpdateViewportWithAutoZoom();
+  else if (wasChaseView)
+    LeaveChaseScale();
+}
+
+bool MyPositionController::IsChaseScale() const
+{
+  return IsChaseView() && m_screenScale > 0.0 && m_screenScale < GetScreenScale(kAfterChaseZoom);
+}
+
+bool MyPositionController::IsChaseView() const
+{
+  // With the automatic zoom only, which brings the map so close: not on foot, where it is off.
+  return m_isThirdPersonView && m_enablePerspectiveInRouting && m_isInRouting && !m_isRouteOverview &&
+         m_enableAutoZoomInRouting;
+}
+
+void MyPositionController::LeaveChaseScale()
+{
+  // Only a map closer than that: the user may have brought it farther.
+  if (m_screenScale <= 0.0 || m_screenScale >= GetScreenScale(kAfterChaseZoom))
+    return;
+  if (m_mode == location::Follow || m_mode == location::FollowAndRotate)
+    UpdateViewport(kAfterChaseZoom);
+  else
+    m_isChaseScaleLeft = true;
+}
+
+int MyPositionController::TakeZoomAfterChase(int zoomLevel)
+{
+  // Only a map that is still that close: the user may have brought it farther meanwhile.
+  bool const isLeft = m_isChaseScaleLeft && !IsChaseView() && m_screenScale > 0.0 &&
+                      m_screenScale < GetScreenScale(kAfterChaseZoom);
+  m_isChaseScaleLeft = false;
+  return isLeft && zoomLevel == kDoNotChangeZoom ? kAfterChaseZoom : zoomLevel;
+}
+
+double MyPositionController::GetChaseScale() const
+{
+  if (m_horizontalAccuracy <= 0.0 || m_pixelRect.SizeX() <= 0.0)
+    return kUnknownAutoZoom;
+  double const mercatorPerMeter = m_errorRadius / m_horizontalAccuracy;
+  // Not closer than the map can be brought, or the view would not change at all.
+  return std::max(mercatorPerMeter * m_chaseViewWidthMeters / m_pixelRect.SizeX(),
+                  GetScreenScale(scales::GetUpperStyleScale() + kMagnifiedScales - 0.5));
+}
+
 AutoTilt MyPositionController::GetAutoTilt() const
 {
   if (!m_enablePerspectiveInRouting)
     return AutoTilt::Flat;
   if (m_isInRouting)
-    return m_isRouteOverview ? AutoTilt::Overview : AutoTilt::Driving;
+    return m_isRouteOverview ? AutoTilt::Overview : (IsChaseView() ? AutoTilt::Chase : AutoTilt::Driving);
   return m_enableTiltInFreeDrive && m_mode == location::FollowAndRotate ? AutoTilt::Driving : AutoTilt::Flat;
 }
 
 void MyPositionController::EnableAutoZoomInRouting(bool enableAutoZoom)
 {
+  bool const wasChaseView = IsChaseView();
   m_enableAutoZoomInRouting = enableAutoZoom;
   ResetBlockAutoZoomTimer();
+  if (wasChaseView && !IsChaseView())
+    LeaveChaseScale();
 }
 
 void MyPositionController::ActivateRouting(int zoomLevel, bool enableAutoZoom, bool isArrowGlued)
@@ -990,8 +1059,16 @@ void MyPositionController::ActivateRouting(int zoomLevel, bool enableAutoZoom, b
 
     ChangeMode(location::FollowAndRotate);
     ChangeModelView(m_position, m_isDirectionAssigned ? m_drawDirection : 0.0, GetRoutingRotationPixelCenter(),
-                    zoomLevel, [this](ref_ptr<Animation> anim) { UpdateViewport(kDoNotChangeZoom); });
+                    zoomLevel, [this](ref_ptr<Animation> anim)
+    {
+      // Into the chase view from there, standing too, when nothing else would ask for it.
+      if (!(IsChaseView() && UpdateViewportWithAutoZoom()))
+        UpdateViewport(kDoNotChangeZoom);
+    });
     ResetRoutingNotFollowTimer();
+    // The chase view does not wait for the block of the automatic zoom that the change of the mode started.
+    if (IsChaseView())
+      m_needBlockAutoZoom = false;
   }
 }
 
@@ -999,6 +1076,7 @@ void MyPositionController::DeactivateRouting()
 {
   if (m_isInRouting)
   {
+    bool const wasChaseView = IsChaseView();
     m_isInRouting = false;
     m_isArrowGluedInRouting = false;
     m_targetPitch = 0.0;
@@ -1006,7 +1084,11 @@ void MyPositionController::DeactivateRouting()
     m_isDirectionAssigned = m_isCompassAvailable && m_isDirectionAssigned;
 
     ChangeMode(location::Follow);
-    ChangeModelView(m_position, 0.0, m_visiblePixelRect.Center(), kDoNotChangeZoom);
+    // Not left as close as the chase view was.
+    bool const isClose = (wasChaseView || m_isChaseScaleLeft) && m_screenScale > 0.0 &&
+                         m_screenScale < GetScreenScale(kAfterChaseZoom);
+    m_isChaseScaleLeft = false;
+    ChangeModelView(m_position, 0.0, m_visiblePixelRect.Center(), isClose ? kAfterChaseZoom : kDoNotChangeZoom);
   }
 }
 
@@ -1033,7 +1115,7 @@ void MyPositionController::CheckNotFollowRouting()
     if (m_routingNotFollowTimer.ElapsedSeconds() >= kMaxNotFollowRoutingTimeSec)
     {
       ChangeMode(location::FollowAndRotate);
-      UpdateViewport(kDoNotChangeZoom);
+      UpdateViewport(TakeZoomAfterChase(kDoNotChangeZoom));
     }
   }
 }

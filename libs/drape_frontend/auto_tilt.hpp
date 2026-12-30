@@ -11,6 +11,8 @@ enum class AutoTilt : uint8_t
   /// Flat when zoomed out, see ScreenBase::GetStartPerspectiveScale().
   Overview,
   /// Tilted at every scale of driving: the zoom depends on the speed, the look ahead must not.
-  Driving
+  Driving,
+  /// The chase view of the third person: from low behind the position, see ScreenBase::GetChaseTilt().
+  Chase
 };
 }  // namespace df

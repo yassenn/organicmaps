@@ -863,9 +863,9 @@ UNIT_CLASS_TEST(VisualParamsFixture, Terrain_MagnifiedScales)
   VisualParams const & p = VisualParams::Instance();
   int const reached = GetUnlimitedDrawTileScale(navigator.Screen(), p.GetTileSize(), p.GetVisualScale());
   TEST_EQUAL(reached, scales::GetUpperStyleScale() + kMagnifiedScales, ());
-  // About four times closer than before, where it stopped at the last scale.
-  TEST_LESS(navigator.Screen().GetScale(), startScale / 4.0, ());
-  TEST_GREATER(navigator.Screen().GetScale(), startScale / 16.0, ());
+  // So many scales closer than before, where it stopped at the last scale.
+  TEST_LESS(navigator.Screen().GetScale(), startScale / (1 << kMagnifiedScales), ());
+  TEST_GREATER(navigator.Screen().GetScale(), startScale / (4 << kMagnifiedScales), ());
   TEST_EQUAL(GetDrawTileScale(navigator.Screen()), scales::GetUpperStyleScale(), ());
 }
 
@@ -883,7 +883,7 @@ UNIT_CLASS_TEST(VisualParamsFixture, Terrain_LinesGrowWithTheMagnifiedMap)
   double lastMagnification = 1.0;
   double lastScale = navigator.Screen().GetScale();
   bool wasMagnified = false;
-  for (int i = 0; i < 60; ++i)
+  for (int i = 0; i < 100; ++i)
   {
     navigator.Scale(pixelCenter, 1.1);
     ScreenBase const & screen = navigator.Screen();
@@ -925,5 +925,63 @@ UNIT_TEST(Terrain_FrameRateLimits)
   TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true, true, low), 1.0 / 30.0, 1e-9, ());
   TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true, false, low), 1.0 / 60.0, 1e-9, ());
   TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true, false, false, low), 1.0 / 30.0, 1e-9, ());
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, Terrain_ChaseViewLineWidths)
+{
+  // Next to a marker of a real size the schematic streets are wider: in the chase view, on a close map only.
+  ScreenBase screen;
+  screen.OnSize(0, 0, 1080, 2340);
+  screen.SetFromParams(mercator::FromLatLon(36.73735, -3.68975), 0.8 /* angle */, 2.0e-7);
+  screen.SetAutoTilt({.m_driving = 1.0});
+  double const magnification = GetMagnification(screen);
+  TEST_GREATER(magnification, 1.0, ());
+  TEST_ALMOST_EQUAL_ABS(GetLineWidthScale(screen), magnification, 1e-9, ());
+  screen.SetAutoTilt({.m_chase = 1.0});
+  TEST_ALMOST_EQUAL_ABS(GetLineWidthScale(screen), kChaseLineWidthScale * magnification, 1e-9, ());
+  // A hand tilt and its release leave them as they are.
+  screen.SetManualTilt(math::DegToRad(40.0));
+  TEST_ALMOST_EQUAL_ABS(GetLineWidthScale(screen), kChaseLineWidthScale * magnification, 1e-9, ());
+  screen.SetAutoTilt({.m_driving = 0.5, .m_chase = 0.5});
+  screen.ResetManualTilt();
+  TEST_ALMOST_EQUAL_ABS(GetLineWidthScale(screen), kChaseLineWidthScale * magnification, 1e-9, ());
+  // They grow on the way in, and are the ordinary ones on a farther map.
+  double previous = magnification;
+  for (int i = 0; i <= 20; ++i)
+  {
+    screen.SetAutoTilt({.m_driving = 1.0 - i / 20.0, .m_chase = i / 20.0});
+    TEST_GREATER_OR_EQUAL(GetLineWidthScale(screen), previous - 1e-9, (i));
+    previous = GetLineWidthScale(screen);
+  }
+  screen.SetScale(1.0e-5);
+  TEST_ALMOST_EQUAL_ABS(GetLineWidthScale(screen), GetMagnification(screen), 1e-9, ());
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, Terrain_ChaseViewTiles)
+{
+  // The chase view, and the way into it, takes no more tiles than a tilted view of a town. With the hand's lowest
+  // tilt it sees the map for kilometres, with coarser tiles the farther.
+  for (double const scale : {5.26e-8, 2.36e-7, 4.5e-7, 6.95e-7, 1.5e-6})
+  {
+    ScreenBase screen;
+    screen.OnSize(0, 0, 1920, 1080);
+    screen.SetFromParams(mercator::FromLatLon(36.73735, -3.68975), 0.8 /* angle */, scale);
+    screen.SetAutoTilt({.m_chase = 1.0});
+    TTilesCollection tiles;
+    CalcTilesCoverageByDistance(screen, 20 /* tileZoom */, tiles);
+    TEST_LESS(tiles.size(), 60, (scale));
+    TEST_GREATER(tiles.size(), 0, (scale));
+
+    screen.SetAutoTilt({.m_driving = 1.0});
+    screen.SetManualTilt(math::DegToRad(76.0));
+    tiles.clear();
+    CalcTilesCoverageByDistance(screen, 20 /* tileZoom */, tiles);
+    TEST_LESS(tiles.size(), 60, (scale));
+    TEST_GREATER(tiles.size(), 5, (scale));
+    int minZoom = 20;
+    for (auto const & tile : tiles)
+      minZoom = std::min(minZoom, static_cast<int>(tile.m_zoomLevel));
+    TEST_LESS_OR_EQUAL(minZoom, scales::GetUpperScale() - 3, (scale));
+  }
 }
 }  // namespace terrain_view_tests

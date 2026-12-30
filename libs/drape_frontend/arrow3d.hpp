@@ -89,6 +89,9 @@ public:
   /// Radians, the front goes up if positive. Only for a marker with a height, and on the tilted map. On the 3D terrain
   /// it leans with the ground instead, but less where that is steep.
   void SetPitch(double pitch) { m_pitch = pitch; }
+  /// A marker with a volume is as long on the tilted map as this, in mercator, whatever the scale: a car among the
+  /// roads of the chase view. 0 for its usual size in pixels.
+  void SetRealLength(double mercatorLength) { m_realLength = mercatorLength; }
   void SetPositionObsolete(bool obsolete);
 
   // Leyout is axes (in the plane of map): x - right, y - up,
@@ -165,6 +168,7 @@ private:
   m2::PointD m_position;
   double m_azimuth = 0.0;
   double m_pitch = 0.0;
+  double m_realLength = 0.0;
   bool m_obsoletePosition = false;
 
   dp::RenderState m_state;

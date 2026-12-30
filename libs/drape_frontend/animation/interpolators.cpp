@@ -3,6 +3,8 @@
 
 #include "base/assert.hpp"
 
+#include <cmath>
+
 #include <algorithm>
 
 namespace df
@@ -216,7 +218,11 @@ double ScaleInterpolator::GetScaleDuration(double startScale, double endScale, b
   if (startScale > endScale)
     std::swap(startScale, endScale);
 
-  return CalcAnimSpeedDuration(endScale / startScale, kPixelSpeed);
+  double const ratio = endScale / startScale;
+  // A far way, as into the chase view, grows with its doublings only, or it would take a minute.
+  if (isAutoZoom && ratio > 2.0)
+    return CalcAnimSpeedDuration(2.0, kPixelSpeed) * (1.0 + (std::log2(ratio) - 1.0) / 3.0);
+  return CalcAnimSpeedDuration(ratio, kPixelSpeed);
 }
 
 void ScaleInterpolator::Advance(double elapsedSeconds)

@@ -15,12 +15,30 @@ double constexpr kMaxPerspectiveAngle2 = math::pi * 55.0 / 180.0;
 // The lowest view by hand: 14 degrees from level. The end of the map is then a little above the middle of the
 // viewport, and lower than this the middle, which the map is turned and tilted around, would be in the sky.
 double constexpr kMaxManualTilt = math::pi * 76.0 / 180.0;
+// The chase view is the lowest view without the sky: the top of the screen is 2 degrees under the horizon, and the
+// ground there nearer than kFarDepth.
+// With its long lens, kChaseFOV: the camera is far behind and low, and the top of the screen still 2 degrees under
+// the horizon.
+double constexpr kChaseFOV = math::pi * 24.0 / 180.0;
+double constexpr kChaseTilt = math::pi * 76.0 / 180.0;
+// How many times higher than real the buildings are in the chase view: from close and above they look low
+// against the marker, which stands in front of them.
+double constexpr kChaseHeights = 1.5;
+// Only a map as close as the chase view brings it is seen so: farther, where a pinch or a block of the
+// automatic zoom may leave it, the view is the one for driving.
+// The farthest chase view, 60 m across a narrow screen, is at about 1.0e-6, and the scale a route starts in is
+// not under 2.7e-6 on the densest screens.
+double constexpr kChaseFullTiltScale = 1.05e-6;
+double constexpr kChaseStartTiltScale = 2.5e-6;
 // The most the plane of the map is larger than the viewport. A view that needs more (from about 47 degrees, and
 // any size is not enough from 60 on) sees the end of the map, and the sky is over it, see GetSkyHeight(). It also
 // bounds the tiles a tilted view needs: 16 viewports, when 54 degrees without it took 88.
 double constexpr kMaxScale3d = 4.0;
 // The sight lines this close to the end of the map, in the normalized height of the viewport, get its end.
 double constexpr kHorizonMargin = 0.01;
+// A view from close over the ground, as the chase view, has its nearest ground a few metres away, and the map
+// would end after a couple of hundred: it is drawn up to about this distance then, in mercator units, some 6 km.
+double constexpr kFarGround = 0.05;
 
 double constexpr kStartPerspectiveScale1 = 1.7e-5;
 double constexpr kEndPerspectiveScale1 = 0.3e-5;
@@ -80,6 +98,10 @@ ScreenBase::ScreenBase(ScreenBase const & s, m2::PointD const & org, double scal
 
 void ScreenBase::UpdateDependentParameters()
 {
+  // The lens first: the pixel rect depends on it.
+  double const fov = CalculateFOV(m_Scale);
+  bool const isFOVChanged = std::fabs(fov - m_3dFOV) > 1e-9;
+  m_3dFOV = fov;
   m_PixelRect = CalculatePixelRect(m_Scale);
 
   m_PtoG = math::Shift(         /// 5. shifting on (E0, N0)
@@ -107,7 +129,15 @@ void ScreenBase::UpdateDependentParameters()
   double constexpr kEps = 1.0E-5;
   double const angle = CalculatePerspectiveAngle(m_Scale);
   m_isPerspective = angle > 0.0;
-  if (std::fabs(angle - m_3dAngleX) > kEps)
+  // The far depth is the one the projection was made with: it follows the scale in steps, not in every trifle.
+  double const farDepth = CalculateFarDepth();
+  // Its ends are taken exactly: the levels of the far tiles are counted from them.
+  bool const isFarDepthChanged =
+      m_isPerspective && (std::fabs(farDepth - m_farDepth) > 1e-3 * m_farDepth ||
+                          (farDepth != m_farDepth && (farDepth == kFarDepth || farDepth == kMaxFarDepth)));
+  if (isFarDepthChanged || !m_isPerspective)
+    m_farDepth = farDepth;
+  if (std::fabs(angle - m_3dAngleX) > kEps || isFarDepthChanged || (isFOVChanged && m_isPerspective))
   {
     m_3dMaxAngleX = angle;
     m_3dScale = CalculateScale3d(angle);
@@ -214,7 +244,7 @@ double ScreenBase::CalculatePerspectiveAngle(double scale) const
     return m_3dAngleX;
   else
     angle = m_autoTilt.m_close * CalculateAutoPerspectiveAngle(scale) +
-            m_autoTilt.m_driving * CalculateDrivingTiltLimit(scale);
+            m_autoTilt.m_driving * CalculateDrivingTiltLimit(scale) + m_autoTilt.m_chase * CalculateChaseTilt(scale);
 
   return angle < kMinTilt ? 0.0 : angle;
 }
@@ -228,13 +258,52 @@ void ScreenBase::SetAutoPerspective(bool isAutoPerspective)
 
 void ScreenBase::SetAutoTilt(TiltShares const & tilt)
 {
-  ASSERT(tilt.m_close >= 0.0 && tilt.m_driving >= 0.0 && tilt.m_close + tilt.m_driving < 1.0 + 1e-9,
-         (tilt.m_close, tilt.m_driving));
+  ASSERT(tilt.m_close >= 0.0 && tilt.m_driving >= 0.0 && tilt.m_chase >= 0.0 &&
+             tilt.m_close + tilt.m_driving + tilt.m_chase < 1.0 + 1e-9,
+         (tilt.m_close, tilt.m_driving, tilt.m_chase));
   m_autoTilt = tilt;
   // Without the automatic perspective the angle is not calculated, but kept: make it 0 before.
   m_isAutoPerspective = true;
   UpdateDependentParameters();
   m_isAutoPerspective = tilt != TiltShares();
+}
+
+// static
+double ScreenBase::GetChaseTilt()
+{
+  return kChaseTilt;
+}
+
+// static
+double ScreenBase::CalculateChaseTilt(double scale)
+{
+  if (scale <= kChaseFullTiltScale)
+    return kChaseTilt;
+  double const driving = CalculateDrivingTiltLimit(scale);
+  if (scale >= kChaseStartTiltScale)
+    return driving;
+  double const k = std::log(kChaseStartTiltScale / scale) / std::log(kChaseStartTiltScale / kChaseFullTiltScale);
+  return driving + (kChaseTilt - driving) * k;
+}
+
+double ScreenBase::CalculateFOV(double scale) const
+{
+  // A perspective that is not the automatic one keeps the lens it was applied with.
+  if (!m_isAutoPerspective)
+    return m_isPerspective ? m_3dFOV : kPerspectiveAngleFOV;
+  return kPerspectiveAngleFOV + (kChaseFOV - kPerspectiveAngleFOV) * GetChaseCloseness(scale);
+}
+
+double ScreenBase::GetChaseCloseness(double scale) const
+{
+  if (!m_isAutoPerspective || m_autoTilt.m_chase <= 0.0 || scale >= kChaseStartTiltScale)
+    return 0.0;
+  double const k = scale <= kChaseFullTiltScale
+                     ? 1.0
+                     : std::log(kChaseStartTiltScale / scale) / std::log(kChaseStartTiltScale / kChaseFullTiltScale);
+  // A hand tilt takes a part of the share and gives it back: the lens, the heights and the widths do not follow
+  // that.
+  return k * std::min(1.0, m_autoTilt.m_chase / kChaseHeightsShare);
 }
 
 // static
@@ -554,13 +623,13 @@ void ScreenBase::SetRotationAngle(double rotationAngle)
 
   Matrix3dT projectionM = math::Zero<double, 4>();
   // The map is drawn farther than its plane, whose size is for what is near, see GetVisibleGround(): up to the
-  // upper side of the viewport and kFarDepth at most.
+  // upper side of the viewport and GetFarDepth() at most.
   m_3dFarZ = cameraZ + 2.0 * sin(m_3dAngleX) * m_3dScale;
   {
     double const tanA = tan(m_3dAngleX);
     bool const isTopOnMap = halfFOV + m_3dAngleX < math::pi2 - 1e-3;
-    double const topDistance = isTopOnMap ? cameraZ * (1.0 + 2.0 * tanA / (cameraZ - tanA)) : cameraZ * kFarDepth;
-    m_3dFarZ = std::max(m_3dFarZ, std::min(topDistance, cameraZ * kFarDepth));
+    double const topDistance = isTopOnMap ? cameraZ * (1.0 + 2.0 * tanA / (cameraZ - tanA)) : cameraZ * m_farDepth;
+    m_3dFarZ = std::max(m_3dFarZ, std::min(topDistance, cameraZ * m_farDepth));
   }
   projectionM(0, 0) = projectionM(1, 1) = cameraZ;
   projectionM(2, 2) = m_3dAngleX != 0.0 ? (m_3dFarZ + m_3dNearZ) / (m_3dFarZ - m_3dNearZ) : 0.0;
@@ -576,7 +645,7 @@ void ScreenBase::SetRotationAngle(double rotationAngle)
   {
     double const sinA = sin(m_3dAngleX);
     double const cosA = cos(m_3dAngleX);
-    double const distance = cameraZ * kFarDepth;
+    double const distance = cameraZ * m_farDepth;
     // From the near side of the plane, along it.
     double const way = (distance - cameraZ) / sinA;
     double const horizonY = cameraZ * (way * cosA - 1.0) / distance;
@@ -600,6 +669,15 @@ void ScreenBase::ResetPerspective()
   m_3dMaxAngleX = 0.0;
 
   Move(0.0, -old_dy / 2.0);
+}
+
+double ScreenBase::CalculateFarDepth() const
+{
+  // The nearest ground is as far from the eye as the viewport, where the plane of the map goes through it.
+  double const nearGround = 0.5 * m_ViewportRect.SizeY() * m_Scale / tan(m_3dFOV / 2.0);
+  if (!(nearGround > 0.0))
+    return kFarDepth;
+  return math::Clamp(kFarGround / nearGround, kFarDepth, kMaxFarDepth);
 }
 
 double ScreenBase::GetSkyHeight() const
@@ -627,8 +705,16 @@ std::array<m2::PointD, 4> ScreenBase::GetVisibleGround() const
     return {PtoG(viewport.LeftBottom()), PtoG(viewport.RightBottom()), PtoG(viewport.RightTop()),
             PtoG(viewport.LeftTop())};
   // The pixels grow downwards. The upper side is the end of the map, if it is in the viewport.
-  // With what is under the soft edge of the sky.
-  double const margin = m_3dHorizonY < 1.0 ? -kHorizonMargin : 0.0;
+  // With what is under the soft edge of the sky, but not more than a quarter farther: the end of a map that is
+  // drawn far is close under the horizon, and over the horizon there is no ground.
+  double margin = 0.0;
+  if (m_3dHorizonY < 1.0)
+  {
+    double const cameraZ = 1.0 / tan(m_3dFOV / 2.0);
+    // The difference of the heights of the ends of the map at the depth and at 1.25 of it.
+    double const farther = 0.2 * (cameraZ / tan(m_3dAngleX) + 1.0) / m_farDepth;
+    margin = -std::min(kHorizonMargin, farther);
+  }
   double const top = m_3dHorizonY < 1.0 ? std::max(0.0, 0.5 * (1.0 - m_3dHorizonY + margin) * viewport.SizeY()) : 0.0;
   auto const toGround = [this, margin](double x, double y)
   {
@@ -658,7 +744,11 @@ m2::PointD ScreenBase::PtoP3d(m2::PointD const & pt) const
 
 double ScreenBase::GetZScale() const
 {
-  double const averageScale3d = m_isPerspective ? 2.7 : 1.0;
+  double averageScale3d = m_isPerspective ? 2.7 : 1.0;
+  // From as close as the chase view the heights are kChaseHeights of the real ones against the ground: a building
+  // of one storey stands over a car there, and lower than that it looks like a kerb.
+  if (m_isPerspective)
+    averageScale3d += (1.0 / kChaseHeights - averageScale3d) * GetChaseCloseness(m_Scale);
   return m_buildingsScale * 2.0 / (m_Scale * m_ViewportRect.SizeY() * averageScale3d);
 }
 

@@ -681,10 +681,11 @@ void DrapeEngine::OnMemoryWarning()
                                   MessagePriority::Normal);
 }
 
-void DrapeEngine::SetThirdPersonView(bool isEnabled)
+void DrapeEngine::SetThirdPersonView(bool isEnabled, double viewWidthMeters)
 {
   m_threadCommutator->PostMessage(ThreadsCommutator::RenderThread,
-                                  make_unique_dp<SetThirdPersonViewMessage>(isEnabled), MessagePriority::Normal);
+                                  make_unique_dp<SetThirdPersonViewMessage>(isEnabled, viewWidthMeters),
+                                  MessagePriority::Normal);
 }
 
 void DrapeEngine::SetBuildingsScale(double scale)

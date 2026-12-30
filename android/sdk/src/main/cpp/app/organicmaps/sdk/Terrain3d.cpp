@@ -47,4 +47,15 @@ JNIEXPORT void Java_app_organicmaps_sdk_Terrain3d_nativeSetThirdPersonView(JNIEn
   Framework::SaveThirdPersonView(enabled);
   frm()->SetThirdPersonView(enabled);
 }
+
+JNIEXPORT jdouble Java_app_organicmaps_sdk_Terrain3d_nativeGetThirdPersonDistance(JNIEnv *, jclass)
+{
+  return Framework::LoadThirdPersonDistance();
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Terrain3d_nativeSetThirdPersonDistance(JNIEnv *, jclass, jdouble distance)
+{
+  Framework::SaveThirdPersonDistance(distance);
+  frm()->SetThirdPersonView(Framework::LoadThirdPersonView());
+}
 }

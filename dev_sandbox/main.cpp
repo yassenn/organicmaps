@@ -48,7 +48,10 @@ DEFINE_string(view, "", "Start view: lat,lon,zoom[,tilt degrees[,azimuth degrees
 DEFINE_string(position, "", "Start position: lat,lon[,bearing degrees].");
 DEFINE_double(terrain, 1.0, "Exaggeration of the 3D terrain, 0 turns it off.");
 DEFINE_double(buildings_height, 1.0, "How many times higher than they are the 3D buildings are drawn.");
-DEFINE_bool(third_person, false, "Third-person view: a closer camera while driving and the haze of the sky.");
+DEFINE_bool(third_person, false, "Third-person view: with a position, the chase view of a followed route.");
+DEFINE_bool(follow, false,
+            "With a position: the driving view of a followed straight route, or the chase view with third_person.");
+DEFINE_double(chase_distance, 12.0, "Metres of the road across the lower side of the screen in the chase view.");
 
 #if defined(OMIM_OS_MAC) || defined(OMIM_OS_LINUX) || defined(OMIM_OS_WINDOWS)
 drape_ptr<dp::GraphicsContextFactory> CreateContextFactory(GLFWwindow * window, dp::ApiVersion api, m2::PointU size);
@@ -327,9 +330,14 @@ int main(int argc, char * argv[])
       startView.push_back(value);
   });
   int framesToStartView = 60;
+  // A position that is not renewed gets obsolete and its marker pale.
+  std::function<void()> resendPosition;
+  int framesToResend = 0;
   auto const applyStartView = [&]()
   {
     framework.Set3dTerrain(FLAGS_terrain > 0.0, FLAGS_terrain);
+    if (FLAGS_third_person)
+      Framework::SaveThirdPersonDistance(FLAGS_chase_distance);
     framework.SetThirdPersonView(FLAGS_third_person);
     framework.SetBuildingsHeightScale(FLAGS_buildings_height);
     if (startView.size() < 3)
@@ -341,7 +349,8 @@ int main(int argc, char * argv[])
       framework.Scale(std::exp2(startView[2] - 19.0), false /* isAnim */);
     if (startView.size() >= 5)
       framework.GetDrapeEngine()->Rotate(math::DegToRad(startView[4]), false /* isAnim */);
-    if (startView.size() >= 4)
+    bool const isChase = (FLAGS_third_person || FLAGS_follow) && !FLAGS_position.empty();
+    if (startView.size() >= 4 && !isChase)
       framework.SetManualTilt(math::DegToRad(startView[3]));
 
     std::vector<double> position;
@@ -354,14 +363,36 @@ int main(int argc, char * argv[])
     if (position.size() >= 2)
     {
       bool const hasBearing = position.size() >= 3;
-      framework.OnLocationUpdate(location::GpsInfo{.m_source = location::EUser,
-                                                   .m_timestamp = base::Timer::LocalTime(),
-                                                   .m_latitude = position[0],
-                                                   .m_longitude = position[1],
-                                                   .m_horizontalAccuracy = 10,
-                                                   .m_bearing = hasBearing ? position[2] : -1.0});
-      if (hasBearing)
-        framework.OnCompassUpdate(location::CompassInfo{.m_bearing = math::DegToRad(position[2])});
+      resendPosition = [&framework, position, hasBearing, isChase]()
+      {
+        framework.OnLocationUpdate(location::GpsInfo{.m_source = location::EUser,
+                                                     .m_timestamp = base::Timer::LocalTime(),
+                                                     .m_latitude = position[0],
+                                                     .m_longitude = position[1],
+                                                     .m_horizontalAccuracy = 10,
+                                                     .m_bearing = hasBearing ? position[2] : -1.0,
+                                                     .m_speed = isChase ? 10.0 : -1.0});
+        if (hasBearing)
+          framework.OnCompassUpdate(location::CompassInfo{.m_bearing = math::DegToRad(position[2])});
+      };
+      resendPosition();
+      if (isChase)
+      {
+        // As a followed route does, without one.
+        framework.Allow3dMode(true /* allow3d */, true /* allow3dBuildings */);
+        // The renderer waits for a route line before it follows: a straight one ahead and behind.
+        auto subroute = std::make_shared<df::Subroute>();
+        subroute->m_routeType = df::RouteType::Car;
+        m2::PointD const pt = mercator::FromLatLon(position[0], position[1]);
+        double const bearing = math::DegToRad(hasBearing ? position[2] : 0.0);
+        m2::PointD const step = m2::PointD(std::sin(bearing), std::cos(bearing)) * 3e-4;
+        subroute->m_polyline = m2::PolylineD({pt - step, pt, pt + step * 4.0});
+        subroute->m_baseDistance = 0.0;
+        subroute->AddStyle(df::SubrouteStyle(df::kRouteColor, df::kRouteOutlineColor));
+        framework.GetDrapeEngine()->AddSubroute(df::SubrouteConstPtr(subroute));
+        framework.GetDrapeEngine()->FollowRoute(18, 18, true /* enableAutoZoom */, false /* isArrowGlued */);
+        resendPosition();
+      }
     }
   };
 
@@ -703,6 +734,8 @@ int main(int argc, char * argv[])
 
     if (framesToStartView > 0 && --framesToStartView == 0)
       applyStartView();
+    if (resendPosition && ++framesToResend % 100 == 0)
+      resendPosition();
 
 #if defined(OMIM_OS_LINUX)
     guiThreadPtr->ExecuteTasks();
