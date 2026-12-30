@@ -80,14 +80,13 @@ final class HazardWarningCard implements DefaultLifecycleObserver
   static MessageInfo createMessage(@NonNull Context context, @NonNull HazardWarning warning,
                                    @Nullable String speedLimit)
   {
-    final String place = warning.getZoneKm() != null
+    final String type = HazardTypeKt.wireName(warning.getType()).replace('_', ' ');
+    final String title = warning.getZoneKm() != null
                            ? context.getString(warning.isApproximate() ? R.string.hazards_warning_zone_approximate
                                                                      : R.string.hazards_warning_zone,
-                                             warning.getZoneKm())
-                           : warning.getDistanceM() + " m";
-    final MessageInfo.Builder builder =
-        new MessageInfo.Builder(context.getString(R.string.hazards_row_title_prefix) + " "
-                                + HazardTypeKt.wireName(warning.getType()).replace('_', ' ') + ", " + place);
+                                             warning.getZoneKm(), type)
+                           : context.getString(R.string.hazards_warning_at, warning.getDistanceM(), type);
+    final MessageInfo.Builder builder = new MessageInfo.Builder(title);
     if (speedLimit != null)
       builder.setText(context.getString(R.string.hazards_warning_speed_limit, speedLimit));
     return builder.build();

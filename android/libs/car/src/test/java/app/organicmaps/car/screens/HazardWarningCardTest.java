@@ -72,16 +72,16 @@ public class HazardWarningCardTest
   {
     final MessageInfo camera = HazardWarningCard.createMessage(
         mContext, new HazardWarning(HazardType.FIXED_CAMERA, 450, null, 25.0), "90 km/h");
-    assertEquals("Upcoming: fixed camera, 450 m", Objects.requireNonNull(camera.getTitle()).toString());
+    assertEquals("450 m: fixed camera", Objects.requireNonNull(camera.getTitle()).toString());
     assertEquals("Speed limit: 90 km/h", Objects.requireNonNull(camera.getText()).toString());
 
     final MessageInfo zone = HazardWarningCard.createMessage(
         mContext, new HazardWarning(HazardType.POSSIBLE_RADAR, 0, 7, null), null);
     final MessageInfo approximate = HazardWarningCard.createMessage(
         mContext, new HazardWarning(HazardType.POSSIBLE_RADAR, 0, 7, null, true), null);
-    assertEquals("Upcoming: possible radar, approximate, next 7 km",
+    assertEquals("Next 7 km: possible radar, approximate",
                  Objects.requireNonNull(approximate.getTitle()).toString());
-    assertEquals("Upcoming: possible radar, next 7 km", Objects.requireNonNull(zone.getTitle()).toString());
+    assertEquals("Next 7 km: possible radar", Objects.requireNonNull(zone.getTitle()).toString());
     assertNull(zone.getText());
   }
 

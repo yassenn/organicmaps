@@ -1751,6 +1751,8 @@ void FrontendRenderer::RenderRouteLayer(ScreenBase const & modelView)
     CHECK(m_context != nullptr, ());
     DEBUG_LABEL(m_context, "Route Layer");
     m_context->Clear(dp::ClearBits::DepthBit, dp::kClearBitsStoreAll);
+    // The marker is on its way to the last position: the line starts at the marker, not at the position ahead of it.
+    m_routeRenderer->SetMarkerDistanceBehind(m_myPositionController->GetDistanceBehindUpdate());
     m_routeRenderer->RenderRoute(m_context, make_ref(m_gpuProgramManager), modelView,
                                  m_trafficRenderer->HasRenderData(), m_frameValues);
   }

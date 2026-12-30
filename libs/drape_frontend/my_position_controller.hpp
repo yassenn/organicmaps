@@ -149,6 +149,9 @@ public:
   bool IsWaitingForLocation() const;
   m2::PointD GetDrawablePosition();
   double GetDrawableAzimut();
+  /// \returns how far in mercator the marker is still drawn behind the position of the last update, along its direction;
+  /// negative when it is ahead of it. 0 after a jump: such a way is not along the road.
+  double GetDistanceBehindUpdate();
   void UpdateRoutingOffsetY(bool useDefault, int offsetY);
 
 private:
