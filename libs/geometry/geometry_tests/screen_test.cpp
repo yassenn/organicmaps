@@ -561,6 +561,7 @@ UNIT_TEST(ScreenBase_ChaseTilt)
       TEST_ALMOST_EQUAL_ABS(chase.GetRotationAngle(), ScreenBase::GetChaseTilt(), 1e-9, ());
       for (auto const & pt : chase.GetVisibleGround())
         TEST_LESS(chase.GetDepth(pt), ScreenBase::kFarDepth, (scale, size));
+      TEST_EQUAL(chase.GetSkyHeight(), 0.0, (scale, size));
     }
   }
 

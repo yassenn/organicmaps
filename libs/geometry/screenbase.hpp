@@ -135,7 +135,7 @@ public:
   {
     double m_close = 0.0;
     double m_driving = 0.0;
-    /// The share of the chase view, CalculateChaseTilt(): from low behind the position on a close map.
+    /// The share of the chase view, CalculateChaseTilt(): from behind the position on a close map.
     double m_chase = 0.0;
 
     bool operator==(TiltShares const &) const = default;
@@ -155,7 +155,7 @@ public:
   void ResetManualTilt();
 
   static double GetMaxManualTilt();
-  /// The angle of the chase view: lower than the hand tilts the map, the sky takes more than a third of it.
+  /// The angle of the chase view: the lowest without the sky.
   static double GetChaseTilt();
   /// The tilt of the chase view at the scale: GetChaseTilt() on a close map, the one for driving on a farther one.
   static double CalculateChaseTilt(double scale);

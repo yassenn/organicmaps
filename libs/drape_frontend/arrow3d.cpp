@@ -67,8 +67,8 @@ double GetTiltShare(double tilt)
   return t * t * (3.0 - 2.0 * t);
 }
 
-// About the most that the map is tilted while driving. By hand it can be tilted more, see
-// ScreenBase::GetMaxManualTilt().
+// About the most that the map is tilted while driving. In the chase view and by hand it can be tilted more, see
+// ScreenBase::GetChaseTilt() and ScreenBase::GetMaxManualTilt().
 double constexpr kMaxDrivingTilt = math::DegToRad(54.45);
 // How much lower than the map is tilted a marker is seen in the low view: 70 degrees off its top while driving.
 double constexpr kLowViewShare = 1.28;
