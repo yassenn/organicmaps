@@ -10,6 +10,7 @@
 #include "search/utils.hpp"
 
 #include "indexer/brands_holder.hpp"
+#include "indexer/classificator.hpp"
 #include "indexer/data_source.hpp"
 #include "indexer/feature_algo.hpp"
 #include "indexer/feature_data.hpp"
@@ -564,6 +565,70 @@ public:
     return {preInfo.m_cityId, range, true /* m_isSeparate */};
   }
 
+  // The city can be followed by its region and country. Any other words mean another place.
+  bool IsOnlyInCity(PreRankingInfo const & preInfo, RequestedCity const & city) const
+  {
+    size_t count = preInfo.InnermostTokenRange().Size();
+    if (city.m_isSeparate)
+      count += city.m_range.Size();
+    for (auto const type : {Model::TYPE_STATE, Model::TYPE_COUNTRY})
+      count += preInfo.m_tokenRanges[type].Size();
+    return preInfo.m_isOnlyInCity || (city.m_id.IsValid() && !city.m_range.Empty() && count == m_params.GetNumTokens());
+  }
+
+  // True if the tokens are the main name of the hospital category: "hospital", "hôpital", but not "clinic".
+  bool IsHospitalRequested(TokenRange const & range)
+  {
+    if (!m_isHospitalRequested)
+    {
+      uint32_t const type = classif().GetTypeByPath({"amenity", "hospital"});
+      m_isHospitalRequested = base::AnyOf(m_ranker.m_params.m_categoryLocales, [&](auto locale)
+      {
+        std::string name;
+        if (!m_ranker.m_categories.GetNameByType(type, static_cast<int8_t>(locale), name))
+          return false;
+        auto const tokens = TokensVector(name).GetTokens();
+        if (tokens.size() != range.Size())
+          return false;
+        for (size_t i = 0; i < tokens.size(); ++i)
+          if (!IsEqualToken(range.Begin() + i, tokens[i]))
+            return false;
+        return true;
+      });
+    }
+    return *m_isHospitalRequested;
+  }
+
+  // True for the hospital from the requested city, when only a hospital and a city are requested: "hospital madrid".
+  bool IsHospitalInRequestedCity(m2::PointD const & center, feature::TypesHolder types, PreRankingInfo const & preInfo,
+                                 RankingInfo const & info)
+  {
+    if (m_isViewportMode || info.m_categorialRequest || !info.m_allTokensUsed)
+      return false;
+
+    // Museums in the former hospitals can have both types.
+    types.SortBySpec();
+    if (!ResultTypeResolver::IsHospital(types.GetBestType()))
+      return false;
+
+    auto const & range = preInfo.InnermostTokenRange();
+    auto const city = GetRequestedCity(preInfo);
+    if (!IsOnlyInCity(preInfo, city) || !IsHospitalRequested(range))
+      return false;
+
+    // Features are matched by the limit rect of the city, which has neighbour cities inside.
+    auto const * locality = m_ranker.m_localities.GetBestLocality(center);
+    if (!locality)
+      return false;
+    if (city.m_id.IsValid())
+      return locality->m_id == city.m_id;
+
+    // Feature is matched by the street called after the city.
+    size_t const count = m_params.GetNumTokens();
+    TokenRange const cityRange = range.Begin() == 0 ? TokenRange(range.End(), count) : TokenRange(0, range.Begin());
+    return cityRange.Size() + range.Size() == count && GetCityNames(locality->m_id, cityRange).m_isMatched;
+  }
+
   // True if one of the names has all the requested words and nothing else.
   bool HasExactName(FeatureType & ft, std::vector<size_t> const & queryTokens)
   {
@@ -631,14 +696,7 @@ public:
 
     if (isCategory)
     {
-      // The city can be followed by its region and country. Any other words mean another place.
-      size_t count = preInfo.InnermostTokenRange().Size();
-      if (city.m_isSeparate)
-        count += city.m_range.Size();
-      for (auto const type : {Model::TYPE_STATE, Model::TYPE_COUNTRY})
-        count += preInfo.m_tokenRanges[type].Size();
-      res.m_isCategoryInCity =
-          preInfo.m_isOnlyInCity || (city.m_id.IsValid() && !city.m_range.Empty() && count == m_params.GetNumTokens());
+      res.m_isCategoryInCity = IsOnlyInCity(preInfo, city);
     }
     else if (isOtherCategory && base::AnyOf(featureTypes, &ResultTypeResolver::IsStreetStop) &&
              !m_ranker.m_typeResolver.IsStation(featureTypes))
@@ -905,6 +963,9 @@ private:
     info.m_categorialRequest = m_params.IsCategorialRequest();
     info.m_tokenRanges = preInfo.m_tokenRanges;
 
+    // Own name of the feature, without names of its street, city, etc.
+    NameScores ownScores;
+
     size_t totalLength = 0;
     for (size_t i = 0; i < m_params.GetNumTokens(); ++i)
       totalLength += m_params.GetToken(i).GetOriginal().size();
@@ -923,12 +984,12 @@ private:
     }
     else
     {
-      auto const scores = GetNameScores(ft, preInfo.InnermostTokenRange(), info.m_type);
+      ownScores = GetNameScores(ft, preInfo.InnermostTokenRange(), info.m_type);
 
-      auto nameScore = scores.m_nameScore;
-      auto errorsMade = scores.m_errorsMade;
-      bool isAltOrOldName = scores.m_isAltOrOldName;
-      auto matchedLength = scores.m_matchedLength;
+      auto nameScore = ownScores.m_nameScore;
+      auto errorsMade = ownScores.m_errorsMade;
+      bool isAltOrOldName = ownScores.m_isAltOrOldName;
+      auto matchedLength = ownScores.m_matchedLength;
 
       // Check if the feature's postcode matches the postcode tokens in the query.
       // This distinguishes "Nero with postcode G4 9HS" from "Nero near postcode G4 9HS area".
@@ -1052,6 +1113,16 @@ private:
           std::max(info.m_matchedFraction, categoriesInfo.GetMatchedLength() / static_cast<float>(totalLength));
       if (!info.m_errorsMade.IsValid())
         info.m_errorsMade = ErrorsMade(0);
+
+      // "Hospital Clínic" is better than "Clínic" and not worse than the "Hospital ..." building or metro station.
+      if (info.m_nameScore == NameScore::SUBSTRING && ownScores.m_nameScore >= NameScore::FULL_PREFIX &&
+          !ownScores.m_isAltOrOldName && IsHospitalInRequestedCity(center, featureTypes, preInfo, info))
+      {
+        info.m_nameScore = NameScore::FULL_PREFIX;
+        // The category is matched exactly, so "Hôpital" is not a misprint for "hospital".
+        ASSERT(ownScores.m_errorsMade.IsValid(), ());
+        info.m_errorsMade.m_errorsMade -= ownScores.m_errorsMade.m_errorsMade;
+      }
     }
     info.m_falseCats = categoriesInfo.IsFalseCategories();
 
@@ -1108,6 +1179,7 @@ private:
   std::map<std::pair<FeatureID, TokenRange>, CityNames> m_cityNames;
   // Category types for each token of the query, filled on demand.
   std::vector<std::vector<uint32_t>> m_categoryTypes;
+  std::optional<bool> m_isHospitalRequested;
 
   std::unique_ptr<FeaturesLoaderGuard> m_loader;
 };

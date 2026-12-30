@@ -231,6 +231,13 @@ bool ResultTypeResolver::IsStreetStop(uint32_t t)
 }
 
 // static
+bool ResultTypeResolver::IsHospital(uint32_t t)
+{
+  static ftypes::BaseCheckerEx const checker({{"amenity", "hospital"}});
+  return checker(t);
+}
+
+// static
 bool ResultTypeResolver::IsAirportOrStation(uint32_t t)
 {
   static ftypes::BaseCheckerEx const checker({{"aeroway", "aerodrome"},
