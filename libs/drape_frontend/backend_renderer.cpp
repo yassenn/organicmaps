@@ -149,7 +149,8 @@ void BackendRenderer::AcceptMessage(ref_ptr<Message> message)
   {
   case Message::Type::UpdateReadManager:
   {
-    TTilesCollection tiles = m_requestedTiles->GetTiles();
+    TTilesCollection droppedTiles;
+    TTilesCollection tiles = m_requestedTiles->GetTiles(droppedTiles);
     if (!tiles.empty())
     {
       ScreenBase screen;
@@ -157,9 +158,9 @@ void BackendRenderer::AcceptMessage(ref_ptr<Message> message)
       bool forceRequest;
       bool forceUserMarksRequest;
       m_requestedTiles->GetParams(screen, have3dBuildings, forceRequest, forceUserMarksRequest);
-      m_readManager->UpdateCoverage(screen, have3dBuildings, forceRequest, forceUserMarksRequest, tiles, m_texMng,
-                                    make_ref(m_metalineManager));
-      m_updateCurrentCountryFn(screen.ClipRect().Center(), (*tiles.begin()).m_zoomLevel);
+      m_readManager->UpdateCoverage(screen, have3dBuildings, forceRequest, forceUserMarksRequest, tiles, droppedTiles,
+                                    m_texMng, make_ref(m_metalineManager));
+      m_updateCurrentCountryFn(screen.ClipRect().Center(), (*tiles.rbegin()).m_zoomLevel);
     }
     break;
   }
@@ -445,7 +446,16 @@ void BackendRenderer::AcceptMessage(ref_ptr<Message> message)
         structures = BuildTerrainStructures(ReadStructureLines(m_model, rect), [this](m2::PointD const & pt)
         { return m_terrainPack->GetHeight(pt); });
       }
-      patch = std::make_shared<TerrainPatch>(msg->GetOrigin(), msg->GetTexelSize(), heights, structures);
+      // Around it, coarsely, for the far part of a tilted view.
+      std::vector<float> farHeights;
+      m2::PointD const farOrigin = TerrainPatch::GetFarOrigin(msg->GetOrigin(), msg->GetTexelSize());
+      double const farTexelSize = msg->GetTexelSize() * TerrainPatch::kFarTexels;
+      m_terrainPack->Sample(farOrigin, farTexelSize, TerrainPatch::kSide, farHeights);
+      auto farPart =
+          std::make_shared<TerrainPatch>(farOrigin, farTexelSize, farHeights, std::vector<TerrainStructure>());
+
+      patch = std::make_shared<TerrainPatch>(msg->GetOrigin(), msg->GetTexelSize(), heights, structures,
+                                             std::move(farPart));
     }
     m_commutator->PostMessage(ThreadsCommutator::RenderThread,
                               make_unique_dp<FlushTerrainPatchMessage>(std::move(patch)), MessagePriority::Normal);

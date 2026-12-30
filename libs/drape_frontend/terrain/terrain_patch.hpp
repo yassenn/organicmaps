@@ -5,6 +5,7 @@
 #include "geometry/rect2d.hpp"
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace df
@@ -34,10 +35,20 @@ public:
   /// What goes within this many directions of a structure, goes along it: 30 degrees.
   static double constexpr kDirectionTolerance = 2.5;
 
+  /// The far part of a tilted view has a square of coarse texels around this one, with the same center: a texel
+  /// of it is kFarTexels of these. The heights go over from one to the other in kBlendTexels at the edge.
+  static uint32_t constexpr kFarTexels = 16;
+  static double constexpr kBlendTexels = 48.0;
+  static m2::PointD GetFarOrigin(m2::PointD const & origin, double texelSize);
+
   /// @param origin The corner with the least mercator coordinates.
   /// @param heights kSide x kSide metres above the sea, as TerrainPack::Sample() gives them.
+  /// @param farPart The square around, if any: without it the heights of the edge go on outside.
   TerrainPatch(m2::PointD const & origin, double texelSize, std::vector<float> const & heights,
-               std::vector<TerrainStructure> const & structures);
+               std::vector<TerrainStructure> const & structures,
+               std::shared_ptr<TerrainPatch const> farPart = nullptr);
+
+  TerrainPatch const * GetFarPart() const { return m_farPart.get(); }
 
   // m2::HeightField overrides:
   double GetHeight(m2::PointD const & pt, double direction) const override;
@@ -49,6 +60,8 @@ public:
 
   /// kSide x kSide texels, row by row from the origin.
   std::vector<uint32_t> const & GetTexels() const { return m_texels; }
+  /// For the shaders: the texels, then as many of the far part.
+  std::vector<uint32_t> GetAllTexels() const;
   /// kSide x kSide bytes of the shading of the relief: kFlatShade on flat ground, less in the shadow.
   std::vector<uint8_t> const & GetShade() const { return m_shade; }
   static uint8_t constexpr kFlatShade = 180;
@@ -59,6 +72,7 @@ public:
 private:
   static uint32_t ToUnits(double metres);
   double GetTexelHeight(uint32_t x, uint32_t y, double direction) const;
+  double GetOwnHeight(double x, double y, double direction) const;
   void Rasterize(TerrainStructure const & structure, std::vector<float> & distances);
   void BuildShade(std::vector<float> const & heights);
 
@@ -67,5 +81,6 @@ private:
   std::vector<uint32_t> m_texels;
   std::vector<uint8_t> m_shade;
   bool m_hasStructures = false;
+  std::shared_ptr<TerrainPatch const> m_farPart;
 };
 }  // namespace df

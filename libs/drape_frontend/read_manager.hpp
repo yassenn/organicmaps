@@ -39,9 +39,10 @@ public:
   void Stop();
   void Restart();
 
+  /// @param droppedTiles See RequestedTiles::GetTiles().
   void UpdateCoverage(ScreenBase const & screen, bool have3dBuildings, bool forceUpdate, bool forceUpdateUserMarks,
-                      TTilesCollection const & tiles, ref_ptr<dp::TextureManager> texMng,
-                      ref_ptr<MetalineManager> metalineMng);
+                      TTilesCollection const & tiles, TTilesCollection const & droppedTiles,
+                      ref_ptr<dp::TextureManager> texMng, ref_ptr<MetalineManager> metalineMng);
   void Invalidate(TTilesCollection const & keyStorage);
   void InvalidateAll();
 
@@ -84,6 +85,8 @@ private:
   drape_ptr<base::ThreadPool> m_pool;
 
   ScreenBase m_currentViewport;
+  // The zoom level of the view: the tiles of the far part of a tilted view are of coarser ones.
+  int m_viewZoom = 0;
   bool m_have3dBuildings;
   bool m_allow3dBuildings;
   bool m_trafficEnabled;

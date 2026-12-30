@@ -17,6 +17,7 @@ layout (binding = 0) uniform UBO
   float u_zScale;
   float u_interpolation;
   float u_isOutlinePass;
+  float u_lineWidthScale;
   vec4 u_terrainRow0;
   vec4 u_terrainRow1;
 };
@@ -26,7 +27,7 @@ layout (binding = 4) uniform HIGH_P sampler2D u_terrainTex;
 void main()
 {
   vec2 normal = a_normal.xy;
-  float halfWidth = length(normal);
+  float halfWidth = length(normal) * u_lineWidthScale;
   vec2 transformedAxisPos = (vec4(a_position.xy, 0.0, 1.0) * u_modelView).xy;
   if (halfWidth != 0.0)
   {

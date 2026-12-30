@@ -27,6 +27,9 @@ struct ApplyFeatureParams
   osm::Editor const & m_editor;
 
   double m_currentScaleGtoP, m_trafficScalePtoG;
+  // The lines of a coarser tile of the far part of a tilted view are wider in the map plane, where the distance
+  // makes them thinner again: the tile is drawn as if the map were zoomed out to its level.
+  double m_lineWidthScale = 1.0;
   double m_minSegmentSqrLength;
 
   ApplyFeatureParams();

@@ -19,6 +19,7 @@ layout (binding = 0) uniform UBO
   float u_zScale;
   float u_interpolation;
   float u_isOutlinePass;
+  float u_lineWidthScale;
   vec4 u_terrainRow0;
   vec4 u_terrainRow1;
 };
@@ -32,7 +33,7 @@ layout (binding = 1) uniform sampler2D u_colorTex;
 void main()
 {
   vec4 p = vec4(a_position, 1) * u_modelView;
-  vec4 pos = vec4(a_normal.xy, 0, 0) + p;
+  vec4 pos = vec4(a_normal.xy * u_lineWidthScale, 0, 0) + p;
   gl_Position = applyPivotTransform(pos * u_projection, u_pivotTransform,
                                     terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, (pos * u_projection).xy, kTerrainGround));
 #ifdef ENABLE_VTF

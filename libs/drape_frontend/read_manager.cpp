@@ -126,8 +126,10 @@ void ReadManager::OnTaskFinished(threads::IRoutine * task)
 
 void ReadManager::UpdateCoverage(ScreenBase const & screen, bool have3dBuildings, bool forceUpdate,
                                  bool forceUpdateUserMarks, TTilesCollection const & tiles,
-                                 ref_ptr<dp::TextureManager> texMng, ref_ptr<MetalineManager> metalineMng)
+                                 TTilesCollection const & droppedTiles, ref_ptr<dp::TextureManager> texMng,
+                                 ref_ptr<MetalineManager> metalineMng)
 {
+  m_viewZoom = df::GetDrawTileScale(screen);
   m_modeChanged |= (m_have3dBuildings != have3dBuildings);
   m_have3dBuildings = have3dBuildings;
 
@@ -148,6 +150,17 @@ void ReadManager::UpdateCoverage(ScreenBase const & screen, bool have3dBuildings
   }
   else
   {
+    // What the renderer dropped between two requests is not ready for it any more.
+    if (!droppedTiles.empty())
+    {
+      TTileInfoCollection droppedInfos;
+      for (auto const & info : m_tileInfos)
+        if (droppedTiles.find(info->GetTileKey()) != droppedTiles.end())
+          droppedInfos.push_back(info);
+      for (auto const & info : droppedInfos)
+        ClearTileInfo(info);
+    }
+
     // Find rects that go out from viewport.
     TTileInfoCollection outdatedTiles;
     std::set_difference(m_tileInfos.begin(), m_tileInfos.end(), tiles.begin(), tiles.end(),
@@ -233,6 +246,8 @@ void ReadManager::PushTaskBackForTileKey(TileKey const & tileKey, ref_ptr<dp::Te
                                                m_commutator, texMng, metalineMng, m_customFeaturesContext,
                                                m_have3dBuildings && m_allow3dBuildings, m_trafficEnabled,
                                                m_isolinesEnabled, m_mapLangIndex, m_backgroundMode, m_areaOpacity);
+  context->SetCoarserLevels(
+      std::max(0, ClipTileZoomByMaxDataZoom(m_viewZoom) - static_cast<int>(tileKey.m_zoomLevel)));
   std::shared_ptr<TileInfo> tileInfo = std::make_shared<TileInfo>(std::move(context));
   m_tileInfos.insert(tileInfo);
 

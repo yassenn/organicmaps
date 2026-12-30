@@ -14,6 +14,10 @@ const float kTerrainDirectionTolerance = 2.5;
 // Synchronized with ScreenBase::kMaxGroundRise.
 const float kTerrainMaxRise = 0.75;
 const float kTerrainLastTexel = 511.0;
+// Synchronized with df::TerrainPatch: the size of a coarse texel in the fine ones, and the width of the edge of
+// the fine square where its heights go over into the coarse ones.
+const float kTerrainFarTexels = 16.0;
+const float kTerrainBlendTexels = 48.0;
 
 // With the 3D terrain whose mountains hide what is behind them (the sign of the unit of height tells it, see
 // terrainZ()) the depth of a vertex is its distance from the eye, and the depth of the map layers is only a small
@@ -28,7 +32,7 @@ const float kTerrainLineDistance = 0.96;
 const float kTerrainTunnelDepth = 6.0;
 // Of the tilted map: nothing is nearer to the eye or further from it, see ScreenBase::SetRotationAngle().
 const float kTerrainNear = 0.75;
-const float kTerrainFar = 24.0;
+const float kTerrainFar = 64.0;
 // What a vertex is for the depth, set by terrainZ() for applyPivotTransform() that follows it.
 const float kTerrainDepthOff = 0.0;
 const float kTerrainDepthArea = 1.0;
@@ -66,6 +70,20 @@ float terrainTexelHeight(HIGH_P sampler2D tex, ivec2 coords, float direction)
   return float(t.r | ((t.g & 63) << 8));
 }
 
+// The height at |texel| of the square of texels that begins at the row |firstRow| of the texture.
+float terrainHeight(HIGH_P sampler2D tex, vec2 texel, int firstRow, float direction)
+{
+  vec2 uv = clamp(texel, 0.0, kTerrainLastTexel);
+  ivec2 i = min(ivec2(uv), ivec2(kTerrainLastTexel) - 1);
+  vec2 f = uv - vec2(i);
+  i.y += firstRow;
+  float bottom = mix(terrainTexelHeight(tex, i, direction),
+                     terrainTexelHeight(tex, i + ivec2(1, 0), direction), f.x);
+  float top = mix(terrainTexelHeight(tex, i + ivec2(0, 1), direction),
+                  terrainTexelHeight(tex, i + ivec2(1, 1), direction), f.x);
+  return mix(bottom, top, f.y);
+}
+
 // Normalized z of the ground, or of what goes in |direction|, at |pos| of the map plane.
 // |row0| and |row1| are the rows of the transformation from |pos| to the texels, then z in a unit of height and
 // the height of the map plane.
@@ -75,14 +93,22 @@ float terrainZ(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direc
     return 0.0;
   if (row0.w > 0.0)
     g_terrainDepth = direction >= 0.0 ? kTerrainDepthLine : kTerrainDepthArea;
-  vec2 uv = clamp(vec2(dot(row0.xy, pos) + row0.z, dot(row1.xy, pos) + row1.z) - 0.5, 0.0, kTerrainLastTexel);
-  ivec2 i = min(ivec2(uv), ivec2(kTerrainLastTexel) - 1);
-  vec2 f = uv - vec2(i);
-  float bottom = mix(terrainTexelHeight(tex, i, direction),
-                     terrainTexelHeight(tex, i + ivec2(1, 0), direction), f.x);
-  float top = mix(terrainTexelHeight(tex, i + ivec2(0, 1), direction),
-                  terrainTexelHeight(tex, i + ivec2(1, 1), direction), f.x);
-  return max((row1.w - mix(bottom, top, f.y)) * abs(row0.w), -kTerrainMaxRise);
+  vec2 texel = vec2(dot(row0.xy, pos) + row0.z, dot(row1.xy, pos) + row1.z) - 0.5;
+  float height = 0.0;
+  // How deep in the square of the fine texels, which are for what is near.
+  float inside = min(min(texel.x, texel.y), kTerrainLastTexel - max(texel.x, texel.y));
+  if (inside > 0.0)
+    height = terrainHeight(tex, texel, 0, direction);
+  if (inside < kTerrainBlendTexels)
+  {
+    // Around it are the coarse texels of the far part of a tilted view, in the second half of the texture. They
+    // have the same center, and the heights of one square go over into the ones of the other.
+    vec2 farTexel = (texel + 0.5 - 0.5 * (kTerrainLastTexel + 1.0)) / kTerrainFarTexels +
+                    0.5 * (kTerrainLastTexel + 1.0) - 0.5;
+    float farHeight = terrainHeight(tex, farTexel, int(kTerrainLastTexel) + 1, kTerrainGround);
+    height = mix(farHeight, height, smoothstep(0.0, kTerrainBlendTexels, inside));
+  }
+  return max((row1.w - height) * abs(row0.w), -kTerrainMaxRise);
 }
 
 // This function applies a 2D->3D transformation matrix |pivotTransform| to |pivot|.

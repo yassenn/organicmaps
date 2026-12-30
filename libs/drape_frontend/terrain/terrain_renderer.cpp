@@ -116,6 +116,7 @@ void TerrainRenderer::ClearContextDependentResources()
   m_flatTexture.reset();
   m_heightsTexture.reset();
   m_shadeTexture.reset();
+  m_farShadeTexture.reset();
   m_shadeMesh.reset();
 }
 
@@ -131,6 +132,7 @@ bool TerrainRenderer::SetEnabled(bool isEnabled)
     m_areTexturesOutdated = false;
     m_heightsTexture.reset();
     m_shadeTexture.reset();
+    m_farShadeTexture.reset();
     if (m_flatTexture != nullptr)
       dp::TextureState::SetSharedTexture(kHeightsSampler, make_ref(m_flatTexture));
   }
@@ -168,16 +170,18 @@ void TerrainRenderer::SetPatch(std::shared_ptr<TerrainPatch const> patch)
 void TerrainRenderer::CreateTextures(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManager> textureManager)
 {
   // New textures every time: the previous ones may still be in a frame that is being drawn.
+  // The heights of the patch, then the ones of its far part.
+  std::vector<uint32_t> texels = m_patch->GetAllTexels();
   m_heightsTexture = make_unique_dp<dp::StaticTexture>();
   m_heightsTexture->Create(context,
                            dp::Texture::Params{
                                .m_width = TerrainPatch::kSide,
-                               .m_height = TerrainPatch::kSide,
+                               .m_height = 2 * TerrainPatch::kSide,
                                .m_filter = dp::TextureFilter::Nearest,
                                .m_format = dp::TextureFormat::RGBA8,
                                .m_allocator = textureManager->GetTextureAllocator(),
                            },
-                           make_ref(const_cast<uint32_t *>(m_patch->GetTexels().data())));
+                           make_ref(texels.data()));
   dp::TextureState::SetSharedTexture(kHeightsSampler, make_ref(m_heightsTexture));
 
   m_shadeTexture = make_unique_dp<dp::StaticTexture>();
@@ -190,6 +194,20 @@ void TerrainRenderer::CreateTextures(ref_ptr<dp::GraphicsContext> context, ref_p
                          },
                          make_ref(const_cast<uint8_t *>(m_patch->GetShade().data())));
   m_shadeState.SetColorTexture(make_ref(m_shadeTexture));
+
+  m_farShadeTexture.reset();
+  if (auto const * farPart = m_patch->GetFarPart())
+  {
+    m_farShadeTexture = make_unique_dp<dp::StaticTexture>();
+    m_farShadeTexture->Create(context,
+                              dp::Texture::Params{
+                                  .m_width = TerrainPatch::kSide,
+                                  .m_height = TerrainPatch::kSide,
+                                  .m_format = dp::TextureFormat::Red,
+                                  .m_allocator = textureManager->GetTextureAllocator(),
+                              },
+                              make_ref(const_cast<uint8_t *>(farPart->GetShade().data())));
+  }
 }
 
 void TerrainRenderer::FillFrameValues(ScreenBase const & screen, FrameValues & frameValues) const
@@ -283,30 +301,44 @@ void TerrainRenderer::RenderMesh(ref_ptr<dp::GraphicsContext> context, ref_ptr<g
 
   EnsureMesh(context);
 
-  gpu::MapProgramParams params;
-  frameValues.SetTo(params);
-  double const side = m_patch->GetTexelSize() * TerrainPatch::kSide;
-  math::Matrix<float, 4, 4> const modelView(screen.GetModelView(m_patch->GetOrigin(), 1.0 / side));
-  params.m_modelView = glsl::make_mat4(modelView.m_data);
-  params.m_contrastGamma = glsl::vec2(kShadowStrength, kLightStrength);
-  // Only the depth: nothing of its colour is left.
-  params.m_opacity = isDepthOnly ? 0.0f : 1.0f;
-  // See terrain_shade.vsh.glsl.
-  params.m_interpolation = isDepthOnly ? 1.0f : 0.0f;
-  // The far side of a mountain is not seen, nor its shade.
-  m_shadeState.SetDepthTestEnabled(frameValues.m_terrainRow0.w > 0.0f);
-
-  auto program = mng->GetProgram(gpu::Program::TerrainShade);
-  context->PushDebugLabel(isDepthOnly ? "Terrain depth" : "Terrain shade");
-  m_shadeMesh->Render(context, program, m_shadeState, mng->GetParamsSetter(), params, [&]()
+  // The far part of a tilted view, if there is any of it, then the patch itself: their shades go over into each
+  // other, see terrain_shade.fsh.glsl.
+  auto const * farPart = m_farShadeTexture != nullptr ? m_patch->GetFarPart() : nullptr;
+  bool const hasFarPart = farPart != nullptr && screen.isPerspective();
+  for (TerrainPatch const * part : {farPart, m_patch.get()})
   {
-    // The mesh is seen from both sides: the mercator and the screen are not of the same hand.
-    context->SetCullingEnabled(false);
-    m_shadeMesh->DrawPrimitivesSubsetIndexed(context, 6 * kShadeCells * kShadeCells, 0);
-    context->SetCullingEnabled(true);
-  });
-  context->PopDebugLabel();
+    bool const isFarPart = part == farPart;
+    if (part == nullptr || (isFarPart && !hasFarPart))
+      continue;
+
+    gpu::MapProgramParams params;
+    frameValues.SetTo(params);
+    double const side = part->GetTexelSize() * TerrainPatch::kSide;
+    math::Matrix<float, 4, 4> const modelView(screen.GetModelView(part->GetOrigin(), 1.0 / side));
+    params.m_modelView = glsl::make_mat4(modelView.m_data);
+    params.m_contrastGamma = glsl::vec2(kShadowStrength, kLightStrength);
+    // Only the depth: nothing of its colour is left.
+    params.m_opacity = isDepthOnly ? 0.0f : 1.0f;
+    // See terrain_shade.vsh.glsl.
+    params.m_interpolation = isDepthOnly ? 1.0f : 0.0f;
+    params.m_isOutlinePass = isFarPart ? 1.0f : (hasFarPart ? 0.5f : 0.0f);
+    // The far side of a mountain is not seen, nor its shade.
+    m_shadeState.SetDepthTestEnabled(frameValues.m_terrainRow0.w > 0.0f);
+    m_shadeState.SetColorTexture(make_ref(isFarPart ? m_farShadeTexture : m_shadeTexture));
+
+    auto program = mng->GetProgram(gpu::Program::TerrainShade);
+    context->PushDebugLabel(isDepthOnly ? "Terrain depth" : "Terrain shade");
+    m_shadeMesh->Render(context, program, m_shadeState, mng->GetParamsSetter(), params, [&]()
+    {
+      // The mesh is seen from both sides: the mercator and the screen are not of the same hand.
+      context->SetCullingEnabled(false);
+      m_shadeMesh->DrawPrimitivesSubsetIndexed(context, 6 * kShadeCells * kShadeCells, 0);
+      context->SetCullingEnabled(true);
+    });
+    context->PopDebugLabel();
+  }
 }
+
 void TerrainRenderer::RenderSky(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
                                 ScreenBase const & screen, bool isDark)
 {

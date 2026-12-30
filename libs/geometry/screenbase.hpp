@@ -7,6 +7,7 @@
 
 #include "base/matrix.hpp"
 
+#include <array>
 #include <memory>
 #include <optional>
 
@@ -166,6 +167,15 @@ public:
   /// The height of the upper part of PixelRectIn3d() where the map is not seen: a low view looks over its end.
   /// 0 when the map fills the viewport.
   double GetSkyHeight() const;
+  /// How far the map is drawn in a tilted view, in the distances of its nearest part, the lower side of the
+  /// viewport. The plane of the map (PixelRect(), ClipRect()) is smaller: it is for what is near.
+  static constexpr double kFarDepth = 32.0;
+  /// The distance of a point of the map from the eye along the sight, in the distances of the lower side of the
+  /// viewport; 1 on the flat map. It is a linear function of the point.
+  double GetDepth(m2::PointD const & globalPt) const;
+  /// What is seen of the map: the corners of the lower side of the viewport, left and right, then of the upper
+  /// side or of the end of the map under the sky, right and left.
+  std::array<m2::PointD, 4> GetVisibleGround() const;
   /// The part of a rect of the viewport under the sky and its soft edge: what is placed in a viewport,
   /// is placed in it.
   m2::RectD ClipBySky(m2::RectD const & pixelRect) const;
@@ -203,6 +213,7 @@ private:
   void UpdateHeightParameters();
   /// @param z Normalized height over the map plane, positive is up.
   m2::PointD P3dtoPOverPlane(m2::PointD const & pt, double z) const;
+  m2::PointD P3dtoPOverPlane(m2::PointD const & pt, double z, double horizonMargin) const;
 
   // Used when initializing m_GlobalRect.
   m2::PointD m_Org;

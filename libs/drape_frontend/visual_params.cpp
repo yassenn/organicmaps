@@ -256,6 +256,19 @@ int GetUnlimitedDrawTileScale(ScreenBase const & s, uint32_t tileSize, double vi
   return GetDrawTileScale(GetTileScaleBase(s, tileSize), tileSize, visualScale);
 }
 
+double GetMagnification(ScreenBase const & s, uint32_t tileSize, double visualScale)
+{
+  // The last scale of the styles ends half a scale above its number, see the rounding in GetDrawTileScale().
+  double const scale = GetTileScaleBase(s, tileSize) + GetTileScaleIncrement(tileSize, visualScale);
+  return std::max(1.0, std::pow(2.0, scale - (scales::GetUpperStyleScale() + 0.5)));
+}
+
+double GetMagnification(ScreenBase const & s)
+{
+  VisualParams const & p = VisualParams::Instance();
+  return GetMagnification(s, p.GetTileSize(), p.GetVisualScale());
+}
+
 int GetDrawTileScale(m2::RectD const & r, uint32_t tileSize, double visualScale)
 {
   return GetDrawTileScale(GetTileScaleBase(r), tileSize, visualScale);

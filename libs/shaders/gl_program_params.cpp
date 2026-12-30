@@ -115,6 +115,7 @@ void GLProgramParamsSetter::Apply(ref_ptr<dp::GraphicsContext> context, ref_ptr<
   Parameter::CheckApply(guard, "u_zScale", params.m_zScale);
   Parameter::CheckApply(guard, "u_interpolation", params.m_interpolation);
   Parameter::CheckApply(guard, "u_isOutlinePass", params.m_isOutlinePass);
+  Parameter::CheckApply(guard, "u_lineWidthScale", params.m_lineWidthScale);
   Parameter::CheckApply(guard, "u_contrastGamma", params.m_contrastGamma);
 }
 

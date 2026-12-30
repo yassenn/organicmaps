@@ -1,5 +1,6 @@
 #include "testing/testing.hpp"
 
+#include "drape_frontend/frontend_renderer.hpp"
 #include "drape_frontend/terrain/terrain_pack.hpp"
 #include "drape_frontend/terrain/terrain_patch.hpp"
 #include "drape_frontend/drape_frontend_tests/visual_params_fixture.hpp"
@@ -268,6 +269,62 @@ UNIT_TEST(TerrainPatch_GroundHeights)
   TEST_GREATER(high.GetHeight({0.1, 0.1}, m2::HeightField::kGround), 7000.0, ());
   TerrainPatch const deep({}, texel, MakeHeights([](uint32_t, uint32_t) { return -900.0; }), {});
   TEST_ALMOST_EQUAL_ABS(deep.GetHeight({0.1, 0.1}, m2::HeightField::kGround), TerrainPatch::kMinHeight, 1e-6, ());
+}
+
+UNIT_TEST(TerrainPatch_FarPartAround)
+{
+  // A slope of the fine square, which the coarse one around it knows as a plateau of another height.
+  double constexpr kTexel = 1.0e-4;
+  uint32_t constexpr kSide = TerrainPatch::kSide;
+  m2::PointD const origin(2.0, 45.0);
+  std::vector<float> heights(kSide * kSide);
+  for (uint32_t y = 0; y < kSide; ++y)
+    for (uint32_t x = 0; x < kSide; ++x)
+      heights[y * kSide + x] = 100.0f + x;
+  m2::PointD const farOrigin = TerrainPatch::GetFarOrigin(origin, kTexel);
+  double const farTexel = kTexel * TerrainPatch::kFarTexels;
+  // The same center.
+  TEST(m2::PointD(origin.x + 0.5 * kSide * kTexel, origin.y + 0.5 * kSide * kTexel)
+           .EqualDxDy({farOrigin.x + 0.5 * kSide * farTexel, farOrigin.y + 0.5 * kSide * farTexel}, 1e-12), ());
+  auto const farPart = std::make_shared<TerrainPatch>(farOrigin, farTexel, std::vector<float>(kSide * kSide, 900.0f),
+                                                      std::vector<TerrainStructure>());
+  TerrainPatch const patch(origin, kTexel, heights, {}, farPart);
+  TerrainPatch const alone(origin, kTexel, heights, {});
+
+  auto const at = [&](double x, double y) { return origin + m2::PointD(x + 0.5, y + 0.5) * kTexel; };
+  double constexpr kGround = m2::HeightField::kGround;
+  // Deep inside: the fine heights, as without the far part.
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(200.25, 256.0), kGround), 300.25, 0.26, ());
+  TEST_EQUAL(patch.GetHeight(at(200.25, 256.0), kGround), alone.GetHeight(at(200.25, 256.0), kGround), ());
+  // Outside: the coarse ones, to the end of the far part and beyond it.
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(-1.0, 256.0), kGround), 900.0, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(3000.0, -2000.0), kGround), 900.0, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(1.0e5, 256.0), kGround), 900.0, 1e-6, ());
+  // At the edge one goes over into the other without a step.
+  double previous = patch.GetHeight(at(-1.0, 256.0), kGround);
+  for (double x = -0.5; x <= TerrainPatch::kBlendTexels + 1.0; x += 0.5)
+  {
+    double const height = patch.GetHeight(at(x, 256.0), kGround);
+    TEST_LESS(std::fabs(height - previous), 30.0, (x));
+    previous = height;
+  }
+  TEST_ALMOST_EQUAL_ABS(previous, 100.0 + TerrainPatch::kBlendTexels + 1.0, 0.26, ());
+
+  // For the shaders: the fine texels, then the coarse ones. Without a far part, the heights of the edge go on.
+  auto const texels = patch.GetAllTexels();
+  TEST_EQUAL(texels.size(), 2 * kSide * kSide, ());
+  TEST_EQUAL(texels[0], patch.GetTexels()[0], ());
+  TEST_EQUAL(texels[kSide * kSide + 7], farPart->GetTexels()[7], ());
+  auto const aloneTexels = alone.GetAllTexels();
+  TEST_EQUAL(aloneTexels.size(), 2 * kSide * kSide, ());
+  // The first coarse texel of a row is left of the fine square, the last one is right of it.
+  uint32_t constexpr kMask = (1u << TerrainPatch::kHeightBits) - 1;
+  auto const metres = [&](uint32_t texel)
+  {
+    return (texel & kMask) * TerrainPatch::kMetresInUnit + TerrainPatch::kMinHeight;
+  };
+  TEST_ALMOST_EQUAL_ABS(metres(aloneTexels[kSide * kSide + 256 * kSide]), 100.0, 0.26, ());
+  TEST_ALMOST_EQUAL_ABS(metres(aloneTexels[kSide * kSide + 256 * kSide + kSide - 1]), 100.0 + kSide - 1, 0.26, ());
 }
 
 UNIT_TEST(TerrainPatch_TunnelGoesStraight)
@@ -748,5 +805,56 @@ UNIT_CLASS_TEST(VisualParamsFixture, Terrain_MagnifiedScales)
   TEST_LESS(navigator.Screen().GetScale(), startScale / 4.0, ());
   TEST_GREATER(navigator.Screen().GetScale(), startScale / 16.0, ());
   TEST_EQUAL(GetDrawTileScale(navigator.Screen()), scales::GetUpperStyleScale(), ());
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, Terrain_LinesGrowWithTheMagnifiedMap)
+{
+  // The widths of the lines are in pixels: up to the last scale of the styles they are those of the styles, closer
+  // they grow as the map does, so that a street keeps its width against the buildings beside it.
+  Navigator navigator;
+  navigator.OnSize(1080, 1920);
+  m2::PointD const center = mercator::FromLatLon(36.7335, -3.69);
+  navigator.SetFromRect(m2::AnyRectD(GetRectForDrawScale(scales::GetUpperStyleScale() - 2, center)));
+  VisualParams const & p = VisualParams::Instance();
+
+  m2::PointD const pixelCenter = navigator.Screen().PixelRect().Center();
+  double lastMagnification = 1.0;
+  double lastScale = navigator.Screen().GetScale();
+  bool wasMagnified = false;
+  for (int i = 0; i < 60; ++i)
+  {
+    navigator.Scale(pixelCenter, 1.1);
+    ScreenBase const & screen = navigator.Screen();
+    double const magnification = GetMagnification(screen);
+    int const scale = GetUnlimitedDrawTileScale(screen, p.GetTileSize(), p.GetVisualScale());
+    if (scale <= scales::GetUpperStyleScale())
+    {
+      TEST_EQUAL(magnification, 1.0, (i, scale));
+    }
+    else
+    {
+      TEST_GREATER(magnification, 1.0, (i, scale));
+      // By as much as the map itself since the step before.
+      if (wasMagnified)
+        TEST_ALMOST_EQUAL_ABS(magnification / lastMagnification, lastScale / screen.GetScale(), 1e-6, (i));
+      wasMagnified = true;
+    }
+    TEST_GREATER_OR_EQUAL(magnification, lastMagnification, (i));
+    lastMagnification = magnification;
+    lastScale = screen.GetScale();
+  }
+  TEST(wasMagnified, ());
+  // No jump where the magnifying starts, and about 2^kMagnifiedScales at the closest.
+  TEST_GREATER(lastMagnification, 0.9 * (1 << kMagnifiedScales), ());
+  TEST_LESS(lastMagnification, 1.5 * (1 << kMagnifiedScales), ());
+}
+
+UNIT_TEST(Terrain_FrameRateLimits)
+{
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true /* followsPosition */, false /* inUserAction */), 1.0 / 30.0, 1e-9,
+                        ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true, true), 1.0 / 60.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, false), 1.0 / 60.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true), 1.0 / 60.0, 1e-9, ());
 }
 }  // namespace terrain_view_tests

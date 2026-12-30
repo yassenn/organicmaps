@@ -553,7 +553,15 @@ void ScreenBase::SetRotationAngle(double rotationAngle)
   translateM(3, 2) = offsetZ;
 
   Matrix3dT projectionM = math::Zero<double, 4>();
+  // The map is drawn farther than its plane, whose size is for what is near, see GetVisibleGround(): up to the
+  // upper side of the viewport and kFarDepth at most.
   m_3dFarZ = cameraZ + 2.0 * sin(m_3dAngleX) * m_3dScale;
+  {
+    double const tanA = tan(m_3dAngleX);
+    bool const isTopOnMap = halfFOV + m_3dAngleX < math::pi2 - 1e-3;
+    double const topDistance = isTopOnMap ? cameraZ * (1.0 + 2.0 * tanA / (cameraZ - tanA)) : cameraZ * kFarDepth;
+    m_3dFarZ = std::max(m_3dFarZ, std::min(topDistance, cameraZ * kFarDepth));
+  }
   projectionM(0, 0) = projectionM(1, 1) = cameraZ;
   projectionM(2, 2) = m_3dAngleX != 0.0 ? (m_3dFarZ + m_3dNearZ) / (m_3dFarZ - m_3dNearZ) : 0.0;
   projectionM(2, 3) = 1.0;
@@ -562,15 +570,13 @@ void ScreenBase::SetRotationAngle(double rotationAngle)
   m_Pto3d = scaleM * rotateM * translateM * projectionM;
   m_3dtoP = math::Inverse(m_Pto3d);
 
-  // Where the map ends in the viewport, when the plane does not fill it: at the far side of the plane, or nearer,
-  // where the plane gets narrower than what is seen of it.
+  // Where the map ends in the viewport, when its farthest drawn part is under the upper side.
   m_3dHorizonY = kNoHorizon;
   if (m_3dAngleX != 0.0)
   {
     double const sinA = sin(m_3dAngleX);
     double const cosA = cos(m_3dAngleX);
-    double const farDistance = cameraZ + 2.0 * sinA * m_3dScale;
-    double const distance = std::min(farDistance, cameraZ * m_3dScale);
+    double const distance = cameraZ * kFarDepth;
     // From the near side of the plane, along it.
     double const way = (distance - cameraZ) / sinA;
     double const horizonY = cameraZ * (way * cosA - 1.0) / distance;
@@ -601,6 +607,35 @@ double ScreenBase::GetSkyHeight() const
   if (!m_isPerspective || m_3dHorizonY >= 1.0)
     return 0.0;
   return 0.5 * (1.0 - m_3dHorizonY) * PixelRectIn3d().SizeY();
+}
+
+double ScreenBase::GetDepth(m2::PointD const & globalPt) const
+{
+  if (!m_isPerspective || m_3dAngleX == 0.0)
+    return 1.0;
+  m2::PointD const pt = GtoP(globalPt);
+  Vector3dT const normalizedPoint{2.0 * pt.x / m_PixelRect.SizeX() - 1.0,
+                                  -(2.0 * pt.y / m_PixelRect.SizeY() - 1.0), 0.0, 1.0};
+  Vector3dT const perspectivePoint = normalizedPoint * m_Pto3d;
+  return perspectivePoint(0, 3) * tan(m_3dFOV / 2.0);
+}
+
+std::array<m2::PointD, 4> ScreenBase::GetVisibleGround() const
+{
+  m2::RectD const viewport = PixelRectIn3d();
+  if (!m_isPerspective)
+    return {PtoG(viewport.LeftBottom()), PtoG(viewport.RightBottom()), PtoG(viewport.RightTop()),
+            PtoG(viewport.LeftTop())};
+  // The pixels grow downwards. The upper side is the end of the map, if it is in the viewport.
+  // With what is under the soft edge of the sky.
+  double const margin = m_3dHorizonY < 1.0 ? -kHorizonMargin : 0.0;
+  double const top = m_3dHorizonY < 1.0 ? std::max(0.0, 0.5 * (1.0 - m_3dHorizonY + margin) * viewport.SizeY()) : 0.0;
+  auto const toGround = [this, margin](double x, double y)
+  {
+    return PtoG(P3dtoPOverPlane(m2::PointD(x, y), 0.0 /* z */, margin));
+  };
+  return {toGround(viewport.minX(), viewport.maxY()), toGround(viewport.maxX(), viewport.maxY()),
+          toGround(viewport.maxX(), top), toGround(viewport.minX(), top)};
 }
 
 m2::RectD ScreenBase::ClipBySky(m2::RectD const & pixelRect) const
@@ -659,12 +694,17 @@ m2::PointD ScreenBase::P3dtoP(m2::PointD const & pt, double ptZ) const
 
 m2::PointD ScreenBase::P3dtoPOverPlane(m2::PointD const & pt, double z) const
 {
+  return P3dtoPOverPlane(pt, z, kHorizonMargin);
+}
+
+m2::PointD ScreenBase::P3dtoPOverPlane(m2::PointD const & pt, double z, double horizonMargin) const
+{
   if (!m_isPerspective)
     return pt;
 
   double const normalizedX = 2.0 * pt.x / PixelRectIn3d().SizeX() - 1.0;
   // A point of the sky is taken as the end of the map under it.
-  double const normalizedY = std::min(-2.0 * pt.y / PixelRectIn3d().SizeY() + 1.0, m_3dHorizonY - kHorizonMargin);
+  double const normalizedY = std::min(-2.0 * pt.y / PixelRectIn3d().SizeY() + 1.0, m_3dHorizonY - horizonMargin);
 
   double normalizedZ = 0.0;
 

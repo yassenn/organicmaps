@@ -780,7 +780,7 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_RectFitsInViewport)
 UNIT_CLASS_TEST(VisualParamsFixture, Tilt_LowViewKeepsPlacesUnderTheSky)
 {
   // The lower part of the screen is covered, as by a place page.
-  m2::RectD const visible(0, 0, kWidth, 1500);
+  m2::RectD const visible(0, 0, kWidth, 1300);
   Map map;
   map.Send<df::SetVisibleViewportEvent>(visible);
   map.Swipe(-3000);
@@ -824,7 +824,7 @@ UNIT_CLASS_TEST(VisualParamsFixture, Tilt_LowViewKeepsPlacesUnderTheSky)
 
   // A panel over the lower half leaves only sky: the rect is still in what is visible, at its lower side.
   {
-    m2::RectD const upperHalf(0, 0, kWidth, 1100);
+    m2::RectD const upperHalf(0, 0, kWidth, 1000);
     Map covered;
     covered.Send<df::SetVisibleViewportEvent>(upperHalf);
     covered.Swipe(-3000);
@@ -1268,9 +1268,9 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_TilesOfWideZooms)
           else
             screen.SetAutoTilt({.m_close = 1.0});
           screen.MatchGandP3d(center, kScreenCenter);
-          size_t count = 0;
-          df::CalcTilesCoverage(screen.ClipRect(), df::GetDrawTileScale(screen), [&count](int, int) { ++count; });
-          most = std::max(most, count);
+          df::TTilesCollection tiles;
+          df::CalcTilesCoverageByDistance(screen, df::GetDrawTileScale(screen), tiles);
+          most = std::max(most, tiles.size());
         }
       }
     }
@@ -1283,6 +1283,79 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_TilesOfWideZooms)
   // The lowest view takes more tiles than the 64 of the 40 degrees it was limited to, and the latitude adds some.
   TEST_LESS_OR_EQUAL(town, 110, ());
   TEST_LESS_OR_EQUAL(wide, town + town / 8, ());
+}
+
+UNIT_CLASS_TEST(PhoneFixture, Tilt_FarTilesAreCoarserAndFillTheView)
+{
+  // From the closest zoom levels, which have the tiles of level 17, to a view of a continent.
+  for (double const scale : {0.4e-6, 0.3e-5, 1.0e-5, 4.0e-5, 3.0e-4, 2.5e-3, 6.0e-3, 1.0e-2})
+  {
+    for (double const degrees : {10.0, 30.0, 45.0, 54.0, 65.0, 76.0})
+    {
+      for (double const azimuth : {0.0, 0.5, 2.0, 4.1})
+      {
+        ScreenBase screen;
+        screen.OnSize(0, 0, kWidth, kHeight);
+        m2::PointD const center(2.2, mercator::LatToY(41.4));
+        screen.SetFromParams(center, azimuth, scale);
+        screen.SetManualTilt(math::DegToRad(degrees));
+        screen.MatchGandP3d(center, kScreenCenter);
+        int const zoom = df::GetDrawTileScale(screen);
+        df::TTilesCollection tiles;
+        df::CalcTilesCoverageByDistance(screen, zoom, tiles);
+
+        TEST_LESS(tiles.size(), 130, (scale, degrees, azimuth));
+
+        // No tile covers a part of another one.
+        std::vector<m2::RectD> rects;
+        for (auto const & tile : tiles)
+        {
+          TEST_LESS_OR_EQUAL(tile.m_zoomLevel, zoom, ());
+          TEST_GREATER_OR_EQUAL(tile.m_zoomLevel, std::min(zoom, 17) - df::kMaxCoarserLevels, ());
+          TEST(tile.m_zoomLevel == zoom || tile.m_zoomLevel < std::min(zoom, 17), (tile.m_zoomLevel, zoom));
+          rects.push_back(tile.GetGlobalRect());
+        }
+        for (size_t i = 0; i < rects.size(); ++i)
+        {
+          for (size_t j = i + 1; j < rects.size(); ++j)
+          {
+            m2::RectD common = rects[i];
+            bool const isOverlap = common.Intersect(rects[j]) && common.SizeX() > 1e-9 && common.SizeY() > 1e-9;
+            TEST(!isOverlap, (scale, degrees, azimuth, rects[i], rects[j]));
+          }
+        }
+
+        // Every pixel of the map has its tile, whose features are at most of the size they have in a tile of the
+        // zoom level at the lower side of the viewport, and not many times smaller.
+        double const sky = screen.GetSkyHeight();
+        for (double y = sky + 0.012 * kHeight; y <= kHeight; y += kHeight / 97.0)
+        {
+          for (double x = 0.0; x <= kWidth; x += kWidth / 23.0)
+          {
+            m2::PointD const pt = screen.PtoG(screen.P3dtoP(m2::PointD(x, y)));
+            // A wide view looks over the pole, where nothing is.
+            if (pt.y >= mercator::Bounds::kMaxY || pt.y <= mercator::Bounds::kMinY)
+              continue;
+            int found = 0;
+            for (auto const & tile : tiles)
+            {
+              if (!tile.GetGlobalRect().IsPointInside(pt))
+                continue;
+              ++found;
+              double const size = std::exp2(std::min(zoom, 17) - std::min<int>(tile.m_zoomLevel, 17)) /
+                                  screen.GetDepth(pt);
+              TEST_LESS_OR_EQUAL(size, 1.0 + 1e-6, (scale, degrees, azimuth, x, y));
+              // Where there are no tiles coarse enough, the features are as small as the distance makes them. So
+              // are they in the large tiles of level 17 that the closer zoom levels are drawn with.
+              if (tile.m_zoomLevel > 3 && zoom <= 17)
+                TEST_GREATER(size, 0.12, (scale, degrees, azimuth, x, y, screen.GetDepth(pt), tile.m_zoomLevel, zoom));
+            }
+            TEST_GREATER_OR_EQUAL(found, 1, (scale, degrees, azimuth, x, y));
+          }
+        }
+      }
+    }
+  }
 }
 
 UNIT_CLASS_TEST(PhoneFixture, Tilt_StaysInTheWorld)

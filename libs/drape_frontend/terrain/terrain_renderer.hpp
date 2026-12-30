@@ -44,7 +44,8 @@ public:
   /// @return true when it changed.
   bool SetEnabled(bool isEnabled);
   bool IsEnabled() const { return m_isEnabled; }
-  /// Whether the mountains hide what is behind them. It needs a depth buffer of 24 bits or more.
+  /// Whether the mountains hide what is behind them. Kept off, see FrontendRenderer: no depth buffer is enough
+  /// for it with the layers of the map as they are.
   void SetOcclusionEnabled(bool isEnabled) { m_isOcclusionEnabled = isEnabled; }
 
   /// @return The patch to ask for. Nothing more is asked until SetPatch() brings the answer.
@@ -93,6 +94,7 @@ private:
   drape_ptr<dp::StaticTexture> m_flatTexture;
   drape_ptr<dp::StaticTexture> m_heightsTexture;
   drape_ptr<dp::StaticTexture> m_shadeTexture;
+  drape_ptr<dp::StaticTexture> m_farShadeTexture;
   drape_ptr<dp::MeshObject> m_shadeMesh;
   dp::RenderState m_shadeState;
   dp::RenderState m_skyState;

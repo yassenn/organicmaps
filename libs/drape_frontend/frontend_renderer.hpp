@@ -388,6 +388,9 @@ private:
 
   ScreenBase m_lastReadedModelView;
   TTilesCollection m_notFinishedTiles;
+  // The tiles of the last request: of the current zoom level, and coarser ones for the far part of a tilted view.
+  TTilesCollection m_wantedTiles;
+  bool IsTileWanted(TileKey const & key) const { return m_wantedTiles.find(key) != m_wantedTiles.end(); }
 
   // ResolveZoomLevel is called early in RenderFrame, so zoom is always valid during rendering.
   // This check is only needed for UpdateContextDependentResources, which can be triggered
@@ -503,4 +506,8 @@ private:
   bool m_isTeardowned;
 #endif
 };
+
+/// The least time of a frame: 30 frames a second while the map follows the position and no finger moves it, 60
+/// otherwise.
+double CalculateMinFrameTime(bool followsPosition, bool inUserAction);
 }  // namespace df

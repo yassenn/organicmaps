@@ -29,6 +29,9 @@ public:
                 dp::BackgroundMode backgroundMode, float areaOpacity);
 
   TileKey const & GetTileKey() const { return m_tileKey; }
+  /// How many zoom levels coarser than the view the tile is: the far part of a tilted view has such tiles.
+  int GetCoarserLevels() const { return m_coarserLevels; }
+  void SetCoarserLevels(int levels) { m_coarserLevels = levels; }
   bool Is3dBuildingsEnabled() const { return m_3dBuildingsEnabled; }
   bool IsTrafficEnabled() const { return m_trafficEnabled; }
   bool IsolinesEnabled() const { return m_isolinesEnabled; }
@@ -55,6 +58,7 @@ private:
 
   TileKey m_tileKey;
   // Queued shapes outlive the read, including when the same tile is requested again.
+  int m_coarserLevels = 0;
   TileReadCancellation m_readCancelled = std::make_shared<std::atomic<bool>>(false);
   TMapShapes m_geometry;
   ref_ptr<ThreadsCommutator> m_commutator;

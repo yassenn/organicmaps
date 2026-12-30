@@ -108,10 +108,10 @@ private:
 };
 #endif
 
-void ExtractLineParams(drule::LineRule const & lineRule, double visScale, LineViewParams & params)
+void ExtractLineParams(drule::LineRule const & lineRule, double visScale, double widthScale, LineViewParams & params)
 {
   params.m_color = ToDrapeColor(lineRule.color);
-  params.m_width = static_cast<float>(std::max(lineRule.width * visScale, 1.0));
+  params.m_width = static_cast<float>(std::max(lineRule.width * visScale, 1.0) * widthScale);
 
   if (lineRule.dashdot.has_value())
   {
@@ -775,7 +775,7 @@ void ApplyLineFeatureGeometry::ProcessRule(drule::LineRule const & lineRule)
   {
     LineViewParams params;
     params.m_tileCenter = m_params.m_tileRect.Center();
-    ExtractLineParams(lineRule, visScale, params);
+    ExtractLineParams(lineRule, visScale, m_params.m_lineWidthScale, params);
     params.m_depth = depth;
     params.m_rank = m_f.GetRank();
     params.m_baseGtoPScale = m_params.m_currentScaleGtoP;
