@@ -301,8 +301,7 @@ UNIT_TEST(TerrainPatch_FarPartOnlyWhereItIsSeen)
                         [&rect](m2::PointD const & pt) { return rect.IsPointInside(pt); }))
           continue;
         ++seen;
-        // A patch of coarser texels may be kept from the view before, see TerrainRenderer::IsPatchGoodFor().
-        TEST(TerrainPatch::HasFarPart(2.0 * request.m_texelSize), (size, azimuth, scale, request.m_texelSize));
+        TEST(TerrainPatch::HasFarPart(request.m_texelSize), (size, azimuth, scale, request.m_texelSize));
       }
     }
   }
@@ -612,8 +611,15 @@ ScreenBase MakeScreen(m2::PointD const & center, double scale, double tilt)
 
 TerrainPatch MakePatch(TerrainRenderer::PatchRequest const & request)
 {
-  return TerrainPatch(request.m_origin, request.m_texelSize,
-                      std::vector<float>(TerrainPatch::kSide * TerrainPatch::kSide, 0.0f), {});
+  std::vector<float> const heights(TerrainPatch::kSide * TerrainPatch::kSide, 0.0f);
+  std::shared_ptr<TerrainPatch const> farPart;
+  if (TerrainPatch::HasFarPart(request.m_texelSize))
+  {
+    farPart = std::make_shared<TerrainPatch>(TerrainPatch::GetFarOrigin(request.m_origin, request.m_texelSize),
+                                             request.m_texelSize * TerrainPatch::kFarTexels, heights,
+                                             std::vector<TerrainStructure>());
+  }
+  return TerrainPatch(request.m_origin, request.m_texelSize, heights, {}, farPart);
 }
 
 UNIT_TEST(TerrainRenderer_PatchCoversTheScreen)

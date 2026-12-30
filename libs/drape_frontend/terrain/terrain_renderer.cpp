@@ -84,6 +84,9 @@ bool TerrainRenderer::IsPatchGoodFor(TerrainPatch const & patch, ScreenBase cons
   // goes back and forth over the border between two sizes of texels, as when turning with a route, keeps its patch.
   double const wanted = std::log2(std::max(rect.SizeX(), rect.SizeY()) * kPatchMargin / TerrainPatch::kSide);
   double const has = std::log2(patch.GetTexelSize());
+  // This view may see over a patch that was made for the whole world.
+  if (patch.GetFarPart() == nullptr && TerrainPatch::HasFarPart(std::exp2(std::ceil(wanted))))
+    return false;
   return has <= std::max(static_cast<double>(kMinTexelSizeLog2), std::ceil(wanted)) ||
          has - wanted < kCoarserTexelsLog2;
 }
