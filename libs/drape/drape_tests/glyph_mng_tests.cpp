@@ -636,6 +636,10 @@ UNIT_TEST(GlyphManager_BundledFontsCoverScripts)
   args.m_blacklist = base::JoinPath("fonts", "blacklist.txt");
   GetPlatform().GetFontNames(args.m_fonts);
   std::erase_if(args.m_fonts, [](std::string const & name) { return !name.starts_with("fonts/"); });
+  // GetFontNames leaves it out when the system has a CJK font.
+  std::string const cjk = "fonts/02_droidsans-fallback.ttf";
+  if (std::ranges::find(args.m_fonts, cjk) == args.m_fonts.end())
+    args.m_fonts.push_back(cjk);
   dp::GlyphManager mng(args);
 
   // The first letter of each script.

@@ -87,6 +87,8 @@ Files: android/app/src/main/assets/hazards/*
        android/app/src/main/assets/trucks/*
 Copyright: OpenStreetMap contributors and the sources named in the LICENCE.txt of each folder
 License: ODbL-1.0
+Comment: Not offered under ODbL-1.0: the rows of the hazards folder that its LICENCE.txt lists under
+ "Rows that keep their own licence" (Servei Catala de Transit, Mapillary).
 
 Files: tools/python/stylesheet/webcolors/*
 Copyright: 2008-2009, James Bennett
