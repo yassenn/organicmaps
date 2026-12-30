@@ -36,6 +36,8 @@ class Night3dPanelsTest {
       val frame = root.findViewById<View>(R.id.nav_next_turn_frame)
       val turn = frame.findViewById<ImageView>(R.id.turn)
       val distance = frame.findViewById<TextView>(R.id.distance)
+      // The tint of the layout needs an AppCompat activity.
+      turn.imageTintList = ColorStateList.valueOf(android.graphics.Color.BLACK)
       val turnBefore = turn.imageTintList
       val distanceBefore = distance.textColors
 

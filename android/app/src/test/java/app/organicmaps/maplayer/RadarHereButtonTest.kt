@@ -259,7 +259,8 @@ class RadarHereButtonTest {
   /** The map draws the own car in the middle of the screen, above this room over the menu. */
   @Test
   fun theOwnCarIsAboveTheButtonInNavigation() {
-    for ((name, size) in screens) for (offered in listOf(false, true)) for (lang in listOf("en", "es", "ar")) {
+    val split = listOf("split-wide" to "w400dp-h340dp-land")
+    for ((name, size) in screens + split) for (offered in listOf(false, true)) for (lang in listOf("en", "es", "ar")) {
       clean()
       inZone(offered)
       if (name == "big-font") RuntimeEnvironment.setFontScale(2f)
@@ -267,10 +268,15 @@ class RadarHereButtonTest {
       val label = "$name-$lang-${if (offered) "zone" else "road"}"
       val room = RadarHereButton.getRoomOverNavMenu(root.resources)
       val carBottom = root.height - root.resources.getDimensionPixelSize(R.dimen.nav_menu_height) - room
-      val middle = root.width / 2
-      val button = rect(main)
-      if (room == 0) assertFalse("$label: $button is beside the car", middle in button.left..button.right)
-      else assertTrue("$label: $button is under the car, which ends at $carBottom", button.top >= carBottom)
+      // The car of the usual size, with its outline.
+      val car = Rect(root.width / 2 - dp(32), carBottom - dp(64), root.width / 2 + dp(32), carBottom)
+      assertFalse("$label: ${rect(main)} on the car $car", Rect.intersects(rect(main), car))
+      touch.performClick()
+      awaitWrites()
+      layout()
+      assertFalse("$label: saved, ${rect(main)} on the car $car", Rect.intersects(rect(main), car))
+      assertTrue(label, isUp(undo))
+      if (name != "split-wide") assertFalse("$label: undo ${rect(undo)} on the car $car", Rect.intersects(rect(undo), car))
       RuntimeEnvironment.setFontScale(1f)
       this.button!!.stop()
       awaitWrites()

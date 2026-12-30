@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -42,6 +43,8 @@ public final class RadarHereButton
   /** Undo does not hear a second tap that belongs to the first. */
   static final long UNDO_DEAF_MS = 800;
   private static final int BIG_TEXT_SP = 22;
+  /** From this width on the big button and the round ones beside it end before a car of the usual size. */
+  private static final int MIN_WIDTH_BESIDE_CAR_DP = 600;
   /** Of a line of text to its size, with room for the marks above and below the letters. */
   private static final float LINE_HEIGHT = 1.34f;
 
@@ -75,15 +78,16 @@ public final class RadarHereButton
   /**
    * How much of the screen above the navigation menu belongs to the button, so that the own car is not drawn under
    * it. Always the room of the big one: the car must not move when the button grows. 0 in landscape, where the button
-   * is beside the car.
+   * is beside the car, unless the window is too narrow for that.
    */
   public static int getRoomOverNavMenu(@NonNull Resources res)
   {
-    if (res.getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE)
+    final Configuration config = res.getConfiguration();
+    if (config.orientation == Configuration.ORIENTATION_LANDSCAPE && config.screenWidthDp >= MIN_WIDTH_BESIDE_CAR_DP)
       return 0;
-    // Two lines of text with a big font need more than the usual height.
-    final float text = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, BIG_TEXT_SP * 2 * LINE_HEIGHT,
-                                                 res.getDisplayMetrics());
+    // Two lines of text with a big font need more than the usual height. The size does not grow evenly with the font.
+    final float text = 2 * LINE_HEIGHT
+                     * TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, BIG_TEXT_SP, res.getDisplayMetrics());
     return Math.max(res.getDimensionPixelSize(R.dimen.scar_radar_here_height), Math.round(text))
         + 2 * res.getDimensionPixelSize(R.dimen.scar_space_3);
   }
@@ -98,15 +102,20 @@ public final class RadarHereButton
     mTouch = mView.findViewById(R.id.scar_radar_here_touch);
     mMain = mView.findViewById(R.id.scar_radar_here_main);
     mUndo = mView.findViewById(R.id.scar_radar_here_undo);
-    // Undo goes beside the button where the screen is low, on its open side: the button stays where it is.
-    if (isLandscape(frame))
+    if (mIsAnywhere)
     {
+      // Undo goes above the button, off the own car in the middle of the screen: in landscape that is over the
+      // button, else at the start side, where the view is as wide as the screen.
+      final boolean isLandscape = isLandscape(frame);
+      setGravity(mUndo, isLandscape ? Gravity.END : Gravity.START);
+      setGravity(mTouch, isLandscape ? Gravity.END : Gravity.CENTER_HORIZONTAL);
+    }
+    else if (isLandscape(frame))
+    {
+      // Undo goes beside the button where the screen is low, on its open side: the button stays where it is.
       ((LinearLayout) mView).setOrientation(LinearLayout.HORIZONTAL);
-      if (frame instanceof RelativeLayout)
-      {
-        ((ViewGroup) mView).removeView(mUndo);
-        ((ViewGroup) mView).addView(mUndo);
-      }
+      ((ViewGroup) mView).removeView(mUndo);
+      ((ViewGroup) mView).addView(mUndo);
     }
     final Drawable icon = AppCompatResources.getDrawable(mContext, R.drawable.ic_scar_type_possible_radar);
     mIcon = icon == null ? null : icon.mutate();
@@ -120,6 +129,13 @@ public final class RadarHereButton
     // A card appearing, growing or going away, and the button itself.
     frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> keepCardClear());
     mView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> keepCardClear());
+  }
+
+  private static void setGravity(@NonNull View child, int gravity)
+  {
+    final LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) child.getLayoutParams();
+    lp.gravity = gravity;
+    child.setLayoutParams(lp);
   }
 
   private static boolean isLandscape(@NonNull View frame)
@@ -157,7 +173,8 @@ public final class RadarHereButton
         lp.endToStart = R.id.map_buttons_inner_right;
         return lp;
       }
-      // Between the round buttons of the two sides.
+      // Between the round buttons of the two sides. The view itself takes no touches.
+      lp.width = 0;
       lp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
       lp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;
       return lp;
