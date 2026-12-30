@@ -851,7 +851,8 @@ UNIT_CLASS_TEST(VisualParamsFixture, Terrain_LinesGrowWithTheMagnifiedMap)
 
 UNIT_TEST(Terrain_FrameRateLimits)
 {
-  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true /* followsPosition */, false /* inUserAction */), 1.0 / 30.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true /* followsPosition */, false /* inUserAction */), 1.0 / 30.0, 1e-9,
+                        ());
   TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(true, true), 1.0 / 60.0, 1e-9, ());
   TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, false), 1.0 / 60.0, 1e-9, ());
   TEST_ALMOST_EQUAL_ABS(CalculateMinFrameTime(false, true), 1.0 / 60.0, 1e-9, ());

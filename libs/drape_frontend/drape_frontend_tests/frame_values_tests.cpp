@@ -20,6 +20,7 @@ UNIT_TEST(FrameValues_SetTo)
   frameValues.m_pivotTransform = kTestMatrix1;
   frameValues.m_projection = kTestMatrix2;
   frameValues.m_zScale = 42.0f;
+  frameValues.m_lineWidthScale = 3.0f;
 
   gpu::MapProgramParams params;
   frameValues.SetTo(params);
@@ -27,6 +28,7 @@ UNIT_TEST(FrameValues_SetTo)
   TEST(params.m_pivotTransform == frameValues.m_pivotTransform, ());
   TEST(params.m_projection == frameValues.m_projection, ());
   TEST(params.m_zScale == frameValues.m_zScale, ());
+  TEST(params.m_lineWidthScale == frameValues.m_lineWidthScale, ());
 }
 
 UNIT_TEST(FrameValues_SetTo_Partial)

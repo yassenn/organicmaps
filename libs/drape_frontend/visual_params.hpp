@@ -81,7 +81,8 @@ int GetDrawTileScale(ScreenBase const & s, uint32_t tileSize, double visualScale
 /// last scale is magnified.
 int GetUnlimitedDrawTileScale(ScreenBase const & s, uint32_t tileSize, double visualScale);
 /// How many times the map of the last scale of the styles is magnified, 1 up to that scale. The widths of the
-/// lines, which are in pixels, grow by it: they would get narrower against the buildings otherwise.
+/// lines, which are in pixels, grow by it: they would get narrower against the buildings otherwise. Not the
+/// thinnest ones, which are drawn as lines of the graphics API, nor the route and the traffic.
 double GetMagnification(ScreenBase const & s, uint32_t tileSize, double visualScale);
 double GetMagnification(ScreenBase const & s);
 int GetDrawTileScale(m2::RectD const & r, uint32_t tileSize, double visualScale);

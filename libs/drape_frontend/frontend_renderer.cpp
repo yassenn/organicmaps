@@ -2073,6 +2073,7 @@ void FrontendRenderer::RenderFrame()
 #endif
 #endif
 
+#if !defined(SCENARIO_ENABLE) && !defined(DRAPE_MEASURER_BENCHMARK)
   // Limit fps: a phone that draws a moving map at the full rate of its screen heats up.
   double const kFrameTime =
       CalculateMinFrameTime(m_myPositionController->IsModeChangeViewport(), m_userEventStream.IsInUserAction());
@@ -2082,6 +2083,7 @@ void FrontendRenderer::RenderFrame()
     auto const ms = static_cast<uint32_t>((kFrameTime - ft) * 1000);
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
   }
+#endif
 
   m_frameData.m_frameTime = m_frameData.m_timer.ElapsedSeconds();
   scaleFpsHelper.SetFrameTime(m_frameData.m_frameTime,
