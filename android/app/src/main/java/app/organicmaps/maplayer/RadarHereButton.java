@@ -37,10 +37,13 @@ import app.scarpirates.hazards.RadarHere;
  * (in landscape beside it) in free driving, in the middle above the menu in navigation (in landscape beside the
  * buttons of the end side). It never moves while shown: a warning card goes above it instead.
  */
-final class RadarHereButton
+public final class RadarHereButton
 {
   /** Undo does not hear a second tap that belongs to the first. */
   static final long UNDO_DEAF_MS = 800;
+  private static final int BIG_TEXT_SP = 22;
+  /** Of a line of text to its size, with room for the marks above and below the letters. */
+  private static final float LINE_HEIGHT = 1.34f;
 
   private final Context mContext;
   /** Told when it appears or goes: what lies under it makes room. */
@@ -67,6 +70,22 @@ final class RadarHereButton
   {
     final ViewGroup.MarginLayoutParams params = placeIn(frame);
     return params == null ? null : new RadarHereButton((ViewGroup) frame, params, onShownChanged);
+  }
+
+  /**
+   * How much of the screen above the navigation menu belongs to the button, so that the own car is not drawn under
+   * it. Always the room of the big one: the car must not move when the button grows. 0 in landscape, where the button
+   * is beside the car.
+   */
+  public static int getRoomOverNavMenu(@NonNull Resources res)
+  {
+    if (res.getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE)
+      return 0;
+    // Two lines of text with a big font need more than the usual height.
+    final float text = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, BIG_TEXT_SP * 2 * LINE_HEIGHT,
+                                                 res.getDisplayMetrics());
+    return Math.max(res.getDimensionPixelSize(R.dimen.scar_radar_here_height), Math.round(text))
+        + 2 * res.getDimensionPixelSize(R.dimen.scar_space_3);
   }
 
   private RadarHereButton(@NonNull ViewGroup frame, @NonNull ViewGroup.MarginLayoutParams params,
@@ -163,7 +182,7 @@ final class RadarHereButton
     mMain.setMinimumHeight(height);
     mMain.setPaddingRelative(mMain.getPaddingStart(), 0,
                              res.getDimensionPixelSize(big ? R.dimen.scar_space_2 : R.dimen.scar_space_4), 0);
-    mMain.setTextSize(TypedValue.COMPLEX_UNIT_SP, big ? 22 : 16);
+    mMain.setTextSize(TypedValue.COMPLEX_UNIT_SP, big ? BIG_TEXT_SP : 16);
     if (mIcon != null)
     {
       final int size = (int) ((big ? 40 : 28) * res.getDisplayMetrics().density);

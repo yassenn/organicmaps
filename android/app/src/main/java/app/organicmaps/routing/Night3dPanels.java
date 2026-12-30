@@ -2,9 +2,12 @@ package app.organicmaps.routing;
 
 import android.content.res.ColorStateList;
 import android.view.View;
+import android.widget.ImageView;
+import android.widget.TextView;
 import androidx.annotation.ColorRes;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.content.ContextCompat;
 import app.organicmaps.R;
 import app.organicmaps.sdk.Night3dLook;
@@ -30,6 +33,12 @@ final class Night3dPanels
   }
 
   private final List<Panel> mPanels = new ArrayList<>();
+  // The next turn: its sign and distance are black in the dark theme, for a light blue panel.
+  private final ImageView mTurn;
+  private final TextView mDistance;
+  private final ColorStateList mOnNavy;
+  private ColorStateList mTurnOriginal;
+  private ColorStateList mDistanceOriginal;
   // The light theme's dark text would be unreadable on navy: with a dark car display only the map changes.
   private final boolean mIsDarkTheme;
   private boolean mIsNavy = false;
@@ -37,6 +46,10 @@ final class Night3dPanels
   Night3dPanels(@NonNull View navigationFrame)
   {
     mIsDarkTheme = ThemeUtils.isDarkTheme(navigationFrame.getContext());
+    final View nextTurn = navigationFrame.findViewById(R.id.nav_next_turn_frame);
+    mTurn = nextTurn.findViewById(R.id.turn);
+    mDistance = nextTurn.findViewById(R.id.distance);
+    mOnNavy = ContextCompat.getColorStateList(navigationFrame.getContext(), R.color.white_primary);
     add(navigationFrame, R.id.street_frame, R.color.night3d_panel);
     add(navigationFrame, R.id.nav_next_turn_frame, R.color.night3d_panel);
     add(navigationFrame, R.id.nav_next_next_turn_frame, R.color.night3d_panel_next);
@@ -54,7 +67,12 @@ final class Night3dPanels
   /** Cheap when nothing changed, so it can be called on every navigation update. */
   void update()
   {
-    final boolean navy = mIsDarkTheme && Night3dLook.isNightShowing();
+    paint(mIsDarkTheme && Night3dLook.isNightShowing());
+  }
+
+  @VisibleForTesting
+  void paint(boolean navy)
+  {
     if (navy == mIsNavy)
       return;
     mIsNavy = navy;
@@ -64,5 +82,12 @@ final class Night3dPanels
         panel.original = panel.view.getBackgroundTintList();
       panel.view.setBackgroundTintList(navy ? panel.navy : panel.original);
     }
+    if (navy)
+    {
+      mTurnOriginal = mTurn.getImageTintList();
+      mDistanceOriginal = mDistance.getTextColors();
+    }
+    mTurn.setImageTintList(navy ? mOnNavy : mTurnOriginal);
+    mDistance.setTextColor(navy ? mOnNavy : mDistanceOriginal);
   }
 }

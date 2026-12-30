@@ -256,6 +256,28 @@ class RadarHereButtonTest {
     assertTrue("$label: card on screen ${rect(card)}", rect(card).top >= 0)
   }
 
+  /** The map draws the own car in the middle of the screen, above this room over the menu. */
+  @Test
+  fun theOwnCarIsAboveTheButtonInNavigation() {
+    for ((name, size) in screens) for (offered in listOf(false, true)) for (lang in listOf("en", "es", "ar")) {
+      clean()
+      inZone(offered)
+      if (name == "big-font") RuntimeEnvironment.setFontScale(2f)
+      show(true, "$lang-${if (lang == "ar") "ldrtl" else "ldltr"}-$size-notnight-xhdpi")
+      val label = "$name-$lang-${if (offered) "zone" else "road"}"
+      val room = RadarHereButton.getRoomOverNavMenu(root.resources)
+      val carBottom = root.height - root.resources.getDimensionPixelSize(R.dimen.nav_menu_height) - room
+      val middle = root.width / 2
+      val button = rect(main)
+      if (room == 0) assertFalse("$label: $button is beside the car", middle in button.left..button.right)
+      else assertTrue("$label: $button is under the car, which ends at $carBottom", button.top >= carBottom)
+      RuntimeEnvironment.setFontScale(1f)
+      this.button!!.stop()
+      awaitWrites()
+      root.context.deleteDatabase("hazards.db")
+    }
+  }
+
   private fun marks(): Int {
     awaitWrites()
     val db = root.context.getDatabasePath("hazards.db")

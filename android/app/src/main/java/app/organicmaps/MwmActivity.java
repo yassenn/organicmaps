@@ -72,6 +72,7 @@ import app.organicmaps.intent.IntentProcessor;
 import app.organicmaps.location.TrackRecordingService;
 import app.organicmaps.maplayer.MapButtonsController;
 import app.organicmaps.maplayer.MapButtonsViewModel;
+import app.organicmaps.maplayer.RadarHereButton;
 import app.organicmaps.maplayer.ToggleMapLayerFragment;
 import app.organicmaps.routing.NavigationController;
 import app.organicmaps.routing.NavigationService;
@@ -1385,7 +1386,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (mDisplayManager.isDeviceDisplayUsed())
     {
       mMapController.updateBottomWidgetsOffset(offsetX, offsetY);
-      mMapController.updateMyPositionRoutingOffset(offsetY);
+      // The own car stays above the "Radar here" button, which is always over the menu while navigating.
+      final int navMenuHeight = getResources().getDimensionPixelSize(R.dimen.nav_menu_height) + mNavBarHeight;
+      mMapController.updateMyPositionRoutingOffset(Math.max(offsetY, navMenuHeight)
+                                                   + RadarHereButton.getRoomOverNavMenu(getResources()));
     }
   }
 
