@@ -44,6 +44,8 @@ private:
   LocalFileCheckerFn const m_localFileCheckerFn;
 
   RegionsSetT m_absentRegions;
+  // From checkpoint to checkpoint in straight lines.
+  double m_directM = 0.0;
 
   std::shared_ptr<NumMwmIds> m_numMwmIds;
   DataSource & m_dataSource;

@@ -29,6 +29,7 @@ RouterResultCode AbsentRegionsFinder::GenerateAbsentRegions(Checkpoints const & 
                                                             RouterDelegate const & delegate)
 {
   m_absentRegions.clear();
+  m_directM = 0.0;
   if (m_routerThread)
   {
     m_routerThread->Cancel();
@@ -49,10 +50,14 @@ RouterResultCode AbsentRegionsFinder::GenerateAbsentRegions(Checkpoints const & 
       /// @todo We can move checkpoint to the nearest Region's polygon here.
       LOG(LWARNING, ("For point", mercator::ToLatLon(checkpoint),
                      "CountryInfoGetter returns empty. It happens when checkpoint is put at gaps between MWMs."));
+      m_absentRegions.clear();
       if (i == 0)
         return RouterResultCode::StartPointNotFound;
       return i + 1 == points.size() ? RouterResultCode::EndPointNotFound : RouterResultCode::IntermediatePointNotFound;
     }
+
+    if (i > 0)
+      m_directM += mercator::DistanceOnEarth(points[i - 1], checkpoint);
 
     if (!m_localFileCheckerFn(currCountry))
       m_absentRegions.insert(currCountry);
@@ -80,6 +85,11 @@ AbsentRegionsFinder::RegionsSetT AbsentRegionsFinder::GetAbsentRegions(double fo
 {
   double regionsPathM = 0.0;
   auto regions = GetAllRegions(&regionsPathM);
+  // Without the maps of the ends nothing is calculated yet. They are offered alone when the way round is far
+  // longer than the direct one: there may be a ferry. If there is none, the next search offers the others.
+  double constexpr kGuessedDetour = 2.5;
+  if (foundRouteM <= 0.0 && !m_absentRegions.empty())
+    foundRouteM = m_directM * kGuessedDetour;
   if (!IsBetterRoutePossible(foundRouteM, regionsPathM))
   {
     LOG(LINFO, ("The way through the absent regions is too long:", regionsPathM, "m, found:", foundRouteM, "m"));

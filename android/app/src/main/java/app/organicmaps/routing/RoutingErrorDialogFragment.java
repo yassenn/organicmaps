@@ -18,6 +18,7 @@ import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
 import app.organicmaps.downloader.MapManagerHelper;
 import app.organicmaps.sdk.downloader.CountryItem;
+import app.organicmaps.sdk.routing.RoutingController;
 import app.organicmaps.sdk.util.Utils;
 import app.organicmaps.util.UiUtils;
 
@@ -126,6 +127,13 @@ public class RoutingErrorDialogFragment extends BaseRoutingErrorDialogFragment
   public void onStart()
   {
     super.onStart();
+
+    // Shown just as the next route began to build: it asks about the one before.
+    if (RoutingController.get().isBuilding())
+    {
+      dismissAllowingStateLoss();
+      return;
+    }
 
     final AlertDialog dlg = (AlertDialog) getDialog();
     Button button = dlg.getButton(AlertDialog.BUTTON_POSITIVE);

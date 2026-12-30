@@ -11,6 +11,7 @@
 #include "geometry/point2d.hpp"
 
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -36,6 +37,21 @@ UNIT_TEST(AbsentRegions_PointInTheSeaIsNoSystemError)
   TEST_EQUAL(GetCode({sea, land}), RouterResultCode::StartPointNotFound, ());
   TEST_EQUAL(GetCode({land, sea}), RouterResultCode::EndPointNotFound, ());
   TEST_EQUAL(GetCode({land, sea, land}), RouterResultCode::IntermediatePointNotFound, ());
+}
+
+UNIT_TEST(AbsentRegions_NoMapIsOfferedForAPointInTheSea)
+{
+  FrozenDataSource dataSource;
+  AbsentRegionsFinder finder([](m2::PointD const & pt) { return std::string(pt.x > 0.0 ? "Region" : ""); },
+                             [](std::string const &) { return false; }, std::make_shared<NumMwmIds>(), dataSource);
+  RouterDelegate const delegate;
+  Checkpoints const toSea(std::vector<m2::PointD>{{1.0, 1.0}, {-1.0, 1.0}});
+  TEST_EQUAL(finder.GenerateAbsentRegions(toSea, delegate), RouterResultCode::EndPointNotFound, ());
+  TEST(finder.GetAbsentRegions().empty(), ());
+
+  Checkpoints const onLand(std::vector<m2::PointD>{{1.0, 1.0}, {2.0, 1.0}});
+  TEST_EQUAL(finder.GenerateAbsentRegions(onLand, delegate), RouterResultCode::NeedMoreMaps, ());
+  TEST_EQUAL(finder.GetAbsentRegions(), std::set<std::string>{"Region"}, ());
 }
 
 UNIT_TEST(AbsentRegions_WayRoundTheSeaIsNoBetterRoute)

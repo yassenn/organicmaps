@@ -1,8 +1,10 @@
 package app.scarpirates.drive
 
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RandomDriveFitTest {
@@ -46,6 +48,13 @@ class RandomDriveFitTest {
     val fit = fit()
     assertNotNull(fit.nextStops(stops, 3600))
     assertNull(fit.stopsBefore(stops.copyOf().also { it[0] = 40.2 }))
+  }
+
+  @Test
+  fun theEndsOfTheLoopAreKnown() {
+    assertTrue(fit().isAtStart(40.0 + 1e-6, -3.0))
+    assertFalse(fit().isAtStart(40.01, -3.0))
+    assertFalse(fit().isAtStart(40.0, -3.01))
   }
 
   @Test
