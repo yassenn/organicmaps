@@ -633,7 +633,8 @@ public:
         count += city.m_range.Size();
       for (auto const type : {Model::TYPE_STATE, Model::TYPE_COUNTRY})
         count += preInfo.m_tokenRanges[type].Size();
-      res.m_isCategoryInCity = city.m_id.IsValid() && !city.m_range.Empty() && count == m_params.GetNumTokens();
+      res.m_isCategoryInCity =
+          preInfo.m_isOnlyInCity || (city.m_id.IsValid() && !city.m_range.Empty() && count == m_params.GetNumTokens());
     }
     else if ((isOtherCategory || isBusStationRequested) &&
              base::AnyOf(featureTypes, &ResultTypeResolver::IsStreetStop) &&
@@ -1287,8 +1288,9 @@ void Ranker::UpdateResults(bool lastUpdate)
       return r1.GetLinearModelRank() > r2.GetLinearModelRank();
     }, base::EqualsBy(&RankerResult::GetID));
 
-    DemoteStops();
     ProcessSuggestions(m_tentativeResults);
+    // Suggests are counted in the limit, so they should be already added.
+    DemoteStops();
   }
 
   // Emit feature results.
@@ -1331,15 +1333,12 @@ void Ranker::UpdateResults(bool lastUpdate)
     else
     {
       if (m_emitter.AddResult(std::move(result)))
+      {
         ++count;
+        if (rankerResult.m_isCategoryInCity)
+          m_shownPlaces.push_back(MakePlace(rankerResult));
+      }
     }
-  }
-
-  if (!m_params.m_viewportSearch)
-  {
-    for (size_t j = 0; j < i; ++j)
-      if (m_tentativeResults[j].m_isCategoryInCity)
-        m_shownPlaces.push_back(m_tentativeResults[j].GetCenter());
   }
 
   /// @todo Use deque for m_tentativeResults?
@@ -1454,12 +1453,43 @@ void Ranker::PreferExactNames()
   }
 }
 
+Ranker::Place Ranker::MakePlace(RankerResult const & res) const
+{
+  return {res.GetCenter(), res.GetName(), res.GetBestType(&m_params.m_preferredTypes)};
+}
+
 void Ranker::DemoteStops()
 {
   // Stops should not disappear in a big city.
   size_t constexpr kMaxPlacesAbove = 10;
 
   auto & results = m_tentativeResults;
+  if (!base::AnyOf(results, [](RankerResult const & r) { return r.m_isStopByCategory; }))
+    return;
+
+  // Already shown places, then the ones that will be shown, without duplicates (see Result::IsEqualFeature).
+  auto places = m_shownPlaces;
+  std::vector<size_t> placeIndices(places.size(), 0);
+  size_t const shownCount = m_emitter.GetResults().GetCount();
+  size_t const limit = m_params.m_limit > shownCount ? m_params.m_limit - shownCount : 0;
+  for (size_t i = 0; i < std::min(limit, results.size()); ++i)
+  {
+    if (!results[i].m_isCategoryInCity)
+      continue;
+
+    auto place = MakePlace(results[i]);
+    auto const isDuplicate = [&place](Place const & p)
+    {
+      return p.m_type == place.m_type && p.m_name == place.m_name &&
+             mercator::DistanceOnEarth(p.m_center, place.m_center) < 10.0;
+    };
+    if (base::AnyOf(places, isDuplicate))
+      continue;
+
+    places.push_back(std::move(place));
+    placeIndices.push_back(i);
+  }
+
   // Index of the last place that should be above -> indices of stops.
   std::map<size_t, std::vector<size_t>> stops;
   for (size_t i = 0; i < results.size(); ++i)
@@ -1467,15 +1497,14 @@ void Ranker::DemoteStops()
     if (!results[i].m_isStopByCategory)
       continue;
 
-    auto const isNear = [&](m2::PointD const & place) { return IsSameCity(results[i].GetCenter(), place); };
-    size_t count = std::count_if(m_shownPlaces.begin(), m_shownPlaces.end(), isNear);
+    size_t count = 0;
     size_t last = i;
-    for (size_t j = 0; j < results.size() && count < kMaxPlacesAbove; ++j)
+    for (size_t j = 0; j < places.size() && count < kMaxPlacesAbove; ++j)
     {
-      if (results[j].m_isCategoryInCity && isNear(results[j].GetCenter()))
+      if (IsSameCity(results[i].GetCenter(), places[j].m_center))
       {
         ++count;
-        last = j;
+        last = std::max(last, placeIndices[j]);
       }
     }
     if (last > i)

@@ -131,8 +131,16 @@ private:
 
   std::vector<PreRankerResult> m_preRankerResults;
   std::vector<RankerResult> m_tentativeResults;
+
+  struct Place
+  {
+    m2::PointD m_center;
+    std::string m_name;
+    uint32_t m_type;
+  };
+  Place MakePlace(RankerResult const & res) const;
   // Already emitted results with RankerResult::m_isCategoryInCity.
-  std::vector<m2::PointD> m_shownPlaces;
+  std::vector<Place> m_shownPlaces;
   bool m_noSuggests = false;
 };
 }  // namespace search

@@ -3098,7 +3098,7 @@ cs:4Autobusové nádraží|4zastávka|bus
 da:2Busstation|2bus|station|rutebilstation
 de:3Busbahnhof|Bushaltestelle|Haltestelle|Bus|Autobus|ÖPNV
 el:Σταθμός λεωφορείων|λεωφορείο|σταθμός|μεταφορές
-es:Estación de autobuses|Estación de ómnibus|Estación de micros|Estación de colectivos
+es:Estación de autobuses|Estación de autobús|Estación de ómnibus|Estación de micros|Estación de colectivos
 et:Bussijaam
 eu:Autobus geltokia
 fa:ایستگاه اتوبوس
