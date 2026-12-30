@@ -105,10 +105,13 @@ public final class RadarHereButton
     if (mIsAnywhere)
     {
       // Undo goes above the button, off the own car in the middle of the screen: in landscape that is over the
-      // button, else at the start side, where the view is as wide as the screen.
+      // button, else at the start side, higher than the search button there. The view is as wide as the screen.
       final boolean isLandscape = isLandscape(frame);
       setGravity(mUndo, isLandscape ? Gravity.END : Gravity.START);
       setGravity(mTouch, isLandscape ? Gravity.END : Gravity.CENTER_HORIZONTAL);
+      if (!isLandscape)
+        ((LinearLayout.LayoutParams) mUndo.getLayoutParams()).bottomMargin +=
+            mContext.getResources().getDimensionPixelSize(R.dimen.scar_radar_here_undo_over_search);
     }
     else if (isLandscape(frame))
     {
