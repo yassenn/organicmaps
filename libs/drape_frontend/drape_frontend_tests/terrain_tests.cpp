@@ -20,6 +20,7 @@
 
 #include "base/math.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -271,20 +272,59 @@ UNIT_TEST(TerrainPatch_GroundHeights)
   TEST_ALMOST_EQUAL_ABS(deep.GetHeight({0.1, 0.1}, m2::HeightField::kGround), TerrainPatch::kMinHeight, 1e-6, ());
 }
 
-UNIT_TEST(TerrainPatch_NoFarPartAroundTheWorld)
+UNIT_TEST(TerrainPatch_FarPartOnlyWhereItIsSeen)
 {
-  ScreenBase screen;
-  screen.OnSize(0, 0, 1080, 1920);
-  auto const hasFarPart = [&screen](double scale)
+  ScreenBase world;
+  world.OnSize(0, 0, 1080, 1920);
+  world.SetFromParams({0.0, 0.0}, 0.0, 360.0 / 1080.0);
+  TEST(!TerrainPatch::HasFarPart(TerrainRenderer::CalculatePatch(world).m_texelSize), ());
+
+  size_t seen = 0;
+  for (auto const & size : {m2::PointI(1080, 1920), m2::PointI(1440, 3200), m2::PointI(1920, 720)})
   {
-    screen.SetFromParams({-3.7, 39.9}, 0.0, scale);
-    return TerrainPatch::HasFarPart(TerrainRenderer::CalculatePatch(screen).m_texelSize);
-  };
-  TEST(!hasFarPart(360.0 / 1080.0), ());
-  // Every view that may be tilted far enough to see over its patch.
-  double const farTilt = 0.5 * ScreenBase::CalculateManualTiltLimit(1e-2);
-  for (double scale = 1e-7; ScreenBase::CalculateManualTiltLimit(scale) > farTilt; scale *= 1.4)
-    TEST(hasFarPart(scale), (scale));
+    for (double const azimuth : {0.0, 0.8})
+    {
+      for (double scale = 1e-6; scale < 0.1; scale *= 1.1)
+      {
+        ScreenBase screen;
+        screen.OnSize(0, 0, size.x, size.y);
+        screen.SetFromParams({-3.7, 39.9}, azimuth, scale);
+        double const tilt = ScreenBase::CalculateManualTiltLimit(scale);
+        if (tilt <= 0.0)
+          continue;
+        screen.ApplyPerspective(tilt, tilt, math::pi / 3.0);
+        auto const request = TerrainRenderer::CalculatePatch(screen);
+        double const side = request.m_texelSize * TerrainPatch::kSide;
+        m2::RectD const rect(request.m_origin, request.m_origin + m2::PointD(side, side));
+        auto const ground = screen.GetVisibleGround();
+        if (std::all_of(ground.begin(), ground.end(),
+                        [&rect](m2::PointD const & pt) { return rect.IsPointInside(pt); }))
+          continue;
+        ++seen;
+        // A patch of coarser texels may be kept from the view before, see TerrainRenderer::IsPatchGoodFor().
+        TEST(TerrainPatch::HasFarPart(2.0 * request.m_texelSize), (size, azimuth, scale, request.m_texelSize));
+      }
+    }
+  }
+  TEST_GREATER(seen, 0, ());
+}
+
+UNIT_TEST(TerrainPack_ManyWorldsSideBySide)
+{
+  // As the far part of a wide view: beyond the poles there is the sea level.
+  auto pack = MakePack({{2, Block(0, 3, 0, 3, [](uint32_t, uint32_t) { return 500.0; })}});
+  std::vector<float> heights;
+  uint32_t constexpr kCells = 64;
+  double constexpr kStep = 64.0;
+  pack->Sample({-0.5 * kCells * kStep, -0.5 * kCells * kStep}, kStep, kCells, heights);
+  TEST_EQUAL(heights.size(), kCells * kCells, ());
+  for (uint32_t i = 0; i < kCells; ++i)
+  {
+    TEST_EQUAL(heights[i], 0.0f, (i));
+    TEST_EQUAL(heights[(kCells - 1) * kCells + i], 0.0f, (i));
+    // Every world has its land.
+    TEST_GREATER(heights[kCells / 2 * kCells + i], 100.0f, (i));
+  }
 }
 
 UNIT_TEST(TerrainPatch_FarPartAround)
