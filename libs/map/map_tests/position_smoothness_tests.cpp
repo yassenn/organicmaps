@@ -202,6 +202,7 @@ public:
     double m_maxTaskDelay = 0.030;             // How late a busy phone runs the task that moves the marker.
     double m_maxFixDelay = 0.0;                // How late a fix may come.
     bool m_isStanding = false;                 // The car stands on a straight road.
+    bool m_isChaseView = false;                // From behind the car, 12 m across the screen of a car.
   };
 
   struct Result
@@ -221,6 +222,8 @@ public:
     double m_path = 0.0;           // Way of the marker over the ground, metres.
     double m_mapPath = 0.0;        // Way of the map's centre over the ground, metres.
     double m_maxMapStep = 0.0;     // Longest move of the map's centre in one frame, metres.
+    double m_maxPxOff = 0.0;       // Chase view: farthest the marker is from its first place on the screen, pixels.
+    double m_maxTurnOff = 0.0;     // Chase view: largest angle of the marker to the way the camera looks, degrees.
   };
 
   Simulator(Drive const & drive, Params const & params) : m_drive(drive), m_params(params)
@@ -241,11 +244,15 @@ public:
 
     double const evenFrameTime = m_params.m_frameTime > 0.0 ? m_params.m_frameTime
                                                         : (m_params.m_navigation ? 1.0 / 30.0 : 1.0 / 60.0);
-    m_stream.AddEvent(make_unique_dp<df::ResizeEvent>(1080, 2340));
+    if (m_params.m_isChaseView)
+      m_stream.AddEvent(make_unique_dp<df::ResizeEvent>(1920, 1080));
+    else
+      m_stream.AddEvent(make_unique_dp<df::ResizeEvent>(1080, 2340));
     m_stream.AddEvent(make_unique_dp<df::SetCenterEvent>(ToMercator({0, 0}), 17, false /* isAnim */,
                                                          false /* trackVisibleViewport */, nullptr));
     if (m_params.m_navigation)
-      m_stream.AddEvent(make_unique_dp<df::SetAutoPerspectiveEvent>(df::AutoTilt::Driving));
+      m_stream.AddEvent(make_unique_dp<df::SetAutoPerspectiveEvent>(
+          m_params.m_isChaseView ? df::AutoTilt::Chase : df::AutoTilt::Driving));
 
     std::mt19937 rng(20261226);
     std::uniform_real_distribution<double> taskDelay(0.002, m_params.m_maxTaskDelay);
@@ -269,6 +276,7 @@ public:
     m2::PointD prevPos{0.0, 0.0}, prevPx{0.0, 0.0}, prevGround{0.0, 0.0};
     double prevBearing = 0.0;
     CarState prevCar;
+    std::optional<m2::PointD> firstPx;
 
     // On a phone no frame takes as long as the other.
     std::uniform_real_distribution<double> frameJitter(1.0 - m_params.m_frameJitter, 1.0 + m_params.m_frameJitter);
@@ -294,6 +302,8 @@ public:
         auto const car = m_drive.At(t);
         if (hasPrev && t >= m_params.m_measureFrom)
         {
+          if (!firstPx)
+            firstPx = px;
           auto const step = pos - prevPos;
           double const a = math::DegToRad(car.m_bearing);
           m2::PointD const ahead(std::sin(a), std::cos(a));
@@ -322,6 +332,13 @@ public:
           res.m_path += step.Length();
           res.m_mapPath += (ground - prevGround).Length();
           res.m_maxMapStep = std::max(res.m_maxMapStep, (ground - prevGround).Length());
+          if (m_params.m_isChaseView)
+          {
+            // The camera goes with the car: it stays in its place, and always looks ahead.
+            res.m_maxPxOff = std::max(res.m_maxPxOff, (px - *firstPx).Length());
+            double const onScreen = std::remainder(bearing + math::RadToDeg(screen.GetAngle()), 360.0);
+            res.m_maxTurnOff = std::max(res.m_maxTurnOff, std::fabs(onScreen));
+          }
           ++frames;
           if (car.m_speed > 2.0)
           {
@@ -384,7 +401,9 @@ public:
           {
             routing = true;
             controller.EnablePerspectiveInRouting(true);
-            controller.ActivateRouting(17 /* zoomLevel */, false /* enableAutoZoom */, true /* isArrowGlued */);
+            controller.SetThirdPersonView(m_params.m_isChaseView, 12.0 /* viewWidthMeters */);
+            controller.ActivateRouting(17 /* zoomLevel */, m_params.m_isChaseView /* enableAutoZoom */,
+                                       true /* isArrowGlued */);
           }
         }
         // Extrapolator counts from when the task was due.
@@ -400,7 +419,8 @@ public:
                 "deg, faster", res.m_maxFaster, "slower", res.m_maxSlower, "m/s, lag mean",
                 res.m_meanLag, "max", res.m_maxLag, "last", res.m_lastLag, "m, ahead", res.m_maxAhead,
                 "m, on screen", res.m_maxPxStep, "px, frozen", res.m_frozen * 100.0, "%, way of the marker", res.m_path,
-                "m, of the map", res.m_mapPath, "m, map step", res.m_maxMapStep, "m"));
+                "m, of the map", res.m_mapPath, "m, map step", res.m_maxMapStep, "m, off its place",
+                res.m_maxPxOff, "px, turned", res.m_maxTurnOff, "deg"));
     return res;
   }
 
@@ -692,6 +712,27 @@ Simulator::Params SlowParams(bool navigation, std::function<void(GpsInfo &)> con
   Simulator::Params params{navigation, navigation ? location::FollowAndRotate : location::Follow, 3.0, disturb};
   params.m_isStanding = true;
   return params;
+}
+
+// From 12 m behind, a centimetre is a pixel or two: the car shook there on a real drive.
+UNIT_TEST(PositionSmoothness_ChaseView)
+{
+  for (bool const isBusy : {false, true})
+  {
+    for (auto const & s : MakeRealScenarios())
+    {
+      auto params = RealParams(true, isBusy ? 1.0 / 12.0 : 1.0 / 30.0, isBusy ? 0.15 : 0.03);
+      params.m_isChaseView = true;
+      params.m_measureFrom = 8.0;
+      auto const res =
+          Simulator(s.m_drive, params).Run(s.m_name + (isBusy ? " (busy)" : " (real)"), s.m_duration, s.m_fixes);
+      if (IsMeasureOnly())
+        continue;
+      // In bends it slid 125 pixels aside, and on a busy phone it jumped by 35.
+      TEST_LESS(res.m_maxPxOff, 0.5, (s.m_name, isBusy));
+      TEST_LESS(res.m_maxTurnOff, 0.01, (s.m_name, isBusy));
+    }
+  }
 }
 
 // At a traffic light or parked.

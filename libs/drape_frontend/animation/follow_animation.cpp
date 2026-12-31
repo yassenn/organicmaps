@@ -3,10 +3,13 @@
 #include "drape_frontend/animation_constants.hpp"
 #include "drape_frontend/animation_system.hpp"
 
+#include "geometry/mercator.hpp"
+
 #include "base/assert.hpp"
 #include "base/logging.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace df
 {
@@ -194,9 +197,13 @@ bool MapFollowAnimation::GetProperty(Object object, ObjectProperty property, boo
     {
       double const scale = m_scaleInterpolator.GetScale() / m_scaleInterpolator.GetStartScale();
       double const angle = m_angleInterpolator.GetAngle() - m_angleInterpolator.GetStartAngle();
-      m2::PointD offset = m_offsetInterpolator.GetPosition() * scale;
+      double const left =
+          m_offsetInterpolator.IsActive() ? m_offsetInterpolator.GetPosition().Length() / m_offset.Length() : 0.0;
+      // The marker goes straight over the ground: what it still has to go is not turned with the map, or it would leave
+      // its place on the screen in every bend.
+      m2::PointD offset = (m_offset - m_markerOffset) * left * scale;
       offset.Rotate(angle);
-      m2::PointD pos = m_globalPosition + offset;
+      m2::PointD const pos = m_globalPosition + m_markerOffset * left + offset;
 
       tmp.SetFromParams(m_globalPosition, m_angleInterpolator.GetAngle(), m_scaleInterpolator.GetScale());
       tmp.MatchGandP3d(pos, m_endPixelPosition);
@@ -217,6 +224,18 @@ bool MapFollowAnimation::GetProperty(Object object, ObjectProperty property, boo
   }
   ASSERT(false, ("Wrong property:", static_cast<int>(property)));
   return false;
+}
+
+void MapFollowAnimation::SetMarkerMove(m2::PointD const & start, m2::PointD const & end)
+{
+  // The map may also turn around another place. It may be a whole turn of the world away from the marker.
+  double constexpr kEps = 1e-9;
+  if (std::fabs(std::remainder(end.x - m_globalPosition.x, mercator::Bounds::kRangeX)) > kEps ||
+      std::fabs(end.y - m_globalPosition.y) > kEps)
+    return;
+  m_markerOffset = start - end;
+  if (m_offsetInterpolator.IsActive())
+    m_offsetInterpolator.SetMinDuration(CalculateDuration());
 }
 
 bool MapFollowAnimation::HasScale() const

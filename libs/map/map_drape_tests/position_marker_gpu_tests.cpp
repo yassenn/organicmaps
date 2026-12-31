@@ -4,6 +4,8 @@
 
 #include "drape_frontend/arrow3d.hpp"
 #include "drape_frontend/drape_frontend_tests/shape_test_fixture.hpp"
+#include "drape_frontend/frame_values.hpp"
+#include "drape_frontend/my_position.hpp"
 #include "drape_frontend/terrain/terrain_patch.hpp"
 #include "drape_frontend/terrain/terrain_renderer.hpp"
 #include "drape_frontend/visual_params.hpp"
@@ -1146,6 +1148,70 @@ UNIT_TEST(PositionMarkerGpu_CarIsNeverCutOrInsideOut)
         }
       }
     });
+  }
+}
+
+// In the chase view the map goes with the car, which stays in its place on the screen. In floats its position jumped
+// there by up to 20 cm, with every metre it drove.
+UNIT_TEST(PositionMarkerGpu_CarDoesNotShakeInTheChaseView)
+{
+  classificator::Load();
+  df::VisualParams::Init(3.0 /* visualScale */, 1024 /* tileSize */);
+  SCOPE_GUARD(reset, &ResetAfterTest);
+  SetStyle(MapStyleVehicleDay3d);
+
+  m2::RectI const size(0, 0, kSize, kSize);
+  m2::PointD const pixel(0.5 * kSize, 0.7 * kSize);
+  double constexpr kMercatorPerMeter = 1.08e-5;
+  m2::PointD const start = mercator::FromLatLon(34.0, -6.8);
+
+  QImage first;
+  for (int i = 0; i < 6; ++i)
+  {
+    m2::PointD const pos = start + m2::PointD(0.02, 0.07) * (i * kMercatorPerMeter);
+    auto screen = MakeTiltedScreen(pos, math::DegToRad(45.0), size, pixel);
+    screen.SetScale(12.0 * kMercatorPerMeter / kSize);
+    screen.MatchGandP3d(pos, pixel);
+
+    df::test_support::ShapeTestFixture fixture;
+    fixture.Render("marker-shake", kSize, kSize, [&](df::test_support::ShapeTestFixture & f)
+    {
+      f.SetBackground(dp::Color::White());
+      auto const shape = std::make_shared<df::MyPosition>(f.GetContext(), f.GetTextureManager());
+      auto data = LoadOnBackend(f, position_marker::GetCarDecl(position_marker::kCars[0], {}));
+      f.GetTextureManager()->ApplyInvalidatedStaticTextures();
+      TEST(shape->InitArrow(f.GetContext(), f.GetTextureManager(), std::move(data)), ());
+      shape->SetPosition(pos);
+      shape->SetIsValidAzimuth(true);
+      shape->SetRoutingMode(true);
+      shape->SetRealLength(1.7 * kMercatorPerMeter);
+      f.AddDrawing([shape, screen](auto context, auto programs)
+      { shape->RenderMyPosition(context, programs, screen, 20 /* zoomLevel */, df::FrameValues()); });
+    });
+    QImage const img = fixture.GetLastImage().convertToFormat(QImage::Format_RGB32);
+    if (img.isNull())
+      return;  // No usable GL here.
+    if (i == 0)
+    {
+      first = img;
+      continue;
+    }
+    int drawn = 0;
+    int changed = 0;
+    for (int y = 0; y < img.height(); ++y)
+    {
+      for (int x = 0; x < img.width(); ++x)
+      {
+        QColor const was = first.pixelColor(x, y);
+        QColor const is = img.pixelColor(x, y);
+        drawn += was != QColor(Qt::white);
+        changed += std::abs(was.red() - is.red()) + std::abs(was.green() - is.green()) +
+                       std::abs(was.blue() - is.blue()) > 60;
+      }
+    }
+    LOG(LINFO, ("Of", drawn, "pixels of the car changed", changed));
+    TEST_GREATER(drawn, 1000, (i));
+    TEST_LESS(changed, drawn / 50, (i));
   }
 }
 

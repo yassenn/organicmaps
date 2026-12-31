@@ -27,8 +27,8 @@ public:
   bool InitArrow(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::TextureManager> mng,
                  Arrow3d::PreloadedData && preloadedData);
 
-  // pt - mercator point.
-  void SetPosition(m2::PointF const & pt);
+  // pt - mercator point. In floats it would be up to 20 cm off, which is a jump to see in the chase view.
+  void SetPosition(m2::PointD const & pt);
   void SetAzimuth(float azimut);
   void SetPitch(double pitch);
   void SetIsValidAzimuth(bool isValid);
@@ -61,7 +61,7 @@ private:
   void CacheSymbol(ref_ptr<dp::GraphicsContext> context, dp::TextureManager::SymbolRegion const & symbol,
                    dp::RenderState const & state, dp::Batcher & batcher, EMyPositionPart part);
 
-  m2::PointF m_position;
+  m2::PointD m_position;
   float m_azimuth;
   float m_accuracy;
   bool m_showAzimuth;
