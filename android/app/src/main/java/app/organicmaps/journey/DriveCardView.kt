@@ -107,9 +107,9 @@ class DriveCardView private constructor(
         val limits = card.findViewById<LinearLayout>(R.id.scar_drive_card_limits)
         limits.removeAllViews()
         if (rules != null) {
-            rules.town?.let { addLimit(limits, R.string.scar_country_town, it, country.region) }
-            addLimit(limits, R.string.scar_country_road, rules.country, country.region)
-            rules.motorway?.let { addLimit(limits, R.string.scar_country_motorway, it, country.region) }
+            rules.town?.let { addLimit(limits, R.string.scar_country_town, it) }
+            addLimit(limits, R.string.scar_country_road, rules.country)
+            rules.motorway?.let { addLimit(limits, R.string.scar_country_motorway, it) }
             lines += activity.getString(R.string.scar_country_km_h)
         }
         UiUtils.showIf(rules != null, limits)
@@ -126,18 +126,19 @@ class DriveCardView private constructor(
         UiUtils.hide(card.findViewById(R.id.scar_drive_card_action))
     }
 
-    private fun addLimit(parent: LinearLayout, @StringRes name: Int, limit: Int, region: String) {
+    private fun addLimit(parent: LinearLayout, @StringRes name: Int, limit: Int) {
         val white = ContextCompat.getColor(activity, R.color.white_primary)
         val column = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
         }
-        column.addView(LimitSign.create(activity, limit, region))
+        column.addView(LimitSign.create(activity, limit))
         column.addView(
             TextView(activity).apply {
                 setText(name)
                 textSize = 14f
                 setTextColor(white)
+                gravity = Gravity.CENTER_HORIZONTAL
             },
         )
         parent.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -161,7 +162,8 @@ class DriveCardView private constructor(
                     marginEnd = res.getDimensionPixelSize(R.dimen.scar_space_2)
                     topMargin = res.getDimensionPixelSize(R.dimen.action_bar_extended_height)
                     if (res.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                        topMargin -= res.getDimensionPixelSize(R.dimen.scar_space_3)
+                        topMargin = res.getDimensionPixelSize(R.dimen.nav_street_height) +
+                            res.getDimensionPixelSize(R.dimen.scar_space_1)
                         // Between the menu at the start and the round buttons at the end.
                         marginEnd = (BUTTONS_DP * res.displayMetrics.density).toInt()
                         horizontalBias = 1f

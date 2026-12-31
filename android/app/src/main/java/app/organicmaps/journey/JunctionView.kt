@@ -7,11 +7,16 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.view.View
+import app.organicmaps.MwmApplication
+import app.organicmaps.sdk.downloader.MapManager
 import app.organicmaps.sdk.routing.RoutingInfo
 import app.organicmaps.util.ThemeUtils
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 
 /** A drawn picture of the [Junction] ahead from the driver's seat, with the lanes to take in the route's colour. */
 class JunctionView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
@@ -25,6 +30,7 @@ class JunctionView @JvmOverloads constructor(context: Context, attrs: AttributeS
     private var sky: Shader? = null
     private var junction: Junction? = null
     private var sign: JunctionSign? = null
+    private var board: Drawable? = null
 
     fun show(junction: Junction, info: RoutingInfo) = show(junction, JunctionSign.of(info))
 
@@ -32,6 +38,7 @@ class JunctionView @JvmOverloads constructor(context: Context, attrs: AttributeS
         if (junction == this.junction && sign == this.sign) return
         this.junction = junction
         this.sign = sign
+        updateBoard()
         invalidate()
     }
 
@@ -42,6 +49,46 @@ class JunctionView @JvmOverloads constructor(context: Context, attrs: AttributeS
         val colors = if (isNight) intArrayOf(0xFF0B1220.toInt(), 0xFF25344D.toInt())
         else intArrayOf(0xFF7DB7E8.toInt(), 0xFFDCEEFA.toInt())
         sky = LinearGradient(0f, 0f, 0f, h * HORIZON, colors[0], colors[1], Shader.TileMode.CLAMP)
+        updateBoard()
+    }
+
+    /** The board stands where the way to take goes. */
+    private fun updateBoard() {
+        val junction = junction
+        board = null
+        if (junction == null || width == 0) return
+        val margin = (BOARD_MARGIN_DP * density).toInt()
+        val sign = sign ?: return
+        val region = region()
+        // Smaller when it has much to say: the road must not hide its lower line.
+        var boardWidth = min(width * BOARD_WIDTH, BOARD_MAX_DP * density).toInt()
+        val room = height * HORIZON - margin
+        var drawn = sign.board(context, region, boardWidth)
+        if (drawn.intrinsicHeight > room) {
+            boardWidth = (boardWidth * room / drawn.intrinsicHeight).toInt()
+            drawn = sign.board(context, region, boardWidth)
+        }
+        board = drawn.also {
+            val isAtRight = junction.isRight == junction.takesExit
+            val left = if (isAtRight) width - margin - boardWidth else margin
+            it.setBounds(left, margin, left + boardWidth, margin + it.intrinsicHeight)
+        }
+    }
+
+    /** The colours of the board are the country's. */
+    private fun region(): String {
+        val location = (context.applicationContext as? MwmApplication)?.locationHelper?.savedLocation ?: return ""
+        return MapManager.nativeFindCountry(location.latitude, location.longitude).orEmpty()
+    }
+
+    private fun drawBoard(canvas: Canvas) {
+        val board = board ?: return
+        val at = board.bounds
+        paint.color = POST_COLOR
+        val half = 1.5f * density
+        for (post in listOf(at.left + at.width() * 0.2f, at.left + at.width() * 0.8f))
+            canvas.drawRect(post - half, at.exactCenterY(), post + half, max(height * HORIZON, at.bottom.toFloat()) + 8 * density, paint)
+        board.draw(canvas)
     }
 
     /** From the lane's edge, counted from the left of the road, and the way ahead (0 at the car, 1 at the horizon). */
@@ -70,6 +117,9 @@ class JunctionView @JvmOverloads constructor(context: Context, attrs: AttributeS
         paint.color = if (isNight) 0xFF16261C.toInt() else 0xFF8DB36B.toInt()
         canvas.drawRect(0f, height * HORIZON, bounds.right, bounds.bottom, paint)
 
+        // It stands behind the road.
+        drawBoard(canvas)
+
         val exitFrom = if (junction.isRight) junction.lanes - junction.exitLanes else 0
         val exitTo = if (junction.isRight) junction.lanes else junction.exitLanes
         val mainFrom = if (junction.isRight) 0 else junction.exitLanes
@@ -82,7 +132,6 @@ class JunctionView @JvmOverloads constructor(context: Context, attrs: AttributeS
         }
         // The lanes to take keep their colour also where the other road was drawn over them.
         drawWay(canvas, junction)
-        sign?.draw(canvas, this, junction, density)
         canvas.restore()
     }
 
@@ -171,8 +220,12 @@ class JunctionView @JvmOverloads constructor(context: Context, attrs: AttributeS
     }
 
     private companion object {
+        const val POST_COLOR = 0xFF7A828C.toInt()
         const val CORNER_DP = 12
-        const val HORIZON = 0.46f
+        const val BOARD_MARGIN_DP = 5
+        const val BOARD_MAX_DP = 150
+        const val BOARD_WIDTH = 0.52f
+        const val HORIZON = 0.55f
         const val ROAD_WIDTH = 0.92f
         const val MIN_LANES = 3
         const val DEPTH = 5f

@@ -9,7 +9,6 @@ import androidx.annotation.VisibleForTesting
 import androidx.constraintlayout.widget.ConstraintLayout
 import app.organicmaps.MwmApplication
 import app.organicmaps.R
-import app.organicmaps.hazards.HazardIcons
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.location.LocationListener
 import app.organicmaps.sdk.routing.RouteMarkType
@@ -17,6 +16,7 @@ import app.organicmaps.sdk.routing.RoutingController
 import app.organicmaps.sdk.util.StringUtils
 import app.organicmaps.util.UiUtils
 import app.scarpirates.hazards.Hazard
+import app.scarpirates.hazards.HazardSigns
 import app.scarpirates.hazards.HazardType
 import app.scarpirates.hazards.RouteHazards
 import app.scarpirates.hazards.WatchedZone
@@ -130,7 +130,7 @@ class RouteBarController private constructor(private val view: RouteBarView) {
                 val places = listOf(listOf(hazard.lat, hazard.lon)) +
                     hazard.line?.filter { it.size >= 2 }.orEmpty().let { listOfNotNull(it.firstOrNull(), it.lastOrNull()) }
                 val at = places.firstNotNullOfOrNull { p -> line.projectAll(p[0], p[1], ON_ROUTE_M).ifEmpty { null } }
-                at?.mapTo(out) { BarMark(it.alongM, priority(type), RouteBarView.Icon(HazardIcons.legend(type))) }
+                at?.mapTo(out) { BarMark(it.alongM, priority(type), RouteBarView.Icon(HazardSigns.of(hazard))) }
             }
             for (stop in stops) {
                 val at = line.project(stop[0], stop[1], ON_ROUTE_M) ?: continue

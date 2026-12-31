@@ -21,9 +21,12 @@ import app.organicmaps.R
 import app.organicmaps.sdk.routing.CarDirection
 import app.organicmaps.sdk.routing.LaneInfo
 import app.organicmaps.sdk.routing.LaneWay
+import app.organicmaps.sdk.routing.roadshield.RoadShield
+import app.organicmaps.sdk.routing.roadshield.RoadShieldType
 import app.organicmaps.sdk.util.Distance
 import app.organicmaps.sdk.util.StringUtils
 import app.organicmaps.sdk.widgets.speedlimit.SpeedLimitView
+import app.scarpirates.hazards.HazardSigns
 import app.scarpirates.hazards.HazardType
 import app.scarpirates.journey.BarMark
 import app.scarpirates.journey.BarView
@@ -156,6 +159,25 @@ class DriveScreensTest {
         )
     }
 
+    private fun shield(text: String) = RoadShield::class.java.declaredConstructors.first { it.parameterCount == 3 }
+        .apply { isAccessible = true }.newInstance(RoadShieldType.GenericBlue, text, null) as RoadShield
+
+    private val signs = mapOf(
+        "exit" to JunctionSign.of(CarDirection.ExitHighwayToRight, "14", arrayOf(shield("C-17")), " > Mollet;Vic;Puigcerdà"),
+        "left" to JunctionSign.of(CarDirection.ExitHighwayToLeft, "", arrayOf(shield("AP-7"), shield("E-15")), " > Tarragona;Lleida"),
+        "past" to JunctionSign.of(CarDirection.GoStraight, "", arrayOf(shield("A-2")), " : Autovía del Nordeste"),
+    )
+
+    @Test
+    fun boardIsReadFromTheStreet() {
+        val exit = signs.getValue("exit")!!
+        assertEquals(listOf("Mollet", "Vic"), exit.places)
+        assertEquals(listOf("C-17"), exit.roads)
+        assertEquals("14", exit.exit)
+        assertEquals(listOf("Autovía del Nordeste"), signs.getValue("past")!!.places)
+        assertNull(JunctionSign.of(CarDirection.ExitHighwayToRight, "", emptyArray(), " "))
+    }
+
     @Test
     fun junctionPictures() {
         val left = Junction(4, 0, 1, isRight = false, exitLanes = 2, takesExit = true)
@@ -166,7 +188,7 @@ class DriveScreensTest {
                     showNavigation("$size-$night")
                     val view = root.findViewById<JunctionView>(R.id.scar_junction_view)
                     view.visibility = View.VISIBLE
-                    view.show(junction, null as JunctionSign?)
+                    view.show(junction, signs[name])
                     layOut()
                     picture("junction-$name-$screen-$night")
                     for (id in listOf(R.id.street_frame, R.id.nav_next_turn_frame, R.id.nav_bottom_sheet, R.id.nav_speed_limit)) {
@@ -186,7 +208,7 @@ class DriveScreensTest {
             showNavigation("$size-notnight")
             val bar = RouteBarView(frame.context)
             frame.findViewById<ViewGroup>(R.id.map_buttons_inner_right).addView(bar, RouteBarController.params(frame.resources))
-            val icon = { type: HazardType -> RouteBarView.Icon(app.organicmaps.hazards.HazardIcons.legend(type)) }
+            val icon = { type: HazardType -> RouteBarView.Icon(HazardSigns.of(type, false)) }
             bar.show(
                 BarView(
                     listOf(

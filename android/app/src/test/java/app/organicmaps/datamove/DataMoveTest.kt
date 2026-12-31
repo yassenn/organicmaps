@@ -35,6 +35,7 @@ class DataMoveTest {
     private val settings = File(context.filesDir, "settings.ini")
     private val learnedTimes = File(context.filesDir, "drive_times.txt")
     private val habits = File(context.noBackupFilesDir, "driving_habits.txt")
+    private val trips = File(context.noBackupFilesDir, "trips.txt")
 
     private fun prefs(name: String) = context.getSharedPreferences(name, Context.MODE_PRIVATE)
     private val defaultPrefs get() = prefs(context.packageName + "_preferences")
@@ -69,6 +70,7 @@ class DataMoveTest {
         settings.fill("MeasurementUnits=Metric\n${kept}Night3d=true\n")
         learnedTimes.fill("learned")
         habits.fill("habits")
+        trips.fill("trips")
         File(context.filesDir, "timetables/es.sctt").fill("big")
         withStore { it.upsert(listOf(mark("one"))) }
         HazardDirectionStore(context).set("osm-n1", UserDirection.OPPOSITE)
@@ -88,6 +90,7 @@ class DataMoveTest {
         settings.fill("MeasurementUnits=Foot\n")
         learnedTimes.fill("nothing")
         habits.delete()
+        trips.fill("other trips")
         withStore {
             it.deleteMark(mark("one").id)
             it.upsert(listOf(mark("two")))
@@ -127,6 +130,7 @@ class DataMoveTest {
         assertEquals("MeasurementUnits=Metric\nNight3d=true\n", settings.readText())
         assertEquals("learned", learnedTimes.readText())
         assertEquals("habits", habits.readText())
+        assertEquals("trips", trips.readText())
         assertEquals(listOf(mark("one").id), marks())
         assertEquals(UserDirection.OPPOSITE, HazardDirectionStore(context).get("osm-n1"))
         val expected = mapOf(
