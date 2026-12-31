@@ -10,6 +10,7 @@ set(SRC
   message_queue_tests.cpp
   my_position_controller_tests.cpp
   navigator_test.cpp
+  outlines_pack_tests.cpp
   path_text_test.cpp
   rainbow_line_gpu_test.cpp
   screen_operations_tests.cpp

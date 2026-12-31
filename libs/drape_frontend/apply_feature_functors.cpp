@@ -370,10 +370,9 @@ double BaseApplyFeature::PriorityToDepth(int priority, drule::TypeT ruleType, do
       ASSERT_GREATER_OR_EQUAL(areaDepth, drule::kBaseDepthBgBySize, (m_f.DebugString()));
       depth = areaDepth;
     }
-    else if (depth < drule::kBasePriorityFg)
+    else
     {
-      // Adjust BG-top features depth range so that it sits just above the BG-by-size range.
-      depth = drule::kBaseDepthBgTop + (depth - drule::kBasePriorityBgTop) * drule::kBgTopRangeFraction;
+      depth = drule::GetAreaDepth(priority, areaDepth);
     }
 
     // Shift the depth according to layer=* value.

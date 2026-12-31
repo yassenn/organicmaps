@@ -88,4 +88,6 @@ enum TypeT
 typedef buffer_vector<Key, 16> KeysT;
 void MakeUnique(KeysT & keys);
 double CalcAreaBySizeDepth(FeatureType & f);
+/// @param bySizeDepth Depth of an area whose style leaves it to the sizes, see CalcAreaBySizeDepth().
+double GetAreaDepth(int priority, double bySizeDepth);
 }  // namespace drule
