@@ -1885,7 +1885,7 @@ bool FrontendRenderer::IsInTunnel(ScreenBase const & modelView) const
 double FrontendRenderer::GetRouteHiddenInTunnels(ScreenBase const & modelView)
 {
   // In a tunnel the driver needs the line.
-  if (m_terrainRenderer.GetPatch() == nullptr || IsMarkerInTunnel())
+  if (m_terrainRenderer.GetPatch() == nullptr || m_frameValues.m_isInTunnel || IsMarkerInTunnel())
     return 0.0;
   // From afar the mouths are not drawn, and the line should not have gaps.
   return math::Clamp(GetZoomLevel(modelView.GetScale()) - kRampsZoomLevel, 0.0, 1.0);
