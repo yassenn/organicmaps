@@ -85,8 +85,11 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
                 is HazardLegendRow.Extra -> {
                     holder as RowHolder
                     holder.icon.setImageResource(
-                        if (row.look == HazardLegendRow.Extra.Look.WATCHED_STRETCH) HazardSigns.of(HazardType.POSSIBLE_RADAR, false)
-                        else HazardSigns.of(HazardType.FIXED_CAMERA, isMoroccan))
+                        when (row.look) {
+                            HazardLegendRow.Extra.Look.MOTORWAY_CAMERA -> app.scarpirates.hazards.R.drawable.scar_sign_radar_es_motorway
+                            HazardLegendRow.Extra.Look.WATCHED_STRETCH -> HazardSigns.of(HazardType.POSSIBLE_RADAR, false)
+                            else -> HazardSigns.of(HazardType.FIXED_CAMERA, isMoroccan)
+                        })
                     val isOtherSide = row.look == HazardLegendRow.Extra.Look.CAMERA_OTHER_SIDE
                     holder.icon.setBackgroundResource(if (isOtherSide) R.drawable.bg_scar_other_side else 0)
                     val edge = if (isOtherSide) context.resources.getDimensionPixelSize(R.dimen.scar_space_1) else 0

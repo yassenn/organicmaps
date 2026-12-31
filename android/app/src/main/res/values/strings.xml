@@ -314,6 +314,8 @@
     <!-- Hazard legend: rows that are not a hazard type of their own -->
     <string name="hazard_legend_name_watched_stretch">Watched stretch (Spain)</string>
     <string name="hazard_legend_meaning_watched_stretch">Official stretch watched by mobile radar, helicopter or drone. Purple on the route where the road number confirms the road.</string>
+    <string name="hazard_legend_name_motorway_camera">Fixed radar on a motorway (Spain)</string>
+    <string name="hazard_legend_meaning_motorway_camera">On Spanish motorways the radar sign is blue; on other roads it is white.</string>
     <string name="hazard_legend_name_average_speed_section">Average-speed camera section</string>
     <string name="hazard_legend_meaning_average_speed_section">Speed is measured between two points. The stretch is red on the route.</string>
     <string name="hazard_legend_name_camera_other_side">Camera on the other side</string>

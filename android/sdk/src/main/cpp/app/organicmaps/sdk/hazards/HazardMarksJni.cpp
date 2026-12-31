@@ -4,6 +4,7 @@
 #include "app/organicmaps/sdk/core/jni_helper.hpp"
 
 #include "map/bookmark_manager.hpp"
+#include "map/routing_mark.hpp"
 #include "map/user_mark.hpp"
 
 #include "drape/color.hpp"
@@ -103,6 +104,7 @@ void SetHazardMarks(JNIEnv * env, jobjectArray hazardIds, jdoubleArray latlons, 
     mark->SetHeading(hasHeadings ? headingVals[i] : -1);
     mark->SetOtherSide(hasOtherSide && otherSideVals[i] != 0);
   }
+  UpdateSpeedCameraSigns(fm->GetBookmarkManager());
 }
 
 namespace

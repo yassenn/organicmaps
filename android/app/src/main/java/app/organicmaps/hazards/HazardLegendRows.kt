@@ -22,6 +22,9 @@ sealed interface HazardLegendRow {
       /** The camera's sign on the green tile. */
       CAMERA_OTHER_SIDE,
 
+      /** The blue Spanish sign. */
+      MOTORWAY_CAMERA,
+
       /** The orange Spanish sign. */
       WATCHED_STRETCH,
     }
@@ -42,7 +45,7 @@ sealed interface HazardLegendRow {
 }
 
 /**
- * The content of the legend: one row per [HazardType], two extra camera rows right after the fixed
+ * The content of the legend: one row per [HazardType], three extra camera rows right after the fixed
  * camera and one after the mobile camera, then the colours a route can take and the closing notes.
  *
  * The `when` expressions are exhaustive: a new HazardType does not compile until it has a name, a
@@ -53,6 +56,11 @@ object HazardLegendRows {
   /** Rows about cameras that are drawn differently from their type's own row. */
   @JvmField
   val CAMERA_EXTRAS: List<HazardLegendRow.Extra> = listOf(
+    HazardLegendRow.Extra(
+      HazardLegendRow.Extra.Look.MOTORWAY_CAMERA,
+      R.string.hazard_legend_name_motorway_camera,
+      R.string.hazard_legend_meaning_motorway_camera,
+    ),
     HazardLegendRow.Extra(
       HazardLegendRow.Extra.Look.CAMERA,
       R.string.hazard_legend_name_average_speed_section,

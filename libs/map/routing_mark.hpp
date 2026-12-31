@@ -171,6 +171,11 @@ private:
   dp::Anchor m_anchor = dp::Center;
 };
 
+// Whether the app's own radar list has this camera on a Spanish motorway.
+bool IsMotorwayCamera(BookmarkManager const & bmManager, m2::PointD const & point);
+// For the cameras of the route that were drawn before the radar list was.
+void UpdateSpeedCameraSigns(BookmarkManager & bmManager);
+
 class SpeedCameraMark : public UserMark
 {
 public:
@@ -178,6 +183,9 @@ public:
 
   void SetTitle(std::string const & title);
   std::string const & GetTitle() const;
+
+  // Blue sign, as the hazard mark of the same camera has.
+  void SetOnMotorway();
 
   void SetIndex(uint32_t index);
   uint32_t GetIndex() const override { return m_index; }

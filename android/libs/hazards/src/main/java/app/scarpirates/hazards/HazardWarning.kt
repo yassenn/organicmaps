@@ -13,6 +13,8 @@ data class HazardWarning @JvmOverloads constructor(
   val isApproximate: Boolean = false,
   /** Which country's sign to show. */
   val isMoroccan: Boolean = false,
+  /** [Hazard.isOnMotorway]. */
+  val isOnMotorway: Boolean = false,
 ) {
   companion object {
     private const val STEP_M = 50
@@ -37,6 +39,7 @@ data class HazardWarning @JvmOverloads constructor(
         speedLimitMps,
         alert.hazard.isApproximate,
         HazardSigns.isMoroccan(alert.hazard.lat, alert.hazard.lon),
+        alert.hazard.isOnMotorway,
       )
     }
   }

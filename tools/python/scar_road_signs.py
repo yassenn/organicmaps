@@ -264,8 +264,9 @@ def signs(letters):
 
     # Speed checks: Spain S-991a, white with black (motorways have it in blue, S-991b); Morocco's panel 482,
     # white between two blue bands.
-    plain = board(3, 16, 94, 68)
+    plain, blue = board(3, 16, 94, 68), board(3, 16, 94, 68, BLUE, WHITE, BLUE)
     s["radar_es"] = plain + waves(BLACK, 14, 50, 1.05) + watched_traffic(BLACK)
+    s["radar_es_motorway"] = blue + waves(WHITE, 14, 50, 1.05) + watched_traffic(WHITE, BLUE)
     moroccan = [fill(box(3, 5, 94, 90, 6), WHITE), fill(box(4.6, 6.6, 90.8, 86.8, 5), BLUE),
                 fill(box(4.6, 29, 90.8, 42), WHITE)] + arabic_radar(50, 12) + \
         [letters.text("RADAR", 50, 88.5, 13, WHITE)] + waves(BLUE, 15, 50, 0.92) + moved(car_front(BLUE), 0.98, 46, 33.5)

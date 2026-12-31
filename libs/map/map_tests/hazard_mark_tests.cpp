@@ -1,7 +1,11 @@
 #include "testing/testing.hpp"
 
+#include "map/framework.hpp"
 #include "map/hazard_mark.hpp"
 #include "map/road_sign_country.hpp"
+#include "map/routing_mark.hpp"
+
+#include "drape_frontend/drape_frontend_tests/visual_params_fixture.hpp"
 
 #include "platform/platform.hpp"
 
@@ -14,6 +18,7 @@
 namespace hazard_mark_tests
 {
 using Type = HazardMark::Type;
+using df::test_support::VisualParamsFixture;
 
 UNIT_TEST(HazardMark_ClosureHasItsOwnSymbol)
 {
@@ -67,7 +72,8 @@ UNIT_TEST(HazardMark_PossibleRadarIsType13)
   TEST_EQUAL(static_cast<int>(Type::MaxWidth), 20, ());
   TEST_EQUAL(static_cast<int>(Type::UnsuitableForTrucks), 21, ());
   TEST_EQUAL(static_cast<int>(Type::WatchedStretch), 22, ());
-  TEST_EQUAL(static_cast<int>(Type::Count), 23, ());
+  TEST_EQUAL(static_cast<int>(Type::MotorwayCamera), 23, ());
+  TEST_EQUAL(static_cast<int>(Type::Count), 24, ());
 }
 
 // An official radar zone is not a camera at a known place: own sign, never the radar sign.
@@ -79,6 +85,36 @@ UNIT_TEST(HazardMark_PossibleRadarHasItsOwnGlyphAndIsNotACamera)
     if (static_cast<Type>(t) != Type::PossibleRadar && static_cast<Type>(t) != Type::WatchedStretch)
       TEST_NOT_EQUAL(zone, HazardMark::SymbolName(static_cast<Type>(t)), (t));
   TEST(!HazardMark::IsCamera(Type::PossibleRadar), ());
+}
+
+// Blue on Spanish motorways only: a Moroccan camera keeps the Moroccan sign.
+UNIT_TEST(HazardMark_MotorwayCameraIsACameraWithItsOwnSpanishSign)
+{
+  TEST(HazardMark::IsCamera(Type::MotorwayCamera), ());
+  TEST_EQUAL(std::string(HazardMark::SymbolName(Type::MotorwayCamera, false)), "scar-sign-radar_es_motorway", ());
+  TEST_EQUAL(std::string(HazardMark::SymbolName(Type::MotorwayCamera, true)),
+             HazardMark::SymbolName(Type::FixedCamera, true), ());
+}
+
+// While driving, the map's own camera is drawn over the hazard mark of the same camera: it must not hide the blue sign.
+UNIT_CLASS_TEST(VisualParamsFixture, HazardMark_CameraOnTheRouteTakesTheBlueSign)
+{
+  Framework framework({}, false /* loadMaps */);
+  auto & bookmarks = framework.GetBookmarkManager();
+  auto const at = [](double lat, double lon) { return mercator::FromLatLon(lat, lon); };
+  auto session = bookmarks.GetEditSession();
+  session.CreateUserMark<HazardMark>(at(41.0, 1.0))->SetHazardType(Type::MotorwayCamera);
+  session.CreateUserMark<HazardMark>(at(41.1, 1.0))->SetHazardType(Type::FixedCamera);
+
+  TEST(IsMotorwayCamera(bookmarks, at(41.0001, 1.0)), ());
+  TEST(!IsMotorwayCamera(bookmarks, at(41.001, 1.0)), ());
+  TEST(!IsMotorwayCamera(bookmarks, at(41.1, 1.0)), ());
+
+  auto * camera = session.CreateUserMark<SpeedCameraMark>(at(41.0, 1.0));
+  TEST_EQUAL(camera->GetSymbolNames()->begin()->second, "scar-sign-radar_es", ());
+  UpdateSpeedCameraSigns(bookmarks);
+  TEST_EQUAL(camera->GetSymbolNames()->size(), 1, ());
+  TEST_EQUAL(camera->GetSymbolNames()->begin()->second, "scar-sign-radar_es_motorway", ());
 }
 
 UNIT_TEST(HazardMark_TruckMarksHaveTheirOwnGlyphsAndAreNoCameras)

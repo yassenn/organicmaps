@@ -47,6 +47,8 @@ public:
     UnsuitableForTrucks,
     // A Spanish stretch watched by mobile radar, helicopter or drone: a mobile camera with its own sign.
     WatchedStretch,
+    // A fixed camera on a Spanish motorway, where its sign is blue.
+    MotorwayCamera,
     Count
   };
 

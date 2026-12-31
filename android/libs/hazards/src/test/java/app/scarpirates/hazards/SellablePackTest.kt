@@ -44,7 +44,8 @@ class SellablePackTest {
     val terms = File(folder, "LICENCE.txt").readText()
     for (l in licences) assertTrue(l, l in terms)
     val directions = File(folder, "camera-directions.txt").readText()
-    for (word in listOf("sct-", "lufop", "mapillary", "LOUI")) for (text in listOf(terms, directions, lines.joinToString("\n"))) {
+    val motorways = File(folder, "motorway-cameras.txt").readText()
+    for (word in listOf("sct-", "lufop", "mapillary", "LOUI")) for (text in listOf(terms, directions, motorways, lines.joinToString("\n"))) {
       assertFalse(word, text.contains(word, ignoreCase = true))
     }
     assertEquals(33, streets.size)

@@ -88,7 +88,7 @@ drape_ptr<df::UserPointMark::SymbolNameZoomInfo> HazardMark::GetSymbolNames() co
 bool HazardMark::IsCamera(Type type)
 {
   return type == Type::FixedCamera || type == Type::MobileCamera || type == Type::RedLightCamera ||
-         type == Type::WatchedStretch;
+         type == Type::WatchedStretch || type == Type::MotorwayCamera;
 }
 
 // static
@@ -98,6 +98,7 @@ char const * HazardMark::SymbolName(Type type, bool isMoroccan)
   {
   case Type::FixedCamera:
   case Type::MobileCamera: return RadarSignName(isMoroccan);
+  case Type::MotorwayCamera: return isMoroccan ? RadarSignName(isMoroccan) : "scar-sign-radar_es_motorway";
   case Type::Police: return "scar-sign-police";
   case Type::Accident: return "scar-sign-accident";
   case Type::Hazard:

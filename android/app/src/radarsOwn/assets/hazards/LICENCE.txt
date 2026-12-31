@@ -15,10 +15,11 @@ trip-es-ma.hazards     Radars of Spain and Morocco. Gzip; one JSON object per li
                        names the sources and licences of the file.
 spain.hazards          Older radar list of Spain. Gzip; one JSON object per line.
 camera-directions.txt  Direction each camera watches: id, latitude, longitude, degrees.
+motorway-cameras.txt   Cameras on a Spanish motorway: id, latitude, longitude. Made from OpenStreetMap roads.
 
 In trip-es-ma.hazards every row has its origin in "source" and its licence in "license". A row that
-two sources agree on also has "source2" and "license2". In spain.hazards and camera-directions.txt
-the start of the id gives the origin: "osm-" is OpenStreetMap, "dgt-" is DGT, "sct-" is Servei Catala
+two sources agree on also has "source2" and "license2". In spain.hazards, camera-directions.txt
+and motorway-cameras.txt the start of the id gives the origin: "osm-" is OpenStreetMap, "dgt-" is DGT, "sct-" is Servei Catala
 de Transit, "madrid-" is Ayuntamiento de Madrid.
 
 Sources

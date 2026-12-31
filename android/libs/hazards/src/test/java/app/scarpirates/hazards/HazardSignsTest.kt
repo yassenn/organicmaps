@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class HazardSignsTest {
   @Test
@@ -66,5 +67,40 @@ class HazardSignsTest {
     assertEquals(R.drawable.scar_sign_radar_es, HazardSigns.of(radar(41.39, 2.17)))
     val warning = HazardWarning.of(HazardAlert(radar(34.02, -6.84), 500.0), null, null)
     assertTrue(warning.isMoroccan)
+  }
+
+  /** The number is checked on the other side by HazardMark_PossibleRadarIsType13. */
+  @Test
+  fun aCameraOnASpanishMotorwayHasTheBlueSignEverywhere() {
+    val list = MotorwayCameras.parse("# id lat lon\nblue 41.0 1.0\nmoroccan 34.02 -6.84\n".reader())
+    fun camera(id: String, lat: Double, lon: Double, type: HazardType = HazardType.FIXED_CAMERA) =
+      list.applyTo(Hazard(id = id, type = type, lat = lat, lon = lon, createdAt = "2026-12-22T00:00:00Z"))
+    fun ordinals(vararg hazards: Hazard) = hazards.map { HazardLayerController.ordinalFor(it) }
+
+    val blue = camera("blue", 41.0001, 1.0)
+    assertEquals(R.drawable.scar_sign_radar_es_motorway, HazardSigns.of(blue))
+    assertEquals(R.drawable.scar_sign_radar_es_motorway, HazardSigns.of(HazardWarning.of(HazardAlert(blue, 500.0), null, null)))
+
+    val unknown = camera("other", 41.0, 1.0)
+    val moved = camera("blue", 41.001, 1.0)
+    val mobile = camera("blue", 41.0, 1.0, HazardType.MOBILE_CAMERA)
+    for (h in listOf(unknown, moved, mobile)) assertEquals(R.drawable.scar_sign_radar_es, HazardSigns.of(h))
+    assertEquals(R.drawable.scar_sign_radar_ma, HazardSigns.of(camera("moroccan", 34.02, -6.84)))
+    assertEquals(listOf(23, 0, 0, 1), ordinals(blue, unknown, moved, mobile))
+  }
+
+  /** After a new pack, run tools/python/scar_motorway_cameras.py again. */
+  @Test
+  fun bothPacksKnowTheirMotorwayCameras() {
+    for (set in listOf("radarsOwn", "radarsSellable")) {
+      val folder = File("../../app/src/$set/assets/hazards")
+      val list = File(folder, "motorway-cameras.txt").bufferedReader().use(MotorwayCameras::parse)
+      val listed = File(folder, "motorway-cameras.txt").readLines().count { !it.startsWith("#") }
+      // The older list is in every app beside the pack.
+      val rows = listOf(File("../../app/src/main/assets/hazards/spain.hazards"), File(folder, "trip-es-ma.hazards"))
+        .flatMap { file -> file.inputStream().use { TripPack.read(it) }!!.rows }.associateBy { it.id }.values.map(list::applyTo)
+      assertTrue("$set $listed", listed > 500)
+      assertEquals(set, listed, rows.count { HazardSigns.of(it) == R.drawable.scar_sign_radar_es_motorway })
+    }
   }
 }

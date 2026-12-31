@@ -17,15 +17,18 @@ class HazardLegendRowsTest {
   }
 
   @Test
-  fun twoExtraCameraRowsFollowTheFixedCamera() {
+  fun threeExtraCameraRowsFollowTheFixedCamera() {
     val at = rows.indexOf(HazardLegendRow.Type(HazardType.FIXED_CAMERA))
-    val section = rows[at + 1] as HazardLegendRow.Extra
-    val otherSide = rows[at + 2] as HazardLegendRow.Extra
+    val motorway = rows[at + 1] as HazardLegendRow.Extra
+    assertEquals(R.string.hazard_legend_name_motorway_camera, motorway.name)
+    assertEquals(HazardLegendRow.Extra.Look.MOTORWAY_CAMERA, motorway.look)
+    val section = rows[at + 2] as HazardLegendRow.Extra
+    val otherSide = rows[at + 3] as HazardLegendRow.Extra
     assertEquals(R.string.hazard_legend_name_average_speed_section, section.name)
     assertEquals(HazardLegendRow.Extra.Look.CAMERA, section.look)
     assertEquals(R.string.hazard_legend_name_camera_other_side, otherSide.name)
     assertEquals(HazardLegendRow.Extra.Look.CAMERA_OTHER_SIDE, otherSide.look)
-    assertEquals(3, rows.count { it is HazardLegendRow.Extra })
+    assertEquals(4, rows.count { it is HazardLegendRow.Extra })
     assertEquals(HazardLegendRows.WATCHED_STRETCH, rows[rows.indexOf(HazardLegendRow.Type(HazardType.MOBILE_CAMERA)) + 1])
   }
 
@@ -86,8 +89,8 @@ class HazardLegendRowsTest {
 
   @Test
   fun rowCountIsTypesPlusExtrasPlusRouteBlock() {
-    // 14 types + 3 camera extras + note + title + 6 colours + closing note.
-    assertEquals(14 + 3 + 1 + 1 + 6 + 1, rows.size)
+    // 14 types + 4 camera extras + note + title + 6 colours + closing note.
+    assertEquals(14 + 4 + 1 + 1 + 6 + 1, rows.size)
   }
 
   @Test
