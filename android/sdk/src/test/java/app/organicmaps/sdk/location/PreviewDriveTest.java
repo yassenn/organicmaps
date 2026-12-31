@@ -77,6 +77,20 @@ public class PreviewDriveTest
   }
 
   @Test
+  public void waitsWhileNobodyLooks()
+  {
+    final PreviewDrive drive = PreviewDrive.create(ROUTE, 150);
+    assertNotNull(drive);
+    drive.setHidden(true);
+    drive.advance(1000);
+    assertEquals(0, drive.getAlong(), 0);
+    assertFalse(drive.isPaused());
+    drive.setHidden(false);
+    drive.advance(1);
+    assertTrue(drive.getAlong() > 0);
+  }
+
+  @Test
   public void noPreviewWithoutALongEnoughRoute()
   {
     assertNull(PreviewDrive.create(null, 100));

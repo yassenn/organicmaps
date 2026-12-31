@@ -123,6 +123,7 @@ public abstract class CarAppSessionBase
     Logger.i(TAG, "Host info: " + getCarContext().getHostInfo());
     Logger.i(TAG, "Car configuration: " + getCarContext().getResources().getConfiguration());
 
+    endPreview();
     return mIsCoreStarted ? prepareScreens() : prepareErrorScreen();
   }
 
@@ -139,6 +140,7 @@ public abstract class CarAppSessionBase
   public void onStart(@NonNull LifecycleOwner owner)
   {
     Logger.d(TAG);
+    endPreview();
     if (mDisplayManager.isCarDisplayUsed())
     {
       LocationState.nativeSetListener(this);
@@ -236,6 +238,13 @@ public abstract class CarAppSessionBase
     // stack unwinds back to ContinueRouteToPoint. User-initiated close goes through
     // PlaceScreen.onBackPressed(), which already calls RoutingController.cancel() explicitly.
     mScreenManager.popToRoot();
+  }
+
+  /** The car is about to drive: a drive that is only shown on the phone must not stand in for it. */
+  private void endPreview()
+  {
+    if (mIsCoreStarted)
+      RoutingController.get().endPreview();
   }
 
   private void onRestoreRoute()

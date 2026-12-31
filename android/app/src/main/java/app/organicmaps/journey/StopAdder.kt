@@ -2,6 +2,7 @@ package app.organicmaps.journey
 
 import android.os.SystemClock
 import androidx.annotation.UiThread
+import androidx.annotation.VisibleForTesting
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.bookmarks.data.MapObject
 import app.organicmaps.sdk.routing.RouteMarkType
@@ -22,12 +23,13 @@ object StopAdder {
         val wasNavigating = routing.isNavigating && !routing.isPreview
         routing.addStop(MapObject.createMapObject(MapObject.POI, name.ifEmpty { kind }, kind, lat, lon))
         // With too many stops nothing was added and the drive just goes on.
-        if (wasNavigating && !routing.isNavigating) {
-            addedAtMs = SystemClock.elapsedRealtime()
-            plan = points()
-        } else {
-            forget()
-        }
+        if (wasNavigating && !routing.isNavigating) expect() else forget()
+    }
+
+    @VisibleForTesting
+    internal fun expect() {
+        addedAtMs = SystemClock.elapsedRealtime()
+        plan = points()
     }
 
     /** The plan was closed, or there is no such route. */

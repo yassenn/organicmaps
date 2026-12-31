@@ -59,8 +59,14 @@ class DriveTools(private val activity: FragmentActivity, private val row: View, 
 
         private fun avoid(context: Context, meters: Double) {
             val isPossible = Framework.nativeAvoidRouteAhead(meters)
-            if (isPossible) askedAtMs = SystemClock.elapsedRealtime()
-            val message = if (isPossible) R.string.scar_avoid_working else R.string.scar_avoid_failed
+            // Asked for before, in vain: no new route is on its way.
+            val isKnown = isPossible && Framework.nativeGetAvoidState() == Framework.AVOID_NO_WAY
+            askedAtMs = if (isPossible && !isKnown) SystemClock.elapsedRealtime() else 0L
+            val message = when {
+                isKnown -> R.string.scar_avoid_no_way
+                isPossible -> R.string.scar_avoid_working
+                else -> R.string.scar_avoid_failed
+            }
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
 

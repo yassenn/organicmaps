@@ -68,11 +68,17 @@ class RouteLineTest {
         val at = east * 0.3
         assertEquals(3000.0, line.project(0.0, at, 50.0)!!.alongM, 5.0)
         assertEquals(3000.0, line.projectCar(0.0, at, 50.0, null)!!.alongM, 5.0)
-        assertEquals(3000.0, line.projectCar(0.0, at, 50.0, 17_400.0)!!.alongM, 5.0)
-        assertEquals(17_000.0, line.projectCar(0.0, at, 50.0, 2_600.0)!!.alongM, 5.0)
+        assertEquals(3000.0, line.projectCar(0.0, at, 50.0, 17_300.0)!!.alongM, 5.0)
+        assertEquals(17_000.0, line.projectCar(0.0, at, 50.0, 2_900.0)!!.alongM, 5.0)
         // A remaining distance of another route says nothing.
         assertEquals(3000.0, line.projectCar(0.0, at, 50.0, 90_000.0)!!.alongM, 5.0)
         assertEquals(listOf(3000, 17_000), line.projectAll(0.0, at, 50.0).map { Math.round(it.alongM).toInt() })
         assertEquals(emptyList<RouteLine.Place>(), line.projectAll(1.0, at, 50.0))
+        // Near the turn, on the way back.
+        assertEquals(11_000.0, line.projectCar(0.0, east * 0.9, 50.0, 9_000.0)!!.alongM, 5.0)
+        // A mountain road that comes back 100 m further up.
+        val up = 100 / 111_320.0
+        val bends = RouteLine(doubleArrayOf(0.0, 0.0, 0.0, east, up, east, up, 0.0))
+        assertEquals(listOf(3000), bends.projectAll(0.0, at, 200.0).map { Math.round(it.alongM).toInt() })
     }
 }

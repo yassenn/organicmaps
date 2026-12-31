@@ -1,10 +1,13 @@
 package app.organicmaps.journey
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import androidx.annotation.UiThread
 import app.organicmaps.MwmApplication
 import app.organicmaps.R
+import app.organicmaps.routing.NavigationService
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.PreviewDrive
@@ -24,7 +27,10 @@ object PreviewControl {
 
     private var listener: Listener? = null
     private var helper: LocationHelper? = null
+    private var app: Context? = null
     private var isListeningToNavigation = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val endHidden = Runnable { if (listener == null) stop() }
 
     /** The running preview, or null. */
     var drive: PreviewDrive? = null
@@ -32,6 +38,7 @@ object PreviewControl {
 
     fun setListener(listener: Listener) {
         this.listener = listener
+        handler.removeCallbacks(endHidden)
         val drive = drive ?: return
         drive.setHidden(false)
         if (drive.isAtEnd) MainThread.runLater(::stopIfShown, END_PAUSE_MS)
@@ -41,7 +48,10 @@ object PreviewControl {
     fun removeListener(listener: Listener) {
         if (this.listener !== listener) return
         this.listener = null
-        drive?.setHidden(true)
+        val drive = drive ?: return
+        drive.setHidden(true)
+        // Nobody may come back to it, and until it ends the phone's own position is not used.
+        handler.postDelayed(endHidden, HIDDEN_MS)
     }
 
     /** Only from the plan of a route that can be shown. */
@@ -60,6 +70,7 @@ object PreviewControl {
             routing.addNavigationStateListener { isNavigating -> if (!isNavigating) onNavigationEnded() }
         }
         this.drive = drive
+        app = context.applicationContext
         drive.setListener { onDriveChanged() }
         Framework.nativeSetPreviewDrive(true)
         helper = MwmApplication.from(context).locationHelper.also { it.startPreview(drive) }
@@ -83,7 +94,6 @@ object PreviewControl {
         if (drive?.isAtEnd == true) MainThread.runLater(::stopIfShown, END_PAUSE_MS)
     }
 
-    /** Without a screen nothing could bring the plan back: then it ends when the screen is there again. */
     private fun stopIfShown() {
         if (listener != null && drive?.isAtEnd == true) stop()
     }
@@ -93,6 +103,9 @@ object PreviewControl {
         val ended = drive ?: return
         drive = null
         ended.setListener(null)
+        handler.removeCallbacks(endHidden)
+        // The map screen does it too, when there is one.
+        app?.let(NavigationService::stopService)
         // The route is closed after the state has changed, and until then the engine must not see the car jump.
         MainThread.runLater {
             // A new preview may have begun meanwhile.
@@ -103,6 +116,7 @@ object PreviewControl {
         listener?.onPreviewChanged()
     }
 
+    private const val HIDDEN_MS = 30_000L
     private const val END_PAUSE_MS = 2_500L
     private const val POSITION_BACK_MS = 500L
 }

@@ -39,18 +39,23 @@ class RouteLine(private val points: DoubleArray) {
      * it, tells which time it is. It may be rounded, or null.
      */
     fun projectCar(lat: Double, lon: Double, maxOffsetM: Double, remainingM: Double?): Place? {
-        val near = remainingM?.let { lengthM - it }
-            ?.let { project(lat, lon, maxOffsetM, it - REMAINING_ERROR_M, it + REMAINING_ERROR_M) }
+        val near = remainingM?.let { remaining ->
+            // Far distances come in whole kilometers or miles.
+            val error = if (remaining < EXACT_M) EXACT_ERROR_M else ROUNDED_ERROR_M
+            project(lat, lon, maxOffsetM, lengthM - remaining - error, lengthM - remaining + error)
+        }
         return near ?: project(lat, lon, maxOffsetM)
     }
 
     /** Each time the route passes a place, not only the first. */
     fun projectAll(lat: Double, lon: Double, maxOffsetM: Double): List<Place> {
         val first = project(lat, lon, maxOffsetM) ?: return emptyList()
+        // The next bend of a mountain road is close too, but it is another road.
+        val reachM = minOf(maxOffsetM, first.offsetM + SAME_ROAD_M)
         return listOfNotNull(
-            project(lat, lon, maxOffsetM, toM = first.alongM - APART_M),
+            project(lat, lon, reachM, toM = first.alongM - APART_M),
             first,
-            project(lat, lon, maxOffsetM, fromM = first.alongM + APART_M),
+            project(lat, lon, reachM, fromM = first.alongM + APART_M),
         )
     }
 
@@ -140,7 +145,10 @@ class RouteLine(private val points: DoubleArray) {
 
     private companion object {
         const val BLOCK = 64
-        const val REMAINING_ERROR_M = 1_500.0
+        const val EXACT_M = 9_500.0
+        const val EXACT_ERROR_M = 300.0
+        const val ROUNDED_ERROR_M = 1_000.0
+        const val SAME_ROAD_M = 25.0
         const val APART_M = 1_000.0
         const val METERS_PER_DEGREE = 111_320.0
 
