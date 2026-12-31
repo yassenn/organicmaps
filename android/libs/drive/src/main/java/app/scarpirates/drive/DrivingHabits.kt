@@ -111,11 +111,15 @@ data class HabitTotals(
     }
 }
 
-/** All that is kept: the totals, the nickname now, and the last one whose card he dismissed. */
+/**
+ * All that is kept: the totals, the nickname now, the last one whose card he dismissed on the phone and the last one
+ * the car's screen has shown. Phone and car show a new nickname once each, whatever the other did.
+ */
 data class DrivingHabits(
     val totals: HabitTotals = HabitTotals(),
     val nickname: Nickname? = null,
     val seen: Nickname? = null,
+    val seenInCar: Nickname? = null,
 ) {
     /** 0 once there is enough for a nickname. */
     val kmLeft: Double get() = max(0.0, LEARNING_KM - totals.countedKm)

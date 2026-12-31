@@ -1,8 +1,11 @@
 package app.scarpirates.drive
 
+import kotlin.math.max
+
 /**
- * Learns from the drive and knows when it is over. The nickname is worked out only after a trip, and its card
- * is for a parked car only: standing has to be seen for [PARKED_MS], so no traffic light brings it up.
+ * Learns from the drive and knows when it is over. The nickname is worked out only after a trip. The phone's [card]
+ * is for a parked car only: standing has to be seen for [PARKED_MS], so no traffic light brings it up. The car's
+ * screen is dark by then, so [carCard] also comes at the destination of a route and before the next drive.
  *
  * Not thread-safe. [clock] is the one of [DrivingFix.atMs]; [save] is told what to keep, about once a minute.
  */
@@ -23,6 +26,8 @@ class DrivingHabitsTracker(
     var isOn = isOn
         set(value) {
             field = value
+            // One that waits for the car is dropped, and does not come up when it is switched on again.
+            if (!value && habits.seenInCar != habits.nickname) onCarCardShown()
             dropTrip()
         }
 
@@ -39,6 +44,21 @@ class DrivingHabitsTracker(
     private var movedTo: DrivingFix? = null
     private var savedAtMs = clock()
 
+    /** When a route ended by arriving, until he drives on from [arrivedAt]. */
+    private var arrivedAtMs: Long? = null
+    private var arrivedAt: DrivingFix? = null
+
+    /** The last fix at driving speed, also one too poor to be counted. */
+    private var droveAtMs: Long? = null
+
+    private var isCarConnected = false
+
+    /** The first fix since the car was connected. */
+    private var carFrom: DrivingFix? = null
+
+    /** The car was connected while parked and has not left that place. */
+    private var isBeforeDrive = false
+
     /** [isByCar] is false while he follows a route on foot, by bicycle or by public transport. */
     fun onFix(fix: DrivingFix, isByCar: Boolean = true) {
         if (!isOn) return
@@ -54,6 +74,8 @@ class DrivingHabitsTracker(
             movedTo = fix
             movedAtMs = fix.atMs
         }
+        followArrival(fix)
+        followCar(fix)
 
         if (isByCar) {
             meter.onFix(fix, habits.totals)?.let { totals ->
@@ -77,10 +99,53 @@ class DrivingHabitsTracker(
         movedTo = null
     }
 
+    private fun followArrival(fix: DrivingFix) {
+        if (arrivedAtMs == null) return
+        val place = arrivedAt
+        when {
+            place == null -> arrivedAt = fix
+            place.metersTo(fix) > DESTINATION_M + (fix.accuracyM ?: 0.0) -> forgetArrival()
+        }
+    }
+
+    private fun followCar(fix: DrivingFix) {
+        val isDriving = (fix.speedMps ?: 0.0) >= HabitMeter.MIN_DRIVING_MPS
+        if (isDriving) droveAtMs = fix.atMs
+        if (!isCarConnected) return
+        val from = carFrom
+        if (from == null) {
+            carFrom = fix
+            // Otherwise the phone was plugged in during a drive, perhaps one whose fixes were too poor for a trip.
+            isBeforeDrive = droveAtMs?.let { fix.atMs - it < PARKED_MS } != true
+        } else if (isDriving || from.metersTo(fix) > AWAY_M + (fix.accuracyM ?: 0.0)) {
+            isBeforeDrive = false
+        }
+    }
+
+    /** The route is over because he is there. Not for a cancelled or a simulated one. */
+    fun onArrival() {
+        if (!isOn) return
+        arrivedAtMs = clock()
+        arrivedAt = movedTo
+    }
+
+    /** Also when another route begins. */
+    fun forgetArrival() {
+        arrivedAtMs = null
+        arrivedAt = null
+    }
+
+    /** A car session begins or ends. */
+    fun onCarConnected(isConnected: Boolean) {
+        isCarConnected = isConnected
+        carFrom = null
+        isBeforeDrive = false
+    }
+
     /** Call it now and then, too: the fixes may just stop. */
     fun tick() {
         val last = lastFixMs ?: return
-        if (isOnTrip && (isParked() || clock() - last >= LOST_MS)) {
+        if (isOnTrip && (isParked() || isAtDestination() || clock() - last >= LOST_MS)) {
             isOnTrip = false
             habits = habits.named()
             save()
@@ -89,7 +154,36 @@ class DrivingHabitsTracker(
 
     private fun isParked() = lastFixMs?.let { it - movedAtMs >= PARKED_MS } == true
 
-    /** The nickname to show on the map now: a new one, for a car that is seen to be parked. */
+    /** Standing where the route ended for a while: a traffic light just before it, or the last metres, do not count. */
+    private fun isAtDestination() = arrivedAtMs?.let { lastFixMs!! - max(it, movedAtMs) >= AT_DESTINATION_MS } == true
+
+    /**
+     * The nickname to show on the car's screen now: a new one, and only while the car is seen to stand still, at the
+     * end of a drive or before the next one.
+     */
+    fun carCard(isRouteActive: Boolean): Nickname? = habits.nickname?.takeIf {
+        isOn && it != habits.seenInCar && !isRouteActive && !isOnTrip && isStillInCar() &&
+            (isAtDestination() || isParked() || isBeforeDrive)
+    }
+
+    private fun isStillInCar(): Boolean {
+        val from = carFrom ?: return false
+        val last = lastFixMs ?: return false
+        return clock() - last <= CAR_FRESH_MS && last - max(movedAtMs, from.atMs) >= STILL_MS
+    }
+
+    /** Whether [nickname], on the car's screen now, may stay there. */
+    fun isCarCardKept(nickname: Nickname) = isOn && habits.nickname == nickname && !isMoving
+
+    /** What the last fix says. */
+    val isMoving: Boolean get() = lastFixMs == movedAtMs
+
+    fun onCarCardShown() {
+        habits = habits.copy(seenInCar = habits.nickname)
+        save()
+    }
+
+    /** The nickname to show on the phone's map now: a new one, for a car that is seen to be parked. */
     fun card(isRouteActive: Boolean): Nickname? = habits.nickname?.takeIf {
         isOn && it != habits.seen && !isRouteActive && !isOnTrip && isParked() && clock() - lastFixMs!! <= FRESH_MS
     }
@@ -109,6 +203,7 @@ class DrivingHabitsTracker(
         isOnTrip = false
         lastFixMs = null
         movedTo = null
+        forgetArrival()
         meter.reset()
     }
 
@@ -131,5 +226,15 @@ class DrivingHabitsTracker(
         /** Creeping in a jam is moving. */
         const val MOVING_MPS = 1.0
         const val AWAY_M = 50.0
+
+        /** How long the car stands at the destination before the car's screen shows the nickname. */
+        const val AT_DESTINATION_MS = 15_000L
+
+        /** He may still look for a place to park; farther away he has driven on. */
+        const val DESTINATION_M = 200.0
+
+        /** Always seen by this car session itself, also when he has been parked for long. */
+        const val STILL_MS = 5_000L
+        const val CAR_FRESH_MS = 10_000L
     }
 }

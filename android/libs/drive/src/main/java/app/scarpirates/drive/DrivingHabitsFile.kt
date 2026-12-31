@@ -35,25 +35,34 @@ class DrivingHabitsFile(private val file: File) {
 
     private fun format(habits: DrivingHabits): String = with(habits.totals) {
         val numbers = listOf(countedKm, km, brakes, corners, launches, limitS, speedingS, drivingS)
-        (listOf(HEADER) + numbers + listOf(habits.nickname?.name ?: NONE, habits.seen?.name ?: NONE, END))
-            .joinToString("\n")
+        val names = listOf(habits.nickname, habits.seen, habits.seenInCar).map { it?.name ?: NONE }
+        (listOf(HEADER) + numbers + names + END).joinToString("\n")
     }
 
     private fun parse(text: String): DrivingHabits? {
         val lines = text.lines()
-        if (lines.size != 12 || lines.first() != HEADER || lines.last() != END) return null
-        val n = lines.subList(1, 9).map { line ->
+        val names = when (lines.first()) {
+            HEADER -> 3
+            HEADER_WITHOUT_CAR -> 2
+            else -> return null
+        }
+        if (lines.size != 1 + NUMBERS + names + 1 || lines.last() != END) return null
+        val n = lines.subList(1, 1 + NUMBERS).map { line ->
             line.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 } ?: return null
         }
-        val (nickname, seen) = lines.subList(9, 11).map { line ->
+        val (nickname, seen, seenInCar) = lines.subList(1 + NUMBERS, lines.size - 1).map { line ->
             if (line == NONE) null else Nickname.entries.find { it.name == line } ?: return null
-        }
-        return DrivingHabits(HabitTotals(n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7]), nickname, seen)
+        } + null // the older file has no seenInCar: nothing has been shown there
+        return DrivingHabits(HabitTotals(n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7]), nickname, seen, seenInCar)
     }
 
     private companion object {
-        /** Another number is another content: such a file is a fresh start. */
-        const val HEADER = "driving-habits 2"
+        /** Another number is another content. Older ones must be read too: it is what he has driven for. */
+        const val HEADER = "driving-habits 3"
+
+        /** The same without the last name, [DrivingHabits.seenInCar]. */
+        const val HEADER_WITHOUT_CAR = "driving-habits 2"
+        const val NUMBERS = 8
         const val NONE = "-"
         const val END = "end"
     }

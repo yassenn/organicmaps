@@ -8,6 +8,7 @@ import androidx.core.location.LocationCompat
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.LocationListener
+import app.organicmaps.sdk.Router
 import app.organicmaps.sdk.routing.RoutingController
 import app.organicmaps.sdk.routing.RoutingInfo
 import java.io.File
@@ -69,6 +70,8 @@ class DrivingHabitsServiceTest {
         field("sharedLimitAtMs").set(DrivingHabitsService, null)
         context.getSharedPreferences("scar_driving_nickname", Context.MODE_PRIVATE).edit().clear().commit()
         file.delete()
+        DrivingHabitsService.onCarConnected(false)
+        EngineRoute.isFinished = false
         DrivingHabitsService.limitLookup = { _, _, _ ->
             lookups++
             25.0
@@ -165,7 +168,7 @@ class DrivingHabitsServiceTest {
     }
 
     @Test
-    @Config(shadows = [RouteLimit::class])
+    @Config(shadows = [EngineRoute::class])
     fun whileNavigatingTheRoutesLimitCounts() {
         val state = RoutingController::class.java.getDeclaredField("mState").apply { isAccessible = true }
         val routing = RoutingController.get()
@@ -177,27 +180,118 @@ class DrivingHabitsServiceTest {
         assertEquals(13.0, DrivingHabitsService.roadLimit(now)!!, 0.0)
         try {
             state.set(routing, state.type.enumConstants!!.first { it.toString() == "NAVIGATION" })
-            RouteLimit.info = info
+            EngineRoute.info = info
             assertEquals(33.0, DrivingHabitsService.roadLimit(now)!!, 0.0)
-            RouteLimit.info = null // not following yet
+            EngineRoute.info = null // not following yet
             assertNull(DrivingHabitsService.roadLimit(now))
         } finally {
             state.set(routing, before)
-            RouteLimit.info = null
+            EngineRoute.info = null
         }
         assertEquals(0, lookups)
     }
 
     /** What the native library says of the route. */
     @Implements(value = Framework::class, isInAndroidSdk = false)
-    class RouteLimit {
+    class EngineRoute {
         companion object {
             var info: RoutingInfo? = null
+
+            var isFinished = false
+
+            @JvmStatic
+            @Implementation
+            fun nativeIsRouteFinished() = isFinished
 
             @JvmStatic
             @Implementation
             fun nativeGetRouteFollowingInfo(): RoutingInfo? = info
         }
+    }
+
+    /** Drives a route that ends as told and stands there; the car is connected, the nickname known from an old file. */
+    private fun endRoute(isFinished: Boolean, router: Router = Router.Vehicle) {
+        file.writeText("driving-habits 2\n100.0\n100.0\n0.0\n0.0\n0.0\n4000.0\n0.0\n4000.0\nICE_VEINS\nICE_VEINS\nend")
+        DrivingHabitsService.onCarConnected(true) // before the file is read
+        start()
+        val routing = RoutingController.get()
+        RoutingController::class.java.getDeclaredField("mLastRouterType").apply { isAccessible = true }.set(routing, router)
+        val state = RoutingController::class.java.getDeclaredField("mState")
+        val setState = RoutingController::class.java.getDeclaredMethod("setState", state.type)
+            .apply { isAccessible = true }
+        fun setState(name: String) =
+            setState.invoke(routing, state.type.enumConstants!!.first { it.toString() == name })
+        setState("NAVIGATION")
+        listener().drive(20)
+        EngineRoute.isFinished = isFinished
+        setState("NONE")
+        // Only then the drive along a simulated route stops.
+        `when`(helper.isRouteSimulated).thenReturn(false)
+        stand(20)
+    }
+
+    private fun stand(seconds: Int) = listener().run {
+        repeat(seconds) {
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+            onLocationUpdated(location().apply { speed = 0f })
+        }
+    }
+
+    @Test
+    @Config(shadows = [EngineRoute::class])
+    fun arrivingBringsTheNicknameToTheCar() {
+        var changes = 0
+        val changed = DrivingHabitsService.Listener { if (DrivingHabitsService.carCard != null) changes++ }
+        DrivingHabitsService.addListener(changed)
+        endRoute(isFinished = true)
+        DrivingHabitsService.removeListener(changed)
+        assertEquals(Nickname.ICE_VEINS, DrivingHabitsService.carCard)
+        assertEquals(1, changes)
+        assertTrue(DrivingHabitsService.isCarCardKept(Nickname.ICE_VEINS))
+        DrivingHabitsService.onCarCardShown()
+        assertNull(DrivingHabitsService.carCard)
+        settle()
+        assertEquals(Nickname.ICE_VEINS, DrivingHabitsFile(file).read().seenInCar)
+        listener().drive(1)
+        assertFalse(DrivingHabitsService.isCarCardKept(Nickname.ICE_VEINS))
+    }
+
+    @Test
+    @Config(shadows = [EngineRoute::class])
+    fun cancelledRouteIsNoArrival() {
+        endRoute(isFinished = false)
+        assertNull(DrivingHabitsService.carCard)
+    }
+
+    @Test
+    @Config(shadows = [EngineRoute::class])
+    fun simulatedRouteIsNoArrival() {
+        `when`(helper.isRouteSimulated).thenReturn(true)
+        endRoute(isFinished = true)
+        assertNull(DrivingHabitsService.carCard)
+    }
+
+    @Test
+    @Config(shadows = [EngineRoute::class])
+    fun walkIsNoArrival() {
+        endRoute(isFinished = true, router = Router.Pedestrian)
+        assertNull(DrivingHabitsService.carCard)
+    }
+
+    @Test
+    @Config(shadows = [EngineRoute::class])
+    fun anotherRouteForgetsTheArrival() {
+        endRoute(isFinished = true)
+        val routing = RoutingController.get()
+        val state = RoutingController::class.java.getDeclaredField("mState")
+        val setState = RoutingController::class.java.getDeclaredMethod("setState", state.type)
+            .apply { isAccessible = true }
+        EngineRoute.isFinished = false
+        for (name in listOf("NAVIGATION", "NONE")) {
+            setState.invoke(routing, state.type.enumConstants!!.first { it.toString() == name })
+        }
+        stand(20)
+        assertNull(DrivingHabitsService.carCard)
     }
 
     @Test

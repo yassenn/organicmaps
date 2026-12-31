@@ -1172,9 +1172,9 @@
         <item quantity="other">%1$d finished trips · lately off by %2$d%% on average</item>
     </plurals>
 
-    <!-- Driving nickname (settings page and the card on the map after a trip) -->
+    <!-- Driving nickname (settings page and the card on the map and in the car after a trip) -->
     <string name="driving_nickname">Driving nickname</string>
-    <string name="driving_nickname_on_summary">Learns from GPS speed and bends how you drive. It all stays on this phone: nothing is sent, and no places are kept. Switch it off when someone else drives, or on a bus or train.</string>
+    <string name="driving_nickname_on_summary">Learns from GPS speed and bends how you drive. It all stays on this phone: nothing is sent, and no places are kept. A new nickname comes up once on the phone and once on the car screen, only while the car is standing still. Switch it off when someone else drives, or on a bus or train.</string>
     <string name="driving_nickname_learning">Still getting to know you</string>
     <plurals name="driving_nickname_km_left">
         <item quantity="one">%d km of driving to go until your nickname</item>

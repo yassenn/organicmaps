@@ -35,6 +35,7 @@ public final class AndroidAutoSession extends CarAppSessionBase implements Displ
   public void onCreate(@NonNull LifecycleOwner owner)
   {
     super.onCreate(owner);
+    getLifecycle().addObserver(new NicknameCarAlert(getCarContext()));
     mDisplayManager.addListener(DisplayType.Car, this);
   }
 

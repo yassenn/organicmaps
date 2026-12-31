@@ -26,7 +26,7 @@ import java.util.concurrent.Executors
  */
 @UiThread
 object DrivingHabitsService {
-    /** The card, the trip or the habits are not what they were. */
+    /** A card, the trip, whether the car moves or the habits are not what they were. */
     fun interface Listener {
         fun onDrivingHabitsChanged()
     }
@@ -46,6 +46,7 @@ object DrivingHabitsService {
     }
     private var isTicking = false
     private var published: Any? = null
+    private var isCarConnected = false
 
     private lateinit var prefs: SharedPreferences
     private lateinit var file: DrivingHabitsFile
@@ -94,13 +95,33 @@ object DrivingHabitsService {
     val card: Nickname?
         get() = RoutingController.get().let { tracker?.card(isRouteActive = it.isNavigating || it.isPlanning) }
 
+    /** The nickname to show on the car's screen now, or null. */
+    @JvmStatic
+    val carCard: Nickname?
+        get() = RoutingController.get().let { tracker?.carCard(isRouteActive = it.isNavigating || it.isPlanning) }
+
+    /** False when the car moves, or when the nickname was erased or switched off. */
+    fun isCarCardKept(nickname: Nickname): Boolean = tracker?.isCarCardKept(nickname) == true
+
+    fun onCarCardShown() {
+        tracker?.onCarCardShown()
+        publish()
+    }
+
+    /** An Android Auto session begins or ends. */
+    fun onCarConnected(isConnected: Boolean) {
+        isCarConnected = isConnected
+        tracker?.onCarConnected(isConnected)
+        publish()
+    }
+
     /** Once per process. */
     @JvmStatic
     fun start(context: Context, locationHelper: LocationHelper) {
         val app = context.applicationContext
         this.locationHelper = locationHelper
         prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        RoutingController.get().addNavigationStateListener { publish() }
+        RoutingController.get().addNavigationStateListener(::onNavigation)
         disk.execute {
             file = DrivingHabitsFile(File(app.noBackupFilesDir, FILE))
             val saved = file.read()
@@ -108,6 +129,7 @@ object DrivingHabitsService {
                 tracker = DrivingHabitsTracker(SystemClock::elapsedRealtime, ::roadLimit, saved, isOn) { habits ->
                     disk.execute { file.write(habits) }
                 }
+                tracker?.onCarConnected(isCarConnected)
                 if (isOn) listen(true)
                 publish()
             }
@@ -146,6 +168,22 @@ object DrivingHabitsService {
 
     private fun listen(isOn: Boolean) {
         if (isOn) locationHelper.addListener(locationListener) else locationHelper.removeListener(locationListener)
+    }
+
+    /** Told before the engine drops the route: it still knows whether he is there or has cancelled it. */
+    private fun onNavigation(isActive: Boolean) {
+        if (isActive) {
+            tracker?.forgetArrival()
+        } else if (RoutingController.get().isVehicleRouterType && !locationHelper.isRouteSimulated && isRouteFinished()) {
+            tracker?.onArrival()
+        }
+        publish()
+    }
+
+    private fun isRouteFinished() = try {
+        Framework.nativeIsRouteFinished()
+    } catch (_: UnsatisfiedLinkError) { // no native library
+        false
     }
 
     private fun onLocation(location: Location) {
@@ -201,12 +239,21 @@ object DrivingHabitsService {
 
     private fun publish() {
         val card = card
-        if (!isTicking && (isOnTrip || card != null)) {
+        val carCard = carCard
+        if (!isTicking && (isOnTrip || card != null || carCard != null)) {
             isTicking = true
             handler.postDelayed(ticker, TICK_MS)
         }
         // The totals change with every fix; nobody is shown them while driving.
-        val now = listOf(tracker != null, card, isOnTrip, habits?.nickname, habits?.totals == HabitTotals())
+        val now = listOf(
+            tracker != null,
+            card,
+            carCard,
+            isOnTrip,
+            tracker?.isMoving,
+            habits?.nickname,
+            habits?.totals == HabitTotals(),
+        )
         if (now == published) return
         published = now
         listeners.forEach(Listener::onDrivingHabitsChanged)

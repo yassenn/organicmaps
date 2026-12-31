@@ -33,6 +33,7 @@ class DrivingHabitsTest {
         }, saved) { saves += it }
         val totals get() = tracker.habits.totals
         val card get() = tracker.card(isRouteActive)
+        val carCard get() = tracker.carCard(isRouteActive)
 
         fun move(toKmh: Double = kmh, turnDeg: Double = 0.0) {
             val meters = (kmh + toKmh) / 2 / 3.6 * stepMs / 1000
@@ -747,6 +748,230 @@ class DrivingHabitsTest {
         assertEquals(Nickname.ICE_VEINS, car.card)
     }
 
+    // --- the car's screen --------------------------------------------------------------------------
+
+    /** Stands for [seconds], and the nickname must not come up. */
+    private fun Car.standWithoutCarCard(seconds: Int) = repeat(seconds) {
+        step()
+        assertNull("after $it s", carCard)
+    }
+
+    private fun Car.connect() = tracker.onCarConnected(true)
+
+    /** To the destination of a route, with the car connected. */
+    private fun arrived(saved: DrivingHabits = learned()) = Car(saved).apply {
+        connect()
+        drive(2.0)
+        changeTo(0.0, 1.5)
+        tracker.onArrival()
+    }
+
+    @Test
+    fun atTheDestinationTheNicknameComesAfterAFewSeconds() {
+        val car = arrived(learned(totals = HabitTotals(countedKm = 29.0, km = 29.0)))
+        car.standWithoutCarCard(14)
+        assertNull(car.tracker.habits.nickname)
+        car.step()
+        assertEquals(Nickname.ICE_VEINS, car.carCard)
+        assertFalse(car.tracker.isOnTrip)
+        assertEquals(car.tracker.habits, car.saves.last())
+        // The phone goes on waiting until he is parked.
+        assertNull(car.card)
+        car.cruise(170)
+        assertEquals(Nickname.ICE_VEINS, car.card)
+    }
+
+    @Test
+    fun lookingForAPlaceToParkIsStillTheDestination() {
+        val car = arrived()
+        car.cruise(10)
+        car.changeTo(20.0, 1.5)
+        car.cruise(15)
+        car.changeTo(0.0, 1.5)
+        car.standWithoutCarCard(12)
+        car.cruise(3)
+        assertEquals(Nickname.ICE_VEINS, car.carCard)
+    }
+
+    @Test
+    fun drivingOnPastTheDestinationForgetsTheArrival() {
+        val car = arrived()
+        car.cruise(5)
+        car.drive(0.4, 50.0)
+        car.changeTo(0.0, 1.5)
+        car.standWithoutCarCard(60) // a traffic light
+        // Nor when he comes by there again.
+        car.tracker.onArrival()
+        car.tracker.forgetArrival() // another route has begun
+        car.standWithoutCarCard(60)
+    }
+
+    @Test
+    fun arrivalInATunnelCountsFromTheFirstFix() {
+        val car = Car(learned())
+        car.connect()
+        car.drive(2.0)
+        car.tracker.onEstimatedFix()
+        car.tracker.onArrival()
+        car.step()
+        car.drive(0.4, 50.0)
+        car.changeTo(0.0, 1.5)
+        car.standWithoutCarCard(60)
+    }
+
+    @Test
+    fun trafficLightInMidDriveShowsNothingInTheCar() {
+        val car = Car(learned())
+        car.connect()
+        car.drive(1.0)
+        car.changeTo(0.0, 1.5)
+        car.standWithoutCarCard(170)
+        // Longer than any light: he is parked, and still connected.
+        car.cruise(15)
+        assertEquals(Nickname.ICE_VEINS, car.carCard)
+        car.isRouteActive = true // a jam on his route
+        assertNull(car.carCard)
+    }
+
+    @Test
+    fun phonePluggedInAtATrafficLightShowsNothing() {
+        val car = Car(learned())
+        car.drive(1.0)
+        car.changeTo(0.0, 1.5)
+        car.cruise(3)
+        car.connect()
+        car.standWithoutCarCard(60)
+
+        // In a jam that has been too slow for driving.
+        val jam = Car(learned())
+        jam.drive(1.0)
+        jam.changeTo(5.0, 1.5)
+        jam.cruise(240)
+        jam.changeTo(0.0, 1.5)
+        jam.connect()
+        jam.standWithoutCarCard(60)
+
+        // Fixes too poor to count, so that there is no trip.
+        val poor = Car(learned())
+        poor.kmh = 50.0
+        repeat(20) {
+            poor.move()
+            poor.send(poor.fix(accuracyM = 60.0))
+        }
+        poor.kmh = 0.0
+        poor.connect()
+        poor.standWithoutCarCard(60)
+        assertFalse(poor.tracker.isOnTrip)
+    }
+
+    @Test
+    fun carSwitchedOffTooEarlyShowsItAtTheNextStart() {
+        val car = arrived()
+        car.standWithoutCarCard(5)
+        car.tracker.onCarConnected(false)
+        car.standWithoutCarCard(60)
+        car.nowMs += 8 * 3_600_000L
+        car.connect()
+        car.standWithoutCarCard(5) // fresh fixes have to confirm it
+        car.step()
+        assertEquals(Nickname.ICE_VEINS, car.carCard)
+
+        // The same when the app was closed meanwhile.
+        val restarted = Car(car.saves.last())
+        restarted.connect()
+        restarted.standWithoutCarCard(5)
+        restarted.step()
+        assertEquals(Nickname.ICE_VEINS, restarted.carCard)
+        restarted.isRouteActive = true
+        assertNull(restarted.carCard)
+        restarted.isRouteActive = false
+        restarted.nowMs += 11_000 // no fixes
+        assertNull(restarted.carCard)
+    }
+
+    @Test
+    fun drivingOffFirstWaitsForTheNextChance() {
+        val slow = Car(learned())
+        slow.connect()
+        slow.standWithoutCarCard(3)
+        slow.changeTo(10.0, 1.5)
+        slow.cruise(40)
+        slow.changeTo(0.0, 1.5)
+        slow.standWithoutCarCard(60)
+
+        // At once at a light, with fixes too poor for a trip.
+        val short = Car(learned())
+        short.connect()
+        short.step()
+        short.kmh = 20.0
+        repeat(3) {
+            short.move()
+            short.send(short.fix(accuracyM = 60.0))
+        }
+        short.kmh = 0.0
+        short.standWithoutCarCard(60)
+
+        // The next chance.
+        slow.drive(1.0)
+        slow.changeTo(0.0, 1.5)
+        slow.tracker.onArrival()
+        slow.cruise(16)
+        assertEquals(Nickname.ICE_VEINS, slow.carCard)
+    }
+
+    @Test
+    fun movingTakesItOffTheCarsScreen() {
+        val car = arrived()
+        car.cruise(16)
+        assertTrue(car.tracker.isCarCardKept(Nickname.ICE_VEINS))
+        car.step(5.0)
+        assertFalse(car.tracker.isCarCardKept(Nickname.ICE_VEINS))
+        assertNull(car.carCard)
+    }
+
+    @Test
+    fun carAndPhoneShowItOnceEach() {
+        val car = arrived()
+        car.cruise(200)
+        assertEquals(Nickname.ICE_VEINS, car.card)
+        car.tracker.dismissCard()
+        assertNull(car.card)
+        assertEquals(Nickname.ICE_VEINS, car.carCard)
+        car.tracker.onCarCardShown()
+        assertNull(car.carCard)
+        assertEquals(Nickname.ICE_VEINS, car.saves.last().seenInCar)
+        car.drive(1.0)
+        car.park()
+        assertNull(car.carCard)
+
+        val other = arrived()
+        other.cruise(200)
+        other.tracker.onCarCardShown()
+        assertNull(other.carCard)
+        assertEquals(Nickname.ICE_VEINS, other.card)
+    }
+
+    @Test
+    fun switchedOffOrErasedNothingWaitsForTheCar() {
+        val off = arrived()
+        off.cruise(16)
+        off.tracker.isOn = false
+        assertNull(off.carCard)
+        assertFalse(off.tracker.isCarCardKept(Nickname.ICE_VEINS))
+        assertEquals(Nickname.ICE_VEINS, off.saves.last().seenInCar)
+        off.tracker.isOn = true
+        off.park()
+        assertNull(off.carCard)
+
+        val erased = arrived()
+        erased.cruise(16)
+        erased.tracker.erase()
+        assertNull(erased.carCard)
+        assertFalse(erased.tracker.isCarCardKept(Nickname.ICE_VEINS))
+        erased.park()
+        assertNull(erased.carCard)
+    }
+
     // --- off, erase, file --------------------------------------------------------------------------
 
     @Test
@@ -826,10 +1051,36 @@ class DrivingHabitsTest {
         val seen = habits.copy(seen = Nickname.LEAD_FOOT)
         file.write(seen)
         assertEquals(seen, file.read())
+        val seenInCar = habits.copy(seenInCar = Nickname.LEAD_FOOT)
+        file.write(seenInCar)
+        assertEquals(seenInCar, file.read())
         assertEquals(listOf("habits"), folder.root.list()!!.toList())
         file.delete()
         assertEquals(DrivingHabits(), file.read())
         assertEquals(0, folder.root.list()!!.size)
+    }
+
+    /** Written by the version before the car's screen: everything he has driven for has to stay. */
+    @Test
+    fun olderFileKeepsAllThatWasLearned() {
+        val path = folder.root.resolve("habits")
+        val old = "driving-habits 2\n131.5\n120.25\n3.5\n2.25\n1.0\n4000.0\n812.5\n7200.75\n" +
+            "ROAD_CAPTAIN\nROAD_CAPTAIN\nend"
+        path.writeText(old)
+        val totals = HabitTotals(131.5, 120.25, 3.5, 2.25, 1.0, 4_000.0, 812.5, 7_200.75)
+        val habits = DrivingHabits(totals, Nickname.ROAD_CAPTAIN, Nickname.ROAD_CAPTAIN, null)
+        assertEquals(habits, DrivingHabitsFile(path).read())
+        path.writeText(old.replace("ROAD_CAPTAIN\nend", "-\nend"))
+        assertEquals(habits.copy(seen = null), DrivingHabitsFile(path).read())
+        // Dismissed on the phone long ago, and new to the car.
+        val car = Car(habits)
+        car.connect()
+        car.cruise(6)
+        assertEquals(car.tracker.habits.nickname, car.carCard)
+        car.tracker.onCarCardShown()
+        DrivingHabitsFile(path).write(car.saves.last())
+        assertEquals(car.tracker.habits, DrivingHabitsFile(path).read())
+        assertEquals(totals, DrivingHabitsFile(path).read().totals)
     }
 
     @Test
@@ -841,7 +1092,8 @@ class DrivingHabitsTest {
         val damaged = listOf(
             "",
             good.dropLast(4),
-            good.replace("driving-habits 2", "driving-habits 1"),
+            good.replace("driving-habits 3", "driving-habits 1"),
+            good.replace("driving-habits 3", "driving-habits 2"),
             good.replace("ICE_VEINS", "NOBODY"),
             good.replaceFirst("100.0", "NaN"),
             good.replaceFirst("100.0", "-1"),
