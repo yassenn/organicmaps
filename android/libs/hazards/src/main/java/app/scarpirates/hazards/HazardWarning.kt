@@ -11,6 +11,8 @@ data class HazardWarning @JvmOverloads constructor(
   val speedLimitMps: Double?,
   /** A zone whose own place is a best estimate only ([Hazard.approxM]). */
   val isApproximate: Boolean = false,
+  /** Which country's sign to show. */
+  val isMoroccan: Boolean = false,
 ) {
   companion object {
     private const val STEP_M = 50
@@ -28,7 +30,14 @@ data class HazardWarning @JvmOverloads constructor(
         shown != null && shown.zoneKm == null && Math.abs(alert.distanceM - shown.distanceM) < KEEP_M -> shown.distanceM
         else -> maxOf(1, Math.round(alert.distanceM / STEP_M).toInt()) * STEP_M
       }
-      return HazardWarning(WatchedZone.shownType(alert.hazard), distanceM, zoneKm, speedLimitMps, alert.hazard.isApproximate)
+      return HazardWarning(
+        WatchedZone.shownType(alert.hazard),
+        distanceM,
+        zoneKm,
+        speedLimitMps,
+        alert.hazard.isApproximate,
+        HazardSigns.isMoroccan(alert.hazard.lat, alert.hazard.lon),
+      )
     }
   }
 }

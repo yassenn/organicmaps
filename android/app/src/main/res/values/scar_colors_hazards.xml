@@ -5,26 +5,12 @@
        and even there no orange (hue 20-45) is used. -->
   <color name="scar_severity_critical">#FFC62828</color>
   <color name="scar_severity_warning">#FFB02A22</color>
-  <color name="scar_severity_caution">#FF77671E</color>
-  <color name="scar_severity_info">#FF1565C0</color>
   <color name="scar_severity_neutral">#FF546E7A</color>
   <color name="scar_marker_camera">#FF2E7D32</color>
-  <color name="scar_marker_red_light">#FFAD1457</color>
   <!-- Official radar zones; same purple as route_highlights::kPossibleRadarColor (native). -->
   <!-- The "Radar here" button: that purple, darker, for white letters on it. -->
   <color name="scar_radar_here_fill">#FF7A1FC2</color>
   <color name="scar_marker_possible_radar">#FFAB47FF</color>
-  <color name="scar_hazard_glyph">#FFFFFFFF</color>
   <color name="scar_donation_action">#FF0B5D2E</color>
   <color name="scar_status_text">#FF77671E</color>
-
-  <!-- SCA-180 Rev 3 §R9/§R2 — report-chip tokens mapped onto the Waze report palette
-       (scar_report_*). The six frozen severity tokens above keep their glyph+label
-       pairing (never hue-only). R2: the chip_* tokens are the low-alpha *fill* behind
-       the saturated scar_report_* glyph in the report sheet rows. -->
-  <color name="scar_report_chip_hazard">#38FFC400</color>
-  <color name="scar_report_chip_jam">#38FF5252</color>
-  <color name="scar_report_chip_police">#381AB3FF</color>
-  <color name="scar_report_chip_possible_radar">#38AB47FF</color>
-  <color name="scar_report_chip_closure">#38FEB87F</color>
 </resources>

@@ -6,13 +6,16 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.car.app.Screen;
+import androidx.car.app.model.CarIcon;
 import androidx.car.app.navigation.model.MessageInfo;
 import androidx.car.app.navigation.model.NavigationTemplate;
+import androidx.core.graphics.drawable.IconCompat;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 import app.organicmaps.car.R;
 import app.organicmaps.sdk.util.StringUtils;
 import app.scarpirates.hazards.HazardAlertService;
+import app.scarpirates.hazards.HazardSigns;
 import app.scarpirates.hazards.HazardTypeKt;
 import app.scarpirates.hazards.HazardWarning;
 import java.util.Objects;
@@ -86,7 +89,9 @@ final class HazardWarningCard implements DefaultLifecycleObserver
                                                                      : R.string.hazards_warning_zone,
                                              warning.getZoneKm(), type)
                            : context.getString(R.string.hazards_warning_at, warning.getDistanceM(), type);
-    final MessageInfo.Builder builder = new MessageInfo.Builder(title);
+    final int sign = HazardSigns.of(warning);
+    final MessageInfo.Builder builder = new MessageInfo.Builder(title).setImage(
+        new CarIcon.Builder(IconCompat.createWithResource(context, sign)).build());
     if (speedLimit != null)
       builder.setText(context.getString(R.string.hazards_warning_speed_limit, speedLimit));
     return builder.build();

@@ -1,7 +1,6 @@
 package app.organicmaps.hazards
 
 import androidx.annotation.ColorRes
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import app.organicmaps.R
 import app.scarpirates.hazards.HazardType
@@ -13,10 +12,20 @@ sealed interface HazardLegendRow {
 
   /** Something drawn on the map that is not a type of its own (no spoken phrase). */
   data class Extra(
-    @DrawableRes val icon: Int,
+    val look: Look,
     @StringRes val name: Int,
     @StringRes val meaning: Int,
-  ) : HazardLegendRow
+  ) : HazardLegendRow {
+    enum class Look {
+      CAMERA,
+
+      /** The camera's sign on the green tile. */
+      CAMERA_OTHER_SIDE,
+
+      /** The orange Spanish sign. */
+      WATCHED_STRETCH,
+    }
+  }
 
   /** Title of a block of rows. */
   data class Header(@StringRes val title: Int) : HazardLegendRow
@@ -34,7 +43,7 @@ sealed interface HazardLegendRow {
 
 /**
  * The content of the legend: one row per [HazardType], two extra camera rows right after the fixed
- * camera, then the colours a route can take and the closing notes.
+ * camera and one after the mobile camera, then the colours a route can take and the closing notes.
  *
  * The `when` expressions are exhaustive: a new HazardType does not compile until it has a name, a
  * meaning and a spoken phrase. The spoken examples follow HazardAlertService.speech() and the
@@ -45,15 +54,23 @@ object HazardLegendRows {
   @JvmField
   val CAMERA_EXTRAS: List<HazardLegendRow.Extra> = listOf(
     HazardLegendRow.Extra(
-      R.drawable.scar_hazard_fixed_camera,
+      HazardLegendRow.Extra.Look.CAMERA,
       R.string.hazard_legend_name_average_speed_section,
       R.string.hazard_legend_meaning_average_speed_section,
     ),
     HazardLegendRow.Extra(
-      R.drawable.scar_hazard_camera_other_side,
+      HazardLegendRow.Extra.Look.CAMERA_OTHER_SIDE,
       R.string.hazard_legend_name_camera_other_side,
       R.string.hazard_legend_meaning_camera_other_side,
     ),
+  )
+
+  /** Spain's stretches watched by mobile radar, a kind of mobile camera with its own sign. */
+  @JvmField
+  val WATCHED_STRETCH = HazardLegendRow.Extra(
+    HazardLegendRow.Extra.Look.WATCHED_STRETCH,
+    R.string.hazard_legend_name_watched_stretch,
+    R.string.hazard_legend_meaning_watched_stretch,
   )
 
   /** Route colours, strongest first except the plain route: red, orange, yellow, purple. */
@@ -99,6 +116,7 @@ object HazardLegendRows {
     for (type in types) {
       rows.add(HazardLegendRow.Type(type))
       if (type == HazardType.FIXED_CAMERA) rows.addAll(CAMERA_EXTRAS)
+      if (type == HazardType.MOBILE_CAMERA) rows.add(WATCHED_STRETCH)
     }
     rows.add(HazardLegendRow.Note(R.string.hazard_legend_footer))
     rows.add(HazardLegendRow.Header(R.string.hazard_legend_route_title))

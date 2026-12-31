@@ -138,6 +138,8 @@
   <dimen name="nav_street_height">44dp</dimen>
   <dimen name="nav_street_left">104dp</dimen>
   <dimen name="nav_next_turn_frame">88dp</dimen>
+  <!-- Past the panel with the next turn. -->
+  <dimen name="truck_warning_margin_start">104dp</dimen>
   <dimen name="nav_next_turn_top">8dp</dimen>
   <dimen name="nav_next_turn_bottom">6dp</dimen>
   <dimen name="nav_next_turn_space">6dp</dimen>

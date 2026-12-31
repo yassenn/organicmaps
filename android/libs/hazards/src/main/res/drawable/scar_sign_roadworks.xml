@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Road sign roadworks, written by tools/python/scar_road_signs.py: change it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="40dp"
+  android:height="40dp"
+  android:viewportWidth="100"
+  android:viewportHeight="100">
+  <path
+    android:fillColor="#FFFFFF"
+    android:pathData="M44.14,15.62A7,7 0 0,1 55.86,15.62L92.14,81.38A7,7 0 0,1 85.88,92.00L14.12,92.00A7,7 0 0,1 7.86,81.38Z" />
+  <path
+    android:fillColor="#D8141C"
+    android:pathData="M44.99,17.71A6,6 0 0,1 55.01,17.71L89.87,81.09A6,6 0 0,1 84.49,90.20L15.51,90.20A6,6 0 0,1 10.13,81.09Z" />
+  <path
+    android:fillColor="#FFC20E"
+    android:pathData="M48.36,29.05A2,2 0 0,1 51.64,29.05L78.17,78.45A2,2 0 0,1 76.35,81.50L23.65,81.50A2,2 0 0,1 21.83,78.45Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M42.01 42.63a4.37 4.37 0 1 0 8.74 0a4.37 4.37 0 1 0 -8.74 0Z" />
+  <path
+    android:strokeColor="#1A1A1A"
+    android:strokeWidth="8.19"
+    android:strokeLineCap="round"
+    android:strokeLineJoin="round"
+    android:pathData="M43.65 50.04L38.19 61.74" />
+  <path
+    android:strokeColor="#1A1A1A"
+    android:strokeWidth="4.84"
+    android:strokeLineCap="round"
+    android:strokeLineJoin="round"
+    android:pathData="M38.97 63.3L44.43 70.32L42.48 80.46" />
+  <path
+    android:strokeColor="#1A1A1A"
+    android:strokeWidth="4.84"
+    android:strokeLineCap="round"
+    android:strokeLineJoin="round"
+    android:pathData="M37.41 63.3L34.68 71.88L29.61 80.46" />
+  <path
+    android:strokeColor="#1A1A1A"
+    android:strokeWidth="3.74"
+    android:strokeLineCap="round"
+    android:strokeLineJoin="round"
+    android:pathData="M44.82 50.82L51.06 59.01L46.77 64.08" />
+  <path
+    android:strokeColor="#1A1A1A"
+    android:strokeWidth="2.34"
+    android:strokeLineCap="round"
+    android:strokeLineJoin="round"
+    android:pathData="M42.48 57.84L60.03 72.66" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M57.77 70.01L64.32 72.97L60.81 76.95Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M55.74 81.24C57.3 76.56 60.42 73.83 64.32 72.27C68.22 71.57 72.12 76.56 74.46 81.24Z" />
+</vector>

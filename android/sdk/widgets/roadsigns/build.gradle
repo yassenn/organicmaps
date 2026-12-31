@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+}
+
+apply from: "${rootProject.rootDir}/groovy/common-config.gradle"
+apply from: "${rootProject.rootDir}/groovy/publishing.gradle"
+
+android {
+  namespace 'app.organicmaps.sdk.widgets.roadsigns'
+  // enableKotlin = true  // see app/build.gradle
+}
+
+dependencies {
+  implementation libs.androidx.annotation
+  implementation libs.androidx.core
+}
+
+Publish(project, [
+    'artifactId' : 'widgets.roadsigns',
+    'name'       : 'Organic Maps SDK. Road signs',
+    'description': 'A library that provides real road signs for the Organic Maps SDK'
+])

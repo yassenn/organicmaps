@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Road sign closure, written by tools/python/scar_road_signs.py: change it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="40dp"
+  android:height="40dp"
+  android:viewportWidth="100"
+  android:viewportHeight="100">
+  <path
+    android:fillColor="#FFFFFF"
+    android:pathData="M1,50a49,49 0 1,0 98,0a49,49 0 1,0 -98,0Z" />
+  <path
+    android:fillColor="#D8141C"
+    android:pathData="M3,50a47,47 0 1,0 94,0a47,47 0 1,0 -94,0Z" />
+  <path
+    android:fillColor="#FFFFFF"
+    android:pathData="M16,40.5h68v19h-68Z" />
+</vector>

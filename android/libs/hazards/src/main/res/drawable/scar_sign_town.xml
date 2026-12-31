@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Road sign town, written by tools/python/scar_road_signs.py: change it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="40dp"
+  android:height="40dp"
+  android:viewportWidth="100"
+  android:viewportHeight="100">
+  <path
+    android:fillColor="#FFFFFF"
+    android:pathData="M9,18h82a6,6 0 0,1 6,6v52a6,6 0 0,1 -6,6h-82a6,6 0 0,1 -6,-6v-52a6,6 0 0,1 6,-6Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M9.5,19.5h81a5,5 0 0,1 5,5v51a5,5 0 0,1 -5,5h-81a5,5 0 0,1 -5,-5v-51a5,5 0 0,1 5,-5Z" />
+  <path
+    android:fillColor="#FFFFFF"
+    android:pathData="M10,22h80a3,3 0 0,1 3,3v50a3,3 0 0,1 -3,3h-80a3,3 0 0,1 -3,-3v-50a3,3 0 0,1 3,-3Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M12,72V52L19,45L26,52V58H30V42H42V50L48,26L54,50V46L62,38L70,46V56H74V49L81,43L88,49V72Z" />
+</vector>

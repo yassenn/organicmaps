@@ -38,7 +38,6 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.IntentSenderRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.CallSuper;
-import androidx.annotation.ColorRes;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
@@ -65,7 +64,6 @@ import app.organicmaps.downloader.OnmapDownloader;
 import app.organicmaps.editor.EditorActivity;
 import app.organicmaps.editor.FeatureCategoryActivity;
 import app.organicmaps.editor.OsmLoginActivity;
-import app.organicmaps.hazards.HazardIcons;
 import app.organicmaps.help.HelpActivity;
 import app.organicmaps.intent.Factory;
 import app.organicmaps.intent.IntentProcessor;
@@ -157,6 +155,7 @@ import app.organicmaps.widget.FreeDriveSpeedPanel;
 import app.organicmaps.widget.RoadClosureFeeder;
 import app.organicmaps.widget.placepage.PlacePageController;
 import app.organicmaps.widget.placepage.PlacePageViewModel;
+import app.scarpirates.hazards.HazardSigns;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.ArrayList;
@@ -2921,18 +2920,19 @@ public class MwmActivity extends BaseMwmFragmentActivity
    */
   private enum HazardReportCategory
   {
-    CAMERAS(R.string.scar_report_category_cameras, R.drawable.ic_scar_type_fixed_camera),
-    POLICE(R.string.scar_report_category_police, R.drawable.ic_scar_type_police),
-    ROAD(R.string.scar_report_category_road, R.drawable.ic_scar_type_accident),
-    TRAFFIC(R.string.scar_report_category_traffic, R.drawable.ic_scar_type_traffic_jam);
+    CAMERAS(R.string.scar_report_category_cameras, HazardType.FIXED_CAMERA),
+    POLICE(R.string.scar_report_category_police, HazardType.POLICE),
+    ROAD(R.string.scar_report_category_road, HazardType.ACCIDENT),
+    TRAFFIC(R.string.scar_report_category_traffic, HazardType.TRAFFIC_JAM);
 
     final int titleRes;
-    final int iconRes;
+    /** The type whose road sign stands for the category. */
+    final HazardType type;
 
-    HazardReportCategory(int titleRes, int iconRes)
+    HazardReportCategory(int titleRes, HazardType type)
     {
       this.titleRes = titleRes;
-      this.iconRes = iconRes;
+      this.type = type;
     }
   }
 
@@ -2954,9 +2954,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     final ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
     for (final HazardReportCategory category : HazardReportCategory.values())
-      items.add(MenuBottomSheetItem.withChip(category.titleRes, category.iconRes,
-                                             categoryChipRes(category), categoryChipFillRes(category),
-                                             () -> onHazardCategorySelected(category)));
+      items.add(MenuBottomSheetItem.withPicture(category.titleRes, hazardSignRes(category.type),
+                                                () -> onHazardCategorySelected(category)));
     return items;
   }
 
@@ -2975,9 +2974,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     if (mPendingCategory == null)
       return items;
     for (final HazardType type : subtypesOf(mPendingCategory))
-      items.add(MenuBottomSheetItem.withChip(reportTitleRes(type), hazardIconRes(type),
-                                             hazardReportChipRes(type), hazardReportChipFillRes(type),
-                                             () -> onHazardSubtypeSelected(type)));
+      items.add(MenuBottomSheetItem.withPicture(reportTitleRes(type), hazardSignRes(type),
+                                                () -> onHazardSubtypeSelected(type)));
     return items;
   }
 
@@ -2994,8 +2992,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     final ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
     if (mPendingType == null)
       return items;
-    items.add(MenuBottomSheetItem.primary(R.string.scar_report_send, hazardIconRes(mPendingType),
-                                          this::confirmHazardReport));
+    items.add(
+        MenuBottomSheetItem.primary(R.string.scar_report_send, hazardSignRes(mPendingType), this::confirmHazardReport));
     items.add(new MenuBottomSheetItem(R.string.cancel, R.drawable.ic_close, this::cancelHazardReport));
     return items;
   }
@@ -3104,80 +3102,13 @@ public class MwmActivity extends BaseMwmFragmentActivity
     };
   }
 
+  /** The road sign of the country the driver is in. */
   @DrawableRes
-  private static int hazardIconRes(@NonNull HazardType type)
+  private int hazardSignRes(@NonNull HazardType type)
   {
-    return HazardIcons.report(type);
-  }
-
-  /**
-   * R2 — the per-type report-chip glyph colour from the SCA-180 visual board: cameras and
-   * police are report_police (Blue400), accident is report_closure (Orange300), hazardous is
-   * report_hazard (Yellow500), traffic is report_jam (Red500).
-   */
-  @ColorRes
-  private static int hazardReportChipRes(@NonNull HazardType type)
-  {
-    return switch (type)
-    {
-      case FIXED_CAMERA, MOBILE_CAMERA, POLICE -> R.color.scar_report_police;
-      case RED_LIGHT_CAMERA -> R.color.scar_report_police;
-      case ACCIDENT -> R.color.scar_report_closure;
-      case HAZARD -> R.color.scar_report_hazard;
-      case TRAFFIC_JAM -> R.color.scar_report_jam;
-      case ROADWORKS -> R.color.scar_report_closure;
-      case CLOSURE -> R.color.scar_report_jam;
-      case WEATHER -> R.color.scar_report_hazard;
-      case OBSTACLE -> R.color.scar_report_hazard;
-      case DANGER_ZONE -> R.color.scar_report_hazard;
-      case SURVEILLANCE_CAMERA -> R.color.scar_report_police;
-      case POSSIBLE_RADAR -> R.color.scar_marker_possible_radar;
-    };
-  }
-
-  /** R2 — the matching low-alpha chip fill token for a hazard type. */
-  @ColorRes
-  private static int hazardReportChipFillRes(@NonNull HazardType type)
-  {
-    return switch (type)
-    {
-      case FIXED_CAMERA, MOBILE_CAMERA, POLICE -> R.color.scar_report_chip_police;
-      case RED_LIGHT_CAMERA -> R.color.scar_report_chip_police;
-      case ACCIDENT -> R.color.scar_report_chip_closure;
-      case HAZARD -> R.color.scar_report_chip_hazard;
-      case TRAFFIC_JAM -> R.color.scar_report_chip_jam;
-      case ROADWORKS -> R.color.scar_report_chip_closure;
-      case CLOSURE -> R.color.scar_report_chip_jam;
-      case WEATHER -> R.color.scar_report_chip_hazard;
-      case OBSTACLE -> R.color.scar_report_chip_hazard;
-      case DANGER_ZONE -> R.color.scar_report_chip_hazard;
-      case SURVEILLANCE_CAMERA -> R.color.scar_report_chip_police;
-      case POSSIBLE_RADAR -> R.color.scar_report_chip_possible_radar;
-    };
-  }
-
-  /** R2 — the category chip glyph colour (a member of the category sets the hue). */
-  @ColorRes
-  private static int categoryChipRes(@NonNull HazardReportCategory category)
-  {
-    return switch (category)
-    {
-      case CAMERAS, POLICE -> R.color.scar_report_police;
-      case ROAD -> R.color.scar_report_closure;
-      case TRAFFIC -> R.color.scar_report_jam;
-    };
-  }
-
-  /** R2 — the matching low-alpha chip fill token for a report category. */
-  @ColorRes
-  private static int categoryChipFillRes(@NonNull HazardReportCategory category)
-  {
-    return switch (category)
-    {
-      case CAMERAS, POLICE -> R.color.scar_report_chip_police;
-      case ROAD -> R.color.scar_report_chip_closure;
-      case TRAFFIC -> R.color.scar_report_chip_jam;
-    };
+    final Location location = MwmApplication.from(this).getLocationHelper().getSavedLocation();
+    return HazardSigns.of(type,
+                          location != null && HazardSigns.isMoroccan(location.getLatitude(), location.getLongitude()));
   }
 
   @Override

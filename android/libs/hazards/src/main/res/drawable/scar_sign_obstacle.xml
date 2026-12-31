@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Road sign obstacle, written by tools/python/scar_road_signs.py: change it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="40dp"
+  android:height="40dp"
+  android:viewportWidth="100"
+  android:viewportHeight="100">
+  <path
+    android:fillColor="#FFFFFF"
+    android:pathData="M44.14,15.62A7,7 0 0,1 55.86,15.62L92.14,81.38A7,7 0 0,1 85.88,92.00L14.12,92.00A7,7 0 0,1 7.86,81.38Z" />
+  <path
+    android:fillColor="#D8141C"
+    android:pathData="M44.99,17.71A6,6 0 0,1 55.01,17.71L89.87,81.09A6,6 0 0,1 84.49,90.20L15.51,90.20A6,6 0 0,1 10.13,81.09Z" />
+  <path
+    android:fillColor="#FFFFFF"
+    android:pathData="M48.36,29.05A2,2 0 0,1 51.64,29.05L78.17,78.45A2,2 0 0,1 76.35,81.50L23.65,81.50A2,2 0 0,1 21.83,78.45Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M36,40L41,52L38,58L45,66L43,73L52,83H22V79C27,62 30,50 36,40Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M49,46L55,44L58,49L54,54L49,52Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M55,59L62,57L66,63L61,69L55,66Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M63,75L72,73L77,79L74,83H62L60,79Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M46.5,57.5L50.5,56.5L52,60L48.5,62Z" />
+</vector>

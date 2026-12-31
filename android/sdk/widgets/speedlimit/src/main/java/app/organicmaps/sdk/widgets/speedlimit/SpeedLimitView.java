@@ -6,13 +6,13 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
-import android.graphics.Typeface;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import app.organicmaps.sdk.widgets.roadsigns.RoadSignFont;
 
 public class SpeedLimitView extends View
 {
@@ -29,7 +29,9 @@ public class SpeedLimitView extends View
     @ColorInt
     int TEXT_ALERT_COLOR = Color.WHITE;
 
-    float BORDER_WIDTH_RATIO = 0.1f;
+    // The proportions of the real sign: a thin white edge around the red ring.
+    float BORDER_WIDTH_RATIO = 0.12f;
+    float RIM_WIDTH_RATIO = 0.02f;
   }
 
   @ColorInt
@@ -103,7 +105,7 @@ public class SpeedLimitView extends View
     mTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     mTextPaint.setColor(mTextColor);
     mTextPaint.setTextAlign(Paint.Align.CENTER);
-    mTextPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+    mTextPaint.setTypeface(RoadSignFont.get(context));
   }
 
   public void setSpeedLimit(final int speedLimit, boolean alert)
@@ -150,12 +152,13 @@ public class SpeedLimitView extends View
 
   private void drawSign(@NonNull Canvas canvas, float cx, float cy, boolean alert)
   {
-    if (alert)
-      mSignBackgroundPaint.setColor(mAlertColor);
-    else
-      mSignBackgroundPaint.setColor(mBackgroundColor);
-
+    mSignBackgroundPaint.setColor(mBackgroundColor);
     canvas.drawCircle(cx, cy, mBackgroundRadius, mSignBackgroundPaint);
+    if (alert)
+    {
+      mSignBackgroundPaint.setColor(mAlertColor);
+      canvas.drawCircle(cx, cy, mBorderRadius + mBorderWidth / 2, mSignBackgroundPaint);
+    }
     if (!alert)
     {
       mSignBorderPaint.setStrokeWidth(mBorderWidth);
@@ -208,7 +211,7 @@ public class SpeedLimitView extends View
     mHeight = (float) h - paddingY;
     mBackgroundRadius = Math.min(mWidth, mHeight) / 2;
     mBorderWidth = mBackgroundRadius * 2 * DefaultValues.BORDER_WIDTH_RATIO;
-    mBorderRadius = mBackgroundRadius - mBorderWidth / 2;
+    mBorderRadius = mBackgroundRadius * (1 - 2 * DefaultValues.RIM_WIDTH_RATIO) - mBorderWidth / 2;
     configureTextSize();
   }
 

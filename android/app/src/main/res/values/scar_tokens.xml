@@ -18,10 +18,6 @@
   <!-- SCA-228 (spec check 4) — accessible accent-blue for TEXT on the light surface (#F2F5F8).
        Same hue as the accent, dark enough for WCAG AA body text: #0059B3 on #F2F5F8 = 6.2:1. -->
   <color name="scar_text_accent">#FF0059B3</color>
-  <color name="scar_report_hazard">#FFC400</color>
-  <color name="scar_report_jam">#FF5252</color>
-  <color name="scar_report_police">#1AB3FF</color>
-  <color name="scar_report_closure">#FEB87F</color>
   <color name="scar_surface">#F2F4F7</color>
   <color name="scar_separator">#E8EAED</color>
 

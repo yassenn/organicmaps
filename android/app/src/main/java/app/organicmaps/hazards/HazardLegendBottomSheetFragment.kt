@@ -12,14 +12,17 @@ import androidx.core.widget.ImageViewCompat
 import androidx.fragment.app.FragmentManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import app.organicmaps.MwmApplication
 import app.organicmaps.R
+import app.scarpirates.hazards.HazardSigns
+import app.scarpirates.hazards.HazardType
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 
 /**
  * "What the map shows" — the hazard legend bottom sheet (SCA-54 Rev 10 §6).
  *
- * The rows come from [HazardLegendRows.all]: one row per hazard type (glyph on its plate, name,
- * meaning, the spoken phrase in quotes), two extra camera rows, then the block "Colours on the
+ * The rows come from [HazardLegendRows.all]: one row per hazard type (its road sign, name,
+ * meaning, the spoken phrase in quotes), three extra camera rows, then the block "Colours on the
  * route" with one swatch row per colour. Everything, the closing notes included, is in the one
  * scrolling list, so nothing is cut off on a small screen.
  *
@@ -37,10 +40,16 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
 
         val list = view.findViewById<RecyclerView>(R.id.hazardLegendList)
         list.layoutManager = LinearLayoutManager(requireContext())
-        list.adapter = HazardLegendAdapter(HazardLegendRows.all())
+        list.adapter = HazardLegendAdapter(HazardLegendRows.all(), isInMorocco())
     }
 
-    private class HazardLegendAdapter(private val rows: List<HazardLegendRow>) :
+    /** The signs of the country the driver is in. */
+    private fun isInMorocco(): Boolean {
+        val location = MwmApplication.from(requireContext()).locationHelper.savedLocation ?: return false
+        return HazardSigns.isMoroccan(location.latitude, location.longitude)
+    }
+
+    private class HazardLegendAdapter(private val rows: List<HazardLegendRow>, private val isMoroccan: Boolean) :
         RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
         // One view type per kind of row, so a recycled swatch row never becomes an icon row.
@@ -66,7 +75,7 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             when (val row = rows[position]) {
                 is HazardLegendRow.Type -> {
                     holder as RowHolder
-                    holder.icon.setImageResource(HazardIcons.legend(row.type))
+                    holder.icon.setImageResource(signOf(row.type))
                     holder.name.setText(HazardLegendRows.nameOf(row.type))
                     holder.meaning.setText(HazardLegendRows.meaningOf(row.type))
                     // Spoken phrase in typographic quotes; the words are the voice words.
@@ -75,7 +84,13 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
                 }
                 is HazardLegendRow.Extra -> {
                     holder as RowHolder
-                    holder.icon.setImageResource(row.icon)
+                    holder.icon.setImageResource(
+                        if (row.look == HazardLegendRow.Extra.Look.WATCHED_STRETCH) HazardSigns.of(HazardType.POSSIBLE_RADAR, false)
+                        else HazardSigns.of(HazardType.FIXED_CAMERA, isMoroccan))
+                    val isOtherSide = row.look == HazardLegendRow.Extra.Look.CAMERA_OTHER_SIDE
+                    holder.icon.setBackgroundResource(if (isOtherSide) R.drawable.bg_scar_other_side else 0)
+                    val edge = if (isOtherSide) context.resources.getDimensionPixelSize(R.dimen.scar_space_1) else 0
+                    holder.icon.setPadding(edge, edge, edge, edge)
                     holder.name.setText(row.name)
                     holder.meaning.setText(row.meaning)
                     holder.says.visibility = View.GONE
@@ -93,6 +108,10 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
                 is HazardLegendRow.Note -> (holder as TextHolder).text.setText(row.text)
             }
         }
+
+        /** The official radar zones, which that row is about, are Moroccan. */
+        private fun signOf(type: HazardType): Int =
+            HazardSigns.of(type, isMoroccan || type == HazardType.POSSIBLE_RADAR)
 
         override fun getItemCount(): Int = rows.size
 

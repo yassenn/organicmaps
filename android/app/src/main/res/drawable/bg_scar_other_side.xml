@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Behind a camera's sign: it watches the other side. The map draws the same green tile. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+  <solid android:color="@color/scar_marker_camera" />
+  <corners android:radius="5dp" />
+</shape>

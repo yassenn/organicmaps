@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Road sign possible_radar_es, written by tools/python/scar_road_signs.py: change it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="40dp"
+  android:height="40dp"
+  android:viewportWidth="100"
+  android:viewportHeight="100">
+  <path
+    android:fillColor="#FFFFFF"
+    android:pathData="M9,14h82a6,6 0 0,1 6,6v60a6,6 0 0,1 -6,6h-82a6,6 0 0,1 -6,-6v-60a6,6 0 0,1 6,-6Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M9.5,15.5h81a5,5 0 0,1 5,5v59a5,5 0 0,1 -5,5h-81a5,5 0 0,1 -5,-5v-59a5,5 0 0,1 5,-5Z" />
+  <path
+    android:fillColor="#F58220"
+    android:pathData="M10,18h80a3,3 0 0,1 3,3v58a3,3 0 0,1 -3,3h-80a3,3 0 0,1 -3,-3v-58a3,3 0 0,1 3,-3Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M10.58 50a3.42 3.42 0 1 0 6.84 0a3.42 3.42 0 1 0 -6.84 0Z" />
+  <path
+    android:strokeColor="#1A1A1A"
+    android:strokeWidth="3.23"
+    android:strokeLineCap="round"
+    android:strokeLineJoin="round"
+    android:pathData="M21.06 43.64A9.5 9.5 0 0 1 21.06 56.36" />
+  <path
+    android:strokeColor="#1A1A1A"
+    android:strokeWidth="3.23"
+    android:strokeLineCap="round"
+    android:strokeLineJoin="round"
+    android:pathData="M26.36 38.88A16.62 16.62 0 0 1 26.36 61.12" />
+  <path
+    android:strokeColor="#1A1A1A"
+    android:strokeWidth="3.23"
+    android:strokeLineCap="round"
+    android:strokeLineJoin="round"
+    android:pathData="M31.65 34.11A23.75 23.75 0 0 1 31.65 65.89" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M48.96 53.24C49.58 52.43 50.2 52 51.44 52H61.36C62.6 52 63.22 52.43 63.84 53.24L66.63 59.44C68.18 60.06 68.8 61.3 68.8 63.16V69.36H44V63.16C44 61.3 44.62 60.06 46.17 59.44Z" />
+  <path
+    android:fillColor="#F58220"
+    android:pathData="M51.13 54.48H61.67L63.84 59.44H48.96Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M46.17 68.74h3.1a0.93 0.93 0 0 1 0.93 0.93v2.48a0.93 0.93 0 0 1 -0.93 0.93h-3.1a0.93 0.93 0 0 1 -0.93 -0.93v-2.48a0.93 0.93 0 0 1 0.93 -0.93ZM63.53 68.74h3.1a0.93 0.93 0 0 1 0.93 0.93v2.48a0.93 0.93 0 0 1 -0.93 0.93h-3.1a0.93 0.93 0 0 1 -0.93 -0.93v-2.48a0.93 0.93 0 0 1 0.93 -0.93Z" />
+  <path
+    android:fillColor="#F58220"
+    android:pathData="M46.6 63.78a1.74 1.74 0 1 0 3.47 0a1.74 1.74 0 1 0 -3.47 0ZM62.72 63.78a1.74 1.74 0 1 0 3.47 0a1.74 1.74 0 1 0 -3.47 0Z" />
+  <path
+    android:fillColor="#F58220"
+    android:pathData="M52.68 63.16h7.44v1.49h-7.44Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M57.54 26H84.2V39.64H57.54ZM56.3 29.1V39.64H47.62C47.25 39.64 47 39.39 47 39.02V34.68L49.79 29.84C50.1 29.35 50.47 29.1 51.09 29.1Z" />
+  <path
+    android:fillColor="#F58220"
+    android:pathData="M51.22 30.46H54.75V34.06H49.23Z" />
+  <path
+    android:fillColor="#F58220"
+    android:pathData="M48.49 39.95a4.09 4.09 0 1 0 8.18 0a4.09 4.09 0 1 0 -8.18 0ZM73.29 39.95a4.09 4.09 0 1 0 8.18 0a4.09 4.09 0 1 0 -8.18 0Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M49.48 39.95a3.1 3.1 0 1 0 6.2 0a3.1 3.1 0 1 0 -6.2 0ZM74.28 39.95a3.1 3.1 0 1 0 6.2 0a3.1 3.1 0 1 0 -6.2 0Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M78.74 51.02a3.02 3.02 0 1 0 6.05 0a3.02 3.02 0 1 0 -6.05 0Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M78.88 54.48H84.64L87.52 60.96L85.79 61.97L84.28 59.52V65.28H79.24V59.52L77.73 61.97L76 60.96Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M81.76 63.84h0a1.73 1.73 0 0 1 1.73 1.73v5.18a1.73 1.73 0 0 1 -1.73 1.73h0a1.73 1.73 0 0 1 -1.73 -1.73v-5.18a1.73 1.73 0 0 1 1.73 -1.73Z" />
+  <path
+    android:fillColor="#F58220"
+    android:pathData="M80.1 61.68a1.66 1.66 0 1 0 3.31 0a1.66 1.66 0 1 0 -3.31 0Z" />
+</vector>

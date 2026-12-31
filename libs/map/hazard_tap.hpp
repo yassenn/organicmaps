@@ -12,8 +12,8 @@ class HazardMark;
 /// looked at here: Framework::FindDriversHazardMark finds them, before this and in any state.
 namespace hazard_tap
 {
-/// Half the side of the camera tile drawn on the map, dp (see HazardMark).
-double constexpr kCameraTileHalfSize = 12.0;
+/// Half the width of the camera sign drawn on the map, dp (see HazardMark).
+double constexpr kCameraTileHalfSize = 17.0;
 
 struct State
 {

@@ -438,11 +438,94 @@ public:
   {}
 };
 
-class SpainRoadShieldParser : public DefaultTypeRoadShieldParser
+// Colours of the number plates on Spanish roads. The green (second level) and yellow (local) plates of the
+// regions can't be told from the number everywhere, so all regional and local roads get the orange one.
+class SpainRoadShieldParser : public RoadShieldParser
 {
 public:
-  explicit SpainRoadShieldParser(std::string const & baseRoadNumber)
-    : DefaultTypeRoadShieldParser(baseRoadNumber, RoadShieldType::Generic_Blue)
+  explicit SpainRoadShieldParser(std::string const & baseRoadNumber) : RoadShieldParser(baseRoadNumber) {}
+
+  RoadShield ParseRoadShield(std::string_view rawText) const override
+  {
+    if (rawText.size() > kMaxRoadShieldBytesSize)
+      return RoadShield();
+    return RoadShield(GetType(rawText), rawText);
+  }
+
+private:
+  // Regional networks where one or two digits don't mean a motorway, with those that are.
+  struct MixedNetwork
+  {
+    std::string_view m_prefix;
+    buffer_vector<uint8_t, 8> m_motorways;
+  };
+
+  static RoadShieldType GetType(std::string_view ref)
+  {
+    size_t prefixSize = 0;
+    while (prefixSize < ref.size() && std::isalpha(static_cast<unsigned char>(ref[prefixSize])))
+      ++prefixSize;
+    std::string prefix(ref.substr(0, prefixSize));
+    strings::AsciiToUpper(prefix);
+    if (prefix.empty())
+      return RoadShieldType::Default;
+    if (prefix == "N")  // Also the old radial roads, like N-VI.
+      return RoadShieldType::Generic_Red;
+
+    ref.remove_prefix(prefixSize);
+    if (!ref.empty() && (ref[0] == '-' || ref[0] == ' '))
+      ref.remove_prefix(1);
+    if (prefix == "EX" && ref.starts_with('A'))  // EX-A1, a motorway of Extremadura.
+      return RoadShieldType::Generic_Blue;
+
+    size_t digits = 0;
+    uint32_t number = 0;
+    for (; digits < ref.size() && strings::IsASCIIDigit(ref[digits]); ++digits)
+      number = number * 10 + (ref[digits] - '0');
+    if (digits == 0)
+      return prefix == "AS" && ref.starts_with('I') ? RoadShieldType::Generic_Blue : RoadShieldType::Default;
+
+    if (prefix == "E")
+      return RoadShieldType::Generic_Green;
+    if (prefix == "AP")
+      return RoadShieldType::Generic_Blue;
+    if (digits > 2)
+      return RoadShieldType::Generic_Orange;
+
+    static std::array<MixedNetwork, 12> const kMixedNetworks = {{
+        {"C", {16, 17, 25, 31, 32, 33, 58, 60}},
+        {"CV", {10, 30, 31, 32, 33, 35, 36}},
+        {"MA", {1, 13, 19, 20}},  // Mallorca (Ma-1); the ring of Malaga (MA-20) is also a motorway.
+        {"GC", {1, 2, 3, 4, 5, 31}},
+        {"TF", {1, 2, 5}},
+        {"AS", {}},  // Its motorways are AS-I to AS-III.
+        {"ME", {}},
+        {"LZ", {}},
+        {"FV", {}},
+        {"LP", {}},
+        {"HI", {}},
+        {"GM", {}},
+    }};
+    for (auto const & network : kMixedNetworks)
+      if (network.m_prefix == prefix)
+        return base::IsExist(network.m_motorways, number) ? RoadShieldType::Generic_Blue
+                                                          : RoadShieldType::Generic_Orange;
+    return RoadShieldType::Generic_Blue;
+  }
+};
+
+// Number plates of the Moroccan order 2805-14: blue motorways, red national, yellow regional, white provincial.
+class MoroccoRoadShieldParser : public SimpleRoadShieldParser
+{
+public:
+  explicit MoroccoRoadShieldParser(std::string const & baseRoadNumber)
+    : SimpleRoadShieldParser(baseRoadNumber, {{"RN", RoadShieldType::Generic_Red},
+                                              {"RR", RoadShieldType::Generic_Orange},
+                                              {"RP", RoadShieldType::Generic_White},
+                                              {"A", RoadShieldType::Generic_Blue},
+                                              {"N", RoadShieldType::Generic_Red},
+                                              {"R", RoadShieldType::Generic_Orange},
+                                              {"P", RoadShieldType::Generic_White}})
   {}
 };
 
@@ -683,6 +766,8 @@ RoadShieldsSetT GetRoadShields(std::string_view mwmName, std::string const & roa
     return GermanyRoadShieldParser(roadNumber).GetRoadShields();
   if (mwmName == "Spain")
     return SpainRoadShieldParser(roadNumber).GetRoadShields();
+  if (mwmName == "Morocco")
+    return MoroccoRoadShieldParser(roadNumber).GetRoadShields();
   if (mwmName == "Ukraine")
     return UkraineRoadShieldParser(roadNumber).GetRoadShields();
   if (mwmName == "Belarus")

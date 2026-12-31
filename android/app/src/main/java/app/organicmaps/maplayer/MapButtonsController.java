@@ -20,6 +20,7 @@ import android.widget.ImageView;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
@@ -63,6 +64,7 @@ import app.scarpirates.hazards.HazardRouteFilter;
 import app.scarpirates.hazards.HazardMapLayer;
 import app.scarpirates.hazards.HazardReporter;
 import app.scarpirates.hazards.HazardSettings;
+import app.scarpirates.hazards.HazardSigns;
 import app.scarpirates.hazards.HazardStore;
 import app.scarpirates.hazards.HazardTimes;
 import app.scarpirates.hazards.HazardType;
@@ -113,8 +115,10 @@ public class MapButtonsController extends Fragment
   @Nullable
   private TextView mCapsuleText;
   @Nullable
-  // A plain <View> dot in the capsule layout; tinted per severity.
+  // Neutral dot of the idle capsule; the road sign takes its place while a warning applies.
   private View mCapsuleDot;
+  @Nullable
+  private ImageView mCapsuleSign;
   private final HazardAlertService.Listener mHazardAlertListener = this::onHazardAlert;
   private final Handler mCapsuleHandler = new Handler(Looper.getMainLooper());
   private static final long CAPSULE_ACTIVE_MS = 8000L;
@@ -385,6 +389,10 @@ public class MapButtonsController extends Fragment
       return;
     mCapsuleText = mHazardCapsule.findViewById(R.id.scar_capsule_text);
     mCapsuleDot = mHazardCapsule.findViewById(R.id.scar_capsule_dot);
+    mCapsuleSign = mHazardCapsule.findViewById(R.id.scar_capsule_sign);
+    if (mCapsuleDot != null)
+      mCapsuleDot.setBackgroundTintList(
+          ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.scar_severity_neutral)));
     mHazardCapsule.setOnClickListener(v -> SettingsActivity.startForHazards(requireContext()));
     final View info = mHazardCapsule.findViewById(R.id.scar_capsule_info);
     if (info != null)
@@ -438,14 +446,14 @@ public class MapButtonsController extends Fragment
   private void onHazardAlert(@NonNull HazardAlert alert)
   {
     // The capsule is free-driving chrome only; the direction question is asked in both layouts.
-    if (mCapsuleText != null && mCapsuleDot != null)
+    if (mCapsuleText != null && mCapsuleDot != null && mCapsuleSign != null)
     {
-      final HazardType type = WatchedZone.shownType(alert.getHazard());
       mCapsuleText.setText(alertText(requireContext(), alert));
       // R8 — keep the clickable capsule's accessibility label in sync with what it announces.
       mHazardCapsule.setContentDescription(mCapsuleText.getText());
-      mCapsuleDot.setBackgroundTintList(
-          ColorStateList.valueOf(ContextCompat.getColor(requireContext(), dotColorRes(type))));
+      mCapsuleSign.setImageResource(HazardSigns.of(alert.getHazard()));
+      UiUtils.show(mCapsuleSign);
+      UiUtils.hide(mCapsuleDot);
       mCapsuleHandler.removeCallbacksAndMessages(null);
       mCapsuleHandler.postDelayed(this::resetHazardCapsule, CAPSULE_ACTIVE_MS);
     }
@@ -464,6 +472,7 @@ public class MapButtonsController extends Fragment
     final TextView text = card.findViewById(R.id.scar_alerter_text);
     if (text != null)
       text.setText(alertText(requireContext(), alert));
+    showSign(card, R.id.scar_alerter_sign, alert);
     card.setVisibility(View.VISIBLE);
     keepRadarHereClear();
     updateBuildVersion();
@@ -563,6 +572,7 @@ public class MapButtonsController extends Fragment
     final TextView text = card.findViewById(R.id.scar_direction_text);
     if (text != null)
       text.setText(alertText(requireContext(), alert));
+    showSign(card, R.id.scar_direction_sign, alert);
     card.setVisibility(View.VISIBLE);
     keepRadarHereClear();
     updateBuildVersion();
@@ -672,14 +682,21 @@ public class MapButtonsController extends Fragment
                    Toast.LENGTH_SHORT).show();
   }
 
+  private static void showSign(@NonNull View card, @IdRes int sign, @NonNull HazardAlert alert)
+  {
+    final ImageView view = card.findViewById(sign);
+    if (view != null)
+      view.setImageResource(HazardSigns.of(alert.getHazard()));
+  }
+
   private void resetHazardCapsule()
   {
-    if (mCapsuleText == null || mCapsuleDot == null)
+    if (mCapsuleText == null || mCapsuleDot == null || mCapsuleSign == null)
       return;
     mCapsuleText.setText(R.string.scar_capsule_all_clear);
     mHazardCapsule.setContentDescription(requireContext().getString(R.string.scar_capsule_content_description));
-    mCapsuleDot.setBackgroundTintList(
-        ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.scar_severity_neutral)));
+    UiUtils.hide(mCapsuleSign);
+    UiUtils.show(mCapsuleDot);
   }
 
   private static String shortLabel(@NonNull Context context, @NonNull HazardType type)
@@ -718,26 +735,6 @@ public class MapButtonsController extends Fragment
     return meters < 1000 ? Math.round(meters) + " m" : String.format(Locale.getDefault(), "%.1f km", meters / 1000.0);
   }
 
-  private static int dotColorRes(@NonNull HazardType type)
-  {
-    return switch (type)
-    {
-      case FIXED_CAMERA -> R.color.scar_severity_caution;
-      case MOBILE_CAMERA -> R.color.scar_marker_camera;
-      case POLICE -> R.color.scar_severity_warning;
-      case ACCIDENT -> R.color.scar_severity_critical;
-      case HAZARD -> R.color.scar_severity_neutral;
-      case TRAFFIC_JAM -> R.color.scar_severity_info;
-      case RED_LIGHT_CAMERA -> R.color.scar_marker_red_light;
-      case ROADWORKS -> R.color.scar_severity_caution;
-      case CLOSURE -> R.color.scar_severity_critical;
-      case WEATHER -> R.color.scar_severity_info;
-      case OBSTACLE -> R.color.scar_severity_warning;
-      case DANGER_ZONE -> R.color.scar_severity_warning;
-      case SURVEILLANCE_CAMERA -> R.color.scar_severity_info;
-      case POSSIBLE_RADAR -> R.color.scar_marker_possible_radar;
-    };
-  }
   // For disabling bottom buttons which are visible in tablets
   private void setBottomButtonsHidden(boolean hide)
   {

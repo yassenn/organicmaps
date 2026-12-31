@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SCA-54 Rev 3 §3.3 — top hazard status capsule. Idle: "All clear" + neutral dot.
-     Active: severity dot + short text, driven by the HazardAlertService pipeline.
+     Active: the road sign + short text, driven by the HazardAlertService pipeline.
      Tap (capsule) → Hazards settings; ⓘ (scar_capsule_info) → legend sheet. -->
 <LinearLayout
   xmlns:android="http://schemas.android.com/apk/res/android"
@@ -18,6 +18,13 @@
     android:layout_height="8dp"
     android:layout_marginEnd="@dimen/scar_space_2"
     android:background="@drawable/bg_scar_dot" />
+  <ImageView
+    android:id="@+id/scar_capsule_sign"
+    android:layout_width="36dp"
+    android:layout_height="36dp"
+    android:layout_marginEnd="@dimen/scar_space_2"
+    android:importantForAccessibility="no"
+    android:visibility="gone" />
   <TextView
     android:id="@+id/scar_capsule_text"
     android:layout_width="wrap_content"
