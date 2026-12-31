@@ -501,6 +501,8 @@ RoutingManager::RoutingManager(Callbacks && callbacks, Delegate & delegate)
       auto mark = editSession.CreateUserMark<SpeedCameraMark>(point);
 
       mark->SetIndex(0);
+      if (IsMotorwayCamera(*m_bmManager, point))
+        mark->SetOnMotorway();
       if (cameraSpeedKmPH == SpeedCameraOnRoute::kNoSpeedInfo)
         return;
 

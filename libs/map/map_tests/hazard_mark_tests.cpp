@@ -1,7 +1,9 @@
 #include "testing/testing.hpp"
 
+#include "map/framework.hpp"
 #include "map/hazard_mark.hpp"
 #include "map/road_sign_country.hpp"
+#include "map/routing_mark.hpp"
 
 #include "platform/platform.hpp"
 
@@ -89,6 +91,27 @@ UNIT_TEST(HazardMark_MotorwayCameraIsACameraWithItsOwnSpanishSign)
   TEST_EQUAL(std::string(HazardMark::SymbolName(Type::MotorwayCamera, false)), "scar-sign-radar_es_motorway", ());
   TEST_EQUAL(std::string(HazardMark::SymbolName(Type::MotorwayCamera, true)),
              HazardMark::SymbolName(Type::FixedCamera, true), ());
+}
+
+// While driving, the map's own camera is drawn over the hazard mark of the same camera: it must not hide the blue sign.
+UNIT_TEST(HazardMark_CameraOnTheRouteTakesTheBlueSign)
+{
+  Framework framework({}, false /* loadMaps */);
+  auto & bookmarks = framework.GetBookmarkManager();
+  auto const at = [](double lat, double lon) { return mercator::FromLatLon(lat, lon); };
+  auto session = bookmarks.GetEditSession();
+  session.CreateUserMark<HazardMark>(at(41.0, 1.0))->SetHazardType(Type::MotorwayCamera);
+  session.CreateUserMark<HazardMark>(at(41.1, 1.0))->SetHazardType(Type::FixedCamera);
+
+  TEST(IsMotorwayCamera(bookmarks, at(41.0001, 1.0)), ());
+  TEST(!IsMotorwayCamera(bookmarks, at(41.001, 1.0)), ());
+  TEST(!IsMotorwayCamera(bookmarks, at(41.1, 1.0)), ());
+
+  auto * camera = session.CreateUserMark<SpeedCameraMark>(at(41.0, 1.0));
+  TEST_EQUAL(camera->GetSymbolNames()->begin()->second, "scar-sign-radar_es", ());
+  camera->SetOnMotorway();
+  TEST_EQUAL(camera->GetSymbolNames()->size(), 1, ());
+  TEST_EQUAL(camera->GetSymbolNames()->begin()->second, "scar-sign-radar_es_motorway", ());
 }
 
 UNIT_TEST(HazardMark_TruckMarksHaveTheirOwnGlyphsAndAreNoCameras)

@@ -1,5 +1,6 @@
 #include "map/routing_mark.hpp"
 
+#include "map/hazard_mark.hpp"
 #include "map/road_sign_country.hpp"
 
 #include "drape_frontend/color_constants.hpp"
@@ -8,6 +9,8 @@
 #include "indexer/scales.hpp"
 
 #include "platform/localization.hpp"
+
+#include "geometry/mercator.hpp"
 
 #include <algorithm>
 
@@ -608,6 +611,18 @@ void TransitMark::GetDefaultTransitTitle(dp::TitleDecl & titleDecl)
   titleDecl.m_secondaryTextFont.m_size = kTransitMarkTextSize;
 }
 
+bool IsMotorwayCamera(BookmarkManager const & bmManager, m2::PointD const & point)
+{
+  double constexpr kSameCameraMeters = 30.0;
+  auto const & ids = bmManager.GetUserMarkIds(UserMark::Type::HAZARD);
+  return std::any_of(ids.begin(), ids.end(), [&](kml::MarkId id)
+  {
+    auto const * mark = bmManager.GetMark<HazardMark>(id);
+    return mark->GetHazardType() == HazardMark::Type::MotorwayCamera &&
+           mercator::DistanceOnEarth(mark->GetPivot(), point) < kSameCameraMeters;
+  });
+}
+
 SpeedCameraMark::SpeedCameraMark(m2::PointD const & ptOrg) : UserMark(ptOrg, Type::SPEED_CAM)
 {
   auto const vs = static_cast<float>(df::VisualParams::Instance().GetVisualScale());
@@ -641,6 +656,13 @@ void SpeedCameraMark::SetTitle(std::string const & title)
 std::string const & SpeedCameraMark::GetTitle() const
 {
   return m_titleDecl.m_primaryText;
+}
+
+void SpeedCameraMark::SetOnMotorway()
+{
+  SetDirty();
+  m_symbolNames[kMinSpeedCameraZoom] =
+      HazardMark::SymbolName(HazardMark::Type::MotorwayCamera, IsMoroccanRoad(GetPivot()));
 }
 
 void SpeedCameraMark::SetIndex(uint32_t index)

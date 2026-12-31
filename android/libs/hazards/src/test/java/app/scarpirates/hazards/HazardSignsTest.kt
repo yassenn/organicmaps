@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class HazardSignsTest {
   @Test
@@ -86,5 +87,20 @@ class HazardSignsTest {
     for (h in listOf(unknown, moved, mobile)) assertEquals(R.drawable.scar_sign_radar_es, HazardSigns.of(h))
     assertEquals(R.drawable.scar_sign_radar_ma, HazardSigns.of(camera("moroccan", 34.02, -6.84)))
     assertEquals(listOf(23, 0, 0, 1), ordinals(blue, unknown, moved, mobile))
+  }
+
+  /** After a new pack, run tools/python/scar_motorway_cameras.py again. */
+  @Test
+  fun bothPacksKnowTheirMotorwayCameras() {
+    for (set in listOf("radarsOwn", "radarsSellable")) {
+      val folder = File("../../app/src/$set/assets/hazards")
+      val list = File(folder, "motorway-cameras.txt").bufferedReader().use(MotorwayCameras::parse)
+      val listed = File(folder, "motorway-cameras.txt").readLines().count { !it.startsWith("#") }
+      // The older list is in every app beside the pack.
+      val rows = listOf(File("../../app/src/main/assets/hazards/spain.hazards"), File(folder, "trip-es-ma.hazards"))
+        .flatMap { file -> file.inputStream().use { TripPack.read(it) }!!.rows }.associateBy { it.id }.values.map(list::applyTo)
+      assertTrue("$set $listed", listed > 500)
+      assertEquals(set, listed, rows.count { HazardSigns.of(it) == R.drawable.scar_sign_radar_es_motorway })
+    }
   }
 }
