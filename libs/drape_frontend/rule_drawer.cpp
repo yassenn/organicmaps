@@ -2,6 +2,7 @@
 
 #include "drape_frontend/apply_feature_functors.hpp"
 #include "drape_frontend/area_shape.hpp"
+#include "drape_frontend/buildings/heights_pack.hpp"
 #include "drape_frontend/buildings/outlines_pack.hpp"
 #include "drape_frontend/engine_context.hpp"
 #include "drape_frontend/metaline_manager.hpp"
@@ -32,6 +33,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <map>
 #include <vector>
 
 namespace df
@@ -58,6 +60,17 @@ float MetersToHeight(m2::PointD const & pt, double meters)
   return static_cast<float>((rect.SizeX() + rect.SizeY()) * 0.5);
 }
 
+/// The number of storeys of a building of unknown height. |hash| tells the same buildings apart in every tile.
+int GuessStoreys(m2::RectD const & box, double areaM2, uint32_t hash)
+{
+  int const storeys = GetDefaultStoreys(areaM2, hash);
+  auto * heights = HeightsPack::GetDefault();
+  // Sheds and garages have one, the estimates of such small ones are of the houses next to them.
+  if (storeys == 1 || heights == nullptr)
+    return storeys;
+  return heights->GetStoreys(box).value_or(storeys);
+}
+
 double GetDefaultHeightInMeters(FeatureType & f)
 {
   if (ftypes::IsBuildingPartChecker::Instance()(f))
@@ -66,7 +79,7 @@ double GetDefaultHeightInMeters(FeatureType & f)
   double const metersInMercator =
       std::cos(math::DegToRad(mercator::YToLat(rect.Center().y))) / mercator::MetersToMercator(1.0);
   return kMetersPerLevel *
-         GetDefaultStoreys(rect.SizeX() * rect.SizeY() * math::Pow2(metersInMercator), f.GetID().m_index);
+         GuessStoreys(rect, rect.SizeX() * rect.SizeY() * math::Pow2(metersInMercator), f.GetID().m_index);
 }
 
 double GetBuildingHeightInMeters(FeatureType & f)
@@ -529,18 +542,15 @@ void RuleDrawer::DrawBuildingOutlines()
     std::vector<m2::PointD> m_triangles;
     BuildingOutline m_outline;
   };
-  std::array<Batch, 4> batches;  // By the number of storeys.
+  std::map<int, Batch> batches;  // By the number of storeys, 0 for a flat map.
   // The lines of a shape go to one buffer, see kBatchSize in BackendRenderer.
   size_t constexpr kMaxPointsInShape = 1000;
 
-  auto const flush = [&](size_t storeys)
+  auto const flush = [&](int storeys, Batch & batch)
   {
-    auto & batch = batches[storeys];
     if (batch.m_triangles.empty())
       return;
-    params.m_posZ = 0.0f;
-    if (is3d)
-      params.m_posZ = MetersToHeight(center, kMetersPerLevel * static_cast<double>(storeys));
+    params.m_posZ = MetersToHeight(center, kMetersPerLevel * storeys);
     batch.m_outline.m_generateOutline = hasBorder;
     m_applyParams.m_insertShape(
         make_unique_dp<AreaShape>(std::move(batch.m_triangles), std::move(batch.m_outline), params));
@@ -559,7 +569,7 @@ void RuleDrawer::DrawBuildingOutlines()
     if (std::max(rect.SizeX(), rect.SizeY()) < minSize)
       return;
 
-    auto const storeys = static_cast<size_t>(GetDefaultStoreys(building.m_areaM2, building.m_hash));
+    int const storeys = is3d ? GuessStoreys(rect, building.m_areaM2, building.m_hash) : 0;
     auto & batch = batches[storeys];
     for (uint32_t const i : TriangulateOutline(points))
       batch.m_triangles.push_back(points[i]);
@@ -576,10 +586,10 @@ void RuleDrawer::DrawBuildingOutlines()
       batch.m_outline.m_normals.emplace_back(-along.y, along.x);
     }
     if (batch.m_outline.m_vertices.size() >= kMaxPointsInShape)
-      flush(storeys);
+      flush(storeys, batch);
   });
-  for (size_t storeys = 0; storeys < batches.size(); ++storeys)
-    flush(storeys);
+  for (auto & [storeys, batch] : batches)
+    flush(storeys, batch);
   FlushGeometry();
 }
 

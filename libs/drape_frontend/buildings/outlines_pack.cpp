@@ -1,34 +1,20 @@
 #include "drape_frontend/buildings/outlines_pack.hpp"
 
-#include "platform/platform.hpp"
-
 #include "coding/byte_stream.hpp"
 #include "coding/varint.hpp"
-#include "coding/zlib.hpp"
 
 #include "geometry/mercator.hpp"
 
-#include "base/logging.hpp"
 #include "base/math.hpp"
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
-#include <iterator>
 #include <numeric>
 
 namespace df
 {
 namespace
 {
-uint32_t constexpr kOutlinesVersion = 1;
-uint32_t constexpr kMaxOutlinesZoom = 20;
-uint32_t constexpr kOutlinesHeaderSize = 16;
-uint32_t constexpr kCellEntrySize = 16;
-double constexpr kUnitsInCell = 4096.0;
-// The cells are about a kilometre wide: those of a view from close, some hundred KB each in the middle of a city.
-size_t constexpr kMaxCachedCells = 24;
-
 double Cross(m2::PointD const & a, m2::PointD const & b, m2::PointD const & c)
 {
   return m2::CrossProduct(b - a, c - a);
@@ -40,72 +26,40 @@ std::string const OutlinesPack::kFileName = "buildings.sctr";
 // static
 std::unique_ptr<OutlinesPack> OutlinesPack::Open(std::unique_ptr<Reader> reader)
 {
-  if (reader == nullptr || reader->Size() < kOutlinesHeaderSize)
+  auto file = CellsFile::Open(std::move(reader), "SCBL");
+  if (file == nullptr)
     return nullptr;
-
-  char magic[4];
-  reader->Read(0, magic, sizeof(magic));
-  uint32_t header[3];  // Version, zoom, number of cells.
-  reader->Read(sizeof(magic), header, sizeof(header));
-  if (memcmp(magic, "SCBL", sizeof(magic)) != 0 || header[0] != kOutlinesVersion || header[1] > kMaxOutlinesZoom ||
-      kOutlinesHeaderSize + static_cast<uint64_t>(header[2]) * kCellEntrySize > reader->Size())
-  {
-    return nullptr;
-  }
-
-  std::unique_ptr<OutlinesPack> pack(new OutlinesPack());
-  pack->m_cellsInRow = 1u << header[1];
-  pack->m_cellSize = mercator::Bounds::kRangeX / pack->m_cellsInRow;
-
-  std::vector<uint32_t> index(static_cast<size_t>(header[2]) * 4);
-  if (!index.empty())
-    reader->Read(kOutlinesHeaderSize, index.data(), index.size() * sizeof(uint32_t));
-  pack->m_cells.reserve(header[2]);
-  for (size_t i = 0; i < index.size(); i += 4)
-    pack->m_cells.emplace(MakeKey(index[i], index[i + 1]), CellEntry{index[i + 2], index[i + 3]});
-  pack->m_reader = std::move(reader);
+  auto pack = std::make_unique<OutlinesPack>();
+  pack->m_file = std::move(file);
   return pack;
 }
 
 // static
 OutlinesPack * OutlinesPack::GetDefault()
 {
-  static std::unique_ptr<OutlinesPack> const pack = []() -> std::unique_ptr<OutlinesPack>
-  {
-    try
-    {
-      auto res = Open(GetPlatform().GetReader(kFileName));
-      if (res == nullptr)
-        LOG(LWARNING, ("The file of building outlines is broken:", kFileName));
-      return res;
-    }
-    catch (RootException const &)
-    {
-      LOG(LINFO, ("No file of building outlines:", kFileName));
-      return nullptr;
-    }
-  }();
+  static auto const pack = OpenPackOfApp<OutlinesPack>();
   return pack.get();
 }
 
 void OutlinesPack::ForEach(m2::RectD const & rect, std::function<void(Outline const &)> const & fn)
 {
-  auto const toCell = [this](double distance)
-  {
-    return static_cast<uint32_t>(math::Clamp(std::floor(distance / m_cellSize), 0.0, m_cellsInRow - 1.0));
-  };
+  double const cellSize = m_file->GetCellSize();
+  double const lastCell = m_file->GetCellsInRow() - 1.0;
+  auto const toCell = [cellSize, lastCell](double distance)
+  { return static_cast<uint32_t>(math::Clamp(std::floor(distance / cellSize), 0.0, lastCell)); };
   // The rows go down, the mercator up.
   // The right side is not in the rect, and most rects are tiles that end where a cell does.
   uint32_t const minX = toCell(rect.minX() - mercator::Bounds::kMinX);
-  uint32_t const maxX = std::max(minX, toCell(rect.maxX() - mercator::Bounds::kMinX - m_cellSize * 1e-6));
+  uint32_t const maxX = std::max(minX, toCell(rect.maxX() - mercator::Bounds::kMinX - cellSize * 1e-6));
   uint32_t const maxY = toCell(mercator::Bounds::kMaxY - rect.minY());
   for (uint32_t y = toCell(mercator::Bounds::kMaxY - rect.maxY()); y <= maxY; ++y)
   {
     for (uint32_t x = minX; x <= maxX; ++x)
     {
-      auto const cell = GetCell(x, y);
-      if (cell == nullptr)
+      if (!m_file->Has(x, y))
         continue;
+      auto const cell = m_cache.Get(CellsFile::MakeKey(x, y), [&]
+      { return std::make_shared<Outlines const>(Decode(*m_file->Read(x, y), x, y)); });
       for (auto const & outline : *cell)
       {
         m2::RectD box;
@@ -119,52 +73,14 @@ void OutlinesPack::ForEach(m2::RectD const & rect, std::function<void(Outline co
   }
 }
 
-OutlinesPack::OutlinesPtr OutlinesPack::GetCell(uint32_t x, uint32_t y)
+OutlinesPack::Outlines OutlinesPack::Decode(std::string const & bytes, uint32_t x, uint32_t y) const
 {
-  uint64_t const key = MakeKey(x, y);
-  auto const entry = m_cells.find(key);
-  if (entry == m_cells.end())
-    return nullptr;
-
-  {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    auto const it =
-        std::find_if(m_cache.begin(), m_cache.end(), [key](auto const & cell) { return cell.first == key; });
-    if (it != m_cache.end())
-    {
-      m_cache.splice(m_cache.begin(), m_cache, it);
-      return it->second;
-    }
-  }
-
-  // The other threads do not wait for it. Two of them may decode the same cell, which is rare and harmless.
-  auto cell = Decode(entry->second, x, y);
-  std::lock_guard<std::mutex> lock(m_mutex);
-  m_cache.emplace_front(key, cell);
-  if (m_cache.size() > kMaxCachedCells)
-    m_cache.pop_back();
-  return cell;
-}
-
-OutlinesPack::OutlinesPtr OutlinesPack::Decode(CellEntry const & entry, uint32_t x, uint32_t y) const
-{
-  std::string packed(entry.m_size, '\0');
-  {
-    // The readers of files have a cache of pages without a lock.
-    std::lock_guard<std::mutex> lock(m_readMutex);
-    m_reader->Read(entry.m_offset, packed.data(), packed.size());
-  }
-  std::string bytes;
-  coding::ZLib::Inflate const inflate(coding::ZLib::Inflate::Format::ZLib);
-  // The file comes with the app, see the error handling policy: a broken one may crash.
-  CHECK(inflate(packed.data(), packed.size(), std::back_inserter(bytes)), ("Broken cell of building outlines"));
-
-  double const unit = m_cellSize / kUnitsInCell;
-  m2::PointD const corner(mercator::Bounds::kMinX + x * m_cellSize, mercator::Bounds::kMaxY - y * m_cellSize);
+  double const unit = m_file->GetUnit();
+  m2::PointD const corner = m_file->GetCorner(x, y);
   double const metresInUnit =
       unit / mercator::MetersToMercator(1.0) * std::cos(math::DegToRad(mercator::YToLat(corner.y)));
 
-  auto outlines = std::make_shared<Outlines>();
+  Outlines outlines;
   ArrayByteSource source(bytes.data());
   auto const * end = reinterpret_cast<uint8_t const *>(bytes.data()) + bytes.size();
   m2::PointI first(0, 0);
@@ -188,7 +104,7 @@ OutlinesPack::OutlinesPtr OutlinesPack::Decode(CellEntry const & entry, uint32_t
       std::reverse(outline.m_points.begin(), outline.m_points.end());
     outline.m_areaM2 = std::fabs(doubledArea) * 0.5 * metresInUnit * metresInUnit;
     outline.m_hash = static_cast<uint32_t>(first.x) * 73856093u ^ static_cast<uint32_t>(first.y) * 19349663u;
-    outlines->push_back(std::move(outline));
+    outlines.push_back(std::move(outline));
   }
   return outlines;
 }
