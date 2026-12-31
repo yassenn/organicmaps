@@ -21,6 +21,9 @@ jobject GetRouteRecommendationType(JNIEnv * env, RoutingManager::Recommendation 
 jobject CreateTransitRouteInfo(JNIEnv * env, TransitRouteInfo const & routeInfo);
 jobjectArray CreateJunctionInfoArray(JNIEnv * env, std::vector<geometry::PointWithAltitude> const & junctionPoints);
 
+/// \returns null if |junction| has no ways.
+jobject CreateJunctionWays(JNIEnv * env, junction_ways::Junction const & junction);
+
 RouteMarkType GetRouteMarkType(JNIEnv * env, jobject markType);
 jobject CreateRoutePointInfo(JNIEnv * env, place_page::Info const & info);
 jobjectArray CreateRouteMarkDataArray(JNIEnv * env, std::vector<RouteMarkData> const & points);

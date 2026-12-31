@@ -45,6 +45,8 @@ set(SRC
   position_marker.hpp
   share.cpp
   share.hpp
+  signs_ahead.cpp
+  signs_ahead.hpp
   selection_processor.cpp
   selection_processor.hpp
   position_provider.hpp
@@ -56,6 +58,8 @@ set(SRC
   power_management/power_management_schemas.hpp
   raster_tile_provider.cpp
   raster_tile_provider.hpp
+  junction_ways.cpp
+  junction_ways.hpp
   road_closure.cpp
   road_closure.hpp
   road_speed_limit.cpp

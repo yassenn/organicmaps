@@ -2,11 +2,13 @@
 
 #include "map/bookmark_manager.hpp"
 #include "map/extrapolation/extrapolator.hpp"
+#include "map/junction_ways.hpp"
 #include "map/route_ahead.hpp"
 #include "map/route_highlights.hpp"
-#include "map/routing_mark.hpp"
-#include "map/transit/transit_display.hpp"
 #include "map/road_closure.hpp"
+#include "map/routing_mark.hpp"
+#include "map/signs_ahead.hpp"
+#include "map/transit/transit_display.hpp"
 #include "map/transit/transit_reader.hpp"
 
 #include "routing/following_info.hpp"
@@ -345,6 +347,12 @@ public:
   /// beyond the next stop. Nothing if there is no route.
   std::vector<route_ahead::Point> GetRouteAhead(double behindM, double aheadM) const;
 
+  /// \returns the roads at the junction of the next turn. No ways if there is no route or no turn before the finish.
+  junction_ways::Junction const & GetJunctionWays();
+
+  /// \returns the next road sign on the route that is at most |aheadM| ahead, with its distance from the car.
+  std::optional<signs_ahead::Sign> GetSignAhead(double aheadM);
+
   /// \brief The first real position after estimated ones, see RoutingSession::ReturnOnRoute().
   void ReturnOnRoute(location::GpsInfo const & info);
 
@@ -510,6 +518,27 @@ private:
   /// StopAvoiding was called while a route was being built.
   bool m_isRebuildDue = false;
   bool m_isPreviewDrive = false;
+
+  struct JunctionAhead
+  {
+    m2::PointD m_before;
+    m2::PointD m_point;
+    m2::PointD m_after;
+    junction_ways::Junction m_junction;
+  };
+  std::optional<JunctionAhead> m_junctionAhead;
+
+  /// The signs on a stretch of the route. The route is told by its ends and length.
+  struct StretchSigns
+  {
+    m2::PointD m_start;
+    m2::PointD m_finish;
+    double m_routeM = 0.0;
+    double m_fromM = 0.0;
+    double m_toM = 0.0;
+    std::vector<signs_ahead::Sign> m_signs;
+  };
+  std::optional<StretchSigns> m_stretchSigns;
   /// Both of them, as the router has them.
   traffic::AllMwmTrafficInfo m_roadBlocks;
   road_closure::RouteBlocks<traffic::AllMwmTrafficInfo> m_routeBlocks;

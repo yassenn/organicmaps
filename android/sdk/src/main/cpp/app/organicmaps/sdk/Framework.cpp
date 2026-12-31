@@ -1278,6 +1278,22 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeShowRouteOverview(JNIEnv
   frm()->GetRoutingManager().ShowRouteOverview();
 }
 
+JNIEXPORT jobject Java_app_organicmaps_sdk_Framework_nativeGetJunctionWays(JNIEnv * env, jclass)
+{
+  return routing_jni::CreateJunctionWays(env, frm()->GetRoutingManager().GetJunctionWays());
+}
+
+JNIEXPORT jintArray Java_app_organicmaps_sdk_Framework_nativeGetSignAhead(JNIEnv * env, jclass, jdouble aheadM)
+{
+  auto const sign = frm()->GetRoutingManager().GetSignAhead(aheadM);
+  if (!sign)
+    return nullptr;
+  jint const values[] = {static_cast<jint>(sign->m_kind), static_cast<jint>(sign->m_distanceM)};
+  jintArray const result = env->NewIntArray(std::size(values));
+  env->SetIntArrayRegion(result, 0, std::size(values), values);
+  return result;
+}
+
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativePokeSearchInViewport(JNIEnv * env, jclass)
 {
   frm()->GetSearchAPI().PokeSearchInViewport();

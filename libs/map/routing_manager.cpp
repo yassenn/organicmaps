@@ -1181,6 +1181,85 @@ std::vector<route_ahead::Point> RoutingManager::GetRouteAhead(double behindM, do
   { return i < segments.size() && tunnels.IsTunnel(segments[i].GetSegment()); });
 }
 
+junction_ways::Junction const & RoutingManager::GetJunctionWays()
+{
+  static junction_ways::Junction const kNone;
+  auto const * route = m_routingSession.GetRoute();
+  if (!m_routingSession.IsRouteValid() || !route || !m_numMwmIDs)
+    return kNone;
+
+  double distanceM;
+  turns::TurnItem turn;
+  route->GetNearestTurn(distanceM, turn);
+  auto const & points = route->GetPoly().GetPoints();
+  auto const & segments = route->GetRouteSegments();
+  size_t const i = turn.m_index;
+  if (i == 0 || i >= segments.size() || i + 1 >= points.size())
+    return kNone;
+
+  if (!m_junctionAhead || m_junctionAhead->m_point != points[i] || m_junctionAhead->m_before != points[i - 1] ||
+      m_junctionAhead->m_after != points[i + 1])
+  {
+    m_junctionAhead = JunctionAhead{points[i - 1], points[i], points[i + 1], {}};
+    auto const id = segments[i].GetSegment().GetMwmId();
+    if (m_numMwmIDs->ContainsFileForMwm(id))
+    {
+      m_junctionAhead->m_junction =
+          junction_ways::Read(m_callbacks.m_dataSourceGetter(), GetMwmId(id), points[i - 1], points[i], points[i + 1]);
+    }
+  }
+  return m_junctionAhead->m_junction;
+}
+
+std::optional<signs_ahead::Sign> RoutingManager::GetSignAhead(double aheadM)
+{
+  // The map is read once per stretch, before the car comes to the end of the former one.
+  double constexpr kStretchM = 3000.0;
+  double constexpr kReadBeforeEndM = 1000.0;
+
+  auto const * route = m_routingSession.GetRoute();
+  if (!m_routingSession.IsRouteValid() || !route || !m_numMwmIDs)
+    return {};
+
+  auto const & points = route->GetPoly().GetPoints();
+  auto const & segments = route->GetRouteSegments();
+  auto const & endsM = route->GetSegDistanceMeters();
+  double const currentM = route->GetCurrentDistanceFromBeginMeters();
+  double const routeM = endsM.back();
+
+  auto const & read = m_stretchSigns;
+  if (!read || read->m_start != points.front() || read->m_finish != points.back() || read->m_routeM != routeM ||
+      currentM < read->m_fromM || (read->m_toM < routeM && currentM > read->m_toM - kReadBeforeEndM))
+  {
+    size_t const from = route->GetCurrentIter().m_ind;
+    std::vector<m2::PointD> stretch = {points[from]};
+    std::vector<double> distancesM = {from > 0 ? endsM[from - 1] : 0.0};
+    std::vector<MwmSet::MwmId> mwmIds;
+    for (size_t i = from; i < segments.size() && distancesM.back() < currentM + kStretchM; ++i)
+    {
+      stretch.push_back(points[i + 1]);
+      distancesM.push_back(endsM[i]);
+      auto const id = segments[i].GetSegment().GetMwmId();
+      if (!m_numMwmIDs->ContainsFileForMwm(id))
+        continue;
+      if (auto const mwmId = GetMwmId(id); mwmIds.empty() || mwmIds.back() != mwmId)
+        mwmIds.push_back(mwmId);
+    }
+    base::SortUnique(mwmIds);
+    m_stretchSigns = StretchSigns{points.front(),
+                                  points.back(),
+                                  routeM,
+                                  distancesM.front(),
+                                  distancesM.back(),
+                                  signs_ahead::Read(m_callbacks.m_dataSourceGetter(), mwmIds, stretch, distancesM)};
+  }
+
+  auto sign = signs_ahead::FindNext(m_stretchSigns->m_signs, currentM, aheadM);
+  if (sign)
+    sign->m_distanceM -= currentM;
+  return sign;
+}
+
 void RoutingManager::ReturnOnRoute(location::GpsInfo const & info)
 {
   if (IsRoutingActive())

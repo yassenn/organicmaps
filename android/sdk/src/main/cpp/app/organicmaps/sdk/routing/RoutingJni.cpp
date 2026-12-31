@@ -329,6 +329,41 @@ jobjectArray CreateJunctionInfoArray(JNIEnv * env, std::vector<geometry::PointWi
   });
 }
 
+jobject CreateJunctionWays(JNIEnv * env, junction_ways::Junction const & junction)
+{
+  using namespace jni;
+
+  if (junction.m_ways.empty())
+    return nullptr;
+
+  static jclass const wayClass = GetGlobalClassRef(env, "app/organicmaps/sdk/routing/junction/JunctionWay");
+  // Java signature : JunctionWay(RoadShield[] shields, String name, String destination, String exitNumber, int kind,
+  //                              boolean isLink, boolean isTaken, float angle)
+  static jmethodID const wayConstructor =
+      GetConstructorID(env, wayClass,
+                       "([Lapp/organicmaps/sdk/routing/roadshield/RoadShield;Ljava/lang/String;Ljava/lang/String;"
+                       "Ljava/lang/String;IZZF)V");
+  static jclass const junctionClass = GetGlobalClassRef(env, "app/organicmaps/sdk/routing/junction/JunctionWays");
+  // Java signature : JunctionWays(JunctionWay[] ways, int from, String region)
+  static jmethodID const junctionConstructor = GetConstructorID(
+      env, junctionClass, "([Lapp/organicmaps/sdk/routing/junction/JunctionWay;ILjava/lang/String;)V");
+
+  TScopedLocalObjectArrayRef const ways(
+      env, ToJavaArray(env, wayClass, junction.m_ways, [](JNIEnv * env, junction_ways::Way const & way)
+  {
+    TScopedLocalObjectArrayRef const shields(env, ToJavaRoadShieldsArray(env, way.m_shields));
+    TScopedLocalRef const name(env, ToJavaString(env, way.m_name));
+    TScopedLocalRef const destination(env, ToJavaString(env, way.m_destination));
+    TScopedLocalRef const exitNumber(env, ToJavaString(env, way.m_exitNumber));
+    return env->NewObject(wayClass, wayConstructor, shields.get(), name.get(), destination.get(), exitNumber.get(),
+                          static_cast<jint>(way.m_kind), static_cast<jboolean>(way.m_isLink),
+                          static_cast<jboolean>(way.m_isTaken), static_cast<jfloat>(way.m_angleDeg));
+  }));
+  TScopedLocalRef const region(env, ToJavaString(env, junction.m_region));
+  return env->NewObject(junctionClass, junctionConstructor, ways.get(), static_cast<jint>(junction.m_from),
+                        region.get());
+}
+
 RouteMarkType GetRouteMarkType(JNIEnv * env, jobject markType)
 {
   static jmethodID const ordinal = jni::GetMethodID(env, markType, "ordinal", "()I");

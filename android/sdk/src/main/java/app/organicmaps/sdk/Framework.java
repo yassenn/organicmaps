@@ -23,6 +23,7 @@ import app.organicmaps.sdk.routing.RoutingLoadPointsListener;
 import app.organicmaps.sdk.routing.RoutingProgressListener;
 import app.organicmaps.sdk.routing.RoutingRecommendationListener;
 import app.organicmaps.sdk.routing.TransitRouteInfo;
+import app.organicmaps.sdk.routing.junction.JunctionWays;
 import app.organicmaps.sdk.settings.SpeedCameraMode;
 import app.organicmaps.sdk.widget.placepage.CoordinatesFormatEntry;
 import app.organicmaps.sdk.widget.placepage.RouteInfo;
@@ -168,6 +169,17 @@ public class Framework
 
   /** Shows the rest of the route on the map. The map follows the car again after 20 seconds. */
   public static native void nativeShowRouteOverview();
+
+  /** The roads at the junction of the next turn, null when there is none or the map doesn't know them. */
+  @Nullable
+  public static native JunctionWays nativeGetJunctionWays();
+
+  /**
+   * The next road sign on the route that is at most that far ahead.
+   * @return its kind, one of those of SignAhead, and the meters to it; null when there is none.
+   */
+  @Nullable
+  public static native int[] nativeGetSignAhead(double aheadM);
 
   /**
    * The jams going on now, which make the times of the car routes longer. Same arrays as in
