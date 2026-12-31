@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Makes world.osm.pbf: only what World.mwm and WorldCoasts.mwm need, out of the planet file.
 # The planet file is streamed twice in parts and never stored. Needs osmium-tool and about 20 GB of disk.
-# Usage: world_overview.sh <yymmdd of the planet file> <empty output dir>
+# Usage: world_overview.sh <yymmdd of the planet file> <empty output dir> [w<id> of a broken way to drop]...
 set -euo pipefail
 date=$1
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$2"
+shift 2
 stream() { python3 "$here/planet_stream.py" --date "$date" --part "$1"; }
 
 # Relations, and lists of the ways they need.
@@ -42,6 +43,10 @@ stream nodes | tee pipe | osmium tags-filter -F pbf - -R \
   -o nodes2.osm.pbf
 wait "$pid"
 osmium merge nodes1.osm.pbf nodes2.osm.pbf ways.osm.pbf rel.osm.pbf -o merged.osm.pbf
+if [ $# -gt 0 ]; then
+  osmium removeid merged.osm.pbf "$@" -o fixed.osm.pbf
+  mv fixed.osm.pbf merged.osm.pbf
+fi
 # Small node ids let the generator keep the nodes in a small file.
 osmium renumber -t node merged.osm.pbf -o world.osm.pbf
 md5sum world.osm.pbf > world.osm.pbf.md5

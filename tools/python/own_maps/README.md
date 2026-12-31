@@ -3,6 +3,8 @@
 Builds `.mwm` files from OpenStreetMap without any file or server of Organic Maps.
 Build `generator_tool`, `world_roads_builder_tool` and `mwm_diff_tool` from the commit the app is built from.
 
+The GitHub job `Maps` (`.github/workflows/maps.yaml`) does all of this and makes a draft release. By hand:
+
 1. Regions: cut an area out of the weekly planet file (97 GB, about 20 minutes, not stored):
 
    ```sh
@@ -16,8 +18,8 @@ Build `generator_tool`, `world_roads_builder_tool` and `mwm_diff_tool` from the 
 3. Heights: `python3 fetch_heights.py ../../../data/borders <dir> 'Morocco_*' 'Spain_*'`, then set `SRTM_PATH`.
    Contour lines: build `topography_generator_tool` and run it with the profiles in `data/conf/isolines`
    (`countries-to-generate.json` cut down to the wanted regions), then set `ISOLINES_PATH` to its country output.
-4. Run `maps_generator` (see its README) for `World, WorldCoasts` with `NODE_STORAGE: raw`, then for the regions with
-   `PLANET_COASTS_URL` set to a folder with that build's `latest_coasts.geom` and `latest_coasts.rawgeom`.
+4. `./build.sh world ...`, then `./cut_region.sh ...` and `./build.sh region ...` for each region. It also does step 3.
+5. `python3 make_countries.py ...` makes the list for the app.
 
 Never set `SUBWAY_URL` to the Organic Maps server, and never feed one of their `.mwm` or `.bin` files into a build.
 Sources to credit: OpenStreetMap (ODbL) and Terrain Tiles on AWS.
