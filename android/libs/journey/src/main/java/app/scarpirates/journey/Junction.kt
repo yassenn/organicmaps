@@ -1,4 +1,4 @@
-package app.organicmaps.journey
+package app.scarpirates.journey
 
 import app.organicmaps.sdk.routing.CarDirection
 import app.organicmaps.sdk.routing.LaneInfo
@@ -36,7 +36,7 @@ data class Junction(
             return of(info.carDirection, info.lanes ?: return null)
         }
 
-        internal fun of(direction: CarDirection, lanes: Array<LaneInfo>): Junction? {
+        fun of(direction: CarDirection, lanes: Array<LaneInfo>): Junction? {
             if (lanes.size !in 2..MAX_LANES) return null
             val active = lanes.indices.filter { lanes[it].mActiveLaneWay != LaneWay.None }
             // Lanes to take on both sides of one to avoid are no way a picture could show.

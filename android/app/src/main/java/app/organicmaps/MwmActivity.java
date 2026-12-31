@@ -64,8 +64,8 @@ import app.organicmaps.downloader.OnmapDownloader;
 import app.organicmaps.editor.EditorActivity;
 import app.organicmaps.editor.FeatureCategoryActivity;
 import app.organicmaps.editor.OsmLoginActivity;
-import app.organicmaps.journey.DriveCards;
-import app.organicmaps.journey.DriveTools;
+import app.scarpirates.journey.AvoidRoad;
+import app.scarpirates.journey.DriveCards;
 import app.organicmaps.journey.PreviewControl;
 import app.organicmaps.journey.StopAdder;
 import app.organicmaps.help.HelpActivity;
@@ -1627,7 +1627,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     Fragment fragment = getSupportFragmentManager().findFragmentByTag(RoutingPlanFragment.TAG);
     if (fragment instanceof RoutingPlanFragment plan)
       plan.onRouteBuilt();
-    DriveTools.onRouteBuilt(this);
+    AvoidRoad.onRouteBuilt(message -> Toast.makeText(getApplicationContext(), message, Toast.LENGTH_LONG).show());
     if (StopAdder.takeResume())
       // The controller has to finish with this route first.
       app.organicmaps.sdk.util.concurrency.UiThread.runLater(this::resumeAfterAddedStop);

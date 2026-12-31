@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the phone and the car screen both say while driving. -->
+<resources>
+  <string name="scar_tool_overview">Ruta entera</string>
+  <string name="scar_tool_stops">Paradas</string>
+  <string name="scar_tool_avoid">Evitar vía</string>
+  <string name="scar_avoid_title">Evitar la carretera que sigue</string>
+  <string name="scar_avoid_next">Próximos %s</string>
+  <string name="scar_avoid_stop">Dejar de evitar carreteras</string>
+  <string name="scar_avoid_working">Buscando otro camino</string>
+  <string name="scar_avoid_no_way">No hay otro camino, la ruta se queda como estaba</string>
+  <string name="scar_avoid_failed">Aquí no hay ninguna carretera que evitar</string>
+  <string name="scar_stops_title">Paradas en el camino</string>
+  <string name="scar_stops_parking_title">Aparcar cerca de tu destino</string>
+  <string name="scar_stops_all">Todo</string>
+  <string name="scar_stops_fuel">Gasolina</string>
+  <string name="scar_stops_food">Comida</string>
+  <string name="scar_stops_parking">Aparcar</string>
+  <string name="scar_stops_searching">Buscando en el mapa</string>
+  <string name="scar_stops_none">Nada en los próximos %s</string>
+  <string name="scar_stops_parking_none">No hay aparcamientos en el mapa a menos de %s de tu destino</string>
+  <string name="scar_stop_service_area">Área de servicio</string>
+  <string name="scar_stop_rest_area">Área de descanso</string>
+  <string name="scar_stop_charging">Cargador</string>
+  <string name="scar_stop_restaurant">Restaurante</string>
+  <string name="scar_stop_fast_food">Comida rápida</string>
+  <string name="scar_stop_cafe">Cafetería</string>
+  <string name="scar_stop_other_side">al otro lado de la carretera</string>
+  <string name="scar_stop_closed">cerrado ahora</string>
+  <string name="scar_stop_add">Añadir como parada</string>
+  <plurals name="scar_parking_offer">
+    <item quantity="one">%1$d aparcamiento a menos de %2$s de tu destino</item>
+    <item quantity="other">%1$d aparcamientos a menos de %2$s de tu destino</item>
+  </plurals>
+  <string name="scar_parking_show">Ver aparcamientos</string>
+  <string name="scar_country_title">Ahora estás en %s</string>
+  <string name="scar_country_town">Ciudad</string>
+  <string name="scar_country_road">Carretera</string>
+  <string name="scar_country_motorway">Autopista</string>
+  <string name="scar_country_km_h">Límites en km/h. Mandan las señales.</string>
+</resources>

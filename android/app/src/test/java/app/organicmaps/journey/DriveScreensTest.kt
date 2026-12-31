@@ -31,6 +31,11 @@ import app.scarpirates.hazards.HazardSigns
 import app.scarpirates.hazards.HazardType
 import app.scarpirates.journey.BarMark
 import app.scarpirates.journey.BarView
+import app.scarpirates.journey.DriveCards
+import app.scarpirates.journey.FoundStop
+import app.scarpirates.journey.JourneySettings
+import app.scarpirates.journey.Junction
+import app.scarpirates.journey.JunctionSign
 import app.scarpirates.journey.RouteStop
 import app.scarpirates.journey.Service
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -219,14 +224,14 @@ class DriveScreensTest {
         layOut()
         for (lanes in 2..8) {
             for (taken in 1..lanes) {
-                val right = view.heading(Junction(lanes, lanes - taken, lanes - 1, isRight = true, taken, takesExit = true))
+                val right = view.picture.heading(Junction(lanes, lanes - taken, lanes - 1, isRight = true, taken, takesExit = true))
                 assertTrue("right, $taken of $lanes: $right", right.first > 0.6f && right.second < 0)
-                val left = view.heading(Junction(lanes, 0, taken - 1, isRight = false, taken, takesExit = true))
+                val left = view.picture.heading(Junction(lanes, 0, taken - 1, isRight = false, taken, takesExit = true))
                 assertEquals("left, $taken of $lanes", -right.first, left.first, 0.01f)
                 if (taken == lanes) continue
                 for (isRight in listOf(true, false)) {
                     val first = if (isRight) 0 else lanes - taken
-                    val on = view.heading(Junction(lanes, first, first + taken - 1, isRight, lanes - taken, takesExit = false))
+                    val on = view.picture.heading(Junction(lanes, first, first + taken - 1, isRight, lanes - taken, takesExit = false))
                     assertEquals("straight on, $taken of $lanes", 0f, on.first, 0.01f)
                 }
             }
@@ -354,9 +359,9 @@ class DriveScreensTest {
             val sheet = LayoutInflater.from(context).inflate(R.layout.scar_stops_sheet, FrameLayout(context), false)
             val list = sheet.findViewById<RecyclerView>(R.id.scar_stops_list)
             list.layoutManager = LinearLayoutManager(context)
-            var tapped: StopsAheadSheet.Row? = null
+            var tapped: FoundStop? = null
             fun row(km: Int, name: String, vararg services: Service, isArea: Boolean = false, isOtherSide: Boolean = false) =
-                StopsAheadSheet.Row(
+                FoundStop(
                     km * 1000.0,
                     RouteStop(name, 41.0, 2.0, km * 1000.0, setOf(*services), isArea, false, isOtherSide, false),
                 )

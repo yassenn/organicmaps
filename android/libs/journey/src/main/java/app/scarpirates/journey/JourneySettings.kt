@@ -1,4 +1,4 @@
-package app.organicmaps.journey
+package app.scarpirates.journey
 
 import android.content.Context
 import androidx.core.content.edit

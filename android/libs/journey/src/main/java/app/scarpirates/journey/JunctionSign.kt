@@ -1,4 +1,4 @@
-package app.organicmaps.journey
+package app.scarpirates.journey
 
 import android.content.Context
 import app.organicmaps.sdk.routing.CarDirection
@@ -10,7 +10,7 @@ import app.organicmaps.sdk.widget.roadshield.DirectionBoardDrawable
 import app.organicmaps.sdk.widget.roadshield.DirectionBoardDrawable.Arrow
 
 /** What the board over the junction says for the way to take. */
-internal data class JunctionSign(
+data class JunctionSign(
     val exit: String,
     val roads: List<String>,
     val places: List<String>,
@@ -25,7 +25,7 @@ internal data class JunctionSign(
         DirectionBoardDrawable(context, shields, exit, places, arrow, isBlue(country), country, widthPx)
 
     /** Where blue numbers are only those of motorways, a fork to one is known by them. */
-    internal fun isBlue(country: String) = isMotorway ||
+    fun isBlue(country: String) = isMotorway ||
         ((country.startsWith("Spain") || country.startsWith("Morocco")) &&
             shields.any { it.type == RoadShieldType.GenericBlue })
 
@@ -36,7 +36,7 @@ internal data class JunctionSign(
         fun of(info: RoutingInfo): JunctionSign? =
             of(info.carDirection, info.nextStreet.orEmpty(), info.nextStreetRoadShields)
 
-        internal fun of(direction: CarDirection, street: String, shields: RoadShieldInfo?): JunctionSign? {
+        fun of(direction: CarDirection, street: String, shields: RoadShieldInfo?): JunctionSign? {
             val exit = if (shields?.hasJunctionInfo() == true) {
                 street.part(shields.junctionInfoIndexStart, shields.junctionInfoIndexEnd)
             } else {
@@ -51,7 +51,7 @@ internal data class JunctionSign(
         }
 
         /** @param rest of the street's text: "> A;B" are places, anything else is the name of the road. */
-        internal fun of(direction: CarDirection, exit: String, roads: Array<RoadShield>, rest: String): JunctionSign? {
+        fun of(direction: CarDirection, exit: String, roads: Array<RoadShield>, rest: String): JunctionSign? {
             val places = rest.trimStart(' ', ':', '>').split(';', ',').map(String::trim).filter(String::isNotEmpty)
             if (exit.isEmpty() && roads.isEmpty() && places.isEmpty()) return null
             val arrow = when (direction) {

@@ -20,8 +20,10 @@ import app.scarpirates.fuel.EmergencyNumber
 import app.scarpirates.fuel.EmergencyNumbers
 import app.scarpirates.fuel.FuelText
 import app.scarpirates.journey.CountryRules
+import app.scarpirates.journey.DriveCards
 import app.scarpirates.trucks.TruckLimits
 import kotlin.math.min
+import app.scarpirates.journey.R as Words
 
 /** [DriveCards] on the phone's map: under the turn while navigating, above the buttons while driving freely. */
 class DriveCardView private constructor(
@@ -91,26 +93,26 @@ class DriveCardView private constructor(
 
     private fun fill(parking: DriveCards.Card.Parking) {
         val distance = StringUtils.nativeFormatDistance(DriveCards.PARKING_RADIUS_M).toString(activity)
-        text(R.id.scar_drive_card_title, activity.getString(R.string.scar_stops_parking_title))
+        text(R.id.scar_drive_card_title, activity.getString(Words.string.scar_stops_parking_title))
         text(
             R.id.scar_drive_card_text,
-            activity.resources.getQuantityString(R.plurals.scar_parking_offer, parking.count, parking.count, distance),
+            activity.resources.getQuantityString(Words.plurals.scar_parking_offer, parking.count, parking.count, distance),
         )
         UiUtils.hide(card.findViewById(R.id.scar_drive_card_limits))
         UiUtils.show(card.findViewById(R.id.scar_drive_card_action))
     }
 
     private fun fill(country: DriveCards.Card.Country) {
-        text(R.id.scar_drive_card_title, activity.getString(R.string.scar_country_title, country.name))
+        text(R.id.scar_drive_card_title, activity.getString(Words.string.scar_country_title, country.name))
         val rules = CountryRules.countryOf(country.region)?.let(CountryRules::of)
         val lines = ArrayList<String>()
         val limits = card.findViewById<LinearLayout>(R.id.scar_drive_card_limits)
         limits.removeAllViews()
         if (rules != null) {
-            rules.town?.let { addLimit(limits, R.string.scar_country_town, it) }
-            addLimit(limits, R.string.scar_country_road, rules.country)
-            rules.motorway?.let { addLimit(limits, R.string.scar_country_motorway, it) }
-            lines += activity.getString(R.string.scar_country_km_h)
+            rules.town?.let { addLimit(limits, Words.string.scar_country_town, it) }
+            addLimit(limits, Words.string.scar_country_road, rules.country)
+            rules.motorway?.let { addLimit(limits, Words.string.scar_country_motorway, it) }
+            lines += activity.getString(Words.string.scar_country_km_h)
         }
         UiUtils.showIf(rules != null, limits)
         // Only confirmed numbers, and from this phone: another country's would be worse than none.
