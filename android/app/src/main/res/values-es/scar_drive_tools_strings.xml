@@ -57,7 +57,7 @@
   <string name="scar_country_km_h">Límites en km/h. Mandan las señales.</string>
 
   <string name="scar_trips">Registro de viajes</string>
-  <string name="scar_trips_on_summary">Apunta la fecha, la distancia, el tiempo y la velocidad de cada viaje con ruta. No guarda lugares y nada sale de este teléfono.</string>
+  <string name="scar_trips_on_summary">Apunta la fecha, la distancia, el tiempo y la velocidad de cada viaje con ruta. No guarda lugares y no se envía nada a nadie.</string>
   <string name="scar_trips_none">Aún no hay viajes</string>
   <plurals name="scar_trips_count">
     <item quantity="one">%1$d viaje, %2$s</item>

@@ -613,6 +613,12 @@ public class RoutingController
     cancel(false);
   }
 
+  /** The saved plan belongs to a preview that is running, or that has ended and not brought it back yet. */
+  public boolean isPreviewedPlanSaved()
+  {
+    return mIsPreview || (mPreviewedRouter != null && mState == State.NONE);
+  }
+
   /**
    * Back to the plan as it was before {@link #startPreview}, with the stops the preview has passed. Waits for the
    * screen: without it nothing would build the route.

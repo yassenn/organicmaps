@@ -93,7 +93,7 @@ class TripFile(private val file: File) {
     private val unfinished = File(file.path + ".tmp")
 
     /** The numbers of the drive going on, in case the app is closed before its end. */
-    private val current = File(file.path + ".now")
+    private val current = File(file.path + CURRENT)
 
     /** A damaged line is left out, the others stay. */
     fun read(): List<Trip> = try {
@@ -154,6 +154,7 @@ class TripFile(private val file: File) {
 
     companion object {
         const val MAX_TRIPS = 200
+        internal const val CURRENT = ".now"
         private const val VERSION = "1"
     }
 }

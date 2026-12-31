@@ -32,6 +32,9 @@ object TripLogService {
     /** In the folder of the files that are not backed up. */
     const val FILE = "trips.txt"
 
+    /** The drive that isn't in it yet. */
+    const val CURRENT_FILE = FILE + TripFile.CURRENT
+
     /** Rerouting and adding a stop leave the navigation for a moment: that is still the same drive. */
     private const val PAUSE_MS = 5 * 60_000L
 

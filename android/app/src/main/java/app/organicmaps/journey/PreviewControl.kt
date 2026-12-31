@@ -83,8 +83,6 @@ object PreviewControl {
     fun stop(): Boolean {
         if (drive == null) return false
         RoutingController.get().endPreview()
-        // A plan from the user's position begins where the engine knows them to be: it has to hear of that first.
-        MainThread.runLater({ RoutingController.get().restorePreviewed() }, POSITION_BACK_MS)
         return true
     }
 
@@ -98,7 +96,7 @@ object PreviewControl {
         if (listener != null && drive?.isAtEnd == true) stop()
     }
 
-    /** By [stop], or in any other way: the phone's own position comes back at once. */
+    /** By [stop], by the car, or in any other way: the phone's own position comes back at once. */
     private fun onNavigationEnded() {
         val ended = drive ?: return
         drive = null
@@ -112,6 +110,8 @@ object PreviewControl {
             if (drive != null) return@runLater
             helper?.stopPreview()
             Framework.nativeSetPreviewDrive(false)
+            // A plan from the user's position begins where the engine knows them to be: it has to hear of that first.
+            MainThread.runLater({ RoutingController.get().restorePreviewed() }, POSITION_BACK_MS)
         }
         listener?.onPreviewChanged()
     }

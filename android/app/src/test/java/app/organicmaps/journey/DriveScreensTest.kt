@@ -22,6 +22,7 @@ import app.organicmaps.sdk.routing.CarDirection
 import app.organicmaps.sdk.routing.LaneInfo
 import app.organicmaps.sdk.routing.LaneWay
 import app.organicmaps.sdk.routing.roadshield.RoadShield
+import app.organicmaps.sdk.routing.roadshield.RoadShieldInfo
 import app.organicmaps.sdk.routing.roadshield.RoadShieldType
 import app.organicmaps.sdk.util.Distance
 import app.organicmaps.sdk.util.StringUtils
@@ -176,6 +177,38 @@ class DriveScreensTest {
         assertEquals("14", exit.exit)
         assertEquals(listOf("Autovía del Nordeste"), signs.getValue("past")!!.places)
         assertNull(JunctionSign.of(CarDirection.ExitHighwayToRight, "", emptyArray(), " "))
+    }
+
+    /** The text and the places in it as GetFullRoadName in routing_session.cpp makes them. */
+    @Test
+    fun boardIsCutOutOfTheWholeText() {
+        fun read(street: String, vararg at: Int, roads: Array<RoadShield> = arrayOf(shield("A-7"))) = JunctionSign.of(
+            CarDirection.ExitHighwayToRight,
+            street,
+            RoadShieldInfo::class.java.declaredConstructors.single().apply { isAccessible = true }
+                .newInstance(roads, at[0], at[1], at[2], at[3]) as RoadShieldInfo,
+        )!!
+
+        val whole = read("14B : [A-7] > Tánger;طنجة", 6, 11, 0, 3)
+        assertEquals("14B", whole.exit)
+        assertEquals(listOf("A-7"), whole.roads)
+        assertEquals(listOf("Tánger", "طنجة"), whole.places)
+
+        val astral = read("𝟭𝟰 > Vic", 0, 0, 0, 2, roads = emptyArray())
+        assertEquals("𝟭𝟰", astral.exit)
+        assertEquals(listOf("Vic"), astral.places)
+
+        val named = read("[A-7] Autovía", 0, 5, 0, 0)
+        assertEquals("", named.exit)
+        assertEquals(listOf("Autovía"), named.places)
+        assertNull(JunctionSign.of(CarDirection.GoStraight, "", null))
+    }
+
+    @Test
+    fun forkToAMotorwayIsBlueWhereItsNumberSaysSo() {
+        val fork = JunctionSign.of(CarDirection.TurnSlightLeft, "", arrayOf(shield("AP-7")), "")!!
+        assertTrue(fork.isBlue("Spain_Catalonia_Provincia de Barcelona"))
+        assertFalse(fork.isBlue("France_Occitanie"))
     }
 
     @Test

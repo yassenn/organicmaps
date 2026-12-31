@@ -4,6 +4,8 @@ import android.content.Context
 import app.organicmaps.sdk.routing.CarDirection
 import app.organicmaps.sdk.routing.RoutingInfo
 import app.organicmaps.sdk.routing.roadshield.RoadShield
+import app.organicmaps.sdk.routing.roadshield.RoadShieldInfo
+import app.organicmaps.sdk.routing.roadshield.RoadShieldType
 import app.organicmaps.sdk.widget.roadshield.DirectionBoardDrawable
 import app.organicmaps.sdk.widget.roadshield.DirectionBoardDrawable.Arrow
 
@@ -20,15 +22,21 @@ internal data class JunctionSign(
         private set
 
     fun board(context: Context, country: String, widthPx: Int) =
-        DirectionBoardDrawable(context, shields, exit, places, arrow, isMotorway, country, widthPx)
+        DirectionBoardDrawable(context, shields, exit, places, arrow, isBlue(country), country, widthPx)
+
+    /** Where blue numbers are only those of motorways, a fork to one is known by them. */
+    internal fun isBlue(country: String) = isMotorway ||
+        ((country.startsWith("Spain") || country.startsWith("Morocco")) &&
+            shields.any { it.type == RoadShieldType.GenericBlue })
 
     companion object {
         private const val MAX_PLACES = 2
 
         /** Null when the map does not know what the board says. */
-        fun of(info: RoutingInfo): JunctionSign? {
-            val shields = info.nextStreetRoadShields
-            val street = info.nextStreet.orEmpty()
+        fun of(info: RoutingInfo): JunctionSign? =
+            of(info.carDirection, info.nextStreet.orEmpty(), info.nextStreetRoadShields)
+
+        internal fun of(direction: CarDirection, street: String, shields: RoadShieldInfo?): JunctionSign? {
             val exit = if (shields?.hasJunctionInfo() == true) {
                 street.part(shields.junctionInfoIndexStart, shields.junctionInfoIndexEnd)
             } else {
@@ -39,7 +47,7 @@ internal data class JunctionSign(
                 if (exit.isEmpty()) 0 else shields!!.junctionInfoIndexEnd,
                 if (roads.isEmpty()) 0 else shields!!.targetRoadShieldsIndexEnd,
             )
-            return of(info.carDirection, exit, roads, street.part(end, street.length))
+            return of(direction, exit, roads, street.part(end, street.length))
         }
 
         /** @param rest of the street's text: "> A;B" are places, anything else is the name of the road. */

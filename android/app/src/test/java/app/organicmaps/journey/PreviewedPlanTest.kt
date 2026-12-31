@@ -61,11 +61,13 @@ class PreviewedPlanTest {
     fun planComesBackAndWaitsForTheScreen() {
         controller.startPreview()
         assertTrue(controller.isPreview)
+        assertTrue("turning the phone keeps it", controller.isPreviewedPlanSaved)
         Engine.calls.clear()
         controller.saveRoute()
         controller.endPreview()
         assertFalse(controller.isPreview)
         assertFalse(controller.isNavigating)
+        assertTrue("also until it is back", controller.isPreviewedPlanSaved)
         controller.restorePreviewed()
         assertEquals("the saved plan stays, and nothing builds it unseen", emptyList<String>(), Engine.calls)
 
@@ -78,6 +80,7 @@ class PreviewedPlanTest {
     fun nothingComesBackAfterARealDrive() {
         controller.attach(mock(RoutingController.Container::class.java))
         controller.start()
+        assertFalse(controller.isPreviewedPlanSaved)
         controller.endPreview()
         assertTrue(controller.isNavigating)
         controller.cancel()

@@ -52,7 +52,7 @@ object DataMove {
     private const val FILES = "files/"
 
     /** Files under noBackupFilesDir. */
-    private val PRIVATE_FILES = listOf("driving_habits.txt", TripLogService.FILE)
+    private val PRIVATE_FILES = listOf("driving_habits.txt", TripLogService.FILE, TripLogService.CURRENT_FILE)
 
     private const val SETTINGS = "settings.ini"
 
