@@ -61,7 +61,8 @@ void TileInfo::ReadFeatures(MapDataProvider const & model)
     model.ReadFeatures([&drawer](FeatureType & ft) { drawer(ft); }, m_featureInfo);
     // Not over the map of the world, where there are no streets.
     if (std::any_of(m_mwms.begin(), m_mwms.end(),
-                    [](MwmSet::MwmId const & id) { return id.GetInfo()->GetType() == MwmInfo::COUNTRY; }))
+                    [](MwmSet::MwmId const & id)
+    { return id.IsAlive() && id.GetInfo()->GetType() == MwmInfo::COUNTRY; }))
     {
       drawer.DrawBuildingOutlines();
     }

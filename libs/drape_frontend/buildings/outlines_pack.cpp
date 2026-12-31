@@ -26,7 +26,7 @@ uint32_t constexpr kMaxOutlinesZoom = 20;
 uint32_t constexpr kOutlinesHeaderSize = 16;
 uint32_t constexpr kCellEntrySize = 16;
 double constexpr kUnitsInCell = 4096.0;
-// The cells are about a kilometre wide: those of a view from close, up to 1 MB each in the middle of a city.
+// The cells are about a kilometre wide: those of a view from close, some hundred KB each in the middle of a city.
 size_t constexpr kMaxCachedCells = 12;
 
 double Cross(m2::PointD const & a, m2::PointD const & b, m2::PointD const & c)
@@ -150,7 +150,8 @@ OutlinesPack::OutlinesPtr OutlinesPack::Decode(CellEntry const & entry, uint32_t
 
   double const unit = m_cellSize / kUnitsInCell;
   m2::PointD const corner(mercator::Bounds::kMinX + x * m_cellSize, mercator::Bounds::kMaxY - y * m_cellSize);
-  double const metresInUnit = unit / mercator::MetersToMercator(1.0) * std::cos(math::DegToRad(mercator::YToLat(corner.y)));
+  double const metresInUnit =
+      unit / mercator::MetersToMercator(1.0) * std::cos(math::DegToRad(mercator::YToLat(corner.y)));
 
   auto outlines = std::make_shared<Outlines>();
   ArrayByteSource source(bytes.data());

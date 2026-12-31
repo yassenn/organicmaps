@@ -530,8 +530,8 @@ void RuleDrawer::DrawBuildingOutlines()
     BuildingOutline m_outline;
   };
   std::array<Batch, 4> batches;  // By the number of storeys.
-  // The indices of a shape take 16 bits on some devices.
-  size_t constexpr kMaxPointsInShape = 4000;
+  // The lines of a shape go to one buffer, see kBatchSize in BackendRenderer.
+  size_t constexpr kMaxPointsInShape = 1000;
 
   auto const flush = [&](size_t storeys)
   {
