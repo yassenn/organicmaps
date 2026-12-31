@@ -267,12 +267,6 @@ UNIT_TEST(GenerateShortShowMapUrl_NameIsEmpty)
   TEST_EQUAL("om://8wAAAAAAAA", res, ());
 }
 
-UNIT_TEST(GenerateHttpShowMapUrl_SameCodeAsShortUrl)
-{
-  TEST_EQUAL("https://omaps.app/8wAAAAAAAA/Name", GenerateHttpShowMapUrl(0, 0, 19, "Name"), ());
-  TEST_EQUAL("https://omaps.app/8wAAAAAAAA", GenerateHttpShowMapUrl(0, 0, 19, ""), ());
-}
-
 UNIT_TEST(GenerateShortShowMapUrl_ZoomVerySmall)
 {
   string res = GenerateShortShowMapUrl(0, 0, 2, "Name");
@@ -374,37 +368,23 @@ UNIT_TEST(GenerateGeoUri_SmokeTest)
   TEST_EQUAL(info.m_label, "Falafel M. Sahyoun", ());
 }
 
-UNIT_TEST(GenerateClearShowMapUrl_SmokeTest)
+UNIT_TEST(GenerateOsmUrl_RoundTrip)
 {
-  TEST_EQUAL(GenerateClearShowMapUrl(48.858093, 2.294694, 16, "Eiffel Tower"),
-             "https://omaps.app/48.858093,2.294694/Eiffel_Tower?z=16", ());
-}
+  string const url = GenerateOsmUrl(33.890408, -5.506645, 16);
+  TEST_EQUAL(url, "https://www.openstreetmap.org/?mlat=33.890408&mlon=-5.506645#map=16/33.890408/-5.506645", ());
 
-UNIT_TEST(GenerateClearShowMapUrl_NameIsEmpty)
-{
-  TEST_EQUAL(GenerateClearShowMapUrl(48.858093, 2.294694, 17, ""), "https://omaps.app/48.858093,2.294694?z=17", ());
-}
-
-UNIT_TEST(GenerateClearShowMapUrl_ZoomOmittedWhenNotPositive)
-{
-  TEST_EQUAL(GenerateClearShowMapUrl(0, 0, 0, ""), "https://omaps.app/0.000000,0.000000", ());
-}
-
-UNIT_TEST(GenerateClearShowMapUrl_RoundTrip)
-{
-  // Generate a link, then decode its path with the same parser the app uses.
-  string const url = GenerateClearShowMapUrl(33.890408, 35.506645, 16, "Falafel M. Sahyoun");
-  TEST_EQUAL(url, "https://omaps.app/33.890408,35.506645/Falafel_M._Sahyoun?z=16", ());
-
-  string_view path = url;
-  path.remove_prefix(string_view("https://omaps.app/").size());
-  path = path.substr(0, path.find('?'));
-
-  Ge0Parser::Result info;
-  TEST(Ge0Parser::ParseClearCoordinates(path, info), ());
+  geo::GeoURLInfo info;
+  geo::UnifiedParser parser;
+  TEST(parser.Parse(url, info), ());
   TEST_ALMOST_EQUAL_ABS(info.m_lat, 33.890408, kEps, ());
-  TEST_ALMOST_EQUAL_ABS(info.m_lon, 35.506645, kEps, ());
-  TEST_EQUAL(info.m_name, "Falafel M. Sahyoun", ());
+  TEST_ALMOST_EQUAL_ABS(info.m_lon, -5.506645, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(info.m_zoom, 16.0, kEps, ());
+}
+
+UNIT_TEST(GenerateOsmUrl_ZoomOfTheWebsite)
+{
+  TEST(GenerateOsmUrl(1, 2, 22).ends_with("#map=19/1.000000/2.000000"), ());
+  TEST(GenerateOsmUrl(1, 2, 0).ends_with("#map=1/1.000000/2.000000"), ());
 }
 
 UNIT_TEST(ParseClearCoordinates_Rejects)

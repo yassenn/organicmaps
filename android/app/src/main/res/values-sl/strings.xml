@@ -152,7 +152,7 @@
     <string name="description">Opombe</string>
     <!-- Email Subject when sharing bookmark list -->
     <string name="share_bookmarks_email_subject">Z vami so bili deljeni zaznamki Scar Hazard Maps</string>
-    <string name="share_bookmarks_email_body">Živjo!\n\nV priponki so moji zaznamki; odprite jih v Scar Hazard Maps. Če aplikacije nimate nameščene, jo lahko prenesete tukaj: https://omaps.app/get?kmz\n\nUživajte v potovanju z Scar Hazard Maps!</string>
+    <string name="share_bookmarks_email_body">Živjo!\n\nV priponki so moji zaznamki; odprite jih v Scar Hazard Maps.\n\nUživajte v potovanju z Scar Hazard Maps!</string>
     <!-- message title of loading file -->
     <string name="load_kmz_title">Nalaganje zaznamkov</string>
     <!-- Kmz file successful loading -->
@@ -466,7 +466,7 @@
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Upravljavec: %s</string>
     <string name="editor_category_unsuitable_title">Ne najdete primerne kategorije?</string>
-    <string name="editor_category_unsuitable_text">Scar Hazard Maps omogoča dodajanje samo preprostih točkovnih kategorij, kar pomeni, da ni mest, cest, jezer, obrisov zgradb itd. Takšne kategorije dodajte neposredno na <a href="https://www.openstreetmap.org">OpenStreetMap.org</a>. Preverite naš <a href="https://organicmaps.app/faq/editing/advanced-map-editing">vodnik</a> za podrobna navodila po korakih.</string>
+    <string name="editor_category_unsuitable_text">Scar Hazard Maps omogoča dodajanje samo preprostih točkovnih kategorij, kar pomeni, da ni mest, cest, jezer, obrisov zgradb itd. Takšne kategorije dodajte neposredno na <a href="https://www.openstreetmap.org">OpenStreetMap.org</a>.</string>
     <string name="downloader_no_downloaded_maps_title">Niste prenesli nobenega zemljevida</string>
     <string name="downloader_no_downloaded_maps_message">Prenesite zemljevide za iskanje in navigacijo brez povezave.</string>
     <string name="current_location_unknown_error_title">Trenutna lokacija ni znana.</string>
@@ -536,9 +536,9 @@
     <string name="placepage_add_stop">Dodaj postanek</string>
     <string name="drag_to_reorder">Preuredi</string>
     <!-- Alert to ask user relogin to OpenStreetMap with OAuth2 flow after OAuth1 authentication is deprecated. -->
-    <string name="alert_reauth_message">Prijavite se v OpenStreetMap, da samodejno naložite vsa svoja urejanja zemljevida. Več o tem <a href="https://github.com/organicmaps/organicmaps/issues/6144">tukaj</a>.</string>
+    <string name="alert_reauth_message">Prijavite se v OpenStreetMap, da samodejno naložite vsa svoja urejanja zemljevida.</string>
     <string name="dialog_error_storage_title">Težava z dostopom do shrambe</string>
-    <string name="dialog_error_storage_message">Zunanja shramba ni dostopna. Kartica SD je morda bila odstranjena, poškodovana ali pa je datotečni sistem samo za branje. Preverite svojo kartico SD ali nas kontaktirajte na support\@organicmaps.app</string>
+    <string name="dialog_error_storage_message">Zunanja shramba ni dostopna. Kartica SD je morda bila odstranjena, poškodovana ali pa je datotečni sistem samo za branje.</string>
     <string name="setting_emulate_bad_storage">Emuliraj slabo shrambo</string>
     <string name="error_enter_correct_name">Vnesite pravilno ime</string>
     <string name="bookmark_lists">Seznami</string>
@@ -746,12 +746,7 @@
     <string name="change_map_locale">Jezik zemljevida</string>
     <!-- OpenStreetMap text on splash screen -->
     <string name="splash_subtitle">Podatki zemljevida iz OpenStreetMap</string>
-    <!-- Telegram group url for the "?" About page -->
-    <string name="telegram_url">https://t.me/OrganicMapsApp</string>
-    <!-- Instagram account url for the "?" About page -->
-    <string name="instagram_url">https://www.instagram.com/organicmaps.app</string>
     <!-- A link to the TTS FAQ -->
-    <string name="tts_info_link">https://organicmaps.app/faq/text-to-speech-android-tts/</string>
     <!-- Link to OSM wiki for Editor, Profile and About pages -->
     <string name="osm_wiki_about_url">https://wiki.openstreetmap.org/wiki/About_OpenStreetMap</string>
     <!-- A number of bookmarks and a number of tracks, separated by comma, like: 1 bookmark, 5 tracks -->

@@ -4,6 +4,7 @@
 #include "base/math.hpp"
 #include "coding/url.hpp"
 
+#include <algorithm>
 #include <iomanip>
 #include <sstream>
 #include <string_view>
@@ -111,17 +112,15 @@ std::string UrlEncodeString(std::string const & s)
 
 namespace ge0
 {
-namespace
+std::string GenerateShortShowMapUrl(double lat, double lon, double zoom, std::string const & name)
 {
-std::string GenerateShowMapUrl(std::string_view prefix, double lat, double lon, double zoom, std::string const & name)
-{
-  std::string urlSample{prefix};
-  urlSample += "ZCoordba64";
+  std::string urlSample = "om://ZCoordba64";
+  size_t constexpr kPrefixSize = 5;
 
   int const zoomI = (zoom <= 4 ? 0 : (zoom >= 19.75 ? 63 : static_cast<int>((zoom - 4) * 4)));
-  urlSample[prefix.size()] = Base64Char(zoomI);
+  urlSample[kPrefixSize] = Base64Char(zoomI);
 
-  LatLonToString(lat, lon, urlSample.data() + prefix.size() + 1, 9);
+  LatLonToString(lat, lon, urlSample.data() + kPrefixSize + 1, 9);
 
   if (!name.empty())
   {
@@ -131,31 +130,16 @@ std::string GenerateShowMapUrl(std::string_view prefix, double lat, double lon, 
 
   return urlSample;
 }
-}  // namespace
 
-std::string GenerateShortShowMapUrl(double lat, double lon, double zoom, std::string const & name)
+std::string GenerateOsmUrl(double lat, double lon, int zoom)
 {
-  return GenerateShowMapUrl("om://", lat, lon, zoom, name);
-}
+  // The website has no zoom above 19.
+  zoom = std::clamp(zoom, 1, 19);
 
-std::string GenerateHttpShowMapUrl(double lat, double lon, double zoom, std::string const & name)
-{
-  return GenerateShowMapUrl("https://omaps.app/", lat, lon, zoom, name);
-}
-
-std::string GenerateClearShowMapUrl(double lat, double lon, int zoom, std::string const & name)
-{
   std::ostringstream oss;
-  // 6 decimals ~ 0.1 m, matches CoordinatesFormat::LatLonDecimal. Comma-joined, no space, so the
-  // "lat,lon" path segment is a single copy/paste-able coordinate token.
-  oss << "https://omaps.app/" << std::fixed << std::setprecision(6) << lat << ',' << lon;
-
-  if (!name.empty())
-    oss << '/' << UrlEncodeString(TransformName(name));
-
-  if (zoom > 0)
-    oss << "?z=" << zoom;
-
+  // 6 decimals ~ 0.1 m, matches CoordinatesFormat::LatLonDecimal.
+  oss << std::fixed << std::setprecision(6) << "https://www.openstreetmap.org/?mlat=" << lat << "&mlon=" << lon
+      << "#map=" << zoom << '/' << lat << '/' << lon;
   return oss.str();
 }
 

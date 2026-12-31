@@ -11,6 +11,7 @@ import android.widget.ListView;
 import android.widget.TextView;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
+import app.organicmaps.BuildConfig;
 import app.organicmaps.R;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.settings.StorageItem;
@@ -133,12 +134,16 @@ public class StoragePathFragment extends BaseSettingsFragment
 
         if (!result)
         {
-          new MaterialAlertDialogBuilder(requireActivity(), R.style.MwmTheme_AlertDialog)
-              .setTitle(R.string.move_maps_error)
-              .setPositiveButton(
-                  R.string.report_a_bug,
-                  (dlg, which) -> Utils.sendBugReport(shareLauncher, requireActivity(), "Error moving map files", ""))
-              .show();
+          final MaterialAlertDialogBuilder builder =
+              new MaterialAlertDialogBuilder(requireActivity(), R.style.MwmTheme_AlertDialog)
+                  .setTitle(R.string.move_maps_error);
+          if (BuildConfig.SUPPORT_MAIL.isEmpty())
+            builder.setPositiveButton(R.string.ok, null);
+          else
+            builder.setPositiveButton(
+                R.string.report_a_bug,
+                (dlg, which) -> Utils.sendBugReport(shareLauncher, requireActivity(), "Error moving map files", ""));
+          builder.show();
         }
         Framework.nativeChangeWritableDir(newPath);
         Config.setStoragePath(newPath);
