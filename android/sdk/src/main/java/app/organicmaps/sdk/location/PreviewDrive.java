@@ -101,8 +101,7 @@ public final class PreviewDrive
   {
     if (mIsPaused || mIsAtEnd)
       return;
-    final double bend = mRoute.bearingError(mRoute.bearingAt(mAlongM), mAlongM,
-                                            Math.min(mAlongM + LOOK_AHEAD_M, mRoute.length()));
+    final double bend = Math.abs(mRoute.bearingAt(mAlongM + LOOK_AHEAD_M) - mRoute.bearingAt(mAlongM));
     final double part = Geo.clamp(bend / FULL_BEND_DEG, 0, 1);
     final double wanted = mCruiseMps + (Math.min(BEND_MPS, mCruiseMps) - mCruiseMps) * part;
     mSpeedMps = Math.min(wanted, mSpeedMps + SPEED_UP_MPS2 * seconds);
