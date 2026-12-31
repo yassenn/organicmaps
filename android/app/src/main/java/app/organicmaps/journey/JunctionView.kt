@@ -91,14 +91,20 @@ class JunctionView @JvmOverloads constructor(context: Context, attrs: AttributeS
         board.draw(canvas)
     }
 
-    /** From the lane's edge, counted from the left of the road, and the way ahead (0 at the car, 1 at the horizon). */
+    /**
+     * The driver sits over the lanes to take: these lie straight ahead up to the fork, so the way on the picture leans
+     * only where the driver turns. From the lane's edge, counted  from the left of the road, and the way ahead (0 at the car,
+     * 1 at the horizon).
+     */
     private fun x(edge: Float, ahead: Float, junction: Junction, isLeaving: Boolean): Float {
         val scale = scale(ahead)
         val laneWidth = width * ROAD_WIDTH / junction.lanes.coerceAtLeast(MIN_LANES)
         val side = if (junction.isRight) 1 else -1
         val beyond = ((ahead - FORK) / (1 - FORK)).coerceAtLeast(0f)
         val shift = if (isLeaving) side * beyond * beyond * LEAVE_LANES else 0f
-        return width / 2f + (edge - junction.lanes / 2f + shift) * laneWidth * scale
+        val driver = (junction.first + junction.last + 1) / 2f
+        val eye = width / 2f + (driver - junction.lanes / 2f) * laneWidth * EYE_ASIDE
+        return eye + (edge - driver + shift) * laneWidth * scale
     }
 
     private fun y(ahead: Float) = height * HORIZON + height * (1 - HORIZON) * (scale(ahead) - scale(1f)) / (1 - scale(1f))
@@ -189,16 +195,23 @@ class JunctionView @JvmOverloads constructor(context: Context, attrs: AttributeS
         arrow.set(path)
         val x = x(middle, ARROW_NECK, junction, isLeaving)
         val y = y(ARROW_NECK)
-        val dx = x(middle, ARROW_NECK + STEP, junction, isLeaving) - x
-        val dy = y(ARROW_NECK + STEP) - y
-        val length = hypot(dx, dy)
-        val size = HEAD_DP * density / length
+        val (dx, dy) = heading(junction)
+        val size = HEAD_DP * density
         path.rewind()
         path.moveTo(x + dx * size * 1.3f, y + dy * size * 1.3f)
         path.lineTo(x - dy * size - dx * size * 0.1f, y + dx * size - dy * size * 0.1f)
         path.lineTo(x + dy * size - dx * size * 0.1f, y - dx * size - dy * size * 0.1f)
         path.close()
         arrow.op(path, Path.Op.UNION)
+    }
+
+    /** Where the head of the arrow points, one long; up is negative as on the screen. */
+    internal fun heading(junction: Junction): Pair<Float, Float> {
+        val middle = (junction.first + junction.last + 1) / 2f
+        val dx = x(middle, ARROW_NECK + STEP, junction, junction.takesExit) - x(middle, ARROW_NECK, junction, junction.takesExit)
+        val dy = y(ARROW_NECK + STEP) - y(ARROW_NECK)
+        val length = hypot(dx, dy)
+        return dx / length to dy / length
     }
 
     private fun strip(left: Float, right: Float, from: Float, to: Float, junction: Junction, isLeaving: Boolean) {
@@ -226,19 +239,22 @@ class JunctionView @JvmOverloads constructor(context: Context, attrs: AttributeS
         const val BOARD_MAX_DP = 150
         const val BOARD_WIDTH = 0.52f
         const val HORIZON = 0.55f
-        const val ROAD_WIDTH = 0.92f
+        const val ROAD_WIDTH = 0.84f
+
+        /** How much of the way from the middle of the road to the lanes to take shows as such on the picture. */
+        const val EYE_ASIDE = 0.35f
         const val MIN_LANES = 3
         const val DEPTH = 5f
 
         /** Where the roads part, and how far the one that leaves has gone at the horizon, in lanes. */
-        const val FORK = 0.18f
-        const val LEAVE_LANES = 7f
+        const val FORK = 0.1f
+        const val LEAVE_LANES = 22f
         const val SHOULDER = 0.18f
         const val LINE = 0.05f
         const val DASH = 0.045f
         const val STEP = 0.02f
         const val ARROW_FROM = 0.03f
-        const val ARROW_NECK = 0.24f
+        const val ARROW_NECK = 0.34f
         const val ARROW_HALF = 0.17f
         const val HEAD_DP = 15
         const val OUTLINE_DP = 2
