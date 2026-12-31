@@ -15,7 +15,9 @@ import org.junit.Test;
 
 public class StartBlockerTest
 {
-  private static final String[] MISSING_MAPS = {"Morocco_Southern"};
+  private static final String[] NO_MAPS = {};
+
+  private int mBuilds;
 
   private static StartBlocker find(Router router, BuildState state)
   {
@@ -64,17 +66,8 @@ public class StartBlockerTest
   @Test
   public void buildErrorIsRepeatedOnlyWhileThereIsOne() throws ReflectiveOperationException
   {
-    final RoutingController controller = new RoutingController();
     final RoutingController.Container container = mock(RoutingController.Container.class);
-    controller.attach(container);
-    set(controller, "mLastRouterType", Router.Ruler); // Asks for no native routing options.
-    set(controller, "mLastResultCode", ResultCodes.NEED_MORE_MAPS);
-    set(controller, "mLastMissingMaps", MISSING_MAPS);
-    final Field state = RoutingController.class.getDeclaredField("mState");
-    state.setAccessible(true);
-    for (Object value : state.getType().getEnumConstants())
-      if (value.toString().equals("PREPARE"))
-        state.set(controller, value);
+    final RoutingController controller = createPlanning(container, ResultCodes.ROUTE_NOT_FOUND);
 
     set(controller, "mBuildState", BuildState.BUILDING);
     controller.repeatBuildError();
@@ -82,7 +75,45 @@ public class StartBlockerTest
 
     set(controller, "mBuildState", BuildState.ERROR);
     controller.repeatBuildError();
-    verify(container).onCommonBuildError(ResultCodes.NEED_MORE_MAPS, MISSING_MAPS);
+    verify(container).onCommonBuildError(ResultCodes.ROUTE_NOT_FOUND, NO_MAPS);
+    assertEquals(0, mBuilds);
+  }
+
+  @Test
+  public void solvableBuildErrorBuildsAgain() throws ReflectiveOperationException
+  {
+    for (int code : new int[] {ResultCodes.NO_POSITION, ResultCodes.NEED_MORE_MAPS})
+    {
+      final RoutingController.Container container = mock(RoutingController.Container.class);
+      final RoutingController controller = createPlanning(container, code);
+      set(controller, "mBuildState", BuildState.ERROR);
+      mBuilds = 0;
+      controller.repeatBuildError();
+      assertEquals(1, mBuilds);
+      verify(container, never()).onCommonBuildError(anyInt(), any());
+    }
+  }
+
+  private RoutingController createPlanning(RoutingController.Container container, int resultCode)
+      throws ReflectiveOperationException
+  {
+    final RoutingController controller = new RoutingController() {
+      @Override
+      public void checkAndBuildRoute()
+      {
+        mBuilds++;
+      }
+    };
+    controller.attach(container);
+    set(controller, "mLastRouterType", Router.Ruler); // Asks for no native routing options.
+    set(controller, "mLastResultCode", resultCode);
+    set(controller, "mLastMissingMaps", NO_MAPS);
+    final Field state = RoutingController.class.getDeclaredField("mState");
+    state.setAccessible(true);
+    for (Object value : state.getType().getEnumConstants())
+      if (value.toString().equals("PREPARE"))
+        state.set(controller, value);
+    return controller;
   }
 
   private static void set(RoutingController controller, String name, Object value) throws ReflectiveOperationException

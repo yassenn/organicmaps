@@ -282,20 +282,29 @@ public class RoutingController
                              hasStops(Framework.nativeGetRoutePoints()));
   }
 
-  /** Tells again why the route could not be built. Without a position then, there may be one now: build again. */
+  /** Tells again why the route could not be built, or builds again when that may have been solved since. */
   public void repeatBuildError()
   {
     if (mContainer == null || !isPlanning() || !isErrorEncountered())
       return;
-    if (mLastResultCode == ResultCodes.NO_POSITION)
-      checkAndBuildRoute();
+    // There may be a position now, and the missing maps may be downloaded. Asking for a downloaded map again would
+    // wait for it forever.
+    if (mLastResultCode == ResultCodes.NO_POSITION || mLastResultCode == ResultCodes.NEED_MORE_MAPS)
+      buildAgain();
     else
       reportBuildError();
   }
 
+  /** Builds the current plan, and tells the user when it is refused right away. */
+  public void buildAgain()
+  {
+    checkAndBuildRoute();
+    notifyIfSamePlaceTwiceInARow();
+  }
+
   private boolean isDrivingOptionsBuildError()
   {
-    return mLastResultCode != ResultCodes.NEED_MORE_MAPS && RoutingOptions.hasAnyOptions() && !isRulerRouterType();
+    return mLastResultCode != ResultCodes.NEED_MORE_MAPS && !isRulerRouterType() && RoutingOptions.hasAnyOptions();
   }
 
   private void setState(State newState)

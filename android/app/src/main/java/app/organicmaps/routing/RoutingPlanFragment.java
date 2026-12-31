@@ -7,11 +7,11 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.RadioGroup;
 import android.widget.TextView;
-import android.widget.Toast;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -65,6 +65,8 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
   private int mRouteRowHeight;
   private View mButtonsLayout;
   private int mTopInset;
+  @Nullable
+  private AlertDialog mDialog;
 
   // Single source of truth for the sheet's visibility: planning wants it AND no place page is covering it.
   private final MediatorLiveData<Boolean> mSheetVisible = new MediatorLiveData<>();
@@ -231,6 +233,7 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
   {
     super.onDestroyView();
     mRoutingContainer.removeOnLayoutChangeListener(this);
+    dismissDialog();
   }
 
   private void updateMenuInternal()
@@ -520,9 +523,26 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
     switch (blocker)
     {
     case BUILD_ERROR -> controller.repeatBuildError();
-    case NOT_BUILT -> controller.checkAndBuildRoute();
-    default -> Toast.makeText(requireContext(), getBlockerText(blocker), Toast.LENGTH_LONG).show();
+    case NOT_BUILT -> controller.buildAgain();
+    // Not a toast: Android cuts those off after two lines.
+    default ->
+      showDialog(new MaterialAlertDialogBuilder(requireContext(), R.style.MwmTheme_AlertDialog)
+                     .setMessage(getBlockerText(blocker))
+                     .setPositiveButton(R.string.ok, null));
     }
+  }
+
+  private void showDialog(@NonNull MaterialAlertDialogBuilder builder)
+  {
+    dismissDialog();
+    mDialog = builder.show();
+  }
+
+  private void dismissDialog()
+  {
+    if (mDialog != null)
+      mDialog.dismiss();
+    mDialog = null;
   }
 
   @StringRes
@@ -542,11 +562,11 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
 
   private void onDrivingOptionsBuildError()
   {
-    new MaterialAlertDialogBuilder(requireContext(), R.style.MwmTheme_AlertDialog)
-        .setTitle(R.string.unable_to_calc_alert_title)
-        .setMessage(R.string.unable_to_calc_alert_subtitle)
-        .setPositiveButton(R.string.settings, (dialog, which) -> DrivingOptionsActivity.start(requireActivity()))
-        .setNegativeButton(R.string.cancel, null)
-        .show();
+    showDialog(
+        new MaterialAlertDialogBuilder(requireContext(), R.style.MwmTheme_AlertDialog)
+            .setTitle(R.string.unable_to_calc_alert_title)
+            .setMessage(R.string.unable_to_calc_alert_subtitle)
+            .setPositiveButton(R.string.settings, (dialog, which) -> DrivingOptionsActivity.start(requireActivity()))
+            .setNegativeButton(R.string.cancel, null));
   }
 }
