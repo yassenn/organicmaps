@@ -60,6 +60,7 @@ set(SRC
   road_closure.hpp
   road_speed_limit.cpp
   road_speed_limit.hpp
+  road_sign_country.hpp
   route_highlights.cpp
   route_highlights.hpp
   route_ahead.cpp

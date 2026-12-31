@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Road sign weather, written by tools/python/scar_road_signs.py: change it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="40dp"
+  android:height="40dp"
+  android:viewportWidth="100"
+  android:viewportHeight="100">
+  <path
+    android:fillColor="#FFFFFF"
+    android:pathData="M44.14,15.62A7,7 0 0,1 55.86,15.62L92.14,81.38A7,7 0 0,1 85.88,92.00L14.12,92.00A7,7 0 0,1 7.86,81.38Z" />
+  <path
+    android:fillColor="#D8141C"
+    android:pathData="M44.99,17.71A6,6 0 0,1 55.01,17.71L89.87,81.09A6,6 0 0,1 84.49,90.20L15.51,90.20A6,6 0 0,1 10.13,81.09Z" />
+  <path
+    android:fillColor="#FFFFFF"
+    android:pathData="M48.36,29.05A2,2 0 0,1 51.64,29.05L78.17,78.45A2,2 0 0,1 76.35,81.50L23.65,81.50A2,2 0 0,1 21.83,78.45Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M39.68 55.72C40.54 54.6 41.4 54 43.12 54H56.88C58.6 54 59.46 54.6 60.32 55.72L64.19 64.32C66.34 65.18 67.2 66.9 67.2 69.48V78.08H32.8V69.48C32.8 66.9 33.66 65.18 35.81 64.32Z" />
+  <path
+    android:fillColor="#FFFFFF"
+    android:pathData="M42.69 57.44H57.31L60.32 64.32H39.68Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M35.81 77.22h4.3a1.29 1.29 0 0 1 1.29 1.29v3.44a1.29 1.29 0 0 1 -1.29 1.29h-4.3a1.29 1.29 0 0 1 -1.29 -1.29v-3.44a1.29 1.29 0 0 1 1.29 -1.29ZM59.89 77.22h4.3a1.29 1.29 0 0 1 1.29 1.29v3.44a1.29 1.29 0 0 1 -1.29 1.29h-4.3a1.29 1.29 0 0 1 -1.29 -1.29v-3.44a1.29 1.29 0 0 1 1.29 -1.29Z" />
+  <path
+    android:fillColor="#FFFFFF"
+    android:pathData="M36.41 70.34a2.41 2.41 0 1 0 4.82 0a2.41 2.41 0 1 0 -4.82 0ZM58.77 70.34a2.41 2.41 0 1 0 4.82 0a2.41 2.41 0 1 0 -4.82 0Z" />
+  <path
+    android:fillColor="#FFFFFF"
+    android:pathData="M44.84 69.48h10.32v2.06h-10.32Z" />
+  <path
+    android:fillColor="#1A1A1A"
+    android:pathData="M48.1,28a1.9,1.9 0 1,0 3.8,0a1.9,1.9 0 1,0 -3.8,0ZM42.1,36a1.9,1.9 0 1,0 3.8,0a1.9,1.9 0 1,0 -3.8,0ZM53.1,37a1.9,1.9 0 1,0 3.8,0a1.9,1.9 0 1,0 -3.8,0ZM37.1,46a1.9,1.9 0 1,0 3.8,0a1.9,1.9 0 1,0 -3.8,0ZM48.1,46a1.9,1.9 0 1,0 3.8,0a1.9,1.9 0 1,0 -3.8,0ZM59.1,46a1.9,1.9 0 1,0 3.8,0a1.9,1.9 0 1,0 -3.8,0ZM43.1,41a1.9,1.9 0 1,0 3.8,0a1.9,1.9 0 1,0 -3.8,0ZM54.1,51.5a1.9,1.9 0 1,0 3.8,0a1.9,1.9 0 1,0 -3.8,0Z" />
+</vector>

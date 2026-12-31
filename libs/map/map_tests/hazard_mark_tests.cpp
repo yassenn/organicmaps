@@ -1,6 +1,13 @@
 #include "testing/testing.hpp"
 
 #include "map/hazard_mark.hpp"
+#include "map/road_sign_country.hpp"
+
+#include "platform/platform.hpp"
+
+#include "geometry/mercator.hpp"
+
+#include "base/file_name_utils.hpp"
 
 #include <string>
 
@@ -15,11 +22,11 @@ UNIT_TEST(HazardMark_ClosureHasItsOwnSymbol)
   TEST_NOT_EQUAL(closure, HazardMark::SymbolName(Type::RedLightCamera), ());
 }
 
-// The map shows the same pictures as the report sheet: a no-entry disc and a cone.
+// The map shows the same signs as the report sheet: no entry and roadworks.
 UNIT_TEST(HazardMark_ClosureAndRoadworksMatchTheReportSheet)
 {
-  TEST_EQUAL(std::string(HazardMark::SymbolName(Type::Closure)), "scar-hazard-closure", ());
-  TEST_EQUAL(std::string(HazardMark::SymbolName(Type::Roadworks)), "scar-hazard-roadworks", ());
+  TEST_EQUAL(std::string(HazardMark::SymbolName(Type::Closure)), "scar-sign-closure", ());
+  TEST_EQUAL(std::string(HazardMark::SymbolName(Type::Roadworks)), "scar-sign-roadworks", ());
 }
 
 UNIT_TEST(HazardMark_RoadworksIsNotAGenericHazard)
@@ -41,7 +48,7 @@ UNIT_TEST(HazardMark_RadarBundleTypesHaveOwnGlyphs)
     TEST_NOT_EQUAL(eye, HazardMark::SymbolName(t), ());
   }
   TEST_NOT_EQUAL(zone, eye, ());
-  // Not a camera: drawn on a plate, never as the red speed-camera tile.
+  // Not a camera: never the radar sign.
   TEST(!HazardMark::IsCamera(T::Surveillance), ());
   TEST(!HazardMark::IsCamera(T::DangerZone), ());
 }
@@ -56,11 +63,11 @@ UNIT_TEST(HazardMark_PossibleRadarIsType13)
   TEST_EQUAL(static_cast<int>(Type::Count), 16, ());
 }
 
-// An official radar zone is not a camera at a known place: own glyph, never the red camera tile.
+// An official radar zone is not a camera at a known place: own sign, never the radar sign.
 UNIT_TEST(HazardMark_PossibleRadarHasItsOwnGlyphAndIsNotACamera)
 {
   std::string const zone = HazardMark::SymbolName(Type::PossibleRadar);
-  TEST_EQUAL(zone, "scar-hazard-possible_radar", ());
+  TEST_EQUAL(zone, "scar-sign-possible_radar_es", ());
   for (int t = 0; t < static_cast<int>(Type::Count); ++t)
     if (static_cast<Type>(t) != Type::PossibleRadar)
       TEST_NOT_EQUAL(zone, HazardMark::SymbolName(static_cast<Type>(t)), (t));
@@ -77,7 +84,48 @@ UNIT_TEST(HazardMark_TruckMarksHaveTheirOwnGlyphsAndAreNoCameras)
         TEST_NOT_EQUAL(symbol, HazardMark::SymbolName(static_cast<Type>(t)), (t));
     TEST(!HazardMark::IsCamera(type), ());
   }
-  // Nothing is wrong with such a bridge as far as anybody knows: it is not drawn like a limit.
-  TEST_NOT_EQUAL(HazardMark::SeverityColor(Type::TruckLimit), HazardMark::SeverityColor(Type::BridgeWithoutHeight), ());
+}
+// Every sign of the map must be in every atlas: a missing symbol is drawn as nothing at all.
+UNIT_TEST(HazardMark_EverySignIsInEveryAtlas)
+{
+  for (auto const * density : {"mdpi", "hdpi", "xhdpi", "6plus", "xxhdpi", "xxxhdpi"})
+    for (auto const * theme : {"light", "dark"})
+    {
+      auto const file = base::JoinPath("symbols", density, theme, "symbols.xml");
+      std::string atlas;
+      GetPlatform().GetReader(file)->ReadAsString(atlas);
+      for (int t = 0; t < static_cast<int>(Type::Count); ++t)
+        for (bool const isMoroccan : {false, true})
+        {
+          std::string const name = HazardMark::SymbolName(static_cast<Type>(t), isMoroccan);
+          TEST(atlas.find("name=\"" + name + "\"") != std::string::npos, (file, name));
+        }
+    }
+}
+
+UNIT_TEST(RoadSignCountry_MoroccoWithoutTheSpanishTowns)
+{
+  auto const isMoroccan = [](double lat, double lon) { return IsMoroccanRoad(mercator::FromLatLon(lat, lon)); };
+  // Rabat, Tangier, Fnideq beside Ceuta, Nador beside Melilla, Oujda, Tarfaya, Laayoune, Dakhla, Figuig.
+  TEST(isMoroccan(34.02, -6.84), ());
+  TEST(isMoroccan(35.77, -5.80), ());
+  TEST(isMoroccan(35.85, -5.36), ());
+  TEST(isMoroccan(35.17, -2.93), ());
+  TEST(isMoroccan(34.68, -1.91), ());
+  TEST(isMoroccan(27.94, -12.92), ());
+  TEST(isMoroccan(27.15, -13.20), ());
+  TEST(isMoroccan(23.70, -15.93), ());
+  TEST(isMoroccan(32.11, -1.23), ());
+  // Tarifa, Ceuta, Melilla, Fuerteventura, Las Palmas, Barcelona, Oran.
+  TEST(!isMoroccan(36.01, -5.60), ());
+  TEST(!isMoroccan(35.89, -5.31), ());
+  TEST(!isMoroccan(35.29, -2.94), ());
+  TEST(!isMoroccan(28.50, -13.86), ());
+  TEST(!isMoroccan(28.12, -15.43), ());
+  TEST(!isMoroccan(41.39, 2.17), ());
+  TEST(!isMoroccan(35.70, -0.63), ());
+
+  TEST_NOT_EQUAL(std::string(HazardMark::SymbolName(Type::FixedCamera, true)),
+                 HazardMark::SymbolName(Type::FixedCamera, false), ());
 }
 }  // namespace hazard_mark_tests

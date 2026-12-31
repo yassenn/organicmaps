@@ -129,12 +129,6 @@
   <symbol minX="1999" maxY="506" name="shield-us-hw-wide" minY="424" maxX="2095"/>
   <symbol minX="2095" maxY="506" name="shield-us-hw-thin" minY="424" maxX="2177"/>
   <symbol minX="2177" maxY="499" name="track_marker_deselected" minY="424" maxX="2252"/>
-  <symbol minX="2252" maxY="499" name="scar-hazard-traffic_jam" minY="424" maxX="2327"/>
-  <symbol minX="2327" maxY="499" name="scar-hazard-police" minY="424" maxX="2402"/>
-  <symbol minX="2402" maxY="499" name="scar-hazard-mobile_camera" minY="424" maxX="2477"/>
-  <symbol minX="2477" maxY="499" name="scar-hazard-hazard" minY="424" maxX="2552"/>
-  <symbol minX="2552" maxY="499" name="scar-hazard-fixed_camera" minY="424" maxX="2627"/>
-  <symbol minX="2627" maxY="499" name="scar-hazard-accident" minY="424" maxX="2702"/>
   <symbol minX="2702" maxY="499" name="current-position" minY="424" maxX="2777"/>
   <symbol minX="2777" maxY="499" name="bookmark-default-s" minY="424" maxX="2831"/>
   <symbol minX="2831" maxY="499" name="bookmark-bg-s" minY="424" maxX="2885"/>
@@ -867,12 +861,22 @@
   <symbol minX="2907" maxY="1187" name="dot-m" minY="1169" maxX="2925"/>
   <symbol minX="2925" maxY="1187" name="arrow-s" minY="1169" maxX="2968"/>
   <symbol minX="2968" maxY="1180" name="arrow-xs" minY="1169" maxX="2997"/>
-  <symbol minX="4000" maxY="75" name="scar-hazard-closure" minY="0" maxX="4075"/>
-  <symbol minX="4000" maxY="155" name="scar-hazard-roadworks" minY="80" maxX="4075"/>
-  <symbol minX="2" maxY="2046" name="scar-hazard-danger_zone" minY="1971" maxX="77"/>
-  <symbol minX="82" maxY="2046" name="scar-hazard-surveillance" minY="1971" maxX="157"/>
-  <symbol minX="162" maxY="2046" name="scar-hazard-possible_radar" minY="1971" maxX="237"/>
-  <symbol minX="242" maxY="2046" name="scar-hazard-truck_limit" minY="1971" maxX="317"/>
   <symbol minX="322" maxY="2046" name="scar-hazard-bridge_height" minY="1971" maxX="397"/>
+  <symbol minX="2254" maxY="533" name="scar-sign-accident" minY="405" maxX="2382"/>
+  <symbol minX="2384" maxY="533" name="scar-sign-closure" minY="405" maxX="2512"/>
+  <symbol minX="2514" maxY="533" name="scar-sign-danger_zone" minY="405" maxX="2642"/>
+  <symbol minX="2999" maxY="1295" name="scar-sign-hazard" minY="1167" maxX="3127"/>
+  <symbol minX="3129" maxY="1295" name="scar-sign-obstacle" minY="1167" maxX="3257"/>
+  <symbol minX="3259" maxY="1295" name="scar-sign-police" minY="1167" maxX="3387"/>
+  <symbol minX="3389" maxY="1295" name="scar-sign-possible_radar_es" minY="1167" maxX="3517"/>
+  <symbol minX="3519" maxY="1295" name="scar-sign-possible_radar_ma" minY="1167" maxX="3647"/>
+  <symbol minX="3649" maxY="1295" name="scar-sign-radar_es" minY="1167" maxX="3777"/>
+  <symbol minX="3779" maxY="1295" name="scar-sign-radar_ma" minY="1167" maxX="3907"/>
+  <symbol minX="3909" maxY="1295" name="scar-sign-red_light_camera" minY="1167" maxX="4037"/>
+  <symbol minX="2869" maxY="1321" name="scar-sign-roadworks" minY="1193" maxX="2997"/>
+  <symbol minX="2715" maxY="1325" name="scar-sign-surveillance" minY="1197" maxX="2843"/>
+  <symbol minX="2417" maxY="1329" name="scar-sign-traffic_jam" minY="1201" maxX="2545"/>
+  <symbol minX="2547" maxY="1329" name="scar-sign-truck_limit" minY="1201" maxX="2675"/>
+  <symbol minX="1877" maxY="1331" name="scar-sign-weather" minY="1203" maxX="2005"/>
  </file>
 </root>
