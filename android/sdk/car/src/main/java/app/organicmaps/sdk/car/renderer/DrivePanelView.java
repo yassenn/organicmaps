@@ -8,7 +8,6 @@ import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.ColorInt;
 import androidx.annotation.DrawableRes;
@@ -69,11 +68,14 @@ final class DrivePanelView extends FrameLayout
       findViewById(R.id.then_turn).setVisibility(directions.thenIcon() == 0 ? GONE : VISIBLE);
       if (directions.thenIcon() != 0)
         setIcon(R.id.then_turn, directions.thenIcon());
-      final ImageView lanes = findViewById(R.id.lanes);
+      final HaloImageView lanes = findViewById(R.id.lanes);
       lanes.setVisibility(directions.lanes() == null ? GONE : VISIBLE);
       if (directions.lanes() != null)
+      {
+        lanes.setHaloColor(haloColor());
         lanes.setImageDrawable(new LanesDrawable(getContext(), directions.lanes(), textColor(),
                                                  withAlpha(textColor(), INACTIVE_LANE_ALPHA)));
+      }
       setText(R.id.time_left, directions.timeLeft());
       setText(R.id.arrival, directions.arrival());
     }
@@ -134,8 +136,9 @@ final class DrivePanelView extends FrameLayout
 
   private void setIcon(int id, @DrawableRes int icon)
   {
-    final ImageView view = findViewById(id);
+    final HaloImageView view = findViewById(id);
     view.setImageResource(icon);
+    view.setHaloColor(haloColor());
     view.setImageTintList(ColorStateList.valueOf(textColor()));
   }
 

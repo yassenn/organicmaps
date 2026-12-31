@@ -127,8 +127,8 @@ public final class UiHelpers
   {
     return new Action.Builder()
         .setIcon(new CarIcon
-                     .Builder(IconCompat.createWithResource(context, isUndo ? R.drawable.ic_radar_here_undo
-                                                                            : R.drawable.ic_radar_here))
+                     .Builder(IconCompat.createWithResource(
+                         context, isUndo ? R.drawable.ic_radar_here_undo : R.drawable.ic_radar_here))
                      .build())
         .setTitle(context.getString(isUndo ? R.string.hazards_radar_here_undo : R.string.hazards_radar_here))
         .setFlags(Action.FLAG_IS_PERSISTENT)

@@ -52,10 +52,11 @@ public class DrivePanelViewTest
   private DrivePanel panel(boolean isNight, LaneInfo[] lanes)
   {
     final int icon = CarDirection.UTurnLeft.getTurnRes();
-    return new DrivePanel(isNight,
-                          new DrivePanel.Directions(icon, "210 m", "Rue Arfoud", CarDirection.TurnRight.getTurnRes(),
-                                                    lanes, "1 min", "8:22 PM • 330 m"),
-                          new DrivePanel.Button(app.organicmaps.car.R.drawable.ic_radar_here, "Radar here", () -> mTaps++));
+    return new DrivePanel(
+        isNight,
+        new DrivePanel.Directions(icon, "210 m", "Rue Arfoud", CarDirection.TurnRight.getTurnRes(), lanes, "1 min",
+                                  "8:22 PM • 330 m"),
+        new DrivePanel.Button(app.organicmaps.car.R.drawable.ic_radar_here, "Radar here", () -> mTaps++));
   }
 
   private void layout()
@@ -149,7 +150,8 @@ public class DrivePanelViewTest
           bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
         }
       else
-        assertEquals(isNight ? 255 * 0.7 : 255 * 0.3, Color.red(bitmap.getPixel(button.left + 30, button.centerY())), 2);
+        assertEquals(isNight ? 255 * 0.7 : 255 * 0.3, Color.red(bitmap.getPixel(button.left + 30, button.centerY())),
+                     2);
     }
   }
 

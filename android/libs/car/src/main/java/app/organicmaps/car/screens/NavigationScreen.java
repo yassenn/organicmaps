@@ -144,10 +144,10 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
       getSurfaceRenderer().setDrivePanel(null);
       return;
     }
-    getSurfaceRenderer().setDrivePanel(
-        new DrivePanel(ThemeUtils.isNight(getCarContext()),
-                       mTrip.isLoading() || mRoutingInfo == null ? null : createDirections(getCarContext(), mRoutingInfo),
-                       mRadarHere.createPanelButton()));
+    getSurfaceRenderer().setDrivePanel(new DrivePanel(
+        ThemeUtils.isNight(getCarContext()),
+        mTrip.isLoading() || mRoutingInfo == null ? null : createDirections(getCarContext(), mRoutingInfo),
+        mRadarHere.createPanelButton()));
   }
 
   @VisibleForTesting

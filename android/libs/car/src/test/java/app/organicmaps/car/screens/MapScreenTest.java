@@ -30,7 +30,8 @@ public class MapScreenTest
   private static ActionStrip strip(Action radarHere)
   {
     final Runnable nothing = () -> {};
-    return MapScreen.createActionStrip(RuntimeEnvironment.getApplication(), radarHere, nothing, nothing, nothing, nothing);
+    return MapScreen.createActionStrip(RuntimeEnvironment.getApplication(), radarHere, nothing, nothing, nothing,
+                                       nothing);
   }
 
   @Test

@@ -13,10 +13,13 @@ import app.organicmaps.sdk.routing.LaneInfo;
 public record DrivePanel(boolean isNight, @Nullable Directions directions, @NonNull Button button)
 {
   /** @param thenIcon the turn right after this one, 0 when there is none. */
-  public record Directions(@DrawableRes int turnIcon, @NonNull String distance, @NonNull String street,
-                           @DrawableRes int thenIcon, @Nullable LaneInfo[] lanes, @NonNull String timeLeft,
-                           @NonNull String arrival)
-  {}
+  public record
+      Directions(@DrawableRes int turnIcon, @NonNull String distance, @NonNull String street, @DrawableRes int thenIcon,
+                 @Nullable LaneInfo[] lanes, @NonNull String timeLeft, @NonNull String arrival)
+  {
+  }
 
-  public record Button(@DrawableRes int icon, @NonNull String title, @NonNull Runnable onTap) {}
+  public record Button(@DrawableRes int icon, @NonNull String title, @NonNull Runnable onTap)
+  {
+  }
 }

@@ -66,8 +66,9 @@ public class RadarHereCarButtonTest
     set("zone", null);
     final Constructor<?> place = Class.forName(RadarHere.class.getName() + "$Place").getDeclaredConstructors()[0];
     place.setAccessible(true);
-    set("place", place.newInstance(new HazardFix(35.0, -5.0, 0.0, 20.0, null, Collections.emptySet(), Collections.emptySet()), 5f,
-                                   System.currentTimeMillis()));
+    set("place",
+        place.newInstance(new HazardFix(35.0, -5.0, 0.0, 20.0, null, Collections.emptySet(), Collections.emptySet()),
+                          5f, System.currentTimeMillis()));
   }
 
   private int marks() throws Exception
@@ -223,7 +224,7 @@ public class RadarHereCarButtonTest
 
   private static Hazard zone()
   {
-    return new Hazard("ma-bo7052-row-1", HazardType.POSSIBLE_RADAR, 35.0, -5.0, null, "2021-12-30T00:00:00Z", null, 0, 0,
-                      null, null, null, null);
+    return new Hazard("ma-bo7052-row-1", HazardType.POSSIBLE_RADAR, 35.0, -5.0, null, "2021-12-30T00:00:00Z", null, 0,
+                      0, null, null, null, null);
   }
 }
