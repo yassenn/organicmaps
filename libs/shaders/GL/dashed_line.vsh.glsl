@@ -41,6 +41,6 @@ void main()
   v_colorTexCoord = a_colorTexCoord;
   v_maskTexCoord = vec2(a_maskTexCoord.y + uOffset * a_maskTexCoord.z, a_maskTexCoord.w);
   v_light = terrainRoadLight();
-  vec4 pos = vec4(transformedAxisPos, terrainRampDepth(a_position.z, u_terrainRow0, z), 1.0) * u_projection;
+  vec4 pos = vec4(transformedAxisPos, terrainRampDepth(a_position.z, u_terrainRow0, g_terrainUnder), 1.0) * u_projection;
   gl_Position = applyPivotTransform(pos, u_pivotTransform, z.x);
 }

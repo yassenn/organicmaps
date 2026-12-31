@@ -50,7 +50,7 @@ void main()
 #else
   v_colorTexCoord = a_colorTexCoord;
 #endif
-  vec4 pos = vec4(transformedAxisPos, terrainRampDepth(a_position.z, u_terrainRow0, z), 1.0) * u_projection;
+  vec4 pos = vec4(transformedAxisPos, terrainRampDepth(a_position.z, u_terrainRow0, g_terrainUnder), 1.0) * u_projection;
   v_light = terrainRoadLight();
   gl_Position = applyPivotTransform(pos, u_pivotTransform, z.x);
 }

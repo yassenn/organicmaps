@@ -25,7 +25,7 @@ void main()
   // On the road that it is for.
   vec2 z = terrainRoadZ(u_terrainTex, u_terrainRow0, u_terrainRow1,
                         (vec4(a_position.xy, 0.0, 1.0) * u_modelView * u_projection).xy, a_position.w - 1.0);
-  vec4 pos = vec4(a_position.xy, terrainRampDepth(a_position.z, u_terrainRow0, z), 1) * u_modelView;
+  vec4 pos = vec4(a_position.xy, terrainRampDepth(a_position.z, u_terrainRow0, g_terrainUnder), 1) * u_modelView;
   float normalLen = length(a_normal);
   vec4 n = vec4(a_position.xy + a_normal * kShapeCoordScalar, 0.0, 0.0) * u_modelView;
   vec4 norm = vec4(0.0, 0.0, 0.0, 0.0);

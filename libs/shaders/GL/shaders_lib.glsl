@@ -134,13 +134,13 @@ float terrainZ(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direc
 
 // The order of the layers is the order of the roads that cross, but a ramp is on the layer of the ground: it is
 // put over what is beside it, and stays under the bridges, whose priorities begin at 155 of the next layer while no
-// line on the ground has more than 340. |depth| is the one of a line, |z| is from terrainRoadZ() with the same |row0|.
-float terrainRampDepth(float depth, vec4 row0, vec2 z)
+// line on the ground has more than 340. |depth| is the one of a line, |metres| is how far it is from the ground.
+float terrainRampDepth(float depth, vec4 row0, float metres)
 {
   if (row0.w == 0.0 || depth < 0.0 || depth >= kTerrainLayerDepth)
     return depth;
-  // From half a metre on, fully from a metre and a half. The unit of height is half a metre.
-  return depth + 0.6 * kTerrainLayerDepth * clamp(0.5 * abs(z.x - z.y) / abs(row0.w) - 0.5, 0.0, 1.0);
+  // From half a metre on, fully from a metre and a half.
+  return depth + 0.6 * kTerrainLayerDepth * clamp(abs(metres) - 0.5, 0.0, 1.0);
 }
 
 // Whether a tunnel is between the route and the eye, and how much of the route is not seen there. It would look as if it
@@ -152,14 +152,16 @@ vec2 terrainTunnelCover(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, fl
   float under = g_terrainUnder;
   if (hidden <= 0.0 || row0.w == 0.0 || under <= 4.0)
     return vec2(0.0);
+  float tunnel = g_terrainTunnel;
   float depthKind = g_terrainDepth;
   // A little ahead and a little behind: where a tunnel ends it is a half, however the texels are.
   float angle = direction * 3.14159265 / kTerrainDirections;
-  vec2 along = inverse(transpose(mat2(row0.xy, row1.xy))) * (8.0 * vec2(cos(angle), sin(angle)));
+  vec2 along = inverse(transpose(mat2(row0.xy, row1.xy))) * (2.0 * vec2(cos(angle), sin(angle)));
   terrainRoadZ(tex, row0, row1, pos + along, direction);
-  float tunnel = 0.5 * g_terrainTunnel;
+  float ahead = g_terrainTunnel;
   terrainRoadZ(tex, row0, row1, pos - along, direction);
-  tunnel += 0.5 * g_terrainTunnel;
+  float around = 0.5 * (ahead + g_terrainTunnel);
+  tunnel = abs(ahead - g_terrainTunnel) > 0.5 ? around : max(tunnel, around);
   // The eye is where x, y and w of the transformation are 0.
   mat3 toEye = mat3(pivotTransform[0].xyw, pivotTransform[1].xyw, pivotTransform[2].xyw);
   vec3 road = vec3(pos, z.x);

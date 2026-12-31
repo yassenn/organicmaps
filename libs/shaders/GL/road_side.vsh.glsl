@@ -97,7 +97,7 @@ void main()
     {
       // As deep as a road that is far from the ground: the round joins of this road have corners that are not seen, and
       // that would cut a wall whose depth changes along the ramp.
-      pos.z = (vec4(edgePos, terrainRampDepth(a_position.z, u_terrainRow0, vec2(4.0 * metre, 0.0)), 1.0) *
+      pos.z = (vec4(edgePos, terrainRampDepth(a_position.z, u_terrainRow0, 2.0), 1.0) *
                u_projection).z;
       // The other direction of a road is mostly at the same height, and there is nothing between the two. So this is
       // the height beside: right behind the texels of this road.
@@ -193,7 +193,7 @@ void main()
             }
           }
           // How far it is on the way, and the darker.
-          light *= exp(-kInsideDarkness * share * w / (farBottom.w - share * (farBottom.w - w)));
+          light *= exp(-kInsideDarkness * share * w / max(farBottom.w - share * (farBottom.w - w), 0.001));
         }
         v_shade.x = light * (fract(a_normal.z) > 0.1 ? 0.75 : 1.0);
       }
