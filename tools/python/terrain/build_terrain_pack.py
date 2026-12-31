@@ -2,7 +2,13 @@
 """Builds the ground heights file of the 3D map (terrain.sctr) from open elevation tiles.
 
 Source: the "Terrain Tiles" open data set on AWS (Terrarium PNG tiles in the Web Mercator tiling), see
-https://registry.opendata.aws/terrain-tiles/ for its sources and their attribution.
+https://registry.opendata.aws/terrain-tiles/ for its sources and their attribution. With --copernicus the detailed area
+is made from Copernicus DEM GLO-30 (https://registry.opendata.aws/copernicus-dem/), which is newer and more exact; that
+needs rasterio. Its licence allows commercial use with the notice that is in data/copyright.html.
+
+The file of the app, about 10 minutes the first time and 50 MB:
+  build_terrain_pack.py --copernicus --bbox=-18.2,21,4.5,43.9 --borders data/borders \\
+    --regions Spain,Morocco,Gibraltar,Andorra --cache <folder> --output terrain.sctr
 
 File layout, little endian (the reader is libs/drape_frontend/terrain/terrain_pack.cpp):
   char[4] "SCTR", u32 version (1), f32 metres in one height unit, u32 tile side in samples (256), u32 level count,
@@ -13,17 +19,25 @@ A tile is zlib(low bytes, then high bytes) of the zigzag residuals of the plane 
 heights in units, row by row, heights below the sea level being 0.
 """
 import argparse
+import collections
 import concurrent.futures
 import io
 import math
 import os
 import struct
 import sys
+import threading
+import time
 import urllib.request
 import zlib
 
 import numpy as np
 from PIL import Image
+
+try:
+  import rasterio
+except ImportError:
+  rasterio = None  # Only for --copernicus.
 
 SOURCE = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'
 TILE = 256
@@ -55,6 +69,85 @@ def fetch(cache_dir, zoom, x, y):
   if rgb.shape != (TILE, TILE, 3):
     raise RuntimeError('Unexpected tile size %s in %s' % (rgb.shape, path))
   return rgb[:, :, 0] * 256.0 + rgb[:, :, 1] + rgb[:, :, 2] / 256.0 - 32768.0
+
+
+class Copernicus:
+  """Heights of Copernicus DEM GLO-30, from its overviews with pixels of 2 seconds: about 60 metres."""
+  URL = '/vsicurl/https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/{0}/{0}.tif'
+  SIDE = 1800
+  # The middle of the first pixel: the ones of a second have theirs on the edge of the degree, two make one here.
+  FIRST = 0.25
+
+  def __init__(self, cache_dir):
+    self.cache_dir = os.path.join(cache_dir, 'copernicus')
+    os.makedirs(self.cache_dir, exist_ok=True)
+    self.squares = collections.OrderedDict()
+    self.lock = threading.Lock()
+    self.locks = collections.defaultdict(threading.Lock)
+
+  def load(self, lon, lat):
+    """The square of a degree with this south west corner, in decimetres from its north west corner. None: all sea."""
+    path = os.path.join(self.cache_dir, '%d_%d.npy' % (lon, lat))
+    if not os.path.exists(path):
+      name = 'Copernicus_DSM_COG_10_%s%02d_00_%s%03d_00_DEM' % ('S' if lat < 0 else 'N', abs(lat),
+                                                               'W' if lon < 0 else 'E', abs(lon))
+      for attempt in range(5):
+        try:
+          with rasterio.Env(GDAL_HTTP_MAX_RETRY=5, GDAL_HTTP_RETRY_DELAY=2), rasterio.open(self.URL.format(name)) as source:
+            metres = source.read(1, out_shape=(self.SIDE, self.SIDE), resampling=rasterio.enums.Resampling.average)
+          square = np.clip(np.round(np.nan_to_num(metres) * 10.0), 0, 65535).astype(np.uint16)
+          break
+        except rasterio.errors.RasterioIOError as e:
+          # There are no files for the squares without land. Nor for Armenia and Azerbaijan: not for a bbox with them.
+          if '404' in str(e):
+            square = np.zeros((0, 0), np.uint16)
+            break
+          if attempt == 4:
+            raise
+          time.sleep(1 << attempt)
+      np.save(path + '.part.npy', square)
+      os.replace(path + '.part.npy', path)
+    square = np.load(path)
+    return square if square.size else None
+
+  def get(self, lon, lat):
+    key = (lon, lat)
+    with self.lock:
+      lock = self.locks[key]
+    with lock:
+      with self.lock:
+        if key in self.squares:
+          self.squares.move_to_end(key)
+          return self.squares[key]
+      square = self.load(lon, lat)
+      with self.lock:
+        self.squares[key] = square
+        if len(self.squares) > 400:
+          self.squares.popitem(last=False)
+      return square
+
+  def tile(self, zoom, x, y):
+    """Metres of the samples of a tile, each the mean of 2 x 2 points."""
+    points = (np.arange(2 * TILE) + 0.5) / (2 * TILE)
+    columns = np.array([x_to_lon(x + p, zoom) for p in points]) * self.SIDE - self.FIRST
+    rows = -np.array([y_to_lat(y + p, zoom) for p in points]) * self.SIDE - self.FIRST
+    left, top = int(math.floor(columns[0])), int(math.floor(rows[0]))
+    pixels = np.zeros((int(math.floor(rows[-1])) + 2 - top, int(math.floor(columns[-1])) + 2 - left))
+    for north in range(top // self.SIDE, (top + pixels.shape[0] - 1) // self.SIDE + 1):
+      for west in range(left // self.SIDE, (left + pixels.shape[1] - 1) // self.SIDE + 1):
+        square = self.get(west, -north - 1)
+        if square is None:
+          continue
+        r0, c0 = north * self.SIDE - top, west * self.SIDE - left
+        r1, c1 = max(r0, 0), max(c0, 0)
+        part = square[r1 - r0:pixels.shape[0] - r0, c1 - c0:pixels.shape[1] - c0]
+        pixels[r1:r1 + part.shape[0], c1:c1 + part.shape[1]] = part
+    r, c = np.floor(rows).astype(int), np.floor(columns).astype(int)
+    fr, fc = (rows - r)[:, None], columns - c
+    r, c = (r - top)[:, None], c - left
+    metres = ((pixels[r, c] * (1.0 - fc) + pixels[r, c + 1] * fc) * (1.0 - fr) +
+              (pixels[r + 1, c] * (1.0 - fc) + pixels[r + 1, c + 1] * fc) * fr)
+    return halve(metres) / 10.0
 
 
 def encode(units):
@@ -146,6 +239,7 @@ def main():
   parser.add_argument('--world-zooms', default='4,2', help='zooms of the levels for the whole world, finest first')
   parser.add_argument('--quantum', type=float, default=2.0, help='metres in one height unit')
   parser.add_argument('--cache', required=True, help='folder for the downloaded tiles')
+  parser.add_argument('--copernicus', action='store_true', help='the detailed area from Copernicus DEM GLO-30')
   parser.add_argument('--threads', type=int, default=16)
   parser.add_argument('--output', required=True)
   args = parser.parse_args()
@@ -170,6 +264,13 @@ def main():
       rings = [r for r in rings if not any(r.shape == s.shape and np.array_equal(r, s) for s in skipped)]
     print('%d border rings' % len(rings), flush=True)
 
+  if args.copernicus and rasterio is None:
+    parser.error('--copernicus needs rasterio')
+  if args.copernicus:
+    read_tile = Copernicus(args.cache).tile
+  else:
+    read_tile = lambda z, x, y: fetch(args.cache, z, x, y)
+
   levels = []  # (zoom, {(x, y): bytes})
 
   def add_level(level_zoom, tiles):
@@ -183,7 +284,7 @@ def main():
     coarse = [dict() for _ in range(args.levels)]
     for by in range(y0, y1, step):
       keys = [(x, y) for y in range(by, by + step) for x in range(x0, x1)]
-      metres = dict(zip(keys, pool.map(lambda k: fetch(args.cache, zoom, k[0], k[1]), keys)))
+      metres = dict(zip(keys, pool.map(lambda k: read_tile(zoom, k[0], k[1]), keys)))
       mosaic = np.zeros((step * TILE, (x1 - x0) * TILE))
       for (x, y), m in metres.items():
         mosaic[(y - by) * TILE:(y - by + 1) * TILE, (x - x0) * TILE:(x - x0 + 1) * TILE] = np.maximum(m, 0.0)
