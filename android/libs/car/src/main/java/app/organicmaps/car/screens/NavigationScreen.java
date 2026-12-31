@@ -135,11 +135,21 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
     invalidate();
   }
 
+  private boolean isVisible()
+  {
+    return getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED);
+  }
+
+  /** The panel has the colours of the map. */
+  public void onThemeChanged()
+  {
+    updateDrivePanel();
+  }
+
   private void updateDrivePanel()
   {
     // Another screen may be on top, with the host's own cards.
-    final boolean isShown = getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED);
-    if (!isShown || !ThemeUtils.isCleanView(getCarContext()))
+    if (!isVisible() || !ThemeUtils.isCleanView(getCarContext()))
     {
       getSurfaceRenderer().setDrivePanel(null);
       return;
@@ -176,7 +186,9 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
   {
     getLocationHelper().removeListener(mLocationListener);
     mNavigationCancelled = true;
-    mRoutingController.cancel(false);
+    // On our screen it's the driver, with the X of the host's time card: the route must not come back at the next
+    // start. Otherwise another app took over, and the route stays saved.
+    mRoutingController.cancel(/* deleteSavedRoute */ isVisible());
   }
 
   /**

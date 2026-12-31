@@ -10,8 +10,10 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.text.Layout;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import app.organicmaps.sdk.routing.CarDirection;
 import app.organicmaps.sdk.routing.LaneInfo;
 import app.organicmaps.sdk.routing.LaneWay;
@@ -115,6 +117,48 @@ public class DrivePanelViewTest
     final Rect directions = rect(app.organicmaps.sdk.car.R.id.directions);
     final Rect button = rect(app.organicmaps.sdk.car.R.id.button);
     assertTrue(directions + " " + button, directions.bottom <= button.top);
+  }
+
+  @Test
+  public void inANarrowWindowTheNumbersAreWhole()
+  {
+    mView.onVisibleAreaChanged(new Rect(0, 0, 500, 480));
+    final DrivePanel.Button button = panel(true, null).button();
+    mView.setPanel(new DrivePanel(
+        true,
+        new DrivePanel.Directions(CarDirection.TurnLeft.getTurnRes(), "12.5 km",
+                                  "Avenue Mohammed VI, Route de Zaers, Rabat", CarDirection.TurnRight.getTurnRes(),
+                                  lanes(), "12 h 55 min", "12:52 PM • 1330 km"),
+        button));
+    layout();
+    for (final int id : new int[] {app.organicmaps.sdk.car.R.id.distance, app.organicmaps.sdk.car.R.id.time_left,
+                                   app.organicmaps.sdk.car.R.id.arrival})
+    {
+      final Layout text = ((TextView) mView.findViewById(id)).getLayout();
+      assertEquals(text.getText().toString(), 0, text.getEllipsisCount(0));
+      assertEquals(1, text.getLineCount());
+    }
+    assertTrue(rect(app.organicmaps.sdk.car.R.id.directions).bottom <= rect(app.organicmaps.sdk.car.R.id.button).top);
+  }
+
+  @Test
+  @Config(qualifiers = "ar-ldrtl-w1280dp-h720dp-mdpi")
+  public void inArabicItIsAtTheSameEdge()
+  {
+    mSurface.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+    mView.onVisibleAreaChanged(new Rect(60, 0, WIDTH, HEIGHT));
+    mView.setPanel(panel(true, null));
+    assertEquals(68, rect(app.organicmaps.sdk.car.R.id.button).left);
+  }
+
+  @Test
+  public void aSmallerSurfaceTakesItsOwnArea()
+  {
+    mView.onVisibleAreaChanged(WHOLE);
+    mView.setPanel(panel(true, null));
+    mView.onSurfaceReplaced();
+    mView.onVisibleAreaChanged(new Rect(0, 0, 800, 400));
+    assertTrue(rect(app.organicmaps.sdk.car.R.id.trip).bottom <= 400);
   }
 
   @Test

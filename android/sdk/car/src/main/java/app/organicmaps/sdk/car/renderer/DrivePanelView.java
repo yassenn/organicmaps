@@ -5,6 +5,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.util.AttributeSet;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -21,7 +22,9 @@ final class DrivePanelView extends FrameLayout
 {
   private static final int CARD_ALPHA = Math.round(255 * 0.3f);
   private static final int INACTIVE_LANE_ALPHA = 0x80;
-  private static final float MAX_WIDTH_SHARE = 0.4f;
+  private static final float WIDTH_SHARE = 0.4f;
+  /** Narrower, the distance and the arrival time don't fit. */
+  private static final int MIN_WIDTH_DP = 300;
   private static final int MAX_WIDTH_DP = 340;
   private static final int HALO_DP = 3;
   /** A finger in a moving car misses by this much. */
@@ -106,10 +109,12 @@ final class DrivePanelView extends FrameLayout
     if (mVisibleArea.isEmpty())
       return;
     mArea.union(mVisibleArea);
-    final MarginLayoutParams params = (MarginLayoutParams) getLayoutParams();
+    final LayoutParams params = (LayoutParams) getLayoutParams();
     params.leftMargin = mArea.left;
     params.topMargin = mArea.top;
-    params.width = Math.min(Math.round(mArea.width() * MAX_WIDTH_SHARE), dp(MAX_WIDTH_DP));
+    final int share = Math.round(mArea.width() * WIDTH_SHARE);
+    params.width = Math.min(Math.max(dp(MIN_WIDTH_DP), Math.min(share, dp(MAX_WIDTH_DP))), mArea.width());
+    params.gravity = Gravity.NO_GRAVITY; // From the left in every language, like the area itself.
     params.height = mArea.height();
     setLayoutParams(params);
   }
