@@ -210,7 +210,7 @@ class DrivingHabitsServiceTest {
     }
 
     /** Drives a route that ends as told and stands there; the car is connected, the nickname known from an old file. */
-    private fun endRoute(isFinished: Boolean, router: Router = Router.Vehicle) {
+    private fun endRoute(isFinished: Boolean, router: Router = Router.Vehicle, isSimulated: Boolean = false) {
         file.writeText("driving-habits 2\n100.0\n100.0\n0.0\n0.0\n0.0\n4000.0\n0.0\n4000.0\nICE_VEINS\nICE_VEINS\nend")
         DrivingHabitsService.onCarConnected(true) // before the file is read
         start()
@@ -225,6 +225,7 @@ class DrivingHabitsServiceTest {
             setState.invoke(routing, state.type.enumConstants!!.first { it.toString() == name })
         setState("NAVIGATION")
         listener().drive(20)
+        `when`(helper.isRouteSimulated).thenReturn(isSimulated)
         EngineRoute.isFinished = isFinished
         setState("NONE")
         // Only then the drive along a simulated route stops.
@@ -268,8 +269,7 @@ class DrivingHabitsServiceTest {
     @Test
     @Config(shadows = [EngineRoute::class])
     fun simulatedRouteIsNoArrival() {
-        `when`(helper.isRouteSimulated).thenReturn(true)
-        endRoute(isFinished = true)
+        endRoute(isFinished = true, isSimulated = true)
         assertNull(DrivingHabitsService.carCard)
     }
 
@@ -339,6 +339,19 @@ class DrivingHabitsServiceTest {
         verify(helper, times(2)).addListener(listener)
         listener.drive(11)
         assertEquals(0.4, km, 0.001)
+    }
+
+    @Test
+    fun switchingOffIsTold() {
+        start()
+        listener().drive(1)
+        stand(1)
+        var changes = 0
+        val changed = DrivingHabitsService.Listener { changes++ }
+        DrivingHabitsService.addListener(changed)
+        DrivingHabitsService.isOn = false
+        DrivingHabitsService.removeListener(changed)
+        assertEquals(1, changes)
     }
 
     @Test

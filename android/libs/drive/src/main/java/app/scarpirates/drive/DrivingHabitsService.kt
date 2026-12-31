@@ -248,7 +248,7 @@ object DrivingHabitsService {
         }
         // The totals change with every fix; nobody is shown them while driving.
         val now = listOf(
-            tracker != null,
+            tracker?.isOn,
             card,
             carCard,
             isOnTrip,
