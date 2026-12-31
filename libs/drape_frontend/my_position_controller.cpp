@@ -757,7 +757,10 @@ void MyPositionController::ChangeMode(location::EMyPositionMode newMode)
   m_mode = newMode;
   // The map does not go there any more.
   if (!IsModeChangeViewport())
+  {
     m_animCreator = nullptr;
+    m_isPendingPosition = m_isPendingDirection = false;
+  }
   if (m_modeChangeCallback)
     m_modeChangeCallback(m_mode, m_isInRouting);
 }
