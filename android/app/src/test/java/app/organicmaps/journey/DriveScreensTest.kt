@@ -212,12 +212,37 @@ class DriveScreensTest {
     }
 
     @Test
+    fun arrowPointsWhereTheDriverGoes() {
+        showNavigation("${screens.first().second}-notnight")
+        val view = root.findViewById<JunctionView>(R.id.scar_junction_view)
+        view.visibility = View.VISIBLE
+        layOut()
+        for (lanes in 2..8) {
+            for (taken in 1..lanes) {
+                val right = view.heading(Junction(lanes, lanes - taken, lanes - 1, isRight = true, taken, takesExit = true))
+                assertTrue("right, $taken of $lanes: $right", right.first > 0.6f && right.second < 0)
+                val left = view.heading(Junction(lanes, 0, taken - 1, isRight = false, taken, takesExit = true))
+                assertEquals("left, $taken of $lanes", -right.first, left.first, 0.01f)
+                if (taken == lanes) continue
+                for (isRight in listOf(true, false)) {
+                    val first = if (isRight) 0 else lanes - taken
+                    val on = view.heading(Junction(lanes, first, first + taken - 1, isRight, lanes - taken, takesExit = false))
+                    assertEquals("straight on, $taken of $lanes", 0f, on.first, 0.01f)
+                }
+            }
+        }
+    }
+
+    @Test
     fun junctionPictures() {
         val left = Junction(4, 0, 1, isRight = false, exitLanes = 2, takesExit = true)
         val past = Junction(3, 0, 1, isRight = true, exitLanes = 1, takesExit = false)
+        val fork = Junction(4, 2, 3, isRight = true, exitLanes = 2, takesExit = true)
+        val wide = Junction(6, 5, 5, isRight = true, exitLanes = 1, takesExit = true)
+        val pastLeft = Junction(3, 1, 2, isRight = false, exitLanes = 1, takesExit = false)
         for ((screen, size) in screens) {
             for (night in listOf("notnight", "night")) {
-                for ((name, junction) in listOf("exit" to Junction.of(CarDirection.ExitHighwayToRight, exit)!!, "left" to left, "past" to past)) {
+                for ((name, junction) in listOf("exit" to Junction.of(CarDirection.ExitHighwayToRight, exit)!!, "left" to left, "past" to past, "fork" to fork, "wide" to wide, "pastleft" to pastLeft)) {
                     showNavigation("$size-$night")
                     val view = root.findViewById<JunctionView>(R.id.scar_junction_view)
                     view.visibility = View.VISIBLE
