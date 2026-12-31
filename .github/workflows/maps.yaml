@@ -85,7 +85,7 @@ jobs:
         run: |
           set -o pipefail
           sudo apt-get update -q
-          sudo apt-get install -y -q osmium-tool python3-numpy
+          sudo apt-get install -y -q osmium-tool
           python3 tools/python/own_maps/planet_stream.py --date "$DATE" |
             osmium extract -s simple -b "$AREA" -F pbf - -o area.osm.pbf
 

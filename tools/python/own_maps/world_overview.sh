@@ -14,7 +14,7 @@ opl() { osmium cat "$@" -f opl; }
 
 # Relations: areas and city outlines, the small ones are dropped later.
 stream relations | osmium tags-filter -F pbf - -R \
-  r/natural=water,lake,glacier,desert r/landuse=reservoir,salt_pond r/waterway=riverbank r/leisure=nature_reserve \
+  r/natural=water,lake,glacier,desert r/desert r/landuse=reservoir,salt_pond r/waterway=riverbank r/leisure=nature_reserve \
   r/boundary=administrative,national_park,protected_area,aboriginal_lands r/route=ferry r/place \
   r/aeroway=aerodrome -o rel_all.osm.pbf
 osmium tags-filter -R rel_all.osm.pbf r/admin_level=2,3,4 r/aeroway=aerodrome r/route=ferry \
@@ -26,7 +26,7 @@ mkfifo pipe
 osmium getid -F pbf pipe -i rel_ways.txt -o ways_rel.osm.pbf & pid=$!
 stream ways | tee pipe | osmium tags-filter -F pbf - -R \
   w/highway=motorway,trunk,primary,motorway_link,trunk_link,primary_link w/route=ferry w/aeroway=aerodrome \
-  w/natural=coastline,water,lake,glacier,desert w/landuse=reservoir,salt_pond w/waterway=riverbank \
+  w/natural=coastline,water,lake,glacier,desert w/desert w/landuse=reservoir,salt_pond w/waterway=riverbank \
   w/leisure=nature_reserve w/boundary=national_park,protected_area,aboriginal_lands w/place w/admin_level=2,3,4 \
   -o ways_tag.osm.pbf
 wait "$pid"
@@ -54,7 +54,9 @@ osmium merge ways_keep.osm.pbf ways_picked.osm.pbf -o ways.osm.pbf
 rm ways_all.osm.pbf ways_keep.osm.pbf ways_picked.osm.pbf nodes_sample*
 opl ways.osm.pbf | grep -o ' N.*' | tr -d ' N' | tr ',' '\n' | grep . | sort -u -S 4G -T . > nodes.txt
 stream nodes | osmium getid -F pbf - -i nodes.txt --default-type=node -o nodes.osm.pbf
+rm nodes.txt
 osmium merge nodes.osm.pbf nodes_place.osm.pbf ways.osm.pbf rel.osm.pbf -o merged.osm.pbf
+rm nodes.osm.pbf
 if [ $# -gt 0 ]; then
   osmium removeid merged.osm.pbf "$@" -o fixed.osm.pbf
   mv fixed.osm.pbf merged.osm.pbf

@@ -2,7 +2,7 @@
 """Picks the areas and city outlines that World.mwm needs, by size instead of by tags.
 
 World.mwm keeps areas from 0.0025 square degrees (about 5 by 5 km), so there is no need to load the points of
-millions of ponds. The size is estimated from 4 points of every way:
+millions of ponds. The size is estimated from a few points of every way:
 
   pick_world_areas.py samples <rel.opl> <ways.opl> <sample node ids>
   pick_world_areas.py pick <rel.opl> <ways.opl> <sample nodes.opl> <places.opl> <relation ids> <way ids>
@@ -12,8 +12,10 @@ Files are in osmium's OPL format; "-" isn't supported, use a pipe like <(osmium 
 import array, math, sys
 import numpy as np
 
-SAMPLES = 4
-MIN_WAY_NODES = 12
+SAMPLES = 8
+LONG_WAY = 50
+# There are too many ponds to look at all of them. A lake of 5 km has more points than that.
+MIN_WATER_NODES = 12
 # In mercator degrees. An area of 0.0025 is at least 0.05 wide or high; its points may show only a part of it.
 MIN_SIZE = 0.025
 AREA_TAGS = {"natural": {"water", "lake", "glacier", "desert"}, "landuse": {"reservoir", "salt_pond"},
@@ -39,12 +41,15 @@ def fields(path):
 def is_area(tags):
     if tags.get("boundary") == "protected_area" and tags.get("protect_class") in ("1", "1a", "1b"):
         return True
+    if tags.get("natural") == "sand" and "desert" in tags:
+        return True
     return tags.get("place") in ISLANDS or any(tags.get(k) in v for k, v in AREA_TAGS.items())
 
 
 def sample(refs):
-    ids = [int(r[1:].split("x")[0]) for r in refs.split(",") if r]
-    return [ids[i * len(ids) // SAMPLES] for i in range(SAMPLES)] if ids else None
+    ids = refs.split(",")
+    count = SAMPLES if len(ids) >= LONG_WAY else SAMPLES // 2
+    return [int(ids[i % count * len(ids) // count][1:].split("x")[0]) for i in range(SAMPLES)]
 
 
 def read_ways(rel_path, ways_path):
@@ -60,11 +65,11 @@ def read_ways(rel_path, ways_path):
     members = {w for ways in rels.values() for w in ways}
     way_ids, own, points = array.array("q"), array.array("b"), array.array("q")
     for i, tags, refs in fields(ways_path):
-        big = is_area(tags) and refs.count(",") >= MIN_WAY_NODES
-        if (big or i in members) and (s := sample(refs)):
+        area = is_area(tags) and refs.count(",") >= (MIN_WATER_NODES if tags.get("natural") == "water" else 3)
+        if refs and (area or i in members):
             way_ids.append(i)
-            own.append(big)
-            points.extend(s)
+            own.append(area)
+            points.extend(sample(refs))
     return rels, boundaries, np.array(way_ids), np.array(own, bool), np.array(points).reshape(-1, SAMPLES)
 
 
