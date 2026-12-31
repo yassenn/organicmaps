@@ -364,7 +364,10 @@ float RuleDrawer::GetRoadSideHeight(FeatureType & f) const
   auto const highwayClass = ftypes::GetHighwayClass(types);
   if (highwayClass <= HighwayClass::Undefined || highwayClass > HighwayClass::Service || m_isTunnel(types))
     return 0.0f;
-  return m_isBridgeOrTunnel(types) ? kBridgeMetres : kRampMetres;
+  if (m_isBridgeOrTunnel(types))
+    return kBridgeMetres;
+  // It is not known here which roads have a ramp. The many small ones seldom do, and go without its sides.
+  return highwayClass <= HighwayClass::Tertiary ? kRampMetres : 0.0f;
 }
 
 void RuleDrawer::ProcessLineStyle(FeatureType & f, Stylist const & s)

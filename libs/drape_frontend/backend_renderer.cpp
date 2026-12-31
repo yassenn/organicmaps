@@ -1,5 +1,5 @@
-#include "drape_frontend/terrain/terrain_structures.hpp"
 #include "drape_frontend/gui/drape_gui.hpp"
+#include "drape_frontend/terrain/terrain_structures.hpp"
 
 #include "drape_frontend/backend_renderer.hpp"
 #include "drape_frontend/batchers_pool.hpp"
@@ -446,8 +446,9 @@ void BackendRenderer::AcceptMessage(ref_ptr<Message> message)
         m2::RectD rect(msg->GetOrigin(), msg->GetOrigin() + m2::PointD(side, side));
         // With what goes on beyond the patch: the far end of a tunnel gives its height.
         rect.Inflate(kStructuresMargin * side, kStructuresMargin * side);
-        structures = BuildTerrainStructures(ReadStructureLines(m_model, rect, msg->GetTexelSize() <= kMaxLevelsTexelSize), [this](m2::PointD const & pt)
-        { return m_terrainPack->GetHeight(pt); });
+        structures =
+            BuildTerrainStructures(ReadStructureLines(m_model, rect, msg->GetTexelSize() <= kMaxLevelsTexelSize),
+                                   [this](m2::PointD const & pt) { return m_terrainPack->GetHeight(pt); });
       }
       // Around it, coarsely, for the far part of a tilted view.
       std::shared_ptr<TerrainPatch const> farPart;

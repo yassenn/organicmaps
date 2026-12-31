@@ -66,10 +66,8 @@ TerrainPatch::TerrainPatch(m2::PointD const & origin, double texelSize, std::vec
     for (bool const isGround : {false, true})
     {
       for (auto const & structure : structures)
-      {
         if (structure.m_isGround == isGround)
           Rasterize(structure, distances);
-      }
     }
   }
 
@@ -178,8 +176,8 @@ std::vector<uint32_t> TerrainPatch::GetAllTexels() const
   {
     for (uint32_t x = 0; x < kSide; ++x)
     {
-      uint32_t const units = ToUnits(GetHeight({farOrigin.x + (x + 0.5) * farTexel, farOrigin.y + (y + 0.5) * farTexel},
-                                               kGround));
+      uint32_t const units =
+          ToUnits(GetHeight({farOrigin.x + (x + 0.5) * farTexel, farOrigin.y + (y + 0.5) * farTexel}, kGround));
       texels.push_back(units | (units << kHeightBits));
     }
   }
@@ -236,8 +234,8 @@ void TerrainPatch::Rasterize(TerrainStructure const & structure, std::vector<flo
           continue;
         }
         distances[index] = distance;
-        double const height = Lerp(static_cast<double>(structure.m_heights[i]),
-                                         static_cast<double>(structure.m_heights[i + 1]), t);
+        double const height =
+            Lerp(static_cast<double>(structure.m_heights[i]), static_cast<double>(structure.m_heights[i + 1]), t);
         m_texels[index] =
             (m_texels[index] & kHeightMask) | (ToUnits(height) << kHeightBits) | (direction << kDirectionShift);
         m_hasStructures = true;
@@ -251,8 +249,7 @@ void TerrainPatch::BuildShade(std::vector<float> const & heights)
   double const centerY = mercator::ClampY(m_origin.y + 0.5 * m_texelSize * kSide);
   double const cosLat = std::max(0.05, std::cos(math::DegToRad(mercator::YToLat(centerY))));
   double const texelMetres = m_texelSize / mercator::Bounds::kDegreesInMeter * cosLat;
-  double const exaggeration =
-      math::Clamp(std::sqrt(texelMetres / kTrueShadeTexelMetres), 1.0, kMaxShadeExaggeration);
+  double const exaggeration = math::Clamp(std::sqrt(texelMetres / kTrueShadeTexelMetres), 1.0, kMaxShadeExaggeration);
   // Of the height difference over two texels.
   auto const slopeFactor = static_cast<float>(exaggeration / (2.0 * texelMetres));
 
@@ -269,8 +266,7 @@ void TerrainPatch::BuildShade(std::vector<float> const & heights)
       float const dy = (heights[up * kSide + x] - heights[down * kSide + x]) * slopeFactor;
       // The normal of the ground is (-dx, -dy, 1).
       double const light = (-dx * kLightX - dy * kLightY + kLightZ) / std::sqrt(dx * dx + dy * dy + 1.0f);
-      m_shade[y * kSide + x] =
-          static_cast<uint8_t>(math::Clamp(std::lround(light / kLightZ * kFlatShade), 0L, 255L));
+      m_shade[y * kSide + x] = static_cast<uint8_t>(math::Clamp(std::lround(light / kLightZ * kFlatShade), 0L, 255L));
     }
   }
 }

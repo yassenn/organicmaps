@@ -14,7 +14,7 @@ namespace df
 struct TerrainStructure
 {
   std::vector<m2::PointD> m_points;  // Mercator.
-  std::vector<float> m_heights;  // Metres above the sea at every point.
+  std::vector<float> m_heights;      // Metres above the sea at every point.
   /// A line on the ground beside another one, without heights: it takes the ground back from what goes along it.
   bool m_isGround = false;
 };
@@ -49,8 +49,7 @@ public:
   /// @param heights kSide x kSide metres above the sea, as TerrainPack::Sample() gives them.
   /// @param farPart The square around, if any: without it the heights of the edge go on outside.
   TerrainPatch(m2::PointD const & origin, double texelSize, std::vector<float> const & heights,
-               std::vector<TerrainStructure> const & structures,
-               std::shared_ptr<TerrainPatch const> farPart = nullptr);
+               std::vector<TerrainStructure> const & structures, std::shared_ptr<TerrainPatch const> farPart = nullptr);
 
   TerrainPatch const * GetFarPart() const { return m_farPart.get(); }
 

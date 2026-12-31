@@ -50,7 +50,7 @@ df::ColorConstant const kRoadShieldRedBackgroundColor = "RoadShieldRedBackground
 df::ColorConstant const kRoadShieldOrangeBackgroundColor = "RoadShieldOrangeBackground";
 
 // A line has a point at least every so many metres (of the equator) for the ramps of the 3D terrain.
-double constexpr kRampPartMetres = 20.0;
+double constexpr kRampPartMetres = 30.0;
 uint32_t constexpr kPathTextBaseTextIndex = 128;
 uint32_t constexpr kShieldBaseTextIndex = 0;
 
@@ -747,10 +747,8 @@ void ApplyLineFeatureGeometry::ProcessLineRules(Stylist::LineRulesT const & line
   // The road itself is over its casings.
   drule::LineRule const * main = nullptr;
   for (drule::LineRule const * r : lineRules)
-  {
     if (!r->pathsym.has_value() && (main == nullptr || r->priority > main->priority))
       main = r;
-  }
   for (drule::LineRule const * r : lineRules)
     ProcessRule(*r, isIsoline, main);
 

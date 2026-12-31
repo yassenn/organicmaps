@@ -254,10 +254,8 @@ public:
     auto const depths = GetTunnelsDepths();
     std::vector<m2::RectD> areas;
     for (size_t i = 0; i < m_lines.size(); ++i)
-    {
       if (m_lines[i].m_isTunnel && IsStructure(i) && depths[m_chains.GetChain(i)] > 0.0)
         areas.push_back(m_rects[i]);
-    }
     for (auto const & c : m_crossings)
       areas.emplace_back(c.m_point, c.m_point);
     if (!areas.empty())
@@ -383,10 +381,8 @@ private:
       }
     }
     for (size_t i = 0; i < depths.size(); ++i)
-    {
       if (isUnder[i])
         depths[i] = std::max(0.0, kLevelHeight - natural[i]);
-    }
 
     // Under what crosses it.
     std::map<size_t, std::vector<size_t>> crossings;
@@ -414,10 +410,8 @@ private:
       }
     }
     for (double & depth : depths)
-    {
       if (depth < kMinMove)
         depth = 0.0;
-    }
     return depths;
   }
 
@@ -657,10 +651,9 @@ private:
       for (auto const & bridge : all)
       {
         auto const & c = m_crossings[bridge.m_crossing];
-        double const gap = GetHeight(c.m_line[0], c.m_segment[0], c.m_share[0]) +
-                           GetMove(c.m_line[0], c.m_segment[0], c.m_share[0]) -
-                           GetHeight(c.m_line[1], c.m_segment[1], c.m_share[1]) -
-                           GetMove(c.m_line[1], c.m_segment[1], c.m_share[1]);
+        double const gap =
+            GetHeight(c.m_line[0], c.m_segment[0], c.m_share[0]) + GetMove(c.m_line[0], c.m_segment[0], c.m_share[0]) -
+            GetHeight(c.m_line[1], c.m_segment[1], c.m_share[1]) - GetMove(c.m_line[1], c.m_segment[1], c.m_share[1]);
         double const move = kLevelHeight - gap;
         if (move < kMinMove)
           continue;

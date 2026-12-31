@@ -265,13 +265,11 @@ private:
                                                           std::atan2(tangent.y, tangent.x)))));
 
     m_capGeometry.emplace_back(CapVertex::TPosition(pos, m_params.m_depth),
-                               CapVertex::TNormal(-radius * kSqrt3, -radius, z),
-                               CapVertex::TTexCoord(m_colorCoord));
+                               CapVertex::TNormal(-radius * kSqrt3, -radius, z), CapVertex::TTexCoord(m_colorCoord));
     m_capGeometry.emplace_back(CapVertex::TPosition(pos, m_params.m_depth),
-                               CapVertex::TNormal(radius * kSqrt3, -radius, z),
+                               CapVertex::TNormal(radius * kSqrt3, -radius, z), CapVertex::TTexCoord(m_colorCoord));
+    m_capGeometry.emplace_back(CapVertex::TPosition(pos, m_params.m_depth), CapVertex::TNormal(0, 2.0f * radius, z),
                                CapVertex::TTexCoord(m_colorCoord));
-    m_capGeometry.emplace_back(CapVertex::TPosition(pos, m_params.m_depth),
-                               CapVertex::TNormal(0, 2.0f * radius, z), CapVertex::TTexCoord(m_colorCoord));
   }
 
 private:
@@ -463,8 +461,9 @@ void LineShape::Construct<SolidLineBuilder>(SolidLineBuilder & builder) const
   ForEachSplineSection([&](glsl::vec2 const & p1, glsl::vec2 const & p2, glsl::vec2 const & tangent, double length,
                            glsl::vec2 const & leftNormal, glsl::vec2 const & rightNormal, int flag)
   {
-    int const parts =
-        m_params.m_maxPartLength > 0.0 ? std::max(1, static_cast<int>(std::ceil(length / m_params.m_maxPartLength))) : 1;
+    int const parts = m_params.m_maxPartLength > 0.0
+                        ? std::max(1, static_cast<int>(std::ceil(length / m_params.m_maxPartLength)))
+                        : 1;
     glsl::vec2 begin = p1;
     for (int i = 1; i <= parts; ++i)
     {

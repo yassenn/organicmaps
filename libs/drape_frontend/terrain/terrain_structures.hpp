@@ -52,6 +52,5 @@ double constexpr kLevelHeight = 6.0;
 
 /// The tunnels and the bridges that touch the rect, and with |withGround| the roads, the paths and the railways on
 /// the ground too: without them nothing is moved to its level.
-std::vector<StructureLine> ReadStructureLines(MapDataProvider const & model, m2::RectD const & rect,
-                                              bool withGround);
+std::vector<StructureLine> ReadStructureLines(MapDataProvider const & model, m2::RectD const & rect, bool withGround);
 }  // namespace df

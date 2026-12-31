@@ -1,16 +1,16 @@
 #include "testing/testing.hpp"
 
-#include "drape_frontend/frontend_renderer.hpp"
-#include "drape_frontend/terrain/terrain_pack.hpp"
-#include "drape_frontend/terrain/terrain_patch.hpp"
 #include "drape_frontend/drape_frontend_tests/visual_params_fixture.hpp"
+#include "drape_frontend/frontend_renderer.hpp"
 #include "drape_frontend/navigator.hpp"
 #include "drape_frontend/screen_operations.hpp"
+#include "drape_frontend/terrain/terrain_pack.hpp"
+#include "drape_frontend/terrain/terrain_patch.hpp"
 #include "drape_frontend/terrain/terrain_renderer.hpp"
 #include "drape_frontend/visual_params.hpp"
 
-#include "indexer/scales.hpp"
 #include "drape_frontend/terrain/terrain_structures.hpp"
+#include "indexer/scales.hpp"
 
 #include "coding/reader.hpp"
 #include "coding/zlib.hpp"
@@ -26,6 +26,7 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -340,7 +341,8 @@ UNIT_TEST(TerrainPatch_FarPartAround)
   double const farTexel = kTexel * TerrainPatch::kFarTexels;
   // The same center.
   TEST(m2::PointD(origin.x + 0.5 * kSide * kTexel, origin.y + 0.5 * kSide * kTexel)
-           .EqualDxDy({farOrigin.x + 0.5 * kSide * farTexel, farOrigin.y + 0.5 * kSide * farTexel}, 1e-12), ());
+           .EqualDxDy({farOrigin.x + 0.5 * kSide * farTexel, farOrigin.y + 0.5 * kSide * farTexel}, 1e-12),
+       ());
   auto const farPart = std::make_shared<TerrainPatch>(farOrigin, farTexel, std::vector<float>(kSide * kSide, 900.0f),
                                                       std::vector<TerrainStructure>());
   TerrainPatch const patch(origin, kTexel, heights, {}, farPart);
@@ -375,9 +377,7 @@ UNIT_TEST(TerrainPatch_FarPartAround)
   // The first coarse texel of a row is left of the fine square, the last one is right of it.
   uint32_t constexpr kMask = (1u << TerrainPatch::kHeightBits) - 1;
   auto const metres = [&](uint32_t texel)
-  {
-    return (texel & kMask) * TerrainPatch::kMetresInUnit + TerrainPatch::kMinHeight;
-  };
+  { return (texel & kMask) * TerrainPatch::kMetresInUnit + TerrainPatch::kMinHeight; };
   TEST_ALMOST_EQUAL_ABS(metres(aloneTexels[kSide * kSide + 256 * kSide]), 100.0, 0.26, ());
   TEST_ALMOST_EQUAL_ABS(metres(aloneTexels[kSide * kSide + 256 * kSide + kSide - 1]), 100.0 + kSide - 1, 0.26, ());
 }
@@ -386,7 +386,8 @@ UNIT_TEST(TerrainPatch_TunnelGoesStraight)
 {
   double const texel = 0.001;
   // A ridge across x, a tunnel under it along x from 100 m to 140 m.
-  auto const ground = [](uint32_t x, uint32_t) { return 100.0 + 800.0 * std::max(0.0, 1.0 - std::fabs(x - 256.0) / 100.0); };
+  auto const ground = [](uint32_t x, uint32_t)
+  { return 100.0 + 800.0 * std::max(0.0, 1.0 - std::fabs(x - 256.0) / 100.0); };
   TerrainStructure tunnel;
   tunnel.m_points = {m2::PointD(150.5, 200.5) * texel, m2::PointD(350.5, 200.5) * texel};
   tunnel.m_heights = {100.0f, 140.0f};
@@ -461,7 +462,8 @@ UNIT_TEST(ScreenBase_FlatMapIgnoresHeights)
 UNIT_TEST(ScreenBase_AnchorStaysInThePlane)
 {
   // A slope to the north.
-  auto const heights = std::make_shared<TestHeights>([](m2::PointD const & pt) { return 400.0 + 20000.0 * (pt.y - 45.0); });
+  auto const heights =
+      std::make_shared<TestHeights>([](m2::PointD const & pt) { return 400.0 + 20000.0 * (pt.y - 45.0); });
   for (double const scale : {2e-6, 1e-5, 1e-4})
   {
     ScreenBase const flat = MakeScreen(scale, 0.9);
@@ -486,8 +488,8 @@ UNIT_TEST(ScreenBase_AnchorStaysInThePlane)
 
 UNIT_TEST(ScreenBase_GroundRoundTrip)
 {
-  auto const heights = std::make_shared<TestHeights>(
-      [](m2::PointD const & pt) { return 300.0 + 20.0 * std::sin(pt.x * 1000.0) * std::cos(pt.y * 700.0); });
+  auto const heights = std::make_shared<TestHeights>([](m2::PointD const & pt)
+  { return 300.0 + 20.0 * std::sin(pt.x * 1000.0) * std::cos(pt.y * 700.0); });
   for (double const scale : {2e-6, 2e-5})
   {
     ScreenBase screen = MakeScreen(scale, 0.9);
@@ -559,8 +561,8 @@ UNIT_TEST(TerrainStructures_TunnelOfSeveralLines)
     {
       double const x = s.m_points[i].x;
       // The tunnel climbs straight from portal to portal, the bridge is level between its ends.
-      double const expected = x <= 10.0 && s.m_points.back().x <= 10.0 && s.m_points.front().x <= 10.0 ? 100.0 + 6.0 * x
-                                                                                                        : 160.0;
+      double const expected =
+          x <= 10.0 && s.m_points.back().x <= 10.0 && s.m_points.front().x <= 10.0 ? 100.0 + 6.0 * x : 160.0;
       TEST_ALMOST_EQUAL_ABS(static_cast<double>(s.m_heights[i]), expected, 1e-3, (x));
       ++checked;
     }
@@ -592,6 +594,149 @@ UNIT_TEST(TerrainStructures_ForkAndUnseenEnd)
 
   // Degenerate lines are skipped, not crashed on.
   TEST(BuildTerrainStructures({{{}, true}, {{{1.0, 1.0}}, false}}, ground).empty(), ());
+}
+
+// Metres in the mercator axes, at the equator.
+double constexpr kMetre = mercator::Bounds::kDegreesInMeter;
+
+StructureLine MakeLine(std::vector<m2::PointD> const & metres, char kind, int8_t layer = 0)
+{
+  StructureLine line;
+  for (auto const & pt : metres)
+    line.m_points.push_back(pt * kMetre);
+  line.m_isTunnel = kind == 't';
+  line.m_isOnGround = kind == 'g';
+  line.m_layer = layer;
+  return line;
+}
+
+/// The height at a place in metres of the structure that goes along x or y, none when nothing is moved there.
+std::optional<double> GetHeightAt(std::vector<TerrainStructure> const & structures, m2::PointD const & metres,
+                                  bool isAlongX)
+{
+  m2::PointD const pt = metres * kMetre;
+  for (auto const & s : structures)
+  {
+    for (size_t i = 0; !s.m_isGround && i + 1 < s.m_points.size(); ++i)
+    {
+      m2::PointD const d = s.m_points[i + 1] - s.m_points[i];
+      if ((std::fabs(d.x) > std::fabs(d.y)) != isAlongX)
+        continue;
+      double const t = m2::DotProduct(pt - s.m_points[i], d) / d.SquaredLength();
+      if (t < -1e-6 || t > 1.0 + 1e-6 || (s.m_points[i] + d * t).Length(pt) > 0.1 * kMetre)
+        continue;
+      return std::lerp(static_cast<double>(s.m_heights[i]), static_cast<double>(s.m_heights[i + 1]), t);
+    }
+  }
+  return {};
+}
+
+double constexpr kEps = 0.3;
+double GetFlatGround(m2::PointD const &)
+{
+  return 50.0;
+}
+
+UNIT_TEST(TerrainLevels_UnderpassOnFlatGround)
+{
+  // A road along x dips under a street along y, and another road goes beside it on the ground.
+  std::vector<StructureLine> const lines = {
+      MakeLine({{-500, 0}, {-30, 0}}, 'g'),
+      MakeLine({{-30, 0}, {30, 0}}, 't', -1),
+      MakeLine({{30, 0}, {500, 0}}, 'g'),
+      MakeLine({{0, -300}, {0, 300}}, 'g'),
+      MakeLine({{-500, 12}, {-15, 12}, {500, 12}}, 'g'),
+  };
+  auto const structures = BuildTerrainStructures(lines, GetFlatGround);
+
+  // The whole tunnel is under the street, which stays.
+  for (double const x : {-30.0, 0.0, 30.0})
+    TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {x, 0}, true).value(), 50.0 - kLevelHeight, kEps, (x));
+  TEST(!GetHeightAt(structures, {0, 0}, false), ());
+  // The ramps come up to the ground without steps, and no steeper than a road is.
+  double last = 50.0 - kLevelHeight;
+  for (double x = 30.0; x < 140.0; x += 5.0)
+  {
+    double const height = GetHeightAt(structures, {x, 0}, true).value_or(50.0);
+    TEST_GREATER_OR_EQUAL(height, last - 0.01, (x));
+    TEST_LESS(height - last, 5.0 * 0.12, (x));
+    TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {-x, 0}, true).value_or(50.0), height, kEps, (x));
+    last = height;
+  }
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {160, 0}, true).value_or(50.0), 50.0, kEps, ());
+
+  // The road beside is given as the ground, and does not take the height of the tunnel in the patch.
+  TEST(!GetHeightAt(structures, {-50, 12}, true), ());
+  double const texel = 6.0 * kMetre;
+  std::vector<float> const ground(TerrainPatch::kSide * TerrainPatch::kSide, 50.0f);
+  m2::PointD const origin(-texel * TerrainPatch::kSide / 2, -texel * TerrainPatch::kSide / 2);
+  TerrainPatch const patch(origin, texel, ground, structures);
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(m2::PointD(-30, 0) * kMetre, 0.0), 50.0 - kLevelHeight, 0.6, ());
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(m2::PointD(-30, 12) * kMetre, 0.0), 50.0, 0.6, ());
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(m2::PointD(0, 0), math::pi2), 50.0, 0.01, ());
+}
+
+UNIT_TEST(TerrainLevels_BridgeOverRoad)
+{
+  // Nothing near the bridge: it goes over the road, with ramps.
+  std::vector<StructureLine> lines = {
+      MakeLine({{-500, 0}, {-25, 0}}, 'g'),
+      MakeLine({{-25, 0}, {25, 0}}, 'b', 1),
+      MakeLine({{25, 0}, {500, 0}}, 'g'),
+      MakeLine({{0, -500}, {0, 500}}, 'g'),
+  };
+  auto structures = BuildTerrainStructures(lines, GetFlatGround);
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, true).value(), 50.0 + kLevelHeight, kEps, ());
+  TEST_GREATER(GetHeightAt(structures, {50, 0}, true).value(), 52.0, ());
+  TEST(!GetHeightAt(structures, {0, 1}, false), ());
+
+  // Streets right at both ends of the bridge leave no room for the ramps: the road goes under it in a cutting,
+  // though the map does not call it a tunnel.
+  lines.push_back(MakeLine({{-30, -200}, {-30, 0}, {-30, 200}}, 'g'));
+  lines.push_back(MakeLine({{30, -200}, {30, 0}, {30, 200}}, 'g'));
+  lines[0] = MakeLine({{-500, 0}, {-30, 0}, {-25, 0}}, 'g');
+  lines[2] = MakeLine({{25, 0}, {30, 0}, {500, 0}}, 'g');
+  structures = BuildTerrainStructures(lines, GetFlatGround);
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, true).value(), 50.0, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, false).value(), 50.0 - kLevelHeight, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 200}, false).value_or(50.0), 50.0, kEps, ());
+}
+
+UNIT_TEST(TerrainLevels_NothingToMove)
+{
+  // A bridge over a valley with a road in it, 30 metres deep, and a tunnel through a mountain under a path.
+  auto const ground = [](m2::PointD const & pt)
+  {
+    double const x = pt.x / kMetre;
+    return x < 500.0 ? 50.0 - 30.0 * std::max(0.0, 1.0 - std::fabs(x) / 100.0)
+                     : 50.0 + 200.0 * std::max(0.0, 1.0 - std::fabs(x - 1000.0) / 300.0);
+  };
+  std::vector<StructureLine> const lines = {
+      MakeLine({{-400, 0}, {-100, 0}}, 'g'),    MakeLine({{-100, 0}, {100, 0}}, 'b', 1),
+      MakeLine({{100, 0}, {700, 0}}, 'g'),      MakeLine({{0, -300}, {0, 300}}, 'g'),
+      MakeLine({{700, 0}, {1300, 0}}, 't', -1), MakeLine({{1000, -300}, {1000, 300}}, 'g'),
+      MakeLine({{1300, 0}, {1500, 0}}, 'g'),
+  };
+  auto const structures = BuildTerrainStructures(lines, ground);
+  for (double const x : {-100.0, 0.0, 100.0, 700.0, 1000.0, 1300.0})
+    TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {x, 0}, true).value(), 50.0, kEps, (x));
+  TEST(!GetHeightAt(structures, {-120, 0}, true), ());
+  TEST(!GetHeightAt(structures, {0, 100}, false), ());
+}
+
+UNIT_TEST(TerrainLevels_ThreeLevels)
+{
+  // A deep tunnel under a tunnel under a street, and a bridge over a bridge.
+  std::vector<StructureLine> const lines = {
+      MakeLine({{0, -300}, {0, 300}}, 'g'),         MakeLine({{-200, 1}, {200, 1}}, 't', -1),
+      MakeLine({{100, -200}, {100, 200}}, 't', -2), MakeLine({{1000, -500}, {1000, 500}}, 'g'),
+      MakeLine({{800, 0}, {1200, 0}}, 'b', 1),      MakeLine({{1010, -300}, {1010, 300}}, 'b', 2),
+  };
+  auto const structures = BuildTerrainStructures(lines, GetFlatGround);
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {100, 1}, true).value(), 50.0 - kLevelHeight, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {100, 1}, false).value(), 50.0 - 2 * kLevelHeight, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {1000, 0}, true).value(), 50.0 + kLevelHeight, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {1010, 0}, false).value(), 50.0 + 2 * kLevelHeight, kEps, ());
 }
 }  // namespace terrain_structures_tests
 
@@ -652,7 +797,8 @@ UNIT_TEST(TerrainRenderer_PatchCoversTheScreen)
       ScreenBase const wide = MakeScreen({-3.7, 39.9}, scale * 4.0, tilt);
       TEST_EQUAL(TerrainRenderer::IsPatchGoodFor(patch, wide), patch.GetRect().IsRectInside(wide.ClipRect()),
                  (scale, tilt));
-      TEST(!TerrainRenderer::IsPatchGoodFor(patch, MakeScreen({-3.7 + 600.0 * request.m_texelSize, 39.9}, scale, tilt)), ());
+      TEST(!TerrainRenderer::IsPatchGoodFor(patch, MakeScreen({-3.7 + 600.0 * request.m_texelSize, 39.9}, scale, tilt)),
+           ());
     }
   }
 }
@@ -666,8 +812,8 @@ UNIT_TEST(TerrainRenderer_FrameValuesFindTheGround)
   for (uint32_t y = 0; y < TerrainPatch::kSide; ++y)
     for (uint32_t x = 0; x < TerrainPatch::kSide; ++x)
       heights[y * TerrainPatch::kSide + x] = 400.0f + 1.5f * x - 0.5f * y;
-  auto const patch = std::make_shared<TerrainPatch>(request.m_origin, request.m_texelSize, heights,
-                                                    std::vector<TerrainStructure>());
+  auto const patch =
+      std::make_shared<TerrainPatch>(request.m_origin, request.m_texelSize, heights, std::vector<TerrainStructure>());
   screen.SetHeights(patch, 1.0);
   TEST_GREATER(screen.GetHeightToZ(), 0.0, ());
 
@@ -689,8 +835,8 @@ UNIT_TEST(TerrainRenderer_FrameValuesFindTheGround)
       TEST_ALMOST_EQUAL_ABS(u, (g.x - request.m_origin.x) / request.m_texelSize, 0.01, (x, y));
       TEST_ALMOST_EQUAL_ABS(v, (g.y - request.m_origin.y) / request.m_texelSize, 0.01, (x, y));
 
-      double const units = (patch->GetHeight(g, m2::HeightField::kGround) - TerrainPatch::kMinHeight) /
-                           TerrainPatch::kMetresInUnit;
+      double const units =
+          (patch->GetHeight(g, m2::HeightField::kGround) - TerrainPatch::kMinHeight) / TerrainPatch::kMetresInUnit;
       double const z = std::max((row1.w - units) * row0.w, -ScreenBase::kMaxGroundRise);
       TEST_ALMOST_EQUAL_ABS(z, screen.GetGroundZ(g), 1e-4, (x, y));
     }
