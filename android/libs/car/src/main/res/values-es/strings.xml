@@ -115,6 +115,7 @@
     <string name="hazards_radar_here_left_zone">Ya has salido de la zona de radar. No se ha guardado nada.</string>
     <string name="hazards_radar_here_failed">No se ha podido guardar el radar. Toca otra vez.</string>
     <string name="hazards_radar_here_undo">Deshacer</string>
+    <string name="car_buttons_hidden">Botones ocultos. Toca el mapa y luego el ojo para recuperarlos.</string>
     <string name="hazards_radar_here_removed">Radar eliminado</string>
     <string name="hazards_radar_here_remove_failed">No se ha podido eliminar el radar. Tócalo en el mapa del teléfono.</string>
 </resources>

@@ -39,6 +39,10 @@ final class CarPresentation extends Presentation
 
   @SuppressWarnings("NotNullFieldNotInitialized")
   @NonNull
+  private DrivePanelView mDrivePanelView;
+
+  @SuppressWarnings("NotNullFieldNotInitialized")
+  @NonNull
   private MapController mMapController;
 
   private int mSpeedLimit = 0;
@@ -65,6 +69,7 @@ final class CarPresentation extends Presentation
     final MapView mapView = findViewById(R.id.map_view);
     mSpeedLimitView = findViewById(R.id.speed_limit_view);
     mVisibleAreaContainer = findViewById(R.id.visible_area_container);
+    mDrivePanelView = findViewById(R.id.drive_panel);
     mSpeedLimitView.setSpeedLimit(mSpeedLimit, mSpeedLimitExceeded);
     applyVisibleArea();
 
@@ -119,6 +124,23 @@ final class CarPresentation extends Presentation
   {
     mVisibleArea.set(visibleArea);
     applyVisibleArea();
+    mDrivePanelView.onVisibleAreaChanged(visibleArea);
+  }
+
+  void setDrivePanel(@Nullable DrivePanel panel)
+  {
+    mDrivePanelView.setPanel(panel);
+  }
+
+  void onSurfaceReplaced()
+  {
+    mDrivePanelView.onSurfaceReplaced();
+  }
+
+  /** @return true when the tap was on the panel's button and is not for the map. */
+  boolean onTap(float x, float y)
+  {
+    return mDrivePanelView.onTap(x, y);
   }
 
   private void applyVisibleArea()
