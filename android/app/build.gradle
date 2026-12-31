@@ -68,10 +68,9 @@ android {
     applicationId rootProject.ext.appId
     // For the unit tests' manifest only: androidComponents below sets every variant's own.
     manifestPlaceholders.FILE_PROVIDER_PLACEHOLDER = rootProject.ext.appId + '.provider'
-    buildConfigField 'String', 'SUPPORT_MAIL', '"android@organicmaps.app"'
+    // Our own support address: -PsupportMail=... Without it the app shows no contact rows.
+    buildConfigField 'String', 'SUPPORT_MAIL', "\"${project.findProperty('supportMail') ?: ''}\""
     buildConfigField 'String', 'GIT_HASH', "\"${rootProject.ext.gitHash}\""
-    // Should be customized in flavors.
-    buildConfigField 'String', 'REVIEW_URL', '""'
     resourceConfigurations += [project.ext.supportedLocalizations]
 
     base.archivesName = rootProject.name.replaceAll('\\s', '') + '-' + defaultConfig.versionCode
@@ -88,29 +87,23 @@ android {
     google {
       dimension 'default'
       versionName = android.defaultConfig.versionName + '-Google'
-      buildConfigField 'String', 'SUPPORT_MAIL', '"googleplay@organicmaps.app"'
-      buildConfigField 'String', 'REVIEW_URL', '"market://details?id=app.organicmaps"'
     }
 
     web {
       dimension 'default'
       applicationIdSuffix '.web'
       versionName = android.defaultConfig.versionName + '-Web'
-      buildConfigField 'String', 'SUPPORT_MAIL', '"apk@organicmaps.app"'
     }
 
     fdroid {
       dimension 'default'
       versionName = android.defaultConfig.versionName + '-FDroid'
-      buildConfigField 'String', 'SUPPORT_MAIL', '"fdroid@organicmaps.app"'
     }
 
     huawei {
       dimension 'default'
       versionName = android.defaultConfig.versionName + '-Huawei'
       versionCode = HUAWEI_VERSION_CODE_BASE + android.defaultConfig.versionCode
-      buildConfigField 'String', 'SUPPORT_MAIL', '"huawei@organicmaps.app"'
-      buildConfigField 'String', 'REVIEW_URL', '"appmarket://details?id=app.organicmaps"'
     }
   }
 

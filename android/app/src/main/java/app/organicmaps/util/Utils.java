@@ -38,7 +38,6 @@ import app.organicmaps.BuildConfig;
 import app.organicmaps.MwmActivity;
 import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
-import app.organicmaps.sdk.util.Config;
 import app.organicmaps.sdk.util.Constants;
 import app.organicmaps.sdk.util.Distance;
 import app.organicmaps.sdk.util.StringUtils;
@@ -167,22 +166,6 @@ public class Utils
     return Uri.parse(uriString);
   }
 
-  public static void openAppInMarket(Activity activity, String url)
-  {
-    final Intent marketIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-    marketIntent.addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-    marketIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT);
-
-    try
-    {
-      activity.startActivity(marketIntent);
-    }
-    catch (ActivityNotFoundException e)
-    {
-      Logger.w(TAG, "Failed to start activity", e);
-    }
-  }
-
   /*
    * Check if WebBrowser intent could be opened.
    */
@@ -195,20 +178,6 @@ public class Utils
 
     // Check that an app exists to open URL
     return intent.resolveActivity(context.getPackageManager()) != null;
-  }
-
-  public static void showFacebookPage(Activity activity)
-  {
-    try
-    {
-      // Exception is thrown if we don't have installed Facebook application.
-      getPackageInfo(activity.getPackageManager(), Constants.Package.FB_PACKAGE, 0);
-      activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Constants.Url.FB_OM_COMMUNITY_NATIVE)));
-    }
-    catch (final Exception e)
-    {
-      activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Constants.Url.FB_OM_COMMUNITY_HTTP)));
-    }
   }
 
   public static void openUrl(@NonNull Context context, @Nullable String url)
@@ -263,15 +232,6 @@ public class Utils
     subject = "Scar Hazard Maps Bugreport" + (TextUtils.isEmpty(subject) ? "" : ": " + subject);
     LogsManager.INSTANCE.zipLogs(
         new SupportInfoWithLogsCallback(launcher, activity, subject, body, BuildConfig.SUPPORT_MAIL));
-  }
-
-  // TODO: Don't send logs with general feedback, send system information only (version, device name, connectivity,
-  // etc.)
-  public static void sendFeedback(@NonNull ActivityResultLauncher<SharingUtils.SharingIntent> launcher,
-                                  @NonNull Activity activity)
-  {
-    LogsManager.INSTANCE.zipLogs(
-        new SupportInfoWithLogsCallback(launcher, activity, "Scar Hazard Maps Feedback", "", BuildConfig.SUPPORT_MAIL));
   }
 
   public static void navigateToParent(@NonNull Activity activity)
@@ -471,15 +431,6 @@ public class Utils
   public static String getDonateUrl(@NonNull Context context)
   {
     // Scar Hazard Maps: no donation page of our own yet; Organic Maps' donate links are not shown.
-    if (true)
-      return "";
-    // The same l11n logic as in Framework::GetDonateUrl()
-
-    final String url = Config.getDonateUrl();
-    // Enable donations by default if not Google or Huawei. Replace organicmaps.app/donate/ with localized page.
-    if ((url.isEmpty() && !BuildConfig.FLAVOR.equals("google") && !BuildConfig.FLAVOR.equals("huawei"))
-        || url.endsWith("organicmaps.app/donate/"))
-      return context.getString(R.string.translated_om_site_url) + "donate/";
-    return url;
+    return "";
   }
 }

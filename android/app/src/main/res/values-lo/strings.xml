@@ -106,7 +106,7 @@
     <string name="description">ບັນທຶກ</string>
     <!-- Email Subject when sharing bookmark list -->
     <string name="share_bookmarks_email_subject">ມີການແບ່ງປັນບຸກມາກ Scar Hazard Maps ໃຫ້ທ່ານ</string>
-    <string name="share_bookmarks_email_body">ສະບາຍດີ!\n\nນີ້ແມ່ນບຸກມາກຂອງຂ້ອຍ; ກະລຸນາເປີດໃນ Scar Hazard Maps. ຫາກທ່ານຍັງບໍ່ໄດ້ຕິດຕັ້ງ, ສາມາດດາວໂຫລດໄດ້ທີ່ນີ້: https://omaps.app/get?kmz\n\nຂໍໃຫ້ມ່ວນກັບການເດີນທາງດ້ວຍ Scar Hazard Maps!</string>
+    <string name="share_bookmarks_email_body">ສະບາຍດີ!\n\nນີ້ແມ່ນບຸກມາກຂອງຂ້ອຍ; ກະລຸນາເປີດໃນ Scar Hazard Maps.\n\nຂໍໃຫ້ມ່ວນກັບການເດີນທາງດ້ວຍ Scar Hazard Maps!</string>
     <!-- message title of loading file -->
     <string name="load_kmz_title">ກຳລັງໂຫລດບຸກມາກ</string>
     <!-- Kmz file successful loading -->
@@ -420,7 +420,7 @@
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">ຜູ້ດຳເນີນການ: %s</string>
     <string name="editor_category_unsuitable_title">ບໍ່ພົບໝວດໝູ່ທີ່ເໝາະສົມບໍ່?</string>
-    <string name="editor_category_unsuitable_text">Scar Hazard Maps ອະນຸຍາດໃຫ້ເພີ່ມສະເພາະໝວດໝູ່ຈຸດທີ່ງ່າຍດາຍເທົ່ານັ້ນ, ນັ້ນໝາຍຄວາມວ່າບໍ່ລວມເຖິງ ຕົວເມືອງ, ຖະໜົນ, ໜອງນ້ຳ, ຂອບເຂດອາຄານ ແລະ ອື່ນໆ. ກະລຸນາເພີ່ມໝວດໝູ່ດັ່ງກ່າວໂດຍກົງທີ່ <a href="https://www.openstreetmap.org">OpenStreetMap.org</a>. ກວດເບິ່ງ <a href="https://organicmaps.app/faq/editing/advanced-map-editing">ຄຳແນະນຳ</a> ຂອງພວກເຮົາສຳລັບຂັ້ນຕອນໂດຍລະອຽດ.</string>
+    <string name="editor_category_unsuitable_text">Scar Hazard Maps ອະນຸຍາດໃຫ້ເພີ່ມສະເພາະໝວດໝູ່ຈຸດທີ່ງ່າຍດາຍເທົ່ານັ້ນ, ນັ້ນໝາຍຄວາມວ່າບໍ່ລວມເຖິງ ຕົວເມືອງ, ຖະໜົນ, ໜອງນ້ຳ, ຂອບເຂດອາຄານ ແລະ ອື່ນໆ. ກະລຸນາເພີ່ມໝວດໝູ່ດັ່ງກ່າວໂດຍກົງທີ່ <a href="https://www.openstreetmap.org">OpenStreetMap.org</a>.</string>
     <string name="downloader_no_downloaded_maps_title">ທ່ານຍັງບໍ່ໄດ້ດາວໂຫລດແຜນທີ່ໃດໆ</string>
     <string name="downloader_no_downloaded_maps_message">ດາວໂຫລດແຜນທີ່ເພື່ອຄົ້ນຫາ ແລະ ນຳທາງແບບອອບລາຍ.</string>
     <string name="current_location_unknown_error_title">ບໍ່ຮູ້ຕຳແໜ່ງປັດຈຸບັນ.</string>
@@ -490,9 +490,9 @@
     <string name="placepage_add_stop">ເພີ່ມຈຸດຈອດ</string>
     <string name="drag_to_reorder">ຈັດຮຽງໃໝ່</string>
     <!-- Alert to ask user relogin to OpenStreetMap with OAuth2 flow after OAuth1 authentication is deprecated. -->
-    <string name="alert_reauth_message">ກະລຸນາເຂົ້າສູ່ລະບົບ OpenStreetMap ເພື່ອອັບໂຫລດການແກ້ໄຂແຜນທີ່ທັງໝົດຂອງທ່ານໂດຍອັດຕະໂນມັດ. ສຶກສາເພີ່ມເຕີມ <a href="https://github.com/organicmaps/organicmaps/issues/6144">ທີ່ນີ້</a>.</string>
+    <string name="alert_reauth_message">ກະລຸນາເຂົ້າສູ່ລະບົບ OpenStreetMap ເພື່ອອັບໂຫລດການແກ້ໄຂແຜນທີ່ທັງໝົດຂອງທ່ານໂດຍອັດຕະໂນມັດ.</string>
     <string name="dialog_error_storage_title">ບັນຫາການເຂົ້າເຖິງບ່ອນເກັບຂໍ້ມູນ</string>
-    <string name="dialog_error_storage_message">ບໍ່ສາມາດເຂົ້າເຖິງບ່ອນເກັບຂໍ້ມູນພາຍນອກໄດ້. SD ກາດອາດຖືກຖອດອອກ, ເສຍຫາຍ, ຫຼື ລະບົບໄຟລ໌ເປັນແບບອ່ານຢ່າງດຽວ. ກະລຸນາກວດເບິ່ງ SD ກາດຂອງທ່ານ ຫຼື ຕິດຕໍ່ຫາພວກເຮົາໄດ້ທີ່ support\@organicmaps.app</string>
+    <string name="dialog_error_storage_message">ບໍ່ສາມາດເຂົ້າເຖິງບ່ອນເກັບຂໍ້ມູນພາຍນອກໄດ້. SD ກາດອາດຖືກຖອດອອກ, ເສຍຫາຍ, ຫຼື ລະບົບໄຟລ໌ເປັນແບບອ່ານຢ່າງດຽວ.</string>
     <string name="setting_emulate_bad_storage">ຈຳລອງບ່ອນເກັບຂໍ້ມູນທີ່ເສຍຫາຍ</string>
     <string name="error_enter_correct_name">ກະລຸນາປ້ອນຊື່ທີ່ຖືກຕ້ອງ</string>
     <string name="bookmark_lists">ລາຍການ</string>
@@ -694,12 +694,7 @@
     <string name="change_map_locale">ພາສາຂອງແຜນທີ່</string>
     <!-- OpenStreetMap text on splash screen -->
     <string name="splash_subtitle">ຂໍ້ມູນແຜນທີ່ຈາກ OpenStreetMap</string>
-    <!-- Telegram group url for the "?" About page -->
-    <string name="telegram_url">https://t.me/OrganicMapsApp</string>
-    <!-- Instagram account url for the "?" About page -->
-    <string name="instagram_url">https://www.instagram.com/organicmaps.app</string>
     <!-- A link to the TTS FAQ -->
-    <string name="tts_info_link">https://organicmaps.app/faq/text-to-speech-android-tts/</string>
     <!-- Link to OSM wiki for Editor, Profile and About pages -->
     <string name="osm_wiki_about_url">https://wiki.openstreetmap.org/wiki/About_OpenStreetMap</string>
     <!-- A number of bookmarks and a number of tracks, separated by comma, like: 1 bookmark, 5 tracks -->
