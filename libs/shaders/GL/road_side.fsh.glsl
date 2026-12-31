@@ -30,7 +30,7 @@ void main()
 #else
   LOW_P vec4 color = texture(u_colorTex, v_colorTexCoord);
 #endif
-  // Concrete: greyer than the road.
+  // Concrete: greyer than the road, and not seen through as the line of a tunnel is.
   LOW_P vec3 concrete = mix(color.rgb, vec3(dot(color.rgb, vec3(0.3, 0.59, 0.11))), 0.5);
-  v_FragColor = vec4(min(concrete * v_shade.x, vec3(1.0)), color.a * u_opacity * v_shade.y);
+  v_FragColor = vec4(min(concrete * v_shade.x, vec3(1.0)), u_opacity * v_shade.y);
 }

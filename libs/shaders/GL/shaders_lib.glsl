@@ -135,6 +135,16 @@ float terrainRampDepth(float depth, vec4 row0, vec2 z)
   return depth + 0.6 * kTerrainLayerDepth * clamp(0.5 * abs(z.x - z.y) / abs(row0.w) - 0.5, 0.0, 1.0);
 }
 
+// How well the route is seen, |z| from terrainRoadZ(): faint as deep as a tunnel under a street is, or it would look as
+// if it went up over the mouth. A cutting is so deep only right before the mouth.
+float terrainTunnelOpacity(vec4 row0, vec2 z)
+{
+  if (row0.w == 0.0)
+    return 1.0;
+  float metres = 0.5 * (z.x - z.y) / abs(row0.w);
+  return mix(1.0, 0.3, smoothstep(10.5, 11.5, metres));
+}
+
 // How bright a road is by its height over the ground, |z| from terrainRoadZ(): darker in a cutting, where the sky is
 // far, and a little brighter up on a bridge.
 float terrainRoadLight(vec4 row0, vec2 z)
