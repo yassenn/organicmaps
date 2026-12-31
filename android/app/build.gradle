@@ -394,7 +394,7 @@ def packTimetables = null
 if (project.hasProperty('timetablesDir')) {
   packTimetables = tasks.register('packTimetables', PackTimetables) {
     sourceDir = file(project.property('timetablesDir'))
-    privateAllowed = project.hasProperty('privateTimetables')
+    privateAllowed = project.hasProperty('privateTimetables') && project.property('privateTimetables') != 'false'
   }
 }
 
