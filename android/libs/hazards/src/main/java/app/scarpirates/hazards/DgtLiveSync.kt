@@ -49,6 +49,16 @@ object DgtLiveSync {
     return FEED_SOURCES.filterTo(HashSet()) { isFresh(prefs.getLong("read_ms_$it", 0L), nowMs) }
   }
 
+  /** The feed was applied by a version that didn't note when it was written. */
+  internal const val NOT_NOTED = -1L
+
+  /**
+   * True when a feed must be read even if it didn't change: it was applied whole ([trimmed] is false) and stands
+   * still since, or nobody noted its time. [publishedMs] is 0 for a feed that doesn't say it.
+   */
+  internal fun mustReadAgain(publishedMs: Long, trimmed: Boolean, nowMs: Long): Boolean =
+    publishedMs == NOT_NOTED || (!trimmed && publishedMs > 0L && DgtLiveFeed.isStale(publishedMs, nowMs))
+
   internal fun isFresh(readMs: Long, nowMs: Long): Boolean = nowMs - readMs in 0..MAX_FRESH_AGE_MS
 
   /**
@@ -71,11 +81,7 @@ object DgtLiveSync {
       val nowUtc = HazardTimes.nowUtc(now)
       for ((source, url) in FEEDS) {
         try {
-          // Applied whole and standing still since, or applied by a version that didn't note the time:
-          // read it once more, to drop what has passed.
-          val published = prefs.getLong("published_ms_$source", -1L)
-          val again = published < 0L || (!prefs.getBoolean("stale_$source", false) &&
-            DgtLiveFeed.isStale(published.takeIf { it > 0L }, now))
+          val again = mustReadAgain(prefs.getLong("published_ms_$source", NOT_NOTED), prefs.getBoolean("stale_$source", false), now)
           val got = fetch(prefs, source, url, conditional = !again)
           if (got == null) { // 304: unchanged
             if (!prefs.getBoolean("stale_$source", false)) prefs.edit().putLong("read_ms_$source", now).apply()

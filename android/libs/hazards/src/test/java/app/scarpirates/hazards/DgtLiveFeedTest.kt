@@ -1,6 +1,7 @@
 package app.scarpirates.hazards
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -145,5 +146,16 @@ class DgtLiveFeedTest {
     val feed = DgtLiveFeed.read(catalanFeed(null), DgtLiveFeed.SOURCE_SCT, now)
     assertNull(feed.publishedMs)
     assertEquals(6, feed.current(Long.MAX_VALUE).size)
+  }
+
+  @Test
+  fun anUnchangedFeedIsReadAgainOnlyOnce() {
+    val now = 1_800_000_000_000L
+    val hour = 3_600_000L
+    assertTrue("after the app update", DgtLiveSync.mustReadAgain(DgtLiveSync.NOT_NOTED, false, now))
+    assertFalse("written lately", DgtLiveSync.mustReadAgain(now - hour, false, now))
+    assertTrue("stands still since it was applied", DgtLiveSync.mustReadAgain(now - 4 * hour, false, now))
+    assertFalse("already trimmed", DgtLiveSync.mustReadAgain(now - 4 * hour, true, now))
+    assertFalse("the feed doesn't say its time", DgtLiveSync.mustReadAgain(0L, false, now))
   }
 }
