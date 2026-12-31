@@ -68,9 +68,18 @@ def main():
     if a.part != "all" or a.print_ranges:
         w = boundary(url, size, ("nodes",))
         r = boundary(url, size, ("nodes", "ways"))
-        # One blob either side may be mixed, so neighbouring parts overlap by a few MB.
+        # One blob either side may be mixed, so neighbouring parts overlap by a few blobs.
         pad = 8 << 20
-        start, end = {"nodes": (0, w + pad), "ways": (w - pad, r + pad), "relations": (r - pad, size), "all": (0, size)}[a.part]
+
+        def blob_at(pos):
+            return pos + first_block(get(url, pos, min(size, pos + (32 << 20))))
+
+        start, end = {
+            "nodes": lambda: (0, blob_at(w + pad)),
+            "ways": lambda: (blob_at(w - pad), blob_at(r + pad)),
+            "relations": lambda: (blob_at(r - pad), size),
+            "all": lambda: (0, size),
+        }[a.part]()
         if a.print_ranges:
             print(f"size {size} ways {w} relations {r}")
             return
@@ -78,8 +87,6 @@ def main():
     if start:
         head = get(url, 0, 1 << 16)
         out.write(head[:first_block(head)])
-    skip = start > 0
-    trim = end < size
     t0 = time.time(); done = 0
     with cf.ThreadPoolExecutor(a.workers) as ex:
         q = collections.deque(); pos = start
@@ -87,10 +94,6 @@ def main():
             while pos < end and len(q) < a.workers * 2:
                 q.append(ex.submit(get, url, pos, min(end, pos + CHUNK))); pos += CHUNK
             d = q.popleft().result(); done += len(d)
-            if skip:
-                d = d[first_block(d):]; skip = False
-            if trim and pos >= end and not q:
-                d = d[:[m.start() for m in re.finditer(rb"\x00\x00\x00.\x0a\x07OSMData", d, re.S)][-1]]
             out.write(d)
             if done % (CHUNK * 100) < CHUNK:
                 print(f"{done / 1e9:.1f} of {(end - start) / 1e9:.1f} GB, {done / 1e6 / (time.time() - t0):.0f} MB/s", file=sys.stderr, flush=True)
