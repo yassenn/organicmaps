@@ -99,11 +99,16 @@ public:
   double GetScale() const { return m_scale; }
   double GetStartScale() const { return m_startScale; }
   double GetTargetScale() const { return m_endScale; }
+  /// Goes on from the current scale to the |endScale|, at least for |minLeftSeconds|. GetStartScale() stays.
+  void Retarget(double endScale, double minLeftSeconds);
 
 private:
   double m_startScale;
   double m_endScale;
   double m_scale;
+  // Since the last change of the target.
+  double m_fromScale;
+  double m_fromT = 0.0;
 };
 
 class AngleInterpolator : public Interpolator

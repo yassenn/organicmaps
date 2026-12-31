@@ -42,6 +42,9 @@ public:
 
   bool IsAutoZoom() const { return m_isAutoZoom; }
 
+  /// Changes only where the scale goes, the map moves and turns on.
+  void RetargetScale(double endScale) { m_scaleInterpolator.Retarget(endScale, 0.2 /* minLeftSeconds */); }
+
   bool HasScale() const;
   bool HasPixelOffset() const;
 

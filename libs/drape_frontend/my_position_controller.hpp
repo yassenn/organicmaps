@@ -81,6 +81,7 @@ public:
   };
 
   MyPositionController(Params && params, ref_ptr<DrapeNotifier> notifier);
+  ~MyPositionController();
 
   void UpdatePosition();
   void OnUpdateScreen(ScreenBase const & screen);
@@ -201,7 +202,12 @@ private:
   /// The scale with so many metres across the screen, not positive while unknown.
   double GetScaleOfWidth(double widthMeters) const;
   double & ChosenWidth() { return IsChaseView() ? m_chosenWidths.m_chase : m_chosenWidths.m_driving; }
-  bool HasChosenWidth() const { return (IsChaseView() ? m_chosenWidths.m_chase : m_chosenWidths.m_driving) > 0.0; }
+  /// Whether a zoom chosen by hand replaces the automatic one now.
+  bool HasChosenWidth() const
+  {
+    return m_isInRouting && m_enableAutoZoomInRouting &&
+           (IsChaseView() ? m_chosenWidths.m_chase : m_chosenWidths.m_driving) > 0.0;
+  }
   void SaveChosenWidths();
   m2::PointD GetRotationPixelCenter() const;
 
@@ -266,6 +272,7 @@ private:
   ChosenWidths m_chosenWidths;
   std::function<void(ChosenWidths const &)> m_chosenWidthsCallback;
   bool m_isChosenWidthUnsaved = false;
+  std::optional<base::Timer> m_savedTimer;
   // The map was elsewhere and comes back to the chosen zoom without a wait. Otherwise it was brought there by hand.
   bool m_isReturnToChosen = false;
   double m_screenScale = 0.0;

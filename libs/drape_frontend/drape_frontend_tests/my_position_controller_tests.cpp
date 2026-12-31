@@ -526,13 +526,28 @@ UNIT_CLASS_TEST(VisualParamsFixture, ChosenZoom_KeptUntilTheUserChangesIt)
   TEST(controller->IsChaseView(), ());
   double const closeUp = 2.0 * controller->GetChaseScale();
   controller->OnScaleChosen(closeUp);
+  listener.m_autoScale = 0.0;
+  listener.m_zoomLevel = 0;
+  controller->OnUpdateScreen(MakeScreen(closeUp, df::AutoTilt::Flat));
   controller->SetThirdPersonView(false, 12.0);
-  TEST_ALMOST_EQUAL_ABS(scaleAt(*controller, 60.0), 2.0 * kChosen, 1e-9, ());
+  controller->FollowPosition();
+  TEST_ALMOST_EQUAL_ABS(listener.m_autoScale, 2.0 * kChosen, 1e-9, ("Standing too"));
+  TEST_EQUAL(listener.m_zoomLevel, 0, ("Nothing to interrupt"));
+  controller->OnUpdateScreen(screen);
+
+  // From an overview of a whole country, standing.
+  controller->NextMode(screen);
+  listener.m_autoScale = 0.0;
+  controller->NextMode(MakeScreen(1.0e-2, df::AutoTilt::Flat));
+  TEST_EQUAL(listener.m_zoomLevel, df::kDoNotChangeZoom, ());
+  controller->FollowPosition();
+  TEST_ALMOST_EQUAL_ABS(listener.m_autoScale, 2.0 * kChosen, 1e-9, ());
 
   // The next route, and after the start of the app.
-  TEST_EQUAL(saved.m_driving, 0.0, ());
+  double const firstSaved = saved.m_driving;
+  TEST_GREATER(firstSaved, 0.0, ("At once"));
   controller->DeactivateRouting();
-  TEST_GREATER(saved.m_driving, 0.0, ());
+  TEST_ALMOST_EQUAL_ABS(saved.m_driving, 2.0 * firstSaved, 1e-3 * firstSaved, ("The last one of quick changes too"));
   TEST_GREATER(saved.m_chase, 0.0, ());
   activate(*controller);
   TEST_ALMOST_EQUAL_ABS(scaleAt(*controller, 60.0), 2.0 * kChosen, 1e-9, ());

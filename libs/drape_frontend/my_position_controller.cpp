@@ -56,6 +56,7 @@ double const kMaxUpdateLocationInvervalSec = 30.0;
 double const kMaxBlockAutoZoomTimeSec = 10.0;
 // A pinch on a car screen comes as scrolls and scales together, and the scroll ends the following first.
 double const kPinchAfterScrollSec = 1.0;
+double const kMinSaveIntervalSec = 1.0;
 
 int const kZoomThreshold = 10;
 int const kMaxScaleZoomLevel = 16;
@@ -211,6 +212,12 @@ MyPositionController::MyPositionController(Params && params, ref_ptr<DrapeNotifi
     m_modeChangeCallback(m_mode, m_isInRouting);
 }
 
+MyPositionController::~MyPositionController()
+{
+  if (m_isChosenWidthUnsaved)
+    SaveChosenWidths();
+}
+
 void MyPositionController::UpdatePosition()
 {
   UpdateViewport(kDoNotChangeZoom);
@@ -301,11 +308,15 @@ void MyPositionController::OnScaleChosen(double scale)
   m_isReturnToChosen = false;
   ChosenWidth() = scale / scaleOfMeter;
   m_isChosenWidthUnsaved = true;
+  // It writes a file, so not at every step of a pinch: the last one is saved when the zoom is not touched any more.
+  if (!m_savedTimer || m_savedTimer->ElapsedSeconds() > kMinSaveIntervalSec)
+    SaveChosenWidths();
 }
 
 void MyPositionController::SaveChosenWidths()
 {
   m_isChosenWidthUnsaved = false;
+  m_savedTimer.emplace();
   if (m_chosenWidthsCallback)
     m_chosenWidthsCallback(m_chosenWidths);
 }
@@ -465,7 +476,7 @@ void MyPositionController::NextMode(ScreenBase const & screen)
     if (IsRotationAvailable() || m_isInRouting)
     {
       ChangeMode(location::FollowAndRotate);
-      UpdateViewport(preferredZoomLevel);
+      UpdateViewport(TakeZoomAfterChase(preferredZoomLevel));
     }
     return;
   }
@@ -1059,6 +1070,8 @@ void MyPositionController::SetThirdPersonView(bool isEnabled, double viewWidthMe
   m_isReturnToChosen = m_isReturnToChosen || IsChaseView() != wasChaseView;
   if (IsChaseView())
     UpdateViewportWithAutoZoom();
+  else if (wasChaseView && HasChosenWidth())
+    m_isDirtyAutoZoom = true;
   else if (wasChaseView)
     LeaveChaseScale();
 }
@@ -1092,6 +1105,9 @@ int MyPositionController::TakeZoomAfterChase(int zoomLevel)
   bool const isLeft = m_isChaseScaleLeft && !IsChaseView() && m_screenScale > 0.0 &&
                       m_screenScale < GetScreenScale(kAfterChaseZoom);
   m_isChaseScaleLeft = false;
+  // The zoom chosen by hand is next, and an animation to another one could not be interrupted.
+  if (HasChosenWidth())
+    return kDoNotChangeZoom;
   return isLeft && zoomLevel == kDoNotChangeZoom ? kAfterChaseZoom : zoomLevel;
 }
 
@@ -1218,7 +1234,6 @@ void MyPositionController::CheckBlockAutoZoom()
       m_needBlockAutoZoom = false;
       // The chosen zoom did not wait for it.
       m_isDirtyAutoZoom = m_isDirtyAutoZoom || !HasChosenWidth();
-      // Not at every step of a pinch: it writes a file.
       if (m_isChosenWidthUnsaved)
         SaveChosenWidths();
     }

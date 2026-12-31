@@ -557,6 +557,7 @@ private:
   void BeginScale(Touch const & t1, Touch const & t2);
   void Scale(Touch const & t1, Touch const & t2);
   void EndScale(Touch const & t1, Touch const & t2);
+  void NotifyScaleChosen();
 
   void BeginTilt(Touch const & t1, Touch const & t2);
   void Tilt(Touch const & t1, Touch const & t2);
@@ -668,6 +669,7 @@ private:
   double m_lastTiltY = 0.0;
 
   m2::PointD m_startDoubleTapAndHold;
+  double m_scaleAtStart = 1.0;  // Of the gesture that scales.
 
   double const m_dragThreshold;
 
