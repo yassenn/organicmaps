@@ -59,8 +59,8 @@ def read_borders(files):
     return shapely.union_all(polygons)
 
 
-def download(release, borders):
-    """Outlines as WKB of those that are not from OpenStreetMap and begin inside the borders."""
+def read_overture(release, borders, columns, convert):
+    """What |convert| makes of each part of the buildings, a table of |columns| and an array of who is inside."""
     s3 = pafs.S3FileSystem(anonymous=True, region='us-west-2')
     folder = f'overturemaps-us-west-2/release/{release}/theme=buildings/type=building/'
     box = ['bbox.xmin', 'bbox.ymin', 'bbox.xmax', 'bbox.ymax']
@@ -68,25 +68,32 @@ def download(release, borders):
 
     def find_groups(path):
         meta = pq.ParquetFile(path, filesystem=s3).metadata
-        columns = {meta.row_group(0).column(i).path_in_schema: i for i in range(meta.num_columns)}
+        indexes = {meta.row_group(0).column(i).path_in_schema: i for i in range(meta.num_columns)}
         for group in range(meta.num_row_groups):
-            stats = [meta.row_group(group).column(columns[c]).statistics for c in box]
+            stats = [meta.row_group(group).column(indexes[c]).statistics for c in box]
             if borders.intersects(shapely.box(stats[0].min, stats[1].min, stats[2].max, stats[3].max)):
                 yield path, group
 
     def read(place):
         path, group = place
-        table = pq.ParquetFile(path, filesystem=s3).read_row_group(group, columns=['geometry', 'sources', 'bbox'])
+        table = pq.ParquetFile(path, filesystem=s3).read_row_group(group, columns=[*columns, 'bbox'])
         bbox = table.column('bbox').combine_chunks()
-        inside = shapely.contains_xy(borders, np.array(bbox.field('xmin')), np.array(bbox.field('ymin')))
-        other = np.array([s[0]['dataset'] != 'OpenStreetMap' for s in table.column('sources').to_pylist()], dtype=bool)
-        return table.select(['geometry']).filter(pa.array(inside & other))
+        return convert(table, shapely.contains_xy(borders, np.array(bbox.field('xmin')), np.array(bbox.field('ymin'))))
 
     paths = [f.path for f in s3.get_file_info(pafs.FileSelector(folder))]
     with ThreadPoolExecutor(32) as pool:
         places = sum(pool.map(lambda p: list(find_groups(p)), paths), [])
     with ThreadPoolExecutor(12) as pool:
-        return pa.concat_tables(pool.map(read, places)).column('geometry').to_pylist()
+        return list(pool.map(read, places))
+
+
+def download(release, borders):
+    """Outlines as WKB of those that are not from OpenStreetMap and begin inside the borders."""
+    def convert(table, inside):
+        other = np.array([s[0]['dataset'] != 'OpenStreetMap' for s in table.column('sources').to_pylist()], dtype=bool)
+        return table.select(['geometry']).filter(pa.array(inside & other))
+
+    return pa.concat_tables(read_overture(release, borders, ['geometry', 'sources'], convert)).column('geometry').to_pylist()
 
 
 def to_cells(wkbs):
@@ -145,7 +152,7 @@ def encode(outlines):
     return zlib.compress(bytes(data), 9)
 
 
-def write(cells, name, magic):
+def write(cells, name, magic, note=b''):
     keys = sorted(cells)
     offset = 16 + 16 * len(keys)
     with open(name, 'wb') as out:
@@ -155,6 +162,7 @@ def write(cells, name, magic):
             offset += len(cells[y, x])
         for key in keys:
             out.write(cells[key])
+        out.write(note)
 
 
 def main():
