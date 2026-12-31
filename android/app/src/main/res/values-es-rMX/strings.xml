@@ -217,7 +217,7 @@
     <!-- Text in About and OSM Login screens. First %@ is replaced by a local, human readable date. -->
     <string name="osm_presentation">Datos de OpenStreetMap creados por la comunidad a fecha de %s. Obtenga más información sobre cómo editar y actualizar el mapa en OpenStreetMap.org</string>
     <!-- OSM explanation on Android login screen -->
-    <string name="login_osm_presentation">OpenStreetMap.org (OSM) es un proyecto comunitario para construir un mapa libre y abierto. Es la principal fuente de datos cartográficos de Scar Hazard Maps y funciona de forma similar a Wikipedia. Puedes añadir o editar lugares y se ponen a disposición de millones de usuarios de todo el mundo.\N¡Únete a la comunidad y ayuda a hacer un mapa mejor para todos!</string>
+    <string name="login_osm_presentation">OpenStreetMap.org (OSM) es un proyecto comunitario para construir un mapa libre y abierto. Es la principal fuente de datos cartográficos de Scar Hazard Maps y funciona de forma similar a Wikipedia. Puedes añadir o editar lugares y se ponen a disposición de millones de usuarios de todo el mundo.\n¡Únete a la comunidad y ayuda a hacer un mapa mejor para todos!</string>
     <string name="login_to_make_edits_visible">Crea una cuenta OpenStreetMap o inicia sesión para publicar tus ediciones de mapas en todo el mundo.</string>
     <string name="download_over_mobile_header">¿Descargar a través de una conexión de red celular?</string>
     <string name="download_over_mobile_message">Esto podría resultar considerablemente caro con algunos planes o en caso de itinerancia.</string>
@@ -276,7 +276,7 @@
     <!-- Settings: "Send general feedback" button -->
     <string name="feedback_general">Comentarios generales</string>
     <string name="prefs_languages_information">Utilizamos el sistema TTS para las instrucciones de voz. Muchos dispositivos Android utilizan Google TTS, puedes descargarlo o actualizarlo desde Google Play</string>
-    <string name="prefs_languages_information_off">Para algunos idiomas, tendrá que instalar un sintetizador de voz o un paquete de idioma adicional de la tienda de aplicaciones (Google Play, Galaxy Store, App Gallery, FDroid).\nAbra los ajustes de su dispositivo → Idioma y entrada → Voz → Salida de texto a voz.\NAquí puede gestionar los ajustes para la síntesis de voz (por ejemplo, descargar el paquete de idioma para su uso sin conexión) y seleccionar otro motor de texto a voz.</string>
+    <string name="prefs_languages_information_off">Para algunos idiomas, tendrá que instalar un sintetizador de voz o un paquete de idioma adicional de la tienda de aplicaciones (Google Play, Galaxy Store, App Gallery, FDroid).\nAbra los ajustes de su dispositivo → Idioma y entrada → Voz → Salida de texto a voz.\nAquí puede gestionar los ajustes para la síntesis de voz (por ejemplo, descargar el paquete de idioma para su uso sin conexión) y seleccionar otro motor de texto a voz.</string>
     <string name="prefs_languages_information_off_link">Para más información, consulte esta guía.</string>
     <string name="transliteration_title">Transliterar al alfabeto latino</string>
     <string name="learn_more">Más información</string>
