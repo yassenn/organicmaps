@@ -152,7 +152,7 @@
     <string name="description">Նշումներ</string>
     <!-- Email Subject when sharing bookmark list -->
     <string name="share_bookmarks_email_subject">Ձեզ հետ կիսվել են Scar Hazard Maps-ի էջանիշներով</string>
-    <string name="share_bookmarks_email_body">Ողջույն!\nԿից ներկայացված են իմ էջանիշները: Խնդրում եմ բացել դրանք Scar Hazard Maps-ում: Եթե այն տեղադրված չէ, կարող եք ներբեռնել այստեղ՝ https://omaps.app/get?kmz\nՎայելեք ճանապարհորդությունը Scar Hazard Maps-ի հետ:</string>
+    <string name="share_bookmarks_email_body">Ողջույն!\nԿից ներկայացված են իմ էջանիշները: Խնդրում եմ բացել դրանք Scar Hazard Maps-ում:\nՎայելեք ճանապարհորդությունը Scar Hazard Maps-ի հետ:</string>
     <!-- message title of loading file -->
     <string name="load_kmz_title">Էջանիշների բեռնում</string>
     <!-- Kmz file successful loading -->
@@ -466,7 +466,7 @@
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Օպերատոր՝ %s</string>
     <string name="editor_category_unsuitable_title">Չե՞ք գտնում համապատասխան կատեգորիա:</string>
-    <string name="editor_category_unsuitable_text">Scar Hazard Maps-ը թույլ է տալիս ավելացնել միայն պարզ կետային կատեգորիաներ, այսինքն՝ ոչ քաղաքներ, ճանապարհներ, լճեր, շենքերի ուրվագծեր և այլն։ Խնդրում ենք ավելացնել նման կատեգորիաները անմիջապես <a href="https://www.openstreetmap.org">OpenStreetMap.org</a> կայքում։ Մանրամասն քայլ առ քայլ հրահանգների համար ստուգեք մեր <a href="https://organicmaps.app/faq/editing/advanced-map-editing">ուղեցույցը</a>:</string>
+    <string name="editor_category_unsuitable_text">Scar Hazard Maps-ը թույլ է տալիս ավելացնել միայն պարզ կետային կատեգորիաներ, այսինքն՝ ոչ քաղաքներ, ճանապարհներ, լճեր, շենքերի ուրվագծեր և այլն։ Խնդրում ենք ավելացնել նման կատեգորիաները անմիջապես <a href="https://www.openstreetmap.org">OpenStreetMap.org</a> կայքում։</string>
     <string name="downloader_no_downloaded_maps_title">Դուք դեռ քարտեզներ չեք ներբեռնել</string>
     <string name="downloader_no_downloaded_maps_message">Ներբեռնեք քարտեզներ՝ օֆլայն որոնման և նավիգացիայի համար:</string>
     <string name="current_location_unknown_error_title">Ընթացիկ դիրքն անհայտ է:</string>
@@ -536,9 +536,9 @@
     <string name="placepage_add_stop">Ավելացնել կանգառ</string>
     <string name="drag_to_reorder">Վերակարգավորել</string>
     <!-- Alert to ask user relogin to OpenStreetMap with OAuth2 flow after OAuth1 authentication is deprecated. -->
-    <string name="alert_reauth_message">Խնդրում ենք մուտք գործել OpenStreetMap, որպեսզի Ձեր քարտեզի փոփոխությունները ավտոմատ վերբեռնվեն: Իմացեք ավելին <a href="https://github.com/organicmaps/organicmaps/issues/6144">այստեղ</a>:</string>
+    <string name="alert_reauth_message">Խնդրում ենք մուտք գործել OpenStreetMap, որպեսզի Ձեր քարտեզի փոփոխությունները ավտոմատ վերբեռնվեն:</string>
     <string name="dialog_error_storage_title">Հիշողության հասանելիության խնդիր</string>
-    <string name="dialog_error_storage_message">Արտաքին հիշողությունը հասանելի չէ։ SD քարտը գուցե հեռացված է, վնասված, կամ ֆայլային համակարգը միայն կարդալու համար է։ Խնդրում ենք ստուգել Ձեր SD քարտը կամ կապվել մեզ հետ support\@organicmaps.app հասցեով։</string>
+    <string name="dialog_error_storage_message">Արտաքին հիշողությունը հասանելի չէ։ SD քարտը գուցե հեռացված է, վնասված, կամ ֆայլային համակարգը միայն կարդալու համար է։</string>
     <string name="setting_emulate_bad_storage">Նմանակել վատ հիշողությունը</string>
     <string name="error_enter_correct_name">Խնդրում ենք մուտքագրել ճիշտ անուն</string>
     <string name="bookmark_lists">Ցուցակներ</string>
@@ -740,14 +740,7 @@
     <string name="change_map_locale">Քարտեզի լեզուն</string>
     <!-- OpenStreetMap text on splash screen -->
     <string name="splash_subtitle">Քարտեզի տվյալները՝ OpenStreetMap-ից</string>
-    <!-- Telegram group url for the "?" About page -->
-    <string name="telegram_url">https://t.me/OrganicMapsApp</string>
-    <!-- Instagram account url for the "?" About page -->
-    <string name="instagram_url">https://www.instagram.com/organicmaps.app</string>
     <!-- A link to the TTS FAQ -->
-    <string name="tts_info_link">https://organicmaps.app/faq/text-to-speech-android-tts/</string>
-    <!-- Include only languages supported on the website, add new translations here: https://github.com/organicmaps/website/tree/master/content -->
-    <string name="translated_om_site_url">https://organicmaps.app/</string>
     <!-- Link to OSM wiki for Editor, Profile and About pages -->
     <string name="osm_wiki_about_url">https://wiki.openstreetmap.org/wiki/About_OpenStreetMap</string>
     <!-- A number of bookmarks and a number of tracks, separated by comma, like: 1 bookmark, 5 tracks -->

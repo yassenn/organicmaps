@@ -74,7 +74,7 @@
     <!-- SECTION: Other translations -->
     <!-- Email Subject when sharing bookmark list -->
     <string name="share_bookmarks_email_subject">Los favoritos de Scar Hazard Maps se han compartido contigo</string>
-    <string name="share_bookmarks_email_body">Hola!\n\Adjunto mis marcadores de la aplicación Scar Hazard Maps. Por favor, ábralos si tiene instalado Scar Hazard Maps. O, si no lo tiene, descargue la aplicación para su dispositivo iOS o Android siguiendo este enlace: https://omaps.app/get?kmz\n¡Disfrute viajando con Scar Hazard Maps!</string>
+    <string name="share_bookmarks_email_body">Hola!\n\Adjunto mis marcadores de la aplicación Scar Hazard Maps. Por favor, ábralos si tiene instalado Scar Hazard Maps.\n¡Disfrute viajando con Scar Hazard Maps!</string>
     <!-- message title of loading file -->
     <string name="load_kmz_title">Cargando favoritos</string>
     <!-- Kmz file successful loading -->
@@ -232,7 +232,7 @@
     <string name="editor_osm_history">Tu historial de edición</string>
     <string name="editor_osm_notes">Sus notas de datos cartográficos</string>
     <string name="editor_category_unsuitable_title">¿No encuentra una categoría adecuada?</string>
-    <string name="editor_category_unsuitable_text">Scar Hazard Maps permite añadir únicamente categorías de puntos sencillos, es decir, no ciudades, carreteras, lagos, contornos de edificios, etc. Por favor, añada dichas categorías directamente a <a href="https://www.openstreetmap.org">OpenStreetMap.org</a>. Consulte nuestra <a href="https://organicmaps.app/faq/editing/advanced-map-editing">guía</a> para obtener instrucciones detalladas paso a paso.</string>
+    <string name="editor_category_unsuitable_text">Scar Hazard Maps permite añadir únicamente categorías de puntos sencillos, es decir, no ciudades, carreteras, lagos, contornos de edificios, etc. Por favor, añada dichas categorías directamente a <a href="https://www.openstreetmap.org">OpenStreetMap.org</a>.</string>
     <string name="downloader_no_downloaded_maps_title">No has descargado ningún mapa</string>
     <string name="downloader_no_downloaded_maps_message">Descarga mapas para buscar y navegar sin conexión.</string>
     <string name="current_location_unknown_error_title">La ubicación actual es desconocida.</string>
@@ -285,8 +285,8 @@
     <string name="placepage_add_stop">Agregar parada</string>
     <string name="drag_to_reorder">Reordenar</string>
     <!-- Alert to ask user relogin to OpenStreetMap with OAuth2 flow after OAuth1 authentication is deprecated. -->
-    <string name="alert_reauth_message">Inicie sesión en OpenStreetMap para cargar automáticamente todas las ediciones de su mapa. Obtenga más información <a href="https://github.com/organicmaps/organicmaps/issues/6144">aquí</a>.</string>
-    <string name="dialog_error_storage_message">El almacenamiento externo no está disponible. Es posible que se haya quitado o dañado la tarjeta SD, o que el sistema de archivos solo permita la lectura. Revíselo y escríbanos a support\@organicmaps.app</string>
+    <string name="alert_reauth_message">Inicie sesión en OpenStreetMap para cargar automáticamente todas las ediciones de su mapa.</string>
+    <string name="dialog_error_storage_message">El almacenamiento externo no está disponible. Es posible que se haya quitado o dañado la tarjeta SD, o que el sistema de archivos solo permita la lectura.</string>
     <string name="setting_emulate_bad_storage">Emular el almacenamiento dañado</string>
     <string name="error_enter_correct_name">Introduzca un nombre correcto</string>
     <plurals name="bookmarks_places">

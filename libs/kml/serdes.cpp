@@ -136,8 +136,8 @@ void SaveColorToABGR(Writer & writer, uint32_t rgba)
          << NumToHex(static_cast<uint8_t>((rgba >> 16) & 0xFF)) << NumToHex(static_cast<uint8_t>((rgba >> 24) & 0xFF));
 }
 
-// Preset style: a tintable <Icon><href> plus an explicit <color> so 3rd-party viewers that honour
-// IconStyle color render the right hue (the preset name in the style id keeps old OM compatible).
+// Preset style: the preset name is in the style id, the explicit <color> tints the default icon of 3rd-party viewers.
+// No <Icon><href>: we host no icons.
 void SaveStyle(Writer & writer, std::string_view style, uint32_t iconColorRGBA, std::string_view const indent)
 {
   if (style.empty())
@@ -147,10 +147,7 @@ void SaveStyle(Writer & writer, std::string_view style, uint32_t iconColorRGBA, 
   writer << indent << kIndent6 << "<color>";
   SaveColorToABGR(writer, iconColorRGBA);
   writer << "</color>\n";
-  writer << indent << kIndent6 << "<Icon>\n"
-         << indent << kIndent8 << "<href>https://omaps.app/placemarks/" << style << ".png</href>\n"
-         << indent << kIndent6 << "</Icon>\n"
-         << indent << kIndent4 << "</IconStyle>\n"
+  writer << indent << kIndent4 << "</IconStyle>\n"
          << indent << kIndent2 << "</Style>\n";
 }
 

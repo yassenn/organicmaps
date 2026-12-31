@@ -25,7 +25,6 @@ struct Strings
   std::string m_myPosition;         // "I am here on Organic Maps"
   std::string m_openInOmOrBrowser;  // "Open in Organic Maps or in a browser"
   std::string m_openInMapsApp;      // "Open in Another App"
-  std::string m_getApp;             // "Get Organic Maps"
 };
 
 // A resolved place to share: name already filtered, address already reverse-geocoded if needed.
@@ -43,7 +42,7 @@ struct Place
 
 struct Result
 {
-  std::string m_url;   // omaps.app link (also used as the "copy link" value)
+  std::string m_url;   // openstreetmap.org link (also used as the "copy link" value)
   std::string m_text;  // plain body for messengers
   std::string m_html;  // rich body for email
   // Place name, else address, else empty. Platforms build the email subject from it (they own the

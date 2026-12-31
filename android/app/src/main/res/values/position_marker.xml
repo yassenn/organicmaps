@@ -15,9 +15,9 @@
   <string name="pref_marker_car" translatable="false">PositionMarkerCar</string>
   <string name="pref_marker_car_title">Car on the map</string>
   <string-array name="marker_car_entries">
-    <item>Peugeot 208 2021, white</item>
-    <item>Renault Mégane 2018, white</item>
-    <item>Ford Kuga 2021, black</item>
+    <item>Small hatchback, white</item>
+    <item>Hatchback, white</item>
+    <item>SUV, black</item>
   </string-array>
   <!-- The ids of libs/map/position_marker.cpp, in the same order. -->
   <string-array name="marker_car_values" translatable="false">

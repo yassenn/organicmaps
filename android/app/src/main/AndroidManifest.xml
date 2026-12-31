@@ -143,17 +143,6 @@
         <data android:host="ge0.me"/>
       </intent-filter>
 
-      <intent-filter android:autoVerify="@bool/autoVerify">
-        <action android:name="android.intent.action.VIEW"/>
-
-        <category android:name="android.intent.category.DEFAULT"/>
-        <category android:name="android.intent.category.BROWSABLE"/>
-
-        <data android:scheme="http"/>
-        <data android:scheme="https"/>
-        <data android:host="omaps.app"/>
-      </intent-filter>
-
       <intent-filter>
         <action android:name="android.intent.action.VIEW" />
 
