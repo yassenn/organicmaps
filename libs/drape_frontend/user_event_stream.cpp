@@ -201,6 +201,7 @@ ScreenBase const & UserEventStream::ProcessEvents(bool & modelViewChanged, bool 
   viewportChanged = false;
   m_modelViewChanged = !events.empty() || m_state == STATE_SCALE || m_state == STATE_DRAG;
 
+  bool isScaled = false;
   for (auto const & e : events)
   {
     bool breakAnim = false;
@@ -211,6 +212,7 @@ ScreenBase const & UserEventStream::ProcessEvents(bool & modelViewChanged, bool 
     {
       ref_ptr<ScaleEvent> scaleEvent = make_ref(e);
       breakAnim = OnSetScale(scaleEvent);
+      isScaled = true;
       TouchCancel(m_touches);
     }
     break;
@@ -276,9 +278,11 @@ ScreenBase const & UserEventStream::ProcessEvents(bool & modelViewChanged, bool 
     {
       m_needTrackCenter = false;
       ref_ptr<FollowAndRotateEvent> followEvent = make_ref(e);
+      // Its automatic scale was calculated before the user zoomed.
+      bool const isAutoScale = followEvent->IsAutoScale() && !isScaled;
       breakAnim = SetFollowAndRotate(followEvent->GetUserPos(), followEvent->GetPixelZero(), followEvent->GetAzimuth(),
                                      followEvent->GetPreferredZoomLelel(), followEvent->GetAutoScale(),
-                                     followEvent->IsAnim(), followEvent->IsAutoScale(),
+                                     followEvent->IsAnim(), isAutoScale,
                                      followEvent->GetOnFinishAction(), followEvent->GetParallelAnimCreator());
     }
     break;
@@ -421,9 +425,24 @@ bool UserEventStream::OnSetScale(ref_ptr<ScaleEvent> scaleEvent)
     }
     if (followAnim != nullptr && followAnim->HasScale())
     {
-      // Scaling is not possible if current follow animation does pixel offset.
       if (followAnim->HasPixelOffset() && !followAnim->IsAutoZoom())
+      {
+        // Such an animation brings the map to the position from elsewhere, scaling is not possible.
+        if (!followAnim->CouldBeInterrupted())
+          return false;
+        // The map follows the position and is still on its way to the last scale: it goes on from that one, moving and
+        // turning with the marker as before.
+        ScreenBase target;
+        m_animationSystem.GetTargetScreen(GetCurrentScreen(), target);
+        ApplyScale(scaleCenter, factor, target);
+        const_cast<MapFollowAnimation *>(followAnim)->RetargetScale(target.GetScale());
+        if (m_listener)
+        {
+          m_listener->OnScaleChosen(target.GetScale());
+          m_listener->OnAnimatedScaleEnded();
+        }
         return false;
+      }
 
       // Reset follow animation with scaling if we apply scale explicitly.
       ResetAnimations(Animation::Type::MapFollow);
@@ -442,6 +461,9 @@ bool UserEventStream::OnSetScale(ref_ptr<ScaleEvent> scaleEvent)
       if (m_listener)
         m_listener->OnAnimatedScaleEnded();
     });
+    Animation::PropertyValue target;
+    if (m_listener && anim->GetTargetProperty(Animation::Object::MapPlane, Animation::ObjectProperty::Scale, target))
+      m_listener->OnScaleChosen(target.m_valueD);
 
     m_animationSystem.CombineAnimation(std::move(anim));
     return false;
@@ -451,7 +473,10 @@ bool UserEventStream::OnSetScale(ref_ptr<ScaleEvent> scaleEvent)
 
   m_navigator.Scale(scaleCenter, factor);
   if (m_listener)
+  {
+    m_listener->OnScaleChosen(GetCurrentScreen().GetScale());
     m_listener->OnAnimatedScaleEnded();
+  }
 
   return true;
 }
@@ -701,9 +726,15 @@ bool UserEventStream::SetFollowAndRotate(m2::PointD const & userPos, m2::PointD 
                                          Animation::TAction const & onFinishAction,
                                          TAnimationCreator const & parallelAnimCreator)
 {
+  // The scale the map is on its way to: the interrupted animation leaves it halfway.
+  ScreenBase target;
+  m_animationSystem.GetTargetScreen(GetCurrentScreen(), target);
+
   // Reset current follow-and-rotate animation if possible.
   if (isAnim && !InterruptFollowAnimations(false /* force */))
     return false;
+  // The new one brings the map to its scale too. Blended together they would throw the map back.
+  ResetAnimations(Animation::Type::MapScale, false /* rewind */);
 
   m2::PointD const adjustedUserPos = AdjustPointForViewport(userPos, GetCurrentScreen());
 
@@ -713,6 +744,7 @@ bool UserEventStream::SetFollowAndRotate(m2::PointD const & userPos, m2::PointD 
   if (preferredZoomLevel == kDoNotChangeZoom && !isAutoScale)
   {
     GetTargetScreen(screen);
+    screen.SetScale(target.GetScale());
     screen.SetAngle(-azimuth);
   }
   else
@@ -1391,6 +1423,7 @@ void UserEventStream::BeginScale(Touch const & t1, Touch const & t2)
   }
 
   m_navigator.StartScale(touch1, touch2);
+  m_scaleAtStart = GetCurrentScreen().GetScale();
 }
 
 void UserEventStream::Scale(Touch const & t1, Touch const & t2)
@@ -1412,11 +1445,22 @@ void UserEventStream::Scale(Touch const & t1, Touch const & t2)
   m_navigator.DoScale(touch1, touch2);
 }
 
+void UserEventStream::NotifyScaleChosen()
+{
+  // Fingers that turn the map change its scale a bit too.
+  double constexpr kMinRatio = 1.05;
+  double constexpr kMinRatioInRotation = 1.2;
+  double const minRatio =
+      m_state == STATE_SCALE && m_navigator.IsRotatingDuringScale() ? kMinRatioInRotation : kMinRatio;
+  double const scale = GetCurrentScreen().GetScale();
+  if (std::max(scale / m_scaleAtStart, m_scaleAtStart / scale) >= minRatio)
+    m_listener->OnScaleChosen(scale);
+}
+
 void UserEventStream::EndScale(Touch const & t1, Touch const & t2)
 {
   TEST_CALL(END_SCALE);
   ASSERT_EQUAL(m_state, STATE_SCALE, ());
-  m_state = STATE_EMPTY;
 
   m2::PointD touch1(t1.m_location);
   m2::PointD touch2(t2.m_location);
@@ -1424,9 +1468,11 @@ void UserEventStream::EndScale(Touch const & t1, Touch const & t2)
   if (m_listener)
   {
     m_listener->CorrectScalePoint(touch1, touch2);
+    NotifyScaleChosen();
     m_listener->OnScaleEnded();
   }
 
+  m_state = STATE_EMPTY;
   m_navigator.StopScale(touch1, touch2);
 
   m_kineticTimer.Reset();
@@ -1656,6 +1702,7 @@ void UserEventStream::StartDoubleTapAndHold(Touch const & touch)
   ASSERT_EQUAL(m_state, STATE_WAIT_DOUBLE_TAP_HOLD, ());
   m_state = STATE_DOUBLE_TAP_HOLD;
   m_startDoubleTapAndHold = m_startDragOrg;
+  m_scaleAtStart = GetCurrentScreen().GetScale();
   if (m_listener)
     m_listener->OnScaleStarted();
 }
@@ -1681,7 +1728,10 @@ void UserEventStream::EndDoubleTapAndHold(Touch const & touch)
   ASSERT_EQUAL(m_state, STATE_DOUBLE_TAP_HOLD, ());
   m_state = STATE_EMPTY;
   if (m_listener)
+  {
+    NotifyScaleChosen();
     m_listener->OnScaleEnded();
+  }
 }
 
 bool UserEventStream::IsInUserAction() const
