@@ -16,6 +16,7 @@ import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import app.organicmaps.car.R;
 import app.organicmaps.car.util.UiHelpers;
+import app.organicmaps.sdk.car.renderer.DrivePanel;
 import app.scarpirates.hazards.RadarHere;
 import java.util.function.IntConsumer;
 
@@ -56,7 +57,12 @@ final class RadarHereCarButton implements DefaultLifecycleObserver
 
   RadarHereCarButton(@NonNull Screen screen, boolean isAnywhere)
   {
-    this(screen.getCarContext(), screen.getLifecycle(), isAnywhere, screen::invalidate,
+    this(screen, isAnywhere, screen::invalidate);
+  }
+
+  RadarHereCarButton(@NonNull Screen screen, boolean isAnywhere, @NonNull Runnable refresh)
+  {
+    this(screen.getCarContext(), screen.getLifecycle(), isAnywhere, refresh,
          text -> CarToast.makeText(screen.getCarContext(), text, CarToast.LENGTH_SHORT).show());
   }
 
@@ -82,6 +88,18 @@ final class RadarHereCarButton implements DefaultLifecycleObserver
       case RADAR -> UiHelpers.createRadarHereAction(mContext, /* isUndo */ false, this::onTap);
       case UNDO -> UiHelpers.createRadarHereAction(mContext, /* isUndo */ true, this::onUndo);
     };
+  }
+
+  /** The same button for the panel the app draws itself. */
+  @NonNull
+  DrivePanel.Button createPanelButton()
+  {
+    mShown = state();
+    final boolean isUndo = mShown == State.UNDO;
+    return new DrivePanel.Button(
+        isUndo ? R.drawable.ic_radar_here_undo : R.drawable.ic_radar_here,
+        mContext.getString(isUndo ? R.string.hazards_radar_here_undo : R.string.hazards_radar_here),
+        isUndo ? this::onUndo : this::onTap);
   }
 
   @NonNull

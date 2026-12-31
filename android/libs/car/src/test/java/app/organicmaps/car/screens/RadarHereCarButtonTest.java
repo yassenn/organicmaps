@@ -66,8 +66,9 @@ public class RadarHereCarButtonTest
     set("zone", null);
     final Constructor<?> place = Class.forName(RadarHere.class.getName() + "$Place").getDeclaredConstructors()[0];
     place.setAccessible(true);
-    set("place", place.newInstance(new HazardFix(35.0, -5.0, 0.0, 20.0, null, Collections.emptySet(), Collections.emptySet()), 5f,
-                                   System.currentTimeMillis()));
+    set("place",
+        place.newInstance(new HazardFix(35.0, -5.0, 0.0, 20.0, null, Collections.emptySet(), Collections.emptySet()),
+                          5f, System.currentTimeMillis()));
   }
 
   private int marks() throws Exception
@@ -144,6 +145,26 @@ public class RadarHereCarButtonTest
   }
 
   @Test
+  public void thePanelsButtonSavesAndUndoesToo() throws Exception
+  {
+    final LifecycleRegistry registry = LifecycleRegistry.createUnsafe(() -> null);
+    final RadarHereCarButton button = button(registry, true);
+    registry.setCurrentState(Lifecycle.State.STARTED);
+    onARoad();
+    mRefreshes = 0;
+    assertEquals("Radar here", button.createPanelButton().title());
+    button.createPanelButton().onTap().run();
+    assertEquals("the panel changes at once", 1, mRefreshes);
+    assertEquals(1, marks());
+    assertEquals("Undo", button.createPanelButton().title());
+
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(RadarHereCarButton.DEAF_MS));
+    button.createPanelButton().onTap().run();
+    assertEquals(0, marks());
+    assertEquals("Radar here", button.createPanelButton().title());
+  }
+
+  @Test
   public void aFixOfTheRealServiceIsWhereItSaves() throws Exception
   {
     HazardAlertService.start(mContext, new LocationHelper(mContext, new SensorHelper(mContext)));
@@ -203,7 +224,7 @@ public class RadarHereCarButtonTest
 
   private static Hazard zone()
   {
-    return new Hazard("ma-bo7052-row-1", HazardType.POSSIBLE_RADAR, 35.0, -5.0, null, "2021-12-30T00:00:00Z", null, 0, 0,
-                      null, null, null, null);
+    return new Hazard("ma-bo7052-row-1", HazardType.POSSIBLE_RADAR, 35.0, -5.0, null, "2021-12-30T00:00:00Z", null, 0,
+                      0, null, null, null, null);
   }
 }

@@ -76,6 +76,7 @@
     <string name="closes_in">Closes in %s</string>
     <string name="closed">Closed</string>
     <string name="minute">min</string>
+    <string name="hour">h</string>
     <string name="big_font">Increase size for map labels</string>
     <string name="transliteration_title">Transliterate into Latin alphabet</string>
     <!-- this text will be shown in application notification preferences opposite checkbox which enable/disable downloader notifications. Devices on Android 8+ are affected. -->
@@ -121,6 +122,8 @@
     <string name="hazards_radar_here_left_zone">You\'ve left the radar zone. Nothing saved.</string>
     <string name="hazards_radar_here_failed">Couldn\'t save the radar. Tap again.</string>
     <string name="hazards_radar_here_undo">Undo</string>
+    <!-- After the button that hides the other buttons while driving. -->
+    <string name="car_buttons_hidden">Buttons hidden. Tap the map, then the eye to get them back.</string>
     <string name="hazards_radar_here_removed">Radar removed</string>
     <string name="hazards_radar_here_remove_failed">Couldn\'t remove the radar. Tap it on the phone\'s map.</string>
     <!-- The distance is first: a narrow car screen cuts off the end. 450 m: fixed camera -->

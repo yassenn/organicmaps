@@ -1,5 +1,7 @@
 package app.organicmaps.sdk.car.renderer;
 
+import androidx.annotation.Nullable;
+
 public interface Renderer
 {
   boolean isRenderingActive();
@@ -18,4 +20,7 @@ public interface Renderer
    */
   void setSpeedLimit(int speedLimit, boolean speedLimitExceeded);
   void hideSpeedLimit();
+
+  /** Draws the panel over the map; null takes it away. */
+  void setDrivePanel(@Nullable DrivePanel panel);
 }

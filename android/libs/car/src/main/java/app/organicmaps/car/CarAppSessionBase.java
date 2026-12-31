@@ -61,7 +61,9 @@ public abstract class CarAppSessionBase
   @SuppressWarnings("NotNullFieldNotInitialized")
   @NonNull
   protected CarSensorsManager mSensorsManager;
-  /** The radar pins. The phone's map screen has its own layer, and it is closed while the map is on the car's display. */
+  /**
+   * The radar pins. The phone's map screen has its own layer, and it is closed while the map is on the car's display.
+   */
   @SuppressWarnings("NotNullFieldNotInitialized")
   @NonNull
   private HazardMapLayer mHazardMapLayer;
@@ -102,7 +104,11 @@ public abstract class CarAppSessionBase
   {
     Logger.d(TAG, "New configuration: " + newConfiguration);
     if (mIsCoreStarted && mDisplayManager.isCarDisplayUsed())
+    {
       ThemeUtils.update(getCarContext(), mSurfaceRenderer.isRenderingActive());
+      if (!mScreenManager.getScreenStack().isEmpty() && mScreenManager.getTop() instanceof NavigationScreen navigation)
+        navigation.onThemeChanged();
+    }
   }
 
   @NonNull
@@ -210,9 +216,8 @@ public abstract class CarAppSessionBase
       Framework.nativeDeactivatePopup();
       return;
     }
-    final PlaceScreen placeScreen = new PlaceScreen.Builder(getCarContext(), mOrganicMapsContext, mSurfaceRenderer)
-                                        .setMapObject(mapObject)
-                                        .build();
+    final PlaceScreen placeScreen =
+        new PlaceScreen.Builder(getCarContext(), mOrganicMapsContext, mSurfaceRenderer).setMapObject(mapObject).build();
     mScreenManager.popToRoot();
     mScreenManager.push(placeScreen);
   }
