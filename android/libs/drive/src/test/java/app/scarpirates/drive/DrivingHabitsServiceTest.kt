@@ -6,9 +6,9 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.core.location.LocationCompat
 import app.organicmaps.sdk.Framework
+import app.organicmaps.sdk.Router
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.LocationListener
-import app.organicmaps.sdk.Router
 import app.organicmaps.sdk.routing.RoutingController
 import app.organicmaps.sdk.routing.RoutingInfo
 import java.io.File
@@ -215,7 +215,9 @@ class DrivingHabitsServiceTest {
         DrivingHabitsService.onCarConnected(true) // before the file is read
         start()
         val routing = RoutingController.get()
-        RoutingController::class.java.getDeclaredField("mLastRouterType").apply { isAccessible = true }.set(routing, router)
+        RoutingController::class.java.getDeclaredField("mLastRouterType").apply {
+            isAccessible = true
+        }.set(routing, router)
         val state = RoutingController::class.java.getDeclaredField("mState")
         val setState = RoutingController::class.java.getDeclaredMethod("setState", state.type)
             .apply { isAccessible = true }

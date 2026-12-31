@@ -174,7 +174,9 @@ object DrivingHabitsService {
     private fun onNavigation(isActive: Boolean) {
         if (isActive) {
             tracker?.forgetArrival()
-        } else if (RoutingController.get().isVehicleRouterType && !locationHelper.isRouteSimulated && isRouteFinished()) {
+        } else if (RoutingController.get().isVehicleRouterType && !locationHelper.isRouteSimulated &&
+            isRouteFinished()
+        ) {
             tracker?.onArrival()
         }
         publish()
