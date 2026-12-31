@@ -7,9 +7,11 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.RadioGroup;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -24,6 +26,7 @@ import app.organicmaps.sdk.Router;
 import app.organicmaps.sdk.routing.RoutingController;
 import app.organicmaps.sdk.routing.RoutingInfo;
 import app.organicmaps.sdk.routing.RoutingOptions;
+import app.organicmaps.sdk.routing.StartBlocker;
 import app.organicmaps.sdk.routing.TransitRouteInfo;
 import app.organicmaps.settings.DrivingOptionsActivity;
 import app.organicmaps.util.UiUtils;
@@ -501,6 +504,40 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
     mRoutingPlanController.closeFloatingPanels();
     mRoutingPlanController.setFullscreen(false);
     RoutingController.get().start();
+  }
+
+  @Override
+  public void onBlockedStartTapped()
+  {
+    final RoutingController controller = RoutingController.get();
+    final StartBlocker blocker = controller.getStartBlocker();
+    if (blocker == null)
+    {
+      // The route is there, only the button missed it.
+      updateProgressLabels();
+      return;
+    }
+    switch (blocker)
+    {
+    case BUILD_ERROR -> controller.repeatBuildError();
+    case NOT_BUILT -> controller.checkAndBuildRoute();
+    default -> Toast.makeText(requireContext(), getBlockerText(blocker), Toast.LENGTH_LONG).show();
+    }
+  }
+
+  @StringRes
+  static int getBlockerText(@NonNull StartBlocker blocker)
+  {
+    return switch (blocker)
+    {
+      case RULER -> R.string.scar_start_blocked_ruler;
+      case TRANSIT -> R.string.scar_start_blocked_transit;
+      case MISSING_END -> R.string.scar_start_blocked_missing_end;
+      case BUILDING -> R.string.scar_start_blocked_building;
+      case SAME_PLACE -> R.string.scar_plan_route_same_place;
+      case SAME_NEIGHBOURS -> R.string.scar_plan_route_same_neighbours;
+      case BUILD_ERROR, NOT_BUILT -> throw new IllegalArgumentException("No text for " + blocker);
+    };
   }
 
   private void onDrivingOptionsBuildError()

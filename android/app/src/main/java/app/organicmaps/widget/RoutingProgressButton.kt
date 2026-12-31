@@ -1,9 +1,11 @@
 package app.organicmaps.widget
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.util.AttributeSet
+import android.view.MotionEvent
 import androidx.appcompat.widget.AppCompatButton
 import androidx.core.content.ContextCompat
 import app.organicmaps.R
@@ -30,6 +32,17 @@ class RoutingProgressButton @JvmOverloads constructor(
             field = clamped
             invalidate()
         }
+
+    /** A disabled view gets no clicks, but the user still wants to know why the button is grey. */
+    var disabledTapListener: Runnable? = null
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (isEnabled) return super.onTouchEvent(event)
+        val isInside = event.x >= 0 && event.x < width && event.y >= 0 && event.y < height
+        if (event.actionMasked == MotionEvent.ACTION_UP && isInside) disabledTapListener?.run()
+        return true
+    }
 
     override fun onDraw(canvas: Canvas) {
         if (buildProgress > 0) {

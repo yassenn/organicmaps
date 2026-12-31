@@ -131,6 +131,17 @@
         android:visibility="gone"
         tools:visibility="visible" />
 
+      <!-- The three joined circles of this mode look like "several stops", so say what it does. -->
+      <TextView
+        android:id="@+id/ruler_hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/margin_quarter"
+        android:text="@string/scar_start_blocked_ruler"
+        android:textAppearance="@style/MwmTextAppearance.Body3"
+        android:visibility="gone"
+        tools:visibility="visible" />
+
     </LinearLayout>
 
     <ImageView

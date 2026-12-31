@@ -85,6 +85,8 @@ final class RoutingBottomMenuController
   private final TextView mTruckSummary;
   @NonNull
   private final TextView mTimeRuler;
+  @NonNull
+  private final View mRulerHint;
 
   @Nullable
   private final TextView mArrival;
@@ -158,6 +160,7 @@ final class RoutingBottomMenuController
     mTimeElevationLine = timeElevationLine;
     mTransitTime = transitTime;
     mTimeRuler = rulerTime;
+    mRulerHint = altitudeChartFrame.findViewById(R.id.ruler_hint);
     mError = error;
     mStart = start;
     mAltitudeChart = altitudeChart;
@@ -243,6 +246,10 @@ final class RoutingBottomMenuController
       // https://github.com/organicmaps/organicmaps/issues/6628
       if (RoutingController.get().isPlanning())
         mListener.onRoutingStart();
+    });
+    mStart.setDisabledTapListener(() -> {
+      if (RoutingController.get().isPlanning())
+        mListener.onBlockedStartTapped();
     });
     mTransitRecyclerView = altitudeChartFrame.findViewById(R.id.transit_recycler_view);
     mTransitAdapter = new TransitStepAdapter();
@@ -359,8 +366,8 @@ final class RoutingBottomMenuController
   /** Keeps the route alternatives: hiding them would lose the place the user scrolled to. */
   private void hideRouteDetails()
   {
-    UiUtils.hide(mAltitudeChart, mTimeVehicle, mTimeElevationLine, mTransitTime, mTimeRuler, mTransitRecyclerView,
-                 mTruckSummary);
+    UiUtils.hide(mAltitudeChart, mTimeVehicle, mTimeElevationLine, mTransitTime, mTimeRuler, mRulerHint,
+                 mTransitRecyclerView, mTruckSummary);
     mTimetablePanel.hide();
     notifyVisibilityChanged();
   }
@@ -409,7 +416,7 @@ final class RoutingBottomMenuController
     UiUtils.hide(mError, mTimeVehicle, mTransitTime, mTimeElevationLine, mAltitudeChart);
     setStartState(StartState.DISABLED);
     hideAltitudeChartAndRoutingDetails();
-    UiUtils.show(mAltitudeChartFrame, mTransitRecyclerView, mTimeRuler);
+    UiUtils.show(mAltitudeChartFrame, mTransitRecyclerView, mTimeRuler, mRulerHint);
     if (points.length > 2)
     {
       UiUtils.show(mTransitRecyclerView);

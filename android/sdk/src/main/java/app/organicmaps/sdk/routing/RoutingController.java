@@ -262,10 +262,35 @@ public class RoutingController
       updateProgress();
     }
 
+    reportBuildError();
+  }
+
+  private void reportBuildError()
+  {
     if (isDrivingOptionsBuildError())
       mContainer.onDrivingOptionsBuildError();
     else
       mContainer.onCommonBuildError(mLastResultCode, mLastMissingMaps);
+  }
+
+  /** @return why the plan can't be started, or null when it can. */
+  @Nullable
+  public StartBlocker getStartBlocker()
+  {
+    final boolean hasBothEnds = getStartPoint() != null && getEndPoint() != null;
+    return StartBlocker.find(mLastRouterType, hasBothEnds, mBuildState, mIsPlanRefused,
+                             hasStops(Framework.nativeGetRoutePoints()));
+  }
+
+  /** Tells again why the route could not be built. Without a position then, there may be one now: build again. */
+  public void repeatBuildError()
+  {
+    if (mContainer == null || !isPlanning() || !isErrorEncountered())
+      return;
+    if (mLastResultCode == ResultCodes.NO_POSITION)
+      checkAndBuildRoute();
+    else
+      reportBuildError();
   }
 
   private boolean isDrivingOptionsBuildError()
