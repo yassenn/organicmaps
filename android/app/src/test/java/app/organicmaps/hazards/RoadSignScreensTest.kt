@@ -16,7 +16,6 @@ import app.organicmaps.util.bottomsheet.MenuBottomSheetItem
 import app.scarpirates.hazards.HazardSigns
 import app.scarpirates.hazards.HazardType
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -81,7 +80,7 @@ class RoadSignScreensTest {
 
     // The same row again with a plain glyph.
     adapter.onBindViewHolder(holder, 1)
-    assertNotNull(holder.iconImageView.imageTintList)
+    assertEquals(holder.defaultIconTint, holder.iconImageView.imageTintList)
     assertEquals(dp(24), holder.iconImageView.layoutParams.width)
   }
 
