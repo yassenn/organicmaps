@@ -36,9 +36,29 @@ object DgtLiveFeed {
     "southbound" to 180, "southwestbound" to 225, "westbound" to 270, "northwestbound" to 315,
   )
 
+  /** Older than this, a feed says nothing any more about what comes and goes within hours. */
+  private const val MAX_PUBLICATION_AGE_MS = 3 * 60 * 60_000L
+
+  /** Closures and roadworks last for days or months, everything else in the feeds passes. */
+  private val LASTING_TYPES = setOf(HazardType.CLOSURE, HazardType.ROADWORKS)
+
+  /** One read of a feed: when the source wrote it (null when it doesn't say) and what is in it. */
+  class Publication(val publishedMs: Long?, val hazards: List<Hazard>) {
+    /** The hazards to show at [nowMs]: a feed that stands still keeps only what lasts. */
+    fun current(nowMs: Long): List<Hazard> =
+      if (isStale(publishedMs, nowMs)) hazards.filter { it.type in LASTING_TYPES } else hazards
+  }
+
+  /** The source stopped writing its feed, although its server still answers. */
+  fun isStale(publishedMs: Long?, nowMs: Long): Boolean =
+    publishedMs != null && nowMs - publishedMs > MAX_PUBLICATION_AGE_MS
+
   /** DATEX II situations -> hazards. Throws [IllegalArgumentException] on an unexpected feed. */
   @JvmStatic
-  fun parse(xml: ByteArray, source: String, nowUtc: String): List<Hazard> {
+  fun parse(xml: ByteArray, source: String, nowUtc: String): List<Hazard> = read(xml, source, nowUtc).hazards
+
+  /** [parse] with the time of the publication. */
+  fun read(xml: ByteArray, source: String, nowUtc: String): Publication {
     val root = try {
       val f = DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = true
@@ -90,7 +110,7 @@ object DgtLiveFeed {
         )
       )
     }
-    return out
+    return Publication(toUtc(firstText(root, "publicationTime"))?.let(HazardTimes::parseOrNull), out)
   }
 
   /** roadOrCarriagewayOrLaneManagementType values that close the road (lane closures only narrow it). */

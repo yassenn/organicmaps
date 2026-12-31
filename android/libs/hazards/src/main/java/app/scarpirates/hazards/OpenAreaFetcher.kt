@@ -90,13 +90,17 @@ class ContributionUploader(
     if (baseUrls.isEmpty()) return 0
     val files = pendingDir.listFiles { f -> f.name.endsWith(".json") }?.sortedBy { it.name } ?: return 0
     var sent = 0
+    val silent = HashSet<String>() // a server that doesn't answer is left alone for the rest of the run
     for (f in files) {
       val bytes = f.readBytes()
       var done = false
       for (base in baseUrls) {
+        if (base in silent) continue
         val code = try {
           http.post(base.trimEnd('/') + "/contributions", "application/json", bytes).code
         } catch (_: java.io.IOException) {
+          silent.add(base)
+          if (silent.containsAll(baseUrls)) return sent
           continue
         }
         if (code in 200..299) sent++
