@@ -105,7 +105,7 @@ public:
       for (int32_t i = 0; i < static_cast<int32_t>(boxes.size()); ++i)
         for (int32_t j = i * kFactor; j < (i + 1) * kFactor; ++j)
           if (m_boxes.empty())
-            boxes[i].Add(m2::PointD(*(beg + j)));
+            boxes[i].Add(Get(j));
           else
             boxes[i].Add(m_boxes.back()[j]);
       m_boxes.push_back(std::move(boxes));
@@ -117,10 +117,10 @@ public:
     if (m_epsilon <= 0.0)
       return false;
 
-    auto const a = *(m_beg + first);
-    auto const b = *(m_beg + last);
+    m2::PointD const a = Get(first);
+    m2::PointD const b = Get(last);
     // Neighbour segments often have the same far point.
-    if (first < m_far && m_far < last && m_distFn(a, b, *(m_beg + m_far)) >= m_epsilon)
+    if (first < m_far && m_far < last && m_distFn(a, b, Get(m_far)) >= m_epsilon)
       return false;
 
     for (int32_t i = first + 1; i < last;)
@@ -130,7 +130,7 @@ public:
         i += count;
         continue;
       }
-      if (m_distFn(a, b, *(m_beg + i)) >= m_epsilon)
+      if (m_distFn(a, b, Get(i)) >= m_epsilon)
       {
         m_far = i;
         return false;
@@ -141,10 +141,11 @@ public:
   }
 
 private:
+  m2::PointD Get(int32_t i) const { return m2::PointD(*(m_beg + i)); }
+
   // Returns the size of the biggest block of points that starts at i and is close to the segment, or 0.
   // The distance to a segment is a convex function, so its maximum over a box is in one of the corners.
-  template <typename Point>
-  int32_t GetCloseBlock(Point const & a, Point const & b, int32_t i, int32_t last)
+  int32_t GetCloseBlock(m2::PointD const & a, m2::PointD const & b, int32_t i, int32_t last)
   {
     int32_t res = 0;
     int32_t size = kFactor;

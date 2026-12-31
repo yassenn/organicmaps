@@ -97,9 +97,10 @@ void CheckDPStrict(P const * arr, size_t n, double eps, size_t expectedCount)
 }
 
 // SimplifyNearOptimal without shortcuts: every segment is compared with all of its points.
-vector<P> SimplifyFullScan(P const * points, int32_t n, int maxFalseLookAhead, double eps)
+template <class DistanceFn>
+vector<P> SimplifyFullScan(vector<P> const & points, int maxFalseLookAhead, double eps, DistanceFn distFn)
 {
-  DistanceFn distFn;
+  auto const n = static_cast<int32_t>(points.size());
   vector<simpl::SimplifyOptimalRes> f(n);
   f[n - 1] = simpl::SimplifyOptimalRes(n, 1);
   for (int32_t i = n - 2; i >= 0; --i)
@@ -108,7 +109,7 @@ vector<P> SimplifyFullScan(P const * points, int32_t n, int maxFalseLookAhead, d
     {
       if (f[j].m_PointCount + 1 >= f[i].m_PointCount)
         continue;
-      if (simpl::MaxDistance(points + i, points + j, distFn).first < eps)
+      if (simpl::MaxDistance(points.begin() + i, points.begin() + j, distFn).first < eps)
         f[i] = simpl::SimplifyOptimalRes(j, f[j].m_PointCount + 1);
       else
         ++falseCount;
@@ -121,15 +122,43 @@ vector<P> SimplifyFullScan(P const * points, int32_t n, int maxFalseLookAhead, d
   return res;
 }
 
-UNIT_TEST(Simplification_Opt20_SameAsFullScan)
+template <class DistanceFn>
+void TestSameAsFullScan(vector<P> const & points, DistanceFn distFn)
 {
   for (double eps = 1.0E-10; eps < 1; eps *= 10)
   {
     vector<P> result;
-    SimplifyNearOptimal20(LargePolylineTestData::m_Data, LargePolylineTestData::m_Data + LargePolylineTestData::m_Size,
-                          eps, DistanceFn(), base::MakeBackInsertFunctor(result));
-    TEST_EQUAL(result, SimplifyFullScan(LargePolylineTestData::m_Data, LargePolylineTestData::m_Size, 20, eps), (eps));
+    SimplifyNearOptimal(20, points.begin(), points.end(), eps, distFn, base::MakeBackInsertFunctor(result));
+    TEST_EQUAL(result, SimplifyFullScan(points, 20, eps, distFn), (eps));
   }
+}
+
+UNIT_TEST(Simplification_Opt20_SameAsFullScan)
+{
+  vector<P> const polygon(LargePolylineTestData::m_Data, LargePolylineTestData::m_Data + LargePolylineTestData::m_Size);
+  TestSameAsFullScan(polygon, DistanceFn());
+
+  // Points on one side are always kept, like the ones at the border of a coast cell.
+  m2::RectD rect;
+  for (auto const & p : polygon)
+    rect.Add(p);
+  double const border = rect.minX() + rect.SizeX() / 10;
+  vector<P> cut = polygon;
+  for (auto & p : cut)
+    p.x = max(p.x, border);
+  TestSameAsFullScan(cut, [border](P const & a, P const & b, P const & p)
+  { return p.x == border ? numeric_limits<double>::max() : DistanceFn()(a, b, p); });
+
+  // Long runs of equal points and of points on one line.
+  vector<P> runs;
+  for (int i = 0; i < 1000; ++i)
+    runs.emplace_back(0, 0);
+  for (int i = 0; i < 1000; ++i)
+    runs.emplace_back(i * 0.01, 0);
+  for (int i = 0; i < 1000; ++i)
+    runs.emplace_back(10, i * 0.01);
+  runs.emplace_back(0, 0);
+  TestSameAsFullScan(runs, DistanceFn());
 }
 
 UNIT_TEST(Simplification_TestDataIsCorrect)
