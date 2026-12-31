@@ -1,5 +1,6 @@
 package app.organicmaps.journey
 
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -115,8 +116,9 @@ class DriveCardView private constructor(
         // Only confirmed numbers, and from this phone: another country's would be worse than none.
         if (EmergencyNumbers.isKnown(country.region)) {
             for (number in EmergencyNumbers.forRegion(country.region).single().numbers) {
+                // This is a mobile, so nothing has to say which number is for one.
                 if (number.line != EmergencyNumber.Line.LANDLINE)
-                    lines += "${FuelText.service(activity, number)}: ${number.number}"
+                    lines += "${FuelText.service(activity, number.copy(line = EmergencyNumber.Line.ANY))}: ${number.number}"
             }
         }
         text(R.id.scar_drive_card_text, lines.joinToString("\n"))
@@ -157,8 +159,14 @@ class DriveCardView private constructor(
                     // Clear of the next turn at the start side.
                     marginStart = (NEXT_TURN_DP * res.displayMetrics.density).toInt()
                     marginEnd = res.getDimensionPixelSize(R.dimen.scar_space_2)
-                    width = min(width, res.displayMetrics.widthPixels - marginStart - marginEnd)
                     topMargin = res.getDimensionPixelSize(R.dimen.action_bar_extended_height)
+                    if (res.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                        topMargin -= res.getDimensionPixelSize(R.dimen.scar_space_3)
+                        // Between the menu at the start and the round buttons at the end.
+                        marginEnd = (BUTTONS_DP * res.displayMetrics.density).toInt()
+                        horizontalBias = 1f
+                    }
+                    width = min(width, res.displayMetrics.widthPixels - marginStart - marginEnd)
                 }
 
                 is RelativeLayout -> RelativeLayout.LayoutParams(width(res, sides(res)), wrap).apply {
@@ -175,6 +183,7 @@ class DriveCardView private constructor(
         }
 
         private const val NEXT_TURN_DP = 104
+        private const val BUTTONS_DP = 72
 
         private fun sides(res: Resources) = res.getDimensionPixelSize(R.dimen.driving_nickname_card_end)
 

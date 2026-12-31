@@ -22,5 +22,6 @@
     <item name="android:scaleType">center</item>
   </style>
   <dimen name="scar_route_bar_width">44dp</dimen>
+  <dimen name="scar_filter_height">48dp</dimen>
   <dimen name="scar_junction_height">176dp</dimen>
 </resources>

@@ -12,6 +12,8 @@ import app.organicmaps.util.UiUtils
 
 /** Pause, speed and end of a preview drive, over the navigation menu where a real drive has "Radar here". */
 class PreviewBar private constructor(private val bar: View, private val onShownChanged: Runnable) {
+    private val listener = PreviewControl.Listener(::update)
+
     init {
         bar.findViewById<View>(R.id.scar_preview_pause).setOnClickListener { PreviewControl.drive?.togglePause() }
         bar.findViewById<View>(R.id.scar_preview_speed).setOnClickListener { PreviewControl.drive?.nextFactor() }
@@ -19,11 +21,11 @@ class PreviewBar private constructor(private val bar: View, private val onShownC
     }
 
     fun start() {
-        PreviewControl.setListener(::update)
+        PreviewControl.setListener(listener)
         update()
     }
 
-    fun stop() = PreviewControl.setListener(null)
+    fun stop() = PreviewControl.removeListener(listener)
 
     private fun update() {
         val drive = PreviewControl.drive

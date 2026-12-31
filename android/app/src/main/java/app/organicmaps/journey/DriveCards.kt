@@ -69,7 +69,8 @@ object DriveCards {
 
     fun close() = show(null, 0)
 
-    private fun show(card: Card?, forMs: Long) {
+    @VisibleForTesting
+    internal fun show(card: Card?, forMs: Long) {
         handler.removeCallbacksAndMessages(null)
         this.card = card
         if (card != null) handler.postDelayed(::close, forMs)

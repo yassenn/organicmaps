@@ -11,6 +11,7 @@ import android.util.AttributeSet
 import android.view.View
 import app.organicmaps.sdk.routing.RoutingInfo
 import app.organicmaps.util.ThemeUtils
+import kotlin.math.hypot
 
 /** A drawn picture of the [Junction] ahead from the driver's seat, with the lanes to take in the route's colour. */
 class JunctionView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
@@ -18,14 +19,16 @@ class JunctionView @JvmOverloads constructor(context: Context, attrs: AttributeS
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private val clip = Path()
+    private val arrow = Path()
     private val bounds = RectF()
     private val isNight = ThemeUtils.isDarkTheme(context)
     private var sky: Shader? = null
     private var junction: Junction? = null
     private var sign: JunctionSign? = null
 
-    fun show(junction: Junction, info: RoutingInfo) {
-        val sign = JunctionSign.of(info)
+    fun show(junction: Junction, info: RoutingInfo) = show(junction, JunctionSign.of(info))
+
+    internal fun show(junction: Junction, sign: JunctionSign?) {
         if (junction == this.junction && sign == this.sign) return
         this.junction = junction
         this.sign = sign
@@ -119,35 +122,34 @@ class JunctionView @JvmOverloads constructor(context: Context, attrs: AttributeS
         paint.color = 0x660087FF
         strip(first + LINE, last - LINE, 0f, 1f, junction, junction.takesExit)
         canvas.drawPath(path, paint)
-        val middle = (first + last) / 2
+        arrow((first + last) / 2, junction)
+        paint.style = Paint.Style.STROKE
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.strokeWidth = OUTLINE_DP * 2 * density
         paint.color = 0xFFFFFFFF.toInt()
-        arrow(canvas, middle, ARROW_HALF + 0.07f, junction)
+        canvas.drawPath(arrow, paint)
+        paint.style = Paint.Style.FILL
         paint.color = 0xFF0087FF.toInt()
-        arrow(canvas, middle, ARROW_HALF, junction)
+        canvas.drawPath(arrow, paint)
     }
 
-    private fun arrow(canvas: Canvas, middle: Float, half: Float, junction: Junction) {
+    /** Its body lies on the road; its head points along the picture, so that it keeps its shape in a bend. */
+    private fun arrow(middle: Float, junction: Junction) {
         val isLeaving = junction.takesExit
-        val grown = half - ARROW_HALF
+        strip(middle - ARROW_HALF, middle + ARROW_HALF, ARROW_FROM, ARROW_NECK, junction, isLeaving)
+        arrow.set(path)
+        val x = x(middle, ARROW_NECK, junction, isLeaving)
+        val y = y(ARROW_NECK)
+        val dx = x(middle, ARROW_NECK + STEP, junction, isLeaving) - x
+        val dy = y(ARROW_NECK + STEP) - y
+        val length = hypot(dx, dy)
+        val size = HEAD_DP * density / length
         path.rewind()
-        var ahead = ARROW_FROM
-        path.moveTo(x(middle - half, ahead, junction, isLeaving), y(ahead))
-        while (ahead < ARROW_NECK) {
-            path.lineTo(x(middle - half, ahead, junction, isLeaving), y(ahead))
-            ahead += STEP
-        }
-        path.lineTo(x(middle - half, ARROW_NECK, junction, isLeaving), y(ARROW_NECK))
-        path.lineTo(x(middle - ARROW_HEAD - 1.6f * grown, ARROW_NECK, junction, isLeaving), y(ARROW_NECK - 0.1f * grown))
-        path.lineTo(x(middle, ARROW_TO + 0.5f * grown, junction, isLeaving), y(ARROW_TO + 0.5f * grown))
-        path.lineTo(x(middle + ARROW_HEAD + 1.6f * grown, ARROW_NECK, junction, isLeaving), y(ARROW_NECK - 0.1f * grown))
-        ahead = ARROW_NECK
-        while (ahead > ARROW_FROM) {
-            path.lineTo(x(middle + half, ahead, junction, isLeaving), y(ahead))
-            ahead -= STEP
-        }
-        path.lineTo(x(middle + half, ARROW_FROM, junction, isLeaving), y(ARROW_FROM))
+        path.moveTo(x + dx * size * 1.3f, y + dy * size * 1.3f)
+        path.lineTo(x - dy * size - dx * size * 0.1f, y + dx * size - dy * size * 0.1f)
+        path.lineTo(x + dy * size - dx * size * 0.1f, y - dx * size - dy * size * 0.1f)
         path.close()
-        canvas.drawPath(path, paint)
+        arrow.op(path, Path.Op.UNION)
     }
 
     private fun strip(left: Float, right: Float, from: Float, to: Float, junction: Junction, isLeaving: Boolean) {
@@ -183,9 +185,9 @@ class JunctionView @JvmOverloads constructor(context: Context, attrs: AttributeS
         const val DASH = 0.045f
         const val STEP = 0.02f
         const val ARROW_FROM = 0.03f
-        const val ARROW_NECK = 0.4f
-        const val ARROW_TO = 0.55f
+        const val ARROW_NECK = 0.24f
         const val ARROW_HALF = 0.17f
-        const val ARROW_HEAD = 0.42f
+        const val HEAD_DP = 15
+        const val OUTLINE_DP = 2
     }
 }

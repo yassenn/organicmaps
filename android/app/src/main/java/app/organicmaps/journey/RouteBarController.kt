@@ -1,9 +1,11 @@
 package app.organicmaps.journey
 
+import android.content.res.Resources
 import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import androidx.annotation.VisibleForTesting
 import androidx.constraintlayout.widget.ConstraintLayout
 import app.organicmaps.MwmApplication
 import app.organicmaps.R
@@ -29,7 +31,6 @@ class RouteBarController private constructor(private val view: RouteBarView) {
     private class Ready(val line: RouteLine, val marks: List<BarMark<RouteBarView.Icon>>)
 
     private val handler = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor { Thread(it, "RouteBar") }
     private val helper = MwmApplication.from(view.context).locationHelper
     private val hazardsListener = RouteHazards.Listener(::onRouteHazards)
     private val locationListener = LocationListener { onLocation() }
@@ -69,9 +70,6 @@ class RouteBarController private constructor(private val view: RouteBarView) {
         helper.removeListener(locationListener)
         handler.removeCallbacksAndMessages(null)
     }
-
-    /** The view is gone for good. */
-    fun destroy() = worker.shutdown()
 
     private fun onRouteHazards(snapshot: RouteHazards.Snapshot?) {
         if (snapshot == null) {
@@ -130,7 +128,7 @@ class RouteBarController private constructor(private val view: RouteBarView) {
                 val type = WatchedZone.shownType(hazard)
                 // The middle of a long stretch may lie beside a bend: then one of its ends is on the route.
                 val places = listOf(listOf(hazard.lat, hazard.lon)) +
-                    hazard.line.orEmpty().filter { it.size >= 2 }.let { listOfNotNull(it.firstOrNull(), it.lastOrNull()) }
+                    hazard.line?.filter { it.size >= 2 }.orEmpty().let { listOfNotNull(it.firstOrNull(), it.lastOrNull()) }
                 val at = places.firstNotNullOfOrNull { line.project(it[0], it[1], ON_ROUTE_M) } ?: continue
                 out += BarMark(at.alongM, priority(type), RouteBarView.Icon(HazardIcons.legend(type)))
             }
@@ -155,14 +153,9 @@ class RouteBarController private constructor(private val view: RouteBarView) {
             HazardType.SURVEILLANCE_CAMERA -> 1
         }
 
-        /** Null on the screens without navigation. */
-        @JvmStatic
-        fun create(frame: View): RouteBarController? {
-            if (frame !is ConstraintLayout) return null
-            val buttons = frame.findViewById<ViewGroup>(R.id.map_buttons_inner_right) as? ConstraintLayout ?: return null
-            val res = frame.resources
-            val bar = RouteBarView(frame.context).apply { id = R.id.scar_route_bar }
-            val params = ConstraintLayout.LayoutParams(res.getDimensionPixelSize(R.dimen.scar_route_bar_width), 0).apply {
+        @VisibleForTesting
+        internal fun params(res: Resources) =
+            ConstraintLayout.LayoutParams(res.getDimensionPixelSize(R.dimen.scar_route_bar_width), 0).apply {
                 topToTop = ConstraintLayout.LayoutParams.PARENT_ID
                 bottomToTop = R.id.zoom_buttons_container
                 // Over the middle of the round buttons, as wide as they are.
@@ -174,10 +167,19 @@ class RouteBarController private constructor(private val view: RouteBarView) {
                 matchConstraintMaxHeight = (MAX_HEIGHT_DP * res.displayMetrics.density).toInt()
                 verticalBias = 1f
             }
-            buttons.addView(bar, params)
+
+        /** Null on the screens without navigation. */
+        @JvmStatic
+        fun create(frame: View): RouteBarController? {
+            if (frame !is ConstraintLayout) return null
+            val buttons = frame.findViewById<ViewGroup>(R.id.map_buttons_inner_right) as? ConstraintLayout ?: return null
+            val res = frame.resources
+            val bar = RouteBarView(frame.context).apply { id = R.id.scar_route_bar }
+            buttons.addView(bar, params(res))
             return RouteBarController(bar)
         }
 
+        private val worker = Executors.newSingleThreadExecutor { Thread(it, "RouteBar") }
         private const val TOP_DP = 24
         private const val MAX_HEIGHT_DP = 320
     }

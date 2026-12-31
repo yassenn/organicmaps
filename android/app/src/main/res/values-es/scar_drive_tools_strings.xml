@@ -54,7 +54,7 @@
   <string name="scar_country_town">Ciudad</string>
   <string name="scar_country_road">Carretera</string>
   <string name="scar_country_motorway">Autopista</string>
-  <string name="scar_country_km_h">Límites generales para coches en km/h. Las señales de la carretera mandan.</string>
+  <string name="scar_country_km_h">Límites en km/h. Mandan las señales.</string>
 
   <string name="scar_trips">Registro de viajes</string>
   <string name="scar_trips_on_summary">Apunta la fecha, la distancia, el tiempo y la velocidad de cada viaje con ruta. No guarda lugares y nada sale de este teléfono.</string>

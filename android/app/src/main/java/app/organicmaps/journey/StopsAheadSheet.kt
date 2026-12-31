@@ -1,9 +1,11 @@
 package app.organicmaps.journey
 
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -11,6 +13,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.DrawableRes
+import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
 import androidx.core.widget.ImageViewCompat
 import androidx.fragment.app.FragmentActivity
@@ -31,7 +34,6 @@ import app.scarpirates.journey.StopsAhead
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import com.google.android.material.chip.Chip
 import java.util.concurrent.Executors
 
 /** Places to stop at on the next stretch of the route, or car parks near its end. A tap adds one to the route. */
@@ -63,7 +65,10 @@ class StopsAheadSheet : BottomSheetDialogFragment() {
             view.findViewById<TextView>(R.id.scar_stops_title).setText(R.string.scar_stops_parking_title)
             findParking(parking[0], parking[1])
         } else {
-            addFilters(view.findViewById(R.id.scar_stops_filters))
+            addFilters(view.findViewById(R.id.scar_stops_filters)) {
+                filter = it
+                show()
+            }
             findAhead()
         }
     }
@@ -71,32 +76,6 @@ class StopsAheadSheet : BottomSheetDialogFragment() {
     override fun onDestroyView() {
         handler.removeCallbacksAndMessages(null)
         super.onDestroyView()
-    }
-
-    private fun addFilters(parent: LinearLayout) {
-        for (value in StopFilter.entries) {
-            val chip = Chip(parent.context).apply {
-                setText(title(value))
-                textSize = 15f
-                isCheckable = true
-                isChecked = value == filter
-                setOnClickListener { _ ->
-                    filter = value
-                    for (i in 0 until parent.childCount) (parent.getChildAt(i) as Chip).isChecked = i == value.ordinal
-                    show()
-                }
-            }
-            val params = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            params.marginEnd = resources.getDimensionPixelSize(R.dimen.scar_space_1)
-            parent.addView(chip, params)
-        }
-    }
-
-    private fun title(filter: StopFilter) = when (filter) {
-        StopFilter.ALL -> R.string.scar_stops_all
-        StopFilter.FUEL -> R.string.scar_stops_fuel
-        StopFilter.FOOD -> R.string.scar_stops_food
-        StopFilter.PARKING -> R.string.scar_stops_parking
     }
 
     private fun findAhead() {
@@ -169,6 +148,41 @@ class StopsAheadSheet : BottomSheetDialogFragment() {
         private const val ARG_PARKING_AT = "parking_at"
         private const val MAX_OFF_ROUTE_M = 500.0
         private val SEARCHES = Executors.newSingleThreadExecutor { Thread(it, "StopsAhead") }
+
+        internal fun addFilters(parent: LinearLayout, onChosen: (StopFilter) -> Unit) {
+            val padding = parent.resources.getDimensionPixelSize(R.dimen.scar_space_1)
+            val white = ContextCompat.getColor(parent.context, R.color.white_primary)
+            val attributes = parent.context.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
+            val plain = attributes.getColor(0, Color.GRAY)
+            attributes.recycle()
+            val colors = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()), intArrayOf(white, plain))
+            for (value in StopFilter.entries) {
+                val filter = TextView(parent.context).apply {
+                    setText(title(value))
+                    textSize = 15f
+                    gravity = Gravity.CENTER
+                    setTextColor(colors)
+                    setBackgroundResource(R.drawable.bg_scar_filter)
+                    minHeight = parent.resources.getDimensionPixelSize(R.dimen.scar_filter_height)
+                    setPadding(padding, padding, padding, padding)
+                    isSelected = value == StopFilter.ALL
+                    setOnClickListener {
+                        for (i in 0 until parent.childCount) parent.getChildAt(i).isSelected = i == value.ordinal
+                        onChosen(value)
+                    }
+                }
+                val params = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                params.marginEnd = padding
+                parent.addView(filter, params)
+            }
+        }
+
+        private fun title(filter: StopFilter) = when (filter) {
+            StopFilter.ALL -> R.string.scar_stops_all
+            StopFilter.FUEL -> R.string.scar_stops_fuel
+            StopFilter.FOOD -> R.string.scar_stops_food
+            StopFilter.PARKING -> R.string.scar_stops_parking
+        }
 
         fun showAhead(activity: FragmentActivity) = show(activity, StopsAheadSheet())
 

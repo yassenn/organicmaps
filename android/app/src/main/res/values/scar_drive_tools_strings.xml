@@ -37,7 +37,7 @@
     <item quantity="one">%1$d car park within %2$s of your destination</item>
     <item quantity="other">%1$d car parks within %2$s of your destination</item>
   </plurals>
-  <string name="scar_parking_show">Show parking</string>
+  <string name="scar_parking_show">Show car parks</string>
   <string name="scar_card_close">Close</string>
 
   <string name="scar_route_bar_near">Your route ahead, the next %s. Tap to see the whole route.</string>
@@ -58,7 +58,7 @@
   <string name="scar_country_town">Town</string>
   <string name="scar_country_road">Road</string>
   <string name="scar_country_motorway">Motorway</string>
-  <string name="scar_country_km_h">General limits for cars in km/h. The signs on the road come first.</string>
+  <string name="scar_country_km_h">Limits in km/h. Road signs come first.</string>
 
   <string name="scar_trips">Trip log</string>
   <string name="scar_trips_on_summary">Writes down the date, distance, time and speed of each drive with a route. No places are kept and nothing leaves this phone.</string>

@@ -30,8 +30,13 @@ object PreviewControl {
     var drive: PreviewDrive? = null
         private set
 
-    fun setListener(listener: Listener?) {
+    fun setListener(listener: Listener) {
         this.listener = listener
+    }
+
+    /** The screen that takes over may already have set its own. */
+    fun removeListener(listener: Listener) {
+        if (this.listener === listener) this.listener = null
     }
 
     /** Only from the plan of a route that can be shown. */

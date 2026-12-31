@@ -26,6 +26,8 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
+    android:paddingTop="@dimen/scar_space_3"
+    android:paddingBottom="@dimen/scar_space_2"
     android:paddingStart="@dimen/scar_space_3"
     android:paddingEnd="@dimen/scar_space_3" />
 
