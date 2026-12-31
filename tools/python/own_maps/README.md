@@ -9,7 +9,7 @@ The GitHub job `Maps` (`.github/workflows/maps.yaml`) does all of this and makes
 
    ```sh
    set -o pipefail
-   python3 planet_stream.py --date 261221 | osmium extract -s simple -b -19,20.5,5,44.3 -F pbf - -o area.osm.pbf
+   python3 planet_stream.py --date 261221 | osmium extract -s simple -b -20,20,5.6,45.1 -F pbf - -o area.osm.pbf
    ```
 
    Keep about a degree around the wanted regions: ways are cut at the edge.
