@@ -1864,7 +1864,8 @@ bool FrontendRenderer::IsMarkerInTunnel() const
 bool FrontendRenderer::IsInTunnel(ScreenBase const & modelView) const
 {
   auto const patch = m_terrainRenderer.GetPatch();
-  if (patch == nullptr || !modelView.isPerspective() || GetZoomLevel(modelView.GetScale()) < kRampsZoomLevel)
+  if (patch == nullptr || m_frameValues.m_terrainRow0.w == 0.0f || !modelView.isPerspective() ||
+      GetZoomLevel(modelView.GetScale()) < kRampsZoomLevel)
     return false;
   // A look around from elsewhere is one from outside.
   if (!m_myPositionController->IsInRouting() || !m_myPositionController->IsModeChangeViewport())
@@ -1885,7 +1886,7 @@ bool FrontendRenderer::IsInTunnel(ScreenBase const & modelView) const
 double FrontendRenderer::GetRouteHiddenInTunnels(ScreenBase const & modelView)
 {
   // In a tunnel the driver needs the line.
-  if (m_terrainRenderer.GetPatch() == nullptr || m_frameValues.m_isInTunnel || IsMarkerInTunnel())
+  if (m_frameValues.m_terrainRow0.w == 0.0f || m_frameValues.m_isInTunnel || IsMarkerInTunnel())
     return 0.0;
   // From afar the mouths are not drawn, and the line should not have gaps.
   return math::Clamp(GetZoomLevel(modelView.GetScale()) - kRampsZoomLevel, 0.0, 1.0);
@@ -1905,8 +1906,9 @@ void FrontendRenderer::RenderRouteLayer(ScreenBase const & modelView)
     m_routeRenderer->SetMarkerDistanceBehind(m_isMarkerOnRoute ? m_myPositionController->GetDistanceBehindUpdate()
                                                                : 0.0);
     m_routeRenderer->SetHiddenInTunnels(GetRouteHiddenInTunnels(modelView));
-    // The lines of the traffic have no depth that fits, and in a tunnel the walls are over the whole map.
-    if (!m_routeRenderer->NeedsMapDepth() || m_trafficRenderer->HasRenderData() || m_frameValues.m_isInTunnel)
+    // The traffic and the buildings leave a depth that does not fit, and in a tunnel the walls are over the whole map.
+    if (!m_routeRenderer->NeedsMapDepth() || !m_buildingsFramebuffer->IsSupported() ||
+        m_trafficRenderer->HasRenderData() || m_frameValues.m_isInTunnel)
       m_context->Clear(dp::ClearBits::DepthBit, dp::kClearBitsStoreAll);
     m_routeRenderer->RenderRoute(m_context, make_ref(m_gpuProgramManager), modelView,
                                  m_trafficRenderer->HasRenderData(), m_frameValues);

@@ -143,14 +143,26 @@ float terrainRampDepth(float depth, vec4 row0, float metres)
   return depth + 0.6 * kTerrainLayerDepth * clamp(abs(metres) - 0.5, 0.0, 1.0);
 }
 
+// What is well over the ground is over all layers that are not, and in between is the route, see terrainRouteDepth().
+// |under| is g_terrainUnder of it.
+float terrainRaisedDepth(float under)
+{
+  return 10.0 * kTerrainLayerDepth * smoothstep(3.0, 5.0, -under);
+}
+
+// The depth of a line of the map, right after its terrainRoadZ().
+float terrainLineDepth(float depth, vec4 row0)
+{
+  return row0.w == 0.0 ? depth : terrainRampDepth(depth, row0, g_terrainUnder) + terrainRaisedDepth(g_terrainUnder);
+}
+
 // The depth of the route when the depth of the map is still there: over its road, under the bridges that are over it.
-// |depth| is its own, up to a few hundreds. Right after its terrainRoadZ().
+// |depth| is its own, up to some hundreds. Right after its terrainRoadZ().
 float terrainRouteDepth(float depth, vec4 row0, float hidden)
 {
   if (hidden <= 0.0 || row0.w == 0.0)
     return depth;
-  // Over the ramps and under the mouths of the tunnels. On a bridge over all.
-  return 945.0 + min(0.1 * depth, 35.0) + 4.0 * kTerrainLayerDepth * smoothstep(3.0, 5.0, -g_terrainUnder);
+  return 9.0 * kTerrainLayerDepth + min(0.5 * depth, 900.0) + terrainRaisedDepth(g_terrainUnder);
 }
 
 // Whether a tunnel is between the route and the eye, and how much of the route is not seen there. It would look as if it

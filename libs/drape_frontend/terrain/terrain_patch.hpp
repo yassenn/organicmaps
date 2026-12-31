@@ -17,6 +17,7 @@ struct TerrainStructure
   std::vector<float> m_heights;      // Metres above the sea at every point.
   /// A line on the ground beside another one, without heights: it takes the ground back from what goes along it.
   bool m_isGround = false;
+  /// Of a road: only they have mouths, and the view from inside.
   bool m_isTunnel = false;
 };
 

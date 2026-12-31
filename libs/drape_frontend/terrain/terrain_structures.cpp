@@ -37,6 +37,11 @@ NodeKey ToKey(m2::PointD const & pt)
   return {pt.x, pt.y};
 }
 
+bool IsRoadTunnel(StructureLine const & line)
+{
+  return line.m_isTunnel && line.m_way == Way::Road;
+}
+
 double GetLength(std::vector<m2::PointD> const & points)
 {
   double length = 0.0;
@@ -804,7 +809,7 @@ private:
       if (!m_isActive[i])
       {
         if (!heights.empty())
-          result.push_back({line.m_points, heights, false /* m_isGround */, line.m_isTunnel});
+          result.push_back({line.m_points, heights, false /* m_isGround */, IsRoadTunnel(line)});
         continue;
       }
 
@@ -812,7 +817,7 @@ private:
       TerrainStructure structure;
       auto const flush = [&]
       {
-        structure.m_isTunnel = line.m_isTunnel;
+        structure.m_isTunnel = IsRoadTunnel(line);
         if (structure.m_points.size() >= 2)
           result.push_back(std::move(structure));
         structure = {};

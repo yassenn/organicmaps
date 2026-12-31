@@ -651,7 +651,7 @@ double GetFlatGround(m2::PointD const &)
 UNIT_TEST(TerrainLevels_UnderpassOnFlatGround)
 {
   // A road along x dips under a street along y, and another road goes beside it on the ground.
-  std::vector<StructureLine> const lines = {
+  std::vector<StructureLine> lines = {
       MakeLine({{-500, 0}, {-30, 0}}, 'g'),
       MakeLine({{-30, 0}, {30, 0}}, 't', -1),
       MakeLine({{30, 0}, {500, 0}}, 'g'),
@@ -685,6 +685,20 @@ UNIT_TEST(TerrainLevels_UnderpassOnFlatGround)
   TEST_ALMOST_EQUAL_ABS(patch.GetHeight(m2::PointD(-30, 0) * kMetre, 0.0), 50.0 - kDrawnLevel, 0.6, ());
   TEST_ALMOST_EQUAL_ABS(patch.GetHeight(m2::PointD(-30, 12) * kMetre, 0.0), 50.0, 0.6, ());
   TEST_ALMOST_EQUAL_ABS(patch.GetHeight(m2::PointD(0, 0), math::pi2), 50.0, 0.01, ());
+
+  // In the tunnel only on its road: not on the street over it, on the ramps or on the road beside.
+  TEST(patch.IsInTunnel(m2::PointD(0, 0), 0.0), ());
+  TEST(!patch.IsInTunnel(m2::PointD(0, 0), math::pi2), ());
+  TEST(!patch.IsInTunnel(m2::PointD(60, 0) * kMetre, 0.0), ());
+  TEST(!patch.IsInTunnel(m2::PointD(-60, 12) * kMetre, 0.0), ());
+  // A car over the tunnel of a railway or a path is not in it.
+  for (auto const way : {StructureLine::Way::Rail, StructureLine::Way::Path})
+  {
+    lines[1].m_way = way;
+    TerrainPatch const other(origin, texel, ground, BuildTerrainStructures(lines, GetFlatGround));
+    TEST(other.HasStructures(), ());
+    TEST(!other.IsInTunnel(m2::PointD(0, 0), 0.0), ());
+  }
 }
 
 UNIT_TEST(TerrainLevels_BridgeOverRoad)

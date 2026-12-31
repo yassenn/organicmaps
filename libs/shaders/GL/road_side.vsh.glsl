@@ -74,8 +74,8 @@ const float kMaxMouthMetres = 25.0;
 // The tunnel around the camera, when u_interpolation is 0: how far its walls go up over the camera, of the height of the camera over the road.
 const float kRoomOverEye = 0.6;
 // It is over all layers of the map, and there what is nearer is over what is farther.
-const float kRoomDepth = 10000.0;
-const float kRoomNearDepth = 20000.0;
+const float kRoomDepth = 21000.0;
+const float kRoomNearDepth = 24500.0;
 const float kRoomNearDistance = 0.1;
 const float kLampDepth = 50.0;
 const float kRoomDarkness = 0.12;
@@ -110,11 +110,13 @@ void main()
     // Up is negative, and a unit of the texels is half a metre.
     float metre = 2.0 * abs(u_terrainRow0.w);
     float depth = g_terrainUnder;
+    if (point >= kBridgeBottom && point <= kRailTop)
+      pos.z = (vec4(edgePos, a_position.z + terrainRaisedDepth(depth), 1.0) * u_projection).z;
     if (point <= kWallAtGround)
     {
       // As deep as a road that is far from the ground: the round joins of this road have corners that are not seen, and
       // that would cut a wall whose depth changes along the ramp.
-      pos.z = (vec4(edgePos, terrainRampDepth(a_position.z, u_terrainRow0, 2.0), 1.0) *
+      pos.z = (vec4(edgePos, terrainRampDepth(a_position.z, u_terrainRow0, 2.0) + terrainRaisedDepth(depth), 1.0) *
                u_projection).z;
       // The other direction of a road is mostly at the same height, and there is nothing between the two. So this is
       // the height beside: right behind the texels of this road.
@@ -147,6 +149,10 @@ void main()
         z.x -= kRailMetres * metre;
       v_shade = vec2(point == kRailTop ? 1.35 : 1.0, 1.0);
     }
+    else if (point >= kRoomBottom && u_interpolation > 0.5)
+    {
+      pos.xy = axis;
+    }
     else if (point >= kRoomBottom)
     {
       // The camera is higher than the tunnel is, so its walls go up beside it.
@@ -160,8 +166,7 @@ void main()
       vec2 way = normalize(toTexels * eye.xy);
       float halfWidth = length(across);
       across /= max(halfWidth, 0.0001);
-      inside = u_interpolation < 0.5 &&
-               abs(dot(fromAxis, across)) < kRoomWidths * halfWidth + kRoomTurnTexels * abs(dot(way, across));
+      inside = abs(dot(fromAxis, across)) < kRoomWidths * halfWidth + kRoomTurnTexels * abs(dot(way, across));
       float up = (1.0 + kRoomOverEye) * max(roadZ - eye.z, kRoomMetres * metre);
       float roomZ = roadZ;
       v_shade = vec2(0.6, 1.0);
@@ -206,6 +211,8 @@ void main()
     }
     else if (point == kShadow)
     {
+      if (depth >= -kMinPierMetres)
+        pos.xy = axis;
       z.x = z.y;
       v_shade = vec2(0.0, 0.5 * clamp(-0.25 * (depth + kMinPierMetres), 0.0, 1.0));
     }
