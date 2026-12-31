@@ -71,18 +71,27 @@ object DgtLiveSync {
       val nowUtc = HazardTimes.nowUtc(now)
       for ((source, url) in FEEDS) {
         try {
-          val got = fetch(prefs, source, url)
+          // Applied whole and standing still since, or applied by a version that didn't note the time:
+          // read it once more, to drop what has passed.
+          val published = prefs.getLong("published_ms_$source", -1L)
+          val again = published < 0L || (!prefs.getBoolean("stale_$source", false) &&
+            DgtLiveFeed.isStale(published.takeIf { it > 0L }, now))
+          val got = fetch(prefs, source, url, conditional = !again)
           if (got == null) { // 304: unchanged
-            prefs.edit().putLong("read_ms_$source", now).apply()
+            if (!prefs.getBoolean("stale_$source", false)) prefs.edit().putLong("read_ms_$source", now).apply()
             continue
           }
-          val hazards = DgtLiveFeed.parse(got.body, source, nowUtc)
+          val feed = DgtLiveFeed.read(got.body, source, nowUtc)
+          val stale = DgtLiveFeed.isStale(feed.publishedMs, now)
+          val hazards = feed.current(now)
           store.replaceLiveSource("$source-", hazards)
           // Validators only after a successful apply, so a failed parse retries a full GET.
           prefs.edit().putString("etag_$source", got.etag).putString("lm_$source", got.lastModified)
-            .putLong("read_ms_$source", now).apply()
+            .putLong("published_ms_$source", feed.publishedMs ?: 0L).putBoolean("stale_$source", stale)
+            .apply { if (stale) remove("read_ms_$source") else putLong("read_ms_$source", now) }
+            .apply()
           changed = true
-          Log.i(TAG, "$source: ${hazards.size} live incidents applied")
+          Log.i(TAG, "$source: ${hazards.size} live incidents applied" + if (stale) ", the feed is out of date" else "")
         } catch (e: Exception) {
           // One feed failing (offline, outage, format change) must not block the other,
           // and keeps the incidents already in the store.
@@ -102,12 +111,13 @@ object DgtLiveSync {
 
   private class Fetched(val body: ByteArray, val etag: String?, val lastModified: String?)
 
-  /** GET with conditional headers; null on 304. */
-  private fun fetch(prefs: android.content.SharedPreferences, source: String, url: String): Fetched? {
+  /** GET, with conditional headers unless [conditional] is false; null on 304. */
+  private fun fetch(prefs: android.content.SharedPreferences, source: String, url: String, conditional: Boolean): Fetched? {
     val req = Request.Builder().url(url)
       .header("User-Agent", "scar-hazard-maps/1.0 (personal project)")
       .header("Accept", "application/xml, text/xml, */*")
       .apply {
+        if (!conditional) return@apply
         prefs.getString("etag_$source", null)?.let { header("If-None-Match", it) }
         prefs.getString("lm_$source", null)?.let { header("If-Modified-Since", it) }
       }

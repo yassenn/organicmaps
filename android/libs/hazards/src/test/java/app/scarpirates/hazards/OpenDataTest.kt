@@ -186,6 +186,23 @@ class OpenDataTest {
   }
 
   @Test
+  fun aServerThatDoesNotAnswerIsAskedOncePerRun() {
+    val pending = File(tmp(), "pending").apply { mkdirs() }
+    repeat(5) { File(pending, "osm_$it.json").writeText("{}") }
+    val down = FakeHttp(*Array(5) { IOException("timeout") })
+    assertEquals(0, ContributionUploader(down, listOf("https://a"), pending).flush())
+    assertEquals(1, down.requests.size)
+    assertEquals(5, pending.listFiles()!!.size)
+
+    // the second server still gets everything
+    val ok = OpenHttpResponse(200, "{}".toByteArray())
+    val one = FakeHttp(IOException("timeout"), ok, ok, ok, ok, ok)
+    assertEquals(5, ContributionUploader(one, listOf("https://a", "https://b"), pending).flush())
+    assertEquals(1, one.requests.count { it.first.startsWith("https://a") })
+    assertEquals(0, pending.listFiles()!!.size)
+  }
+
+  @Test
   fun uploadCarriesOnlyTheDataNoIdentifiers() {
     val dir = tmp()
     val http = FakeHttp(OpenHttpResponse(200, "{}".toByteArray()))

@@ -115,4 +115,35 @@ class DgtLiveFeedTest {
     assertEquals("2024-02-01T11:21:38Z", DgtLiveFeed.toUtc("2024-02-01T12:21:38+01:00"))
     assertNull(DgtLiveFeed.toUtc("garbage"))
   }
+
+  private fun catalanFeed(published: String?) = (
+    "<x>" + (if (published != null) "<publicationTime>$published</publicationTime>" else "") +
+      listOf("AbnormalTraffic", "Accident", "PoorEnvironmentConditions", "GeneralObstruction", "MaintenanceWorks", "NetworkManagement")
+        .joinToString("") {
+          "<situationRecord id=\"$it\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:type=\"_0:$it\">" +
+            "<validity><validityStatus>active</validityStatus></validity><pointCoordinates><latitude>41.0</latitude>" +
+            "<longitude>2.0</longitude></pointCoordinates></situationRecord>"
+        } + "</x>"
+    ).toByteArray()
+
+  @Test
+  fun aFeedThatStandsStillKeepsOnlyWhatLasts() {
+    val feed = DgtLiveFeed.read(catalanFeed("2026-12-23T12:15:00+01:00"), DgtLiveFeed.SOURCE_SCT, now)
+    val published = HazardTimes.parseOrNull("2026-12-23T11:15:00Z")!!
+    assertEquals(published, feed.publishedMs)
+    assertEquals(6, feed.hazards.size)
+    assertEquals("a little late is fine", 6, feed.current(published + 3 * 3_600_000L).size)
+    assertEquals(
+      setOf(HazardType.CLOSURE, HazardType.ROADWORKS),
+      feed.current(published + 8 * 24 * 3_600_000L).map { it.type }.toSet(),
+    )
+    assertEquals("the phone's clock is behind", 6, feed.current(published - 24 * 3_600_000L).size)
+  }
+
+  @Test
+  fun aFeedWithoutATimeIsTakenWhole() {
+    val feed = DgtLiveFeed.read(catalanFeed(null), DgtLiveFeed.SOURCE_SCT, now)
+    assertNull(feed.publishedMs)
+    assertEquals(6, feed.current(Long.MAX_VALUE).size)
+  }
 }
