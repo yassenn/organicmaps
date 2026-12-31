@@ -1867,6 +1867,9 @@ bool FrontendRenderer::IsInTunnel(ScreenBase const & modelView) const
   if (patch == nullptr || m_frameValues.m_terrainRow0.w == 0.0f || !modelView.isPerspective() ||
       GetZoomLevel(modelView.GetScale()) < kRampsZoomLevel)
     return false;
+  // From higher up the roads are narrow, and walls that go up to the camera would be bars over the whole screen.
+  if (modelView.GetChaseCloseness() < 0.5)
+    return false;
   // A look around from elsewhere is one from outside.
   if (!m_myPositionController->IsInRouting() || !m_myPositionController->IsModeChangeViewport())
     return false;
@@ -1885,10 +1888,11 @@ bool FrontendRenderer::IsInTunnel(ScreenBase const & modelView) const
 
 double FrontendRenderer::GetRouteHiddenInTunnels(ScreenBase const & modelView)
 {
-  // In a tunnel the driver needs the line: nothing of it is hidden, but its depth is the one between the road and the
-  // walls, see terrainRouteDepth() in shaders_lib.glsl.
+  // In a tunnel the driver needs the line: nothing of it is hidden, this only tells terrainRouteDepth() in
+  // shaders_lib.glsl to put it between the floor and the walls.
+  double constexpr kInTunnel = 0.001;
   if (m_frameValues.m_isInTunnel)
-    return 0.001;
+    return kInTunnel;
   if (m_frameValues.m_terrainRow0.w == 0.0f || IsMarkerInTunnel())
     return 0.0;
   // From afar the mouths are not drawn, and the line should not have gaps.

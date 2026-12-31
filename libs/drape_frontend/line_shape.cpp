@@ -239,10 +239,10 @@ public:
       ForEachRegularly(p1, p2, kLampDistance, [&](glsl::vec2 const & p, glsl::vec2 const & tangent)
       {
         glsl::vec2 const half = 0.5f * kLampLength * tangent;
-        glsl::vec2 const outer = 0.55f * left;
-        glsl::vec2 const inner = 0.45f * left;
-        SubmitSideQuad(p - half, p + half, 0.0f, {outer, RoofLamp}, {inner, RoofLamp});
-        SubmitSideQuad(p - half, p + half, 0.0f, {-inner, RoofLamp}, {-outer, RoofLamp});
+        glsl::vec2 const outer = kLampOuter * left;
+        glsl::vec2 const inner = kLampInner * left;
+        SubmitSideQuad(p - half, p + half, 0.0f, {outer, RoofLamp}, {inner, RoofLamp + kFloor});
+        SubmitSideQuad(p - half, p + half, 0.0f, {-inner, RoofLamp + kFloor}, {-outer, RoofLamp});
       });
       return;
     }
@@ -251,13 +251,11 @@ public:
       SubmitSideQuad(p1, p2, depth, {-left, away}, {-left, atRoad});
       SubmitSideQuad(p1, p2, depth, {left, atRoad}, {left, away});
     };
-    // Seen from both sides, with a bright coping: so the rails of two roads beside each other can be told apart.
+    // Seen from both sides.
     auto const submitRails = [&](float depth)
     {
-      submitWalls(depth, RailTop + kFloor, RailBottom);
-      submitWalls(depth, RailTop, RailTop + kCoping);
-      submitWalls(depth, RailBottom, RailTop + kFloor);
-      submitWalls(depth, RailTop + kCoping, RailTop);
+      submitWalls(depth, RailTop, RailBottom);
+      submitWalls(depth, RailBottom, RailTop);
     };
     // Right over the line: a wall never covers its own road, but the joins of the road have corners that are not seen.
     float const depth = m_params.m_depth + kSideDepth;
@@ -429,8 +427,9 @@ private:
   };
   // Added to a point that has another brightness or height, what it means depends on the point.
   static float constexpr kFloor = 0.25f;
-  // Added to the top of a rail for the lower edge of its coping.
-  static float constexpr kCoping = 0.4f;
+  // Where the rows of lamps are, of the half width of the road. Synchronized with road_side.vsh.glsl.
+  static float constexpr kLampOuter = 0.55f;
+  static float constexpr kLampInner = 0.45f;
 
   static float GetLayerDepth(float depth)
   {

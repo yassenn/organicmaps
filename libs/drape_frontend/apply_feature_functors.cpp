@@ -791,7 +791,12 @@ void ApplyLineFeatureGeometry::ProcessRule(drule::LineRule const & lineRule, boo
     {
       params.m_maxPartLength = kRampPartMetres * mercator::Bounds::kDegreesInMeter;
       if (&lineRule == mainRule)
+      {
         params.m_sides = m_sides;
+        // The roof over the camera is bent, see road_side.vsh.glsl.
+        if (m_sides == LineViewParams::Sides::Tunnel)
+          params.m_maxPartLength *= 0.25;
+      }
       else if (mainRule != nullptr && mainRule->width < lineRule.width)
         params.m_casingWidth = static_cast<float>(params.m_width * (1.0 - mainRule->width / lineRule.width));
     }

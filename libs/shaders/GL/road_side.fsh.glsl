@@ -35,7 +35,8 @@ void main()
 #endif
   // Concrete: greyer than the road, and not seen through as the line of a tunnel is.
   LOW_P vec3 concrete = mix(color.rgb, vec3(dot(color.rgb, vec3(0.3, 0.59, 0.11))), 0.5);
-  // A lamp, synchronized with kLampShade of road_side.vsh.glsl.
-  LOW_P vec3 shaded = v_shade.x > 1.9 ? vec3(1.0, 0.95, 0.82) : min(concrete * v_shade.x, vec3(1.0));
+  // A rail with its bright coping, and a lamp. Synchronized with kRailShade and kLampShade of road_side.vsh.glsl.
+  float shade = v_shade.x > 2.9 ? (v_shade.x > 3.7 ? 1.3 : 0.8) : v_shade.x;
+  LOW_P vec3 shaded = shade > 1.9 ? vec3(1.0, 0.95, 0.82) : min(concrete * shade, vec3(1.0));
   v_FragColor = vec4(shaded, u_opacity * v_shade.y);
 }

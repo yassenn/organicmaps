@@ -59,10 +59,8 @@ const int kRoofLamp = 21;
 const float kBridgeMetres = 1.0;
 // One brightness for a whole side: one that changes over it looks round.
 const float kDeckShade = 0.55;
-const float kRailShade = 0.8;
-const float kCopingShade = 1.3;
-// How much of the height of a rail is under its coping.
-const float kRailWallShare = 0.7;
+// And one more at the top of the rail. Synchronized with road_side.fsh.glsl.
+const float kRailShade = 3.0;
 const float kRailMetres = 0.8;
 const float kBeamMetres = 2.0;
 const float kParapetMetres = 1.0;
@@ -86,12 +84,14 @@ const float kRoomNearDistance = 0.1;
 const float kLampDepth = 50.0;
 const float kRoomDarkness = 0.06;
 const float kRoomMetres = 5.0;
-const float kRoofMetres = 8.0;
-// From where on, and to where, the roof comes down, counted from the camera.
-const float kRoofHighTexels = 2.5;
-const float kRoofLowTexels = 10.0;
-// The road in it is under the route.
-const float kRoomFloorDepth = 8500.0;
+const float kRoofMetres = 5.5;
+// From where on, and to where, the roof comes down, of the distance of the camera from what it looks at. It ends under
+// the camera, but not so far that it would cover the road.
+const float kRoofBegin = 0.0;
+const float kRoofEnd = 0.3;
+const float kRoofOfEye = 0.15;
+// The road in it is over the map and under the route, see terrainRouteDepth().
+const float kRoomFloorDepth = 19500.0;
 // Synchronized with road_side.fsh.glsl.
 const float kLampShade = 2.0;
 // How far beside the camera a tunnel can be to be the one around it, and how much more where it goes elsewhere.
@@ -124,9 +124,9 @@ void main()
     // Up is negative, and a unit of the texels is half a metre.
     float metre = 2.0 * abs(u_terrainRow0.w);
     float depth = g_terrainUnder;
-    bool isRamp = a_position.z < kTerrainLayerDepth;
     // The nearer of two sides is over the farther one: the two directions of a road are often beside each other.
-    float sideDepth = terrainRampDepth(a_position.z, u_terrainRow0, 2.0) + terrainRaisedDepth(depth) - 4.0 * pos.y;
+    float sideDepth = terrainRampDepth(a_position.z, u_terrainRow0, 2.0) + terrainRaisedDepth(depth) +
+                      2.0 - 2.0 * clamp(pos.y, -1.0, 1.0);
     if (point >= kBridgeBottom && point <= kRailTop)
       pos.z = (vec4(edgePos, sideDepth, 1.0) * u_projection).z;
     if (point <= kWallAtGround)
@@ -161,18 +161,13 @@ void main()
     }
     else if (point <= kRailTop)
     {
-      // On a ramp they begin where it is well over the ground.
-      float kind = fract(a_normal.z);
+      // It begins where the road is well over the ground.
       if (point == kRailTop)
-      {
-        float height = kRailMetres * metre * (isRamp ? smoothstep(0.5, 2.5, -depth) : 1.0);
-        z.x -= (kind > 0.1 ? kRailWallShare : 1.0) * height;
-        v_shade = vec2(kind > 0.1 && kind < 0.3 ? kRailShade : kCopingShade, 1.0);
-      }
+        z.x -= kRailMetres * metre * smoothstep(0.5, 2.5, -depth);
+      if (fract(a_normal.z) > 0.1)
+        v_shade = vec2(kDeckShade, 1.0);
       else
-      {
-        v_shade = vec2(kind > 0.1 ? kDeckShade : kRailShade, 1.0);
-      }
+        v_shade = vec2(point == kRailTop ? kRailShade + 1.0 : kRailShade, 1.0);
     }
     else if (point >= kRoomBottom && u_interpolation > 0.5)
     {
@@ -191,13 +186,16 @@ void main()
       vec2 way = -normalize(toTexels * eye.xy);
       float halfWidth = length(across);
       across /= max(halfWidth, 0.0001);
+      // The edges of a lamp are nearer to the middle, see kLampOuter and kLampInner of line_shape.cpp.
+      float widths = point != kRoofLamp ? 1.0 : (fract(a_normal.z) > 0.1 ? 1.0 / 0.45 : 1.0 / 0.55);
       inside = abs(dot(fromAxis, across)) <
-               kRoomWidths * halfWidth * (point == kRoofLamp ? 2.0 : 1.0) + kRoomTurnTexels * abs(dot(way, across));
+               kRoomWidths * halfWidth * widths + kRoomTurnTexels * abs(dot(way, across));
       // Over the camera the roof is higher than it is, and ahead it comes down to its height.
-      float high = (1.0 + kRoomOverEye) * max(roadZ - eye.z, kRoomMetres * metre);
-      float low = min(high, min(kRoofMetres * metre, max(roadZ - z.y - kBeamMetres * metre, kRoomMetres * metre)));
-      float ahead = length(fromAxis) * step(0.0, -dot(fromAxis, way));
-      float up = mix(high, low, clamp((ahead - kRoofHighTexels) / (kRoofLowTexels - kRoofHighTexels), 0.0, 1.0));
+      float eyeHeight = max(roadZ - eye.z, kRoomMetres * metre);
+      float high = (1.0 + kRoomOverEye) * eyeHeight;
+      float low = max(kRoofMetres * metre, kRoofOfEye * eyeHeight);
+      float ahead = dot(fromAxis, way) < 0.0 ? length(eye.xy - axis) / (length(eye.xy) + eyeHeight) : 0.0;
+      float up = mix(high, min(high, low), smoothstep(kRoofBegin, kRoofEnd, ahead));
       float roomZ = roadZ;
       bool isPanel = fract(a_normal.z) > 0.1;
       if (point == kRoomBottom)
