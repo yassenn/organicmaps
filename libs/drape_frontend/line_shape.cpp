@@ -257,7 +257,8 @@ private:
   {
     // Here we use an equilateral triangle to render circle (incircle of a triangle).
     static float const kSqrt3 = sqrt(3.0f);
-    float const radius = GetHalfWidth();
+    // Without the casing, which does not grow with the map: under the road it is not seen anyway.
+    float const radius = GetHalfWidth() - m_params.m_pxHalfCasingWidth;
     // With the direction of the line, for its height on the 3D terrain: see circle.vsh.glsl.
     float constexpr kDirectionStep = 1024.0f;
     ASSERT_LESS(radius, kDirectionStep, ());

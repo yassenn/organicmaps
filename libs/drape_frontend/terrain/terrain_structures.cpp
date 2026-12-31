@@ -20,6 +20,7 @@
 #include <optional>
 #include <queue>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace df
@@ -193,6 +194,8 @@ double constexpr kShortRun = 60.0;
 double constexpr kReach = 300.0;
 // The bridges of the two directions of a road are moved together: crossings within so many metres.
 double constexpr kSameCrossing = 60.0;
+// Metres of a side of the squares that the lines are looked up by.
+double constexpr kLinesSquare = 150.0;
 // Lines on the ground so near, in metres, to a moved one keep their own height.
 double constexpr kNeighbourDistance = 40.0;
 // A branch that leaves a road by less than this angle is a lane of it, not a junction.
@@ -214,6 +217,43 @@ struct NodeKeyHash
     std::hash<double> const hash;
     return hash(key.first) * 31 + hash(key.second);
   }
+};
+
+/// Which squares of the plane something is in: a city has thousands of lines, and each has to do with a few.
+class Squares
+{
+public:
+  using Key = uint64_t;
+
+  Squares() = default;
+  explicit Squares(double side) : m_side(side) {}
+
+  template <typename Fn>
+  void ForEach(m2::RectD const & rect, Fn && fn) const
+  {
+    auto const toIndex = [this](double v) { return static_cast<int32_t>(std::floor(v / m_side)); };
+    int32_t const maxX = toIndex(rect.maxX());
+    int32_t const maxY = toIndex(rect.maxY());
+    for (int32_t x = toIndex(rect.minX()); x <= maxX; ++x)
+      for (int32_t y = toIndex(rect.minY()); y <= maxY; ++y)
+        fn((static_cast<Key>(static_cast<uint32_t>(x)) << 32) | static_cast<uint32_t>(y));
+  }
+
+  void Add(m2::RectD const & rect)
+  {
+    ForEach(rect, [this](Key key) { m_taken.insert(key); });
+  }
+
+  bool IsTaken(m2::RectD const & rect) const
+  {
+    bool isTaken = false;
+    ForEach(rect, [&](Key key) { isTaken = isTaken || m_taken.contains(key); });
+    return isTaken;
+  }
+
+private:
+  double m_side = 1.0;
+  std::unordered_set<Key> m_taken;
 };
 
 /// Moves the lines that cross to different levels.
@@ -307,18 +347,45 @@ private:
 
   void FindCrossings()
   {
+    // The squares of the parts of the structures, then what else is in them.
+    Squares const squares(kLinesSquare / m_metres);
+    std::unordered_map<Squares::Key, std::vector<uint32_t>> places;
+    auto const forEachSquare = [&](size_t line, auto && fn)
+    {
+      auto const & points = m_lines[line].m_points;
+      for (size_t k = 0; k + 1 < points.size(); ++k)
+        squares.ForEach(m2::RectD(points[k], points[k + 1]), fn);
+    };
+    for (size_t i = 0; i < m_lines.size(); ++i)
+      if (IsStructure(i))
+        forEachSquare(i, [&](Squares::Key key) { places.try_emplace(key); });
+    for (size_t j = 0; j < m_lines.size(); ++j)
+    {
+      forEachSquare(j, [&](Squares::Key key)
+      {
+        auto const it = places.find(key);
+        if (it != places.end() && (it->second.empty() || it->second.back() != j))
+          it->second.push_back(static_cast<uint32_t>(j));
+      });
+    }
+
+    std::vector<uint32_t> others;
     for (size_t i = 0; i < m_lines.size(); ++i)
     {
       if (!IsStructure(i))
         continue;
-      for (size_t j = 0; j < m_lines.size(); ++j)
+      others.clear();
+      forEachSquare(i, [&](Squares::Key key)
+      {
+        auto const & lines = places.at(key);
+        others.insert(others.end(), lines.begin(), lines.end());
+      });
+      base::SortUnique(others);
+      for (size_t const j : others)
       {
         // Two structures are met twice.
-        if (m_lines[j].m_points.size() < 2 || (IsStructure(j) && j <= i) || !m_rects[i].IsIntersect(m_rects[j]) ||
-            GetLevel(i) == GetLevel(j))
-        {
+        if ((IsStructure(j) && j <= i) || !m_rects[i].IsIntersect(m_rects[j]) || GetLevel(i) == GetLevel(j))
           continue;
-        }
         // The first is the upper one.
         GetLevel(i) > GetLevel(j) ? FindCrossings(i, j) : FindCrossings(j, i);
       }
@@ -419,22 +486,27 @@ private:
   void BuildGraph(std::vector<m2::RectD> & areas)
   {
     double const reach = kReach / m_metres;
-    m2::RectD all;
+    Squares squares(kLinesSquare / m_metres);
     for (auto & area : areas)
     {
       area.Inflate(reach, reach);
-      all.Add(area);
+      squares.Add(area);
     }
+    auto const isNear = [&squares](std::vector<m2::PointD> const & points)
+    {
+      for (size_t k = 0; k + 1 < points.size(); ++k)
+        if (squares.IsTaken(m2::RectD(points[k], points[k + 1])))
+          return true;
+      return false;
+    };
     m_nodesOfLines.resize(m_lines.size());
+    m_firstPoints.resize(m_lines.size());
     std::unordered_map<NodeKey, uint32_t, NodeKeyHash> nodes;
     for (size_t i = 0; i < m_lines.size(); ++i)
     {
       auto const & points = m_lines[i].m_points;
-      if (points.size() < 2 || !all.IsIntersect(m_rects[i]) ||
-          std::none_of(areas.begin(), areas.end(), [&](m2::RectD const & r) { return r.IsIntersect(m_rects[i]); }))
-      {
+      if (!isNear(points))
         continue;
-      }
       m_isActive[i] = true;
       auto & own = m_nodesOfLines[i];
       auto const add = [&](m2::PointD const & pt, bool isShared)
@@ -454,7 +526,7 @@ private:
           break;
         m2::PointD const d = points[k + 1] - points[k];
         auto const parts = static_cast<int>(std::ceil(d.Length() * m_metres / kRampStep));
-        m_firstPoints[{i, k}] = own.size() - 1;
+        m_firstPoints[i].push_back(static_cast<uint32_t>(own.size() - 1));
         for (int part = 1; part < parts; ++part)
           add(points[k] + d * (static_cast<double>(part) / parts), false /* isShared */);
       }
@@ -465,7 +537,7 @@ private:
   std::pair<size_t, double> GetPlace(size_t line, size_t segment, double share) const
   {
     auto const & points = m_lines[line].m_points;
-    size_t index = m_firstPoints.at({line, segment});
+    size_t index = m_firstPoints[line][segment];
     double rest = (points[segment + 1] - points[segment]).Length() * share * m_metres;
     while (index + 2 < m_nodesOfLines[line].size())
     {
@@ -493,7 +565,9 @@ private:
 
   double GetRun(size_t line, size_t index, int step, double run) const
   {
-    while (run < kReach)
+    // The parts are rarely shorter than some metres, but nothing says that they are.
+    int constexpr kMaxParts = 1000;
+    for (int part = 0; run < kReach && part < kMaxParts; ++part)
     {
       auto const & own = m_nodesOfLines[line];
       auto const & node = m_nodes[own[index]];
@@ -718,7 +792,7 @@ private:
   {
     std::vector<TerrainStructure> result;
     result.reserve(m_lines.size());
-    std::vector<m2::RectD> moved;
+    Squares moved(kNeighbourDistance / m_metres);
     double constexpr kNotSeen = 0.05;
 
     for (size_t i = 0; i < m_lines.size(); ++i)
@@ -737,14 +811,7 @@ private:
       auto const flush = [&]
       {
         if (structure.m_points.size() >= 2)
-        {
-          m2::RectD rect;
-          for (auto const & pt : structure.m_points)
-            rect.Add(pt);
-          rect.Inflate(kNeighbourDistance / m_metres, kNeighbourDistance / m_metres);
-          moved.push_back(rect);
           result.push_back(std::move(structure));
-        }
         structure = {};
       };
       size_t segment = 0;
@@ -752,6 +819,12 @@ private:
       {
         auto const & node = m_nodes[own[k]];
         double const offset = GetOffset(node);
+        if (std::fabs(offset) > kNotSeen)
+        {
+          m2::RectD rect(node.m_point, node.m_point);
+          rect.Inflate(kNeighbourDistance / m_metres, kNeighbourDistance / m_metres);
+          moved.Add(rect);
+        }
         if (heights.empty())
         {
           bool const isMoved = std::fabs(offset) > kNotSeen ||
@@ -767,7 +840,7 @@ private:
         }
         else
         {
-          while (segment + 2 < line.m_points.size() && m_firstPoints.at({i, segment + 1}) <= k)
+          while (segment + 2 < line.m_points.size() && m_firstPoints[i][segment + 1] <= k)
             ++segment;
           double const length = line.m_points[segment].Length(line.m_points[segment + 1]);
           double const share = length > 0.0 ? line.m_points[segment].Length(node.m_point) / length : 0.0;
@@ -782,7 +855,7 @@ private:
     return result;
   }
 
-  void AddNeighbours(std::vector<m2::RectD> const & moved, std::vector<TerrainStructure> & result) const
+  void AddNeighbours(Squares const & moved, std::vector<TerrainStructure> & result) const
   {
     for (size_t i = 0; i < m_lines.size(); ++i)
     {
@@ -802,8 +875,7 @@ private:
         auto const & a = m_nodes[own[k]];
         auto const & b = m_nodes[own[k + 1]];
         m2::RectD const rect(a.m_point, b.m_point);
-        if (GetOffset(a) != 0.0 || GetOffset(b) != 0.0 ||
-            std::none_of(moved.begin(), moved.end(), [&rect](m2::RectD const & r) { return r.IsIntersect(rect); }))
+        if (GetOffset(a) != 0.0 || GetOffset(b) != 0.0 || !moved.IsTaken(rect))
         {
           flush();
           continue;
@@ -827,8 +899,8 @@ private:
   std::vector<bool> m_isActive;
   std::vector<Node> m_nodes;
   std::vector<std::vector<uint32_t>> m_nodesOfLines;
-  // By a line and its segment: which point of the line in the graph begins it.
-  std::map<std::pair<size_t, size_t>, size_t> m_firstPoints;
+  // By the line and its segment: which point of the line in the graph begins it.
+  std::vector<std::vector<uint32_t>> m_firstPoints;
 };
 
 /// What a type means for the levels: read from the classificator once.

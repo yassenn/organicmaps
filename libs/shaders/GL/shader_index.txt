@@ -15,7 +15,6 @@ AreaOutline area.vsh.glsl solid_color.fsh.glsl
 Area3d area3d.vsh.glsl texturing3d.fsh.glsl
 Area3dOutline area3d_outline.vsh.glsl solid_color.fsh.glsl
 Line line.vsh.glsl line.fsh.glsl
-RoadSide road_side.vsh.glsl road_side.fsh.glsl
 TransitCircle transit_circle.vsh.glsl transit_circle.fsh.glsl
 DashedLine dashed_line.vsh.glsl dashed_line.fsh.glsl
 PathSymbol path_symbol.vsh.glsl texturing.fsh.glsl
@@ -62,3 +61,4 @@ SmaaBlendingWeight smaa_blending_weight.vsh.glsl smaa_blending_weight.fsh.glsl
 SmaaFinal smaa_final.vsh.glsl smaa_final.fsh.glsl
 ImGui imgui.vsh.glsl imgui.fsh.glsl
 TerrainShade terrain_shade.vsh.glsl terrain_shade.fsh.glsl
+RoadSide road_side.vsh.glsl road_side.fsh.glsl

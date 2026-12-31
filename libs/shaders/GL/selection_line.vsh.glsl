@@ -36,6 +36,8 @@ const float kAntialiasingThreshold = 0.92;
 void main()
 {
   vec2 transformedAxisPos = (vec4(a_position.xy, 0.0, 1.0) * u_modelView).xy;
+  // Level from side to side, as the road under it.
+  vec2 heightPos = (vec4(transformedAxisPos, 0.0, 1.0) * u_projection).xy;
   vec2 len = vec2(a_length.x, a_length.z);
   if (dot(a_normal, a_normal) != 0.0)
   {
@@ -53,5 +55,5 @@ void main()
   v_lengthY = len.y;
   vec4 pos = vec4(transformedAxisPos, a_position.z, 1.0) * u_projection;
   gl_Position = applyPivotTransform(pos, u_pivotTransform,
-                                    terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, pos.xy, terrainDirection(a_normal)));
+                                    terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, heightPos, terrainDirection(a_normal)));
 }

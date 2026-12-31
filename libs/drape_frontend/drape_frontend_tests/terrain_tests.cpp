@@ -18,7 +18,9 @@
 #include "geometry/mercator.hpp"
 #include "geometry/screenbase.hpp"
 
+#include "base/logging.hpp"
 #include "base/math.hpp"
+#include "base/timer.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -737,6 +739,71 @@ UNIT_TEST(TerrainLevels_ThreeLevels)
   TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {100, 1}, false).value(), 50.0 - 2 * kLevelHeight, kEps, ());
   TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {1000, 0}, true).value(), 50.0 + kLevelHeight, kEps, ());
   TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {1010, 0}, false).value(), 50.0 + 2 * kLevelHeight, kEps, ());
+}
+
+UNIT_TEST(TerrainLevels_OddLines)
+{
+  // Points one on another, a line of no length, a roundabout over a tunnel, a railway on a bridge: a train does not
+  // climb as a car does.
+  std::vector<StructureLine> const lines = {
+      MakeLine({{5000, 0}, {5000, 0}}, 't', -1),
+      MakeLine({{-60, 0}, {-30, 0}, {-30, 0}, {60, 0}}, 't', -1),
+      MakeLine({{-300, 0}, {-60, 0}, {-60, 0}}, 'g'),
+      MakeLine({{60, 0}, {300, 0}}, 'g'),
+      MakeLine({{20, 0.5}, {0, 20}, {-20, 0.5}, {0, -20}, {20, 0.5}}, 'g'),
+      MakeLine({{0, 0}}, 'g'),
+      MakeLine({}, 'b', 1),
+  };
+  auto structures = BuildTerrainStructures(lines, GetFlatGround);
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, true).value(), 50.0 - kLevelHeight, kEps, ());
+
+  std::vector<StructureLine> rails = {
+      MakeLine({{-800, 0}, {-20, 0}}, 'g'),
+      MakeLine({{-20, 0}, {20, 0}}, 'b', 1),
+      MakeLine({{20, 0}, {800, 0}}, 'g'),
+      MakeLine({{0, -50}, {0, 50}}, 'g'),
+      MakeLine({{-40, 50}, {0, 50}, {40, 50}}, 'g'),
+      MakeLine({{-40, -50}, {0, -50}, {40, -50}}, 'g'),
+  };
+  for (size_t i = 0; i < 3; ++i)
+    rails[i].m_way = StructureLine::Way::Rail;
+  structures = BuildTerrainStructures(rails, GetFlatGround);
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, true).value(), 50.0 + kLevelHeight, kEps, ());
+  // 100 metres on a road would be down.
+  TEST_GREATER(GetHeightAt(structures, {130, 0}, true).value(), 52.0, ());
+  // With room for it the road goes under the railway.
+  rails.resize(3);
+  rails.push_back(MakeLine({{0, -500}, {0, 500}}, 'g'));
+  structures = BuildTerrainStructures(rails, GetFlatGround);
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, true).value(), 50.0, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, false).value(), 50.0 - kLevelHeight, kEps, ());
+}
+
+UNIT_TEST(TerrainLevels_DenseCity)
+{
+  // 9 x 9 kilometres of streets every 60 metres, and every tenth avenue with an underpass at every tenth street.
+  std::vector<StructureLine> lines;
+  int constexpr kStreets = 150;
+  double constexpr kStep = 60.0;
+  for (int i = 0; i < kStreets; ++i)
+  {
+    bool const isAvenue = i % 10 == 5;
+    for (int j = 0; j < kStreets; ++j)
+    {
+      double const from = j * kStep;
+      double const to = from + kStep;
+      lines.push_back(MakeLine({{i * kStep, from}, {i * kStep, to}}, 'g'));
+      // A street of a multiple of ten goes over the avenue between the points of it.
+      bool const isTunnel = isAvenue && j % 10 == 5;
+      lines.push_back(
+          MakeLine({{from - 30, i * kStep}, {to - 30, i * kStep}}, isTunnel ? 't' : 'g', isTunnel ? -1 : 0));
+    }
+  }
+  base::Timer timer;
+  auto const structures = BuildTerrainStructures(lines, GetFlatGround);
+  LOG(LINFO, (lines.size(), "lines", structures.size(), "structures in", timer.ElapsedMilliseconds(), "ms"));
+  TEST_GREATER(structures.size(), 225, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {300, 300}, true).value(), 50.0 - kLevelHeight, kEps, ());
 }
 }  // namespace terrain_structures_tests
 

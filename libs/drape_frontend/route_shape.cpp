@@ -118,7 +118,8 @@ float SideByNormal(glsl::vec2 const & normal, bool isLeft)
 }
 
 void GenerateJoinsTriangles(glsl::vec3 const & pivot, std::vector<glsl::vec2> const & normals, glsl::vec4 const & color,
-                            glsl::vec2 const & length, bool isLeft, RouteShape::GeometryBuffer & joinsGeometry)
+                            glsl::vec2 const & length, bool isLeft, glsl::vec2 const & axisNormal,
+                            RouteShape::GeometryBuffer & joinsGeometry)
 {
   size_t const trianglesCount = normals.size() / 3;
   for (size_t j = 0; j < trianglesCount; j++)
@@ -127,9 +128,15 @@ void GenerateJoinsTriangles(glsl::vec3 const & pivot, std::vector<glsl::vec2> co
     glsl::vec3 const len2 = glsl::vec3(length.x, length.y, SideByNormal(normals[3 * j + 1], isLeft));
     glsl::vec3 const len3 = glsl::vec3(length.x, length.y, SideByNormal(normals[3 * j + 2], isLeft));
 
-    joinsGeometry.emplace_back(pivot, normals[3 * j], len1, color);
-    joinsGeometry.emplace_back(pivot, normals[3 * j + 1], len2, color);
-    joinsGeometry.emplace_back(pivot, normals[3 * j + 2], len3, color);
+    // The center has the direction of the route too, see kAxisNormalScale.
+    auto const getNormal = [&](size_t i)
+    {
+      glsl::vec2 const & normal = normals[3 * j + i];
+      return normal == glsl::vec2(0.0f, 0.0f) ? axisNormal * kAxisNormalScale : normal;
+    };
+    joinsGeometry.emplace_back(pivot, getNormal(0), len1, color);
+    joinsGeometry.emplace_back(pivot, getNormal(1), len2, color);
+    joinsGeometry.emplace_back(pivot, getNormal(2), len3, color);
   }
 }
 
@@ -284,7 +291,7 @@ void RouteShape::PrepareGeometry(std::vector<m2::PointD> const & path, m2::Point
           GenerateJoinNormals(dp::RoundJoin, n1, n2, 1.0f, segments[i].m_hasLeftJoin[EndPoint], widthScalar);
 
       rs::GenerateJoinsTriangles(endPivot, normals, segments[i].m_color, glsl::vec2(length, 0),
-                                 segments[i].m_hasLeftJoin[EndPoint], joinsGeometry);
+                                 segments[i].m_hasLeftJoin[EndPoint], segments[i].m_leftBaseNormal, joinsGeometry);
     }
 
     // Generate caps.
@@ -295,7 +302,7 @@ void RouteShape::PrepareGeometry(std::vector<m2::PointD> const & path, m2::Point
                              segments[i].m_rightNormals[StartPoint], -segments[i].m_tangent, 1.0f, true /* isStart */);
 
       rs::GenerateJoinsTriangles(startPivot, normals, segments[i].m_color, glsl::vec2(startLength, 0), true,
-                                 joinsGeometry);
+                                 segments[i].m_leftBaseNormal, joinsGeometry);
     }
 
     if (i == lastIndex)
@@ -304,7 +311,8 @@ void RouteShape::PrepareGeometry(std::vector<m2::PointD> const & path, m2::Point
           GenerateCapNormals(dp::RoundCap, segments[i].m_leftNormals[EndPoint], segments[i].m_rightNormals[EndPoint],
                              segments[i].m_tangent, 1.0f, false /* isStart */);
 
-      rs::GenerateJoinsTriangles(endPivot, normals, segments[i].m_color, glsl::vec2(length, 0), true, joinsGeometry);
+      rs::GenerateJoinsTriangles(endPivot, normals, segments[i].m_color, glsl::vec2(length, 0), true,
+                                 segments[i].m_leftBaseNormal, joinsGeometry);
     }
 
     auto const verticesCount = geomBufferData.m_geometry.size() + geomBufferData.m_joinsGeometry.size();

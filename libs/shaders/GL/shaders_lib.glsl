@@ -125,13 +125,14 @@ float terrainZ(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direc
 }
 
 // The order of the layers is the order of the roads that cross, but a ramp is on the layer of the ground: it is
-// put over what is beside it. |depth| is the one of a line, |z| is from terrainRoadZ() with the same |row0|.
+// put over what is beside it, and stays under the bridges, whose priorities begin at 155 of the next layer while no
+// road on the ground has more than 310. |depth| is the one of a line, |z| is from terrainRoadZ() with the same |row0|.
 float terrainRampDepth(float depth, vec4 row0, vec2 z)
 {
   if (row0.w == 0.0 || depth < 0.0 || depth >= kTerrainLayerDepth)
     return depth;
   // From half a metre on, fully from a metre and a half. The unit of height is half a metre.
-  return depth + 0.9 * kTerrainLayerDepth * clamp(0.5 * abs(z.x - z.y) / abs(row0.w) - 0.5, 0.0, 1.0);
+  return depth + 0.6 * kTerrainLayerDepth * clamp(0.5 * abs(z.x - z.y) / abs(row0.w) - 0.5, 0.0, 1.0);
 }
 
 // This function applies a 2D->3D transformation matrix |pivotTransform| to |pivot|.

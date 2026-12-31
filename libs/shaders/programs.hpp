@@ -29,7 +29,6 @@ enum class Program
   Area3d,
   Area3dOutline,
   Line,
-  RoadSide,
   TransitCircle,
   DashedLine,
   PathSymbol,
@@ -75,7 +74,9 @@ enum class Program
   SmaaBlendingWeight,
   SmaaFinal,
   ImGui,
+  // The programs of the 3D terrain are not there for Metal: keep them the last, see kMetalProgramsInfo.
   TerrainShade,
+  RoadSide,
 
   ProgramsCount
 };
@@ -98,7 +99,6 @@ inline std::string_view DebugPrint(Program p)
   case Program::Area3d: return "Area3d";
   case Program::Area3dOutline: return "Area3dOutline";
   case Program::Line: return "Line";
-  case Program::RoadSide: return "RoadSide";
   case Program::CapJoin: return "CapJoin";
   case Program::TransitCircle: return "TransitCircle";
   case Program::DashedLine: return "DashedLine";
@@ -148,6 +148,7 @@ inline std::string_view DebugPrint(Program p)
   case Program::SmaaFinal: return "SmaaFinal";
   case Program::ImGui: return "ImGui";
   case Program::TerrainShade: return "TerrainShade";
+  case Program::RoadSide: return "RoadSide";
 
   case Program::ProgramsCount: CHECK(false, ("Try to output ProgramsCount"));
   }
