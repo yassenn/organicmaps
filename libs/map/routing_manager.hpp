@@ -124,6 +124,23 @@ public:
   /// it is ready.
   bool SetRoadBlocks(traffic::AllMwmTrafficInfo && blocks);
 
+  /// Leads the car route around the next |lengthM| meters of it, until the routing is closed or StopAvoiding() is called.
+  /// \returns false when there is nothing to avoid: no car route, or it ends before.
+  bool AvoidRouteAhead(double lengthM);
+  /// Takes the avoided roads back; the route is built again if there were any.
+  void StopAvoiding();
+  enum class AvoidState : uint8_t
+  {
+    Nothing,      // Nothing is avoided.
+    Avoided,      // The route leads around it.
+    NoWayAround,  // The route still takes most of what was to be avoided last.
+    Calculating   // The next route will tell.
+  };
+  AvoidState GetAvoidState() const;
+
+  /// Shows what is left of the route. While driving the map follows the position again by itself after a while.
+  void ShowRouteOverview();
+
   void SetBookmarkManager(BookmarkManager * bmManager);
   void SetTransitManager(TransitReadManager * transitManager);
 
@@ -177,6 +194,8 @@ public:
     m_routeRecommendCallback = recommendCallback;
   }
   void FollowRoute();
+  /// For a drive that is only shown: a route that does not start at the user's position can be followed then too.
+  void AllowFollowing() { m_routingSession.AllowFollowMode(); }
   void CloseRouting(bool removeRoutePoints);
 
   /// \brief Activate alternative |idx| (typically triggered by tapping its ETA balloon).
@@ -195,6 +214,8 @@ public:
   /// What the finished drives have taught about the travel times. It stays on the device.
   routing::DriveHistory const & GetDriveHistory() const { return *m_driveHistory; }
   void SetDriveLearningEnabled(bool enabled);
+  /// Nothing is learned from a drive that is only shown, the saved plan stays, and so does the route.
+  void SetPreviewDrive(bool isPreview);
   void EraseDriveHistory();
 
   /// \brief Hit-tests |mercator| against the alternative-route polylines. If one is closer than
@@ -475,8 +496,21 @@ private:
   bool HasNewBlockOnRoute() const;
   /// To be called when the building of a route has ended, well or not.
   void CheckRoadBlocks(routing::RouterResultCode code);
-  void RebuildIfNewBlockOnRoute();
+  void RebuildIfNewBlockOnRoute(bool forceRebuild);
 
+  /// Hands |m_closedRoads| and |m_avoidedRoads| to the router. See SetRoadBlocks.
+  bool UpdateRoadBlocks(bool forceRebuild);
+  /// \returns the segment as the traffic of its map knows it.
+  static traffic::TrafficInfo::RoadSegmentId ToRoadSegment(routing::Segment const & segment);
+
+  traffic::AllMwmTrafficInfo m_closedRoads;
+  std::map<MwmSet::MwmId, traffic::TrafficInfo::Coloring> m_avoidedRoads;
+  /// What AvoidRouteAhead added last.
+  std::vector<std::pair<MwmSet::MwmId, traffic::TrafficInfo::RoadSegmentId>> m_lastAvoided;
+  /// StopAvoiding was called while a route was being built.
+  bool m_isRebuildDue = false;
+  bool m_isPreviewDrive = false;
+  /// Both of them, as the router has them.
   traffic::AllMwmTrafficInfo m_roadBlocks;
   road_closure::RouteBlocks<traffic::AllMwmTrafficInfo> m_routeBlocks;
   std::shared_ptr<m4::Tree<routing::NumMwmId>> m_numMwmTree;

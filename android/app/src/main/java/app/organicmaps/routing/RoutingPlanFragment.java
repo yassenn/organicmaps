@@ -10,6 +10,7 @@ import android.widget.TextView;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.TooltipCompat;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.graphics.Insets;
@@ -20,6 +21,7 @@ import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
 import app.organicmaps.R;
+import app.organicmaps.journey.PreviewControl;
 import app.organicmaps.maplayer.MapButtonsController;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.Router;
@@ -46,6 +48,7 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
   private ChartHeaderAdapter mChartHeaderAdapter;
   private View mDrivingOptionsBtn;
   private View mReverseRouteBtn;
+  private View mPreviewBtn;
   private View mFrame;
   private View mRoutingRoot;
   private View mRoutingBottomContainer;
@@ -127,6 +130,9 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
     mDrivingOptionsBadge = mChartPanel.findViewById(R.id.driving_options_badge);
     mDrivingOptionsBtn = mChartPanel.findViewById(R.id.driving_options_btn_img);
     mDrivingOptionsBtn.setOnClickListener(v -> DrivingOptionsActivity.start(requireActivity()));
+    mPreviewBtn = mChartPanel.findViewById(R.id.scar_preview_btn);
+    TooltipCompat.setTooltipText(mPreviewBtn, getString(R.string.scar_preview_drive));
+    mPreviewBtn.setOnClickListener(v -> startPreview());
     mReverseRouteBtn = mChartPanel.findViewById(R.id.reverse_route_btn);
     mReverseRouteBtn.setOnClickListener(v -> RoutingController.get().reverseRoute());
 
@@ -293,6 +299,8 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
   {
     mDrivingOptionsBtn.setEnabled(active);
     mReverseRouteBtn.setEnabled(active);
+    UiUtils.showIf(RoutingController.get().isVehicleRouterType(), mPreviewBtn);
+    mPreviewBtn.setEnabled(active);
     mChartPanel.setAlpha(active ? 1.0f : 0.2f);
   }
 
@@ -490,6 +498,15 @@ public class RoutingPlanFragment extends Fragment implements View.OnLayoutChange
                              int oldBottom)
   {
     updateSheetLayout();
+  }
+
+  private void startPreview()
+  {
+    if (!RoutingController.get().isBuilt() || !mRoutingPlanController.showRoutingDisclaimer())
+      return;
+    mRoutingPlanController.closeFloatingPanels();
+    mRoutingPlanController.setFullscreen(false);
+    PreviewControl.start(requireContext());
   }
 
   @Override

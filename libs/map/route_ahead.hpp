@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <utility>
 #include <vector>
 
 class DataSource;
@@ -36,6 +37,12 @@ struct Point
 std::vector<Point> Collect(std::vector<m2::PointD> const & points, std::vector<double> const & segDistancesM,
                            size_t end, size_t current, double currentM, double behindM, double aheadM,
                            std::function<bool(size_t)> const & isTunnel);
+
+/// \param segDistancesM, |end| and |currentM| are as in Collect().
+/// \returns the segments [first, second) of the next |lengthM| of the route for the router to avoid. They begin |gapM|
+/// ahead of the car, which needs room to turn off. Empty at the end of the route.
+std::pair<size_t, size_t> SegmentsToAvoid(std::vector<double> const & segDistancesM, size_t end, double currentM,
+                                          double gapM, double lengthM);
 
 /// Tells the tunnels of a route by the types of its roads. For segments in the order of the route.
 class TunnelReader

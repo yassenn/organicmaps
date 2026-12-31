@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tools of the navigation screen, the preview of a drive, the trip log and the card of a country. -->
+<resources>
+  <!-- Buttons under the arrival time -->
+  <string name="scar_tool_overview">Whole route</string>
+  <string name="scar_tool_stops">Stops ahead</string>
+  <string name="scar_tool_avoid">Avoid road</string>
+
+  <string name="scar_avoid_title">Avoid the road ahead</string>
+  <string name="scar_avoid_next">Next %s</string>
+  <string name="scar_avoid_stop">Stop avoiding roads</string>
+  <string name="scar_avoid_working">Looking for a way around</string>
+  <string name="scar_avoid_no_way">There is no way around, the route stays as it was</string>
+  <string name="scar_avoid_failed">There is no road to avoid here</string>
+
+  <string name="scar_stops_title">Stops ahead</string>
+  <string name="scar_stops_parking_title">Parking near your destination</string>
+  <string name="scar_stops_all">All</string>
+  <string name="scar_stops_fuel">Fuel</string>
+  <string name="scar_stops_food">Food</string>
+  <string name="scar_stops_parking">Parking</string>
+  <string name="scar_stops_searching">Searching the map</string>
+  <string name="scar_stops_none">Nothing found on the next %s</string>
+  <string name="scar_stops_parking_none">No parking on the map within %s of your destination</string>
+  <string name="scar_stop_service_area">Service area</string>
+  <string name="scar_stop_rest_area">Rest area</string>
+  <string name="scar_stop_charging">Charging</string>
+  <string name="scar_stop_restaurant">Restaurant</string>
+  <string name="scar_stop_fast_food">Fast food</string>
+  <string name="scar_stop_cafe">Café</string>
+  <string name="scar_stop_other_side">on the other side of the road</string>
+  <string name="scar_stop_closed">closed now</string>
+  <string name="scar_stop_add">Add as a stop</string>
+
+  <!-- %1$d places, %2$s is a distance -->
+  <plurals name="scar_parking_offer">
+    <item quantity="one">%1$d car park within %2$s of your destination</item>
+    <item quantity="other">%1$d car parks within %2$s of your destination</item>
+  </plurals>
+  <string name="scar_parking_show">Show car parks</string>
+  <string name="scar_card_close">Close</string>
+
+  <string name="scar_route_bar_near">Your route ahead, the next %s. Tap to see the whole route.</string>
+  <string name="scar_route_bar_whole">Your whole route ahead, %s. Tap to see only the next part.</string>
+
+  <string name="scar_junction_view">Picture of the junction ahead. Tap to hide it.</string>
+
+  <string name="scar_preview_drive">Preview the drive</string>
+  <string name="scar_preview_label">Preview</string>
+  <string name="scar_preview_pause">Pause the preview</string>
+  <string name="scar_preview_resume">Resume the preview</string>
+  <string name="scar_preview_speed">Speed of the preview: %d times</string>
+  <string name="scar_preview_end">End the preview</string>
+  <string name="scar_preview_recording">Stop recording your track first: a preview would be written into it</string>
+
+  <!-- Card at the border. %s is a country -->
+  <string name="scar_country_title">You are now in %s</string>
+  <string name="scar_country_town">Town</string>
+  <string name="scar_country_road">Road</string>
+  <string name="scar_country_motorway">Motorway</string>
+  <string name="scar_country_km_h">Limits in km/h. Road signs come first.</string>
+
+  <string name="scar_trips">Trip log</string>
+  <string name="scar_trips_on_summary">Writes down the date, distance, time and speed of each drive with a route. No places are kept and nothing is sent anywhere.</string>
+  <string name="scar_trips_none">No trips yet</string>
+  <plurals name="scar_trips_count">
+    <item quantity="one">%1$d trip, %2$s</item>
+    <item quantity="other">%1$d trips, %2$s</item>
+  </plurals>
+  <!-- %1$s distance, %2$s time -->
+  <string name="scar_trip_title">%1$s in %2$s</string>
+  <!-- %1$s date, %2$s and %3$s speeds -->
+  <string name="scar_trip_details">%1$s, average %2$s, fastest %3$s</string>
+  <string name="scar_trip_stopped">stopped for %s</string>
+  <string name="scar_trips_erase">Erase all trips</string>
+  <string name="scar_trips_erase_question">Erase all trips from this phone? This cannot be undone.</string>
+  <string name="scar_trips_erase_yes">Erase</string>
+  <string name="scar_trip_minutes">%d min</string>
+  <string name="scar_trip_hours">%1$d h %2$d min</string>
+
+  <string name="scar_pref_route_bar">Route bar</string>
+  <string name="scar_pref_route_bar_summary">Radars, jams, roadworks and stops ahead, at the side of the map</string>
+  <string name="scar_pref_junction_view">Junction picture</string>
+  <string name="scar_pref_junction_view_summary">Shows which lanes to take before a motorway exit or fork</string>
+  <string name="scar_pref_country_card">Rules at the border</string>
+  <string name="scar_pref_country_card_summary">Speed limits and emergency numbers when you enter another country</string>
+</resources>

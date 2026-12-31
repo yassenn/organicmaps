@@ -220,9 +220,20 @@ public class RoutingController
     updateProgress();
   };
 
+  private boolean mIsPreview;
+  /** How the route that comes back after its preview was planned. */
+  @Nullable
+  private Router mPreviewedRouter;
+
   private final RoutingLoadPointsListener mRoutingLoadPointsListener = success ->
   {
-    if (success)
+    final Router router = mPreviewedRouter;
+    mPreviewedRouter = null;
+    if (!success)
+      return;
+    if (router != null)
+      prepare(getStartPoint(), getEndPoint(), router);
+    else
       prepare(getStartPoint(), getEndPoint());
   };
 
@@ -313,6 +324,8 @@ public class RoutingController
     final boolean wasNavigating = mState == State.NAVIGATION;
     mState = newState;
     final boolean isNavigating = mState == State.NAVIGATION;
+    if (!isNavigating)
+      mIsPreview = false;
 
     if (isNavigating != wasNavigating)
     {
@@ -339,7 +352,8 @@ public class RoutingController
     Logger.d(TAG, "[B] State: " + mState + ", BuildState: " + mBuildState + " -> " + newState);
     mBuildState = newState;
 
-    if (mBuildState == BuildState.BUILT)
+    // A preview is followed from wherever it starts.
+    if (mBuildState == BuildState.BUILT && !mIsPreview)
     {
       final MapObject startPoint = getStartPoint();
       if (startPoint == null || !startPoint.isMyPosition())
@@ -415,6 +429,7 @@ public class RoutingController
       updateProgress();
     }
     processRoutingEvent();
+    restorePreviewed();
   }
 
   public void onSaveState()
@@ -455,6 +470,9 @@ public class RoutingController
 
   public void saveRoute()
   {
+    // The stops passed in a preview are still to be driven to: what start() saved stays.
+    if (mIsPreview)
+      return;
     if (isNavigating() || (isPlanning() && isBuilt()))
       Framework.nativeSaveRoutePoints();
     else if (isPlanning())
@@ -571,6 +589,48 @@ public class RoutingController
 
     Framework.nativeFollowRoute();
   }
+
+  /** Like {@link #start}, for a drive that is only shown: the plan comes back whole with {@link #endPreview}. */
+  public void startPreview()
+  {
+    // Unlike a real drive it may begin far from the user.
+    Framework.nativeAllowFollowing();
+    start();
+    mIsPreview = true;
+  }
+
+  public boolean isPreview()
+  {
+    return mIsPreview;
+  }
+
+  /** Closes the route of the preview; {@link #restorePreviewed} brings its plan back. */
+  public void endPreview()
+  {
+    if (!mIsPreview)
+      return;
+    mPreviewedRouter = mLastRouterType;
+    cancel(false);
+  }
+
+  /** The saved plan belongs to a preview that is running, or that has ended and not brought it back yet. */
+  public boolean isPreviewedPlanSaved()
+  {
+    return mIsPreview || (mPreviewedRouter != null && mState == State.NONE);
+  }
+
+  /**
+   * Back to the plan as it was before {@link #startPreview}, with the stops the preview has passed. Waits for the
+   * screen: without it nothing would build the route.
+   */
+  public void restorePreviewed()
+  {
+    if (mState != State.NONE)
+      mPreviewedRouter = null;
+    else if (mPreviewedRouter != null && mContainer != null)
+      restoreRoute();
+  }
+
   public void replaceStop(@NonNull MapObject mapObject)
   {
     final PendingPoiPick pick = requirePendingPoiPick();

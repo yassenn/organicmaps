@@ -7,6 +7,7 @@
 
 #include "base/assert.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace route_ahead
@@ -39,6 +40,21 @@ std::vector<Point> Collect(std::vector<m2::PointD> const & points, std::vector<d
     res.push_back({mercator::ToLatLon(i == from ? start : points[i]), isTunnel(i)});
   res.push_back({mercator::ToLatLon(points[to + 1]), false});
   return res;
+}
+
+std::pair<size_t, size_t> SegmentsToAvoid(std::vector<double> const & segDistancesM, size_t end, double currentM,
+                                          double gapM, double lengthM)
+{
+  end = std::min(end, segDistancesM.size());
+  // The first segment that begins behind the gap, i.e. the one after the first that ends there.
+  double const fromM = currentM + gapM;
+  auto const last = segDistancesM.begin() + end;
+  size_t const from =
+      std::min<size_t>(end, std::lower_bound(segDistancesM.begin(), last, fromM) - segDistancesM.begin() + 1);
+  size_t to = from;
+  while (to < end && segDistancesM[to - 1] < fromM + lengthM)
+    ++to;
+  return {from, to};
 }
 
 TunnelReader::TunnelReader(DataSource const & dataSource, MwmIdGetter mwmIdGetter)

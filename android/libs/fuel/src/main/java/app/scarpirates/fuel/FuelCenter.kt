@@ -15,6 +15,7 @@ import app.organicmaps.sdk.PositionMarker
 import app.organicmaps.sdk.downloader.MapManager
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.LocationListener
+import app.organicmaps.sdk.location.LocationUtils
 import app.organicmaps.sdk.sound.TtsPlayer
 import app.organicmaps.sdk.util.Config
 import app.scarpirates.hazards.HazardAlertService
@@ -225,6 +226,8 @@ object FuelCenter {
   }
 
   private fun onFix(location: Location) {
+    // The car stands still: nothing is burnt and the stations are not near.
+    if (LocationUtils.isPreview(location)) return
     try {
       val settings = settings() ?: return
       if (settings.isManualEnabled) countDistance(settings, location)

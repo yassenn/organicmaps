@@ -24,6 +24,7 @@ import app.scarpirates.drive.DrivingHabitsService;
 import app.scarpirates.hazards.HazardAlertService;
 import app.scarpirates.hazards.HazardBootstrap;
 import app.scarpirates.hazards.RegionBundleWatcher;
+import app.scarpirates.journey.TripLogService;
 import app.scarpirates.fuel.FuelCenter;
 import app.scarpirates.nearby.SqliteNearbyPlaceStore;
 import app.scarpirates.trucks.TruckLimits;
@@ -150,6 +151,8 @@ public class MwmApplication extends Application implements Application.ActivityL
     HazardAlertService.start(this, getLocationHelper());
     // Driving nickname: learned from the same fixes, kept on this phone only.
     DrivingHabitsService.start(this, getLocationHelper());
+    // Date and numbers of each drive with a route, kept on this phone only.
+    TripLogService.start(this, getLocationHelper());
     // The bundled sample fuel/SOS file is gone: this only deletes its rows from existing installs.
     SqliteNearbyPlaceStore.migrate(this);
     // Car data, low-fuel warning and fuel prices (:libs:fuel). Idempotent; never breaks startup.

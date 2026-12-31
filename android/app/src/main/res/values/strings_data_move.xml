@@ -9,11 +9,11 @@
     <string name="data_move_title">Move my data</string>
     <string name="data_move_summary">Take your places, radars and settings to another copy of this app</string>
     <string name="data_move_save">Save my data to a file</string>
-    <string name="data_move_save_summary">Saved places, radar answers, your own radar marks, settings and learned drives. Nothing here changes.</string>
+    <string name="data_move_save_summary">Saved places, radar answers, your own radar marks, settings, learned drives and the trip log. Nothing here changes.</string>
     <string name="data_move_load">Bring in data from a file</string>
     <string name="data_move_load_summary">Replaces the places, radars and settings of this app with the ones in the file.</string>
     <string name="data_move_hint_title">Good to know</string>
-    <string name="data_move_hint">Maps are not in the file: download them again in the other app. An OpenStreetMap login, map edits not sent yet and a track being recorded stay here too. The file shows your saved places, learned trips and driving habits to anyone who opens it, so delete it when you are done.</string>
+    <string name="data_move_hint">Maps are not in the file: download them again in the other app. An OpenStreetMap login, map edits not sent yet and a track being recorded stay here too. The file shows your saved places, learned trips, trip log and driving habits to anyone who opens it, so delete it when you are done.</string>
     <!-- While it works -->
     <string name="data_move_working">Working…</string>
     <!-- Results -->

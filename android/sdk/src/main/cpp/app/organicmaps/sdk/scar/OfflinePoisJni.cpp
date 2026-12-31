@@ -23,7 +23,11 @@
 namespace
 {
 // Order matches OfflinePois.KIND_* bits on the Java side.
-constexpr std::array<std::string_view, 5> kKinds = {"fuel", "hospital", "clinic", "pharmacy", "police"};
+constexpr std::array<std::string_view, 12> kKinds = {"fuel",       "hospital",  "clinic",           "pharmacy",
+                                                     "police",     "parking",   "charging_station", "restaurant",
+                                                     "fast_food",  "cafe",      "services",         "rest_area"};
+// The last ones are highway=*, the others amenity=*.
+constexpr size_t kFirstHighwayKind = 10;
 constexpr size_t kFieldsPerPoi = 8;
 
 struct Poi
@@ -46,6 +50,12 @@ std::string OpenState(std::string const & hours)
     return "closed";
   return "unknown";
 }
+/// A parking nobody else may use, or a charging point for bicycles, is no place to stop at with a car.
+bool IsForCars(Classificator const & c, uint32_t type)
+{
+  auto const name = c.GetReadableObjectName(type);
+  return !name.ends_with("-private") && !name.ends_with("-no-access") && !name.ends_with("-bicycle");
+}
 }  // namespace
 
 extern "C"
@@ -64,7 +74,7 @@ JNIEXPORT jobjectArray Java_app_organicmaps_sdk_scar_OfflinePois_nativeFind(JNIE
   auto const & c = classif();
   std::array<uint32_t, kKinds.size()> types{};
   for (size_t i = 0; i < kKinds.size(); ++i)
-    types[i] = c.GetTypeByPath(std::vector<std::string_view>{"amenity", kKinds[i]});
+    types[i] = c.GetTypeByPath(std::vector<std::string_view>{i < kFirstHighwayKind ? "amenity" : "highway", kKinds[i]});
 
   m2::RectD const rect(mercator::FromLatLon(minLat, minLon), mercator::FromLatLon(maxLat, maxLon));
   m2::PointD const center = rect.Center();
@@ -72,11 +82,12 @@ JNIEXPORT jobjectArray Java_app_organicmaps_sdk_scar_OfflinePois_nativeFind(JNIE
   frm()->GetDataSource().ForEachInRect([&](FeatureType & ft)
   {
     int kind = -1;
-    ft.ForEachType([&](uint32_t type)
+    ft.ForEachType([&](uint32_t const fullType)
     {
+      uint32_t type = fullType;
       ftype::TruncValue(type, 2);
       for (size_t i = 0; i < types.size(); ++i)
-        if (kind < 0 && type == types[i] && (kindsMask & (1 << i)) != 0)
+        if (kind < 0 && type == types[i] && (kindsMask & (1 << i)) != 0 && IsForCars(c, fullType))
           kind = static_cast<int>(i);
     });
     if (kind < 0)

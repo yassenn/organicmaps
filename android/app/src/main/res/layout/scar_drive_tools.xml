@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The row of tools in the opened navigation menu (DriveTools). -->
+<LinearLayout
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:id="@+id/scar_drive_tools"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:baselineAligned="false"
+  android:orientation="horizontal"
+  android:paddingStart="@dimen/nav_bottom_gap"
+  android:paddingEnd="@dimen/nav_bottom_gap"
+  tools:background="?cardBackground">
+
+  <TextView
+    android:id="@+id/scar_tool_overview"
+    style="@style/ScarDriveTool"
+    android:drawableTop="@drawable/ic_scar_overview"
+    android:text="@string/scar_tool_overview" />
+
+  <TextView
+    android:id="@+id/scar_tool_stops"
+    style="@style/ScarDriveTool"
+    android:drawableTop="@drawable/ic_scar_cafe"
+    android:text="@string/scar_tool_stops" />
+
+  <TextView
+    android:id="@+id/scar_tool_avoid"
+    style="@style/ScarDriveTool"
+    android:drawableTop="@drawable/ic_scar_avoid"
+    android:text="@string/scar_tool_avoid" />
+</LinearLayout>

@@ -1258,6 +1258,26 @@ JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeSetRoadClosures(JNIE
   return static_cast<jboolean>(frm()->SetRoadClosures(ToRoadClosures(env, latLons, roads, directions)));
 }
 
+JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeAvoidRouteAhead(JNIEnv *, jclass, jdouble lengthM)
+{
+  return static_cast<jboolean>(frm()->GetRoutingManager().AvoidRouteAhead(lengthM));
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeStopAvoiding(JNIEnv *, jclass)
+{
+  frm()->GetRoutingManager().StopAvoiding();
+}
+
+JNIEXPORT jint Java_app_organicmaps_sdk_Framework_nativeGetAvoidState(JNIEnv *, jclass)
+{
+  return static_cast<jint>(frm()->GetRoutingManager().GetAvoidState());
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeShowRouteOverview(JNIEnv *, jclass)
+{
+  frm()->GetRoutingManager().ShowRouteOverview();
+}
+
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativePokeSearchInViewport(JNIEnv * env, jclass)
 {
   frm()->GetSearchAPI().PokeSearchInViewport();
@@ -1493,6 +1513,11 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeFollowRoute(JNIEnv * env
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeDisableFollowing(JNIEnv * env, jclass)
 {
   frm()->GetRoutingManager().DisableFollowMode();
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeAllowFollowing(JNIEnv *, jclass)
+{
+  frm()->GetRoutingManager().AllowFollowing();
 }
 
 JNIEXPORT jobjectArray Java_app_organicmaps_sdk_Framework_nativeGenerateNotifications(JNIEnv * env, jclass,
@@ -1788,6 +1813,11 @@ JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeIsDriveLearningEnabl
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetDriveLearningEnabled(JNIEnv *, jclass, jboolean enabled)
 {
   frm()->GetRoutingManager().SetDriveLearningEnabled(enabled);
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetPreviewDrive(JNIEnv *, jclass, jboolean isPreview)
+{
+  frm()->GetRoutingManager().SetPreviewDrive(isPreview);
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeEraseDriveHistory(JNIEnv *, jclass)

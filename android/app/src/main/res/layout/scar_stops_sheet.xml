@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Places to stop at on the way (StopsAheadSheet). -->
+<LinearLayout
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:background="?cardBackground"
+  android:orientation="vertical"
+  android:paddingBottom="@dimen/scar_space_4">
+
+  <TextView
+    android:id="@+id/scar_stops_title"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fontFamily="@string/robotoMedium"
+    android:paddingStart="@dimen/scar_space_4"
+    android:paddingTop="@dimen/scar_space_4"
+    android:paddingEnd="@dimen/scar_space_4"
+    android:text="@string/scar_stops_title"
+    android:textColor="?android:attr/textColorPrimary"
+    android:textSize="20sp" />
+
+  <LinearLayout
+    android:id="@+id/scar_stops_filters"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingTop="@dimen/scar_space_3"
+    android:paddingBottom="@dimen/scar_space_2"
+    android:paddingStart="@dimen/scar_space_3"
+    android:paddingEnd="@dimen/scar_space_3" />
+
+  <TextView
+    android:id="@+id/scar_stops_message"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="96dp"
+    android:gravity="center"
+    android:padding="@dimen/scar_space_4"
+    android:text="@string/scar_stops_searching"
+    android:textColor="?android:attr/textColorSecondary"
+    android:textSize="16sp" />
+
+  <androidx.recyclerview.widget.RecyclerView
+    android:id="@+id/scar_stops_list"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:visibility="gone"
+    tools:visibility="visible" />
+</LinearLayout>

@@ -161,8 +161,10 @@ public final class HazardLayerController {
       // Not ready yet: the layer is asked to repaint once it is.
       final TruckReport truck = mTruckContext != null ? TruckLimits.reportFor(mTruckContext, route, roads) : null;
       mMainHandler.post(() -> {
-        if (mGeneration.get() == generation)
-          pushToNative(drawn, highlights, overrides, truck);
+        if (mGeneration.get() != generation)
+          return;
+        pushToNative(drawn, highlights, overrides, truck);
+        RouteHazards.publish(route, drawn);
       });
       } catch (final Throwable t) {
         android.util.Log.e("ScarHazard", "map repaint failed, marks left as they were", t);

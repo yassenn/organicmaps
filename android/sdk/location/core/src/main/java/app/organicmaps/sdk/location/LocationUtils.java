@@ -21,6 +21,8 @@ public class LocationUtils
   public static final String FUSED_PROVIDER = "fused";
   /** The app itself calculated where the car is, there is no GPS. */
   public static final String ESTIMATED_PROVIDER = "estimated";
+  /** A preview of the drive: the phone is somewhere else, so nothing may be learned or saved from it. */
+  public static final String PREVIEW_PROVIDER = "preview";
 
   /**
    * Correct compass angles due to display orientation.
@@ -74,6 +76,11 @@ public class LocationUtils
   public static boolean isEstimated(@NonNull Location location)
   {
     return ESTIMATED_PROVIDER.equals(location.getProvider());
+  }
+
+  public static boolean isPreview(@NonNull Location location)
+  {
+    return PREVIEW_PROVIDER.equals(location.getProvider());
   }
 
   public static boolean isAccuracySatisfied(@NonNull Location location)

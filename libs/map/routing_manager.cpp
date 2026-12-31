@@ -91,6 +91,8 @@ namespace
 std::string_view constexpr kRouterTypeKey = "router";
 
 double constexpr kRouteScaleMultiplier = 1.5;
+// The car is still moving when the new route comes: it must not begin with a turn that is already behind.
+double constexpr kGapBeforeAvoidedM = 200.0;
 
 std::string const kRoutePointsFile = "route_points.dat";
 
@@ -654,7 +656,9 @@ void RoutingManager::OnRoutePointPassed(RouteMarkType type, size_t intermediateI
   if (type == RouteMarkType::Finish)
     RemoveRoute(false /* deactivateFollowing */);
 
-  SaveRoutePoints();
+  // The stops passed in a preview are still to be driven to.
+  if (!m_isPreviewDrive)
+    SaveRoutePoints();
 }
 
 void RoutingManager::OnLocationUpdate(location::GpsInfo const & info)
@@ -688,6 +692,23 @@ RouterType RoutingManager::GetLastUsedRouter() const
 
 bool RoutingManager::SetRoadBlocks(traffic::AllMwmTrafficInfo && blocks)
 {
+  m_closedRoads = std::move(blocks);
+  return UpdateRoadBlocks(false /* forceRebuild */);
+}
+
+bool RoutingManager::UpdateRoadBlocks(bool forceRebuild)
+{
+  traffic::AllMwmTrafficInfo blocks = m_closedRoads;
+  for (auto const & [mwmId, avoided] : m_avoidedRoads)
+  {
+    if (!mwmId.IsAlive())
+      continue;
+    auto coloring = avoided;
+    if (auto & closed = blocks[mwmId]; closed)
+      coloring.insert(closed->begin(), closed->end());
+    blocks[mwmId] = std::make_shared<traffic::TrafficInfo::Coloring const>(std::move(coloring));
+  }
+
   auto const sameColoring = [](auto const & a, auto const & b) { return *a.second == *b.second; };
   if (blocks.size() == m_roadBlocks.size() &&
       std::equal(blocks.begin(), blocks.end(), m_roadBlocks.begin(),
@@ -700,25 +721,120 @@ bool RoutingManager::SetRoadBlocks(traffic::AllMwmTrafficInfo && blocks)
   // CheckRoadBlocks looks at it when it is there.
   bool const isBuilding = m_routingSession.IsCalculating();
   if (isBuilding)
+  {
     m_routeBlocks.OnChangeWhileBuilding(m_roadBlocks);
+    m_isRebuildDue |= forceRebuild;
+  }
   m_roadBlocks = std::move(blocks);
-  bool const isRebuildNeeded = !isBuilding && HasNewBlockOnRoute();
+  // The car of a preview would go on along the old route.
+  bool const isRebuildNeeded = !isBuilding && !m_isPreviewDrive && (forceRebuild || HasNewBlockOnRoute());
   m_routingSession.SetRoadBlocks(m_roadBlocks, isRebuildNeeded);
   return isRebuildNeeded;
 }
 
-void RoutingManager::CheckRoadBlocks(RouterResultCode code)
+bool RoutingManager::AvoidRouteAhead(double lengthM)
 {
-  if (m_routeBlocks.OnRouteReady(m_roadBlocks, code == RouterResultCode::NoError))
-    RebuildIfNewBlockOnRoute();
+  auto const route = m_routingSession.GetRoute();
+  if (m_currentRouterType != RouterType::Vehicle || !m_routingSession.IsRouteValid() || !route || !m_numMwmIDs)
+    return false;
+
+  auto const & segments = route->GetRouteSegments();
+  auto const [from, to] =
+      route_ahead::SegmentsToAvoid(route->GetSegDistanceMeters(), segments.size(),
+                                   route->GetCurrentDistanceFromBeginMeters(), kGapBeforeAvoidedM, lengthM);
+  std::vector<std::pair<MwmSet::MwmId, traffic::TrafficInfo::RoadSegmentId>> roads;
+  for (size_t i = from; i < to; ++i)
+  {
+    auto const & segment = segments[i].GetSegment();
+    if (!segment.IsRealSegment() || !m_numMwmIDs->ContainsFileForMwm(segment.GetMwmId()))
+      continue;
+    auto const mwmId = GetMwmId(segment.GetMwmId());
+    if (!mwmId.IsAlive())
+      continue;
+    roads.emplace_back(mwmId, ToRoadSegment(segment));
+  }
+  if (roads.empty())
+    return false;
+
+  for (auto const & [mwmId, road] : roads)
+    m_avoidedRoads[mwmId][road] = traffic::SpeedGroup::TempBlock;
+  m_lastAvoided = std::move(roads);
+  UpdateRoadBlocks(false /* forceRebuild */);
+  return true;
 }
 
-void RoutingManager::RebuildIfNewBlockOnRoute()
+void RoutingManager::StopAvoiding()
+{
+  if (m_avoidedRoads.empty())
+    return;
+  m_avoidedRoads.clear();
+  m_lastAvoided.clear();
+  UpdateRoadBlocks(m_routingSession.IsRouteValid() /* forceRebuild */);
+}
+
+RoutingManager::AvoidState RoutingManager::GetAvoidState() const
+{
+  if (m_avoidedRoads.empty())
+    return AvoidState::Nothing;
+  auto const route = m_routingSession.GetRoute();
+  if (m_routingSession.IsCalculating() || !m_routingSession.IsRouteValid() || !route || !m_numMwmIDs)
+    return AvoidState::Calculating;
+
+  std::set<std::pair<MwmSet::MwmId, traffic::TrafficInfo::RoadSegmentId>> ahead;
+  auto const & segments = route->GetRouteSegments();
+  for (size_t i = std::min(route->GetCurrentIter().m_ind, segments.size()); i < segments.size(); ++i)
+  {
+    auto const & segment = segments[i].GetSegment();
+    if (segment.IsRealSegment() && m_numMwmIDs->ContainsFileForMwm(segment.GetMwmId()))
+      ahead.emplace(GetMwmId(segment.GetMwmId()), ToRoadSegment(segment));
+  }
+  // The new route has to leave the old one somewhere, so a part of it may stay.
+  auto const count = std::count_if(m_lastAvoided.begin(), m_lastAvoided.end(),
+                                   [&ahead](auto const & road) { return ahead.contains(road); });
+  return 2 * static_cast<size_t>(count) > m_lastAvoided.size() ? AvoidState::NoWayAround : AvoidState::Avoided;
+}
+
+void RoutingManager::ShowRouteOverview()
+{
+  auto const route = m_routingSession.GetRoute();
+  if (!m_routingSession.IsRouteValid() || !route)
+    return;
+
+  auto const & points = route->GetPoly().GetPoints();
+  m2::RectD rect;
+  for (size_t i = std::min(route->GetCurrentIter().m_ind, points.size()); i < points.size(); ++i)
+    rect.Add(points[i]);
+  if (!rect.IsValid())
+    return;
+
+  rect.Scale(kRouteScaleMultiplier);
+  m_drapeEngine.SafeCall(&df::DrapeEngine::StopLocationFollow);
+  m_drapeEngine.SafeCall(&df::DrapeEngine::SetModelViewRect, rect, true /* applyRotation */, -1 /* zoom */,
+                         true /* isAnim */, true /* useVisibleViewport */);
+}
+
+traffic::TrafficInfo::RoadSegmentId RoutingManager::ToRoadSegment(Segment const & segment)
+{
+  using RoadSegmentId = traffic::TrafficInfo::RoadSegmentId;
+  return {segment.GetFeatureId(), static_cast<uint16_t>(segment.GetSegmentIdx()),
+          segment.IsForward() ? RoadSegmentId::kForwardDirection : RoadSegmentId::kReverseDirection};
+}
+
+void RoutingManager::CheckRoadBlocks(RouterResultCode code)
+{
+  bool const isRebuildDue = std::exchange(m_isRebuildDue, false);
+  if (m_routeBlocks.OnRouteReady(m_roadBlocks, code == RouterResultCode::NoError) || isRebuildDue)
+    RebuildIfNewBlockOnRoute(isRebuildDue);
+}
+
+void RoutingManager::RebuildIfNewBlockOnRoute(bool forceRebuild)
 {
   // After everybody has got the route.
-  GetPlatform().RunTask(Platform::Thread::Gui, [this]()
+  GetPlatform().RunTask(Platform::Thread::Gui, [this, forceRebuild]()
   {
-    if (!m_routingSession.IsCalculating() && HasNewBlockOnRoute())
+    if (m_routingSession.IsCalculating() || m_isPreviewDrive)
+      return;
+    if (forceRebuild ? m_routingSession.IsRouteValid() : HasNewBlockOnRoute())
       m_routingSession.SetRoadBlocks(m_roadBlocks, true /* rebuild */);
   });
 }
@@ -754,10 +870,7 @@ bool RoutingManager::HasNewBlockOnRoute() const
     if (!m_numMwmIDs->ContainsFileForMwm(segment.GetMwmId()))
       continue;
     auto const & country = m_numMwmIDs->GetFile(segment.GetMwmId()).GetName();
-    traffic::TrafficInfo::RoadSegmentId const id(segment.GetFeatureId(), static_cast<uint16_t>(segment.GetSegmentIdx()),
-                                                 segment.IsForward()
-                                                     ? traffic::TrafficInfo::RoadSegmentId::kForwardDirection
-                                                     : traffic::TrafficInfo::RoadSegmentId::kReverseDirection);
+    auto const id = ToRoadSegment(segment);
     if (isClosed(now, country, id) && !isClosed(before, country, id))
       return true;
   }
@@ -1318,6 +1431,14 @@ void RoutingManager::SetDriveLearningEnabled(bool enabled)
   m_driveHistory->SetEnabled(enabled);
 }
 
+void RoutingManager::SetPreviewDrive(bool isPreview)
+{
+  m_isPreviewDrive = isPreview;
+  bool learnFromDrives = true;
+  settings::TryGet(kLearnFromDrivesKey, learnFromDrives);
+  m_driveHistory->SetEnabled(learnFromDrives && !isPreview);
+}
+
 void RoutingManager::EraseDriveHistory()
 {
   m_driveHistory->Erase();
@@ -1338,7 +1459,7 @@ bool RoutingManager::SwapActiveAlternative(size_t idx)
   LoadRouteHeights();
   CallRouteBuilded(hasWarnings ? RouterResultCode::HasWarnings : RouterResultCode::NoError, storage::CountriesSet());
   // The variants that were not active have not been looked at.
-  RebuildIfNewBlockOnRoute();
+  RebuildIfNewBlockOnRoute(false /* forceRebuild */);
   return true;
 }
 
@@ -1437,6 +1558,8 @@ void RoutingManager::CloseRouting(bool removeRoutePoints)
     m_bmManager->GetEditSession().ClearGroup(UserMark::Type::ROUTING);
     CancelRecommendation(Recommendation::RebuildAfterPointsLoading);
     m_timetables->SetTime({});  // The next trip is for now again.
+    StopAvoiding();
+    m_isRebuildDue = false;
   }
 }
 

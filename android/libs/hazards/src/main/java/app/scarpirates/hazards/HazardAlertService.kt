@@ -203,7 +203,7 @@ object HazardAlertService {
     val ageMs = if (location.elapsedRealtimeNanos <= 0) 0L
       else maxOf(0L, (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000)
     // An estimate in a tunnel may be far off, no place for a mark that stays.
-    if (!LocationUtils.isEstimated(location))
+    if (!LocationUtils.isEstimated(location) && !LocationUtils.isPreview(location))
       RadarHere.onFix(fix, if (location.hasAccuracy()) location.accuracy else null, atMillis - ageMs)
     onLocationFound()
     val accuracyM = if (location.hasAccuracy()) location.accuracy else null

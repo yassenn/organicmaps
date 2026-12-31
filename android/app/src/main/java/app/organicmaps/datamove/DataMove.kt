@@ -10,8 +10,10 @@ import androidx.annotation.RequiresApi
 import androidx.annotation.WorkerThread
 import app.organicmaps.R
 import app.organicmaps.sdk.util.log.Logger
+import app.scarpirates.journey.TripLogService
 import java.io.EOFException
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -49,7 +51,9 @@ object DataMove {
     private const val PREFERENCES = "preferences.json"
     private const val DATABASE = "hazards.db"
     private const val FILES = "files/"
-    private const val HABITS = "driving_habits.txt"
+
+    /** Files under noBackupFilesDir. */
+    private val PRIVATE_FILES = listOf("driving_habits.txt", TripLogService.FILE, TripLogService.CURRENT_FILE)
 
     private const val SETTINGS = "settings.ini"
 
@@ -103,7 +107,15 @@ object DataMove {
                 val file = File(context.filesDir, path)
                 entries[FILES + path] = if (path == SETTINGS) ({ movedSettings(file) }) else ({ file.inputStream() })
             }
-            File(context.noBackupFilesDir, HABITS).let { if (it.isFile) entries[HABITS] = { it.inputStream() } }
+            for (name in PRIVATE_FILES) {
+                // Small, and the one of the current drive can go at any time.
+                val content = try {
+                    File(context.noBackupFilesDir, name).readBytes()
+                } catch (_: FileNotFoundException) {
+                    continue
+                }
+                entries[name] = { content.inputStream() }
+            }
 
             val manifest = JSONObject()
                 .put("format", FORMAT)
@@ -173,7 +185,9 @@ object DataMove {
         if (!dir.exists()) return
         try {
             for (path in MOVED_FILES) replace(File(dir, FILES + path), File(context.filesDir, path))
-            replace(File(dir, HABITS), File(context.noBackupFilesDir, HABITS))
+            for (name in PRIVATE_FILES) replace(File(dir, name), File(context.noBackupFilesDir, name))
+            // That drive is over: the next one must not go on with it.
+            File(context.noBackupFilesDir, TripLogService.CURRENT_FILE).setLastModified(0)
             val database = File(dir, DATABASE)
             if (database.exists()) {
                 val target = context.getDatabasePath(DATABASE)
@@ -210,7 +224,7 @@ object DataMove {
 
     private fun isMovedFile(path: String) = MOVED_FILES.any { path == it || path.startsWith("$it/") }
 
-    private fun isKnownEntry(name: String) = name == PREFERENCES || name == DATABASE || name == HABITS ||
+    private fun isKnownEntry(name: String) = name == PREFERENCES || name == DATABASE || name in PRIVATE_FILES ||
         (name.startsWith(FILES) && isMovedFile(name.removePrefix(FILES)) && ".." !in name.split('/'))
 
     private fun movedSettings(file: File): InputStream {

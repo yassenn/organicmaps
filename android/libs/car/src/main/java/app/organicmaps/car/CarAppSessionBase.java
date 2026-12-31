@@ -9,6 +9,7 @@ import androidx.car.app.ScreenManager;
 import androidx.car.app.Session;
 import androidx.car.app.SessionInfo;
 import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import app.organicmaps.car.screens.NavigationScreen;
 import app.organicmaps.car.screens.PlaceScreen;
@@ -28,6 +29,7 @@ import app.organicmaps.sdk.display.DisplayManager;
 import app.organicmaps.sdk.location.LocationState;
 import app.organicmaps.sdk.location.LocationUtils;
 import app.organicmaps.sdk.routing.RoutingController;
+import app.organicmaps.sdk.util.concurrency.UiThread;
 import app.organicmaps.sdk.util.log.Logger;
 import app.organicmaps.sdk.widget.placepage.PlacePageData;
 import app.scarpirates.hazards.CameraCard;
@@ -38,6 +40,7 @@ public abstract class CarAppSessionBase
 {
   @NonNull
   private static final String TAG = CarAppSessionBase.class.getSimpleName();
+  private static final long PREVIEW_GONE_MS = 600;
 
   @NonNull
   protected final OrganicMaps mOrganicMapsContext;
@@ -123,6 +126,7 @@ public abstract class CarAppSessionBase
     Logger.i(TAG, "Host info: " + getCarContext().getHostInfo());
     Logger.i(TAG, "Car configuration: " + getCarContext().getResources().getConfiguration());
 
+    endPreview();
     return mIsCoreStarted ? prepareScreens() : prepareErrorScreen();
   }
 
@@ -139,6 +143,7 @@ public abstract class CarAppSessionBase
   public void onStart(@NonNull LifecycleOwner owner)
   {
     Logger.d(TAG);
+    endPreview();
     if (mDisplayManager.isCarDisplayUsed())
     {
       LocationState.nativeSetListener(this);
@@ -152,7 +157,11 @@ public abstract class CarAppSessionBase
     if (mDisplayManager.isCarDisplayUsed())
     {
       ThemeUtils.update(getCarContext(), mSurfaceRenderer.isRenderingActive());
-      onRestoreRoute();
+      // The engine still has the position of the preview, and a plan may begin at the user's.
+      if (RoutingController.get().isPreviewedPlanSaved())
+        UiThread.runLater(this::restoreRouteIfShown, PREVIEW_GONE_MS);
+      else
+        onRestoreRoute();
       mHazardMapLayer.start();
       mHazardMapLayer.refresh();
     }
@@ -236,6 +245,19 @@ public abstract class CarAppSessionBase
     // stack unwinds back to ContinueRouteToPoint. User-initiated close goes through
     // PlaceScreen.onBackPressed(), which already calls RoutingController.cancel() explicitly.
     mScreenManager.popToRoot();
+  }
+
+  /** The car is about to drive: a drive that is only shown on the phone must not stand in for it. */
+  private void endPreview()
+  {
+    if (mIsCoreStarted)
+      RoutingController.get().endPreview();
+  }
+
+  private void restoreRouteIfShown()
+  {
+    if (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED) && mDisplayManager.isCarDisplayUsed())
+      onRestoreRoute();
   }
 
   private void onRestoreRoute()

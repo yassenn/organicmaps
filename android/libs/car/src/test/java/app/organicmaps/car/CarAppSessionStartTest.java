@@ -1,6 +1,7 @@
 package app.organicmaps.car;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.robolectric.Shadows.shadowOf;
@@ -11,6 +12,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
+import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.car.app.CarContext;
 import androidx.car.app.HandshakeInfo;
@@ -25,6 +27,7 @@ import app.organicmaps.car.util.ThemeUtils;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.OrganicMaps;
 import app.organicmaps.sdk.PlacePageActivationListener;
+import app.organicmaps.sdk.Router;
 import app.organicmaps.sdk.car.CarSensorsManager;
 import app.organicmaps.sdk.car.renderer.Renderer;
 import app.organicmaps.sdk.car.renderer.RendererFactory;
@@ -34,10 +37,13 @@ import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.location.LocationHelper;
 import app.organicmaps.sdk.location.LocationState;
 import app.organicmaps.sdk.location.SensorHelper;
+import app.organicmaps.sdk.routing.RoutingController;
 import app.scarpirates.fuel.car.FuelCarSession;
 import app.scarpirates.hazards.HazardMapLayer;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -140,6 +146,31 @@ public class CarAppSessionStartTest
     send(session, Lifecycle.Event.ON_DESTROY);
     assertEquals(Arrays.asList("pins off"), take());
     assertNull(FuelCarSession.getCurrent());
+  }
+
+  @Test
+  @Config(shadows = {ShadowLocationState.class, ShadowFramework.class, ShadowMapManager.class, ShadowThemeUtils.class})
+  public void aPreviewedPlanWaitsForTheRealPosition() throws Exception
+  {
+    sStarted = true;
+    final TestSession session = new TestSession(mApp, mDisplayManager);
+    send(session, Lifecycle.Event.ON_CREATE);
+    session.onCreateScreen(new Intent());
+    final Field pending = RoutingController.class.getDeclaredField("mPreviewedRouter");
+    pending.setAccessible(true);
+    pending.set(RoutingController.get(), Router.Vehicle);
+    try
+    {
+      take();
+      send(session, Lifecycle.Event.ON_START);
+      assertFalse(take().contains("saved route?"));
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1));
+      assertEquals(Arrays.asList("saved route?"), take());
+    }
+    finally
+    {
+      pending.set(RoutingController.get(), null);
+    }
   }
 
   private static List<String> take()

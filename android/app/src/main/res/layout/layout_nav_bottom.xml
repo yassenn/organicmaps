@@ -32,6 +32,8 @@
       app:trackColor="@color/bg_routing_progress" />
   </LinearLayout>
 
+  <include layout="@layout/scar_drive_tools" />
+
   <LinearLayout
     android:id="@+id/content_frame"
     android:layout_width="match_parent"

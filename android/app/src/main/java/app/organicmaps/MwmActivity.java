@@ -64,6 +64,10 @@ import app.organicmaps.downloader.OnmapDownloader;
 import app.organicmaps.editor.EditorActivity;
 import app.organicmaps.editor.FeatureCategoryActivity;
 import app.organicmaps.editor.OsmLoginActivity;
+import app.organicmaps.journey.DriveCards;
+import app.organicmaps.journey.DriveTools;
+import app.organicmaps.journey.PreviewControl;
+import app.organicmaps.journey.StopAdder;
 import app.organicmaps.help.HelpActivity;
 import app.organicmaps.intent.Factory;
 import app.organicmaps.intent.IntentProcessor;
@@ -1050,7 +1054,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
     if (!isChangingConfigurations())
       RoutingController.get().saveRoute();
-    else
+    else if (!RoutingController.get().isPreviewedPlanSaved())
       // We no longer need in a saved route if it's a configuration changing: theme switching,
       // orientation changing, etc. Otherwise, the saved route might be restored at undesirable moment.
       RoutingController.get().deleteSavedRoute();
@@ -1264,7 +1268,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     final RoutingController routingController = RoutingController.get();
     return (closeBottomSheet(MAIN_MENU_ID) || closeBottomSheet(LAYERS_MENU_ID) || collapseNavMenu() || closePlacePage()
-            || closePositionChooser() || closeSearchFragment() || routingController.resetToPlanningStateIfNavigating()
+            || closePositionChooser() || closeSearchFragment() || PreviewControl.stop()
+            || routingController.resetToPlanningStateIfNavigating()
             || routingController.cancel());
   }
 
@@ -1552,6 +1557,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void onPlanningCancelled()
   {
+    StopAdder.forget();
     closeFloatingToolbarsAndPanels();
     mMapButtonsViewModel.setLayoutMode(MapButtonsController.LayoutMode.regular);
     refreshLightStatusBar();
@@ -1621,6 +1627,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
     Fragment fragment = getSupportFragmentManager().findFragmentByTag(RoutingPlanFragment.TAG);
     if (fragment instanceof RoutingPlanFragment plan)
       plan.onRouteBuilt();
+    DriveTools.onRouteBuilt(this);
+    if (StopAdder.takeResume())
+      // The controller has to finish with this route first.
+      app.organicmaps.sdk.util.concurrency.UiThread.runLater(this::resumeAfterAddedStop);
     // Route-aware hazard layer: a route now exists, so restrict radars/cameras to the route.
     HazardMapLayer.requestRefresh();
     // Corridor tiles our backend has no fresh bundle for: get the open radar data directly.
@@ -1629,6 +1639,17 @@ public class MwmActivity extends BaseMwmFragmentActivity
       app.scarpirates.hazards.OpenAreaWorker.fetchRoute(this);
     else
       app.organicmaps.sdk.util.concurrency.UiThread.runLater(this::fitRandomDrive);
+  }
+
+  /** A stop added on the way with one tap: nobody should have to press Start again at the wheel. */
+  private void resumeAfterAddedStop()
+  {
+    final RoutingController controller = RoutingController.get();
+    if (!controller.isPlanning() || controller.getStartBlocker() != null)
+      return;
+    closeFloatingPanels();
+    setFullscreen(false);
+    controller.start();
   }
 
   @Override
@@ -1663,6 +1684,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void onCommonBuildError(int lastResultCode, @NonNull String[] lastMissingMaps)
   {
+    StopAdder.forget();
     // Missing maps are also told of after a route that was found; that one stays.
     final boolean isRouteFound = lastResultCode == ResultCodes.NEED_MORE_MAPS && RoutingController.get().isBuilt();
     if (!isRouteFound && undoRandomDriveCorrection())
@@ -1676,6 +1698,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void onDrivingOptionsBuildError()
   {
+    StopAdder.forget();
     if (undoRandomDriveCorrection())
       return;
     mRoutingPlanViewModel.triggerDrivingOptionsError();
@@ -1845,6 +1868,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     mFreeDriveSpeedPanel.update(findViewById(R.id.free_drive_speed), location, routing.isNavigating(),
                                 new HazardSettings(this).isVoiceEnabled());
     mRoadClosureFeeder.onLocationUpdated(this);
+    DriveCards.onLocation(this, location);
     if (!routing.isNavigating())
       return;
 

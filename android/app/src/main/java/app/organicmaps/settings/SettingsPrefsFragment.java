@@ -191,6 +191,10 @@ public class SettingsPrefsFragment
         getSettingsActivity().stackFragment(DrivingNicknameSettingsFragment.class,
                                             getString(R.string.driving_nickname), null);
       }
+      else if (key.equals(getString(R.string.pref_trip_log_screen)))
+      {
+        getSettingsActivity().stackFragment(TripLogSettingsFragment.class, getString(R.string.scar_trips), null);
+      }
       else if (key.equals(getString(R.string.pref_data_move_screen)))
       {
         getSettingsActivity().stackFragment(DataMoveSettingsFragment.class, getString(R.string.data_move_title), null);
