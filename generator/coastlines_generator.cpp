@@ -131,7 +131,7 @@ public:
 };
 }  // namespace coastlines_generator
 
-CoastlineFeaturesGenerator::CoastlineFeaturesGenerator() : m_merger(kPointCoordBits) {}
+CoastlineFeaturesGenerator::CoastlineFeaturesGenerator() : m_merger(kPointCoordBits, true /* growAtBack */) {}
 
 void CoastlineFeaturesGenerator::AddRegionToTree(feature::FeatureBuilder const & fb)
 {

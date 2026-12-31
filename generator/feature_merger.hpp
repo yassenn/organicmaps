@@ -76,9 +76,12 @@ class FeatureMergeProcessor
   void Remove(MergedFeatureBuilder const * p);
 
   uint8_t m_coordBits;
+  bool m_growAtBack;
 
 public:
-  FeatureMergeProcessor(uint32_t coordBits);
+  /// @param growAtBack Extend a merged line at its end first. Extending at the start moves all of its
+  /// points each time, which takes hours for the coastline of a continent.
+  explicit FeatureMergeProcessor(uint32_t coordBits, bool growAtBack = false);
 
   void operator()(feature::FeatureBuilder const & fb);
   void operator()(MergedFeatureBuilder * p);

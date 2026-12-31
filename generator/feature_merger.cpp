@@ -120,7 +120,10 @@ FeatureMergeProcessor::Key FeatureMergeProcessor::GetKey(m2::PointD const & p)
   return PointToInt64Obsolete(p, m_coordBits);
 }
 
-FeatureMergeProcessor::FeatureMergeProcessor(uint32_t coordBits) : m_coordBits(coordBits) {}
+FeatureMergeProcessor::FeatureMergeProcessor(uint32_t coordBits, bool growAtBack)
+  : m_coordBits(coordBits)
+  , m_growAtBack(growAtBack)
+{}
 
 void FeatureMergeProcessor::operator()(FeatureBuilder const & fb)
 {
@@ -206,7 +209,9 @@ void FeatureMergeProcessor::DoMerge(FeatureEmitterIFace & emitter)
     size_t ind = 0;
     while (ind < curr.GetKeyPointsCount())  // GetKeyPointsCount() can be different on each iteration
     {
-      std::pair<m2::PointD, bool> const pt = curr.GetKeyPoint(ind++);
+      std::pair<m2::PointD, bool> const pt =
+          curr.GetKeyPoint(m_growAtBack ? curr.GetKeyPointsCount() - 1 - ind : ind);
+      ++ind;
       auto it = m_map.find(GetKey(pt.first));
 
       MergedFeatureBuilder * pp = 0;
