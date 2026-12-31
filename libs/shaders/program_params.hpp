@@ -86,7 +86,7 @@ struct ALIGNMENT MapProgramParams
                 Program::MaskedTexturingBillboard, Program::PathSymbol, Program::Text, Program::TextBillboard,
                 Program::TextOutlined, Program::TextOutlinedBillboard, Program::Texturing, Program::TexturingBillboard,
                 Program::BookmarkAboveText, Program::BookmarkAnimAboveText, Program::BookmarkAnimAboveTextBillboard,
-                Program::BookmarkAboveTextBillboard, Program::TerrainShade)
+                Program::BookmarkAboveTextBillboard, Program::TerrainShade, Program::RoadSide)
 };
 
 struct ALIGNMENT RouteProgramParams

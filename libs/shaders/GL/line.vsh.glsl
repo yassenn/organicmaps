@@ -8,7 +8,7 @@ layout (location = 0) out LOW_P vec4 v_color;
 layout (location = 1) out vec2 v_colorTexCoord;
 #endif
 
-//layout (location = 2) out vec2 v_halfLength;
+layout (location = 2) out float v_light;
 
 layout (binding = 0) uniform UBO
 {
@@ -34,8 +34,12 @@ layout (binding = 1) uniform sampler2D u_colorTex;
 void main()
 {
   vec2 normal = a_normal.xy;
-  float halfWidth = length(normal) * u_lineWidthScale;
+  // A casing keeps its width around a road that grows.
+  float halfWidth = (length(normal) - a_normal.z) * u_lineWidthScale + a_normal.z;
   vec2 transformedAxisPos = (vec4(a_position.xy, 0.0, 1.0) * u_modelView).xy;
+  // Level from side to side: the height is the one of the axis.
+  vec2 z = terrainRoadZ(u_terrainTex, u_terrainRow0, u_terrainRow1, (vec4(transformedAxisPos, 0.0, 1.0) * u_projection).xy,
+                        terrainDirection(a_normal.xy));
   if (halfWidth != 0.0)
   {
     transformedAxisPos = calcLineTransformedAxisPos(transformedAxisPos, a_position.xy + normal,
@@ -46,8 +50,7 @@ void main()
 #else
   v_colorTexCoord = a_colorTexCoord;
 #endif
-  //v_halfLength = vec2(sign(a_normal.z) * halfWidth, abs(a_normal.z));
-  vec4 pos = vec4(transformedAxisPos, a_position.z, 1.0) * u_projection;
-  gl_Position = applyPivotTransform(pos, u_pivotTransform,
-                                    terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, pos.xy, terrainDirection(a_normal.xy)));
+  vec4 pos = vec4(transformedAxisPos, terrainLineDepth(a_position.z, u_terrainRow0), 1.0) * u_projection;
+  v_light = terrainRoadLight();
+  gl_Position = applyPivotTransform(pos, u_pivotTransform, z.x);
 }

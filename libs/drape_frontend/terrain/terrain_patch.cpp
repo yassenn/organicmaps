@@ -14,7 +14,9 @@ namespace df
 namespace
 {
 uint32_t constexpr kHeightMask = (1u << TerrainPatch::kHeightBits) - 1;
-uint32_t constexpr kDirectionShift = 2 * TerrainPatch::kHeightBits;
+uint32_t constexpr kRiseMask = (1u << TerrainPatch::kRiseBits) - 1;
+uint32_t constexpr kTunnelShift = TerrainPatch::kHeightBits + TerrainPatch::kRiseBits;
+uint32_t constexpr kDirectionShift = kTunnelShift + 1;
 // The bilinear filter reads up to 1.42 texels away from a point of the axis of a structure.
 double constexpr kStructureHalfWidth = 1.6;
 // The sun of the shading: from the north-west, half way up.
@@ -28,6 +30,13 @@ double constexpr kMaxShadeExaggeration = 16.0;
 double Lerp(double a, double b, double t)
 {
   return a + (b - a) * t;
+}
+
+// Of two directions of a half turn.
+double GetDirectionsDiff(double a, double b)
+{
+  double constexpr kAll = TerrainPatch::kDirections;
+  return std::fabs(std::fmod(a - b + 1.5 * kAll, kAll) - 0.5 * kAll);
 }
 }  // namespace
 
@@ -47,16 +56,18 @@ TerrainPatch::TerrainPatch(m2::PointD const & origin, double texelSize, std::vec
 
   m_texels.resize(kCount);
   for (size_t i = 0; i < kCount; ++i)
-  {
-    uint32_t const units = ToUnits(heights[i]);
-    m_texels[i] = units | (units << kHeightBits);
-  }
+    m_texels[i] = ToGroundTexel(ToUnits(heights[i]));
 
   if (!structures.empty())
   {
     std::vector<float> distances(kCount, std::numeric_limits<float>::max());
-    for (auto const & structure : structures)
-      Rasterize(structure, distances);
+    // The lines on the ground only have to do with what is already there.
+    for (bool const isGround : {false, true})
+    {
+      for (auto const & structure : structures)
+        if (structure.m_isGround == isGround)
+          Rasterize(structure, distances);
+    }
   }
 
   BuildShade(heights);
@@ -89,10 +100,8 @@ double TerrainPatch::GetTexelHeight(uint32_t x, uint32_t y, double direction) co
   uint32_t const structure = texel >> kDirectionShift;
   if (direction >= 0.0 && structure != 0)
   {
-    double const half = 0.5 * kDirections;
-    double const diff = std::fabs(std::fmod(direction - (structure - 0.5) + half + kDirections, kDirections) - half);
-    if (diff <= kDirectionTolerance)
-      units = (texel >> kHeightBits) & kHeightMask;
+    if (GetDirectionsDiff(direction, structure - 0.5) <= kDirectionTolerance)
+      units = units + ((texel >> kHeightBits) & kRiseMask) - kGroundRise;
   }
   return units * kMetresInUnit + kMinHeight;
 }
@@ -144,6 +153,17 @@ double TerrainPatch::GetHeight(m2::PointD const & pt, double direction) const
   return height;
 }
 
+bool TerrainPatch::IsInTunnel(m2::PointD const & pt, double direction) const
+{
+  double const x = (pt.x - m_origin.x) / m_texelSize;
+  double const y = (pt.y - m_origin.y) / m_texelSize;
+  if (x < 0.0 || y < 0.0 || x >= kSide || y >= kSide)
+    return false;
+  uint32_t const texel = m_texels[static_cast<size_t>(y) * kSide + static_cast<size_t>(x)];
+  return ((texel >> kTunnelShift) & 1) != 0 &&
+         GetDirectionsDiff(ToDirection(direction), (texel >> kDirectionShift) - 0.5) <= kDirectionTolerance;
+}
+
 // static
 bool TerrainPatch::HasFarPart(double texelSize)
 {
@@ -166,9 +186,9 @@ std::vector<uint32_t> TerrainPatch::GetAllTexels() const
   {
     for (uint32_t x = 0; x < kSide; ++x)
     {
-      uint32_t const units = ToUnits(GetHeight({farOrigin.x + (x + 0.5) * farTexel, farOrigin.y + (y + 0.5) * farTexel},
-                                               kGround));
-      texels.push_back(units | (units << kHeightBits));
+      uint32_t const units =
+          ToUnits(GetHeight({farOrigin.x + (x + 0.5) * farTexel, farOrigin.y + (y + 0.5) * farTexel}, kGround));
+      texels.push_back(ToGroundTexel(units));
     }
   }
   return texels;
@@ -176,7 +196,7 @@ std::vector<uint32_t> TerrainPatch::GetAllTexels() const
 
 void TerrainPatch::Rasterize(TerrainStructure const & structure, std::vector<float> & distances)
 {
-  ASSERT_EQUAL(structure.m_points.size(), structure.m_heights.size(), ());
+  ASSERT(structure.m_isGround || structure.m_points.size() == structure.m_heights.size(), ());
   for (size_t i = 0; i + 1 < structure.m_points.size(); ++i)
   {
     // In texels, the centers of the cells being whole numbers.
@@ -212,11 +232,26 @@ void TerrainPatch::Rasterize(TerrainStructure const & structure, std::vector<flo
         // The nearest structure takes the texel.
         if (distance > kStructureHalfWidth || distance >= distances[index])
           continue;
+        if (structure.m_isGround)
+        {
+          uint32_t const other = m_texels[index] >> kDirectionShift;
+          if (other != 0 && GetDirectionsDiff(direction, other) <= kDirectionTolerance)
+          {
+            uint32_t const ground = m_texels[index] & kHeightMask;
+            m_texels[index] = ToGroundTexel(ground);
+            distances[index] = distance;
+          }
+          continue;
+        }
         distances[index] = distance;
-        double const height = Lerp(static_cast<double>(structure.m_heights[i]),
-                                         static_cast<double>(structure.m_heights[i + 1]), t);
-        m_texels[index] =
-            (m_texels[index] & kHeightMask) | (ToUnits(height) << kHeightBits) | (direction << kDirectionShift);
+        double const height =
+            Lerp(static_cast<double>(structure.m_heights[i]), static_cast<double>(structure.m_heights[i + 1]), t);
+        uint32_t const ground = m_texels[index] & kHeightMask;
+        auto const rise = static_cast<uint32_t>(
+            math::Clamp(static_cast<int>(ToUnits(height)) - static_cast<int>(ground) + static_cast<int>(kGroundRise), 0,
+                        static_cast<int>(kRiseMask)));
+        m_texels[index] = ground | (rise << kHeightBits) | (uint32_t{structure.m_isTunnel} << kTunnelShift) |
+                          (direction << kDirectionShift);
         m_hasStructures = true;
       }
     }
@@ -228,8 +263,7 @@ void TerrainPatch::BuildShade(std::vector<float> const & heights)
   double const centerY = mercator::ClampY(m_origin.y + 0.5 * m_texelSize * kSide);
   double const cosLat = std::max(0.05, std::cos(math::DegToRad(mercator::YToLat(centerY))));
   double const texelMetres = m_texelSize / mercator::Bounds::kDegreesInMeter * cosLat;
-  double const exaggeration =
-      math::Clamp(std::sqrt(texelMetres / kTrueShadeTexelMetres), 1.0, kMaxShadeExaggeration);
+  double const exaggeration = math::Clamp(std::sqrt(texelMetres / kTrueShadeTexelMetres), 1.0, kMaxShadeExaggeration);
   // Of the height difference over two texels.
   auto const slopeFactor = static_cast<float>(exaggeration / (2.0 * texelMetres));
 
@@ -246,8 +280,7 @@ void TerrainPatch::BuildShade(std::vector<float> const & heights)
       float const dy = (heights[up * kSide + x] - heights[down * kSide + x]) * slopeFactor;
       // The normal of the ground is (-dx, -dy, 1).
       double const light = (-dx * kLightX - dy * kLightY + kLightZ) / std::sqrt(dx * dx + dy * dy + 1.0f);
-      m_shade[y * kSide + x] =
-          static_cast<uint8_t>(math::Clamp(std::lround(light / kLightZ * kFlatShade), 0L, 255L));
+      m_shade[y * kSide + x] = static_cast<uint8_t>(math::Clamp(std::lround(light / kLightZ * kFlatShade), 0L, 255L));
     }
   }
 }

@@ -74,7 +74,9 @@ enum class Program
   SmaaBlendingWeight,
   SmaaFinal,
   ImGui,
+  // The programs of the 3D terrain are not there for Metal: keep them the last, see kMetalProgramsInfo.
   TerrainShade,
+  RoadSide,
 
   ProgramsCount
 };
@@ -146,6 +148,7 @@ inline std::string_view DebugPrint(Program p)
   case Program::SmaaFinal: return "SmaaFinal";
   case Program::ImGui: return "ImGui";
   case Program::TerrainShade: return "TerrainShade";
+  case Program::RoadSide: return "RoadSide";
 
   case Program::ProgramsCount: CHECK(false, ("Try to output ProgramsCount"));
   }

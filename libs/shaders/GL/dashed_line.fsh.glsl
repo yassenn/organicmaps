@@ -1,6 +1,6 @@
 layout (location = 0) in vec2 v_colorTexCoord;
 layout (location = 1) in vec2 v_maskTexCoord;
-//layout (location = 2) in vec2 v_halfLength;
+layout (location = 2) in float v_light;
 
 layout (location = 0) out vec4 v_FragColor;
 
@@ -28,8 +28,9 @@ void main()
 {
   vec4 color = texture(u_colorTex, v_colorTexCoord);
   float mask = texture(u_maskTex, v_maskTexCoord).r;
+  color.rgb *= v_light;
   color.a = color.a * mask * u_opacity;
-  // Disabled too agressive AA-like blurring of edges,
+  // Disabled too agressive AA-like blurring of edges (with the half length of the line as v_halfLength),
   // see https://github.com/organicmaps/organicmaps/issues/6583.
   //float currentW = abs(v_halfLength.x);
   //float diff = v_halfLength.y - currentW;

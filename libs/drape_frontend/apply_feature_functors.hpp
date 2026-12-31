@@ -144,6 +144,9 @@ private:
   float const m_areaOpacity;
 };
 
+/// The ramps of the 3D terrain are seen from this zoom level on.
+int constexpr kRampsZoomLevel = 16;
+
 class ApplyLineFeatureGeometry : public BaseApplyFeature
 {
   using TBase = BaseApplyFeature;
@@ -154,12 +157,15 @@ public:
 
   bool HasGeometry() const { return m_builder.HasGeometry(); }
   void ProcessLineRules(Stylist::LineRulesT const & lineRules, bool isIsoline);
+  /// See LineViewParams::Sides. Before ProcessLineRules().
+  void SetSides(LineViewParams::Sides sides) { m_sides = sides; }
 
   std::vector<m2::SharedSpline> MoveClippedSplines() { return std::move(m_clippedSplines); }
 
 private:
-  void ProcessRule(drule::LineRule const & lineRule);
+  void ProcessRule(drule::LineRule const & lineRule, bool isIsoline, drule::LineRule const * mainRule);
 
+  LineViewParams::Sides m_sides = LineViewParams::Sides::None;
   RelationsDrawInfo m_relsInfo;
   ClipSplinesBuilder m_builder;
   std::vector<m2::SharedSpline> m_clippedSplines;

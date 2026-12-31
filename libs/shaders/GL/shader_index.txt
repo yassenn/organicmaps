@@ -61,3 +61,4 @@ SmaaBlendingWeight smaa_blending_weight.vsh.glsl smaa_blending_weight.fsh.glsl
 SmaaFinal smaa_final.vsh.glsl smaa_final.fsh.glsl
 ImGui imgui.vsh.glsl imgui.fsh.glsl
 TerrainShade terrain_shade.vsh.glsl terrain_shade.fsh.glsl
+RoadSide road_side.vsh.glsl road_side.fsh.glsl

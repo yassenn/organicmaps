@@ -43,6 +43,8 @@ public:
   void operator()(FeatureType & f);
   /// Buildings that the maps do not have, see OutlinesPack.
   void DrawBuildingOutlines();
+  /// The lines of the tunnels, when all of them are known: see FindTunnelMouths().
+  void DrawTunnels();
 
 #ifdef DRAW_TILE_NET
   void DrawTileNet();
@@ -50,6 +52,8 @@ public:
 
 private:
   void ProcessAreaAndPointStyle(FeatureType & f, Stylist const & s);
+  /// See LineViewParams::Sides.
+  LineViewParams::Sides GetRoadSides(FeatureType & f) const;
   void ProcessLineStyle(FeatureType & f, Stylist const & s);
   void ProcessPointStyle(FeatureType & f, Stylist const & s);
 
@@ -76,6 +80,7 @@ private:
   RelationsDrawSettings m_relsSettings;
 
   df::ApplyFeatureParams m_applyParams;
+  std::vector<std::pair<m2::SharedSpline, LineViewParams>> m_tunnels;
 
   uint8_t m_zoomLevel;
   int8_t m_deviceLang;
@@ -84,6 +89,7 @@ private:
   ftypes::IsBuildingPartChecker const & m_isBuildingPart = ftypes::IsBuildingPartChecker::Instance();
   ftypes::IsBuildingChecker const & m_isBuilding = ftypes::IsBuildingChecker::Instance();
   ftypes::IsBridgeOrTunnelChecker m_isBridgeOrTunnel;
+  ftypes::IsTunnelChecker m_isTunnel;
   ftypes::IsMwmBorderChecker const & m_isMwmBorder = ftypes::IsMwmBorderChecker::Instance();
   IsHatchingTerritoryChecker const & m_isHatching = IsHatchingTerritoryChecker::Instance();
   IsAreaPatternChecker const & m_isAreaPattern = IsAreaPatternChecker::Instance();

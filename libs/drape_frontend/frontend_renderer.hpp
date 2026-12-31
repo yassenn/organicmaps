@@ -209,6 +209,12 @@ private:
   void RenderTransitSchemeLayer(ScreenBase const & modelView);
   void RenderTrafficLayer(ScreenBase const & modelView);
   void RenderRouteLayer(ScreenBase const & modelView);
+  bool IsMarkerInTunnel() const;
+  /// The marker or the camera behind it. Then the walls of the tunnel are around the camera, and nothing of the map
+  /// outside is seen through them.
+  bool IsInTunnel(ScreenBase const & modelView) const;
+  /// See RouteRenderer::SetHiddenInTunnels().
+  double GetRouteHiddenInTunnels(ScreenBase const & modelView);
   void RenderTransitBackground();
   void RenderEmptyFrame();
 

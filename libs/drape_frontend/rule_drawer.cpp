@@ -5,7 +5,9 @@
 #include "drape_frontend/buildings/heights_pack.hpp"
 #include "drape_frontend/buildings/outlines_pack.hpp"
 #include "drape_frontend/engine_context.hpp"
+#include "drape_frontend/line_shape.hpp"
 #include "drape_frontend/metaline_manager.hpp"
+#include "drape_frontend/terrain/terrain_structures.hpp"
 #include "drape_frontend/traffic_renderer.hpp"
 
 #include "indexer/classificator.hpp"
@@ -215,6 +217,8 @@ RuleDrawer::RuleDrawer(TIsCountryLoadedByNameFn const & isLoadedFn, ref_ptr<Engi
     shape->SetFeatureMinZoom(0);
     m_mapShapes[index].push_back(std::move(shape));
   };
+  m_applyParams.m_insertTunnel = [this](m2::SharedSpline const & spline, LineViewParams const & params)
+  { m_tunnels.emplace_back(spline, params); };
 }
 
 RuleDrawer::~RuleDrawer()
@@ -350,6 +354,24 @@ void RuleDrawer::ProcessAreaAndPointStyle(FeatureType & f, Stylist const & s)
   }
 }
 
+LineViewParams::Sides RuleDrawer::GetRoadSides(FeatureType & f) const
+{
+  using Sides = LineViewParams::Sides;
+  if (m_zoomLevel < kRampsZoomLevel)
+    return Sides::None;
+  feature::TypesHolder const types(f);
+  using ftypes::HighwayClass;
+  auto const highwayClass = ftypes::GetHighwayClass(types);
+  if (highwayClass <= HighwayClass::Undefined || highwayClass > HighwayClass::Service)
+    return Sides::None;
+  if (m_isTunnel(types))
+    return Sides::Tunnel;
+  if (m_isBridgeOrTunnel(types))
+    return Sides::Bridge;
+  // It is not known here which roads have a ramp. The many small ones seldom do, and go without its sides.
+  return highwayClass <= HighwayClass::Tertiary ? Sides::Ramp : Sides::None;
+}
+
 void RuleDrawer::ProcessLineStyle(FeatureType & f, Stylist const & s)
 {
   bool const isIsoline = m_isIsoline(f);
@@ -357,7 +379,10 @@ void RuleDrawer::ProcessLineStyle(FeatureType & f, Stylist const & s)
   applyGeom.BuildGeometry(m_zoomLevel, isIsoline);
 
   if (applyGeom.HasGeometry())
+  {
+    applyGeom.SetSides(GetRoadSides(f));
     applyGeom.ProcessLineRules(s.m_lineRules, isIsoline);
+  }
 
   if (s.m_pathtextRule || s.m_shieldRule)
   {
@@ -590,6 +615,36 @@ void RuleDrawer::DrawBuildingOutlines()
   });
   for (auto & [storeys, batch] : batches)
     flush(storeys, batch);
+  FlushGeometry();
+}
+
+void RuleDrawer::DrawTunnels()
+{
+  std::vector<TunnelEnd> ends;
+  std::vector<bool *> flags;
+  std::vector<m2::PointD> innerPoints;
+  for (auto & [spline, params] : m_tunnels)
+  {
+    auto const & path = spline->GetPath();
+    innerPoints.insert(innerPoints.end(), path.begin() + 1, path.end() - 1);
+    if (params.m_hasFirstEnd)
+    {
+      ends.push_back({path.front(), path[1]});
+      flags.push_back(&params.m_hasFirstEnd);
+    }
+    if (params.m_hasLastEnd)
+    {
+      ends.push_back({path.back(), path[path.size() - 2]});
+      flags.push_back(&params.m_hasLastEnd);
+    }
+  }
+  auto const isMouth = FindTunnelMouths(ends, innerPoints);
+  for (size_t i = 0; i < flags.size(); ++i)
+    *flags[i] = isMouth[i];
+
+  for (auto const & [spline, params] : m_tunnels)
+    m_applyParams.m_insertShape(make_unique_dp<LineShape>(spline, params));
+  m_tunnels.clear();
   FlushGeometry();
 }
 

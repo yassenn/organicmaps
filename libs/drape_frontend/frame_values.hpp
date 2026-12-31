@@ -35,6 +35,8 @@ struct FrameValues
   glsl::mat4 m_projection{1.0f};
   glsl::mat4 m_pivotTransform{1.0f};
   float m_zScale = 1.0f;
+  // Whether the walls of a tunnel are around the camera, see road_side.vsh.glsl.
+  bool m_isInTunnel = false;
   // See GetMagnification().
   float m_lineWidthScale = 1.0f;
   // The 3D terrain, see terrainZ() in shaders_lib.glsl. Zeros without it.

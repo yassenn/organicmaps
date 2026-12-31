@@ -11,6 +11,7 @@ const float kShapeCoordScalar = 1000.0;
 const float kTerrainGround = -1.0;
 const float kTerrainDirections = 15.0;
 const float kTerrainDirectionTolerance = 2.5;
+const float kTerrainGroundRise = 4096.0;
 // Synchronized with ScreenBase::kMaxGroundRise.
 const float kTerrainMaxRise = 0.75;
 const float kTerrainLastTexel = 511.0;
@@ -18,6 +19,11 @@ const float kTerrainLastTexel = 511.0;
 // the fine square where its heights go over into the coarse ones.
 const float kTerrainFarTexels = 16.0;
 const float kTerrainBlendTexels = 48.0;
+// As far from the axis of a road nothing has its height any more: see kStructureHalfWidth of terrain_patch.cpp, and
+// a texel for the filter.
+const float kTerrainBesideTexels = 2.7;
+// Synchronized with drule::kLayerPriorityRange.
+const float kTerrainLayerDepth = 1000.0;
 
 // With the 3D terrain whose mountains hide what is behind them (the sign of the unit of height tells it, see
 // terrainZ()) the depth of a vertex is its distance from the eye, and the depth of the map layers is only a small
@@ -50,9 +56,16 @@ float terrainDirection(vec2 normal)
   return fract(atan(normal.x, -normal.y) / 3.14159265) * kTerrainDirections;
 }
 
-float terrainTexelHeight(HIGH_P sampler2D tex, ivec2 coords, float direction)
+// How much of the last vertex of terrainRoadZ() is in a tunnel.
+float g_terrainTunnel = 0.0;
+// How many metres it is under the ground. Close up the heights are cut at kTerrainMaxRise, and do not tell it.
+float g_terrainUnder = 0.0;
+
+// The height of what goes in |direction|, the one of the ground, and 1 in a tunnel.
+vec3 terrainTexelHeight(HIGH_P sampler2D tex, ivec2 coords, float direction)
 {
   ivec4 t = ivec4(texelFetch(tex, coords, 0) * 255.0 + 0.5);
+  float ground = float(t.r | ((t.g & 63) << 8));
   int structure = t.a >> 4;
   if (direction >= 0.0 && structure != 0)
   {
@@ -60,41 +73,41 @@ float terrainTexelHeight(HIGH_P sampler2D tex, ivec2 coords, float direction)
     float diff = abs(mod(direction - (float(structure) - 0.5) + halfTurn + kTerrainDirections, kTerrainDirections) - halfTurn);
     if (diff <= kTerrainDirectionTolerance)
     {
-      float height = float((t.g >> 6) | (t.b << 2) | ((t.a & 15) << 10));
+      float height = ground + float((t.g >> 6) | (t.b << 2) | ((t.a & 7) << 10)) - kTerrainGroundRise;
       // A tunnel is seen through its mountain.
-      if (g_terrainDepth != kTerrainDepthOff && height + kTerrainTunnelDepth < float(t.r | ((t.g & 63) << 8)))
+      if (g_terrainDepth != kTerrainDepthOff && height + kTerrainTunnelDepth < ground)
         g_terrainDepth = kTerrainDepthTunnel;
-      return height;
+      return vec3(height, ground, float((t.a >> 3) & 1));
     }
   }
-  return float(t.r | ((t.g & 63) << 8));
+  return vec3(ground, ground, 0.0);
 }
 
 // The height at |texel| of the square of texels that begins at the row |firstRow| of the texture.
-float terrainHeight(HIGH_P sampler2D tex, vec2 texel, int firstRow, float direction)
+vec3 terrainHeight(HIGH_P sampler2D tex, vec2 texel, int firstRow, float direction)
 {
   vec2 uv = clamp(texel, 0.0, kTerrainLastTexel);
   ivec2 i = min(ivec2(uv), ivec2(kTerrainLastTexel) - 1);
   vec2 f = uv - vec2(i);
   i.y += firstRow;
-  float bottom = mix(terrainTexelHeight(tex, i, direction),
-                     terrainTexelHeight(tex, i + ivec2(1, 0), direction), f.x);
-  float top = mix(terrainTexelHeight(tex, i + ivec2(0, 1), direction),
-                  terrainTexelHeight(tex, i + ivec2(1, 1), direction), f.x);
+  vec3 bottom = mix(terrainTexelHeight(tex, i, direction),
+                    terrainTexelHeight(tex, i + ivec2(1, 0), direction), f.x);
+  vec3 top = mix(terrainTexelHeight(tex, i + ivec2(0, 1), direction),
+                 terrainTexelHeight(tex, i + ivec2(1, 1), direction), f.x);
   return mix(bottom, top, f.y);
 }
 
-// Normalized z of the ground, or of what goes in |direction|, at |pos| of the map plane.
+// Normalized z of what goes in |direction|, and of the ground, at |pos| of the map plane.
 // |row0| and |row1| are the rows of the transformation from |pos| to the texels, then z in a unit of height and
 // the height of the map plane.
-float terrainZ(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direction)
+vec2 terrainRoadZ(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direction)
 {
   if (row0.w == 0.0)
-    return 0.0;
+    return vec2(0.0);
   if (row0.w > 0.0)
     g_terrainDepth = direction >= 0.0 ? kTerrainDepthLine : kTerrainDepthArea;
   vec2 texel = vec2(dot(row0.xy, pos) + row0.z, dot(row1.xy, pos) + row1.z) - 0.5;
-  float height = 0.0;
+  vec3 height = vec3(0.0);
   // How deep in the square of the fine texels, which are for what is near.
   float inside = min(min(texel.x, texel.y), kTerrainLastTexel - max(texel.x, texel.y));
   if (inside > 0.0)
@@ -105,10 +118,99 @@ float terrainZ(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direc
     // have the same center, and the heights of one square go over into the ones of the other.
     vec2 farTexel = (texel + 0.5 - 0.5 * (kTerrainLastTexel + 1.0)) / kTerrainFarTexels +
                     0.5 * (kTerrainLastTexel + 1.0) - 0.5;
-    float farHeight = terrainHeight(tex, farTexel, int(kTerrainLastTexel) + 1, kTerrainGround);
+    vec3 farHeight = terrainHeight(tex, farTexel, int(kTerrainLastTexel) + 1, kTerrainGround);
     height = mix(farHeight, height, smoothstep(0.0, kTerrainBlendTexels, inside));
   }
-  return max((row1.w - height) * abs(row0.w), -kTerrainMaxRise);
+  g_terrainTunnel = height.z;
+  g_terrainUnder = 0.5 * (height.y - height.x);
+  return max((row1.w - height.xy) * abs(row0.w), vec2(-kTerrainMaxRise));
+}
+
+// Normalized z of the ground, or of what goes in |direction|, at |pos| of the map plane.
+float terrainZ(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direction)
+{
+  return terrainRoadZ(tex, row0, row1, pos, direction).x;
+}
+
+// The order of the layers is the order of the roads that cross, but a ramp is on the layer of the ground: it is
+// put over what is beside it, and stays under the bridges, whose priorities begin at 155 of the next layer while no
+// line on the ground has more than 340. |depth| is the one of a line, |metres| is how far it is from the ground.
+float terrainRampDepth(float depth, vec4 row0, float metres)
+{
+  if (row0.w == 0.0 || depth < 0.0 || depth >= kTerrainLayerDepth)
+    return depth;
+  // From half a metre on, fully from a metre and a half.
+  return depth + 0.6 * kTerrainLayerDepth * clamp(abs(metres) - 0.5, 0.0, 1.0);
+}
+
+// What is well over the ground is over all layers that are not, and in between is the route, see terrainRouteDepth().
+// |under| is g_terrainUnder of it.
+float terrainRaisedDepth(float under)
+{
+  return 10.0 * kTerrainLayerDepth * smoothstep(3.0, 5.0, -under);
+}
+
+// The depth of a line of the map, right after its terrainRoadZ().
+float terrainLineDepth(float depth, vec4 row0)
+{
+  return row0.w == 0.0 ? depth : terrainRampDepth(depth, row0, g_terrainUnder) + terrainRaisedDepth(g_terrainUnder);
+}
+
+// The depth of the route when the depth of the map is still there: over its road, under the bridges that are over it.
+// |depth| is its own, up to some hundreds. Right after its terrainRoadZ().
+float terrainRouteDepth(float depth, vec4 row0, float hidden)
+{
+  if (hidden <= 0.0 || row0.w == 0.0)
+    return depth;
+  float share = min(0.0005 * depth, 0.9);
+  // In a tunnel, see kInTunnel of frontend_renderer.cpp: over the floor of the tunnel, under its walls.
+  if (hidden < 0.002)
+    return 19600.0 + 300.0 * share;
+  // In a cutting only over its ramps: what is over it there is a bridge that is not up itself.
+  return mix(9.0 * kTerrainLayerDepth + 1000.0 * share, 945.0 + 35.0 * share, smoothstep(3.0, 5.0, g_terrainUnder)) +
+         terrainRaisedDepth(g_terrainUnder);
+}
+
+// Whether a tunnel is between the route and the eye, and how much of the route is not seen there. It would look as if it
+// went up over the mouth. Deep in a mountain it is only faint. Right after its terrainRoadZ() gave |z| at |pos|.
+vec2 terrainTunnelCover(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direction, vec2 z,
+                           mat4 pivotTransform, float hidden)
+{
+  // There are no mouths where a road is not so deep, see road_side.vsh.glsl.
+  float under = g_terrainUnder;
+  if (hidden <= 0.0 || row0.w == 0.0 || under <= 4.0)
+    return vec2(0.0);
+  // The eye is where x, y and w of the transformation are 0.
+  mat3 toEye = mat3(pivotTransform[0].xyw, pivotTransform[1].xyw, pivotTransform[2].xyw);
+  vec3 road = vec3(pos, z.x);
+  vec3 way = -(inverse(toEye) * pivotTransform[3].xyw) - road;
+  float tunnel = g_terrainTunnel;
+  float depthKind = g_terrainDepth;
+  // A little ahead and a little behind: where a tunnel ends it is a half, however the texels are.
+  float angle = direction * 3.14159265 / kTerrainDirections;
+  vec2 along = inverse(transpose(mat2(row0.xy, row1.xy))) * (2.0 * vec2(cos(angle), sin(angle)));
+  terrainRoadZ(tex, row0, row1, pos + along, direction);
+  float ahead = g_terrainTunnel;
+  terrainRoadZ(tex, row0, row1, pos - along, direction);
+  float around = 0.5 * (ahead + g_terrainTunnel);
+  tunnel = abs(ahead - g_terrainTunnel) > 0.5 ? around : max(tunnel, around);
+  // To where the ray comes out of the ground.
+  way *= clamp((z.y - z.x) / min(way.z, -0.001), 0.0, 1.0);
+  const int kSamples = 6;
+  for (int i = 2; i <= kSamples; ++i)
+  {
+    terrainRoadZ(tex, row0, row1, pos + way.xy * float(i) / float(kSamples), direction);
+    tunnel = max(tunnel, g_terrainTunnel);
+  }
+  g_terrainDepth = depthKind;
+  return vec2(tunnel, min(hidden, 1.0) * mix(1.0, 0.7, smoothstep(20.0, 30.0, under)));
+}
+
+// How bright a road is by its height over the ground, right after its terrainRoadZ(): darker in a cutting, where the sky
+// is far, and a little brighter up on a bridge.
+float terrainRoadLight()
+{
+  return 1.0 - 0.5 * clamp(g_terrainUnder / 12.0, 0.0, 1.0) + 0.12 * clamp(-g_terrainUnder / 12.0, 0.0, 1.0);
 }
 
 // This function applies a 2D->3D transformation matrix |pivotTransform| to |pivot|.
@@ -168,6 +270,12 @@ vec2 calcLineTransformedAxisPos(vec2 originalAxisPos, vec2 shiftedPos, mat4 mode
 }
 
 // FS (DO NOT modify this comment, it marks up block of fragment shader functions).
+
+// For the fragments: a line has a vertex at the mouth, half in the tunnel, and is cut there.
+float terrainTunnelOpacity(vec2 cover)
+{
+  return 1.0 - cover.y * smoothstep(0.48, 0.56, cover.x);
+}
 
 // Shades a fill under an area pattern dot of the given coverage: darkens a light fill by |darken| and lightens a
 // dark one by a fixed offset, which, unlike a multiplier, stays visible on near-black fills.

@@ -74,9 +74,9 @@ void InterpolateByZoom(SubrouteConstPtr const & subroute, ScreenBase const & scr
   halfWidth = InterpolateByZoomLevels(index, lerpCoef, *halfWidthInPixel);
   // Wider on the magnified map, as the roads under it, but by half: it is wider than they are before that. In the
   // chase view, where the roads are wider again, it is wider too, but less: a lane inside a wide road.
-  halfWidth *= static_cast<float>(df::VisualParams::Instance().GetVisualScale() *
-                                  std::max(1.0, 0.5 * GetMagnification(screen)) *
-                                  std::lerp(1.0, kChaseRouteWidthScale, screen.GetChaseCloseness()));
+  halfWidth *=
+      static_cast<float>(df::VisualParams::Instance().GetVisualScale() * std::max(1.0, 0.5 * GetMagnification(screen)) *
+                         std::lerp(1.0, kChaseRouteWidthScale, screen.GetChaseCloseness()));
 }
 
 void ClipBorders(std::vector<ArrowBorders> & borders)
@@ -469,6 +469,18 @@ dp::Color RouteRenderer::GetArrowMaskColor(RouteType routeType, double baseDista
   return dp::Color::Transparent();
 }
 
+bool RouteRenderer::NeedsMapDepth() const
+{
+  return m_followingEnabled && std::ranges::all_of(m_subroutes, [this](SubrouteInfo const & info)
+  { return GetHiddenInTunnels(info) > 0.0f; });
+}
+
+float RouteRenderer::GetHiddenInTunnels(SubrouteInfo const & subrouteInfo) const
+{
+  // The passages for pedestrians have no mouths.
+  return subrouteInfo.m_subroute->m_routeType == RouteType::Pedestrian ? 0.0f : m_hiddenInTunnels;
+}
+
 void RouteRenderer::RenderSubroute(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
                                    SubrouteInfo const & subrouteInfo, size_t subrouteDataIndex,
                                    ScreenBase const & screen, bool trafficShown, FrameValues const & frameValues)
@@ -510,7 +522,9 @@ void RouteRenderer::RenderSubroute(ref_ptr<dp::GraphicsContext> context, ref_ptr
   // the traffic layer; traffic colours on such a route then show too, which is moot here (no
   // traffic data source in this app).
   bool const segmentColorsShown = trafficShown || !subrouteInfo.m_subroute->m_segmentColors.empty();
-  params.m_routeParams = glsl::vec4(currentHalfWidth, screenHalfWidth, dist, segmentColorsShown ? 1.0f : 0.0f);
+  // The last one is more than one by how much is hidden in the tunnels, see route.vsh.glsl.
+  params.m_routeParams = glsl::vec4(currentHalfWidth, screenHalfWidth, dist,
+                                    (segmentColorsShown ? 1.0f : -1.0f) * (1.0f + GetHiddenInTunnels(subrouteInfo)));
 
   // Adjust line color depending on route type and subroute distance. After the first stop point
   // route color is adjusted according to RouteMaskCar, RouteMaskBicycle or RouteMaskPedestrian properties.
@@ -567,6 +581,7 @@ void RouteRenderer::RenderSubrouteArrows(ref_ptr<dp::GraphicsContext> context, r
   params.m_modelView = glsl::make_mat4(adjScreen.GetShapeModelView().m_data);
   auto const arrowHalfWidth = static_cast<float>(currentHalfWidth * kArrowHeightFactor);
   params.m_arrowHalfWidth = arrowHalfWidth;
+  params.m_routeParams = glsl::vec4(0.0f, 0.0f, 0.0f, 1.0f + GetHiddenInTunnels(subrouteInfo));
 
   // Adjust arrow color depending on route type and subroute distance
   params.m_maskColor =
@@ -607,7 +622,9 @@ void RouteRenderer::RenderSubrouteMarkers(ref_ptr<dp::GraphicsContext> context, 
   frameValues.SetTo(params);
   auto const mv = AdjustedScreen(screen, subrouteInfo.m_markersData->m_pivot).GetShapeModelView();
   params.m_modelView = glsl::make_mat4(mv.m_data);
-  params.m_routeParams = glsl::vec4(currentHalfWidth, dist, 0.0f, 0.0f);
+  // Over everything of the map, see NeedsMapDepth().
+  params.m_routeParams =
+      glsl::vec4(currentHalfWidth, dist, 0.0f, GetHiddenInTunnels(subrouteInfo) > 0.0f ? 0.8f * dp::kMaxDepth : 0.0f);
   params.m_angleCosSin =
       glsl::vec2(static_cast<float>(cos(screen.GetAngle())), static_cast<float>(sin(screen.GetAngle())));
 

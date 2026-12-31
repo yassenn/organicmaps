@@ -1,5 +1,7 @@
 #include "drape_frontend/path_symbol_shape.hpp"
+
 #include "drape_frontend/render_state_extension.hpp"
+#include "drape_frontend/terrain/terrain_patch.hpp"
 #include "drape_frontend/visual_params.hpp"
 
 #include "shaders/programs.hpp"
@@ -41,8 +43,10 @@ void PathSymbolShape::Draw(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::Bat
 
   while (!splineIter.BeginAgain())
   {
-    glsl::vec4 const pivot(glsl::ToVec2(ConvertToLocal(splineIter.m_pos, m_params.m_tileCenter, kShapeCoordScalar)),
-                           m_params.m_depth, 0.0f);
+    glsl::vec4 const pivot(
+        glsl::ToVec2(ConvertToLocal(splineIter.m_pos, m_params.m_tileCenter, kShapeCoordScalar)), m_params.m_depth,
+        // One more than the direction, for the height on the 3D terrain.
+        1.0f + static_cast<float>(TerrainPatch::ToDirection(std::atan2(splineIter.m_dir.y, splineIter.m_dir.x))));
 
     glsl::vec2 const n = halfPxSize.y * glsl::normalize(glsl::vec2(-splineIter.m_dir.y, splineIter.m_dir.x));
     glsl::vec2 const d = halfPxSize.x * glsl::normalize(glsl::vec2(splineIter.m_dir.x, splineIter.m_dir.y));

@@ -2,6 +2,7 @@
 #include "drape_frontend/batcher_bucket.hpp"
 #include "drape_frontend/line_shape_helper.hpp"
 #include "drape_frontend/shape_view_params.hpp"
+#include "drape_frontend/terrain/terrain_patch.hpp"
 #include "drape_frontend/tile_utils.hpp"
 #include "drape_frontend/traffic_generator.hpp"
 #include "drape_frontend/visual_params.hpp"
@@ -107,6 +108,8 @@ void CalculatePoints(m2::PolylineD const & polyline, double start, double end, s
 }
 
 float constexpr kAxisNormalScale = 1e-3f;
+// In mercator, 50 metres at the equator.
+float constexpr kMaxPartLength = 50.0f * static_cast<float>(mercator::Bounds::kDegreesInMeter);
 
 float SideByNormal(glsl::vec2 const & normal, bool isLeft)
 {
@@ -116,7 +119,8 @@ float SideByNormal(glsl::vec2 const & normal, bool isLeft)
 }
 
 void GenerateJoinsTriangles(glsl::vec3 const & pivot, std::vector<glsl::vec2> const & normals, glsl::vec4 const & color,
-                            glsl::vec2 const & length, bool isLeft, RouteShape::GeometryBuffer & joinsGeometry)
+                            glsl::vec2 const & length, bool isLeft, glsl::vec2 const & axisNormal,
+                            RouteShape::GeometryBuffer & joinsGeometry)
 {
   size_t const trianglesCount = normals.size() / 3;
   for (size_t j = 0; j < trianglesCount; j++)
@@ -125,9 +129,15 @@ void GenerateJoinsTriangles(glsl::vec3 const & pivot, std::vector<glsl::vec2> co
     glsl::vec3 const len2 = glsl::vec3(length.x, length.y, SideByNormal(normals[3 * j + 1], isLeft));
     glsl::vec3 const len3 = glsl::vec3(length.x, length.y, SideByNormal(normals[3 * j + 2], isLeft));
 
-    joinsGeometry.emplace_back(pivot, normals[3 * j], len1, color);
-    joinsGeometry.emplace_back(pivot, normals[3 * j + 1], len2, color);
-    joinsGeometry.emplace_back(pivot, normals[3 * j + 2], len3, color);
+    // The center has the direction of the route too, see kAxisNormalScale.
+    auto const getNormal = [&](size_t i)
+    {
+      glsl::vec2 const & normal = normals[3 * j + i];
+      return normal == glsl::vec2(0.0f, 0.0f) ? axisNormal * kAxisNormalScale : normal;
+    };
+    joinsGeometry.emplace_back(pivot, getNormal(0), len1, color);
+    joinsGeometry.emplace_back(pivot, getNormal(1), len2, color);
+    joinsGeometry.emplace_back(pivot, getNormal(2), len3, color);
   }
 }
 
@@ -232,21 +242,40 @@ void RouteShape::PrepareGeometry(std::vector<m2::PointD> const & path, m2::Point
 
     // The axis has a normal too small to move it: the shader takes the direction of the route from the normal,
     // to keep the route in a tunnel or on a bridge on the 3D terrain (see terrainDirection in shaders_lib.glsl).
-    glsl::vec2 const centerNormalStart = leftNormalStart * rs::kAxisNormalScale;
-    glsl::vec2 const centerNormalEnd = leftNormalEnd * rs::kAxisNormalScale;
+    // A long segment has points between its ends, to follow the ramps of the 3D terrain.
+    float const segmentLength = length - startLength;
+    int const parts = std::max(1, static_cast<int>(std::ceil(segmentLength / rs::kMaxPartLength)));
+    glsl::vec2 const leftNormal = segments[i].m_leftBaseNormal;
+    glsl::vec2 const rightNormal = segments[i].m_rightBaseNormal;
+    auto const color = segments[i].m_color;
+    for (int part = 0; part < parts; ++part)
+    {
+      bool const isFirst = part == 0;
+      bool const isLast = part + 1 == parts;
+      float const t1 = static_cast<float>(part) / parts;
+      float const t2 = static_cast<float>(part + 1) / parts;
+      glsl::vec3 const pivot1 = isFirst ? startPivot : startPivot + (endPivot - startPivot) * t1;
+      glsl::vec3 const pivot2 = isLast ? endPivot : startPivot + (endPivot - startPivot) * t2;
+      float const length1 = startLength + segmentLength * t1;
+      float const length2 = isLast ? length : startLength + segmentLength * t2;
+      glsl::vec2 const left1 = isFirst ? leftNormalStart : leftNormal;
+      glsl::vec2 const left2 = isLast ? leftNormalEnd : leftNormal;
+      glsl::vec2 const right1 = isFirst ? rightNormalStart : rightNormal;
+      glsl::vec2 const right2 = isLast ? rightNormalEnd : rightNormal;
+      glsl::vec2 const center1 = left1 * rs::kAxisNormalScale;
+      glsl::vec2 const center2 = left2 * rs::kAxisNormalScale;
 
-    geometry.emplace_back(startPivot, centerNormalStart, glsl::vec3(startLength, 0, rs::kCenter), segments[i].m_color);
-    geometry.emplace_back(startPivot, leftNormalStart, glsl::vec3(startLength, projLeftStart, rs::kLeftSide),
-                          segments[i].m_color);
-    geometry.emplace_back(endPivot, centerNormalEnd, glsl::vec3(length, 0, rs::kCenter), segments[i].m_color);
-    geometry.emplace_back(endPivot, leftNormalEnd, glsl::vec3(length, projLeftEnd, rs::kLeftSide), segments[i].m_color);
+      geometry.emplace_back(pivot1, center1, glsl::vec3(length1, 0, rs::kCenter), color);
+      geometry.emplace_back(pivot1, left1, glsl::vec3(length1, isFirst ? projLeftStart : 0.0f, rs::kLeftSide), color);
+      geometry.emplace_back(pivot2, center2, glsl::vec3(length2, 0, rs::kCenter), color);
+      geometry.emplace_back(pivot2, left2, glsl::vec3(length2, isLast ? projLeftEnd : 0.0f, rs::kLeftSide), color);
 
-    geometry.emplace_back(startPivot, rightNormalStart, glsl::vec3(startLength, projRightStart, rs::kRightSide),
-                          segments[i].m_color);
-    geometry.emplace_back(startPivot, centerNormalStart, glsl::vec3(startLength, 0, rs::kCenter), segments[i].m_color);
-    geometry.emplace_back(endPivot, rightNormalEnd, glsl::vec3(length, projRightEnd, rs::kRightSide),
-                          segments[i].m_color);
-    geometry.emplace_back(endPivot, centerNormalEnd, glsl::vec3(length, 0, rs::kCenter), segments[i].m_color);
+      geometry.emplace_back(pivot1, right1, glsl::vec3(length1, isFirst ? projRightStart : 0.0f, rs::kRightSide),
+                            color);
+      geometry.emplace_back(pivot1, center1, glsl::vec3(length1, 0, rs::kCenter), color);
+      geometry.emplace_back(pivot2, right2, glsl::vec3(length2, isLast ? projRightEnd : 0.0f, rs::kRightSide), color);
+      geometry.emplace_back(pivot2, center2, glsl::vec3(length2, 0, rs::kCenter), color);
+    }
 
     // Generate joins.
     if (segments[i].m_generateJoin && i < lastIndex)
@@ -263,7 +292,7 @@ void RouteShape::PrepareGeometry(std::vector<m2::PointD> const & path, m2::Point
           GenerateJoinNormals(dp::RoundJoin, n1, n2, 1.0f, segments[i].m_hasLeftJoin[EndPoint], widthScalar);
 
       rs::GenerateJoinsTriangles(endPivot, normals, segments[i].m_color, glsl::vec2(length, 0),
-                                 segments[i].m_hasLeftJoin[EndPoint], joinsGeometry);
+                                 segments[i].m_hasLeftJoin[EndPoint], segments[i].m_leftBaseNormal, joinsGeometry);
     }
 
     // Generate caps.
@@ -274,7 +303,7 @@ void RouteShape::PrepareGeometry(std::vector<m2::PointD> const & path, m2::Point
                              segments[i].m_rightNormals[StartPoint], -segments[i].m_tangent, 1.0f, true /* isStart */);
 
       rs::GenerateJoinsTriangles(startPivot, normals, segments[i].m_color, glsl::vec2(startLength, 0), true,
-                                 joinsGeometry);
+                                 segments[i].m_leftBaseNormal, joinsGeometry);
     }
 
     if (i == lastIndex)
@@ -283,7 +312,8 @@ void RouteShape::PrepareGeometry(std::vector<m2::PointD> const & path, m2::Point
           GenerateCapNormals(dp::RoundCap, segments[i].m_leftNormals[EndPoint], segments[i].m_rightNormals[EndPoint],
                              segments[i].m_tangent, 1.0f, false /* isStart */);
 
-      rs::GenerateJoinsTriangles(endPivot, normals, segments[i].m_color, glsl::vec2(length, 0), true, joinsGeometry);
+      rs::GenerateJoinsTriangles(endPivot, normals, segments[i].m_color, glsl::vec2(length, 0), true,
+                                 segments[i].m_leftBaseNormal, joinsGeometry);
     }
 
     auto const verticesCount = geomBufferData.m_geometry.size() + geomBufferData.m_joinsGeometry.size();
@@ -329,8 +359,12 @@ void RouteShape::PrepareArrowGeometry(std::vector<m2::PointD> const & path, m2::
     m2::PointD const endPt =
         MapShape::ConvertToLocal(glsl::FromVec2(segments[i].m_points[EndPoint]), pivot, kShapeCoordScalar);
 
-    glsl::vec4 const startPivot = glsl::vec4(glsl::ToVec2(startPt), depth, 1.0);
-    glsl::vec4 const endPivot = glsl::vec4(glsl::ToVec2(endPt), depth, 1.0);
+    // One more than the direction, for the height on the 3D terrain: the axis has no normal to take it from.
+    auto const & tangent = segments[i].m_tangent;
+    float const direction = 1.0f + static_cast<float>(TerrainPatch::ToDirection(std::atan2(tangent.y, tangent.x)));
+
+    glsl::vec4 const startPivot = glsl::vec4(glsl::ToVec2(startPt), depth, direction);
+    glsl::vec4 const endPivot = glsl::vec4(glsl::ToVec2(endPt), depth, direction);
     depth += depthInc;
 
     glsl::vec2 const leftNormalStart = GetNormal(segments[i], true /* isLeft */, StartNormal);
@@ -379,7 +413,7 @@ void RouteShape::PrepareArrowGeometry(std::vector<m2::PointD> const & path, m2::
                                          kArrowHeadFactor * segments[i].m_tangent};
       float const u = 1.0f - static_cast<float>(kArrowHeadSize);
       std::vector<glsl::vec2> uv = {glsl::vec2(u, 1.0f), glsl::vec2(u, 0.0f), glsl::vec2(1.0f, 0.5f)};
-      glsl::vec4 const headPivot = glsl::vec4(glsl::ToVec2(endPt), depth, 1.0);
+      glsl::vec4 const headPivot = glsl::vec4(glsl::ToVec2(endPt), depth, direction);
       depth += depthInc;
       rs::GenerateArrowsTriangles(headPivot, normals, texRect, uv, true /* normalizedUV */, joinsGeometry);
     }

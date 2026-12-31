@@ -1,6 +1,7 @@
 #include "drape_frontend/frontend_renderer.hpp"
 #include "drape_frontend/animation/interpolation_holder.hpp"
 #include "drape_frontend/animation_system.hpp"
+#include "drape_frontend/apply_feature_functors.hpp"
 #include "drape_frontend/debug_rect_renderer.hpp"
 #include "drape_frontend/drape_measurer.hpp"
 #include "drape_frontend/drape_notifier.hpp"
@@ -33,6 +34,7 @@
 
 #include "base/assert.hpp"
 #include "base/logging.hpp"
+#include "base/math.hpp"
 #include "base/stl_helpers.hpp"
 #include "base/timer.hpp"
 
@@ -907,9 +909,9 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
           zoom = scales::GetAddNewPlaceScale();
         // The center of the plane is not in the center of the viewport if the map is tilted.
         m2::PointD const center = m_userEventStream.GetCurrentScreen().GetViewportCenter();
-        AddUserEvent(make_unique_dp<SetCenterEvent>(
-            pt ? *pt : center, zoom, true /* isAnim */,
-            true /* trackVisibleViewport */, nullptr /* parallelAnimCreator */));
+        AddUserEvent(make_unique_dp<SetCenterEvent>(pt ? *pt : center, zoom, true /* isAnim */,
+                                                    true /* trackVisibleViewport */,
+                                                    nullptr /* parallelAnimCreator */));
       }
       else
       {
@@ -1298,7 +1300,6 @@ void FrontendRenderer::InvalidateRect(m2::RectD const & gRect)
       tiles.insert(key);
   if (!tiles.empty())
   {
-
     // Remove tiles to invalidate from screen.
     auto eraseFunction = [&tiles](drape_ptr<RenderGroup> const & group)
     { return tiles.find(group->GetTileKey()) != tiles.end(); };
@@ -1596,6 +1597,8 @@ bool FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
     m_context->ApplyFramebuffer("Static frame");
     m_viewport.Apply(m_context);
 
+    m_frameValues.m_isInTunnel = IsInTunnel(modelView);
+
     RenderTileBackgroundLayer(modelView);
 
     m_terrainRenderer.RenderSurfaceDepth(m_context, make_ref(m_gpuProgramManager), modelView, m_frameValues);
@@ -1606,16 +1609,20 @@ bool FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
     bool const hasTransitRouteData = HasTransitRouteData();
     if (m_buildingsFramebuffer->IsSupported() && !m_routeRenderer->IsRulerRoute())
     {
-      RenderTrafficLayer(modelView);
+      if (!m_frameValues.m_isInTunnel)
+        RenderTrafficLayer(modelView);
       if (!hasTransitRouteData)
         RenderRouteLayer(modelView);
-      Render3dLayer(modelView);
+      if (!m_frameValues.m_isInTunnel)
+        Render3dLayer(modelView);
     }
     else
     {
-      Render3dLayer(modelView);
+      if (!m_frameValues.m_isInTunnel)
+        Render3dLayer(modelView);
 
-      RenderTrafficLayer(modelView);
+      if (!m_frameValues.m_isInTunnel)
+        RenderTrafficLayer(modelView);
       if (!hasTransitRouteData)
         RenderRouteLayer(modelView);
     }
@@ -1638,6 +1645,7 @@ bool FrontendRenderer::RenderScene(ScreenBase const & modelView, bool activeFram
       }
     }
 
+    if (!m_frameValues.m_isInTunnel)
     {
       StencilWriterGuard guard(make_ref(m_postprocessRenderer), m_context);
       RenderOverlayLayer(modelView);
@@ -1845,6 +1853,52 @@ void FrontendRenderer::RenderTransitBackground()
                                      false /* invertV */);
 }
 
+bool FrontendRenderer::IsMarkerInTunnel() const
+{
+  auto const patch = m_terrainRenderer.GetPatch();
+  return patch != nullptr && m_myPositionController->IsModeHasPosition() &&
+         patch->IsInTunnel(m_myPositionController->GetDrawablePosition(),
+                           math::pi2 - m_myPositionController->GetDrawableAzimut());
+}
+
+bool FrontendRenderer::IsInTunnel(ScreenBase const & modelView) const
+{
+  auto const patch = m_terrainRenderer.GetPatch();
+  if (patch == nullptr || m_frameValues.m_terrainRow0.w == 0.0f || !modelView.isPerspective() ||
+      GetZoomLevel(modelView.GetScale()) < kRampsZoomLevel)
+    return false;
+  // From higher up the roads are narrow, and walls that go up to the camera would be bars over the whole screen.
+  if (modelView.GetChaseCloseness() < 0.5)
+    return false;
+  // A look around from elsewhere is one from outside.
+  if (!m_myPositionController->IsInRouting() || !m_myPositionController->IsModeChangeViewport())
+    return false;
+  if (IsMarkerInTunnel())
+    return true;
+  // The camera is where x, y and w of the transformation are 0.
+  auto const m = glsl::make_mat4(math::Matrix<float, 4, 4>(modelView.Pto3dMatrix()).m_data);
+  glsl::mat3 const toEye(glsl::vec3(m[0].x, m[0].y, m[0].w), glsl::vec3(m[1].x, m[1].y, m[1].w),
+                         glsl::vec3(m[2].x, m[2].y, m[2].w));
+  glsl::vec3 const eye = -(glm::inverse(toEye) * glsl::vec3(m[3].x, m[3].y, m[3].w));
+  m2::RectD const & rect = modelView.PixelRect();
+  m2::PointD const pos = modelView.PtoG({0.5 * (1.0 + eye.x) * rect.SizeX(), 0.5 * (1.0 - eye.y) * rect.SizeY()});
+  m2::PointD const way = modelView.PtoG(rect.Center()) - pos;
+  return patch->IsInTunnel(pos, std::atan2(way.y, way.x));
+}
+
+double FrontendRenderer::GetRouteHiddenInTunnels(ScreenBase const & modelView)
+{
+  // In a tunnel the driver needs the line: nothing of it is hidden, this only tells terrainRouteDepth() in
+  // shaders_lib.glsl to put it between the floor and the walls.
+  double constexpr kInTunnel = 0.001;
+  if (m_frameValues.m_isInTunnel)
+    return kInTunnel;
+  if (m_frameValues.m_terrainRow0.w == 0.0f || IsMarkerInTunnel())
+    return 0.0;
+  // From afar the mouths are not drawn, and the line should not have gaps.
+  return math::Clamp(GetZoomLevel(modelView.GetScale()) - kRampsZoomLevel, 0.0, 1.0);
+}
+
 void FrontendRenderer::RenderRouteLayer(ScreenBase const & modelView)
 {
   TRACE_SECTION("[drape] RenderRouteLayer");
@@ -1855,9 +1909,14 @@ void FrontendRenderer::RenderRouteLayer(ScreenBase const & modelView)
   {
     CHECK(m_context != nullptr, ());
     DEBUG_LABEL(m_context, "Route Layer");
-    m_context->Clear(dp::ClearBits::DepthBit, dp::kClearBitsStoreAll);
     // The marker is on its way to the last position: the line starts at the marker, not at the position ahead of it.
-    m_routeRenderer->SetMarkerDistanceBehind(m_isMarkerOnRoute ? m_myPositionController->GetDistanceBehindUpdate() : 0.0);
+    m_routeRenderer->SetMarkerDistanceBehind(m_isMarkerOnRoute ? m_myPositionController->GetDistanceBehindUpdate()
+                                                               : 0.0);
+    m_routeRenderer->SetHiddenInTunnels(GetRouteHiddenInTunnels(modelView));
+    // The traffic and the buildings leave a depth that does not fit. In a tunnel they are not drawn.
+    if (!m_routeRenderer->NeedsMapDepth() || !m_buildingsFramebuffer->IsSupported() ||
+        (m_trafficRenderer->HasRenderData() && !m_frameValues.m_isInTunnel))
+      m_context->Clear(dp::ClearBits::DepthBit, dp::kClearBitsStoreAll);
     m_routeRenderer->RenderRoute(m_context, make_ref(m_gpuProgramManager), modelView,
                                  m_trafficRenderer->HasRenderData(), m_frameValues);
   }
@@ -1949,7 +2008,8 @@ void FrontendRenderer::RenderFrame()
   // The car stays where it is drawn, whatever the ground does around it, and so does the road under it.
   bool const isFollowingRoute = m_myPositionController->IsRouteFollowingActive();
   m_userEventStream.SetHeightAnchor(
-      isFollowingRoute ? std::optional<m2::PointD>(m_myPositionController->GetRoutingRotationPixelCenter()) : std::nullopt,
+      isFollowingRoute ? std::optional<m2::PointD>(m_myPositionController->GetRoutingRotationPixelCenter())
+                       : std::nullopt,
       isFollowingRoute);
   ScreenBase const & modelView = ProcessEvents(modelViewChanged, viewportChanged, needActiveFrame);
   m_myPositionController->SetTiltChanging(m_userEventStream.IsAutoTiltChanging());
@@ -2669,9 +2729,7 @@ TTilesCollection FrontendRenderer::ResolveTileKeys(ScreenBase const & screen)
   // Remove old tiles: at once what is out of the view, and the others when the new ones are ready instead of them.
   auto const isUnwanted = [this](drape_ptr<RenderGroup> const & group) { return !IsTileWanted(group->GetTileKey()); };
   auto removePredicate = [&seenRect, &isUnwanted](drape_ptr<RenderGroup> const & group)
-  {
-    return isUnwanted(group) && !seenRect.IsIntersect(group->GetTileKey().GetGlobalRect());
-  };
+  { return isUnwanted(group) && !seenRect.IsIntersect(group->GetTileKey().GetGlobalRect()); };
   for (size_t i = 0; i < m_layers.size(); ++i)
   {
     m_layers[i].m_isDirty |=

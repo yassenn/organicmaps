@@ -88,6 +88,23 @@ struct LineViewParams : CommonViewParams
   double m_baseGtoPScale = 1.0;
   int m_zoomLevel = -1;
 
+  /// Parts of a solid line are at most so long, in mercator: for the ramps of the 3D terrain. 0 for no limit.
+  double m_maxPartLength = 0.0;
+  /// What is built around the road where it is not on the ground.
+  enum class Sides : uint8_t
+  {
+    None,
+    Ramp,    // Walls from the edges to the ground, up or down.
+    Bridge,  // The bridge itself, its rails, and its shadow.
+    Tunnel   // The mouths.
+  };
+  Sides m_sides = Sides::None;
+  /// Of a tunnel or a bridge: whether it ends where the line does. A line also ends at the border of a tile.
+  bool m_hasFirstEnd = false;
+  bool m_hasLastEnd = false;
+  /// How much of the width of a solid line is what goes around the line over it: it does not grow with the map.
+  float m_casingWidth = 0.0f;
+
   /// Optional rainbow mode: colors for a multi-stripe overlay.
   /// When non-empty, LineShape allocates a color strip texture in Prepare().
   dp::RainbowColors m_rainbowColors;

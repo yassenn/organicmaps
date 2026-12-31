@@ -35,9 +35,12 @@ void main()
   vec4 radius = vec4(normal.xy * r, r, a_position.w);
   vec4 pos = vec4(a_position.xy, 0, 1) * u_modelView;
   vec2 shiftedPos = radius.xy + pos.xy;
-  pos = vec4(shiftedPos, a_position.z, 1.0) * u_projection;
-  gl_Position = applyPivotTransform(pos, u_pivotTransform,
-                                    terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, pos.xy, kTerrainGround));
+  pos = vec4(shiftedPos, a_position.z + u_routeParams.w, 1.0) * u_projection;
+  float z = terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, pos.xy, kTerrainGround);
+  // Over the map whose depth is still there.
+  if (u_routeParams.w > 0.0 && g_terrainDepth != kTerrainDepthOff)
+    g_terrainDepth = kTerrainDepthTunnel;
+  gl_Position = applyPivotTransform(pos, u_pivotTransform, z);
   v_radius = radius;
   v_color = a_color;
 }

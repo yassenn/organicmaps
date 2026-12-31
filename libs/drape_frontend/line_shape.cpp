@@ -1,5 +1,7 @@
 #include "drape_frontend/line_shape.hpp"
 
+#include "drape_frontend/terrain/terrain_patch.hpp"
+
 #include "shaders/programs.hpp"
 
 #include "drape/attribute_provider.hpp"
@@ -9,9 +11,12 @@
 #include "drape/texture_manager.hpp"
 #include "drape/utils/vertex_decl.hpp"
 
+#include "indexer/drawing_rule_def.hpp"
 #include "indexer/scales.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <utility>
 #include <vector>
 
 namespace df
@@ -50,6 +55,8 @@ struct BaseBuilderParams
   DepthLayer m_depthLayer;
   dp::LineCap m_cap;
   dp::LineJoin m_join;
+  LineViewParams::Sides m_sides = LineViewParams::Sides::None;
+  float m_pxHalfCasingWidth = 0.0f;
 
   /// Optional rainbow mode: per-side color UV coords for a color strip texture.
   /// When m_hasRainbow is true, left vertices use m_colorCoordLeft and right use m_colorCoordRight.
@@ -97,6 +104,12 @@ public:
   ref_ptr<void> GetCapData() override { return ref_ptr<void>(); }
 
   uint32_t GetCapSize() override { return 0; }
+
+  dp::RenderState GetSidesState() override { return GetState(); }
+
+  ref_ptr<void> GetSidesData() override { return ref_ptr<void>(); }
+
+  uint32_t GetSidesSize() override { return 0; }
 
   float GetSide(bool isLeft) const { return isLeft ? 1.0f : -1.0f; }
 
@@ -188,42 +201,284 @@ public:
 
   void SubmitVertex(glsl::vec3 const & pivot, glsl::vec2 const & normal, bool isLeft)
   {
-    float const halfWidth = GetHalfWidth();
-    m_geometry.emplace_back(pivot, TNormal(halfWidth * normal, halfWidth * GetSide(isLeft)),
+    // The last one is the part that does not grow, see line.vsh.glsl.
+    m_geometry.emplace_back(pivot, TNormal(GetHalfWidth() * normal, m_params.m_pxHalfCasingWidth),
                             isLeft ? m_colorCoordLeft : m_colorCoordRight);
   }
 
-  void SubmitJoin(glsl::vec2 const & pos)
+  void SubmitJoin(glsl::vec2 const & pos, glsl::vec2 const & tangent)
   {
     if (m_params.m_join == dp::RoundJoin)
-      CreateRoundCap(pos);
+      CreateRoundCap(pos, tangent);
   }
 
-  void SubmitCap(glsl::vec2 const & pos)
+  void SubmitCap(glsl::vec2 const & pos, glsl::vec2 const & tangent)
   {
     if (m_params.m_cap != dp::ButtCap)
-      CreateRoundCap(pos);
+      CreateRoundCap(pos, tangent);
   }
 
+  /// What is built at a part of a road, see road_side.vsh.glsl. The walls have no height on the ground. Their front is
+  /// seen from the road when they go up, and from outside when they go down.
+  void SubmitSides(glsl::vec2 const & p1, glsl::vec2 const & p2, glsl::vec2 const & leftNormal)
+  {
+    using Sides = LineViewParams::Sides;
+    if (m_params.m_sides == Sides::None)
+      return;
+    glsl::vec2 const left = GetHalfWidth() * leftNormal;
+    if (m_params.m_sides == Sides::Tunnel)
+    {
+      // What is around the camera when it or the car is in the tunnel. Its depth is made by the shader.
+      SubmitSideQuad(p1, p2, 0.0f, {-left, RoomBottom}, {left, RoomBottom});
+      // The walls have a bright panel, the roof two rows of lamps.
+      SubmitSideQuad(p1, p2, 0.0f, {-left, RoomMiddle + kFloor}, {-left, RoomBottom + kFloor});
+      SubmitSideQuad(p1, p2, 0.0f, {left, RoomBottom + kFloor}, {left, RoomMiddle + kFloor});
+      SubmitSideQuad(p1, p2, 0.0f, {-left, RoomTop}, {-left, RoomMiddle});
+      SubmitSideQuad(p1, p2, 0.0f, {left, RoomMiddle}, {left, RoomTop});
+      SubmitSideQuad(p1, p2, 0.0f, {left, RoomTop}, {-left, RoomTop});
+      ForEachRegularly(p1, p2, kLampDistance, [&](glsl::vec2 const & p, glsl::vec2 const & tangent)
+      {
+        glsl::vec2 const half = 0.5f * kLampLength * tangent;
+        glsl::vec2 const outer = kLampOuter * left;
+        glsl::vec2 const inner = kLampInner * left;
+        SubmitSideQuad(p - half, p + half, 0.0f, {outer, RoofLamp}, {inner, RoofLamp + kFloor});
+        SubmitSideQuad(p - half, p + half, 0.0f, {-inner, RoofLamp + kFloor}, {-outer, RoofLamp});
+      });
+      return;
+    }
+    auto const submitWalls = [&](float depth, float atRoad, float away)
+    {
+      SubmitSideQuad(p1, p2, depth, {-left, away}, {-left, atRoad});
+      SubmitSideQuad(p1, p2, depth, {left, atRoad}, {left, away});
+    };
+    // Seen from both sides.
+    auto const submitRails = [&](float depth)
+    {
+      submitWalls(depth, RailTop, RailBottom);
+      submitWalls(depth, RailBottom, RailTop);
+    };
+    // Right over the line: a wall never covers its own road, but the joins of the road have corners that are not seen.
+    float const depth = m_params.m_depth + kSideDepth;
+    if (m_params.m_sides == Sides::Ramp)
+    {
+      submitWalls(depth, WallAtRoad, WallAtGround);
+      submitRails(depth);
+      // Over all roads on the ground, under the ones that are raised, see terrainRampDepth() in shaders_lib.glsl.
+      float constexpr kUnderRamps = 0.6f * drule::kLayerPriorityRange - kUnderLayer;
+      SubmitShadow(p1, p2, left, kUnderRamps);
+      SubmitPiers(p1, p2, kPierDistance, kUnderRamps + kPierDepth);
+      return;
+    }
+    float const layer = GetLayerDepth(m_params.m_depth);
+    SubmitShadow(p1, p2, left, layer - kUnderLayer);
+    SubmitPiers(p1, p2, kBridgePierDistance, layer - kUnderLayer + kPierDepth);
+    float const railsDepth = layer + drule::kLayerPriorityRange - kUnderLayer;
+    submitWalls(railsDepth, RailBottom + kFloor, BridgeBottom);
+    submitRails(railsDepth);
+  }
+
+  void SubmitShadow(glsl::vec2 const & p1, glsl::vec2 const & p2, glsl::vec2 const & left, float depth)
+  {
+    SubmitSideQuad(p1, p2, depth, {-left, Shadow}, {left, Shadow});
+    // Where the line turns there is a gap at the outer side, the inner one of the two is not drawn.
+    if (m_isShadowBegun && left != m_shadowLeft)
+    {
+      // Not in the very middle, where there is no direction.
+      float constexpr kMiddle = 0.01f;
+      auto const add = [&](glsl::vec2 const & n1, glsl::vec2 const & n2, glsl::vec2 const & n3)
+      {
+        for (auto const & normal : {n1, n2, n3, n3})
+          m_sides.emplace_back(glsl::vec3(p1, depth), TNormal(normal, Shadow), m_colorCoord);
+      };
+      add(kMiddle * left, m_shadowLeft, left);
+      add(-kMiddle * left, -left, -m_shadowLeft);
+    }
+    m_isShadowBegun = true;
+    m_shadowLeft = left;
+  }
+
+  /// A box across the road, under its middle.
+  void SubmitPier(glsl::vec2 const & p, glsl::vec2 const & tangent, float depth)
+  {
+    glsl::vec2 const across = kPierWidth * GetHalfWidth() * glsl::vec2(-tangent.y, tangent.x);
+    glsl::vec2 const along = kPierThickness * GetHalfWidth() * tangent;
+    auto const face = [&](glsl::vec2 const & right, glsl::vec2 const & left, float light)
+    {
+      for (auto const point : {PierBottom, PierTop})
+        for (auto const & normal : {right, left})
+          m_sides.emplace_back(glsl::vec3(p, depth), TNormal(normal, point + light), m_colorCoord);
+    };
+    // The ones that are seen from the back are not drawn.
+    face(-across - along, across - along, kFloor);
+    face(across + along, -across + along, kFloor);
+    face(across - along, across + along, 0.0f);
+    face(-across + along, -across - along, 0.0f);
+  }
+
+  /// At the end |p| of a bridge: beside of what is under it.
+  void SubmitBridgeEnd(glsl::vec2 const & p, glsl::vec2 const & tangent)
+  {
+    SubmitPier(p, tangent, GetLayerDepth(m_params.m_depth) - kUnderLayer + kPierDepth);
+  }
+
+  void SubmitPiers(glsl::vec2 const & p1, glsl::vec2 const & p2, float distance, float depth)
+  {
+    ForEachRegularly(p1, p2, distance,
+                     [&](glsl::vec2 const & p, glsl::vec2 const & tangent) { SubmitPier(p, tangent, depth); });
+  }
+
+  /// Calls |fn| with the points at every |distance| of the line, |p1|, |p2| is its next part.
+  template <typename Fn>
+  void ForEachRegularly(glsl::vec2 const & p1, glsl::vec2 const & p2, float distance, Fn && fn)
+  {
+    float const length = glsl::length(p2 - p1);
+    glsl::vec2 const tangent = (p2 - p1) / length;
+    float at = m_toNext < 0.0f ? 0.5f * distance : m_toNext;
+    for (; at < length; at += distance)
+      fn(p1 + at * tangent, tangent);
+    m_toNext = at - length;
+  }
+
+  /// The mouth of a tunnel at its end |p|, |tangent| goes into the tunnel.
+  void SubmitMouth(glsl::vec2 const & p, glsl::vec2 const & tangent)
+  {
+    glsl::vec2 const left = GetHalfWidth() * glsl::vec2(-tangent.y, tangent.x);
+    // Over the roads on the ground and the ones that lead into the tunnel, whatever its layer is, and under the
+    // bridges.
+    float constexpr depth = drule::kLayerPriorityRange - kUnderLayer;
+    auto const submit = [&](SidePoint bottom, SidePoint top)
+    {
+      for (auto const point : {bottom, top})
+        for (auto const & normal : {-left, left})
+          m_sides.emplace_back(glsl::vec3(p, depth), TNormal(normal, point), m_colorCoord);
+    };
+    // One over the other: the frame, the dark, and what is seen of the inside.
+    submit(FrameBottom, FrameTop);
+    submit(MouthBottom, MouthTop);
+    auto const add = [&](glsl::vec2 const & normal, float point)
+    { m_sides.emplace_back(glsl::vec3(p, depth), TNormal(normal, point), m_colorCoord); };
+    add(-left, NearBottom + kFloor);
+    add(left, NearBottom + kFloor);
+    add(-left, FarBottomRight + kFloor);
+    add(left, FarBottomLeft + kFloor);
+    add(-left, NearBottom);
+    add(-left, FarBottomRight);
+    add(-left, NearTop);
+    add(-left, FarTopRight);
+    add(left, FarBottomLeft);
+    add(left, NearBottom);
+    add(left, FarTopLeft);
+    add(left, NearTop);
+  }
+
+  dp::RenderState GetSidesState() override
+  {
+    auto state = CreateRenderState(gpu::Program::RoadSide, m_params.m_depthLayer);
+    state.SetColorTexture(m_params.m_color.GetTexture());
+    state.SetDepthTestEnabled(m_params.m_depthTestEnabled);
+    return state;
+  }
+
+  ref_ptr<void> GetSidesData() override { return make_ref<void>(m_sides.data()); }
+
+  uint32_t GetSidesSize() override { return static_cast<uint32_t>(m_sides.size()); }
+
 private:
-  void CreateRoundCap(glsl::vec2 const & pos)
+  static float constexpr kSideDepth = 0.5f;
+  // Over everything of a layer, and under the next one.
+  static float constexpr kUnderLayer = 15.0f;
+  // Over the shadow.
+  static float constexpr kPierDepth = 5.0f;
+  // About 40 metres in Morocco and Spain.
+  static float constexpr kPierDistance = 0.00045f * kShapeCoordScalar;
+  // Only a long bridge has some between its ends, a short one has what it crosses there.
+  static float constexpr kBridgePierDistance = 0.0012f * kShapeCoordScalar;
+  static float constexpr kLampDistance = 0.00008f * kShapeCoordScalar;
+  static float constexpr kLampLength = 0.00005f * kShapeCoordScalar;
+  // Of the half width of the road.
+  static float constexpr kPierWidth = 0.6f;
+  static float constexpr kPierThickness = 0.15f;
+
+  /// Synchronized with road_side.vsh.glsl.
+  enum SidePoint : uint8_t
+  {
+    WallAtRoad,
+    WallAtGround,
+    BridgeBottom,
+    RailBottom,
+    RailTop,
+    Shadow,
+    MouthBottom,
+    MouthTop,
+    FrameBottom,
+    FrameTop,
+    NearBottom,
+    NearTop,
+    FarBottomLeft,
+    FarTopLeft,
+    FarBottomRight,
+    FarTopRight,
+    PierBottom,
+    PierTop,
+    RoomBottom,
+    RoomTop,
+    RoomMiddle,
+    RoofLamp
+  };
+  // Added to a point that has another brightness or height, what it means depends on the point.
+  static float constexpr kFloor = 0.25f;
+  // Where the rows of lamps are, of the half width of the road. Synchronized with road_side.vsh.glsl.
+  static float constexpr kLampOuter = 0.55f;
+  static float constexpr kLampInner = 0.45f;
+
+  static float GetLayerDepth(float depth)
+  {
+    float constexpr kRange = drule::kLayerPriorityRange;
+    return std::floor(depth / kRange) * kRange;
+  }
+
+  using SideEdge = std::pair<glsl::vec2, float>;
+
+  void SubmitSideQuad(glsl::vec2 const & p1, glsl::vec2 const & p2, float depth, SideEdge const & right,
+                      SideEdge const & left)
+  {
+    // A little over the ends: where a tile ends, the next one begins with a rounding of its own. Not the shadow: it
+    // would be twice as dark there.
+    glsl::vec2 const over = (left.second == Shadow ? 0.0f : 0.005f) * (p2 - p1);
+    for (auto const & p : {p1 - over, p2 + over})
+      for (auto const & edge : {right, left})
+        m_sides.emplace_back(glsl::vec3(p, depth), TNormal(edge.first, edge.second), m_colorCoord);
+  }
+
+  void CreateRoundCap(glsl::vec2 const & pos, glsl::vec2 const & tangent)
   {
     // Here we use an equilateral triangle to render circle (incircle of a triangle).
     static float const kSqrt3 = sqrt(3.0f);
     float const radius = GetHalfWidth();
+    // The radius that grows with the map: not the one of the casing around it. With the direction of the line, for its
+    // height on the 3D terrain: see circle.vsh.glsl.
+    float const growingRadius = radius - m_params.m_pxHalfCasingWidth;
+    float constexpr kDirectionStep = 1024.0f;
+    ASSERT_LESS(growingRadius, kDirectionStep, ());
+    float const z = growingRadius + kDirectionStep * (1.0f + std::floor(static_cast<float>(TerrainPatch::ToDirection(
+                                                                 std::atan2(tangent.y, tangent.x)))));
 
     m_capGeometry.emplace_back(CapVertex::TPosition(pos, m_params.m_depth),
-                               CapVertex::TNormal(-radius * kSqrt3, -radius, radius),
-                               CapVertex::TTexCoord(m_colorCoord));
+                               CapVertex::TNormal(-radius * kSqrt3, -radius, z), CapVertex::TTexCoord(m_colorCoord));
     m_capGeometry.emplace_back(CapVertex::TPosition(pos, m_params.m_depth),
-                               CapVertex::TNormal(radius * kSqrt3, -radius, radius),
+                               CapVertex::TNormal(radius * kSqrt3, -radius, z), CapVertex::TTexCoord(m_colorCoord));
+    m_capGeometry.emplace_back(CapVertex::TPosition(pos, m_params.m_depth), CapVertex::TNormal(0, 2.0f * radius, z),
                                CapVertex::TTexCoord(m_colorCoord));
-    m_capGeometry.emplace_back(CapVertex::TPosition(pos, m_params.m_depth),
-                               CapVertex::TNormal(0, 2.0f * radius, radius), CapVertex::TTexCoord(m_colorCoord));
   }
 
 private:
   TCapBuffer m_capGeometry;
+  gpu::VBUnknownSizeT<gpu::LineVertex> m_sides;
+  // To the next pier or lamp, negative before the first one.
+  float m_toNext = -1.0f;
+  // The one of the last part of the line.
+  glsl::vec2 m_shadowLeft{0.0f, 0.0f};
+  bool m_isShadowBegun = false;
 };
 
 class SimpleSolidLineBuilder : public BaseLineBuilder<gpu::AreaVertex>
@@ -407,21 +662,43 @@ void LineShape::Construct<SolidLineBuilder>(SolidLineBuilder & builder) const
   // Skip joins generation for thin lines.
   bool const generateJoins = builder.GetHalfWidth() > 2.5f;
 
-  ForEachSplineSection([&](glsl::vec2 const & p1, glsl::vec2 const & p2, glsl::vec2 const & tangent, double,
+  ForEachSplineSection([&](glsl::vec2 const & p1, glsl::vec2 const & p2, glsl::vec2 const & tangent, double length,
                            glsl::vec2 const & leftNormal, glsl::vec2 const & rightNormal, int flag)
   {
-    builder.SubmitVertex({p1, m_params.m_depth}, rightNormal, false /* isLeft */);
-    builder.SubmitVertex({p1, m_params.m_depth}, leftNormal, true /* isLeft */);
-    builder.SubmitVertex({p2, m_params.m_depth}, rightNormal, false /* isLeft */);
-    builder.SubmitVertex({p2, m_params.m_depth}, leftNormal, true /* isLeft */);
+    int const parts = m_params.m_maxPartLength > 0.0
+                        ? std::max(1, static_cast<int>(std::ceil(length / m_params.m_maxPartLength)))
+                        : 1;
+    glsl::vec2 begin = p1;
+    for (int i = 1; i <= parts; ++i)
+    {
+      glsl::vec2 const end = i == parts ? p2 : p1 + (p2 - p1) * (static_cast<float>(i) / parts);
+      builder.SubmitVertex({begin, m_params.m_depth}, rightNormal, false /* isLeft */);
+      builder.SubmitVertex({begin, m_params.m_depth}, leftNormal, true /* isLeft */);
+      builder.SubmitVertex({end, m_params.m_depth}, rightNormal, false /* isLeft */);
+      builder.SubmitVertex({end, m_params.m_depth}, leftNormal, true /* isLeft */);
+      builder.SubmitSides(begin, end, leftNormal);
+      begin = end;
+    }
+
+    auto const submitEnd = [&](glsl::vec2 const & p, glsl::vec2 const & inward)
+    {
+      if (m_params.m_sides == LineViewParams::Sides::Bridge)
+        builder.SubmitBridgeEnd(p, inward);
+      else
+        builder.SubmitMouth(p, inward);
+    };
+    if ((flag & 0x1) && m_params.m_hasFirstEnd)
+      submitEnd(p1, tangent);
+    if ((flag & 0x2) && m_params.m_hasLastEnd)
+      submitEnd(p2, -tangent);
 
     // Generate joins.
     if (flag & 0x1)  // p1 - first point
-      builder.SubmitCap(p1);
+      builder.SubmitCap(p1, tangent);
     if (flag & 0x2)  // p2 - last point
-      builder.SubmitCap(p2);
+      builder.SubmitCap(p2, tangent);
     else if (generateJoins)  // p2 - middle point
-      builder.SubmitJoin(p2);
+      builder.SubmitJoin(p2, tangent);
   });
 }
 
@@ -468,6 +745,8 @@ void LineShape::Prepare(ref_ptr<dp::TextureManager> textures) const
     p.m_depthLayer = m_params.m_depthLayer;
     p.m_join = m_params.m_join;
     p.m_pxHalfWidth = m_params.m_width / 2;
+    p.m_sides = m_params.m_sides;
+    p.m_pxHalfCasingWidth = m_params.m_casingWidth / 2;
 
     if (!m_params.m_rainbowColors.empty())
     {
@@ -559,6 +838,16 @@ void LineShape::Draw(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::Batcher> 
       dp::AttributeProvider capProvider(1, capSize);
       capProvider.InitStream(0, m_lineShapeInfo->GetCapBindingInfo(), m_lineShapeInfo->GetCapData());
       batcher->InsertTriangleList(context, m_lineShapeInfo->GetCapState(), make_ref(&capProvider));
+    }
+
+    // There is no 3D terrain with Metal.
+    uint32_t const sidesSize = m_lineShapeInfo->GetSidesSize();
+    if (sidesSize > 0 && context->GetApiVersion() != dp::ApiVersion::Metal)
+    {
+      dp::AttributeProvider sidesProvider(1, sidesSize);
+      sidesProvider.InitStream(0, m_lineShapeInfo->GetBindingInfo(), m_lineShapeInfo->GetSidesData());
+      batcher->InsertListOfStrip(context, m_lineShapeInfo->GetSidesState(), make_ref(&sidesProvider),
+                                 dp::Batcher::VertexPerQuad);
     }
   }
   else
