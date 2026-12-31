@@ -28,6 +28,7 @@ void WorldFinalProcessor::Process()
 {
   // The result is written to the same file.
   auto const unsortedFilename = m_worldTmpFilename + ".unsorted";
+  Platform::RemoveFileIfExists(unsortedFilename);
   if (Platform::IsFileExistsByFullPath(m_worldTmpFilename))
     CHECK(base::RenameFileX(m_worldTmpFilename, unsortedFilename), (m_worldTmpFilename));
 

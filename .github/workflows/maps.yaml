@@ -15,7 +15,7 @@ on:
         default: ''
   push:
     branches: [work/own-map-files]
-    paths: [.github/workflows/maps.yaml, generator/**]
+    paths: [.github/workflows/maps.yaml]
 
 permissions:
   contents: read

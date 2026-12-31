@@ -96,6 +96,42 @@ void CheckDPStrict(P const * arr, size_t n, double eps, size_t expectedCount)
   }
 }
 
+// SimplifyNearOptimal without shortcuts: every segment is compared with all of its points.
+vector<P> SimplifyFullScan(P const * points, int32_t n, int maxFalseLookAhead, double eps)
+{
+  DistanceFn distFn;
+  vector<simpl::SimplifyOptimalRes> f(n);
+  f[n - 1] = simpl::SimplifyOptimalRes(n, 1);
+  for (int32_t i = n - 2; i >= 0; --i)
+  {
+    for (int32_t falseCount = 0, j = i + 1; j < n && falseCount < maxFalseLookAhead; ++j)
+    {
+      if (f[j].m_PointCount + 1 >= f[i].m_PointCount)
+        continue;
+      if (simpl::MaxDistance(points + i, points + j, distFn).first < eps)
+        f[i] = simpl::SimplifyOptimalRes(j, f[j].m_PointCount + 1);
+      else
+        ++falseCount;
+    }
+  }
+
+  vector<P> res;
+  for (int32_t i = 0; i < n; i = f[i].m_NextPoint)
+    res.push_back(points[i]);
+  return res;
+}
+
+UNIT_TEST(Simplification_Opt20_SameAsFullScan)
+{
+  for (double eps = 1.0E-10; eps < 1; eps *= 10)
+  {
+    vector<P> result;
+    SimplifyNearOptimal20(LargePolylineTestData::m_Data, LargePolylineTestData::m_Data + LargePolylineTestData::m_Size,
+                          eps, DistanceFn(), base::MakeBackInsertFunctor(result));
+    TEST_EQUAL(result, SimplifyFullScan(LargePolylineTestData::m_Data, LargePolylineTestData::m_Size, 20, eps), (eps));
+  }
+}
+
 UNIT_TEST(Simplification_TestDataIsCorrect)
 {
   TEST_GREATER_OR_EQUAL(LargePolylineTestData::m_Size, 3, ());
