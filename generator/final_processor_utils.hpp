@@ -11,6 +11,7 @@
 
 #include "defines.hpp"
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -68,6 +69,10 @@ bool Less(feature::FeatureBuilder const & lhs, feature::FeatureBuilder const & r
 
 // Ordering for stable features order in final processors.
 void Order(std::vector<feature::FeatureBuilder> & fbs);
+
+// Reads features in the same order as Order() gives, but keeps only one of them in memory.
+void ForEachFeatureRawFormatOrdered(std::string const & filename,
+                                    std::function<void(feature::FeatureBuilder && fb)> const & fn);
 
 void OrderTextFileByLine(std::string const & filename);
 }  // namespace generator

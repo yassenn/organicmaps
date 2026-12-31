@@ -22,6 +22,7 @@ set(SRC
   descriptions_section_builder_tests.cpp
   feature_builder_test.cpp
   feature_merger_test.cpp
+  final_processor_utils_test.cpp
   filter_elements_tests.cpp
   gen_mwm_info_tests.cpp
 #  hierarchy_entry_tests.cpp

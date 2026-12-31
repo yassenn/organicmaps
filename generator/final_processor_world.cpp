@@ -2,6 +2,12 @@
 #include "generator/feature_builder.hpp"
 #include "generator/final_processor_utils.hpp"
 
+#include "platform/platform.hpp"
+
+#include "coding/internal/file_data.hpp"
+
+#include "base/assert.hpp"
+#include "base/file_name_utils.hpp"
 #include "base/logging.hpp"
 
 #include "defines.hpp"
@@ -20,12 +26,15 @@ WorldFinalProcessor::WorldFinalProcessor(std::string const & temporaryMwmPath,
 
 void WorldFinalProcessor::Process()
 {
-  auto fbs = ReadAllDatRawFormat<serialization_policy::MaxAccuracy>(m_worldTmpFilename);
-  Order(fbs);
+  // The result is written to the same file.
+  auto const unsortedFilename = m_worldTmpFilename + ".unsorted";
+  if (Platform::IsFileExistsByFullPath(m_worldTmpFilename))
+    CHECK(base::RenameFileX(m_worldTmpFilename, unsortedFilename), (m_worldTmpFilename));
+
   WorldGenerator generator(m_worldTmpFilename, m_coastlineGeomFilename, m_popularPlacesFilename);
   LOG(LINFO, ("Process World features"));
-  for (auto & fb : fbs)
-    generator.Process(fb);
+  ForEachFeatureRawFormatOrdered(unsortedFilename, [&generator](FeatureBuilder && fb) { generator.Process(fb); });
+  Platform::RemoveFileIfExists(unsortedFilename);
 
   LOG(LINFO, ("Merge World lines"));
   generator.DoMerge();

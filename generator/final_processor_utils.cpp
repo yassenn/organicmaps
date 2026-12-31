@@ -1,35 +1,72 @@
 #include "generator/final_processor_utils.hpp"
 
+#include "coding/file_reader.hpp"
+
+#include "platform/platform.hpp"
+
 #include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <tuple>
+#include <utility>
 
 namespace generator
 {
 using namespace feature;
 
+namespace
+{
+struct OrderKey
+{
+  explicit OrderKey(FeatureBuilder const & fb)
+    : m_geomType(static_cast<int8_t>(fb.GetGeomType()))
+    , m_id(fb.GetMostGenericOsmId())  // may be empty ID
+    , m_pointsCount(fb.GetPointsCount())
+    , m_keyPoint(fb.GetKeyPoint())
+  {}
+
+  bool operator<(OrderKey const & rhs) const
+  {
+    return std::tie(m_geomType, m_id, m_pointsCount, m_keyPoint) <
+           std::tie(rhs.m_geomType, rhs.m_id, rhs.m_pointsCount, rhs.m_keyPoint);
+  }
+
+  int8_t m_geomType;
+  base::GeoObjectId m_id;
+  size_t m_pointsCount;
+  m2::PointD m_keyPoint;
+};
+}  // namespace
+
 bool Less(FeatureBuilder const & lhs, FeatureBuilder const & rhs)
 {
-  auto const lGeomType = static_cast<int8_t>(lhs.GetGeomType());
-  auto const rGeomType = static_cast<int8_t>(rhs.GetGeomType());
-
-  // may be empty IDs
-  auto const lId = lhs.GetMostGenericOsmId();
-  auto const rId = rhs.GetMostGenericOsmId();
-
-  auto const lPointsCount = lhs.GetPointsCount();
-  auto const rPointsCount = rhs.GetPointsCount();
-
-  auto const lKeyPoint = lhs.GetKeyPoint();
-  auto const rKeyPoint = rhs.GetKeyPoint();
-
-  return std::tie(lGeomType, lId, lPointsCount, lKeyPoint) < std::tie(rGeomType, rId, rPointsCount, rKeyPoint);
+  return OrderKey(lhs) < OrderKey(rhs);
 }
 
 void Order(std::vector<FeatureBuilder> & fbs)
 {
   std::sort(std::begin(fbs), std::end(fbs), Less);
+}
+
+void ForEachFeatureRawFormatOrdered(std::string const & filename, std::function<void(FeatureBuilder && fb)> const & fn)
+{
+  // Happens in tests when the file is empty (no valid Features to emit).
+  if (!Platform::IsFileExistsByFullPath(filename))
+    return;
+
+  std::vector<std::pair<OrderKey, uint64_t>> order;
+  ForEachFeatureRawFormat(filename, [&order](FeatureBuilder && fb, uint64_t pos) { order.emplace_back(fb, pos); });
+  std::sort(order.begin(), order.end());
+
+  FileReader const reader(filename);
+  for (auto const & [_, pos] : order)
+  {
+    ReaderSource<FileReader> src(reader);
+    src.Skip(pos);
+    FeatureBuilder fb;
+    ReadFromSourceRawFormat(src, fb);
+    fn(std::move(fb));
+  }
 }
 
 void OrderTextFileByLine(std::string const & filename)
