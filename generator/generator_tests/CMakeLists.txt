@@ -37,6 +37,7 @@ set(SRC
   osm_o5m_source_test.cpp
   osm_type_test.cpp
   place_processor_tests.cpp
+  polygon_index_test.cpp
   raw_generator_test.cpp
   region_data_tests.cpp
   relation_tags_tests.cpp

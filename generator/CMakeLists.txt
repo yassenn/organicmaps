@@ -151,6 +151,7 @@ set(SRC
   place_processor.hpp
   platform_helpers.cpp
   platform_helpers.hpp
+  polygon_index.hpp
   popular_places_section_builder.cpp
   popular_places_section_builder.hpp
   postcode_points_builder.cpp

@@ -1,5 +1,7 @@
 #include "generator/feature_builder.hpp"
 
+#include "generator/polygon_index.hpp"
+
 #include "routing/routing_helpers.hpp"
 
 #include "indexer/feature_algo.hpp"
@@ -13,10 +15,10 @@
 #include "coding/read_write_utils.hpp"
 
 #include "geometry/mercator.hpp"
-#include "geometry/region2d.hpp"
 
 #include "base/logging.hpp"
 #include "base/math.hpp"
+#include "base/stl_helpers.hpp"
 
 #include <algorithm>
 #include <vector>
@@ -112,20 +114,13 @@ void FeatureBuilder::AssignArea(PointSeq && outline, Geometry const & holes)
   if (holes.empty())
     return;
 
-  PointSeq const & poly = GetOuterGeometry();
-  m2::Region<m2::PointD> rgn(poly.begin(), poly.end());
-
+  // m_polygons is a list, so the outer polygon stays in its place.
+  generator::PolygonIndex const index(GetOuterGeometry());
   for (PointSeq const & points : holes)
   {
     ASSERT(!points.empty(), (*this));
 
-    size_t j = 0;
-    size_t const count = points.size();
-    for (; j < count; ++j)
-      if (!rgn.Contains(points[j]))
-        break;
-
-    if (j == count)
+    if (base::AllOf(points, [&index](m2::PointD const & p) { return index.Contains(p); }))
       m_polygons.push_back(points);
   }
 }
