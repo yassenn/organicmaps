@@ -50,7 +50,7 @@ std::array<size_t, 10> const kAverageSegmentsCount = {
 double constexpr kMetersPerLevel = 3.0;
 
 // Buildings of the outlines pack that are smaller than this on the screen are not drawn.
-double constexpr kMinOutlineSizePx = 6.0;
+double constexpr kMinOutlineSizePx = 3.0;
 
 float MetersToHeight(m2::PointD const & pt, double meters)
 {
@@ -550,6 +550,8 @@ void RuleDrawer::DrawBuildingOutlines()
   double const minSize = kMinOutlineSizePx * m_applyParams.m_vparams.GetVisualScale() / params.m_baseGtoPScale;
   pack->ForEach(m_applyParams.m_tileRect, [&](OutlinesPack::Outline const & building)
   {
+    if (CheckCancelled())
+      return;
     auto const & points = building.m_points;
     m2::RectD rect;
     for (auto const & pt : points)

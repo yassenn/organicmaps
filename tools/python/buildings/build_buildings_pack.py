@@ -3,7 +3,7 @@
 
 The source is the buildings theme of Overture Maps (https://docs.overturemaps.org/guides/buildings, ODbL), read
 right from its public bucket: outlines traced from aerial imagery. Those that come from OpenStreetMap are left out,
-the maps have them already. Needs pyarrow, shapely 2 and numpy.
+the maps have them already. Courtyards are filled. Needs pyarrow, shapely 2 and numpy.
 
   build_buildings_pack.py --release 2026-12-16.0 --out buildings.sctr data/borders/Morocco_*.poly
 

@@ -62,7 +62,8 @@ private:
   uint32_t m_cellsInRow = 0;
   std::unordered_map<uint64_t, CellEntry> m_cells;
 
-  std::mutex m_mutex;
+  mutable std::mutex m_readMutex;
+  std::mutex m_mutex;  // Of the cache.
   // The last used first.
   std::list<std::pair<uint64_t, OutlinesPtr>> m_cache;
 };

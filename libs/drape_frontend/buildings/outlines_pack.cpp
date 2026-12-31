@@ -27,7 +27,7 @@ uint32_t constexpr kOutlinesHeaderSize = 16;
 uint32_t constexpr kCellEntrySize = 16;
 double constexpr kUnitsInCell = 4096.0;
 // The cells are about a kilometre wide: those of a view from close, some hundred KB each in the middle of a city.
-size_t constexpr kMaxCachedCells = 12;
+size_t constexpr kMaxCachedCells = 24;
 
 double Cross(m2::PointD const & a, m2::PointD const & b, m2::PointD const & c)
 {
@@ -95,11 +95,13 @@ void OutlinesPack::ForEach(m2::RectD const & rect, std::function<void(Outline co
     return static_cast<uint32_t>(math::Clamp(std::floor(distance / m_cellSize), 0.0, m_cellsInRow - 1.0));
   };
   // The rows go down, the mercator up.
-  uint32_t const maxX = toCell(rect.maxX() - mercator::Bounds::kMinX);
+  // The right side is not in the rect, and most rects are tiles that end where a cell does.
+  uint32_t const minX = toCell(rect.minX() - mercator::Bounds::kMinX);
+  uint32_t const maxX = std::max(minX, toCell(rect.maxX() - mercator::Bounds::kMinX - m_cellSize * 1e-6));
   uint32_t const maxY = toCell(mercator::Bounds::kMaxY - rect.minY());
   for (uint32_t y = toCell(mercator::Bounds::kMaxY - rect.maxY()); y <= maxY; ++y)
   {
-    for (uint32_t x = toCell(rect.minX() - mercator::Bounds::kMinX); x <= maxX; ++x)
+    for (uint32_t x = minX; x <= maxX; ++x)
     {
       auto const cell = GetCell(x, y);
       if (cell == nullptr)
@@ -124,25 +126,34 @@ OutlinesPack::OutlinesPtr OutlinesPack::GetCell(uint32_t x, uint32_t y)
   if (entry == m_cells.end())
     return nullptr;
 
+  {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    auto const it =
+        std::find_if(m_cache.begin(), m_cache.end(), [key](auto const & cell) { return cell.first == key; });
+    if (it != m_cache.end())
+    {
+      m_cache.splice(m_cache.begin(), m_cache, it);
+      return it->second;
+    }
+  }
+
+  // The other threads do not wait for it. Two of them may decode the same cell, which is rare and harmless.
+  auto cell = Decode(entry->second, x, y);
   std::lock_guard<std::mutex> lock(m_mutex);
-  auto const it = std::find_if(m_cache.begin(), m_cache.end(), [key](auto const & cell) { return cell.first == key; });
-  if (it != m_cache.end())
-  {
-    m_cache.splice(m_cache.begin(), m_cache, it);
-  }
-  else
-  {
-    m_cache.emplace_front(key, Decode(entry->second, x, y));
-    if (m_cache.size() > kMaxCachedCells)
-      m_cache.pop_back();
-  }
-  return m_cache.front().second;
+  m_cache.emplace_front(key, cell);
+  if (m_cache.size() > kMaxCachedCells)
+    m_cache.pop_back();
+  return cell;
 }
 
 OutlinesPack::OutlinesPtr OutlinesPack::Decode(CellEntry const & entry, uint32_t x, uint32_t y) const
 {
   std::string packed(entry.m_size, '\0');
-  m_reader->Read(entry.m_offset, packed.data(), packed.size());
+  {
+    // The readers of files have a cache of pages without a lock.
+    std::lock_guard<std::mutex> lock(m_readMutex);
+    m_reader->Read(entry.m_offset, packed.data(), packed.size());
+  }
   std::string bytes;
   coding::ZLib::Inflate const inflate(coding::ZLib::Inflate::Format::ZLib);
   // The file comes with the app, see the error handling policy: a broken one may crash.
