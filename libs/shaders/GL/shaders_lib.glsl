@@ -34,6 +34,8 @@ const float kTerrainLayersDepth = 1.0 / 128.0;
 const float kTerrainAreaDistance = 0.97;
 // The price of the difference: close to the eye a line that should be under an area is drawn over it.
 const float kTerrainLineDistance = 0.96;
+// A shadow is wide and lies on the ground, that is not as even as it is.
+const float kTerrainShadowDistance = 0.9;
 // How much lower than the ground a tunnel is, in the units of the texels: the ends of bridges are not.
 const float kTerrainTunnelDepth = 6.0;
 // Of the tilted map: nothing is nearer to the eye or further from it, see ScreenBase::SetRotationAngle().
@@ -44,6 +46,7 @@ const float kTerrainDepthOff = 0.0;
 const float kTerrainDepthArea = 1.0;
 const float kTerrainDepthLine = 2.0;
 const float kTerrainDepthTunnel = 3.0;
+const float kTerrainDepthShadow = 4.0;
 // The ground itself, see terrain_shade.vsh.glsl.
 const float kTerrainDepthSurface = 4.0;
 float g_terrainDepth = kTerrainDepthOff;
@@ -143,6 +146,16 @@ float terrainRampDepth(float depth, vec4 row0, float metres)
   return depth + 0.6 * kTerrainLayerDepth * clamp(abs(metres) - 0.5, 0.0, 1.0);
 }
 
+// The depth of the route when the depth of the map is still there: over its road, under the bridges that are over it.
+// |depth| is its own, up to a few hundreds. Right after its terrainRoadZ().
+float terrainRouteDepth(float depth, vec4 row0, float hidden)
+{
+  if (hidden <= 0.0 || row0.w == 0.0)
+    return depth;
+  // Over the ramps and under the mouths of the tunnels. On a bridge over all.
+  return 945.0 + min(0.1 * depth, 35.0) + 4.0 * kTerrainLayerDepth * smoothstep(3.0, 5.0, -g_terrainUnder);
+}
+
 // Whether a tunnel is between the route and the eye, and how much of the route is not seen there. It would look as if it
 // went up over the mouth. Deep in a mountain it is only faint. Right after its terrainRoadZ() gave |z| at |pos|.
 vec2 terrainTunnelCover(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direction, vec2 z,
@@ -152,6 +165,10 @@ vec2 terrainTunnelCover(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, fl
   float under = g_terrainUnder;
   if (hidden <= 0.0 || row0.w == 0.0 || under <= 4.0)
     return vec2(0.0);
+  // The eye is where x, y and w of the transformation are 0.
+  mat3 toEye = mat3(pivotTransform[0].xyw, pivotTransform[1].xyw, pivotTransform[2].xyw);
+  vec3 road = vec3(pos, z.x);
+  vec3 way = -(inverse(toEye) * pivotTransform[3].xyw) - road;
   float tunnel = g_terrainTunnel;
   float depthKind = g_terrainDepth;
   // A little ahead and a little behind: where a tunnel ends it is a half, however the texels are.
@@ -162,10 +179,6 @@ vec2 terrainTunnelCover(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, fl
   terrainRoadZ(tex, row0, row1, pos - along, direction);
   float around = 0.5 * (ahead + g_terrainTunnel);
   tunnel = abs(ahead - g_terrainTunnel) > 0.5 ? around : max(tunnel, around);
-  // The eye is where x, y and w of the transformation are 0.
-  mat3 toEye = mat3(pivotTransform[0].xyw, pivotTransform[1].xyw, pivotTransform[2].xyw);
-  vec3 road = vec3(pos, z.x);
-  vec3 way = -(inverse(toEye) * pivotTransform[3].xyw) - road;
   // To where the ray comes out of the ground.
   way *= clamp((z.y - z.x) / min(way.z, -0.001), 0.0, 1.0);
   const int kSamples = 6;
@@ -199,6 +212,8 @@ vec4 applyPivotTransform(vec4 pivot, mat4 pivotTransform, float pivotRealZ)
       distance *= kTerrainAreaDistance;
     else if (g_terrainDepth == kTerrainDepthLine)
       distance *= kTerrainLineDistance;
+    else if (g_terrainDepth == kTerrainDepthShadow)
+      distance *= kTerrainShadowDistance;
     distance = clamp(distance, kTerrainNear, kTerrainFar);
     float depth = ((kTerrainFar + kTerrainNear) - 2.0 * kTerrainFar * kTerrainNear / distance) /
                   (kTerrainFar - kTerrainNear);

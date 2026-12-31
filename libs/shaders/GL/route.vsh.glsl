@@ -47,8 +47,10 @@ void main()
   }
   v_length = vec3(len, u_routeParams.z);
   v_color = a_color;
+  float hidden = abs(u_routeParams.w) - 1.0;
+  float depth = terrainRouteDepth(a_position.z, u_terrainRow0, hidden);
   v_cover = terrainTunnelCover(u_terrainTex, u_terrainRow0, u_terrainRow1, heightPos, direction, z, u_pivotTransform,
-                                   abs(u_routeParams.w) - 1.0);
-  vec4 pos = vec4(transformedAxisPos, a_position.z, 1.0) * u_projection;
+                               hidden);
+  vec4 pos = vec4(transformedAxisPos, depth, 1.0) * u_projection;
   gl_Position = applyPivotTransform(pos, u_pivotTransform, z.x);
 }

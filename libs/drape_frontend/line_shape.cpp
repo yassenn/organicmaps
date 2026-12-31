@@ -223,9 +223,23 @@ public:
   void SubmitSides(glsl::vec2 const & p1, glsl::vec2 const & p2, glsl::vec2 const & leftNormal)
   {
     using Sides = LineViewParams::Sides;
-    if (m_params.m_sides != Sides::Ramp && m_params.m_sides != Sides::Bridge)
+    if (m_params.m_sides == Sides::None)
       return;
     glsl::vec2 const left = GetHalfWidth() * leftNormal;
+    if (m_params.m_sides == Sides::Tunnel)
+    {
+      // What is around the camera when it or the car is in the tunnel. Its depth is made by the shader.
+      SubmitSideQuad(p1, p2, 0.0f, {-left, RoomBottom}, {left, RoomBottom});
+      SubmitSideQuad(p1, p2, 0.0f, {-left, RoomTop}, {-left, RoomBottom});
+      SubmitSideQuad(p1, p2, 0.0f, {left, RoomBottom}, {left, RoomTop});
+      ForEachRegularly(p1, p2, kLampDistance, [&](glsl::vec2 const & p, glsl::vec2 const & tangent)
+      {
+        glsl::vec2 const half = 0.5f * kLampLength * tangent;
+        SubmitSideQuad(p - half, p + half, 0.0f, {-left, LampTop}, {-left, LampBottom});
+        SubmitSideQuad(p - half, p + half, 0.0f, {left, LampBottom}, {left, LampTop});
+      });
+      return;
+    }
     auto const submitWalls = [&](float depth, SidePoint atRoad, SidePoint away)
     {
       SubmitSideQuad(p1, p2, depth, {-left, away}, {-left, atRoad});
@@ -236,13 +250,71 @@ public:
     if (m_params.m_sides == Sides::Ramp)
     {
       submitWalls(depth, WallAtRoad, WallAtGround);
+      // Over all roads on the ground, under the ones that are raised, see terrainRampDepth() in shaders_lib.glsl.
+      float constexpr kUnderRamps = 0.6f * drule::kLayerPriorityRange - kUnderLayer;
+      SubmitShadow(p1, p2, left, kUnderRamps);
+      SubmitPiers(p1, p2, left, kUnderRamps + kPierDepth);
       return;
     }
     float const layer = GetLayerDepth(m_params.m_depth);
-    SubmitSideQuad(p1, p2, layer - kUnderLayer, {-left, Shadow}, {left, Shadow});
+    SubmitShadow(p1, p2, left, layer - kUnderLayer);
+    SubmitPiers(p1, p2, left, layer - kUnderLayer + kPierDepth);
     float const railsDepth = layer + drule::kLayerPriorityRange - kUnderLayer;
     submitWalls(railsDepth, RailTop, BridgeBottom);
     submitWalls(railsDepth, RailBottom, RailTop);
+  }
+
+  void SubmitShadow(glsl::vec2 const & p1, glsl::vec2 const & p2, glsl::vec2 const & left, float depth)
+  {
+    SubmitSideQuad(p1, p2, depth, {-left, Shadow}, {left, Shadow});
+    // Where the line turns there is a gap at the outer side, the inner one of the two is not drawn.
+    if (m_isShadowBegun && left != m_shadowLeft)
+    {
+      // Not in the very middle, where there is no direction.
+      float constexpr kMiddle = 0.01f;
+      auto const add = [&](glsl::vec2 const & n1, glsl::vec2 const & n2, glsl::vec2 const & n3)
+      {
+        for (auto const & normal : {n1, n2, n3, n3})
+          m_sides.emplace_back(glsl::vec3(p1, depth), TNormal(normal, Shadow), m_colorCoord);
+      };
+      add(kMiddle * left, m_shadowLeft, left);
+      add(-kMiddle * left, -left, -m_shadowLeft);
+    }
+    m_isShadowBegun = true;
+    m_shadowLeft = left;
+  }
+
+  /// Boxes across the road at regular distances, under its middle.
+  void SubmitPiers(glsl::vec2 const & p1, glsl::vec2 const & p2, glsl::vec2 const & left, float depth)
+  {
+    ForEachRegularly(p1, p2, kPierDistance, [&](glsl::vec2 const & p, glsl::vec2 const & tangent)
+    {
+      glsl::vec2 const across = kPierWidth * left;
+      glsl::vec2 const along = kPierThickness * GetHalfWidth() * tangent;
+      auto const face = [&](glsl::vec2 const & right, glsl::vec2 const & left, float light)
+      {
+        for (auto const point : {PierBottom, PierTop})
+          for (auto const & normal : {right, left})
+            m_sides.emplace_back(glsl::vec3(p, depth), TNormal(normal, point + light), m_colorCoord);
+      };
+      // The ones that are seen from the back are not drawn.
+      face(-across - along, across - along, kFloor);
+      face(across + along, -across + along, kFloor);
+      face(across - along, across + along, 0.0f);
+      face(-across + along, -across - along, 0.0f);
+    });
+  }
+
+  /// Calls |fn| with the points at every |distance| of the line, |p1|, |p2| is its next part.
+  template <typename Fn>
+  void ForEachRegularly(glsl::vec2 const & p1, glsl::vec2 const & p2, float distance, Fn && fn)
+  {
+    float const length = glsl::length(p2 - p1);
+    glsl::vec2 const tangent = (p2 - p1) / length;
+    float at = m_toNext < 0.0f ? 0.5f * distance : m_toNext;
+    for (; at < length; at += distance)
+      fn(p1 + at * tangent, tangent);
+    m_toNext = at - length;
   }
 
   /// The mouth of a tunnel at its end |p|, |tangent| goes into the tunnel.
@@ -293,6 +365,15 @@ private:
   static float constexpr kSideDepth = 0.5f;
   // Over everything of a layer, and under the next one.
   static float constexpr kUnderLayer = 15.0f;
+  // Over the shadow.
+  static float constexpr kPierDepth = 5.0f;
+  // About 40 metres in Morocco and Spain.
+  static float constexpr kPierDistance = 0.00045f * kShapeCoordScalar;
+  static float constexpr kLampDistance = 0.00012f * kShapeCoordScalar;
+  static float constexpr kLampLength = 0.00003f * kShapeCoordScalar;
+  // Of the half width of the road.
+  static float constexpr kPierWidth = 0.6f;
+  static float constexpr kPierThickness = 0.15f;
 
   /// Synchronized with road_side.vsh.glsl.
   enum SidePoint : uint8_t
@@ -312,9 +393,15 @@ private:
     FarBottomLeft,
     FarTopLeft,
     FarBottomRight,
-    FarTopRight
+    FarTopRight,
+    PierBottom,
+    PierTop,
+    RoomBottom,
+    RoomTop,
+    LampBottom,
+    LampTop
   };
-  // Added to a point of the inside that is of the floor.
+  // Added to a point of the inside that is of the floor, and to one of a pier that is brighter.
   static float constexpr kFloor = 0.25f;
 
   static float GetLayerDepth(float depth)
@@ -360,6 +447,11 @@ private:
 private:
   TCapBuffer m_capGeometry;
   gpu::VBUnknownSizeT<gpu::LineVertex> m_sides;
+  // To the next pier or lamp, negative before the first one.
+  float m_toNext = -1.0f;
+  // The one of the last part of the line.
+  glsl::vec2 m_shadowLeft{0.0f, 0.0f};
+  bool m_isShadowBegun = false;
 };
 
 class SimpleSolidLineBuilder : public BaseLineBuilder<gpu::AreaVertex>

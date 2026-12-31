@@ -469,6 +469,12 @@ dp::Color RouteRenderer::GetArrowMaskColor(RouteType routeType, double baseDista
   return dp::Color::Transparent();
 }
 
+bool RouteRenderer::NeedsMapDepth() const
+{
+  return m_followingEnabled && std::ranges::all_of(m_subroutes, [this](SubrouteInfo const & info)
+  { return GetHiddenInTunnels(info) > 0.0f; });
+}
+
 float RouteRenderer::GetHiddenInTunnels(SubrouteInfo const & subrouteInfo) const
 {
   // The passages for pedestrians have no mouths.
@@ -616,7 +622,9 @@ void RouteRenderer::RenderSubrouteMarkers(ref_ptr<dp::GraphicsContext> context, 
   frameValues.SetTo(params);
   auto const mv = AdjustedScreen(screen, subrouteInfo.m_markersData->m_pivot).GetShapeModelView();
   params.m_modelView = glsl::make_mat4(mv.m_data);
-  params.m_routeParams = glsl::vec4(currentHalfWidth, dist, 0.0f, 0.0f);
+  // Over everything of the map, see NeedsMapDepth().
+  params.m_routeParams = glsl::vec4(currentHalfWidth, dist, 0.0f,
+                                    GetHiddenInTunnels(subrouteInfo) > 0.0f ? 0.8f * dp::kMaxDepth : 0.0f);
   params.m_angleCosSin =
       glsl::vec2(static_cast<float>(cos(screen.GetAngle())), static_cast<float>(sin(screen.GetAngle())));
 

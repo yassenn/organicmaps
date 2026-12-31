@@ -91,6 +91,8 @@ public:
   void SetMarkerDistanceBehind(double distance);
   /// How much of the route is not seen in the tunnels of the 3D terrain: from 0 to 1.
   void SetHiddenInTunnels(double hidden) { m_hiddenInTunnels = static_cast<float>(hidden); }
+  /// Whether the bridges of the map cover the route that goes under them, by the depth that the map has left.
+  bool NeedsMapDepth() const;
   void SetFollowingEnabled(bool enabled);
 
   void AddPreviewSegment(dp::DrapeID id, PreviewInfo && info);

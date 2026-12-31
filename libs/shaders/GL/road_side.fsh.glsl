@@ -25,6 +25,9 @@ layout (binding = 0) uniform UBO
 
 void main()
 {
+  // Where there is no shadow nothing is hidden by it.
+  if (v_shade.y < 0.01)
+    discard;
 #ifdef ENABLE_VTF
   LOW_P vec4 color = v_color;
 #else

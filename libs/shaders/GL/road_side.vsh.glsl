@@ -49,12 +49,20 @@ const int kFarBottomLeft = 12;
 const int kFarTopLeft = 13;
 const int kFarBottomRight = 14;
 const int kFarTopRight = 15;
+const int kPierBottom = 16;
+const int kPierTop = 17;
+const int kRoomBottom = 18;
+const int kRoomTop = 19;
+const int kLampBottom = 20;
+const int kLampTop = 21;
 
-const float kBridgeMetres = 2.0;
-const float kRailMetres = 1.2;
+const float kBridgeMetres = 1.0;
+const float kRailMetres = 0.5;
 const float kBeamMetres = 2.0;
 const float kParapetMetres = 1.0;
 const float kFrameScale = 1.14;
+// Under a lower one there is no room to see through.
+const float kMinPierMetres = 3.0;
 // How far one sees into a tunnel, in the half widths of its road.
 const float kInsideWidths = 10.0;
 const float kMinDistance = 0.05;
@@ -63,11 +71,23 @@ const float kInsideDarkness = 1.7;
 const float kMinMouthMetres = 4.0;
 // Deeper is a line of a tunnel that ends inside of a mountain, where the next one begins.
 const float kMaxMouthMetres = 25.0;
+// The tunnel around the camera, when u_interpolation is 0: how far its walls go up over the camera, of the height of the camera over the road.
+const float kRoomOverEye = 0.6;
+// It is over all layers of the map, and there what is nearer is over what is farther.
+const float kRoomDepth = 10000.0;
+const float kRoomNearDepth = 20000.0;
+const float kRoomNearDistance = 0.1;
+const float kLampDepth = 50.0;
+const float kRoomDarkness = 0.12;
+const float kRoomMetres = 5.0;
+// How far beside the camera a tunnel can be to be the one around it, and how much more where it goes elsewhere.
+const float kRoomWidths = 1.8;
+const float kRoomTurnTexels = 60.0;
 // The shadow is wider than the bridge, and the frame than the mouth.
 const float kShadowScale = 1.3;
 
-// What is built around a road that is not on the ground: the walls of a ramp or of a cutting, a bridge with its rails
-// and its shadow, the mouth of a tunnel.
+// What is built around a road that is not on the ground: the walls of a cutting, the deck of a ramp or a bridge with
+// its piers, rails and shadow, the mouth of a tunnel.
 void main()
 {
   int point = int(a_normal.z + 0.5);
@@ -85,9 +105,6 @@ void main()
   vec2 z = terrainRoadZ(u_terrainTex, u_terrainRow0, u_terrainRow1, axis, direction);
   float roadZ = z.x;
   v_shade = vec2(0.0);
-  // Nothing is drawn of a shadow right under the bridge.
-  if (point == kShadow && g_terrainUnder >= -0.3)
-    pos.xy = axis;
   if (u_terrainRow0.w != 0.0)
   {
     // Up is negative, and a unit of the texels is half a metre.
@@ -111,9 +128,13 @@ void main()
       if (depth > 0.0)
         groundZ = min(groundZ, roadZ);
       groundZ = mix(roadZ, groundZ, smoothstep(0.3, 1.0, abs(depth)));
+      // What goes up is a deck on piers, open underneath like the bridge that it leads to.
       if (point == kWallAtGround)
-        z.x = groundZ;
-      v_shade = vec2((point == kWallAtGround) == (groundZ < roadZ) ? 1.0 : 0.4, 1.0);
+        z.x = min(groundZ, roadZ + kBridgeMetres * metre);
+      if (groundZ < roadZ)
+        v_shade = vec2(point == kWallAtGround ? 1.0 : 0.4, 1.0);
+      else
+        v_shade = vec2(point == kWallAtGround ? 0.5 : 0.9, 1.0);
     }
     else if (point == kBridgeBottom)
     {
@@ -126,9 +147,67 @@ void main()
         z.x -= kRailMetres * metre;
       v_shade = vec2(point == kRailTop ? 1.35 : 1.0, 1.0);
     }
+    else if (point >= kRoomBottom)
+    {
+      // The camera is higher than the tunnel is, so its walls go up beside it.
+      mat3 toEye = mat3(u_pivotTransform[0].xyw, u_pivotTransform[1].xyw, u_pivotTransform[2].xyw);
+      vec3 eye = -(inverse(toEye) * u_pivotTransform[3].xyw);
+      // Not the one of the other direction, which is beside. Where this one turns it may be far from the camera.
+      mat2 toTexels = transpose(mat2(u_terrainRow0.xy, u_terrainRow1.xy));
+      vec2 across = toTexels * (pos.xy - axis);
+      vec2 fromAxis = toTexels * (eye.xy - axis);
+      vec2 way = normalize(toTexels * eye.xy);
+      float halfWidth = length(across);
+      across /= max(halfWidth, 0.0001);
+      inside = u_interpolation < 0.5 &&
+               abs(dot(fromAxis, across)) < kRoomWidths * halfWidth + kRoomTurnTexels * abs(dot(way, across));
+      float up = (1.0 + kRoomOverEye) * max(roadZ - eye.z, kRoomMetres * metre);
+      float roomZ = roadZ;
+      v_shade = vec2(0.6, 1.0);
+      if (point == kRoomTop)
+      {
+        roomZ -= up;
+        v_shade.x = 0.25;
+      }
+      else if (point >= kLampBottom)
+      {
+        roomZ -= (point == kLampTop ? 0.44 : 0.4) * up;
+        v_shade.x = 1.7;
+      }
+      if (inside)
+      {
+        insidePos = u_pivotTransform * vec4(pos.xy, roomZ, 1.0);
+        float lampDepth = point >= kLampBottom ? kLampDepth : 0.0;
+        float farZ = (vec4(edgePos, kRoomDepth + lampDepth, 1.0) * u_projection).z;
+        float nearZ = (vec4(edgePos, kRoomNearDepth + lampDepth, 1.0) * u_projection).z;
+        insidePos.z = farZ * insidePos.w + (nearZ - farZ) * kRoomNearDistance;
+        // The same as in applyPivotTransform(), for something that is over everything.
+        if (u_terrainRow0.w > 0.0)
+          insidePos.z = insidePos.z * kTerrainLayersDepth - (1.0 - 2.5 * kTerrainLayersDepth) * insidePos.w;
+#ifdef VULKAN
+        insidePos.y = -insidePos.y;
+        insidePos.z = 0.5 * (insidePos.z + insidePos.w);
+#endif
+        if (point < kLampBottom)
+          v_shade.x *= exp(-kRoomDarkness * max(insidePos.w, 0.0));
+      }
+      else
+      {
+        pos.xy = axis;
+      }
+    }
+    else if (point >= kPierBottom)
+    {
+      if (depth > -kMinPierMetres)
+        pos.xy = axis;
+      z.x = point == kPierBottom ? z.y : roadZ + kBridgeMetres * metre;
+      v_shade = vec2((point == kPierBottom ? 0.72 : 0.6) * (fract(a_normal.z) > 0.1 ? 1.2 : 1.0), 1.0);
+    }
     else if (point == kShadow)
     {
       z.x = z.y;
+      if (g_terrainDepth != kTerrainDepthOff)
+        g_terrainDepth = kTerrainDepthShadow;
       v_shade = vec2(0.0, 0.5 * clamp(-0.25 * depth, 0.0, 1.0));
     }
     else

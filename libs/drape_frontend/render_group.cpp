@@ -99,6 +99,10 @@ void RenderGroup::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::Prog
   {
     m_params.m_contrastGamma = glsl::vec2(glyphParams.m_contrast, glyphParams.m_gamma);
   }
+  else if (program == gpu::Program::RoadSide)
+  {
+    m_params.m_interpolation = frameValues.m_isInTunnel ? 0.0f : 1.0f;
+  }
 
   mng->GetParamsSetter()->Apply(context, programPtr, m_params);
   for (auto & renderBucket : m_renderBuckets)

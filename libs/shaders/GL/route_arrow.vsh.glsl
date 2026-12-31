@@ -39,9 +39,10 @@ void main()
                                                     u_modelView, length(norm));
   }
   v_colorTexCoords = a_colorTexCoords;
-  vec4 pos = vec4(transformedAxisPos, a_position.z, 1.0) * u_projection;
   vec2 z = terrainRoadZ(u_terrainTex, u_terrainRow0, u_terrainRow1, heightPos, a_position.w - 1.0);
+  float hidden = abs(u_routeParams.w) - 1.0;
+  vec4 pos = vec4(transformedAxisPos, terrainRouteDepth(a_position.z, u_terrainRow0, hidden), 1.0) * u_projection;
   v_cover = terrainTunnelCover(u_terrainTex, u_terrainRow0, u_terrainRow1, heightPos, a_position.w - 1.0, z,
-                                   u_pivotTransform, abs(u_routeParams.w) - 1.0);
+                               u_pivotTransform, hidden);
   gl_Position = applyPivotTransform(pos, u_pivotTransform, z.x);
 }
