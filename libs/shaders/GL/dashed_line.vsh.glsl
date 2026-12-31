@@ -29,6 +29,9 @@ void main()
   vec2 normal = a_normal.xy;
   float halfWidth = length(normal) * u_lineWidthScale;
   vec2 transformedAxisPos = (vec4(a_position.xy, 0.0, 1.0) * u_modelView).xy;
+  // Level from side to side: the height is the one of the axis.
+  vec2 z = terrainRoadZ(u_terrainTex, u_terrainRow0, u_terrainRow1, (vec4(transformedAxisPos, 0.0, 1.0) * u_projection).xy,
+                        terrainDirection(a_normal.xy));
   if (halfWidth != 0.0)
   {
     transformedAxisPos = calcLineTransformedAxisPos(transformedAxisPos, a_position.xy + normal,
@@ -38,7 +41,6 @@ void main()
   v_colorTexCoord = a_colorTexCoord;
   v_maskTexCoord = vec2(a_maskTexCoord.y + uOffset * a_maskTexCoord.z, a_maskTexCoord.w);
   //v_halfLength = vec2(sign(a_normal.z) * halfWidth, abs(a_normal.z));
-  vec4 pos = vec4(transformedAxisPos, a_position.z, 1.0) * u_projection;
-  gl_Position = applyPivotTransform(pos, u_pivotTransform,
-                                    terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, pos.xy, terrainDirection(a_normal.xy)));
+  vec4 pos = vec4(transformedAxisPos, terrainRampDepth(a_position.z, u_terrainRow0, z), 1.0) * u_projection;
+  gl_Position = applyPivotTransform(pos, u_pivotTransform, z.x);
 }

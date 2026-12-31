@@ -33,13 +33,19 @@ layout (binding = 1) uniform sampler2D u_colorTex;
 void main()
 {
   vec4 p = vec4(a_position, 1) * u_modelView;
+  // The radius, and the direction of the line times kDirectionStep, see line_shape.cpp.
+  const float kDirectionStep = 1024.0;
+  float direction = floor(a_normal.z / kDirectionStep);
+  float radius = a_normal.z - direction * kDirectionStep;
+  // As the line of this join: see line.vsh.glsl.
+  vec2 z = terrainRoadZ(u_terrainTex, u_terrainRow0, u_terrainRow1, (p * u_projection).xy, direction - 0.5);
+  p.z = (vec4(0.0, 0.0, terrainRampDepth(a_position.z, u_terrainRow0, z), 1.0) * u_modelView).z;
   vec4 pos = vec4(a_normal.xy * u_lineWidthScale, 0, 0) + p;
-  gl_Position = applyPivotTransform(pos * u_projection, u_pivotTransform,
-                                    terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, (pos * u_projection).xy, kTerrainGround));
+  gl_Position = applyPivotTransform(pos * u_projection, u_pivotTransform, z.x);
 #ifdef ENABLE_VTF
   v_color = texture(u_colorTex, a_colorTexCoords);
 #else
   v_colorTexCoords = a_colorTexCoords;
 #endif
-  v_radius = a_normal;
+  v_radius = vec3(a_normal.xy, radius);
 }

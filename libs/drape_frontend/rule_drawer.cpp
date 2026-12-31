@@ -350,6 +350,23 @@ void RuleDrawer::ProcessAreaAndPointStyle(FeatureType & f, Stylist const & s)
   }
 }
 
+float RuleDrawer::GetRoadSideHeight(FeatureType & f) const
+{
+  // Of a bridge only its own thickness is seen: under it is the other road.
+  float constexpr kBridgeMetres = 1.2f;
+  // Of a ramp everything down to the ground, and more than any ramp has.
+  float constexpr kRampMetres = 100.0f;
+
+  if (m_zoomLevel < kRampsZoomLevel)
+    return 0.0f;
+  feature::TypesHolder const types(f);
+  using ftypes::HighwayClass;
+  auto const highwayClass = ftypes::GetHighwayClass(types);
+  if (highwayClass <= HighwayClass::Undefined || highwayClass > HighwayClass::Service || m_isTunnel(types))
+    return 0.0f;
+  return m_isBridgeOrTunnel(types) ? kBridgeMetres : kRampMetres;
+}
+
 void RuleDrawer::ProcessLineStyle(FeatureType & f, Stylist const & s)
 {
   bool const isIsoline = m_isIsoline(f);
@@ -357,7 +374,10 @@ void RuleDrawer::ProcessLineStyle(FeatureType & f, Stylist const & s)
   applyGeom.BuildGeometry(m_zoomLevel, isIsoline);
 
   if (applyGeom.HasGeometry())
+  {
+    applyGeom.SetSideHeight(GetRoadSideHeight(f));
     applyGeom.ProcessLineRules(s.m_lineRules, isIsoline);
+  }
 
   if (s.m_pathtextRule || s.m_shieldRule)
   {

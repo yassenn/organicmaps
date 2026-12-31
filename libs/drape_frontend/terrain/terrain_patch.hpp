@@ -10,11 +10,13 @@
 
 namespace df
 {
-/// A tunnel or a bridge: a line that keeps its own heights instead of following the ground.
+/// A tunnel, a bridge or a ramp: a line that keeps its own heights instead of following the ground.
 struct TerrainStructure
 {
   std::vector<m2::PointD> m_points;  // Mercator.
   std::vector<float> m_heights;  // Metres above the sea at every point.
+  /// A line on the ground beside another one, without heights: it takes the ground back from what goes along it.
+  bool m_isGround = false;
 };
 
 /// A square of ground heights in the mercator axes: what the shaders lift the map with (shaders_lib.glsl,

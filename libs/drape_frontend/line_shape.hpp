@@ -30,6 +30,10 @@ public:
   virtual dp::RenderState GetCapState() = 0;
   virtual ref_ptr<void> GetCapData() = 0;
   virtual uint32_t GetCapSize() = 0;
+
+  virtual dp::RenderState GetSidesState() = 0;
+  virtual ref_ptr<void> GetSidesData() = 0;
+  virtual uint32_t GetSidesSize() = 0;
 };
 
 class LineShape : public MapShape

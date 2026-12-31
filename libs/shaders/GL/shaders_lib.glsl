@@ -18,6 +18,11 @@ const float kTerrainLastTexel = 511.0;
 // the fine square where its heights go over into the coarse ones.
 const float kTerrainFarTexels = 16.0;
 const float kTerrainBlendTexels = 48.0;
+// As far from the axis of a road nothing has its height any more: see kStructureHalfWidth of terrain_patch.cpp, and
+// a texel for the filter.
+const float kTerrainBesideTexels = 2.7;
+// Synchronized with drule::kLayerPriorityRange.
+const float kTerrainLayerDepth = 1000.0;
 
 // With the 3D terrain whose mountains hide what is behind them (the sign of the unit of height tells it, see
 // terrainZ()) the depth of a vertex is its distance from the eye, and the depth of the map layers is only a small
@@ -50,9 +55,11 @@ float terrainDirection(vec2 normal)
   return fract(atan(normal.x, -normal.y) / 3.14159265) * kTerrainDirections;
 }
 
-float terrainTexelHeight(HIGH_P sampler2D tex, ivec2 coords, float direction)
+// The height of what goes in |direction|, and of the ground.
+vec2 terrainTexelHeight(HIGH_P sampler2D tex, ivec2 coords, float direction)
 {
   ivec4 t = ivec4(texelFetch(tex, coords, 0) * 255.0 + 0.5);
+  float ground = float(t.r | ((t.g & 63) << 8));
   int structure = t.a >> 4;
   if (direction >= 0.0 && structure != 0)
   {
@@ -62,39 +69,39 @@ float terrainTexelHeight(HIGH_P sampler2D tex, ivec2 coords, float direction)
     {
       float height = float((t.g >> 6) | (t.b << 2) | ((t.a & 15) << 10));
       // A tunnel is seen through its mountain.
-      if (g_terrainDepth != kTerrainDepthOff && height + kTerrainTunnelDepth < float(t.r | ((t.g & 63) << 8)))
+      if (g_terrainDepth != kTerrainDepthOff && height + kTerrainTunnelDepth < ground)
         g_terrainDepth = kTerrainDepthTunnel;
-      return height;
+      return vec2(height, ground);
     }
   }
-  return float(t.r | ((t.g & 63) << 8));
+  return vec2(ground);
 }
 
 // The height at |texel| of the square of texels that begins at the row |firstRow| of the texture.
-float terrainHeight(HIGH_P sampler2D tex, vec2 texel, int firstRow, float direction)
+vec2 terrainHeight(HIGH_P sampler2D tex, vec2 texel, int firstRow, float direction)
 {
   vec2 uv = clamp(texel, 0.0, kTerrainLastTexel);
   ivec2 i = min(ivec2(uv), ivec2(kTerrainLastTexel) - 1);
   vec2 f = uv - vec2(i);
   i.y += firstRow;
-  float bottom = mix(terrainTexelHeight(tex, i, direction),
-                     terrainTexelHeight(tex, i + ivec2(1, 0), direction), f.x);
-  float top = mix(terrainTexelHeight(tex, i + ivec2(0, 1), direction),
-                  terrainTexelHeight(tex, i + ivec2(1, 1), direction), f.x);
+  vec2 bottom = mix(terrainTexelHeight(tex, i, direction),
+                    terrainTexelHeight(tex, i + ivec2(1, 0), direction), f.x);
+  vec2 top = mix(terrainTexelHeight(tex, i + ivec2(0, 1), direction),
+                 terrainTexelHeight(tex, i + ivec2(1, 1), direction), f.x);
   return mix(bottom, top, f.y);
 }
 
-// Normalized z of the ground, or of what goes in |direction|, at |pos| of the map plane.
+// Normalized z of what goes in |direction|, and of the ground, at |pos| of the map plane.
 // |row0| and |row1| are the rows of the transformation from |pos| to the texels, then z in a unit of height and
 // the height of the map plane.
-float terrainZ(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direction)
+vec2 terrainRoadZ(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direction)
 {
   if (row0.w == 0.0)
-    return 0.0;
+    return vec2(0.0);
   if (row0.w > 0.0)
     g_terrainDepth = direction >= 0.0 ? kTerrainDepthLine : kTerrainDepthArea;
   vec2 texel = vec2(dot(row0.xy, pos) + row0.z, dot(row1.xy, pos) + row1.z) - 0.5;
-  float height = 0.0;
+  vec2 height = vec2(0.0);
   // How deep in the square of the fine texels, which are for what is near.
   float inside = min(min(texel.x, texel.y), kTerrainLastTexel - max(texel.x, texel.y));
   if (inside > 0.0)
@@ -105,10 +112,26 @@ float terrainZ(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direc
     // have the same center, and the heights of one square go over into the ones of the other.
     vec2 farTexel = (texel + 0.5 - 0.5 * (kTerrainLastTexel + 1.0)) / kTerrainFarTexels +
                     0.5 * (kTerrainLastTexel + 1.0) - 0.5;
-    float farHeight = terrainHeight(tex, farTexel, int(kTerrainLastTexel) + 1, kTerrainGround);
+    vec2 farHeight = terrainHeight(tex, farTexel, int(kTerrainLastTexel) + 1, kTerrainGround);
     height = mix(farHeight, height, smoothstep(0.0, kTerrainBlendTexels, inside));
   }
-  return max((row1.w - height) * abs(row0.w), -kTerrainMaxRise);
+  return max((row1.w - height) * abs(row0.w), vec2(-kTerrainMaxRise));
+}
+
+// Normalized z of the ground, or of what goes in |direction|, at |pos| of the map plane.
+float terrainZ(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direction)
+{
+  return terrainRoadZ(tex, row0, row1, pos, direction).x;
+}
+
+// The order of the layers is the order of the roads that cross, but a ramp is on the layer of the ground: it is
+// put over what is beside it. |depth| is the one of a line, |z| is from terrainRoadZ() with the same |row0|.
+float terrainRampDepth(float depth, vec4 row0, vec2 z)
+{
+  if (row0.w == 0.0 || depth < 0.0 || depth >= kTerrainLayerDepth)
+    return depth;
+  // From half a metre on, fully from a metre and a half. The unit of height is half a metre.
+  return depth + 0.9 * kTerrainLayerDepth * clamp(0.5 * abs(z.x - z.y) / abs(row0.w) - 0.5, 0.0, 1.0);
 }
 
 // This function applies a 2D->3D transformation matrix |pivotTransform| to |pivot|.

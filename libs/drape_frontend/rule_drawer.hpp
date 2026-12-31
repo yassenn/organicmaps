@@ -50,6 +50,8 @@ public:
 
 private:
   void ProcessAreaAndPointStyle(FeatureType & f, Stylist const & s);
+  /// See LineViewParams::m_sideHeight.
+  float GetRoadSideHeight(FeatureType & f) const;
   void ProcessLineStyle(FeatureType & f, Stylist const & s);
   void ProcessPointStyle(FeatureType & f, Stylist const & s);
 
@@ -84,6 +86,7 @@ private:
   ftypes::IsBuildingPartChecker const & m_isBuildingPart = ftypes::IsBuildingPartChecker::Instance();
   ftypes::IsBuildingChecker const & m_isBuilding = ftypes::IsBuildingChecker::Instance();
   ftypes::IsBridgeOrTunnelChecker m_isBridgeOrTunnel;
+  ftypes::IsTunnelChecker m_isTunnel;
   ftypes::IsMwmBorderChecker const & m_isMwmBorder = ftypes::IsMwmBorderChecker::Instance();
   IsHatchingTerritoryChecker const & m_isHatching = IsHatchingTerritoryChecker::Instance();
   IsAreaPatternChecker const & m_isAreaPattern = IsAreaPatternChecker::Instance();

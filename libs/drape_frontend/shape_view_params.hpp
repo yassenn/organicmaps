@@ -88,6 +88,14 @@ struct LineViewParams : CommonViewParams
   double m_baseGtoPScale = 1.0;
   int m_zoomLevel = -1;
 
+  /// Parts of a solid line are at most so long, in mercator: for the ramps of the 3D terrain. 0 for no limit.
+  double m_maxPartLength = 0.0;
+  /// Metres of the side that is seen under the edge of a road that is not on the ground, or of the wall over the
+  /// edge of a road in a cutting. 0 for none.
+  float m_sideHeight = 0.0f;
+  /// How much of the width of a solid line is what goes around the line over it: it does not grow with the map.
+  float m_casingWidth = 0.0f;
+
   /// Optional rainbow mode: colors for a multi-stripe overlay.
   /// When non-empty, LineShape allocates a color strip texture in Prepare().
   dp::RainbowColors m_rainbowColors;

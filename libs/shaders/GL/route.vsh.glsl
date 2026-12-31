@@ -31,6 +31,9 @@ layout (binding = 4) uniform HIGH_P sampler2D u_terrainTex;
 void main()
 {
   vec2 transformedAxisPos = (vec4(a_position.xy, 0.0, 1.0) * u_modelView).xy;
+  // Level from side to side, as the road under it.
+  float z = terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, (vec4(transformedAxisPos, 0.0, 1.0) * u_projection).xy,
+                     terrainDirection(a_normal));
   vec2 len = vec2(a_length.x, a_length.z);
   if (dot(a_normal, a_normal) != 0.0)
   {
@@ -43,6 +46,5 @@ void main()
   v_length = vec3(len, u_routeParams.z);
   v_color = a_color;
   vec4 pos = vec4(transformedAxisPos, a_position.z, 1.0) * u_projection;
-  gl_Position = applyPivotTransform(pos, u_pivotTransform,
-                                    terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, pos.xy, terrainDirection(a_normal)));
+  gl_Position = applyPivotTransform(pos, u_pivotTransform, z);
 }

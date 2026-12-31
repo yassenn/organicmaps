@@ -49,6 +49,8 @@ df::ColorConstant const kRoadShieldBlueBackgroundColor = "RoadShieldBlueBackgrou
 df::ColorConstant const kRoadShieldRedBackgroundColor = "RoadShieldRedBackground";
 df::ColorConstant const kRoadShieldOrangeBackgroundColor = "RoadShieldOrangeBackground";
 
+// A line has a point at least every so many metres (of the equator) for the ramps of the 3D terrain.
+double constexpr kRampPartMetres = 20.0;
 uint32_t constexpr kPathTextBaseTextIndex = 128;
 uint32_t constexpr kShieldBaseTextIndex = 0;
 
@@ -742,15 +744,23 @@ void ApplyLineFeatureGeometry::ProcessLineRules(Stylist::LineRulesT const & line
   if (m_clippedSplines.empty())
     return;
 
+  // The road itself is over its casings.
+  drule::LineRule const * main = nullptr;
   for (drule::LineRule const * r : lineRules)
-    ProcessRule(*r);
+  {
+    if (!r->pathsym.has_value() && (main == nullptr || r->priority > main->priority))
+      main = r;
+  }
+  for (drule::LineRule const * r : lineRules)
+    ProcessRule(*r, isIsoline, main);
 
 #ifdef LINES_GENERATION_CALC_FILTERED_POINTS
   LinesStat::Get().InsertLine(m_f.GetID(), m_tileKey.m_zoomLevel, m_readCount, static_cast<int>(builtSize));
 #endif
 }
 
-void ApplyLineFeatureGeometry::ProcessRule(drule::LineRule const & lineRule)
+void ApplyLineFeatureGeometry::ProcessRule(drule::LineRule const & lineRule, bool isIsoline,
+                                           drule::LineRule const * mainRule)
 {
   double const visScale = m_params.m_vparams.GetVisualScale();
   double const depth = PriorityToDepth(lineRule.priority, drule::line, 0);
@@ -779,6 +789,14 @@ void ApplyLineFeatureGeometry::ProcessRule(drule::LineRule const & lineRule)
     params.m_rank = m_f.GetRank();
     params.m_baseGtoPScale = m_params.m_currentScaleGtoP;
     params.m_zoomLevel = m_params.m_tileKey.m_zoomLevel;
+    if (!isIsoline && params.m_zoomLevel >= kRampsZoomLevel)
+    {
+      params.m_maxPartLength = kRampPartMetres * mercator::Bounds::kDegreesInMeter;
+      if (&lineRule == mainRule)
+        params.m_sideHeight = m_sideHeight;
+      else if (mainRule != nullptr && mainRule->width < lineRule.width)
+        params.m_casingWidth = static_cast<float>(params.m_width * (1.0 - mainRule->width / lineRule.width));
+    }
 
     for (auto const & spline : m_clippedSplines)
       m_params.m_insertShape(make_unique_dp<LineShape>(spline, params));

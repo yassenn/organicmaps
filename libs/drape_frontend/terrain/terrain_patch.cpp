@@ -29,6 +29,13 @@ double Lerp(double a, double b, double t)
 {
   return a + (b - a) * t;
 }
+
+// Of two directions of a half turn.
+double GetDirectionsDiff(double a, double b)
+{
+  double constexpr kAll = TerrainPatch::kDirections;
+  return std::fabs(std::fmod(a - b + 1.5 * kAll, kAll) - 0.5 * kAll);
+}
 }  // namespace
 
 TerrainPatch::TerrainPatch(m2::PointD const & origin, double texelSize, std::vector<float> const & heights,
@@ -55,8 +62,15 @@ TerrainPatch::TerrainPatch(m2::PointD const & origin, double texelSize, std::vec
   if (!structures.empty())
   {
     std::vector<float> distances(kCount, std::numeric_limits<float>::max());
-    for (auto const & structure : structures)
-      Rasterize(structure, distances);
+    // The lines on the ground only have to do with what is already there.
+    for (bool const isGround : {false, true})
+    {
+      for (auto const & structure : structures)
+      {
+        if (structure.m_isGround == isGround)
+          Rasterize(structure, distances);
+      }
+    }
   }
 
   BuildShade(heights);
@@ -89,9 +103,7 @@ double TerrainPatch::GetTexelHeight(uint32_t x, uint32_t y, double direction) co
   uint32_t const structure = texel >> kDirectionShift;
   if (direction >= 0.0 && structure != 0)
   {
-    double const half = 0.5 * kDirections;
-    double const diff = std::fabs(std::fmod(direction - (structure - 0.5) + half + kDirections, kDirections) - half);
-    if (diff <= kDirectionTolerance)
+    if (GetDirectionsDiff(direction, structure - 0.5) <= kDirectionTolerance)
       units = (texel >> kHeightBits) & kHeightMask;
   }
   return units * kMetresInUnit + kMinHeight;
@@ -176,7 +188,7 @@ std::vector<uint32_t> TerrainPatch::GetAllTexels() const
 
 void TerrainPatch::Rasterize(TerrainStructure const & structure, std::vector<float> & distances)
 {
-  ASSERT_EQUAL(structure.m_points.size(), structure.m_heights.size(), ());
+  ASSERT(structure.m_isGround || structure.m_points.size() == structure.m_heights.size(), ());
   for (size_t i = 0; i + 1 < structure.m_points.size(); ++i)
   {
     // In texels, the centers of the cells being whole numbers.
@@ -212,6 +224,17 @@ void TerrainPatch::Rasterize(TerrainStructure const & structure, std::vector<flo
         // The nearest structure takes the texel.
         if (distance > kStructureHalfWidth || distance >= distances[index])
           continue;
+        if (structure.m_isGround)
+        {
+          uint32_t const other = m_texels[index] >> kDirectionShift;
+          if (other != 0 && GetDirectionsDiff(direction, other) <= kDirectionTolerance)
+          {
+            uint32_t const ground = m_texels[index] & kHeightMask;
+            m_texels[index] = ground | (ground << kHeightBits);
+            distances[index] = distance;
+          }
+          continue;
+        }
         distances[index] = distance;
         double const height = Lerp(static_cast<double>(structure.m_heights[i]),
                                          static_cast<double>(structure.m_heights[i + 1]), t);

@@ -1,5 +1,7 @@
 #include "drape_frontend/line_shape.hpp"
 
+#include "drape_frontend/terrain/terrain_patch.hpp"
+
 #include "shaders/programs.hpp"
 
 #include "drape/attribute_provider.hpp"
@@ -12,6 +14,7 @@
 #include "indexer/scales.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 namespace df
@@ -50,6 +53,8 @@ struct BaseBuilderParams
   DepthLayer m_depthLayer;
   dp::LineCap m_cap;
   dp::LineJoin m_join;
+  float m_sideHeight = 0.0f;
+  float m_pxHalfCasingWidth = 0.0f;
 
   /// Optional rainbow mode: per-side color UV coords for a color strip texture.
   /// When m_hasRainbow is true, left vertices use m_colorCoordLeft and right use m_colorCoordRight.
@@ -97,6 +102,12 @@ public:
   ref_ptr<void> GetCapData() override { return ref_ptr<void>(); }
 
   uint32_t GetCapSize() override { return 0; }
+
+  dp::RenderState GetSidesState() override { return GetState(); }
+
+  ref_ptr<void> GetSidesData() override { return ref_ptr<void>(); }
+
+  uint32_t GetSidesSize() override { return 0; }
 
   float GetSide(bool isLeft) const { return isLeft ? 1.0f : -1.0f; }
 
@@ -188,42 +199,84 @@ public:
 
   void SubmitVertex(glsl::vec3 const & pivot, glsl::vec2 const & normal, bool isLeft)
   {
-    float const halfWidth = GetHalfWidth();
-    m_geometry.emplace_back(pivot, TNormal(halfWidth * normal, halfWidth * GetSide(isLeft)),
+    // The last one is the part that does not grow, see line.vsh.glsl.
+    m_geometry.emplace_back(pivot, TNormal(GetHalfWidth() * normal, m_params.m_pxHalfCasingWidth),
                             isLeft ? m_colorCoordLeft : m_colorCoordRight);
   }
 
-  void SubmitJoin(glsl::vec2 const & pos)
+  void SubmitJoin(glsl::vec2 const & pos, glsl::vec2 const & tangent)
   {
     if (m_params.m_join == dp::RoundJoin)
-      CreateRoundCap(pos);
+      CreateRoundCap(pos, tangent);
   }
 
-  void SubmitCap(glsl::vec2 const & pos)
+  void SubmitCap(glsl::vec2 const & pos, glsl::vec2 const & tangent)
   {
     if (m_params.m_cap != dp::ButtCap)
-      CreateRoundCap(pos);
+      CreateRoundCap(pos, tangent);
   }
 
+  /// The sides of a part of a road between its edges and the ground, see road_side.vsh.glsl. On the ground they
+  /// have no height. Their front is seen from the road when they go up, and from outside when they go down.
+  void SubmitSides(glsl::vec2 const & p1, glsl::vec2 const & p2, glsl::vec2 const & leftNormal)
+  {
+    if (m_params.m_sideHeight == 0.0f)
+      return;
+    // Right under the line, over what is under it.
+    float const depth = m_params.m_depth - kSideDepth;
+    for (float const side : {1.0f, -1.0f})
+    {
+      TNormal const edge(GetHalfWidth() * side * leftNormal, 0.0f);
+      TNormal const ground(GetHalfWidth() * side * leftNormal, m_params.m_sideHeight);
+      auto const & right = side > 0.0f ? edge : ground;
+      auto const & left = side > 0.0f ? ground : edge;
+      for (auto const & p : {p1, p2})
+      {
+        m_sides.emplace_back(glsl::vec3(p, depth), right, m_colorCoord);
+        m_sides.emplace_back(glsl::vec3(p, depth), left, m_colorCoord);
+      }
+    }
+  }
+
+  dp::RenderState GetSidesState() override
+  {
+    auto state = CreateRenderState(gpu::Program::RoadSide, m_params.m_depthLayer);
+    state.SetColorTexture(m_params.m_color.GetTexture());
+    state.SetDepthTestEnabled(m_params.m_depthTestEnabled);
+    return state;
+  }
+
+  ref_ptr<void> GetSidesData() override { return make_ref<void>(m_sides.data()); }
+
+  uint32_t GetSidesSize() override { return static_cast<uint32_t>(m_sides.size()); }
+
 private:
-  void CreateRoundCap(glsl::vec2 const & pos)
+  static float constexpr kSideDepth = 0.5f;
+
+  void CreateRoundCap(glsl::vec2 const & pos, glsl::vec2 const & tangent)
   {
     // Here we use an equilateral triangle to render circle (incircle of a triangle).
     static float const kSqrt3 = sqrt(3.0f);
     float const radius = GetHalfWidth();
+    // With the direction of the line, for its height on the 3D terrain: see circle.vsh.glsl.
+    float constexpr kDirectionStep = 1024.0f;
+    ASSERT_LESS(radius, kDirectionStep, ());
+    float const z = radius + kDirectionStep * (1.0f + std::floor(static_cast<float>(TerrainPatch::ToDirection(
+                                                          std::atan2(tangent.y, tangent.x)))));
 
     m_capGeometry.emplace_back(CapVertex::TPosition(pos, m_params.m_depth),
-                               CapVertex::TNormal(-radius * kSqrt3, -radius, radius),
+                               CapVertex::TNormal(-radius * kSqrt3, -radius, z),
                                CapVertex::TTexCoord(m_colorCoord));
     m_capGeometry.emplace_back(CapVertex::TPosition(pos, m_params.m_depth),
-                               CapVertex::TNormal(radius * kSqrt3, -radius, radius),
+                               CapVertex::TNormal(radius * kSqrt3, -radius, z),
                                CapVertex::TTexCoord(m_colorCoord));
     m_capGeometry.emplace_back(CapVertex::TPosition(pos, m_params.m_depth),
-                               CapVertex::TNormal(0, 2.0f * radius, radius), CapVertex::TTexCoord(m_colorCoord));
+                               CapVertex::TNormal(0, 2.0f * radius, z), CapVertex::TTexCoord(m_colorCoord));
   }
 
 private:
   TCapBuffer m_capGeometry;
+  gpu::VBUnknownSizeT<gpu::LineVertex> m_sides;
 };
 
 class SimpleSolidLineBuilder : public BaseLineBuilder<gpu::AreaVertex>
@@ -407,21 +460,30 @@ void LineShape::Construct<SolidLineBuilder>(SolidLineBuilder & builder) const
   // Skip joins generation for thin lines.
   bool const generateJoins = builder.GetHalfWidth() > 2.5f;
 
-  ForEachSplineSection([&](glsl::vec2 const & p1, glsl::vec2 const & p2, glsl::vec2 const & tangent, double,
+  ForEachSplineSection([&](glsl::vec2 const & p1, glsl::vec2 const & p2, glsl::vec2 const & tangent, double length,
                            glsl::vec2 const & leftNormal, glsl::vec2 const & rightNormal, int flag)
   {
-    builder.SubmitVertex({p1, m_params.m_depth}, rightNormal, false /* isLeft */);
-    builder.SubmitVertex({p1, m_params.m_depth}, leftNormal, true /* isLeft */);
-    builder.SubmitVertex({p2, m_params.m_depth}, rightNormal, false /* isLeft */);
-    builder.SubmitVertex({p2, m_params.m_depth}, leftNormal, true /* isLeft */);
+    int const parts =
+        m_params.m_maxPartLength > 0.0 ? std::max(1, static_cast<int>(std::ceil(length / m_params.m_maxPartLength))) : 1;
+    glsl::vec2 begin = p1;
+    for (int i = 1; i <= parts; ++i)
+    {
+      glsl::vec2 const end = i == parts ? p2 : p1 + (p2 - p1) * (static_cast<float>(i) / parts);
+      builder.SubmitVertex({begin, m_params.m_depth}, rightNormal, false /* isLeft */);
+      builder.SubmitVertex({begin, m_params.m_depth}, leftNormal, true /* isLeft */);
+      builder.SubmitVertex({end, m_params.m_depth}, rightNormal, false /* isLeft */);
+      builder.SubmitVertex({end, m_params.m_depth}, leftNormal, true /* isLeft */);
+      builder.SubmitSides(begin, end, leftNormal);
+      begin = end;
+    }
 
     // Generate joins.
     if (flag & 0x1)  // p1 - first point
-      builder.SubmitCap(p1);
+      builder.SubmitCap(p1, tangent);
     if (flag & 0x2)  // p2 - last point
-      builder.SubmitCap(p2);
+      builder.SubmitCap(p2, tangent);
     else if (generateJoins)  // p2 - middle point
-      builder.SubmitJoin(p2);
+      builder.SubmitJoin(p2, tangent);
   });
 }
 
@@ -468,6 +530,8 @@ void LineShape::Prepare(ref_ptr<dp::TextureManager> textures) const
     p.m_depthLayer = m_params.m_depthLayer;
     p.m_join = m_params.m_join;
     p.m_pxHalfWidth = m_params.m_width / 2;
+    p.m_sideHeight = m_params.m_sideHeight;
+    p.m_pxHalfCasingWidth = m_params.m_casingWidth / 2;
 
     if (!m_params.m_rainbowColors.empty())
     {
@@ -559,6 +623,16 @@ void LineShape::Draw(ref_ptr<dp::GraphicsContext> context, ref_ptr<dp::Batcher> 
       dp::AttributeProvider capProvider(1, capSize);
       capProvider.InitStream(0, m_lineShapeInfo->GetCapBindingInfo(), m_lineShapeInfo->GetCapData());
       batcher->InsertTriangleList(context, m_lineShapeInfo->GetCapState(), make_ref(&capProvider));
+    }
+
+    // There is no 3D terrain with Metal.
+    uint32_t const sidesSize = m_lineShapeInfo->GetSidesSize();
+    if (sidesSize > 0 && context->GetApiVersion() != dp::ApiVersion::Metal)
+    {
+      dp::AttributeProvider sidesProvider(1, sidesSize);
+      sidesProvider.InitStream(0, m_lineShapeInfo->GetBindingInfo(), m_lineShapeInfo->GetSidesData());
+      batcher->InsertListOfStrip(context, m_lineShapeInfo->GetSidesState(), make_ref(&sidesProvider),
+                                 dp::Batcher::VertexPerQuad);
     }
   }
   else

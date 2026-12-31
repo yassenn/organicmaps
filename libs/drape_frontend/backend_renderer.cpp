@@ -40,6 +40,9 @@ namespace
 // 2^-12 of a mercator degree, some 27 metres.
 double constexpr kMaxStructuresTexelSize = 1.0 / 4096.0;
 double constexpr kStructuresMargin = 0.25;
+// Half of that: a road is too narrow to see its level over another one where the texels are coarser, and all the
+// roads of the view have to be read for it.
+double constexpr kMaxLevelsTexelSize = 1.0 / 8192.0;
 }  // namespace
 
 using namespace std::placeholders;
@@ -443,7 +446,7 @@ void BackendRenderer::AcceptMessage(ref_ptr<Message> message)
         m2::RectD rect(msg->GetOrigin(), msg->GetOrigin() + m2::PointD(side, side));
         // With what goes on beyond the patch: the far end of a tunnel gives its height.
         rect.Inflate(kStructuresMargin * side, kStructuresMargin * side);
-        structures = BuildTerrainStructures(ReadStructureLines(m_model, rect), [this](m2::PointD const & pt)
+        structures = BuildTerrainStructures(ReadStructureLines(m_model, rect, msg->GetTexelSize() <= kMaxLevelsTexelSize), [this](m2::PointD const & pt)
         { return m_terrainPack->GetHeight(pt); });
       }
       // Around it, coarsely, for the far part of a tilted view.
