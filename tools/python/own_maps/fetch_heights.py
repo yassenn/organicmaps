@@ -6,7 +6,10 @@ borders, out, *names = sys.argv[1:]
 os.makedirs(out, exist_ok=True)
 tiles = set()
 for n in names:
-    for f in glob.glob(os.path.join(glob.escape(borders), n + ".poly")):
+    files = glob.glob(os.path.join(glob.escape(borders), n + ".poly"))
+    if not files:
+        sys.exit(f"No border file for {n}")
+    for f in files:
         ring = []
         for line in open(f):
             p = line.split()

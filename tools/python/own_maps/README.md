@@ -6,6 +6,7 @@ Build `generator_tool`, `world_roads_builder_tool` and `mwm_diff_tool` from the 
 1. Regions: cut an area out of the weekly planet file (97 GB, about 20 minutes, not stored):
 
    ```sh
+   set -o pipefail
    python3 planet_stream.py --date 261221 | osmium extract -s simple -b -19,20.5,5,44.3 -F pbf - -o area.osm.pbf
    ```
 

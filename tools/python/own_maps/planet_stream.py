@@ -3,7 +3,7 @@
 
 Parts: all, nodes, ways, relations. A part starts with the file header, so osmium can read it.
 """
-import argparse, collections, concurrent.futures as cf, re, sys, time, urllib.request
+import argparse, collections, concurrent.futures as cf, http.client, re, sys, time, urllib.request
 
 HOST = "https://osm-planet-eu-central-1.s3.dualstack.eu-central-1.amazonaws.com/"
 CHUNK = 32 << 20
@@ -16,7 +16,8 @@ def get(url, a, b):
             d = urllib.request.urlopen(r, timeout=120).read()
             if len(d) == b - a:
                 return d
-        except OSError as e:
+            print(f"retry {a}: got {len(d)} bytes", file=sys.stderr)
+        except (OSError, http.client.HTTPException) as e:
             print(f"retry {a}: {e}", file=sys.stderr)
         time.sleep(2 ** i)
     raise SystemExit(f"failed at {a}")
@@ -84,9 +85,10 @@ def main():
             print(f"size {size} ways {w} relations {r}")
             return
     out = sys.stdout.buffer
+    header = b""
     if start:
         head = get(url, 0, 1 << 16)
-        out.write(head[:first_block(head)])
+        header = head[:first_block(head)]
     t0 = time.time(); done = 0
     with cf.ThreadPoolExecutor(a.workers) as ex:
         q = collections.deque(); pos = start
@@ -94,7 +96,8 @@ def main():
             while pos < end and len(q) < a.workers * 2:
                 q.append(ex.submit(get, url, pos, min(end, pos + CHUNK))); pos += CHUNK
             d = q.popleft().result(); done += len(d)
-            out.write(d)
+            # A header alone is a valid empty file, so write it only when there is data.
+            out.write(header + d); header = b""
             if done % (CHUNK * 100) < CHUNK:
                 print(f"{done / 1e9:.1f} of {(end - start) / 1e9:.1f} GB, {done / 1e6 / (time.time() - t0):.0f} MB/s", file=sys.stderr, flush=True)
     out.flush()

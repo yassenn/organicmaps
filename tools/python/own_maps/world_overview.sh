@@ -8,6 +8,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 cd "$2"
 stream() { python3 "$here/planet_stream.py" --date "$date" --part "$1"; }
 
+# osmium getid exits with 1 when some ids are not in the file (a broken reference in OpenStreetMap), 2 on errors.
+wait_getid() { local r=0; wait "$1" || r=$?; [ $r -ne 1 ] || echo "Some of the $2 are missing" >&2; [ $r -le 1 ]; }
+
 # Relations, and lists of the ways they need.
 stream relations | osmium tags-filter -F pbf - -R \
   r/natural=water,glacier,desert r/landuse=reservoir,salt_pond r/place r/boundary=administrative r/aeroway=aerodrome \
@@ -27,7 +30,7 @@ osmium getid -F pbf pipe -i rel_ways.txt -o ways_rel.osm.pbf & pid=$!
 stream ways | tee pipe | osmium tags-filter -F pbf - -R \
   w/highway=motorway,trunk,primary,motorway_link,trunk_link,primary_link w/natural=coastline,water,glacier,desert \
   w/landuse=reservoir,salt_pond w/place w/aeroway=aerodrome w/admin_level=2,3,4 -o ways_tag.osm.pbf
-wait "$pid"
+wait_getid "$pid" ways
 osmium tags-filter -R ways_tag.osm.pbf w/natural=water,glacier,desert w/landuse=reservoir,salt_pond w/place \
   -o ways_nature.osm.pbf
 osmium tags-filter -R ways_nature.osm.pbf w/wikidata -o ways1.osm.pbf
@@ -40,7 +43,7 @@ osmium getid -F pbf pipe -i nodes.txt --default-type=node -o nodes1.osm.pbf & pi
 stream nodes | tee pipe | osmium tags-filter -F pbf - -R \
   n/place=continent,ocean,sea,state,country,city,town,region,island,archipelago n/capital n/aeroway=aerodrome \
   -o nodes2.osm.pbf
-wait "$pid"
+wait_getid "$pid" nodes
 osmium merge nodes1.osm.pbf nodes2.osm.pbf ways.osm.pbf rel.osm.pbf -o merged.osm.pbf
 # Small node ids let the generator keep the nodes in a small file.
 osmium renumber -t node merged.osm.pbf -o world.osm.pbf

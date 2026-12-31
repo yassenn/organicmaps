@@ -6,6 +6,9 @@
 
 #include "coding/point_coding.hpp"
 
+#include "base/math.hpp"
+
+#include <cmath>
 #include <vector>
 
 using namespace feature;
@@ -131,6 +134,55 @@ UNIT_TEST(FeatureMerger_Branches)
   processor.DoMerge(emitter);
 
   TEST_LESS_OR_EQUAL(emitter.GetSize(), 2, ());
+}
+
+UNIT_TEST(FeatureMerger_GrowAtBack)
+{
+  classificator::Load();
+
+  // Parts of one closed line in a mixed order.
+  int constexpr kCount = 101;
+  auto const point = [](int i)
+  {
+    double const angle = 2 * math::pi * (i % kCount) / kCount;
+    return P(10 * std::cos(angle), 10 * std::sin(angle));
+  };
+
+  for (bool const growAtBack : {false, true})
+  {
+    FeatureMergeProcessor processor(kPointCoordBits, growAtBack);
+    for (int i = 0; i < kCount; ++i)
+    {
+      int const j = i * 37 % kCount;
+      FeatureBuilder fb;
+      fb.AssignPoints({point(j), point(j + 1)});
+      fb.SetLinear();
+      fb.AddType(0);
+      processor(fb);
+    }
+
+    FeatureBuilder res;
+    size_t count = 0;
+    class Emitter : public FeatureEmitterIFace
+    {
+    public:
+      Emitter(FeatureBuilder & res, size_t & count) : m_res(res), m_count(count) {}
+      void operator()(FeatureBuilder const & fb) override
+      {
+        m_res = fb;
+        ++m_count;
+      }
+
+    private:
+      FeatureBuilder & m_res;
+      size_t & m_count;
+    } emitter(res, count);
+    processor.DoMerge(emitter);
+
+    TEST_EQUAL(count, 1, (growAtBack));
+    TEST_EQUAL(res.GetPointsCount(), kCount + 1, (growAtBack));
+    TEST(res.IsGeometryClosed(), (growAtBack));
+  }
 }
 
 UNIT_TEST(FeatureMerger_Rounds)

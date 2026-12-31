@@ -382,8 +382,9 @@ def step_routing(env: Env, country: AnyStr, **kwargs):
         generate_cameras=True,
         make_routing_index=True,
         generate_traffic_keys=False,
-        # The leaps between regions take most of the time and scale well.
-        threads_count=settings.THREADS_COUNT,
+        # The leaps between regions take most of the time and scale well, but THREADS_COUNT countries run at once
+        # and every thread has its own graph.
+        threads_count=max(1, settings.THREADS_COUNT // len(env.countries)),
         output=country,
         **kwargs,
     )
