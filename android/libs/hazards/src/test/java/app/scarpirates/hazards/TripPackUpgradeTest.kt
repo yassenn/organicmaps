@@ -75,7 +75,7 @@ class TripPackUpgradeTest {
     val left = old.map { it.id }.toSet() - new.map { it.id }.toSet()
     assertTrue("the two packs differ: ${left.size} ids left", left.size > 700)
     // The test's copy of the new pack is the one the app ships.
-    assertEquals(pack("../../app/src/main/assets/hazards/trip-es-ma.hazards"), new)
+    assertEquals(pack("../../app/src/radarsOwn/assets/hazards/trip-es-ma.hazards"), new)
 
     TripPack.apply(store, new)
     val fresh = stored()

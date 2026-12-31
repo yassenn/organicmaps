@@ -655,7 +655,7 @@ module `android/libs/voice` (package `app.scarpirates.voice`); no second TTS eng
   x86_64), so the release build was proven clean on the emulator instead.
 - Build commands used:
   - `cd android && ./gradlew :app:assembleFdroidDebug -Px86_64` → native x86_64 debug APK
-  - `cd android && ./gradlew :app:assembleFdroidProfileable -Parm64` → R8 build.
+  - `cd android && ./gradlew :app:assembleFdroidProfileable -Parm64 -PradarSet=own` → R8 build.
     Build type `profileable` = `initWith release` (minify+shrink), **debug-signed**
     (`signingConfigs.debug`), installs as `app.scarpirates.hazardmaps.profileable`,
     needs no `secure.properties` — the right target for release-like perf tests.
@@ -926,7 +926,7 @@ suffixes per variant). APK: `ScarHazardMaps-26122115-fdroid-debug.apk` (x86_64).
 **versionCode 26122203, versionName `2026.12.22-3`** (from git, one commit on top of the merge of
 `feat/places-and-road-colours-20261221`). APK: `ScarHazardMaps-26122203-fdroid-debug.apk` (x86_64).
 
-- **Trip pack** `app/src/main/assets/hazards/trip-es-ma.hazards` (gzip JSON Lines, region-bundle
+- **Trip pack** `app/src/radarsOwn/assets/hazards/trip-es-ma.hazards` (gzip JSON Lines, region-bundle
   format, ~200 KB, 8,051 rows), built by the backend's `trip_pack.py` from `hazards.db`: mainland
   Spain (+ Portugal, Andorra OSM rows inside the box) and northern Morocco, no French row.
   `TripPack.applyAsync` applies it once per pack build (`server_time`) as region bundle
@@ -1002,3 +1002,16 @@ suffixes per variant). APK: `ScarHazardMaps-26122115-fdroid-debug.apk` (x86_64).
 - Pack 7,879 rows, 196 KB (was 8,111 rows, 202 KB). Tests: `TripPackTest` (Spain incl. islands,
   no neighbour rows, all of Morocco, Lufop dedupe), backend `test_trip_pack_asset.py` (every row
   in Spain or Morocco within 500 m, no French position).
+
+## Two radar sets (2026-12-31)
+
+- `-PradarSet=own` (app/src/radarsOwn): every source, for the owner's phone only. `-PradarSet=sellable`
+  (app/src/radarsSellable): only sources that may be sold and passed on under the ODbL. Release, beta and profileable
+  builds stop without the property; debug builds take `own`.
+- The sellable set is made by `hazard-service/sellable.py` (which source is in it and why: `sellable.py sources`).
+  7,153 rows instead of 7,236: no Catalan (226), Lufop (37) or Mapillary (3) rows; instead 150 OpenStreetMap cameras
+  the Catalan rows had replaced, and 33 streets of the Moroccan decree's annex 1 (`ma-bo7052-street-<row>`).
+- Those streets warn only a driver on the street and going along it when there is no route (`WatchedZone.isTownStreet`),
+  and a published camera on the street does not silence them: the list allows checks on the whole street.
+- "Get open radar data directly" (off by default) still lets a phone fetch the Catalan list from its publisher, in both
+  sets: its licence allows reuse, also commercial, and nothing is passed on. The phone no longer uploads that list.

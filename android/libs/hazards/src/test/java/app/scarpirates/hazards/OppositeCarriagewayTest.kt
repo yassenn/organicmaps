@@ -17,10 +17,10 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [34])
 class OppositeCarriagewayTest {
-  private val asset = File("../../app/src/main/assets/hazards/camera-directions.txt")
+  private val asset = File("../../app/src/radarsOwn/assets/hazards/camera-directions.txt")
   private val shipped by lazy { asset.bufferedReader().use(CameraDirections::parse) }
   private val pack by lazy {
-    File("../../app/src/main/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!.rows.associateBy { it.id }
+    File("../../app/src/radarsOwn/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!.rows.associateBy { it.id }
   }
   private lateinit var store: HazardStore
 

@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
 class ApproximateZonesTest {
   private val context get() = RuntimeEnvironment.getApplication()
   private var clock = 1_798_300_000_000L
-  private val rows by lazy { File("../../app/src/main/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!.rows }
+  private val rows by lazy { File("../../app/src/radarsOwn/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!.rows }
   private val zones by lazy { rows.filter { it.type == HazardType.POSSIBLE_RADAR } }
 
   private class Drive(val warned: List<Hazard>, val offered: Int, val fixes: Int, val atM: List<Double>)

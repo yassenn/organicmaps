@@ -12,7 +12,7 @@ import java.io.File
  * OpenStreetMap cameras) plus the Morocco data, in the shape the map and the alerts use.
  */
 class TripPackTest {
-  private val asset = File("../../app/src/main/assets/hazards/trip-es-ma.hazards")
+  private val asset = File("../../app/src/radarsOwn/assets/hazards/trip-es-ma.hazards")
 
   private fun rows(): List<Hazard> {
     assertTrue("pack asset missing: ${asset.absolutePath}", asset.isFile)

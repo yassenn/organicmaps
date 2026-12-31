@@ -1,0 +1,31 @@
+Licence of the radar data in this folder
+========================================
+
+These files are databases made from OpenStreetMap and other open sources. They are made available
+under the Open Database License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/
+Any rights in individual contents of the database are licensed under the Database Contents License
+1.0: https://opendatacommons.org/licenses/dbcl/1-0/
+You may copy, change and share them if you credit the sources below and keep the same licence.
+
+Files
+-----
+trip-es-ma.hazards     Radars of Spain and Morocco. Gzip; one JSON object per line. The first line
+                       names the sources and licences of the file.
+spain.hazards          Older radar list of Spain. Gzip; one JSON object per line.
+camera-directions.txt  Direction each camera watches: id, latitude, longitude, degrees.
+
+In trip-es-ma.hazards every row has its origin in "source" and its licence in "license". A row that
+two sources agree on also has "source2" and "license2". In spain.hazards and camera-directions.txt
+the start of the id gives the origin: "osm-" is OpenStreetMap, "dgt-" is DGT, "madrid-" is
+Ayuntamiento de Madrid.
+
+Sources
+-------
+ODbL-1.0                 (c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+CC-BY                    Direccion General de Trafico (DGT), https://nap.dgt.es, CC BY
+CC-BY-4.0-Madrid         Ayuntamiento de Madrid, https://datos.madrid.es, CC BY 4.0
+MA-official-text         Royaume du Maroc, Bulletin officiel no 7052, arrete no 3885.21;
+                         the lines of its roads and streets are from OpenStreetMap
+
+The sources were changed for this app: merged, checked for doubles, and given a direction or road
+where one was missing. No source endorses this app. Road signs always come first.
