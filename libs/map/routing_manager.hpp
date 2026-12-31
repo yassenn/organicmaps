@@ -188,6 +188,8 @@ public:
     m_routeRecommendCallback = recommendCallback;
   }
   void FollowRoute();
+  /// For a drive that is only shown: a route that does not start at the user's position can be followed then too.
+  void AllowFollowing() { m_routingSession.AllowFollowMode(); }
   void CloseRouting(bool removeRoutePoints);
 
   /// \brief Activate alternative |idx| (typically triggered by tapping its ETA balloon).

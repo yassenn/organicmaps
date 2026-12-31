@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:background="?attr/selectableItemBackground"
+  android:gravity="center_vertical"
+  android:minHeight="72dp"
+  android:orientation="horizontal"
+  android:paddingStart="@dimen/scar_space_4"
+  android:paddingTop="@dimen/scar_space_2"
+  android:paddingEnd="@dimen/scar_space_4"
+  android:paddingBottom="@dimen/scar_space_2">
+
+  <TextView
+    android:id="@+id/scar_stop_distance"
+    android:layout_width="72dp"
+    android:layout_height="wrap_content"
+    android:fontFamily="@string/robotoMedium"
+    android:textColor="?android:attr/textColorPrimary"
+    android:textSize="18sp"
+    tools:text="12 km" />
+
+  <LinearLayout
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:orientation="vertical">
+
+    <TextView
+      android:id="@+id/scar_stop_name"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:maxLines="2"
+      android:textColor="?android:attr/textColorPrimary"
+      android:textSize="17sp"
+      tools:text="Área de Montseny" />
+
+    <TextView
+      android:id="@+id/scar_stop_note"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textColor="?android:attr/textColorSecondary"
+      android:textSize="14sp"
+      tools:text="Service area" />
+
+    <LinearLayout
+      android:id="@+id/scar_stop_services"
+      android:layout_width="wrap_content"
+      android:layout_height="24dp"
+      android:layout_marginTop="@dimen/scar_space_1"
+      android:orientation="horizontal" />
+  </LinearLayout>
+
+  <ImageView
+    android:layout_width="28dp"
+    android:layout_height="28dp"
+    android:layout_marginStart="@dimen/scar_space_2"
+    android:contentDescription="@string/scar_stop_add"
+    app:srcCompat="@drawable/ic_scar_add_stop"
+    app:tint="?colorAccent" />
+</LinearLayout>

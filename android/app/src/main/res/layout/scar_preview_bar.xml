@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Controls of a preview drive, in the place of the "Radar here" button (PreviewBar). -->
+<LinearLayout
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:id="@+id/scar_preview_bar"
+  android:layout_width="wrap_content"
+  android:layout_height="wrap_content"
+  android:background="@drawable/bg_scar_alerter_card"
+  android:clickable="true"
+  android:elevation="@dimen/scar_space_1"
+  android:focusable="true"
+  android:gravity="center_vertical"
+  android:orientation="horizontal"
+  android:visibility="gone"
+  tools:visibility="visible">
+
+  <ImageView
+    android:id="@+id/scar_preview_pause"
+    style="@style/ScarPreviewButton"
+    android:contentDescription="@string/scar_preview_pause"
+    app:srcCompat="@drawable/ic_scar_pause" />
+
+  <LinearLayout
+    android:layout_width="wrap_content"
+    android:layout_height="56dp"
+    android:id="@+id/scar_preview_speed"
+    android:background="?attr/selectableItemBackgroundBorderless"
+    android:gravity="center"
+    android:minWidth="72dp"
+    android:orientation="vertical">
+
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:text="@string/scar_preview_label"
+      android:textColor="@color/white_primary"
+      android:textSize="13sp" />
+
+    <TextView
+      android:id="@+id/scar_preview_speed_text"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:fontFamily="@string/robotoMedium"
+      android:textColor="@color/white_primary"
+      android:textSize="18sp"
+      tools:text="×2" />
+  </LinearLayout>
+
+  <ImageView
+    android:id="@+id/scar_preview_end"
+    style="@style/ScarPreviewButton"
+    android:contentDescription="@string/scar_preview_end"
+    app:srcCompat="@drawable/ic_scar_close" />
+</LinearLayout>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto">
+  <SwitchPreferenceCompat
+    android:key="trip_log_on"
+    android:title="@string/scar_trips"
+    android:summary="@string/scar_trips_on_summary"
+    android:persistent="false"
+    app:singleLineTitle="false" />
+  <Preference
+    android:key="trip_log_erase"
+    android:title="@string/scar_trips_erase"
+    android:persistent="false"
+    app:singleLineTitle="false" />
+  <androidx.preference.PreferenceCategory android:key="trip_log_trips" />
+</androidx.preference.PreferenceScreen>

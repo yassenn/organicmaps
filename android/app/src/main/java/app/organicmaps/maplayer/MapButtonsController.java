@@ -36,6 +36,9 @@ import androidx.lifecycle.ViewModelProvider;
 import app.organicmaps.MwmActivity;
 import app.organicmaps.R;
 import app.organicmaps.hazards.HazardLegendBottomSheetFragment;
+import app.organicmaps.journey.DriveCardView;
+import app.organicmaps.journey.PreviewBar;
+import app.organicmaps.journey.RouteBarController;
 import app.organicmaps.routing.RoutingPlanViewModel;
 import app.organicmaps.settings.SettingsActivity;
 import app.organicmaps.sdk.Framework;
@@ -150,6 +153,13 @@ public class MapButtonsController extends Fragment
   private TruckWarningCard mTruckWarning;
   @Nullable
   private DrivingNicknameCard mNicknameCard;
+  /** The rules at a border, the car parks near the destination. */
+  @Nullable
+  private DriveCardView mDriveCard;
+  @Nullable
+  private RouteBarController mRouteBar;
+  @Nullable
+  private PreviewBar mPreviewBar;
   private final Observer<LayoutMode> mNicknameLayoutObserver = mode ->
   {
     if (mNicknameCard != null)
@@ -201,6 +211,16 @@ public class MapButtonsController extends Fragment
     mNicknameCard = DrivingNicknameCard.create(mFrame, cardBottomMargin(), () -> {
       keepRadarHereClear();
       updateBuildVersion();
+    });
+
+    mDriveCard = DriveCardView.create(activity, mFrame, cardBottomMargin(), () -> {
+      keepRadarHereClear();
+      updateBuildVersion();
+    });
+    mRouteBar = RouteBarController.create(mFrame);
+    mPreviewBar = PreviewBar.create(mFrame, () -> {
+      if (mRadarHere != null)
+        mRadarHere.setHidden(RoutingController.get().isPreview());
     });
 
     mInnerLeftButtonsFrame = mFrame.findViewById(R.id.map_buttons_inner_left);
@@ -526,8 +546,12 @@ public class MapButtonsController extends Fragment
     // The nickname has the same place and gives way to a warning.
     if (mNicknameCard != null)
       mNicknameCard.setCovered(warning != null);
-    if (mRadarHere != null)
-      mRadarHere.setCard(warning == null && mNicknameCard != null ? mNicknameCard.getShown() : warning);
+    final View nickname = mNicknameCard != null ? mNicknameCard.getShown() : null;
+    if (mDriveCard != null)
+      mDriveCard.setCovered(warning != null || nickname != null);
+    final View card = warning != null ? warning : nickname;
+    if (mRadarHere != null && mFrame instanceof RelativeLayout)
+      mRadarHere.setCard(card == null && mDriveCard != null ? mDriveCard.getShown() : card);
   }
 
   /**
@@ -1066,6 +1090,12 @@ public class MapButtonsController extends Fragment
       mRadarHere.start();
     if (mTruckWarning != null)
       mTruckWarning.start();
+    if (mDriveCard != null)
+      mDriveCard.start();
+    if (mRouteBar != null)
+      mRouteBar.start();
+    if (mPreviewBar != null)
+      mPreviewBar.start();
     if (mNicknameCard != null)
     {
       mNicknameCard.start();
@@ -1094,6 +1124,12 @@ public class MapButtonsController extends Fragment
       mRadarHere.stop();
     if (mTruckWarning != null)
       mTruckWarning.stop();
+    if (mDriveCard != null)
+      mDriveCard.stop();
+    if (mRouteBar != null)
+      mRouteBar.stop();
+    if (mPreviewBar != null)
+      mPreviewBar.stop();
     if (mNicknameCard != null)
       mNicknameCard.stop();
     // The timer that ends the warning goes with it, or it would still stand there when the map comes back.

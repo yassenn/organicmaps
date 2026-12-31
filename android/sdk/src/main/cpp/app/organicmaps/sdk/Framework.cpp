@@ -1515,6 +1515,11 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeDisableFollowing(JNIEnv 
   frm()->GetRoutingManager().DisableFollowMode();
 }
 
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeAllowFollowing(JNIEnv *, jclass)
+{
+  frm()->GetRoutingManager().AllowFollowing();
+}
+
 JNIEXPORT jobjectArray Java_app_organicmaps_sdk_Framework_nativeGenerateNotifications(JNIEnv * env, jclass,
                                                                                       jboolean announceStreets)
 {

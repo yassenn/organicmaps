@@ -17,6 +17,12 @@ import androidx.core.view.ViewCompat;
 import androidx.lifecycle.ViewModelProvider;
 import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
+import app.organicmaps.journey.DriveCards;
+import app.organicmaps.journey.DriveTools;
+import app.organicmaps.journey.JourneySettings;
+import app.organicmaps.journey.Junction;
+import app.organicmaps.journey.JunctionView;
+import app.organicmaps.journey.PreviewControl;
 import app.organicmaps.maplayer.MapButtonsViewModel;
 import app.organicmaps.sdk.Router;
 import app.organicmaps.sdk.maplayer.traffic.TrafficManager;
@@ -31,6 +37,7 @@ import app.organicmaps.util.Utils;
 import app.organicmaps.util.WindowInsetUtils;
 import app.organicmaps.util.WindowInsetUtils.BaselinePaddingInsetsListener;
 import app.organicmaps.widget.menu.NavMenu;
+import app.scarpirates.trucks.TruckLimits;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 
 public class NavigationController implements TrafficManager.TrafficCallback, NavMenu.NavMenuListener
@@ -50,6 +57,13 @@ public class NavigationController implements TrafficManager.TrafficCallback, Nav
   private final LanesView mLanesView;
   @NonNull
   private final SpeedLimitView mSpeedLimit;
+
+  @NonNull
+  private final JunctionView mJunctionView;
+  private final JourneySettings mJourneySettings;
+  /** The driver has closed the picture of this junction. */
+  private boolean mIsJunctionClosed;
+  private final DriveTools mDriveTools;
 
   private final MapButtonsViewModel mMapButtonsViewModel;
   private final View mTopFrame;
@@ -87,6 +101,13 @@ public class NavigationController implements TrafficManager.TrafficCallback, Nav
     mNextStreet = mStreetFrame.findViewById(R.id.street);
 
     mLanesView = mTopFrame.findViewById(R.id.lanes);
+    mJourneySettings = new JourneySettings(activity);
+    mJunctionView = mTopFrame.findViewById(R.id.scar_junction_view);
+    mJunctionView.setOnClickListener(v -> {
+      mIsJunctionClosed = true;
+      showJunction(null, null);
+    });
+    mDriveTools = new DriveTools(activity, mFrame.findViewById(R.id.scar_drive_tools), this::collapseNavMenu);
 
     mSpeedLimit = mTopFrame.findViewById(R.id.nav_speed_limit);
 
@@ -142,7 +163,9 @@ public class NavigationController implements TrafficManager.TrafficCallback, Nav
       if (UiUtils.isVisible(mSpeedLimit))
         turnAndSpeedHeight += mSpeedLimit.getHeight();
     }
-    final int lanesHeight = UiUtils.isVisible(mLanesView) ? mLanesView.getHeight() : 0;
+    final int lanesHeight = UiUtils.isVisible(mJunctionView) ? mJunctionView.getHeight()
+                          : UiUtils.isVisible(mLanesView)    ? mLanesView.getHeight()
+                                                             : 0;
     return mStreetFrame.getHeight() + Math.max(turnAndSpeedHeight, lanesHeight);
   }
 
@@ -156,13 +179,30 @@ public class NavigationController implements TrafficManager.TrafficCallback, Nav
     if (showNextNextTurn)
       mNextNextTurnImage.setImageResource(info.nextCarDirection.getTurnRes());
 
-    mLanesView.setLanes(info.lanes);
+    final Junction junction = mJourneySettings.getHasJunctionView() ? Junction.Companion.of(info) : null;
+    if (junction == null)
+      mIsJunctionClosed = false;
+    showJunction(junction, info);
+    mLanesView.setLanes(UiUtils.isVisible(mJunctionView) ? null : info.lanes);
 
     updateSpeedLimit(info);
+    DriveCards.INSTANCE.onRemaining(info.distToTarget);
+  }
+
+  /** The picture of the junction takes the place of the lanes. A limit for the truck is more important. */
+  private void showJunction(@Nullable Junction junction, @Nullable RoutingInfo info)
+  {
+    final boolean isShown =
+        junction != null && info != null && !mIsJunctionClosed && TruckLimits.getCurrentWarning() == null;
+    if (isShown)
+      mJunctionView.show(junction, info);
+    UiUtils.showIf(isShown, mJunctionView);
+    DriveCards.INSTANCE.setJunctionShown(isShown);
   }
 
   private void updatePedestrian(@NonNull RoutingInfo info)
   {
+    showJunction(null, null);
     mNextTurnDistance.setText(Utils.formatDistance(mFrame.getContext(), info.distToTurn));
     mNextTurnImage.setImageResource(info.pedestrianDirection.getTurnRes());
   }
@@ -207,8 +247,13 @@ public class NavigationController implements TrafficManager.TrafficCallback, Nav
       update(RoutingController.get().getCachedRoutingInfo());
     }
     UiUtils.showIf(show, mFrame);
-    if (!show)
+    if (show)
+      mDriveTools.update();
+    else
+    {
+      showJunction(null, null);
       mMapButtonsViewModel.setTopHeaderHeight(0);
+    }
   }
 
   public boolean isNavMenuCollapsed()
@@ -295,7 +340,11 @@ public class NavigationController implements TrafficManager.TrafficCallback, Nav
   @Override
   public void onStopClicked()
   {
-    RoutingController.get().cancel();
+    // The plan it was started from comes back.
+    if (RoutingController.get().isPreview())
+      PreviewControl.stop();
+    else
+      RoutingController.get().cancel();
   }
 
   private void updateSpeedLimit(@NonNull final RoutingInfo info)

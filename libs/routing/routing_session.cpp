@@ -823,6 +823,15 @@ RouteStyle RoutingSession::GetStyleFor(m2::PointD const & finish) const
   return isKept ? m_routeStyle : RouteStyle::Main;
 }
 
+bool RoutingSession::AllowFollowMode()
+{
+  CHECK_THREAD_CHECKER(m_threadChecker, ());
+  if (m_state != SessionState::RouteNoFollowing)
+    return false;
+  SetState(SessionState::RouteNotStarted);
+  return true;
+}
+
 bool RoutingSession::EnableFollowMode()
 {
   CHECK_THREAD_CHECKER(m_threadChecker, ());

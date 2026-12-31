@@ -65,6 +65,9 @@ import app.organicmaps.downloader.OnmapDownloader;
 import app.organicmaps.editor.EditorActivity;
 import app.organicmaps.editor.FeatureCategoryActivity;
 import app.organicmaps.editor.OsmLoginActivity;
+import app.organicmaps.journey.DriveCards;
+import app.organicmaps.journey.DriveTools;
+import app.organicmaps.journey.StopAdder;
 import app.organicmaps.hazards.HazardIcons;
 import app.organicmaps.help.HelpActivity;
 import app.organicmaps.intent.Factory;
@@ -1622,6 +1625,10 @@ public class MwmActivity extends BaseMwmFragmentActivity
     Fragment fragment = getSupportFragmentManager().findFragmentByTag(RoutingPlanFragment.TAG);
     if (fragment instanceof RoutingPlanFragment plan)
       plan.onRouteBuilt();
+    DriveTools.onRouteBuilt(this);
+    if (StopAdder.takeResume())
+      // The controller has to finish with this route first.
+      app.organicmaps.sdk.util.concurrency.UiThread.runLater(this::resumeAfterAddedStop);
     // Route-aware hazard layer: a route now exists, so restrict radars/cameras to the route.
     HazardMapLayer.requestRefresh();
     // Corridor tiles our backend has no fresh bundle for: get the open radar data directly.
@@ -1630,6 +1637,17 @@ public class MwmActivity extends BaseMwmFragmentActivity
       app.scarpirates.hazards.OpenAreaWorker.fetchRoute(this);
     else
       app.organicmaps.sdk.util.concurrency.UiThread.runLater(this::fitRandomDrive);
+  }
+
+  /** A stop added on the way with one tap: nobody should have to press Start again at the wheel. */
+  private void resumeAfterAddedStop()
+  {
+    final RoutingController controller = RoutingController.get();
+    if (!controller.isPlanning() || controller.getStartBlocker() != null)
+      return;
+    closeFloatingPanels();
+    setFullscreen(false);
+    controller.start();
   }
 
   @Override
@@ -1846,6 +1864,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     mFreeDriveSpeedPanel.update(findViewById(R.id.free_drive_speed), location, routing.isNavigating(),
                                 new HazardSettings(this).isVoiceEnabled());
     mRoadClosureFeeder.onLocationUpdated(this);
+    DriveCards.onLocation(this, location);
     if (!routing.isNavigating())
       return;
 

@@ -591,6 +591,8 @@ public class RoutingController
   /** Like {@link #start}, for a drive that is only shown: the plan comes back whole with {@link #endPreview}. */
   public void startPreview()
   {
+    // Unlike a real drive it may begin far from the user.
+    Framework.nativeAllowFollowing();
     start();
     mIsPreview = true;
   }
@@ -600,14 +602,22 @@ public class RoutingController
     return mIsPreview;
   }
 
-  /** Back to the plan as it was before {@link #startPreview}, with the stops the preview has passed. */
+  /** Closes the route of the preview; {@link #restorePreviewed} brings its plan back. */
   public void endPreview()
   {
     if (!mIsPreview)
       return;
     mPreviewedRouter = mLastRouterType;
     cancel(false);
-    restoreRoute();
+  }
+
+  /** Back to the plan as it was before {@link #startPreview}, with the stops the preview has passed. */
+  public void restorePreviewed()
+  {
+    if (mPreviewedRouter == null || mState != State.NONE)
+      mPreviewedRouter = null;
+    else
+      restoreRoute();
   }
 
   public void replaceStop(@NonNull MapObject mapObject)

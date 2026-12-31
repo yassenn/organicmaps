@@ -130,6 +130,9 @@ public:
   /// Now indicates only that user pushed start button. Route follows by default.
   /// Returns true if following was enabled, false if a route is not ready for the following yet.
   bool EnableFollowMode();
+  /// Takes DisableFollowMode() back.
+  /// \returns true if following was disabled.
+  bool AllowFollowMode();
 
   void SetRoutingSettings(RoutingSettings const & routingSettings);
   void SetRoutingCallbacks(ReadyCallback const & buildReadyCallback, ReadyCallback const & rebuildReadyCallback,

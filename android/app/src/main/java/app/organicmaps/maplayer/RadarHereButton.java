@@ -65,6 +65,7 @@ public final class RadarHereButton
   @Nullable
   private View mCard;
   private boolean mStarted;
+  private boolean mIsHidden;
   private long mTappedAtMs = -UNDO_DEAF_MS;
 
   /** Adds the button to the map's button frame; null when the frame is of a kind it does not know. */
@@ -225,6 +226,15 @@ public final class RadarHereButton
     mHandler.removeCallbacksAndMessages(null);
   }
 
+  /** Nothing can be declared from a drive that is only shown. */
+  void setHidden(boolean isHidden)
+  {
+    if (mIsHidden == isHidden)
+      return;
+    mIsHidden = isHidden;
+    refresh();
+  }
+
   /** [card] was shown, or the last one is gone (null). */
   void setCard(@Nullable View card)
   {
@@ -247,7 +257,7 @@ public final class RadarHereButton
     final RadarHere.Saved saved = RadarHere.undoable(now);
     final boolean offered = RadarHere.isOffered(now);
     final boolean wasShown = isShown();
-    UiUtils.showIf(mIsAnywhere || saved != null || offered, mView);
+    UiUtils.showIf(!mIsHidden && (mIsAnywhere || saved != null || offered), mView);
     setBig(saved != null || offered);
     if (wasShown != isShown())
       mOnShownChanged.run();

@@ -145,6 +145,18 @@
     </LinearLayout>
 
     <ImageView
+      android:id="@+id/scar_preview_btn"
+      android:layout_width="@dimen/margin_double"
+      android:layout_height="@dimen/margin_double"
+      android:layout_marginStart="@dimen/margin_half"
+      android:background="?attr/selectableItemBackgroundBorderless"
+      android:contentDescription="@string/scar_preview_drive"
+      android:visibility="gone"
+      app:srcCompat="@drawable/ic_scar_play"
+      app:tint="?iconTint"
+      tools:visibility="visible" />
+
+    <ImageView
       android:id="@+id/reverse_route_btn"
       android:layout_width="@dimen/margin_double"
       android:layout_height="@dimen/margin_double"

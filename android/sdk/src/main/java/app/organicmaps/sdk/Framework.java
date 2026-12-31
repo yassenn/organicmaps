@@ -316,6 +316,9 @@ public class Framework
 
   public static native void nativeDisableFollowing();
 
+  /** Takes {@link #nativeDisableFollowing} back, for a drive that is only shown. */
+  public static native void nativeAllowFollowing();
+
   @FastNative
   @Nullable
   public static native RoutingInfo nativeGetRouteFollowingInfo();

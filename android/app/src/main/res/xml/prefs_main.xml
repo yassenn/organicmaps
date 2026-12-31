@@ -351,6 +351,33 @@
       app:singleLineTitle="false"
       android:persistent="false"
       android:order="10" />
+    <Preference
+      android:key="@string/pref_trip_log_screen"
+      android:title="@string/scar_trips"
+      app:singleLineTitle="false"
+      android:persistent="false"
+      android:order="11" />
+    <SwitchPreferenceCompat
+      android:key="scar_route_bar"
+      android:title="@string/scar_pref_route_bar"
+      android:summary="@string/scar_pref_route_bar_summary"
+      android:defaultValue="true"
+      app:singleLineTitle="false"
+      android:order="12" />
+    <SwitchPreferenceCompat
+      android:key="scar_junction_view"
+      android:title="@string/scar_pref_junction_view"
+      android:summary="@string/scar_pref_junction_view_summary"
+      android:defaultValue="true"
+      app:singleLineTitle="false"
+      android:order="13" />
+    <SwitchPreferenceCompat
+      android:key="scar_country_card"
+      android:title="@string/scar_pref_country_card"
+      android:summary="@string/scar_pref_country_card_summary"
+      android:defaultValue="true"
+      app:singleLineTitle="false"
+      android:order="14" />
   </androidx.preference.PreferenceCategory>
   <androidx.preference.PreferenceCategory
     android:key="@string/pref_privacy"

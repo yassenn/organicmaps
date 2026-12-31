@@ -19,6 +19,7 @@
   <string name="pref_tts_screen" translatable="false">TtsScreen</string>
   <string name="pref_hazards_screen" translatable="false">HazardsScreen</string>
   <string name="pref_driving_nickname_screen" translatable="false">DrivingNicknameScreen</string>
+  <string name="pref_trip_log_screen" translatable="false">TripLogScreen</string>
   <string name="pref_tts_enabled" translatable="false">TtsEnabled</string>
   <string name="pref_bg_tiles_screen" translatable="false">BgTilesScreen</string>
   <string name="pref_tts_street_names" translatable="false">TtsStreetNames</string>
