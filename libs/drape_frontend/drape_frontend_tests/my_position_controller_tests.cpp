@@ -546,6 +546,9 @@ UNIT_CLASS_TEST(VisualParamsFixture, ChosenZoom_KeptUntilTheUserChangesIt)
   controller->FollowPosition();
   TEST_ALMOST_EQUAL_ABS(listener.m_autoScale, 2.0 * kChosen, 1e-9, ());
 
+  double const firstSaved = saved.m_driving;
+  TEST_GREATER(firstSaved, 0.0, ("At once"));
+
   // Turned off while the map is dragged away and the route ends: not left as close as the view was.
   controller->SetThirdPersonView(true, 12.0);
   controller->OnUpdateScreen(MakeScreen(closeUp, df::AutoTilt::Flat));
@@ -557,8 +560,6 @@ UNIT_CLASS_TEST(VisualParamsFixture, ChosenZoom_KeptUntilTheUserChangesIt)
   activate(*controller);
 
   // The next route, and after the start of the app.
-  double const firstSaved = saved.m_driving;
-  TEST_GREATER(firstSaved, 0.0, ("At once"));
   controller->DeactivateRouting();
   TEST_ALMOST_EQUAL_ABS(saved.m_driving, 2.0 * firstSaved, 1e-3 * firstSaved, ("The last one of quick changes too"));
   TEST_GREATER(saved.m_chase, 0.0, ());
