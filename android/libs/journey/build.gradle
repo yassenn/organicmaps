@@ -1,0 +1,24 @@
+plugins {
+    id 'com.android.library'
+}
+
+apply from: "${rootProject.rootDir}/groovy/common-config.gradle"
+
+android {
+  namespace 'app.scarpirates.journey'
+  enableKotlin = true  // see app/build.gradle
+
+  testOptions {
+    unitTests.includeAndroidResources = true
+  }
+}
+
+dependencies {
+  api project(':sdk')
+
+  implementation libs.androidx.core
+
+  testImplementation libs.junit
+  testImplementation libs.mockito.core
+  testImplementation libs.robolectric
+}

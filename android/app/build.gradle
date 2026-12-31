@@ -219,6 +219,7 @@ dependencies {
   implementation project(':libs:branding')
   implementation project(':libs:downloader')
   implementation project(':libs:drive')
+  implementation project(':libs:journey')
   implementation project(':libs:car')
   implementation project(':libs:googleassistant')
   implementation project(':libs:fuel')

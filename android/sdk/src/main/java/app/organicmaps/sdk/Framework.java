@@ -167,6 +167,9 @@ public class Framework
   /** Whether the arrival times learn from the finished drives. What was learned stays on the device. */
   public static native boolean nativeIsDriveLearningEnabled();
   public static native void nativeSetDriveLearningEnabled(boolean enabled);
+
+  /** While the drive is only shown its times are not learned. Not kept after the app ends. */
+  public static native void nativeSetDriveLearningPaused(boolean paused);
   public static native void nativeEraseDriveHistory();
 
   /** @return how many trips are remembered, and by how many percent the times of the latest ones were wrong. */

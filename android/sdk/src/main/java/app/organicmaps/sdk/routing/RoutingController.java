@@ -220,9 +220,20 @@ public class RoutingController
     updateProgress();
   };
 
+  private boolean mIsPreview;
+  /** How the route that comes back after its preview was planned. */
+  @Nullable
+  private Router mPreviewedRouter;
+
   private final RoutingLoadPointsListener mRoutingLoadPointsListener = success ->
   {
-    if (success)
+    final Router router = mPreviewedRouter;
+    mPreviewedRouter = null;
+    if (!success)
+      return;
+    if (router != null)
+      prepare(getStartPoint(), getEndPoint(), router);
+    else
       prepare(getStartPoint(), getEndPoint());
   };
 
@@ -313,6 +324,8 @@ public class RoutingController
     final boolean wasNavigating = mState == State.NAVIGATION;
     mState = newState;
     final boolean isNavigating = mState == State.NAVIGATION;
+    if (!isNavigating)
+      mIsPreview = false;
 
     if (isNavigating != wasNavigating)
     {
@@ -455,6 +468,9 @@ public class RoutingController
 
   public void saveRoute()
   {
+    // The stops passed in a preview are still to be driven to: what start() saved stays.
+    if (mIsPreview)
+      return;
     if (isNavigating() || (isPlanning() && isBuilt()))
       Framework.nativeSaveRoutePoints();
     else if (isPlanning())
@@ -571,6 +587,29 @@ public class RoutingController
 
     Framework.nativeFollowRoute();
   }
+
+  /** Like {@link #start}, for a drive that is only shown: the plan comes back whole with {@link #endPreview}. */
+  public void startPreview()
+  {
+    start();
+    mIsPreview = true;
+  }
+
+  public boolean isPreview()
+  {
+    return mIsPreview;
+  }
+
+  /** Back to the plan as it was before {@link #startPreview}, with the stops the preview has passed. */
+  public void endPreview()
+  {
+    if (!mIsPreview)
+      return;
+    mPreviewedRouter = mLastRouterType;
+    cancel(false);
+    restoreRoute();
+  }
+
   public void replaceStop(@NonNull MapObject mapObject)
   {
     final PendingPoiPick pick = requirePendingPoiPick();

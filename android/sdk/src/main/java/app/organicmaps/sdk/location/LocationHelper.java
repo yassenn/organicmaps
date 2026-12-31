@@ -61,6 +61,9 @@ public class LocationHelper implements BaseLocationProvider.Listener
   private BaseLocationProvider mLocationProvider;
   @Nullable
   private BaseLocationProvider mOldLocationProvider;
+  private boolean mWasActiveBeforePreview;
+  @Nullable
+  private Location mLocationBeforePreview;
   private long mInterval;
   private boolean mInFirstRun;
   private boolean mActive;
@@ -447,6 +450,48 @@ public class LocationHelper implements BaseLocationProvider.Listener
     mLocationProvider = new RouteSimulationProvider(mContext, this, points);
     mActive = true;
     mLocationProvider.start(mInterval);
+  }
+
+  /**
+   * Drives along the route on the screen while the phone stays where it is. Goes on where it was if it is running.
+   */
+  @SuppressLint("MissingPermission")
+  public void startPreview(@NonNull PreviewDrive drive)
+  {
+    if (isRouteSimulated())
+      return;
+    Logger.i(TAG);
+    mWasActiveBeforePreview = mActive;
+    mLocationBeforePreview = mSavedLocation;
+    mOldLocationProvider = mLocationProvider;
+    if (mActive)
+      mLocationProvider.stop();
+    stopEstimation();
+    mLocationProvider = new PreviewDriveProvider(mContext, this, drive);
+    mActive = true;
+    mLocationProvider.start(mInterval);
+  }
+
+  /** The phone's own position is back at once, also in the engine, before a new one is measured. */
+  @SuppressLint("MissingPermission")
+  public void stopPreview()
+  {
+    if (!(mLocationProvider instanceof PreviewDriveProvider))
+      return;
+    Logger.i(TAG);
+    mLocationProvider.stop();
+    mLocationProvider = mOldLocationProvider;
+    mOldLocationProvider = null;
+    mSavedLocation = mLocationBeforePreview;
+    mLocationBeforePreview = null;
+    mMyPosition = null;
+    if (mSavedLocation != null)
+      notifyLocationUpdated();
+    mActive = mWasActiveBeforePreview;
+    if (mActive)
+      mLocationProvider.start(mInterval);
+    else
+      mHandler.removeCallbacks(mLocationTimeoutRunnable);
   }
 
   @SuppressLint("MissingPermission")

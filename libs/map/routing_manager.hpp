@@ -206,6 +206,8 @@ public:
   /// What the finished drives have taught about the travel times. It stays on the device.
   routing::DriveHistory const & GetDriveHistory() const { return *m_driveHistory; }
   void SetDriveLearningEnabled(bool enabled);
+  /// Not a setting: for a drive that is only shown.
+  void SetDriveLearningPaused(bool paused);
   void EraseDriveHistory();
 
   /// \brief Hit-tests |mercator| against the alternative-route polylines. If one is closer than

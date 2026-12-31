@@ -449,6 +449,9 @@ public class MapButtonsController extends Fragment
       mCapsuleHandler.removeCallbacksAndMessages(null);
       mCapsuleHandler.postDelayed(this::resetHazardCapsule, CAPSULE_ACTIVE_MS);
     }
+    // Nobody is there to see it in a preview of the drive.
+    if (RoutingController.get().isPreview())
+      return;
     // A camera with an unknown direction gets the direction question; otherwise the alerter.
     if (!maybeAskDirection(alert) && HazardReporter.asksToConfirm(alert.getHazard()))
       showHazardAlerter(alert);

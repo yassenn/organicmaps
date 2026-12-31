@@ -1810,6 +1810,11 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetDriveLearningEnabled(
   frm()->GetRoutingManager().SetDriveLearningEnabled(enabled);
 }
 
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetDriveLearningPaused(JNIEnv *, jclass, jboolean paused)
+{
+  frm()->GetRoutingManager().SetDriveLearningPaused(paused);
+}
+
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeEraseDriveHistory(JNIEnv *, jclass)
 {
   frm()->GetRoutingManager().EraseDriveHistory();

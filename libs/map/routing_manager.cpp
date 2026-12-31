@@ -1413,6 +1413,13 @@ void RoutingManager::SetDriveLearningEnabled(bool enabled)
   m_driveHistory->SetEnabled(enabled);
 }
 
+void RoutingManager::SetDriveLearningPaused(bool paused)
+{
+  bool learnFromDrives = true;
+  settings::TryGet(kLearnFromDrivesKey, learnFromDrives);
+  m_driveHistory->SetEnabled(learnFromDrives && !paused);
+}
+
 void RoutingManager::EraseDriveHistory()
 {
   m_driveHistory->Erase();
