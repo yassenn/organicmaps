@@ -87,16 +87,25 @@ final class DriveCardAlert implements DefaultLifecycleObserver
 
   private void update()
   {
-    final DriveCards.Card card = DriveCards.getCard();
-    if (card == null || TruckLimits.getCurrentWarning() != null)
+    final DriveCards.Card card = take(TruckLimits.getCurrentWarning() != null);
+    if (card == null)
       return;
-    // The alert has it now: another screen must not show it again.
-    DriveCards.close();
     final Alert alert = createAlert(mCarContext, card, mParkingOpener);
     if (mCarContext.getCarAppApiLevel() >= CarAppApiLevels.LEVEL_5)
       mCarContext.getCarService(AppManager.class).showAlert(alert);
     else
       CarToast.makeText(mCarContext, alert.getTitle().toString(), CarToast.LENGTH_LONG).show();
+  }
+
+  /** The card to show now, or null. The alert has it then: another screen must not show it again. */
+  @VisibleForTesting
+  @Nullable
+  static DriveCards.Card take(boolean isTruckWarned)
+  {
+    final DriveCards.Card card = isTruckWarned ? null : DriveCards.getCard();
+    if (card != null)
+      DriveCards.close();
+    return card;
   }
 
   @VisibleForTesting

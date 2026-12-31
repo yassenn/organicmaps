@@ -1,7 +1,6 @@
 package app.organicmaps.car.screens.settings;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.StringRes;
 import androidx.car.app.CarContext;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.Header;
@@ -10,7 +9,6 @@ import androidx.car.app.model.ItemList;
 import androidx.car.app.model.ListTemplate;
 import androidx.car.app.model.Row;
 import androidx.car.app.model.Template;
-import androidx.car.app.model.Toggle;
 import androidx.car.app.navigation.model.MapWithContentTemplate;
 import app.organicmaps.car.R;
 import app.organicmaps.car.util.ThemeUtils;
@@ -18,20 +16,9 @@ import app.organicmaps.car.util.UiHelpers;
 import app.organicmaps.sdk.OrganicMaps;
 import app.organicmaps.sdk.car.renderer.Renderer;
 import app.organicmaps.sdk.car.screens.BaseMapScreen;
-import app.organicmaps.sdk.util.Config;
 
 public class SettingsScreen extends BaseMapScreen
 {
-  private interface PrefsGetter
-  {
-    boolean get();
-  }
-
-  private interface PrefsSetter
-  {
-    void set(boolean newValue);
-  }
-
   public SettingsScreen(@NonNull CarContext carContext, @NonNull OrganicMaps organicMapsContext,
                         @NonNull Renderer surfaceRenderer)
   {
@@ -63,10 +50,9 @@ public class SettingsScreen extends BaseMapScreen
     final ItemList.Builder builder = new ItemList.Builder();
     builder.addItem(createThemeItem());
     builder.addItem(createRoutingOptionsItem());
-    builder.addItem(createViewItem());
-    builder.addItem(createSharedPrefsToggle(R.string.big_font, Config::isLargeFontsSize, Config::setLargeFontsSize));
-    builder.addItem(
-        createSharedPrefsToggle(R.string.transliteration_title, Config::isTransliteration, Config::setTransliteration));
+    builder.addItem(createViewItem(ViewSettingsScreen.Page.MAP_3D));
+    builder.addItem(createViewItem(ViewSettingsScreen.Page.CAMERA));
+    builder.addItem(createViewItem(ViewSettingsScreen.Page.TEXT));
     builder.addItem(createHelpItem());
     return new ListTemplate.Builder().setHeader(createHeader()).setSingleList(builder.build()).build();
   }
@@ -98,13 +84,13 @@ public class SettingsScreen extends BaseMapScreen
   }
 
   @NonNull
-  private Item createViewItem()
+  private Item createViewItem(@NonNull ViewSettingsScreen.Page page)
   {
     return new Row.Builder()
-        .setTitle(getCarContext().getString(R.string.scar_view_settings))
+        .setTitle(getCarContext().getString(page.mTitle))
         .setOnClickListener(()
                                 -> getScreenManager().push(new ViewSettingsScreen(
-                                    getCarContext(), getOrganicMapsContext(), getSurfaceRenderer())))
+                                    getCarContext(), getOrganicMapsContext(), getSurfaceRenderer(), page)))
         .setBrowsable(true)
         .build();
   }
@@ -118,19 +104,5 @@ public class SettingsScreen extends BaseMapScreen
         () -> getScreenManager().push(new HelpScreen(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer())));
     builder.setBrowsable(true);
     return builder.build();
-  }
-
-  @NonNull
-  private Row createSharedPrefsToggle(@StringRes int titleRes, @NonNull PrefsGetter getter, @NonNull PrefsSetter setter)
-  {
-    final Toggle.OnCheckedChangeListener listener = (unused) ->
-    {
-      setter.set(!getter.get());
-      invalidate();
-    };
-    final Row.Builder toggle = new Row.Builder();
-    toggle.setTitle(getCarContext().getString(titleRes));
-    toggle.setToggle(new Toggle.Builder(listener).setChecked(getter.get()).build());
-    return toggle.build();
   }
 }

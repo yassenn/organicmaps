@@ -21,12 +21,16 @@ import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.OrganicMaps;
 import app.organicmaps.sdk.car.renderer.Renderer;
 import app.organicmaps.sdk.car.screens.BaseMapScreen;
+import app.organicmaps.sdk.routing.RoutingController;
+import app.organicmaps.sdk.util.concurrency.UiThread;
 import app.scarpirates.journey.R;
 import app.scarpirates.journey.StopFilter;
 
 /** What the settings button opens while following a route: the tools of the drive, and the settings as before. */
 public final class DriveMenuScreen extends BaseMapScreen
 {
+  private static final long MENU_GONE_MS = 600;
+
   /** Where the rows lead. */
   @VisibleForTesting
   interface Actions {
@@ -55,7 +59,11 @@ public final class DriveMenuScreen extends BaseMapScreen
     public void showWholeRoute()
     {
       finish();
-      Framework.nativeShowRouteOverview();
+      // The car tells how much of the map is free again only after the menu has gone.
+      UiThread.runLater(() -> {
+        if (RoutingController.get().isNavigating())
+          Framework.nativeShowRouteOverview();
+      }, MENU_GONE_MS);
     }
 
     @Override

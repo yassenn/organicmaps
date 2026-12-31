@@ -25,6 +25,7 @@ import app.organicmaps.sdk.PositionMarker;
 import app.organicmaps.sdk.Terrain3d;
 import app.organicmaps.sdk.car.renderer.Renderer;
 import app.organicmaps.sdk.car.screens.BaseMapScreen;
+import app.organicmaps.sdk.util.Config;
 import app.organicmaps.sdk.util.PowerManagment;
 import app.scarpirates.journey.JourneySettings;
 import java.util.function.BooleanSupplier;
@@ -33,15 +34,16 @@ import java.util.function.IntConsumer;
 
 /**
  * The phone's settings of how the map looks, for the car: the same values, applied at once. A car shows six rows and
- * lets an app go only a few lists deep, so a row with several choices goes to the next one with each tap.
+ * lets an app go only five steps deep, of which the last may not be a list: navigation, menu, settings, and this. So a
+ * row with several choices goes to the next one with each tap.
  */
 final class ViewSettingsScreen extends BaseMapScreen
 {
-  private enum Page
+  enum Page
   {
-    MAIN(R.string.scar_view_settings),
     MAP_3D(R.string.scar_view_3d),
-    CAMERA(R.string.scar_view_camera);
+    CAMERA(R.string.scar_view_camera),
+    TEXT(R.string.scar_view_text);
 
     @StringRes
     final int mTitle;
@@ -59,13 +61,7 @@ final class ViewSettingsScreen extends BaseMapScreen
   private final Page mPage;
 
   ViewSettingsScreen(@NonNull CarContext carContext, @NonNull OrganicMaps organicMapsContext,
-                     @NonNull Renderer surfaceRenderer)
-  {
-    this(carContext, organicMapsContext, surfaceRenderer, Page.MAIN);
-  }
-
-  private ViewSettingsScreen(@NonNull CarContext carContext, @NonNull OrganicMaps organicMapsContext,
-                             @NonNull Renderer surfaceRenderer, @NonNull Page page)
+                     @NonNull Renderer surfaceRenderer, @NonNull Page page)
   {
     super(carContext, organicMapsContext, surfaceRenderer);
     mPage = page;
@@ -87,9 +83,9 @@ final class ViewSettingsScreen extends BaseMapScreen
     final ItemList.Builder rows = new ItemList.Builder();
     switch (mPage)
     {
-    case MAIN -> addMain(rows);
     case MAP_3D -> add3d(rows);
     case CAMERA -> addCamera(rows);
+    case TEXT -> addText(rows);
     }
     final Header header = new Header.Builder()
                               .setStartHeaderAction(Action.BACK)
@@ -98,51 +94,39 @@ final class ViewSettingsScreen extends BaseMapScreen
     return new ListTemplate.Builder().setHeader(header).setSingleList(rows.build()).build();
   }
 
-  private void addMain(@NonNull ItemList.Builder rows)
-  {
-    final JourneySettings journey = new JourneySettings(getCarContext());
-    rows.addItem(createPageRow(Page.MAP_3D));
-    rows.addItem(createPageRow(Page.CAMERA));
-    rows.addItem(createDetailRow());
-    rows.addItem(createChoice(R.string.pref_position_marker_title, R.array.position_marker_entries,
-                              PositionMarker.isCar() ? 1 : 0, index -> PositionMarker.setCar(index == 1)));
-    rows.addItem(
-        createToggle(R.string.scar_pref_junction_view, journey::getHasJunctionView, journey::setHasJunctionView));
-    rows.addItem(createToggle(R.string.scar_pref_country_card, journey::getHasCountryCard, journey::setHasCountryCard));
-  }
-
   private void add3d(@NonNull ItemList.Builder rows)
   {
     rows.addItem(createToggle(R.string.pref_night3d_look_title, Night3dLook::isEnabled, Night3dLook::setEnabled));
-    rows.addItem(createPerspectiveRow());
     rows.addItem(createBuildingsRow());
+    rows.addItem(createChoice(R.string.pref_buildings_height_title, R.array.buildings_heights,
+                              Terrain3d.getBuildingsHeightLevel(), Terrain3d::setBuildingsHeightLevel));
     rows.addItem(createToggle(R.string.pref_terrain3d_title, Terrain3d::isEnabled, Terrain3d::setEnabled));
     rows.addItem(createChoice(R.string.pref_terrain3d_height_title, R.array.terrain3d_heights,
                               Terrain3d.getHeightLevel(), Terrain3d::setHeightLevel));
-    rows.addItem(createChoice(R.string.pref_buildings_height_title, R.array.buildings_heights,
-                              Terrain3d.getBuildingsHeightLevel(), Terrain3d::setBuildingsHeightLevel));
+    rows.addItem(createDetailRow());
   }
 
   private void addCamera(@NonNull ItemList.Builder rows)
   {
+    rows.addItem(createPerspectiveRow());
     rows.addItem(createToggle(R.string.pref_third_person_view_title, Terrain3d::isThirdPersonView,
                               Terrain3d::setThirdPersonView));
     rows.addItem(createChoice(R.string.pref_third_person_distance_title, R.array.third_person_distances,
                               Terrain3d.getThirdPersonDistanceLevel(), Terrain3d::setThirdPersonDistanceLevel));
     rows.addItem(createToggle(R.string.pref_map_auto_zoom, Framework::nativeGetAutoZoomEnabled,
                               Framework::nativeSetAutoZoomEnabled));
+    rows.addItem(createChoice(R.string.pref_position_marker_title, R.array.position_marker_entries,
+                              PositionMarker.isCar() ? 1 : 0, index -> PositionMarker.setCar(index == 1)));
   }
 
-  @NonNull
-  private Row createPageRow(@NonNull Page page)
+  private void addText(@NonNull ItemList.Builder rows)
   {
-    return new Row.Builder()
-        .setTitle(getCarContext().getString(page.mTitle))
-        .setBrowsable(true)
-        .setOnClickListener(()
-                                -> getScreenManager().push(new ViewSettingsScreen(
-                                    getCarContext(), getOrganicMapsContext(), getSurfaceRenderer(), page)))
-        .build();
+    final JourneySettings journey = new JourneySettings(getCarContext());
+    rows.addItem(
+        createToggle(R.string.scar_pref_junction_view, journey::getHasJunctionView, journey::setHasJunctionView));
+    rows.addItem(createToggle(R.string.scar_pref_country_card, journey::getHasCountryCard, journey::setHasCountryCard));
+    rows.addItem(createToggle(R.string.big_font, Config::isLargeFontsSize, Config::setLargeFontsSize));
+    rows.addItem(createToggle(R.string.transliteration_title, Config::isTransliteration, Config::setTransliteration));
   }
 
   // The 3D driving look has the perspective and the buildings always on, unless the battery is saved, as on the phone.

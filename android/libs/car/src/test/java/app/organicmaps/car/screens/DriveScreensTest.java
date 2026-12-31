@@ -123,6 +123,16 @@ public class DriveScreensTest
   }
 
   @Test
+  public void aCardIsShownOnceAndAfterTheTruckWarning()
+  {
+    final DriveCards.Card card = new DriveCards.Card.Parking(3, 34.0, -6.8);
+    DriveCards.INSTANCE.show(card, 10_000);
+    assertNull("a truck limit is more important", DriveCardAlert.take(true));
+    assertSame("it has waited", card, DriveCardAlert.take(false));
+    assertNull("not again on another screen", DriveCardAlert.take(false));
+  }
+
+  @Test
   public void parkingIsOfferedWithOneButton()
   {
     final Alert alert = DriveCardAlert.createParkingAlert(mContext, new DriveCards.Card.Parking(3, 34.0, -6.8), "400 m",

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- How the map looks, in the settings of the car and of the phone (prefs_main.xml). -->
 <resources>
-  <string name="scar_view_settings">Map view</string>
   <string name="scar_view_3d">3D map</string>
   <string name="scar_view_camera">Camera</string>
+  <string name="scar_view_text">Text and signs</string>
   <string name="pref_night3d_look_title">3D driving look</string>
   <string name="pref_3d_by_look_summary">Always on with the 3D driving look</string>
   <string name="pref_3d_power_saving_summary">Off in this power saving mode</string>

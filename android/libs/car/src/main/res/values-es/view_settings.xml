@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- See values/view_settings.xml. -->
 <resources>
-  <string name="scar_view_settings">Vista del mapa</string>
   <string name="scar_view_3d">Mapa en 3D</string>
   <string name="scar_view_camera">Cámara</string>
+  <string name="scar_view_text">Textos y señales</string>
   <string name="pref_night3d_look_title">Aspecto de conducción en 3D</string>
   <string name="pref_3d_by_look_summary">Siempre activado con el aspecto de conducción en 3D</string>
   <string name="pref_3d_power_saving_summary">Desactivado en este modo de ahorro de energía</string>

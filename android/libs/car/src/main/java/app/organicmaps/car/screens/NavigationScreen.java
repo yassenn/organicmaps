@@ -241,6 +241,9 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
     if (!mNavigationCancelled)
       CarToast.makeText(getCarContext(), getCarContext().getString(R.string.trip_finished), CarToast.LENGTH_LONG)
           .show();
+    // The menu of the drive and what it opened end with the drive.
+    if (getScreenManager().getTop() != this && getScreenManager().getScreenStack().contains(this))
+      getScreenManager().popTo(MARKER);
     finish();
   }
 
@@ -264,6 +267,8 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
   public void onStart(@NonNull LifecycleOwner owner)
   {
     super.onStart(owner);
+    // It may have been switched off in the settings just now.
+    updateJunction();
     updateDrivePanel();
   }
 
@@ -424,15 +429,20 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
     mTrip = RoutingUtils.createTrip(getCarContext(), info, RoutingController.get().getEndPoint(), Colors.DISTANCE);
     mNavigationManager.updateTrip(mTrip);
     mRoutingInfo = info;
-    final boolean hasJunctions = new JourneySettings(getCarContext()).getHasJunctionView();
-    mJunction = mJunctionImage.of(getCarContext(), hasJunctions ? info : null, ThemeUtils.isNight(getCarContext()),
-                                  this::getRegion);
+    updateJunction();
     if (info != null)
     {
       DriveCards.onRemaining(info.distToTarget);
       updateSpeedLimit(info, location);
     }
     refresh();
+  }
+
+  private void updateJunction()
+  {
+    final boolean isShown = new JourneySettings(getCarContext()).getHasJunctionView();
+    mJunction = mJunctionImage.of(getCarContext(), isShown ? mRoutingInfo : null, ThemeUtils.isNight(getCarContext()),
+                                  this::getRegion);
   }
 
   /** The map region the car is in, or an empty text. */
