@@ -26,7 +26,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parents[2]
 RED, BLACK, WHITE = "#D8141C", "#1A1A1A", "#FFFFFF"
-YELLOW, ORANGE, BLUE, GREY = "#FFC20E", "#F58220", "#0B4DA2", "#5F6368"
+YELLOW, ORANGE, BLUE = "#FFC20E", "#F58220", "#0B4DA2"
 FONT_WEIGHT = 800
 
 
@@ -166,6 +166,27 @@ def motorbike(c, light=WHITE):
             fill(box(5.6, 22, 4.8, 12, 2.4), c), fill(circle(8, 19, 2.3), light)]
 
 
+def car_side(c, light=WHITE):
+    """Drives to the left; 44 wide, 17 tall."""
+    return [fill("M12,1.5C13,0.5 14,0 15.5,0H31C33,0 34,0.5 35,2L38.5,6.5L42.5,7.5C43.5,7.8 44,8.5 44,9.5V13.5H0V10"
+                 "C0,8.5 0.8,7.6 2.2,7.3L7.5,6.3Z", c),
+            fill("M14.2,2H20.5V6.3H9.8ZM22.5,2H31C32,2 32.6,2.4 33,3L35.3,6.3H22.5Z", light),
+            fill(circle(9.5, 13, 5) + circle(34.5, 13, 5), light), fill(circle(9.5, 13, 3.8) + circle(34.5, 13, 3.8), c)]
+
+
+def cyclist(c, light=WHITE):
+    """Drives to the left; 30 wide, 21 tall."""
+    return [line(circle(6, 15, 5), c, 1.9), line(circle(24, 15, 5), c, 1.9), fill(circle(11.5, 2.7, 2.7), c),
+            line("M12,6.5L19,7L22,10.5", c, 3.4), line("M12.5,7.5L10,11.5L7,11", c, 1.8),
+            line("M21.5,10.5L16,12.5L17,17.5", c, 2.4)]
+
+
+def watched_traffic(c, ground=WHITE):
+    """What the Spanish boards show to the right of the waves: a car, a truck and a cyclist, one above the other."""
+    return moved(car_side(c, ground), 0.82, 53, 22.5) + moved(truck_side(c, ground), 0.76, 45, 39) + \
+        moved(cyclist(c, ground), 0.85, 57, 61.5)
+
+
 def waves(c, x, y, scale=1.0):
     """A radar's waves, going to the right."""
     r = [fill(circle(0, 0, 3.6), c)]
@@ -241,10 +262,10 @@ def signs(letters):
     s["surveillance"] = [fill(box(8, 2, 84, 96, 6), WHITE), fill(box(9.8, 3.8, 80.4, 92.4, 5), BLACK),
                          fill(box(12.6, 6.6, 74.8, 86.8, 3), "#FFD400")] + moved(cctv(BLACK), 1.05, 16, 22)
 
-    # Speed checks: Spain a white board, Morocco white between two blue bands (panel 482).
-    plain = board(3, 14, 94, 72)
-    s["radar_es"] = plain + [letters.text("RADAR", 50, 35.5, 13.5, BLACK)] + waves(BLACK, 15, 61, 0.88) + \
-        moved(car_front(BLACK), 1.05, 46, 43)
+    # Speed checks: Spain S-991a, white with black (motorways have it in blue, S-991b); Morocco's panel 482,
+    # white between two blue bands.
+    plain = board(3, 16, 94, 68)
+    s["radar_es"] = plain + waves(BLACK, 14, 50, 1.05) + watched_traffic(BLACK)
     moroccan = [fill(box(3, 5, 94, 90, 6), WHITE), fill(box(4.6, 6.6, 90.8, 86.8, 5), BLUE),
                 fill(box(4.6, 29, 90.8, 42), WHITE)] + arabic_radar(50, 12) + \
         [letters.text("RADAR", 50, 88.5, 13, WHITE)] + waves(BLUE, 15, 50, 0.92) + moved(car_front(BLUE), 0.98, 46, 33.5)
@@ -254,9 +275,9 @@ def signs(letters):
         moved(car_front(BLACK, ORANGE), 0.62, 44, 52) + moved(truck_side(BLACK, ORANGE), 0.62, 47, 26) + \
         moved(motorbike(BLACK, ORANGE), 0.72, 76, 48)
     s["possible_radar_ma"] = moved(moroccan, 0.8, 10, -3) + stretch_plate(77)
-    s["red_light_camera"] = plain + waves(BLACK, 14, 50, 0.85) + [fill(box(44, 22, 18, 46, 5), BLACK),
-        fill(circle(53, 31, 5.6), RED), fill(circle(53, 45, 5), GREY), fill(circle(53, 59, 5), GREY)] + \
-        moved(car_front(BLACK), 0.62, 65, 48)
+    s["red_light_camera"] = plain + [fill(box(8, 21, 19, 58, 6), BLACK), fill(box(10, 23, 15, 54, 4.5), WHITE),
+        fill(circle(17.5, 32.5, 6.3), RED)] + [line(circle(17.5, y, 5.6), BLACK, 1.8) for y in (50, 67.5)] + \
+        moved(waves(BLACK, 0, 0)[1:], 0.72, 25, 50) + watched_traffic(BLACK)
     s["motorway"], s["town"] = motorway(), town()
     return s
 
