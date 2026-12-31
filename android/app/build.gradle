@@ -342,7 +342,14 @@ registerCheckApkPermissionsTasks(project, allowedPermissions, flavorPermissions)
 
 // Offline timetables made with tools/python/timetables: -PtimetablesDir=<folder with .sctt files>. They stay outside
 // the repository. Without the property the app has no timetables. They are compressed in the apk, see TimetableFiles.kt.
+// The owners of the Moroccan times have not allowed their use in an app for others. An app without them does not
+// download them either. For your own phone add -PprivateTimetables.
 abstract class PackTimetables extends DefaultTask {
+  static final List<String> PRIVATE_FILES = ['ma.sctt']
+
+  @Input
+  abstract Property<Boolean> getPrivateAllowed()
+
   @Internal
   abstract DirectoryProperty getSourceDir()
 
@@ -358,6 +365,12 @@ abstract class PackTimetables extends DefaultTask {
     def files = sources.files
     if (files.isEmpty())
       throw new GradleException("There are no .sctt files in ${sourceDir.get().asFile}")
+    def privateFiles = files*.name.findAll { it in PRIVATE_FILES }
+    if (privateFiles && !privateAllowed.get())
+      throw new GradleException("${privateFiles.join(', ')} must not be in an app for others. Use a folder without it, " +
+          "or add -PprivateTimetables for your own phone")
+    if (privateFiles)
+      logger.warn("The app has ${privateFiles.join(', ')}, which its owners have not released: it is NOT for publishing")
     def target = new File(outputDir.get().asFile, 'timetables')
     target.deleteDir()
     target.mkdirs()
@@ -381,6 +394,7 @@ def packTimetables = null
 if (project.hasProperty('timetablesDir')) {
   packTimetables = tasks.register('packTimetables', PackTimetables) {
     sourceDir = file(project.property('timetablesDir'))
+    privateAllowed = project.hasProperty('privateTimetables')
   }
 }
 
