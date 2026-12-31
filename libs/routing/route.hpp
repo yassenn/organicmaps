@@ -607,6 +607,8 @@ private:
   friend std::string DebugPrint(Route const & r);
 
   double GetPolySegAngle(size_t ind) const;
+  /// @return Bearing in degrees of the first road of the route from the segment |ind| on, if it begins near |pos|.
+  std::optional<double> GetBearingOfRoadNear(size_t ind, m2::PointD const & pos) const;
   void GetClosestTurnAfterIdx(size_t segIdx, turns::TurnItem & turn) const;
 
   /// \returns Estimated time from the beginning.

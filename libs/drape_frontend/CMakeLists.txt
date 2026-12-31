@@ -190,6 +190,8 @@ set(SRC
   text_handle.hpp
   text_layout.cpp
   text_layout.hpp
+  buildings/outlines_pack.cpp
+  buildings/outlines_pack.hpp
   terrain/terrain_pack.cpp
   terrain/terrain_pack.hpp
   terrain/terrain_patch.cpp

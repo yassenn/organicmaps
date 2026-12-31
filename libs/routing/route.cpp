@@ -794,8 +794,28 @@ bool Route::MatchLocationToRoute(location::GpsInfo & location, location::RouteMa
       routeMatchingInfo.SetRoadGrade(m_heights.GetGrade(GetCurrentDistanceFromBeginMeters()));
       return true;
     }
+
+    // Standing beside the road where the route begins: along the road, there is no other direction to trust.
+    double constexpr kStandingSpeedMPS = 0.5;
+    bool const isStanding = !location.HasSpeed() || location.m_speed < kStandingSpeedMPS;
+    if (m_routingSettings.m_matchRoute && isStanding)
+      if (auto const bearing = GetBearingOfRoadNear(iter.m_ind, locationMerc))
+        location.m_bearing = *bearing;
   }
   return false;
+}
+
+std::optional<double> Route::GetBearingOfRoadNear(size_t ind, m2::PointD const & pos) const
+{
+  auto const & poly = m_poly.GetPolyline();
+  while (ind + 1 < poly.GetSize() && m_poly.IsFakeSegment(ind))
+    ++ind;
+  if (ind + 1 >= poly.GetSize() ||
+      mercator::DistanceOnEarth(poly.GetPoint(ind), pos) >= m_routingSettings.m_matchingThresholdM)
+  {
+    return {};
+  }
+  return location::AngleToBearing(GetPolySegAngle(ind));
 }
 
 bool Route::IsSubroutePassed(size_t subrouteIdx) const

@@ -384,6 +384,44 @@ UNIT_TEST(SelfIntersectedRouteMatchingTest)
   testMachedPos(pos9, selfIntersectionPos, 4 /* expectedIndexInRoute */);
 }
 
+// A car that stands beside the road, on the segment that leads to it, is turned along the road.
+UNIT_TEST(Route_StandingBesideTheStart)
+{
+  // About 11 m to the north to the road, which goes to the east. The first segment has no length, see kTestGeometry.
+  vector<m2::PointD> const geometry = {{0.0, 0.0}, {0.0, 0.0}, {0.0, 0.0001}, {0.001, 0.0001}, {0.001, 0.001}};
+  vector<Segment> const segments = {
+      {kFakeNumMwmId, 0, 0, true}, {kFakeNumMwmId, 0, 1, true}, {0, 0, 2, true}, {0, 0, 3, true}};
+  auto const getBearing = [&](VehicleType vehicleType, double speed, vector<Segment> const & segments)
+  {
+    Route route;
+    route.SetRoutingSettings(GetRoutingSettings(vehicleType));
+    route.SetGeometry(geometry.begin(), geometry.end());
+    vector<RouteSegment> routeSegments;
+    RouteSegmentsFrom(segments, geometry, {}, {}, routeSegments);
+    route.SetRouteSegments(std::move(routeSegments));
+
+    auto gps = GetGps(0.0, 0.0);
+    gps.m_speed = speed;
+    gps.m_bearing = 200.0;
+    route.MoveIterator(gps);
+    location::RouteMatchingInfo info;
+    TEST(!route.MatchLocationToRoute(gps, info), ());
+    TEST_ALMOST_EQUAL_ABS(gps.m_latitude, 0.0, 1e-9, ("Not moved"));
+    return gps.m_bearing;
+  };
+  TEST_ALMOST_EQUAL_ABS(getBearing(VehicleType::Car, 0.0, segments), 90.0, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(getBearing(VehicleType::Car, -1.0 /* unknown */, segments), 90.0, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(getBearing(VehicleType::Car, 3.0, segments), 200.0, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(getBearing(VehicleType::Pedestrian, 0.0, segments), 200.0, 1e-6, ());
+
+  // No road near or at all.
+  auto far = segments;
+  far[2] = {kFakeNumMwmId, 0, 2, true};
+  TEST_ALMOST_EQUAL_ABS(getBearing(VehicleType::Car, 0.0, far), 200.0, 1e-6, ());
+  vector<Segment> const none(4, {kFakeNumMwmId, 0, 0, true});
+  TEST_ALMOST_EQUAL_ABS(getBearing(VehicleType::Car, 0.0, none), 200.0, 1e-6, ());
+}
+
 UNIT_TEST(Route_DistanceAndPlace)
 {
   Route route;

@@ -1,10 +1,13 @@
 #include "drape_frontend/rule_drawer.hpp"
 
 #include "drape_frontend/apply_feature_functors.hpp"
+#include "drape_frontend/area_shape.hpp"
+#include "drape_frontend/buildings/outlines_pack.hpp"
 #include "drape_frontend/engine_context.hpp"
 #include "drape_frontend/metaline_manager.hpp"
 #include "drape_frontend/traffic_renderer.hpp"
 
+#include "indexer/classificator.hpp"
 #include "indexer/drawing_rules.hpp"
 #include "indexer/feature.hpp"
 #include "indexer/feature_algo.hpp"
@@ -25,8 +28,9 @@
 #include "base/string_utils.hpp"
 #endif
 
-#include <cmath>
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <functional>
 #include <vector>
 
@@ -45,28 +49,37 @@ std::array<size_t, 10> const kAverageSegmentsCount = {
 
 double constexpr kMetersPerLevel = 3.0;
 
+// Buildings of the outlines pack that are smaller than this on the screen are not drawn.
+double constexpr kMinOutlineSizePx = 3.0;
+
+float MetersToHeight(m2::PointD const & pt, double meters)
+{
+  auto const rect = mercator::MetersToXY(mercator::XToLon(pt.x), mercator::YToLat(pt.y), meters);
+  return static_cast<float>((rect.SizeX() + rect.SizeY()) * 0.5);
+}
+
+double GetDefaultHeightInMeters(FeatureType & f)
+{
+  if (ftypes::IsBuildingPartChecker::Instance()(f))
+    return kMetersPerLevel;
+  m2::RectD const rect = f.GetLimitRectChecked();
+  double const metersInMercator =
+      std::cos(math::DegToRad(mercator::YToLat(rect.Center().y))) / mercator::MetersToMercator(1.0);
+  return kMetersPerLevel *
+         GetDefaultStoreys(rect.SizeX() * rect.SizeY() * math::Pow2(metersInMercator), f.GetID().m_index);
+}
+
 double GetBuildingHeightInMeters(FeatureType & f)
 {
-  double constexpr kDefaultHeightInMeters = 3.0;
-
-  double heightInMeters = kDefaultHeightInMeters;
-
+  double meters = 0.0;
   auto value = f.GetMetadata(feature::Metadata::FMD_HEIGHT);
-  if (!value.empty())
-  {
-    if (!strings::to_double(value, heightInMeters))
-      heightInMeters = kDefaultHeightInMeters;
-  }
-  else
-  {
-    value = f.GetMetadata(feature::Metadata::FMD_BUILDING_LEVELS);
-    if (!value.empty())
-    {
-      if (strings::to_double(value, heightInMeters))
-        heightInMeters *= kMetersPerLevel;
-    }
-  }
-  return heightInMeters;
+  if (!value.empty() && strings::to_double(value, meters))
+    return meters;
+
+  value = f.GetMetadata(feature::Metadata::FMD_BUILDING_LEVELS);
+  if (!value.empty() && strings::to_double(value, meters))
+    return meters * kMetersPerLevel;
+  return GetDefaultHeightInMeters(f);
 }
 
 double GetBuildingMinHeightInMeters(FeatureType & f)
@@ -274,14 +287,8 @@ void RuleDrawer::ProcessAreaAndPointStyle(FeatureType & f, Stylist const & s)
       heightInMeters = std::max(heightInMeters, kMetersPerLevel);
     // Loads geometry of the feature.
     featureCenter = feature::GetCenter(f, m_zoomLevel);
-    double const lon = mercator::XToLon(featureCenter.x);
-    double const lat = mercator::YToLat(featureCenter.y);
-
-    m2::RectD rectMercator = mercator::MetersToXY(lon, lat, heightInMeters);
-    areaHeight = static_cast<float>((rectMercator.SizeX() + rectMercator.SizeY()) * 0.5);
-
-    rectMercator = mercator::MetersToXY(lon, lat, minHeightInMeters);
-    areaMinHeight = static_cast<float>((rectMercator.SizeX() + rectMercator.SizeY()) * 0.5);
+    areaHeight = MetersToHeight(featureCenter, heightInMeters);
+    areaMinHeight = MetersToHeight(featureCenter, minHeightInMeters);
   }
 
   bool applyPointStyle = s.m_symbolRule || s.m_captionRule || s.m_houseNumberRule;
@@ -476,6 +483,108 @@ void RuleDrawer::operator()(FeatureType & f)
     ProcessPointStyle(f, s);
   }
 
+  FlushGeometry();
+}
+
+void RuleDrawer::DrawBuildingOutlines()
+{
+  // The imagery has these buildings already.
+  int constexpr kMinZoomLevel = 15;
+  if (m_zoomLevel < kMinZoomLevel || CheckCancelled() ||
+      m_context->GetBackgroundMode() == dp::BackgroundMode::Satellite)
+    return;
+  auto * pack = OutlinesPack::GetDefault();
+  if (pack == nullptr)
+    return;
+
+  static uint32_t const buildingType = classif().GetTypeByPath({"building"});
+  drule::KeysT keys;
+  classif().GetObject(buildingType)->GetSuitable(m_zoomLevel, feature::GeomType::Area, keys);
+  drule::MakeUnique(keys);
+  auto const key = std::find_if(keys.begin(), keys.end(), [](drule::Key const & k) { return k.m_type == drule::area; });
+  if (key == keys.end())
+    return;
+  drule::AreaRule const * rule = drule::GetCurrentRules().Find(*key)->GetArea();
+  ASSERT(rule != nullptr, ());
+
+  AreaViewParams params;
+  params.m_tileCenter = m_applyParams.m_tileRect.Center();
+  params.m_depthLayer = DepthLayer::GeometryLayer;
+  // Under the buildings of the maps.
+  params.m_depth = drule::GetAreaDepth(rule->priority, drule::kBaseDepthBgBySize) - 0.5;
+  params.m_color = ToDrapeColor(rule->color);
+  params.m_rank = 0;
+  params.m_minPosZ = 0.0f;
+  params.m_baseGtoPScale = m_applyParams.m_currentScaleGtoP;
+  bool const hasBorder = rule->border.has_value() && rule->color != rule->border->color && rule->border->width > 0.0;
+  if (hasBorder)
+    params.m_outlineColor = ToDrapeColor(rule->border->color);
+  bool const is3d = m_context->Is3dBuildingsEnabled();
+  params.m_is3D = is3d;
+  m2::PointD const center = params.m_tileCenter;
+
+  // All buildings of a height are one shape: there are thousands of them in a tile.
+  struct Batch
+  {
+    std::vector<m2::PointD> m_triangles;
+    BuildingOutline m_outline;
+  };
+  std::array<Batch, 4> batches;  // By the number of storeys.
+  // The lines of a shape go to one buffer, see kBatchSize in BackendRenderer.
+  size_t constexpr kMaxPointsInShape = 1000;
+
+  auto const flush = [&](size_t storeys)
+  {
+    auto & batch = batches[storeys];
+    if (batch.m_triangles.empty())
+      return;
+    params.m_posZ = 0.0f;
+    if (is3d)
+      params.m_posZ = MetersToHeight(center, kMetersPerLevel * static_cast<double>(storeys));
+    batch.m_outline.m_generateOutline = hasBorder;
+    m_applyParams.m_insertShape(
+        make_unique_dp<AreaShape>(std::move(batch.m_triangles), std::move(batch.m_outline), params));
+    batch = {};
+  };
+
+  double const minSize = kMinOutlineSizePx * m_applyParams.m_vparams.GetVisualScale() / params.m_baseGtoPScale;
+  pack->ForEach(m_applyParams.m_tileRect, [&](OutlinesPack::Outline const & building)
+  {
+    if (CheckCancelled())
+      return;
+    auto const & points = building.m_points;
+    m2::RectD rect;
+    for (auto const & pt : points)
+      rect.Add(pt);
+    if (std::max(rect.SizeX(), rect.SizeY()) < minSize)
+      return;
+
+    auto const storeys = static_cast<size_t>(GetDefaultStoreys(building.m_areaM2, building.m_hash));
+    auto & batch = batches[storeys];
+    for (uint32_t const i : TriangulateOutline(points))
+      batch.m_triangles.push_back(points[i]);
+    auto const first = static_cast<int>(batch.m_outline.m_vertices.size());
+    auto const count = static_cast<int>(points.size());
+    for (int i = 0; i < count; ++i)
+    {
+      int const next = (i + 1) % count;
+      batch.m_outline.m_vertices.push_back(points[i]);
+      batch.m_outline.m_indices.push_back(first + i);
+      batch.m_outline.m_indices.push_back(first + next);
+      // To the left of a clockwise outline is the outside.
+      m2::PointD const along = (points[next] - points[i]).Normalize();
+      batch.m_outline.m_normals.emplace_back(-along.y, along.x);
+    }
+    if (batch.m_outline.m_vertices.size() >= kMaxPointsInShape)
+      flush(storeys);
+  });
+  for (size_t storeys = 0; storeys < batches.size(); ++storeys)
+    flush(storeys);
+  FlushGeometry();
+}
+
+void RuleDrawer::FlushGeometry()
+{
   if (CheckCancelled())
     return;
 

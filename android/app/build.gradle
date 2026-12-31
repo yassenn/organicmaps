@@ -393,7 +393,7 @@ abstract class PackTerrain extends DefaultTask {
 
   @InputFiles
   @PathSensitive(PathSensitivity.NAME_ONLY)
-  FileCollection getSources() { return sourceDir.asFileTree.matching { include 'terrain.sctr' } }
+  FileCollection getSources() { return sourceDir.asFileTree.matching { include 'terrain.sctr', 'buildings.sctr' } }
 
   @OutputDirectory
   abstract DirectoryProperty getOutputDir()
@@ -407,6 +407,12 @@ abstract class PackTerrain extends DefaultTask {
     target.deleteDir()
     target.mkdirs()
     java.nio.file.Files.copy(source.toPath(), new File(target, source.name).toPath())
+    // Optional: outlines of buildings that the maps do not have, made with tools/python/buildings.
+    def buildings = new File(sourceDir.get().asFile, 'buildings.sctr')
+    if (buildings.isFile())
+      java.nio.file.Files.copy(buildings.toPath(), new File(target, buildings.name).toPath())
+    else
+      logger.warn("There is no buildings.sctr in ${sourceDir.get().asFile}: only the buildings of the maps are drawn")
   }
 }
 

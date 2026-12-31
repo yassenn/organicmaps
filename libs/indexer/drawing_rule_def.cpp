@@ -52,6 +52,16 @@ void MakeUnique(KeysT & keys)
   keys.resize(std::distance(keys.begin(), std::unique(keys.begin(), keys.end(), equal_key())));
 }
 
+double GetAreaDepth(int priority, double bySizeDepth)
+{
+  if (priority < kBasePriorityBgTop)
+    return bySizeDepth;
+  // Adjust BG-top features depth range so that it sits just above the BG-by-size range.
+  if (priority < kBasePriorityFg)
+    return kBaseDepthBgTop + (priority - kBasePriorityBgTop) * kBgTopRangeFraction;
+  return priority;
+}
+
 double CalcAreaBySizeDepth(FeatureType & f)
 {
   // Calculate depth based on areas' bbox sizes instead of style-set priorities.

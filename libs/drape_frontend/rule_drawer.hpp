@@ -41,6 +41,8 @@ public:
   ~RuleDrawer();
 
   void operator()(FeatureType & f);
+  /// Buildings that the maps do not have, see OutlinesPack.
+  void DrawBuildingOutlines();
 
 #ifdef DRAW_TILE_NET
   void DrawTileNet();
@@ -50,6 +52,8 @@ private:
   void ProcessAreaAndPointStyle(FeatureType & f, Stylist const & s);
   void ProcessLineStyle(FeatureType & f, Stylist const & s);
   void ProcessPointStyle(FeatureType & f, Stylist const & s);
+
+  void FlushGeometry();
 
   bool CheckCoastlines(FeatureType & f);
 
