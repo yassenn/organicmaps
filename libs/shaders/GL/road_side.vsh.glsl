@@ -165,7 +165,8 @@ void main()
       float kind = fract(a_normal.z);
       if (point == kRailTop)
       {
-        z.x -= (kind > 0.1 ? kRailWallShare : 1.0) * kRailMetres * metre * (isRamp ? smoothstep(0.5, 2.5, -depth) : 1.0);
+        float height = kRailMetres * metre * (isRamp ? smoothstep(0.5, 2.5, -depth) : 1.0);
+        z.x -= (kind > 0.1 ? kRailWallShare : 1.0) * height;
         v_shade = vec2(kind > 0.1 && kind < 0.3 ? kRailShade : kCopingShade, 1.0);
       }
       else
