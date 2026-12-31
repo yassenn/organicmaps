@@ -641,15 +641,15 @@
   {
    "id": "bermibusa",
    "name": "Bermibusa",
-   "licence": "NAP (MITRAMS)",
-   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
-   "credit": "Bermibusa. Datos procesados. Powered by MITRAMS",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "Bermibusa, Consorcio de Transportes de Bizkaia. Datos procesados",
    "sources": [
     {
      "url": "https://api.transitous.org/source-data/processed/es_Bermibusa.gtfs.zip"
     }
    ],
-   "credit_url": "https://www.transportes.gob.es//"
+   "credit_url": "https://data.ctb.eus/"
   },
   {
    "id": "bilbobus",
