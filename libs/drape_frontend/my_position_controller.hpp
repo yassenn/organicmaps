@@ -266,6 +266,8 @@ private:
   ChosenWidths m_chosenWidths;
   std::function<void(ChosenWidths const &)> m_chosenWidthsCallback;
   bool m_isChosenWidthUnsaved = false;
+  // The map was elsewhere and comes back to the chosen zoom without a wait. Otherwise it was brought there by hand.
+  bool m_isReturnToChosen = false;
   double m_screenScale = 0.0;
   // The chase view ended while the map was not following: its scale is left at the next return to the position.
   bool m_isChaseScaleLeft = false;

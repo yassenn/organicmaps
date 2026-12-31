@@ -1632,28 +1632,37 @@ UNIT_CLASS_TEST(PhoneFixture, ChosenZoom_StaysWhileDriving)
     map.m_controller.EnablePerspectiveInRouting(true);
     map.m_controller.SetThirdPersonView(isChaseView, 12.0);
     map.StartNavigation(true /* enableAutoZoom */);
-    map.Wait(6.0);
+    map.Wait(12.0);
     double const automatic = map.Screen().GetScale();
     if (isChaseView)
       TEST_ALMOST_EQUAL_ABS(automatic / map.m_controller.GetChaseScale(), 1.0, 0.01, ());
 
-    // Presses of the button, some in the middle of the moves of the map.
+    // Presses of the button, also while the map is still on its way after the last one. It never goes back meanwhile.
     double expected = automatic;
-    for (int i = 0; i < 3; ++i)
+    for (double const seconds : {1.75, 0.3, 0.45, 1.75})
     {
-      map.Add<df::ScaleEvent>(0.5, kScreenCenter, true /* isAnim */);
-      map.Wait(0.95);
-      expected *= 2.0;
-      TEST_ALMOST_EQUAL_ABS(map.Screen().GetScale() / expected, 1.0, 0.02, (isChaseView, i));
+      map.Add<df::ScaleEvent>(0.7, kScreenCenter, true /* isAnim */);
+      expected /= 0.7;
+      double last = map.Screen().GetScale();
+      for (double t = 0.0; t < seconds; t += 1.0 / 60.0)
+      {
+        map.Frame();
+        TEST_GREATER(map.Screen().GetScale(), 0.999 * last, (isChaseView, seconds, t));
+        last = map.Screen().GetScale();
+      }
     }
     map.Wait(20.0);
     TEST_ALMOST_EQUAL_ABS(map.Screen().GetScale() / expected, 1.0, 0.02, (isChaseView));
 
     // A pinch.
     map.Down({{400, 1200}, {700, 1200}});
-    map.Move({-150, 0}, {150, 0});
+    for (int i = 0; i < 60; ++i)
+    {
+      map.Move({-3, 0}, {3, 0}, 1);
+      map.Frame();
+    }
     double const pinched = map.Screen().GetScale();
-    TEST_LESS(pinched, 0.7 * expected, ());
+    TEST_LESS(pinched, 0.9 * expected, ());
     map.Up();
     map.Wait(20.0);
     TEST_EQUAL(map.m_controller.GetCurrentMode(), location::FollowAndRotate, ());
@@ -1667,7 +1676,7 @@ UNIT_CLASS_TEST(PhoneFixture, ChosenZoom_StaysWhileDriving)
     map.Wait(2.0);
     TEST_GREATER(map.Screen().GetScale(), 2.0 * pinched, ());
     map.m_controller.NextMode(map.Screen());
-    map.Wait(10.0);
+    map.Wait(40.0);
     TEST_ALMOST_EQUAL_ABS(map.Screen().GetScale() / pinched, 1.0, 0.02, (isChaseView));
 
     // The next route.

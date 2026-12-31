@@ -421,13 +421,21 @@ bool UserEventStream::OnSetScale(ref_ptr<ScaleEvent> scaleEvent)
     }
     if (followAnim != nullptr && followAnim->HasScale())
     {
-      // Scaling is not possible if current follow animation does pixel offset.
-      if (followAnim->HasPixelOffset() && !followAnim->IsAutoZoom())
+      // Such an animation brings the map to the position from elsewhere, scaling is not possible.
+      if (followAnim->HasPixelOffset() && !followAnim->IsAutoZoom() && !followAnim->CouldBeInterrupted())
         return false;
 
+      // While the map follows the position it may still be on its way to the last scale: go on from that one, but from
+      // where the map is now.
+      bool const isAutoZoom = followAnim->IsAutoZoom();
+      ScreenBase target;
+      m_animationSystem.GetTargetScreen(GetCurrentScreen(), target);
+
       // Reset follow animation with scaling if we apply scale explicitly.
-      ResetAnimations(Animation::Type::MapFollow);
-      ResetAnimations(Animation::Type::Parallel, kParallelFollowAnim);
+      ResetAnimations(Animation::Type::MapFollow, isAutoZoom /* rewind */);
+      ResetAnimations(Animation::Type::Parallel, kParallelFollowAnim, isAutoZoom /* rewind */);
+      if (!isAutoZoom)
+        factor *= GetCurrentScreen().GetScale() / target.GetScale();
     }
 
     m2::PointD glbScaleCenter = m_navigator.PtoG(m_navigator.P3dtoP(scaleCenter));
@@ -707,9 +715,15 @@ bool UserEventStream::SetFollowAndRotate(m2::PointD const & userPos, m2::PointD 
                                          Animation::TAction const & onFinishAction,
                                          TAnimationCreator const & parallelAnimCreator)
 {
+  // The scale the map is on its way to: the interrupted animation leaves it halfway.
+  ScreenBase target;
+  m_animationSystem.GetTargetScreen(GetCurrentScreen(), target);
+
   // Reset current follow-and-rotate animation if possible.
   if (isAnim && !InterruptFollowAnimations(false /* force */))
     return false;
+  // The new one brings the map to its scale too. Blended together they would throw the map back.
+  ResetAnimations(Animation::Type::MapScale, false /* rewind */);
 
   m2::PointD const adjustedUserPos = AdjustPointForViewport(userPos, GetCurrentScreen());
 
@@ -719,6 +733,7 @@ bool UserEventStream::SetFollowAndRotate(m2::PointD const & userPos, m2::PointD 
   if (preferredZoomLevel == kDoNotChangeZoom && !isAutoScale)
   {
     GetTargetScreen(screen);
+    screen.SetScale(target.GetScale());
     screen.SetAngle(-azimuth);
   }
   else

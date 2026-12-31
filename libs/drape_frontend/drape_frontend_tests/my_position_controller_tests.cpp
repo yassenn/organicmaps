@@ -492,7 +492,13 @@ UNIT_CLASS_TEST(VisualParamsFixture, ChosenZoom_KeptUntilTheUserChangesIt)
   TEST_GREATER(scaleAt(*controller, 120.0), 2.0 * slow, ());
 
   controller->OnScaleChosen(kChosen);
-  controller->ResetBlockAutoZoomTimer();
+  // The user has just brought the map there, only the position is followed.
+  for (double const speed : {0.0, 20.0, 120.0})
+    TEST_EQUAL(scaleAt(*controller, speed), 0.0, (speed));
+  // A look at the whole route and back.
+  controller->NextMode(screen);
+  TEST_EQUAL(controller->GetCurrentMode(), location::Follow, ());
+  controller->NextMode(screen);
   for (double const speed : {0.0, 20.0, 120.0})
     TEST_ALMOST_EQUAL_ABS(scaleAt(*controller, speed), kChosen, 1e-9, (speed));
 
@@ -520,7 +526,6 @@ UNIT_CLASS_TEST(VisualParamsFixture, ChosenZoom_KeptUntilTheUserChangesIt)
   TEST(controller->IsChaseView(), ());
   double const closeUp = 2.0 * controller->GetChaseScale();
   controller->OnScaleChosen(closeUp);
-  TEST_ALMOST_EQUAL_ABS(scaleAt(*controller, 60.0), closeUp, 1e-3 * closeUp, ());
   controller->SetThirdPersonView(false, 12.0);
   TEST_ALMOST_EQUAL_ABS(scaleAt(*controller, 60.0), 2.0 * kChosen, 1e-9, ());
 

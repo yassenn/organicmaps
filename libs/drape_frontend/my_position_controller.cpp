@@ -296,6 +296,9 @@ void MyPositionController::OnScaleChosen(double scale)
     return;
   if (isPinchAfterScroll)
     m_scrolledAwayTimer->Reset();
+  // The map may be on its way there: the slow automatic zoom must not take over.
+  ResetBlockAutoZoomTimer();
+  m_isReturnToChosen = false;
   ChosenWidth() = scale / scaleOfMeter;
   m_isChosenWidthUnsaved = true;
 }
@@ -697,13 +700,14 @@ bool MyPositionController::UpdateViewportWithAutoZoom()
 {
   // The chase view and a zoom chosen by hand keep their distance at every speed, standing too.
   bool const isChosen = HasChosenWidth();
+  bool const isBlocked = m_needBlockAutoZoom && !(isChosen && m_isReturnToChosen);
   double autoScale = m_enablePerspectiveInRouting ? m_autoScale3d : m_autoScale2d;
   if (isChosen)
     autoScale = GetScaleOfWidth(ChosenWidth());
   else if (IsChaseView())
     autoScale = GetChaseScale();
   if (autoScale > 0.0 && m_mode == location::FollowAndRotate && m_isInRouting && m_enableAutoZoomInRouting &&
-      (isChosen || !m_needBlockAutoZoom))
+      !isBlocked)
   {
     ChangeModelView(autoScale, m_position, m_drawDirection, GetRoutingRotationPixelCenter());
     return true;
@@ -795,7 +799,7 @@ void MyPositionController::ChangeMode(location::EMyPositionMode newMode)
     m_isRouteOverview = false;
     // Back to the zoom chosen by hand, standing too.
     if (m_mode != newMode && HasChosenWidth())
-      m_isDirtyAutoZoom = true;
+      m_isDirtyAutoZoom = m_isReturnToChosen = true;
   }
 
   m_mode = newMode;
@@ -1035,7 +1039,9 @@ void MyPositionController::CreateAnim(m2::PointD const & oldPos, double oldAzimu
 
 void MyPositionController::EnablePerspectiveInRouting(bool enablePerspective)
 {
+  bool const wasChaseView = IsChaseView();
   m_enablePerspectiveInRouting = enablePerspective;
+  m_isReturnToChosen = m_isReturnToChosen || IsChaseView() != wasChaseView;
 }
 
 void MyPositionController::SetThirdPersonView(bool isEnabled, double viewWidthMeters)
@@ -1050,6 +1056,7 @@ void MyPositionController::SetThirdPersonView(bool isEnabled, double viewWidthMe
   m_isThirdPersonViewSet = true;
   m_isThirdPersonView = isEnabled;
   m_chaseViewWidthMeters = viewWidthMeters;
+  m_isReturnToChosen = m_isReturnToChosen || IsChaseView() != wasChaseView;
   if (IsChaseView())
     UpdateViewportWithAutoZoom();
   else if (wasChaseView)
