@@ -78,15 +78,16 @@ def pick(rel_path, ways_path, nodes_path, places_path, out_rels, out_ways):
     ids, xs, ys = array.array("q"), array.array("d"), array.array("d")
     with open(nodes_path) as f:
         for line in f:
-            parts = line.split()
-            x = next((p[1:] for p in parts if p[0] == "x"), "")
-            y = next((p[1:] for p in parts if p[0] == "y"), "")
+            head, _, xy = line.rpartition(" x")
+            x, _, y = xy.partition(" y")
             if x and y:
-                lat = math.radians(max(-85, min(85, float(y))))
-                ids.append(int(parts[0][1:])); xs.append(float(x))
-                ys.append(math.degrees(math.log(math.tan(math.pi / 4 + lat / 2))))
+                ids.append(int(head.partition(" ")[0][1:]))
+                xs.append(float(x))
+                ys.append(float(y))
     order = np.argsort(np.array(ids))
     ids, xs, ys = np.array(ids)[order], np.array(xs)[order], np.array(ys)[order]
+    ys = np.degrees(np.log(np.tan(math.pi / 4 + np.radians(np.clip(ys, -85, 85)) / 2)))
+    del order
 
     rels, boundaries, way_ids, own, points = read_ways(rel_path, ways_path)
     at = np.minimum(np.searchsorted(ids, points), len(ids) - 1)
@@ -96,12 +97,16 @@ def pick(rel_path, ways_path, nodes_path, places_path, out_rels, out_ways):
     way_ids, own, x, y = way_ids[ok], own[ok], x[ok], y[ok]
     boxes = np.stack([np.nanmin(x, 1), np.nanmin(y, 1), np.nanmax(x, 1), np.nanmax(y, 1)], 1)
 
+    del at, known, x, y, points, xs, ys
+
     size = np.maximum(boxes[:, 2] - boxes[:, 0], boxes[:, 3] - boxes[:, 1])
-    ways = set(way_ids[own & (size >= MIN_SIZE)].tolist())
-    row = {w: k for k, w in enumerate(way_ids.tolist())}
+    ways = way_ids[own & (size >= MIN_SIZE)].tolist()
+    order = np.argsort(way_ids)
+    way_ids, boxes = way_ids[order], boxes[order]
     picked = set()
     for r, members in rels.items():
-        rows = [row[w] for w in members if w in row]
+        rows = np.searchsorted(way_ids, members)
+        rows = [k for k, w in zip(rows, members) if k < len(way_ids) and way_ids[k] == w]
         if rows:
             b = boxes[rows]
             if max(b[:, 2].max() - b[:, 0].min(), b[:, 3].max() - b[:, 1].min()) >= MIN_SIZE:
