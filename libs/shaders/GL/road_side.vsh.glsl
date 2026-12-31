@@ -57,6 +57,7 @@ const float kParapetMetres = 1.0;
 const float kFrameScale = 1.14;
 // How far one sees into a tunnel, in the half widths of its road.
 const float kInsideWidths = 10.0;
+const float kMinDistance = 0.05;
 const float kNearLight = 0.8;
 const float kInsideDarkness = 1.7;
 const float kMinMouthMetres = 4.0;
@@ -85,13 +86,13 @@ void main()
   float roadZ = z.x;
   v_shade = vec2(0.0);
   // Nothing is drawn of a shadow right under the bridge.
-  if (point == kShadow && z.y - roadZ <= 0.6 * abs(u_terrainRow0.w))
+  if (point == kShadow && g_terrainUnder >= -0.3)
     pos.xy = axis;
   if (u_terrainRow0.w != 0.0)
   {
     // Up is negative, and a unit of the texels is half a metre.
     float metre = 2.0 * abs(u_terrainRow0.w);
-    float depth = (roadZ - z.y) / metre;
+    float depth = g_terrainUnder;
     if (point <= kWallAtGround)
     {
       // As deep as a road that is far from the ground: the round joins of this road have corners that are not seen, and
@@ -134,9 +135,9 @@ void main()
     {
       // The nearer one is over the farther one.
       // And the dark is over the frame, the inside over the dark.
-      float over = point >= kNearBottom ? 4.0 : (point >= kFrameBottom ? 0.0 : 2.0);
+      float over = point >= kNearBottom ? 2.0 : (point >= kFrameBottom ? 0.0 : 1.0);
       pos.z = (vec4(edgePos, a_position.z + over - 8.0 * axis.y, 1.0) * u_projection).z;
-      float topZ = z.y + kBeamMetres * metre;
+      float topZ = z.y + min(kBeamMetres * metre, 0.25 * (roadZ - z.y));
       if (depth <= kMinMouthMetres || depth >= kMaxMouthMetres)
         pos.xy = axis;
       else if (point == kMouthTop)
@@ -144,10 +145,16 @@ void main()
       else if (point == kFrameTop)
         z.x = z.y - kParapetMetres * metre;
       v_shade = vec2(point >= kFrameBottom ? 1.2 : 0.1, 1.0);
-      if (point >= kNearBottom && pos.xy != axis)
+      if (point >= kNearBottom)
       {
-        inside = true;
         insidePos = applyPivotTransform(pos, u_pivotTransform, roadZ);
+        vec4 top = applyPivotTransform(pos, u_pivotTransform, topZ);
+        inside = pos.xy != axis && min(insidePos.w, top.w) > kMinDistance;
+        if (!inside)
+          pos.xy = axis;
+      }
+      if (inside)
+      {
         float w = insidePos.w;
         insidePos /= w;
         vec4 top = applyPivotTransform(pos, u_pivotTransform, topZ);
@@ -166,16 +173,25 @@ void main()
           vec4 farPos = vec4(edgePos + way, a_position.z, 1.0) * u_projection;
           vec4 farBottom = applyPivotTransform(farPos, u_pivotTransform, roadZ);
           vec4 farTop = applyPivotTransform(farPos, u_pivotTransform, topZ);
-          vec2 toFar = farBottom.xy / farBottom.w - insidePos.xy;
-          float size = max(dot(up, up), 1.0e-9);
-          float height = dot(toFar, up) / size;
-          // Not from behind.
-          float share = height <= 0.0 ? 0.0 : min(1.0, 1.0 / height);
-          float topHeight = dot(farTop.xy / farTop.w - insidePos.xy, up) / size;
-          float seen = min(max(height, 0.0), 1.0);
-          insidePos.xy += toFar * share;
-          if (share > 0.0 && (point == kFarTopLeft || point == kFarTopRight))
-            insidePos.xy += up * (clamp(topHeight, seen, 1.0) - seen);
+          vec4 otherSide = applyPivotTransform(vec4(2.0 * axisPos - edgePos, a_position.z, 1.0) * u_projection,
+                                               u_pivotTransform, roadZ);
+          // The far points in the plane of the mouth: from this side to the other one, and up.
+          mat2 mouth = mat2(otherSide.xy / otherSide.w - insidePos.xy, up);
+          // Next to the eye or behind it, and from behind, nothing is seen inside.
+          float share = 0.0;
+          if (min(otherSide.w, min(farBottom.w, farTop.w)) > kMinDistance && abs(determinant(mouth)) > 1.0e-7)
+          {
+            mat2 toMouth = inverse(mouth);
+            vec2 seen = toMouth * (farBottom.xy / farBottom.w - insidePos.xy);
+            if (seen.y > 0.0)
+            {
+              share = min(1.0, 1.0 / seen.y);
+              seen = vec2(clamp(seen.x * share, 0.0, 1.0), min(seen.y, 1.0));
+              if (point == kFarTopLeft || point == kFarTopRight)
+                seen.y = clamp((toMouth * (farTop.xy / farTop.w - insidePos.xy)).y, seen.y, 1.0);
+              insidePos.xy += mouth * seen;
+            }
+          }
           // How far it is on the way, and the darker.
           light *= exp(-kInsideDarkness * share * w / (farBottom.w - share * (farBottom.w - w)));
         }

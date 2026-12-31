@@ -40,7 +40,7 @@ void main()
   float uOffset = min(length(vec4(kShapeCoordScalar, 0, 0, 0) * u_modelView) * a_maskTexCoord.x, 1.0);
   v_colorTexCoord = a_colorTexCoord;
   v_maskTexCoord = vec2(a_maskTexCoord.y + uOffset * a_maskTexCoord.z, a_maskTexCoord.w);
-  v_light = terrainRoadLight(u_terrainRow0, z);
+  v_light = terrainRoadLight();
   vec4 pos = vec4(transformedAxisPos, terrainRampDepth(a_position.z, u_terrainRow0, z), 1.0) * u_projection;
   gl_Position = applyPivotTransform(pos, u_pivotTransform, z.x);
 }

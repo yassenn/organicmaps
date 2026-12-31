@@ -117,6 +117,7 @@ private:
     bool m_isValid = false;
   };
 
+  float GetHiddenInTunnels(SubrouteInfo const & subrouteInfo) const;
   void RenderSubroute(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
                       SubrouteInfo const & subrouteInfo, size_t subrouteDataIndex, ScreenBase const & screen,
                       bool trafficShown, FrameValues const & frameValues);

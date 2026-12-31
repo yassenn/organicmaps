@@ -58,6 +58,8 @@ float terrainDirection(vec2 normal)
 
 // How much of the last vertex of terrainRoadZ() is in a tunnel.
 float g_terrainTunnel = 0.0;
+// How many metres it is under the ground. Close up the heights are cut at kTerrainMaxRise, and do not tell it.
+float g_terrainUnder = 0.0;
 
 // The height of what goes in |direction|, the one of the ground, and 1 in a tunnel.
 vec3 terrainTexelHeight(HIGH_P sampler2D tex, ivec2 coords, float direction)
@@ -120,6 +122,7 @@ vec2 terrainRoadZ(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float di
     height = mix(farHeight, height, smoothstep(0.0, kTerrainBlendTexels, inside));
   }
   g_terrainTunnel = height.z;
+  g_terrainUnder = 0.5 * (height.y - height.x);
   return max((row1.w - height.xy) * abs(row0.w), vec2(-kTerrainMaxRise));
 }
 
@@ -145,12 +148,18 @@ float terrainRampDepth(float depth, vec4 row0, vec2 z)
 vec2 terrainTunnelCover(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direction, vec2 z,
                            mat4 pivotTransform, float hidden)
 {
-  // Of a road on the ground, or less than two metres under it, all is seen.
-  float metre = 2.0 * abs(row0.w);
-  if (hidden <= 0.0 || z.x - z.y <= 2.0 * metre)
+  // There are no mouths where a road is not so deep, see road_side.vsh.glsl.
+  float under = g_terrainUnder;
+  if (hidden <= 0.0 || row0.w == 0.0 || under <= 4.0)
     return vec2(0.0);
-  float tunnel = g_terrainTunnel;
   float depthKind = g_terrainDepth;
+  // A little ahead and a little behind: where a tunnel ends it is a half, however the texels are.
+  float angle = direction * 3.14159265 / kTerrainDirections;
+  vec2 along = inverse(transpose(mat2(row0.xy, row1.xy))) * (8.0 * vec2(cos(angle), sin(angle)));
+  terrainRoadZ(tex, row0, row1, pos + along, direction);
+  float tunnel = 0.5 * g_terrainTunnel;
+  terrainRoadZ(tex, row0, row1, pos - along, direction);
+  tunnel += 0.5 * g_terrainTunnel;
   // The eye is where x, y and w of the transformation are 0.
   mat3 toEye = mat3(pivotTransform[0].xyw, pivotTransform[1].xyw, pivotTransform[2].xyw);
   vec3 road = vec3(pos, z.x);
@@ -158,23 +167,20 @@ vec2 terrainTunnelCover(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, fl
   // To where the ray comes out of the ground.
   way *= clamp((z.y - z.x) / min(way.z, -0.001), 0.0, 1.0);
   const int kSamples = 6;
-  for (int i = 1; i <= kSamples; ++i)
+  for (int i = 2; i <= kSamples; ++i)
   {
     terrainRoadZ(tex, row0, row1, pos + way.xy * float(i) / float(kSamples), direction);
     tunnel = max(tunnel, g_terrainTunnel);
   }
   g_terrainDepth = depthKind;
-  return vec2(tunnel, min(hidden, 1.0) * mix(1.0, 0.7, smoothstep(20.0, 30.0, (z.x - z.y) / metre)));
+  return vec2(tunnel, min(hidden, 1.0) * mix(1.0, 0.7, smoothstep(20.0, 30.0, under)));
 }
 
-// How bright a road is by its height over the ground, |z| from terrainRoadZ(): darker in a cutting, where the sky is
-// far, and a little brighter up on a bridge.
-float terrainRoadLight(vec4 row0, vec2 z)
+// How bright a road is by its height over the ground, right after its terrainRoadZ(): darker in a cutting, where the sky
+// is far, and a little brighter up on a bridge.
+float terrainRoadLight()
 {
-  if (row0.w == 0.0)
-    return 1.0;
-  float metres = 0.5 * (z.y - z.x) / abs(row0.w);
-  return 1.0 + 0.5 * clamp(metres / 12.0, -1.0, 0.0) + 0.12 * clamp(metres / 12.0, 0.0, 1.0);
+  return 1.0 - 0.5 * clamp(g_terrainUnder / 12.0, 0.0, 1.0) + 0.12 * clamp(-g_terrainUnder / 12.0, 0.0, 1.0);
 }
 
 // This function applies a 2D->3D transformation matrix |pivotTransform| to |pivot|.
@@ -235,10 +241,10 @@ vec2 calcLineTransformedAxisPos(vec2 originalAxisPos, vec2 shiftedPos, mat4 mode
 
 // FS (DO NOT modify this comment, it marks up block of fragment shader functions).
 
-// For the fragments: a line has a vertex at the mouth, more than half in the tunnel, and is cut there.
+// For the fragments: a line has a vertex at the mouth, half in the tunnel, and is cut there.
 float terrainTunnelOpacity(vec2 cover)
 {
-  return 1.0 - cover.y * smoothstep(0.6, 0.95, cover.x);
+  return 1.0 - cover.y * smoothstep(0.48, 0.56, cover.x);
 }
 
 // Shades a fill under an area pattern dot of the given coverage: darkens a light fill by |darken| and lightens a

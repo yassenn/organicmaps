@@ -469,6 +469,12 @@ dp::Color RouteRenderer::GetArrowMaskColor(RouteType routeType, double baseDista
   return dp::Color::Transparent();
 }
 
+float RouteRenderer::GetHiddenInTunnels(SubrouteInfo const & subrouteInfo) const
+{
+  // The passages for pedestrians have no mouths.
+  return subrouteInfo.m_subroute->m_routeType == RouteType::Pedestrian ? 0.0f : m_hiddenInTunnels;
+}
+
 void RouteRenderer::RenderSubroute(ref_ptr<dp::GraphicsContext> context, ref_ptr<gpu::ProgramManager> mng,
                                    SubrouteInfo const & subrouteInfo, size_t subrouteDataIndex,
                                    ScreenBase const & screen, bool trafficShown, FrameValues const & frameValues)
@@ -512,7 +518,7 @@ void RouteRenderer::RenderSubroute(ref_ptr<dp::GraphicsContext> context, ref_ptr
   bool const segmentColorsShown = trafficShown || !subrouteInfo.m_subroute->m_segmentColors.empty();
   // The last one is more than one by how much is hidden in the tunnels, see route.vsh.glsl.
   params.m_routeParams = glsl::vec4(currentHalfWidth, screenHalfWidth, dist,
-                                    (segmentColorsShown ? 1.0f : -1.0f) * (1.0f + m_hiddenInTunnels));
+                                    (segmentColorsShown ? 1.0f : -1.0f) * (1.0f + GetHiddenInTunnels(subrouteInfo)));
 
   // Adjust line color depending on route type and subroute distance. After the first stop point
   // route color is adjusted according to RouteMaskCar, RouteMaskBicycle or RouteMaskPedestrian properties.
@@ -569,7 +575,7 @@ void RouteRenderer::RenderSubrouteArrows(ref_ptr<dp::GraphicsContext> context, r
   params.m_modelView = glsl::make_mat4(adjScreen.GetShapeModelView().m_data);
   auto const arrowHalfWidth = static_cast<float>(currentHalfWidth * kArrowHeightFactor);
   params.m_arrowHalfWidth = arrowHalfWidth;
-  params.m_routeParams = glsl::vec4(0.0f, 0.0f, 0.0f, 1.0f + m_hiddenInTunnels);
+  params.m_routeParams = glsl::vec4(0.0f, 0.0f, 0.0f, 1.0f + GetHiddenInTunnels(subrouteInfo));
 
   // Adjust arrow color depending on route type and subroute distance
   params.m_maskColor =
