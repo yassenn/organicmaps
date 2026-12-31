@@ -14,6 +14,10 @@ file that isn't there yet.
 
 * Downloads and results stay outside the repository. `-PtimetablesDir=<folder with the .sctt files>` packs them into the
   app; without it the app has no timetables.
+* Every feed in `es.json` allows commercial use (checked 2026-12-31). Check that before adding one, and note its own
+  licence, not the one of the place it was downloaded from.
+* `ma.sctt` is for private use only: the times belong to ONCF and Supratours, who have not said that others may use them.
+  Never put it in an app for others.
 * A feed without a licence is listed, never included. An expired feed or one that repeats another is left out.
 * `key_env` names an environment variable with your own key for a source that needs one. Never write a key in a list.
 * A feed counts as valid until fewer than half of its usual trips run, whatever date it claims for itself.

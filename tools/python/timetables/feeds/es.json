@@ -213,10 +213,10 @@
   {
    "id": "autobuses_interurbanos_de_la_comunidad_d",
    "name": "Autobuses interurbanos de la Comunidad de Madrid",
-   "licence": "NAP (MITRAMS)",
-   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
-   "credit_url": "https://www.transportes.gob.es//",
-   "credit": "Autobuses interurbanos de la Comunidad de Madrid. Datos procesados. Powered by MITRAMS",
+   "licence": "LDA CRTM",
+   "licence_url": "https://www.crtm.es/licencia-de-uso",
+   "credit_url": "http://www.crtm.es/",
+   "credit": "CRTM. Datos procesados. Powered by CRTM",
    "sources": [
     {
      "url": "https://api.transitous.org/source-data/processed/es_Consorcio-Regional-de-Transportes-de-Madrid-CRTM-I.gtfs.zip"
@@ -333,10 +333,10 @@
   {
    "id": "autobus_interurbano_comunidad_valenciana",
    "name": "Autobús interurbano Comunidad Valenciana",
-   "licence": "NAP (MITRAMS)",
-   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
-   "credit_url": "https://www.transportes.gob.es//",
-   "credit": "Autobús interurbano Comunidad Valenciana. Datos procesados. Powered by MITRAMS",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "credit_url": "https://dadesobertes.gva.es/dataset/tra-hyr-atmv-horaris-i-rutes",
+   "credit": "Generalitat Valenciana. Datos procesados",
    "sources": [
     {
      "url": "https://api.transitous.org/source-data/processed/es_Generalitat-Valenciana-%28Intercity-bus%29.gtfs.zip"
@@ -362,10 +362,10 @@
   {
    "id": "autobus_interurbano_de_tenerife",
    "name": "Autobús interurbano de Tenerife",
-   "licence": "NAP (MITRAMS)",
-   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
-   "credit_url": "https://www.transportes.gob.es//",
-   "credit": "Autobús interurbano de Tenerife. Datos procesados. Powered by MITRAMS",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "credit_url": "https://datos.tenerife.es/es/datos/conjuntos-de-datos/informacion-sobre-el-sistema-de-transporte-de-titsa-en-tenerife",
+   "credit": "Transportes Interurbanos de Tenerife (TITSA). Datos procesados",
    "sources": [
     {
      "url": "https://api.transitous.org/source-data/processed/es_Transportes-interurbanos-de-Tenerife-%28TITSA%29.gtfs.zip"
@@ -466,7 +466,7 @@
    "credit": "Autobús urbano de Granada. Datos procesados. Powered by MITRAMS",
    "sources": [
     {
-     "url": "https://api.transitous.org/source-data/processed/es_Autob%C3%BAs-urbano-de-Granada.gtfs.zip"
+     "url": "https://files.mobilitydatabase.org/mdb-2769/latest.zip"
     }
    ]
   },
@@ -641,14 +641,15 @@
   {
    "id": "bermibusa",
    "name": "Bermibusa",
-   "licence": "CC BY 4.0",
-   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
-   "credit": "Bermibusa",
+   "licence": "NAP (MITRAMS)",
+   "licence_url": "https://nap.transportes.gob.es/licencia-datos",
+   "credit": "Bermibusa. Datos procesados. Powered by MITRAMS",
    "sources": [
     {
      "url": "https://api.transitous.org/source-data/processed/es_Bermibusa.gtfs.zip"
     }
-   ]
+   ],
+   "credit_url": "https://www.transportes.gob.es//"
   },
   {
    "id": "bilbobus",
