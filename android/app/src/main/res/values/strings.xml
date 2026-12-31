@@ -423,6 +423,10 @@
     <string name="scar_plan_route">Plan a route</string>
     <string name="scar_plan_route_same_place">Start and destination are the same place. Change one of them.</string>
     <string name="scar_plan_route_same_neighbours">Two places in a row on this route are the same. Change or remove one of them.</string>
+    <string name="scar_start_blocked_ruler">The ruler only measures straight lines. To navigate, tap the car, walking or bicycle icon. Your stops stay.</string>
+    <string name="scar_start_blocked_transit">Public transport routes have no turn-by-turn navigation. To navigate, tap the car, walking or bicycle icon.</string>
+    <string name="scar_start_blocked_missing_end">Choose a start and a destination first.</string>
+    <string name="scar_start_blocked_building">The route is still being calculated. More stops take longer.</string>
     <!-- Search row for a query with both ends of a route, like "Terrassa to Algeciras". -->
     <string name="scar_phrase_route">Route: %1$s to %2$s</string>
     <!-- Regions or countries of both ends of that route. -->
