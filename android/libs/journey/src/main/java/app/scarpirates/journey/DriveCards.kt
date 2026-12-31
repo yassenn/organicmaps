@@ -1,4 +1,4 @@
-package app.organicmaps.journey
+package app.scarpirates.journey
 
 import android.content.Context
 import android.location.Location
@@ -10,8 +10,6 @@ import androidx.annotation.VisibleForTesting
 import app.organicmaps.sdk.downloader.MapManager
 import app.organicmaps.sdk.routing.RoutingController
 import app.organicmaps.sdk.util.Distance
-import app.scarpirates.journey.BorderWatch
-import app.scarpirates.journey.StopsAhead
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
 
@@ -46,6 +44,7 @@ object DriveCards {
     /** The destination that was far away when last seen, as latitude and longitude. */
     private var farDestination: Pair<Double, Double>? = null
 
+    @JvmStatic
     var card: Card? = null
         private set
 
@@ -67,10 +66,11 @@ object DriveCards {
         listeners.remove(listener)
     }
 
+    @JvmStatic
     fun close() = show(null, 0)
 
     @VisibleForTesting
-    internal fun show(card: Card?, forMs: Long) {
+    fun show(card: Card?, forMs: Long) {
         handler.removeCallbacksAndMessages(null)
         this.card = card
         if (card != null) handler.postDelayed(::close, forMs)
@@ -90,7 +90,7 @@ object DriveCards {
     }
 
     @VisibleForTesting
-    internal fun onRegion(settings: JourneySettings, region: String?) {
+    fun onRegion(settings: JourneySettings, region: String?) {
         val watch = border ?: BorderWatch(settings.lastCountry).also { border = it }
         val entered = watch.onRegion(region)
         if (watch.current != settings.lastCountry) settings.lastCountry = watch.current
@@ -103,6 +103,7 @@ object DriveCards {
         private set
 
     /** With every position on a car route. */
+    @JvmStatic
     fun onRemaining(distance: Distance) {
         val routing = RoutingController.get()
         remainingM = if (routing.isNavigating) meters(distance) else null

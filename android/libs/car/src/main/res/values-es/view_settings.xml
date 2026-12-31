@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- See values/view_settings.xml. -->
+<resources>
+  <string name="scar_view_3d">Mapa en 3D</string>
+  <string name="scar_view_camera">Cámara</string>
+  <string name="scar_view_text">Textos y señales</string>
+  <string name="pref_night3d_look_title">Aspecto de conducción en 3D</string>
+  <string name="pref_3d_by_look_summary">Siempre activado con el aspecto de conducción en 3D</string>
+  <string name="pref_3d_power_saving_summary">Desactivado en este modo de ahorro de energía</string>
+  <string name="pref_terrain3d_title">Relieve en 3D</string>
+  <string name="pref_terrain3d_height_title">Altura del relieve en 3D</string>
+  <string name="pref_buildings_height_title">Altura de los edificios en 3D</string>
+  <string name="pref_third_person_view_title">Vista en tercera persona</string>
+  <string name="pref_third_person_distance_title">Distancia de la cámara en tercera persona</string>
+  <string-array name="terrain3d_heights">
+    <item>Baja</item>
+    <item>Normal</item>
+    <item>Alta</item>
+    <item>Muy alta</item>
+  </string-array>
+  <string-array name="buildings_heights">
+    <item>Real</item>
+    <item>Más altos</item>
+    <item>El doble de altos</item>
+    <item>El triple de altos</item>
+  </string-array>
+  <string-array name="third_person_distances">
+    <item>Muy cerca</item>
+    <item>Cerca</item>
+    <item>Lejos</item>
+    <item>Muy lejos</item>
+  </string-array>
+  <string name="pref_detail3d_title">Detalle en 3D</string>
+  <string name="pref_detail3d_automatic_now">Automático, ahora: %1$s</string>
+  <string-array name="detail3d_choices">
+    <item>Automático</item>
+    <item>Alto</item>
+    <item>Medio</item>
+    <item>Bajo</item>
+    <item>Desactivado (mapa plano)</item>
+  </string-array>
+  <string name="pref_position_marker_title">Marcador de posición</string>
+  <string-array name="position_marker_entries">
+    <item>Flecha</item>
+    <item>Coche</item>
+  </string-array>
+  <string name="scar_pref_junction_view">Dibujo del cruce</string>
+  <string name="scar_pref_country_card">Normas en la frontera</string>
+</resources>

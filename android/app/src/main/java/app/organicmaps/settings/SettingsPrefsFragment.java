@@ -465,7 +465,7 @@ public class SettingsPrefsFragment
       if (!String.valueOf(Detail3d.AUTOMATIC).equals(detail.getValue()))
         return detail.getEntry();
       final CharSequence level = detail.getEntries()[detail.findIndexOfValue(String.valueOf(Detail3d.getLevel()))];
-      return getString(R.string.pref_detail3d_automatic_now, level);
+      return getString(app.organicmaps.car.R.string.pref_detail3d_automatic_now, level);
     });
     detail.setOnPreferenceChangeListener((preference, newValue) -> {
       Detail3d.setChoice(Integer.parseInt((String) newValue));
@@ -672,7 +672,7 @@ public class SettingsPrefsFragment
     {
       pref.setShouldDisableView(true);
       pref.setEnabled(false);
-      pref.setSummary(getString(R.string.pref_3d_by_look_summary));
+      pref.setSummary(getString(app.organicmaps.car.R.string.pref_3d_by_look_summary));
       pref.setChecked(true);
     }
     else
@@ -715,7 +715,8 @@ public class SettingsPrefsFragment
     pref.setShouldDisableView(isLookOn);
     pref.setEnabled(!isLookOn);
     if (isLookOn)
-      pref.setSummary(isSavingPower ? R.string.pref_3d_power_saving_summary : R.string.pref_3d_by_look_summary);
+      pref.setSummary(isSavingPower ? app.organicmaps.car.R.string.pref_3d_power_saving_summary
+                                    : app.organicmaps.car.R.string.pref_3d_by_look_summary);
     else
       pref.setSummary("");
     pref.setChecked(isLookOn ? !isSavingPower : _3d.enabled);

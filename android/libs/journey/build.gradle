@@ -16,7 +16,11 @@ android {
 dependencies {
   api project(':sdk')
 
+  implementation project(':sdk:widgets:roadsigns')
+
+  implementation libs.androidx.annotation
   implementation libs.androidx.core
+  implementation libs.androidx.preference
 
   testImplementation libs.junit
   testImplementation libs.mockito.core

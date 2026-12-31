@@ -57,9 +57,18 @@
         android:layout_marginTop="4dp"
         android:importantForAccessibility="no"
         android:scaleType="fitStart" />
+
+    <ImageView
+        android:id="@+id/junction"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter" />
   </LinearLayout>
 
   <LinearLayout
+      android:id="@+id/bottom"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:layout_gravity="bottom"

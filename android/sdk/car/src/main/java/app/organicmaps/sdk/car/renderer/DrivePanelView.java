@@ -2,6 +2,7 @@ package app.organicmaps.sdk.car.renderer;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.util.AttributeSet;
@@ -9,6 +10,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.ColorInt;
 import androidx.annotation.DrawableRes;
@@ -27,6 +29,8 @@ final class DrivePanelView extends FrameLayout
   private static final int MIN_WIDTH_DP = 300;
   private static final int MAX_WIDTH_DP = 340;
   private static final int HALO_DP = 3;
+  /** Smaller, the lanes alone are easier to read. */
+  private static final int MIN_JUNCTION_DP = 110;
   /** A finger in a moving car misses by this much. */
   private static final int TOUCH_MARGIN_DP = 8;
 
@@ -72,7 +76,6 @@ final class DrivePanelView extends FrameLayout
       if (directions.thenIcon() != 0)
         setIcon(R.id.then_turn, directions.thenIcon());
       final HaloImageView lanes = findViewById(R.id.lanes);
-      lanes.setVisibility(directions.lanes() == null ? GONE : VISIBLE);
       if (directions.lanes() != null)
       {
         lanes.setHaloColor(haloColor());
@@ -88,6 +91,49 @@ final class DrivePanelView extends FrameLayout
     final ColorStateList card = ColorStateList.valueOf(withAlpha(haloColor(), CARD_ALPHA));
     for (final int id : new int[] {R.id.directions, R.id.trip, R.id.button})
       findViewById(id).setBackgroundTintList(card);
+    showJunctionOrLanes();
+  }
+
+  /** The picture gets the height that the cards leave, up to its own; without enough of it the lanes stay. */
+  private void showJunctionOrLanes()
+  {
+    final DrivePanel.Directions directions = mPanel == null ? null : mPanel.directions();
+    if (directions == null)
+      return;
+    final ImageView view = findViewById(R.id.junction);
+    final View lanes = findViewById(R.id.lanes);
+    final Bitmap picture = directions.junction();
+    view.setVisibility(GONE);
+    lanes.setVisibility(GONE);
+    int height = 0;
+    if (picture != null && !mArea.isEmpty())
+    {
+      final LayoutParams size = (LayoutParams) getLayoutParams();
+      measure(MeasureSpec.makeMeasureSpec(size.width, MeasureSpec.EXACTLY),
+              MeasureSpec.makeMeasureSpec(size.height, MeasureSpec.EXACTLY));
+      final View card = findViewById(R.id.directions);
+      final int width = card.getMeasuredWidth() - card.getPaddingLeft() - card.getPaddingRight();
+      final int taken = heightWithMargins(card) + heightWithMargins(findViewById(R.id.bottom))
+                      + ((MarginLayoutParams) view.getLayoutParams()).topMargin;
+      height = Math.min(size.height - taken, width * picture.getHeight() / picture.getWidth());
+    }
+    if (height >= dp(MIN_JUNCTION_DP))
+    {
+      view.getLayoutParams().height = height;
+      view.setImageBitmap(picture);
+      view.setVisibility(VISIBLE);
+    }
+    else
+    {
+      view.setImageDrawable(null);
+      lanes.setVisibility(directions.lanes() == null ? GONE : VISIBLE);
+    }
+  }
+
+  private static int heightWithMargins(@NonNull View view)
+  {
+    final MarginLayoutParams margins = (MarginLayoutParams) view.getLayoutParams();
+    return view.getMeasuredHeight() + margins.topMargin + margins.bottomMargin;
   }
 
   /** @param visibleArea in the pixels of the car's map surface. */
@@ -117,6 +163,7 @@ final class DrivePanelView extends FrameLayout
     params.gravity = Gravity.NO_GRAVITY; // From the left in every language, like the area itself.
     params.height = mArea.height();
     setLayoutParams(params);
+    showJunctionOrLanes();
   }
 
   /**

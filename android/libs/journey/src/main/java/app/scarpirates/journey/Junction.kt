@@ -1,4 +1,4 @@
-package app.organicmaps.journey
+package app.scarpirates.journey
 
 import app.organicmaps.sdk.routing.CarDirection
 import app.organicmaps.sdk.routing.LaneInfo
@@ -30,13 +30,14 @@ data class Junction(
          * Null when there is no picture to draw: only for forks and exits with known lanes, where a driver has to be
          * in the right lane early.
          */
+        @JvmStatic
         fun of(info: RoutingInfo): Junction? {
             val meters = DriveCards.meters(info.distToTurn)
             if (meters !in HIDE_M..SHOW_M) return null
             return of(info.carDirection, info.lanes ?: return null)
         }
 
-        internal fun of(direction: CarDirection, lanes: Array<LaneInfo>): Junction? {
+        fun of(direction: CarDirection, lanes: Array<LaneInfo>): Junction? {
             if (lanes.size !in 2..MAX_LANES) return null
             val active = lanes.indices.filter { lanes[it].mActiveLaneWay != LaneWay.None }
             // Lanes to take on both sides of one to avoid are no way a picture could show.

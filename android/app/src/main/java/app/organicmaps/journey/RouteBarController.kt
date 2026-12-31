@@ -21,6 +21,8 @@ import app.scarpirates.hazards.HazardType
 import app.scarpirates.hazards.RouteHazards
 import app.scarpirates.hazards.WatchedZone
 import app.scarpirates.journey.BarMark
+import app.scarpirates.journey.DriveCards
+import app.scarpirates.journey.JourneySettings
 import app.scarpirates.journey.RouteBar
 import app.scarpirates.journey.RouteLine
 import java.util.concurrent.Executors
