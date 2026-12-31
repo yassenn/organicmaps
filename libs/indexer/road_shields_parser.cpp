@@ -483,7 +483,7 @@ private:
     for (; digits < ref.size() && strings::IsASCIIDigit(ref[digits]); ++digits)
       number = number * 10 + (ref[digits] - '0');
     if (digits == 0)
-      return RoadShieldType::Default;
+      return prefix == "AS" && ref.starts_with('I') ? RoadShieldType::Generic_Blue : RoadShieldType::Default;
 
     if (prefix == "E")
       return RoadShieldType::Generic_Green;
@@ -492,12 +492,13 @@ private:
     if (digits > 2)
       return RoadShieldType::Generic_Orange;
 
-    static std::array<MixedNetwork, 11> const kMixedNetworks = {{
+    static std::array<MixedNetwork, 12> const kMixedNetworks = {{
         {"C", {16, 17, 25, 31, 32, 33, 58, 60}},
         {"CV", {10, 30, 31, 32, 33, 35, 36}},
         {"MA", {1, 13, 19, 20}},  // Mallorca (Ma-1); the ring of Malaga (MA-20) is also a motorway.
         {"GC", {1, 2, 3, 4, 5, 31}},
         {"TF", {1, 2, 5}},
+        {"AS", {}},  // Its motorways are AS-I to AS-III.
         {"ME", {}},
         {"LZ", {}},
         {"FV", {}},

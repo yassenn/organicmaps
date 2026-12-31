@@ -25,6 +25,9 @@ namespace
 {
 std::string_view constexpr kLocationStateMode = "LastLocationStateMode";
 std::string_view constexpr kLastEnterBackground = "LastEnterBackground";
+// The zoom chosen by hand while a route is followed, see MyPositionController::ChosenWidths.
+std::string_view constexpr kDrivingViewWidth = "DrivingViewWidthM";
+std::string_view constexpr kChaseViewWidth = "ChaseViewWidthM";
 }  // namespace
 
 DrapeEngine::DrapeEngine(Params && params)
@@ -91,6 +94,13 @@ DrapeEngine::DrapeEngine(Params && params)
   MyPositionController::Params mpParams(mode, base::Timer::LocalTime() - m_startBackgroundTime, params.m_hints,
                                         params.m_isRoutingActive, params.m_isAutozoomEnabled,
                                         std::bind(&DrapeEngine::MyPositionModeChanged, this, _1, _2));
+  (void)Get(kDrivingViewWidth, mpParams.m_chosenWidths.m_driving);
+  (void)Get(kChaseViewWidth, mpParams.m_chosenWidths.m_chase);
+  mpParams.m_chosenWidthsCallback = [](MyPositionController::ChosenWidths const & widths)
+  {
+    settings::Set(kDrivingViewWidth, widths.m_driving);
+    settings::Set(kChaseViewWidth, widths.m_chase);
+  };
 
   FrontendRenderer::Params frParams(
       params.m_apiVersion, make_ref(m_threadCommutator), params.m_factory, make_ref(m_textureManager),

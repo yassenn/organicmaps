@@ -148,8 +148,9 @@ public class HazardsScreen extends BaseMapScreen
     final double distanceM = WatchedZone.distanceM(hazard, lat, lon);
     final Row.Builder builder = new Row.Builder();
     builder.setTitle(typeName(WatchedZone.shownType(hazard)));
-    builder.setImage(new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), HazardSigns.of(hazard))).build(),
-                     Row.IMAGE_TYPE_LARGE);
+    builder.setImage(
+        new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), HazardSigns.of(hazard))).build(),
+        Row.IMAGE_TYPE_LARGE);
     final SpannableString distanceText = new SpannableString(" ");
     distanceText.setSpan(DistanceSpan.create(
         RoutingHelpers.createDistance(StringUtils.nativeFormatDistance(distanceM))),

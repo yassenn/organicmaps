@@ -87,7 +87,8 @@ drape_ptr<df::UserPointMark::SymbolNameZoomInfo> HazardMark::GetSymbolNames() co
 // static
 bool HazardMark::IsCamera(Type type)
 {
-  return type == Type::FixedCamera || type == Type::MobileCamera || type == Type::RedLightCamera;
+  return type == Type::FixedCamera || type == Type::MobileCamera || type == Type::RedLightCamera ||
+         type == Type::WatchedStretch;
 }
 
 // static
@@ -99,7 +100,8 @@ char const * HazardMark::SymbolName(Type type, bool isMoroccan)
   case Type::MobileCamera: return RadarSignName(isMoroccan);
   case Type::Police: return "scar-sign-police";
   case Type::Accident: return "scar-sign-accident";
-  case Type::Hazard: return "scar-sign-hazard";
+  case Type::Hazard:
+  case Type::UnsuitableForTrucks: return "scar-sign-hazard";
   case Type::TrafficJam: return "scar-sign-traffic_jam";
   case Type::RedLightCamera: return "scar-sign-red_light_camera";
   case Type::Roadworks: return "scar-sign-roadworks";
@@ -108,8 +110,14 @@ char const * HazardMark::SymbolName(Type type, bool isMoroccan)
   case Type::Obstacle: return "scar-sign-obstacle";
   case Type::DangerZone: return "scar-sign-danger_zone";
   case Type::Surveillance: return "scar-sign-surveillance";
-  case Type::PossibleRadar: return isMoroccan ? "scar-sign-possible_radar_ma" : "scar-sign-possible_radar_es";
-  case Type::TruckLimit: return "scar-sign-truck_limit";
+  case Type::PossibleRadar:
+  case Type::WatchedStretch: return isMoroccan ? "scar-sign-possible_radar_ma" : "scar-sign-possible_radar_es";
+  case Type::NoTrucks: return "scar-sign-truck_limit";
+  case Type::MaxHeight: return "scar-sign-max_height";
+  case Type::MaxWeight: return "scar-sign-max_weight";
+  case Type::MaxAxleWeight: return "scar-sign-max_axle_weight";
+  case Type::MaxLength: return "scar-sign-max_length";
+  case Type::MaxWidth: return "scar-sign-max_width";
   case Type::BridgeWithoutHeight: return kSymbolBridge;
   case Type::Count: UNREACHABLE();
   }

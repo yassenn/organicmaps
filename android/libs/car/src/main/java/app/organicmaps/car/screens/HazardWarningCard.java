@@ -89,7 +89,7 @@ final class HazardWarningCard implements DefaultLifecycleObserver
                                                                      : R.string.hazards_warning_zone,
                                              warning.getZoneKm(), type)
                            : context.getString(R.string.hazards_warning_at, warning.getDistanceM(), type);
-    final int sign = HazardSigns.of(warning.getType(), warning.isMoroccan());
+    final int sign = HazardSigns.of(warning);
     final MessageInfo.Builder builder = new MessageInfo.Builder(title).setImage(
         new CarIcon.Builder(IconCompat.createWithResource(context, sign)).build());
     if (speedLimit != null)

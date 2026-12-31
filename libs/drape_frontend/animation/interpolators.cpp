@@ -205,6 +205,7 @@ ScaleInterpolator::ScaleInterpolator(double delay, double startScale, double end
   , m_startScale(startScale)
   , m_endScale(endScale)
   , m_scale(startScale)
+  , m_fromScale(startScale)
 {
   SetActive((GetDuration() > 0.0) && (m_startScale != m_endScale));
 }
@@ -228,7 +229,16 @@ double ScaleInterpolator::GetScaleDuration(double startScale, double endScale, b
 void ScaleInterpolator::Advance(double elapsedSeconds)
 {
   TBase::Advance(elapsedSeconds);
-  m_scale = InterpolateDouble(m_startScale, m_endScale, GetT());
+  double const t = m_fromT < 1.0 ? (GetT() - m_fromT) / (1.0 - m_fromT) : 1.0;
+  m_scale = InterpolateDouble(m_fromScale, m_endScale, t);
+}
+
+void ScaleInterpolator::Retarget(double endScale, double minLeftSeconds)
+{
+  SetMinDuration(std::max(GetDuration(), GetElapsedTime() + minLeftSeconds));
+  m_fromScale = m_scale;
+  m_fromT = GetT();
+  m_endScale = endScale;
 }
 
 void ScaleInterpolator::Finish()

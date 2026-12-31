@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import app.organicmaps.R;
 import app.organicmaps.util.UiUtils;
+import app.scarpirates.trucks.TruckLimit;
 import app.scarpirates.trucks.TruckLimits;
 import app.scarpirates.trucks.TruckSigns;
 import app.scarpirates.trucks.TruckText;
@@ -22,6 +23,9 @@ final class TruckWarningCard
   private final View mCard;
   @NonNull
   private final ImageView mSign;
+  /** What the sign shows. */
+  @Nullable
+  private TruckLimit mLimit;
   @NonNull
   private final TextView mTitle;
   @NonNull
@@ -64,8 +68,12 @@ final class TruckWarningCard
     if (warning == null)
       return;
     // The first limit is the one the title begins with.
-    mSign.setImageDrawable(TruckSigns.of(mCard.getContext(), warning.getSpots().get(0).getLimit(),
-                                         mSign.getLayoutParams().width));
+    final TruckLimit limit = warning.getSpots().get(0).getLimit();
+    if (!limit.equals(mLimit))
+    {
+      mLimit = limit;
+      mSign.setImageDrawable(TruckSigns.of(mCard.getContext(), limit, mSign.getLayoutParams().width));
+    }
     mTitle.setText(TruckText.title(mCard.getContext(), warning));
     mPlace.setText(TruckText.place(mCard.getContext(), warning));
   }

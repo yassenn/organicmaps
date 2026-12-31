@@ -17,9 +17,8 @@ public class MenuBottomSheetItem
   public final boolean primaryAction;
   public final OnClickListener onClickListener;
 
-  private MenuBottomSheetItem(int titleRes, int iconRes, int subtitleRes, int badgeCount,
-                              boolean isPicture, boolean primaryAction,
-                              OnClickListener onClickListener)
+  private MenuBottomSheetItem(int titleRes, int iconRes, int subtitleRes, int badgeCount, boolean isPicture,
+                              boolean primaryAction, OnClickListener onClickListener)
   {
     this.titleRes = titleRes;
     this.iconRes = iconRes;

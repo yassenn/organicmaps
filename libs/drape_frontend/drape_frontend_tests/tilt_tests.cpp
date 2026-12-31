@@ -1416,7 +1416,7 @@ class FreeMap
 public:
   FreeMap(location::EMyPositionMode mode, double scale)
     : Map(scale)
-    , m_controller({mode, 0.0 /* timeInBackground */, {}, false /* isRoutingActive */, false, {}}, nullptr)
+    , m_controller(MakeParams(mode), nullptr)
   {
     m_controller.SetListener(ref_ptr<df::MyPositionController::Listener>(this));
     m_controller.OnUpdateScreen(Screen());
@@ -1463,11 +1463,11 @@ public:
       Frame();
   }
 
-  void StartNavigation()
+  void StartNavigation(bool enableAutoZoom = false)
   {
     if (!m_controller.IsInRouting())
       Send<ManualTiltEvent>(ManualTiltEvent::Action::Reset);
-    m_controller.ActivateRouting(17, false /* enableAutoZoom */, true /* isArrowGlued */);
+    m_controller.ActivateRouting(17, enableAutoZoom, true /* isArrowGlued */);
     Wait(2.0);
   }
 
@@ -1490,7 +1490,9 @@ public:
     Map::OnScaleStarted();
     m_controller.ScaleStarted();
   }
+  void OnScaleChosen(double scale) override { m_controller.OnScaleChosen(scale); }
   void OnScaleEnded() override { m_controller.ScaleEnded(); }
+  void OnAnimatedScaleEnded() override { m_controller.ResetBlockAutoZoomTimer(); }
   void OnRotated() override { m_controller.Rotated(); }
   void OnTiltStarted() override
   {
@@ -1534,9 +1536,18 @@ public:
     Add<df::FollowAndRotateEvent>(userPos, pxZero, azimuth, autoScale, creator);
   }
 
+  df::MyPositionController::ChosenWidths m_saved;
   df::MyPositionController m_controller;
 
 private:
+  df::MyPositionController::Params MakeParams(location::EMyPositionMode mode)
+  {
+    df::MyPositionController::Params params(
+        mode, 0.0 /* timeInBackground */, {}, false /* isRoutingActive */, false, {});
+    params.m_chosenWidthsCallback = [this](df::MyPositionController::ChosenWidths const & w) { m_saved = w; };
+    return params;
+  }
+
   AutoTilt m_autoTilt = AutoTilt::Flat;
   double m_time = 0.0;
   int m_frames = 0;
@@ -1619,5 +1630,121 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_StatesOfFreeMap)
     }
   }
   TEST(failed.empty(), (failed));
+}
+
+// The buttons and the fingers while a route is followed: the map stays at the scale they brought it to.
+UNIT_CLASS_TEST(PhoneFixture, ChosenZoom_StaysWhileDriving)
+{
+  for (bool const isChaseView : {false, true})
+  {
+    FreeMap map(location::FollowAndRotate, kStreetScale);
+    map.m_controller.EnablePerspectiveInRouting(true);
+    map.m_controller.SetThirdPersonView(isChaseView, 12.0);
+    map.StartNavigation(true /* enableAutoZoom */);
+    map.Wait(12.0);
+    double const automatic = map.Screen().GetScale();
+    if (isChaseView)
+      TEST_ALMOST_EQUAL_ABS(automatic / map.m_controller.GetChaseScale(), 1.0, 0.01, ());
+
+    // Presses of the button, also while the map is still on its way after the last one. It never goes back meanwhile.
+    double expected = automatic;
+    for (double const seconds : {1.75, 0.3, 0.45, 1.75})
+    {
+      map.Add<df::ScaleEvent>(0.7, kScreenCenter, true /* isAnim */);
+      expected /= 0.7;
+      double last = map.Screen().GetScale();
+      for (double t = 0.0; t < seconds; t += 1.0 / 60.0)
+      {
+        map.Frame();
+        TEST_GREATER(map.Screen().GetScale(), 0.999 * last, (isChaseView, seconds, t));
+        last = map.Screen().GetScale();
+      }
+    }
+    map.Wait(20.0);
+    TEST_ALMOST_EQUAL_ABS(map.Screen().GetScale() / expected, 1.0, 0.02, (isChaseView));
+
+    // A pinch.
+    map.Down({{400, 1200}, {700, 1200}});
+    for (int i = 0; i < 60; ++i)
+    {
+      map.Move({-3, 0}, {3, 0}, 1);
+      map.Frame();
+    }
+    double const pinched = map.Screen().GetScale();
+    TEST_LESS(pinched, 0.9 * expected, ());
+    map.Up();
+    map.Wait(20.0);
+    TEST_EQUAL(map.m_controller.GetCurrentMode(), location::FollowAndRotate, ());
+    TEST_ALMOST_EQUAL_ABS(map.Screen().GetScale() / pinched, 1.0, 0.02, (isChaseView));
+
+    // A look at the whole route and back.
+    map.m_controller.NextMode(map.Screen());
+    TEST_EQUAL(map.m_controller.GetCurrentMode(), location::Follow, ());
+    map.Wait(2.0);
+    map.Add<df::ScaleEvent>(0.1, kScreenCenter, true /* isAnim */);
+    map.Wait(2.0);
+    TEST_GREATER(map.Screen().GetScale(), 2.0 * pinched, ());
+    map.m_controller.NextMode(map.Screen());
+    map.Wait(5.0);
+    TEST_ALMOST_EQUAL_ABS(map.Screen().GetScale() / pinched, 1.0, 0.02, (isChaseView));
+
+    // The next route.
+    map.EndNavigation();
+    map.StartNavigation(true /* enableAutoZoom */);
+    map.Wait(8.0);
+    TEST_ALMOST_EQUAL_ABS(map.Screen().GetScale() / pinched, 1.0, 0.02, (isChaseView));
+    map.EndNavigation();
+  }
+}
+
+UNIT_CLASS_TEST(PhoneFixture, ChosenZoom_NotByOtherGesturesNorLateEvents)
+{
+  FreeMap map(location::FollowAndRotate, kStreetScale);
+  map.m_controller.EnablePerspectiveInRouting(true);
+  map.m_controller.SetThirdPersonView(true, 12.0);
+  map.StartNavigation(true /* enableAutoZoom */);
+  map.Wait(12.0);
+
+  // The fingers turn the map.
+  map.Down({{400, 1200}, {700, 1200}});
+  for (int i = 0; i < 40; ++i)
+  {
+    map.Move({0, -4}, {0, 4}, 1);
+    map.Frame();
+  }
+  map.Up();
+  TEST_EQUAL(map.m_controller.GetCurrentMode(), location::NotFollow, ("It was a rotation"));
+  TEST_EQUAL(map.m_saved.m_chase, 0.0, ());
+  map.EndNavigation();
+
+  // The map is asked to follow with the automatic scale in the same frame, after the press.
+  map.StartNavigation(true /* enableAutoZoom */);
+  map.Wait(12.0);
+  double const before = map.Screen().GetScale();
+  map.Fix();
+  map.Add<df::ScaleEvent>(0.5, kScreenCenter, true /* isAnim */);
+  map.m_controller.FollowPosition();
+  map.Wait(3.0);
+  TEST_ALMOST_EQUAL_ABS(map.Screen().GetScale() / before, 2.0, 0.04, ());
+  map.EndNavigation();
+}
+
+UNIT_TEST(ScaleInterpolator_Retarget)
+{
+  df::ScaleInterpolator scale(1.0, 2.0, false /* isAutoZoom */);
+  double const duration = scale.GetDuration();
+  scale.Advance(0.5 * duration);
+  TEST_ALMOST_EQUAL_ABS(scale.GetScale(), 1.5, 1e-9, ());
+  scale.Retarget(4.0, 0.5 /* minLeftSeconds */);
+  TEST_ALMOST_EQUAL_ABS(scale.GetScale(), 1.5, 1e-9, ());
+  TEST_EQUAL(scale.GetStartScale(), 1.0, ());
+  TEST_EQUAL(scale.GetTargetScale(), 4.0, ());
+  scale.Advance(0.001);
+  TEST_ALMOST_EQUAL_ABS(scale.GetScale(), 1.505, 1e-6, ("No jump"));
+  scale.Advance(0.249);
+  TEST_ALMOST_EQUAL_ABS(scale.GetScale(), 2.75, 1e-6, ());
+  scale.Advance(0.3);
+  TEST(scale.IsFinished(), ());
+  TEST_ALMOST_EQUAL_ABS(scale.GetScale(), 4.0, 1e-9, ());
 }
 }  // namespace tilt_tests

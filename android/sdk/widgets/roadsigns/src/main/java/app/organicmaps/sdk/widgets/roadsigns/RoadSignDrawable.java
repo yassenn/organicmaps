@@ -49,11 +49,16 @@ public final class RoadSignDrawable extends Drawable
   private static final float INNER_RADIUS = 35;
 
   // Drives to the left; 60 wide, 28 tall, as in tools/python/scar_road_signs.py.
-  private static final String TRUCK = "M17,0H60V22H17ZM15,5V22H1C0.4,22 0,21.6 0,21V14L4.5,6.2C5,5.4 5.6,5 6.6,5Z";
-  private static final String TRUCK_WINDOW = "M6.8,7.2H12.5V13H3.6Z";
-  private static final String HEIGHT_MARKS = "M41,16.5H59L50,29.5ZM41,83.5H59L50,70.5Z";
-  private static final String WIDTH_MARKS = "M16.5,41V59L28.5,50ZM83.5,41V59L71.5,50Z";
-  private static final String LENGTH_MARKS = "M19,68L29,61.5V74.5ZM81,68L71,61.5V74.5Z";
+  private static final Path TRUCK =
+      PathParser.createPathFromPathData("M17,0H60V22H17ZM15,5V22H1C0.4,22 0,21.6 0,21V14L4.5,6.2C5,5.4 5.6,5 6.6,5Z");
+  private static final Path TRUCK_WINDOW = PathParser.createPathFromPathData("M6.8,7.2H12.5V13H3.6Z");
+  private static final Path HEIGHT_MARKS =
+      PathParser.createPathFromPathData("M41,16.5H59L50,29.5ZM41,83.5H59L50,70.5Z");
+  private static final Path WIDTH_MARKS = PathParser.createPathFromPathData("M16.5,41V59L28.5,50ZM83.5,41V59L71.5,50Z");
+  private static final Path AXLE = PathParser.createPathFromPathData(
+      "M32,55h8v9h4a6.5,6.5 0 0,1 12,0h4v-9h8v23h-8v-9h-4a6.5,6.5 0 0,1 -12,0h-4v9h-8Z");
+  private static final Path LENGTH_MARKS =
+      PathParser.createPathFromPathData("M19,68L29,61.5V74.5ZM81,68L71,61.5V74.5Z");
 
   @NonNull
   private final Kind mKind;
@@ -89,35 +94,35 @@ public final class RoadSignDrawable extends Drawable
     disc(canvas, INNER_RADIUS, Color.WHITE);
     switch (mKind)
     {
-      case SPEED_LIMIT -> text(canvas, mValue, 50, 50, 56, 35, BLACK);
-      case MAX_WEIGHT -> text(canvas, mValue + "t", 50, 50, 58, 30, BLACK);
-      case MAX_HEIGHT ->
-      {
-        path(canvas, HEIGHT_MARKS, BLACK);
-        text(canvas, mValue + "m", 50, 50, 60, 27, BLACK);
-      }
-      case MAX_WIDTH ->
-      {
-        path(canvas, WIDTH_MARKS, BLACK);
-        text(canvas, mValue + "m", 50, 50, 39, 27, BLACK);
-      }
-      case MAX_LENGTH ->
-      {
-        truck(canvas, 26, 26, 0.8f);
-        path(canvas, LENGTH_MARKS, BLACK);
-        text(canvas, mValue + "m", 50, 68, 38, 15, BLACK);
-      }
-      case MAX_AXLE_WEIGHT ->
-      {
-        text(canvas, mValue + "t", 50, 36, 44, 22, BLACK);
-        path(canvas, "M32,55h8v9h4a6.5,6.5 0 0,1 12,0h4v-9h8v23h-8v-9h-4a6.5,6.5 0 0,1 -12,0h-4v9h-8Z", BLACK);
-      }
-      case NO_TRUCKS ->
-      {
-        truck(canvas, 21.5f, 37, 0.95f);
-        if (!mValue.isEmpty())
-          text(canvas, mValue + "t", 58, 47.5f, 35, 14, Color.WHITE);
-      }
+    case SPEED_LIMIT -> text(canvas, mValue, 50, 50, 56, 35, BLACK);
+    case MAX_WEIGHT -> text(canvas, mValue + "t", 50, 50, 58, 30, BLACK);
+    case MAX_HEIGHT ->
+    {
+      path(canvas, HEIGHT_MARKS, BLACK);
+      text(canvas, mValue + "m", 50, 50, 60, 27, BLACK);
+    }
+    case MAX_WIDTH ->
+    {
+      path(canvas, WIDTH_MARKS, BLACK);
+      text(canvas, mValue + "m", 50, 50, 39, 27, BLACK);
+    }
+    case MAX_LENGTH ->
+    {
+      truck(canvas, 26, 26, 0.8f);
+      path(canvas, LENGTH_MARKS, BLACK);
+      text(canvas, mValue + "m", 50, 68, 38, 15, BLACK);
+    }
+    case MAX_AXLE_WEIGHT ->
+    {
+      text(canvas, mValue + "t", 50, 36, 44, 22, BLACK);
+      path(canvas, AXLE, BLACK);
+    }
+    case NO_TRUCKS ->
+    {
+      truck(canvas, 21.5f, 37, 0.95f);
+      if (!mValue.isEmpty())
+        text(canvas, mValue + "t", 58, 47.5f, 35, 14, Color.WHITE);
+    }
     }
     canvas.restore();
   }
@@ -128,9 +133,8 @@ public final class RoadSignDrawable extends Drawable
     canvas.drawCircle(GRID / 2, GRID / 2, radius, mPaint);
   }
 
-  private void path(@NonNull Canvas canvas, @NonNull String data, @ColorInt int color)
+  private void path(@NonNull Canvas canvas, @NonNull Path path, @ColorInt int color)
   {
-    final Path path = PathParser.createPathFromPathData(data);
     mPaint.setColor(color);
     canvas.drawPath(path, mPaint);
   }

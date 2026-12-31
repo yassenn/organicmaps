@@ -5,6 +5,7 @@ import android.os.Handler;
 import android.os.Looper;
 import androidx.annotation.Nullable;
 import app.organicmaps.sdk.Framework;
+import app.scarpirates.trucks.LimitKind;
 import app.scarpirates.trucks.TruckLimits;
 import app.scarpirates.trucks.TruckReport;
 import app.scarpirates.trucks.TruckSpot;
@@ -243,7 +244,7 @@ public final class HazardLayerController {
       ids[k] = h.getId();
       latlons[2 * k] = h.getLat();
       latlons[2 * k + 1] = h.getLon();
-      ordinals[k] = ordinalFor(WatchedZone.shownType(h));
+      ordinals[k] = HazardSigns.isWatchedStretch(h) ? WATCHED_STRETCH_ORDINAL : ordinalFor(WatchedZone.shownType(h));
       // Compass direction the camera enforces (0..359); -1 when the row has none.
       final Integer heading = h.getHeading();
       headings[k] = (heading != null) ? heading : -1;
@@ -256,7 +257,7 @@ public final class HazardLayerController {
       ids[k] = "truck-" + (k - enabled);
       latlons[2 * k] = spot.getLat();
       latlons[2 * k + 1] = spot.getLon();
-      ordinals[k] = isLimit ? TRUCK_LIMIT_ORDINAL : BRIDGE_WITHOUT_HEIGHT_ORDINAL;
+      ordinals[k] = isLimit ? truckOrdinalFor(spot.getLimit().getKind()) : BRIDGE_WITHOUT_HEIGHT_ORDINAL;
       headings[k] = -1;
     }
 
@@ -296,9 +297,24 @@ public final class HazardLayerController {
     return out;
   }
 
-  /// The two HazardMark::Type values that are no hazard type: TruckLimit and BridgeWithoutHeight.
-  private static final int TRUCK_LIMIT_ORDINAL = 14;
+  /// HazardMark::Type values that are no hazard type.
   private static final int BRIDGE_WITHOUT_HEIGHT_ORDINAL = 15;
+  private static final int WATCHED_STRETCH_ORDINAL = 22;
+
+  static int truckOrdinalFor(LimitKind kind)
+  {
+    return switch (kind)
+    {
+      case BAN -> 14;
+      case UNKNOWN_HEIGHT, UNSIGNED_HEIGHT -> BRIDGE_WITHOUT_HEIGHT_ORDINAL;
+      case HEIGHT -> 16;
+      case WEIGHT -> 17;
+      case AXLE -> 18;
+      case LENGTH -> 19;
+      case WIDTH -> 20;
+      case UNSUITABLE -> 21;
+    };
+  }
 
   /// Mirrors HazardMark::Type in libs/map/hazard_mark.hpp (FixedCamera=0 .. PossibleRadar=13).
   private static int ordinalFor(HazardType type) {
