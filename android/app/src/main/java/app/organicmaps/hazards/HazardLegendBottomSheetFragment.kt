@@ -75,7 +75,6 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             when (val row = rows[position]) {
                 is HazardLegendRow.Type -> {
                     holder as RowHolder
-                    holder.icon.background = null
                     holder.icon.setImageResource(HazardSigns.of(row.type, isMoroccan))
                     holder.name.setText(HazardLegendRows.nameOf(row.type))
                     holder.meaning.setText(HazardLegendRows.meaningOf(row.type))
@@ -86,8 +85,9 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
                 is HazardLegendRow.Extra -> {
                     holder as RowHolder
                     holder.icon.setImageResource(HazardSigns.of(HazardType.FIXED_CAMERA, isMoroccan))
-                    if (row.isOtherSide) holder.icon.setBackgroundResource(R.drawable.bg_scar_other_side)
-                    else holder.icon.background = null
+                    holder.icon.setBackgroundResource(if (row.isOtherSide) R.drawable.bg_scar_other_side else 0)
+                    val edge = if (row.isOtherSide) context.resources.getDimensionPixelSize(R.dimen.scar_space_1) else 0
+                    holder.icon.setPadding(edge, edge, edge, edge)
                     holder.name.setText(row.name)
                     holder.meaning.setText(row.meaning)
                     holder.says.visibility = View.GONE
