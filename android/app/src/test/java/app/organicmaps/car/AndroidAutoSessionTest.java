@@ -34,7 +34,9 @@ import app.organicmaps.sdk.display.DisplayManager;
 import app.organicmaps.sdk.display.DisplayType;
 import app.organicmaps.sdk.location.LocationHelper;
 import app.organicmaps.sdk.location.SensorHelper;
+import app.scarpirates.drive.DrivingHabitsService;
 import app.scarpirates.hazards.HazardMapLayer;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -87,8 +89,13 @@ public class AndroidAutoSessionTest
 
   private AndroidAutoSession session() throws Exception
   {
+    return session(SessionInfo.DEFAULT_SESSION_INFO);
+  }
+
+  private AndroidAutoSession session(SessionInfo info) throws Exception
+  {
     final AndroidAutoSession session =
-        new AndroidAutoSession(new OrganicMaps(mApp, "", "", 1, ""), mDisplayManager, SessionInfo.DEFAULT_SESSION_INFO, true);
+        new AndroidAutoSession(new OrganicMaps(mApp, "", "", 1, ""), mDisplayManager, info, true);
     final Method attach = CarContext.class.getDeclaredMethod("attachBaseContext", Context.class, Configuration.class);
     attach.setAccessible(true);
     attach.invoke(session.getCarContext(), mApp, mApp.getResources().getConfiguration());
@@ -160,6 +167,33 @@ public class AndroidAutoSessionTest
     send(session, Lifecycle.Event.ON_DESTROY);
     assertFalse(mDisplayManager.isCarConnected());
     assertTrue(mDisplayManager.isDeviceDisplayUsed());
+  }
+
+  private static boolean isNicknameConnected() throws Exception
+  {
+    final Field connected = DrivingHabitsService.class.getDeclaredField("isCarConnected");
+    connected.setAccessible(true);
+    return connected.getBoolean(null);
+  }
+
+  /** The instrument cluster may have a session of its own. */
+  @Test
+  @Config(instrumentedPackages = "app.organicmaps.sdk")
+  public void onlyTheMainDisplayGetsTheNickname() throws Exception
+  {
+    sStarted = true;
+    mDisplayManager.init(DisplayType.Car);
+    final AndroidAutoSession cluster = session(new SessionInfo(SessionInfo.DISPLAY_TYPE_CLUSTER, "cluster"));
+    send(cluster, Lifecycle.Event.ON_CREATE);
+    assertFalse(isNicknameConnected());
+    send(cluster, Lifecycle.Event.ON_DESTROY);
+
+    mDisplayManager.init(DisplayType.Car);
+    final AndroidAutoSession main = session();
+    send(main, Lifecycle.Event.ON_CREATE);
+    assertTrue(isNicknameConnected());
+    send(main, Lifecycle.Event.ON_DESTROY);
+    assertFalse(isNicknameConnected());
   }
 
   @Implements(value = OrganicMaps.class, isInAndroidSdk = false)

@@ -33,7 +33,7 @@ class DrivingHabitsTest {
         }, saved) { saves += it }
         val totals get() = tracker.habits.totals
         val card get() = tracker.card(isRouteActive)
-        val carCard get() = tracker.carCard(isRouteActive)
+        val carCard get() = tracker.carCard()
 
         fun move(toKmh: Double = kmh, turnDeg: Double = 0.0) {
             val meters = (kmh + toKmh) / 2 / 3.6 * stepMs / 1000
@@ -829,12 +829,10 @@ class DrivingHabitsTest {
         // Longer than any light: he is parked, and still connected.
         car.cruise(15)
         assertEquals(Nickname.ICE_VEINS, car.carCard)
-        car.isRouteActive = true // a jam on his route
-        assertNull(car.carCard)
     }
 
     @Test
-    fun phonePluggedInAtATrafficLightShowsNothing() {
+    fun phonePluggedInAtATrafficLightOfAFollowedDriveShowsNothing() {
         val car = Car(learned())
         car.drive(1.0)
         car.changeTo(0.0, 1.5)
@@ -882,9 +880,6 @@ class DrivingHabitsTest {
         restarted.standWithoutCarCard(5)
         restarted.step()
         assertEquals(Nickname.ICE_VEINS, restarted.carCard)
-        restarted.isRouteActive = true
-        assertNull(restarted.carCard)
-        restarted.isRouteActive = false
         restarted.nowMs += 11_000 // no fixes
         assertNull(restarted.carCard)
     }
@@ -917,6 +912,59 @@ class DrivingHabitsTest {
         slow.tracker.onArrival()
         slow.cruise(16)
         assertEquals(Nickname.ICE_VEINS, slow.carCard)
+    }
+
+    /** He parks a little before the destination, and the app keeps the route. */
+    @Test
+    fun unfinishedRouteDoesNotHoldItBackInTheCar() {
+        val car = Car(learned())
+        car.connect()
+        car.isRouteActive = true
+        car.drive(1.0)
+        car.park()
+        assertEquals(Nickname.ICE_VEINS, car.carCard)
+        assertNull(car.card) // the phone's own rule
+        val next = Car(learned())
+        next.isRouteActive = true
+        next.connect()
+        next.cruise(6)
+        assertEquals(Nickname.ICE_VEINS, next.carCard)
+    }
+
+    @Test
+    fun fixesWithoutASpeedDoNotShowTheCarStanding() {
+        fun Car.moveBlindly(kmh: Double, seconds: Int) {
+            this.kmh = kmh
+            repeat(seconds) {
+                move()
+                send(fix().copy(speedMps = null))
+                assertNull("$kmh after $it s", carCard)
+            }
+        }
+        val start = Car(learned())
+        start.connect()
+        start.moveBlindly(29.0, 60)
+        start.kmh = 0.0
+        start.standWithoutCarCard(60)
+
+        val creeping = Car(learned())
+        creeping.connect()
+        creeping.moveBlindly(5.0, 30)
+
+        val destination = arrived()
+        destination.moveBlindly(5.0, 30)
+        assertTrue(destination.tracker.isOnTrip)
+
+        // One of them in between: only what follows counts.
+        val parked = Car(learned())
+        parked.connect()
+        parked.cruise(6)
+        assertEquals(Nickname.ICE_VEINS, parked.carCard)
+        parked.moveBlindly(0.0, 1)
+        assertFalse(parked.tracker.isCarCardKept(Nickname.ICE_VEINS))
+        parked.standWithoutCarCard(4)
+        parked.step()
+        assertEquals(Nickname.ICE_VEINS, parked.carCard)
     }
 
     @Test

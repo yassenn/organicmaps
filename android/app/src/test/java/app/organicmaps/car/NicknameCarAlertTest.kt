@@ -8,9 +8,11 @@ import android.os.SystemClock
 import androidx.car.app.AppManager
 import androidx.car.app.CarContext
 import androidx.car.app.HandshakeInfo
+import androidx.car.app.OnDoneCallback
 import androidx.car.app.Screen
 import androidx.car.app.ScreenManager
 import androidx.car.app.model.Alert
+import androidx.car.app.model.AlertCallback
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -184,10 +186,20 @@ class NicknameCarAlertTest {
     }
 
     @Test
-    fun switchedOffOrErasedItGoesAtOnce() {
+    fun switchedOffItGoesAtOnce() {
         connect()
         fixes(6)
         tracker.isOn = false
+        publish()
+        assertEquals(7301, shown.last())
+        assertEquals(2, shown.size)
+    }
+
+    @Test
+    fun erasedItGoesAtOnce() {
+        connect()
+        fixes(6)
+        tracker.erase()
         publish()
         assertEquals(7301, shown.last())
         assertEquals(2, shown.size)
@@ -203,14 +215,48 @@ class NicknameCarAlertTest {
     }
 
     @Test
-    fun refusedByTheCarItIsNotLost() {
+    fun refusedByTheCarItIsTriedAgain() {
+        isRefusing = true
+        connect()
+        fixes(30)
+        assertNull(tracker.habits.seenInCar)
+        assertEquals(emptyList<Any>(), shown)
+        isRefusing = false
+        fixes(15)
+        assertEquals(1, shown.size)
+        assertEquals(Nickname.LEAD_FOOT, tracker.habits.seenInCar)
+    }
+
+    @Test
+    fun waitingOutlastsAPauseOfTheFixes() {
         isRefusing = true
         connect()
         fixes(6)
-        assertNull(tracker.habits.seenInCar)
         isRefusing = false
-        owner.lifecycle.currentState = Lifecycle.State.CREATED
-        owner.lifecycle.currentState = Lifecycle.State.STARTED
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(16))
+        assertEquals(emptyList<Any>(), shown)
+        fixes(15)
+        assertEquals(1, shown.size)
+    }
+
+    private fun cancelled(alert: Any, reason: Int) =
+        (alert as Alert).callbackDelegate!!.sendCancel(reason, mock(OnDoneCallback::class.java))
+
+    @Test
+    fun hostWithoutAlertsGetsAShortMessage() {
+        connect()
+        fixes(6)
+        cancelled(shown.single(), AlertCallback.REASON_NOT_SUPPORTED)
+        assertEquals(app.getString(R.string.driving_nickname_card_first) + ": " + name, shown.last())
+        assertEquals(2, shown.size)
+    }
+
+    @Test
+    fun alertThatRanOutIsNotRepeated() {
+        connect()
+        fixes(6)
+        cancelled(shown.single(), AlertCallback.REASON_TIMEOUT)
+        fixes(30)
         assertEquals(1, shown.size)
     }
 

@@ -8,6 +8,7 @@ import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.ScreenManager
 import androidx.car.app.model.Alert
+import androidx.car.app.model.AlertCallback
 import androidx.car.app.model.CarText
 import androidx.car.app.versioning.CarAppApiLevels
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -39,6 +40,7 @@ class NicknameCarAlert(private val carContext: CarContext) : DefaultLifecycleObs
     private var isStarted = false
     private var shown: Nickname? = null
     private var shownAtMs = 0L
+    private var waiting: Nickname? = null
     private var otherAlertAtMs: Long? = null
 
     override fun onCreate(owner: LifecycleOwner) {
@@ -87,36 +89,63 @@ class NicknameCarAlert(private val carContext: CarContext) : DefaultLifecycleObs
             }
         }
         if (!isStarted || shown != null) return
-        val nickname = DrivingHabitsService.carCard ?: return
-        if (isSomethingElseUp()) {
-            handler.removeCallbacks(retry)
-            handler.postDelayed(retry, OTHER_ALERT_MS)
+        val nickname = DrivingHabitsService.carCard
+        if (nickname == null) {
+            // The fixes may only have paused.
+            waiting?.takeIf(DrivingHabitsService::isCarCardKept)?.let(::waitWith)
             return
         }
+        if (isSomethingElseUp()) return waitWith(nickname)
         try {
             show(nickname)
-        } catch (_: RuntimeException) {
-            // A host that refuses it, or no screen yet: it waits for the next chance.
+        } catch (_: RuntimeException) { // a host that refuses it, or no screen yet
             shown = null
-            return
+            return waitWith(nickname)
         }
+        waiting = null
         DrivingHabitsService.onCarCardShown()
     }
 
+    private fun waitWith(nickname: Nickname) {
+        waiting = nickname
+        handler.removeCallbacks(retry)
+        handler.postDelayed(retry, RETRY_MS)
+    }
+
     private fun show(nickname: Nickname) {
-        val name = carContext.getString(DrivingNames.name(nickname))
         if (carContext.carAppApiLevel < CarAppApiLevels.LEVEL_5 || !isNavigationTemplateOnTop()) {
-            val text = carContext.getString(R.string.driving_nickname_card_first) + ": " + name
-            CarToast.makeText(carContext, text, CarToast.LENGTH_LONG).show()
+            showToast(nickname)
             return
         }
-        val alert = Alert.Builder(ALERT_ID, CarText.create(name), ALERT_MS)
+        val alert = Alert.Builder(ALERT_ID, CarText.create(name(nickname)), ALERT_MS)
             .setSubtitle(CarText.create(carContext.getString(DrivingNames.line(nickname))))
+            .setCallback(object : AlertCallback {
+                override fun onCancel(reason: Int) = onCancelled(nickname, reason)
+                override fun onDismiss() = Unit
+            })
             .build()
-        carContext.getCarService(AppManager::class.java).showAlert(alert)
         shown = nickname
         shownAtMs = SystemClock.elapsedRealtime()
+        carContext.getCarService(AppManager::class.java).showAlert(alert)
     }
+
+    /** Only when the host says so is it known that it cannot show alerts. */
+    private fun onCancelled(nickname: Nickname, reason: Int) {
+        if (reason != AlertCallback.REASON_NOT_SUPPORTED || shown != nickname) return
+        shown = null
+        try {
+            if (DrivingHabitsService.isCarCardKept(nickname)) showToast(nickname)
+        } catch (_: RuntimeException) {
+            // Neither way: the phone has it.
+        }
+    }
+
+    private fun showToast(nickname: Nickname) {
+        val text = carContext.getString(R.string.driving_nickname_card_first) + ": " + name(nickname)
+        CarToast.makeText(carContext, text, CarToast.LENGTH_LONG).show()
+    }
+
+    private fun name(nickname: Nickname) = carContext.getString(DrivingNames.name(nickname))
 
     /** The host shows alerts only over that template. */
     private fun isNavigationTemplateOnTop(): Boolean {
@@ -139,5 +168,6 @@ class NicknameCarAlert(private val carContext: CarContext) : DefaultLifecycleObs
 
         /** How long another alert may be on the screen: the longest is that of the fuel, 12 s. */
         const val OTHER_ALERT_MS = 15_000L
+        const val RETRY_MS = OTHER_ALERT_MS
     }
 }

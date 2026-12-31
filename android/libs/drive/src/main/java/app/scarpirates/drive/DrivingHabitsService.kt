@@ -98,7 +98,7 @@ object DrivingHabitsService {
     /** The nickname to show on the car's screen now, or null. */
     @JvmStatic
     val carCard: Nickname?
-        get() = RoutingController.get().let { tracker?.carCard(isRouteActive = it.isNavigating || it.isPlanning) }
+        get() = tracker?.carCard()
 
     /** False when the car moves, or when the nickname was erased or switched off. */
     fun isCarCardKept(nickname: Nickname): Boolean = tracker?.isCarCardKept(nickname) == true

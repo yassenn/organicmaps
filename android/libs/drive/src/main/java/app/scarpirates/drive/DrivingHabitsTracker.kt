@@ -40,6 +40,9 @@ class DrivingHabitsTracker(
     /** The last sign of movement, or when watching began. */
     private var movedAtMs = 0L
 
+    /** The last fix that does not show the car standing: it moves, or its speed is missing. For the car's screen. */
+    private var notStillAtMs = 0L
+
     /** Where the car last moved: standing somewhere else means that it drove meanwhile. */
     private var movedTo: DrivingFix? = null
     private var savedAtMs = clock()
@@ -74,6 +77,7 @@ class DrivingHabitsTracker(
             movedTo = fix
             movedAtMs = fix.atMs
         }
+        if (movedAtMs == fix.atMs || fix.speedMps == null) notStillAtMs = fix.atMs
         followArrival(fix)
         followCar(fix)
 
@@ -96,6 +100,7 @@ class DrivingHabitsTracker(
         meter.breakOff()
         lastFixMs = clock()
         movedAtMs = clock()
+        notStillAtMs = clock()
         movedTo = null
     }
 
@@ -155,28 +160,33 @@ class DrivingHabitsTracker(
     private fun isParked() = lastFixMs?.let { it - movedAtMs >= PARKED_MS } == true
 
     /** Standing where the route ended for a while: a traffic light just before it, or the last metres, do not count. */
-    private fun isAtDestination() = arrivedAtMs?.let { lastFixMs!! - max(it, movedAtMs) >= AT_DESTINATION_MS } == true
+    private fun isAtDestination() =
+        arrivedAtMs?.let { lastFixMs!! - max(it, notStillAtMs) >= AT_DESTINATION_MS } == true
 
     /**
      * The nickname to show on the car's screen now: a new one, and only while the car is seen to stand still, at the
-     * end of a drive or before the next one.
+     * end of a drive or before the next one. A route holds nothing back: he often parks a little before its end, and
+     * the app then keeps it.
+     *
+     * A drive the app saw nothing of looks like none: connected at a red light in the middle of it, this may come up
+     * there, on a standing car.
      */
-    fun carCard(isRouteActive: Boolean): Nickname? = habits.nickname?.takeIf {
-        isOn && it != habits.seenInCar && !isRouteActive && !isOnTrip && isStillInCar() &&
+    fun carCard(): Nickname? = habits.nickname?.takeIf {
+        isOn && it != habits.seenInCar && !isOnTrip && isStillInCar() &&
             (isAtDestination() || isParked() || isBeforeDrive)
     }
 
     private fun isStillInCar(): Boolean {
         val from = carFrom ?: return false
         val last = lastFixMs ?: return false
-        return clock() - last <= CAR_FRESH_MS && last - max(movedAtMs, from.atMs) >= STILL_MS
+        return clock() - last <= CAR_FRESH_MS && last - max(notStillAtMs, from.atMs) >= STILL_MS
     }
 
     /** Whether [nickname], on the car's screen now, may stay there. */
     fun isCarCardKept(nickname: Nickname) = isOn && habits.nickname == nickname && !isMoving
 
-    /** What the last fix says. */
-    val isMoving: Boolean get() = lastFixMs == movedAtMs
+    /** What the last fix says; one without a speed cannot rule it out. */
+    val isMoving: Boolean get() = lastFixMs == notStillAtMs
 
     fun onCarCardShown() {
         habits = habits.copy(seenInCar = habits.nickname)

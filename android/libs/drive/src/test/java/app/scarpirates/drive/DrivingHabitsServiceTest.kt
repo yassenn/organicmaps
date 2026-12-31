@@ -191,6 +191,12 @@ class DrivingHabitsServiceTest {
         assertEquals(0, lookups)
     }
 
+    private companion object {
+        /** Of a version that did not know the car's screen; the nickname was dismissed on the phone. */
+        const val OLD_FILE =
+            "driving-habits 2\n100.0\n100.0\n0.0\n0.0\n0.0\n4000.0\n0.0\n4000.0\nICE_VEINS\nICE_VEINS\nend"
+    }
+
     /** What the native library says of the route. */
     @Implements(value = Framework::class, isInAndroidSdk = false)
     class EngineRoute {
@@ -211,7 +217,7 @@ class DrivingHabitsServiceTest {
 
     /** Drives a route that ends as told and stands there; the car is connected, the nickname known from an old file. */
     private fun endRoute(isFinished: Boolean, router: Router = Router.Vehicle, isSimulated: Boolean = false) {
-        file.writeText("driving-habits 2\n100.0\n100.0\n0.0\n0.0\n0.0\n4000.0\n0.0\n4000.0\nICE_VEINS\nICE_VEINS\nend")
+        file.writeText(OLD_FILE)
         DrivingHabitsService.onCarConnected(true) // before the file is read
         start()
         val routing = RoutingController.get()
@@ -257,6 +263,19 @@ class DrivingHabitsServiceTest {
         assertEquals(Nickname.ICE_VEINS, DrivingHabitsFile(file).read().seenInCar)
         listener().drive(1)
         assertFalse(DrivingHabitsService.isCarCardKept(Nickname.ICE_VEINS))
+    }
+
+    @Test
+    @Config(shadows = [EngineRoute::class])
+    fun keptRouteDoesNotHoldItBack() {
+        endRoute(isFinished = true)
+        val routing = RoutingController.get()
+        val state = RoutingController::class.java.getDeclaredField("mState").apply { isAccessible = true }
+        for (name in listOf("PREPARE", "NAVIGATION")) {
+            state.set(routing, state.type.enumConstants!!.first { it.toString() == name })
+            assertEquals(name, Nickname.ICE_VEINS, DrivingHabitsService.carCard)
+        }
+        state.set(routing, state.type.enumConstants!!.first { it.toString() == "NONE" })
     }
 
     @Test
@@ -342,16 +361,18 @@ class DrivingHabitsServiceTest {
     }
 
     @Test
-    fun switchingOffIsTold() {
+    fun switchingOffAndErasingAreTold() {
+        file.writeText(OLD_FILE)
         start()
-        listener().drive(1)
-        stand(1)
+        stand(3)
         var changes = 0
         val changed = DrivingHabitsService.Listener { changes++ }
         DrivingHabitsService.addListener(changed)
         DrivingHabitsService.isOn = false
-        DrivingHabitsService.removeListener(changed)
         assertEquals(1, changes)
+        DrivingHabitsService.erase()
+        assertEquals(2, changes)
+        DrivingHabitsService.removeListener(changed)
     }
 
     @Test
