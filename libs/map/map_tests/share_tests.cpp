@@ -51,7 +51,8 @@ UNIT_TEST(Share_Build_Poi)
   // Plain body: name, address, coordinates, link (no metadata, no geo:).
   TEST_EQUAL(r.m_text,
              "Eiffel Tower\nChamp de Mars, 5 Av. Anatole France\n"
-             "48.858093, 2.294694\n" + kEiffelUrl16,
+             "48.858093, 2.294694\n" +
+                 kEiffelUrl16,
              ());
 
   // HTML body: heading, type, address, metadata (multiple phones), action links, coordinates.
@@ -88,7 +89,8 @@ UNIT_TEST(Share_Build_MyPosition)
   TEST_EQUAL(r.m_subjectBasis, "5 Av. Anatole France", ());
   TEST_EQUAL(r.m_text,
              "I am here on Organic Maps\n5 Av. Anatole France\n"
-             "48.858093, 2.294694\n" + kEiffelUrl17,
+             "48.858093, 2.294694\n" +
+                 kEiffelUrl17,
              ());
   TEST(r.m_html.find("<b>I am here on Organic Maps</b>") != std::string::npos, (r.m_html));
   TEST(r.m_isMyPosition, ());
@@ -105,8 +107,7 @@ UNIT_TEST(Share_Build_UnnamedBuilding)
   place.m_zoom = 17;
 
   Result const r = Build(place, TestStrings());
-  TEST_EQUAL(r.m_text,
-             "5 Avenue Anatole France\n48.858093, 2.294694\n" + kEiffelUrl17, ());
+  TEST_EQUAL(r.m_text, "5 Avenue Anatole France\n48.858093, 2.294694\n" + kEiffelUrl17, ());
   TEST_EQUAL(Count(r.m_html, "5 Avenue Anatole France"), 1, (r.m_html));
 }
 

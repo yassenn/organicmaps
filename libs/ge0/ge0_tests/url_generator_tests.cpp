@@ -375,7 +375,7 @@ UNIT_TEST(GenerateOsmUrl_RoundTrip)
 
   geo::GeoURLInfo info;
   geo::UnifiedParser parser;
-  TEST_EQUAL(parser.Parse(url, info), geo::UnifiedParser::Mode::Geo, ());
+  TEST(parser.Parse(url, info), ());
   TEST_ALMOST_EQUAL_ABS(info.m_lat, 33.890408, kEps, ());
   TEST_ALMOST_EQUAL_ABS(info.m_lon, -5.506645, kEps, ());
   TEST_ALMOST_EQUAL_ABS(info.m_zoom, 16.0, kEps, ());

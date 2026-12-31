@@ -19,7 +19,8 @@ inline static int const kMaxCoordBits = kMaxPointBytes * 3;
 // om://ZCoordba64/Name
 std::string GenerateShortShowMapUrl(double lat, double lon, double zoomLevel, std::string const & name);
 
-// Generates a link to the place on openstreetmap.org: it opens in any browser, and in the app through geo::UnifiedParser.
+// Generates a link to the place on openstreetmap.org: it opens in any browser, and in the app through
+// geo::UnifiedParser.
 //
 // URL format:
 //   https://www.openstreetmap.org/?mlat=<lat>&mlon=<lon>#map=<zoom>/<lat>/<lon>

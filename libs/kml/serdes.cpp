@@ -147,8 +147,7 @@ void SaveStyle(Writer & writer, std::string_view style, uint32_t iconColorRGBA, 
   writer << indent << kIndent6 << "<color>";
   SaveColorToABGR(writer, iconColorRGBA);
   writer << "</color>\n";
-  writer << indent << kIndent4 << "</IconStyle>\n"
-         << indent << kIndent2 << "</Style>\n";
+  writer << indent << kIndent4 << "</IconStyle>\n" << indent << kIndent2 << "</Style>\n";
 }
 
 // Shared document-level style id for a custom (non-preset) color, referenced by every bookmark of
