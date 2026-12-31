@@ -284,6 +284,10 @@ void main()
       }
     }
   }
+  else
+  {
+    pos.xy = axis;
+  }
 #ifdef ENABLE_VTF
   v_color = texture(u_colorTex, a_colorTexCoord);
 #else

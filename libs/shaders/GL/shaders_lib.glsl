@@ -162,7 +162,10 @@ float terrainRouteDepth(float depth, vec4 row0, float hidden)
 {
   if (hidden <= 0.0 || row0.w == 0.0)
     return depth;
-  return 9.0 * kTerrainLayerDepth + min(0.5 * depth, 900.0) + terrainRaisedDepth(g_terrainUnder);
+  // In a cutting only over its ramps: what is over it there is a bridge that is not up itself.
+  float share = min(0.0005 * depth, 0.9);
+  return mix(9.0 * kTerrainLayerDepth + 1000.0 * share, 945.0 + 35.0 * share, smoothstep(3.0, 5.0, g_terrainUnder)) +
+         terrainRaisedDepth(g_terrainUnder);
 }
 
 // Whether a tunnel is between the route and the eye, and how much of the route is not seen there. It would look as if it
