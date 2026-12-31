@@ -655,7 +655,7 @@ module `android/libs/voice` (package `app.scarpirates.voice`); no second TTS eng
   x86_64), so the release build was proven clean on the emulator instead.
 - Build commands used:
   - `cd android && ./gradlew :app:assembleFdroidDebug -Px86_64` → native x86_64 debug APK
-  - `cd android && ./gradlew :app:assembleFdroidProfileable -Parm64` → R8 build.
+  - `cd android && ./gradlew :app:assembleFdroidProfileable -Parm64 -PradarSet=own` → R8 build.
     Build type `profileable` = `initWith release` (minify+shrink), **debug-signed**
     (`signingConfigs.debug`), installs as `app.scarpirates.hazardmaps.profileable`,
     needs no `secure.properties` — the right target for release-like perf tests.
@@ -1011,5 +1011,7 @@ suffixes per variant). APK: `ScarHazardMaps-26122115-fdroid-debug.apk` (x86_64).
 - The sellable set is made by `hazard-service/sellable.py` (which source is in it and why: `sellable.py sources`).
   7,153 rows instead of 7,236: no Catalan (226), Lufop (37) or Mapillary (3) rows; instead 150 OpenStreetMap cameras
   the Catalan rows had replaced, and 33 streets of the Moroccan decree's annex 1 (`ma-bo7052-street-<row>`).
-- Those streets warn only a driver on the street and going along it when there is no route (`WatchedZone.isTownStreet`).
-- The Catalan list fetched by the phone itself is no longer uploaded to a server: its licence forbids sublicensing.
+- Those streets warn only a driver on the street and going along it when there is no route (`WatchedZone.isTownStreet`),
+  and a published camera on the street does not silence them: the list allows checks on the whole street.
+- "Get open radar data directly" (off by default) still lets a phone fetch the Catalan list from its publisher, in both
+  sets: its licence allows reuse, also commercial, and nothing is passed on. The phone no longer uploads that list.

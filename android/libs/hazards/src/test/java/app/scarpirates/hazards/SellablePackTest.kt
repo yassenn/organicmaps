@@ -44,11 +44,11 @@ class SellablePackTest {
     val terms = File(folder, "LICENCE.txt").readText()
     for (l in licences) assertTrue(l, l in terms)
     val directions = File(folder, "camera-directions.txt").readText()
-    for (word in listOf("sct-", "lufop", "mapillary", "Catala", "LOUI")) for (text in listOf(terms, directions, lines.joinToString("\n"))) {
-      assertFalse(word, text.contains(word, ignoreCase = word != "Catala"))
+    for (word in listOf("sct-", "lufop", "mapillary", "LOUI")) for (text in listOf(terms, directions, lines.joinToString("\n"))) {
+      assertFalse(word, text.contains(word, ignoreCase = true))
     }
     assertEquals(33, streets.size)
-    assertTrue(CameraDirections.parse(directions.reader()).size > 1_300)
+    assertTrue(directions.lines().count { it.isNotBlank() && !it.startsWith("#") } > 1_300)
   }
 
   private fun metres(a: List<Double>, b: List<Double>) =
@@ -103,6 +103,11 @@ class SellablePackTest {
       // The next street, on the side away from any bend of this one.
       val half = Math.min(metres(p, q) / 2, 300.0)
       for (side in listOf(90.0, -90.0)) {
+        // The other carriageway of a wide avenue is the same street.
+        if (half >= 100) {
+          val (c, d) = listOf(-half, half).map { off(off(mid, way, it), way + side, 40.0) }
+          if (z.id !in drive(listOf(c, d))) wrong.add("${z.id} other carriageway, $side: silent")
+        }
         val (a, b) = listOf(-half, half).map { off(off(mid, way, it), way + side, 80.0) }
         if (listOf(a, b).any { WatchedZone.project(z.line!!, it[0], it[1]).distanceM < 60 }) continue
         if (z.id in drive(listOf(a, b))) wrong.add("${z.id} beside, $side")

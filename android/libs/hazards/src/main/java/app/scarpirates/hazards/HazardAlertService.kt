@@ -417,7 +417,7 @@ object HazardAlertService {
    * store has it, not cut to the route.
    *
    * A published camera counts when it stands on the zone's line, and only ahead of [hereM] metres
-   * along it when that is given (it is this pass's warning). On an approximate zone it never counts.
+   * along it when that is given (it is this pass's warning). On an approximate zone or a town's street it never counts.
    *
    * The driver's own mark is the zone's radar itself, wherever it stands along this pass, but only
    * on the road of this drive: where the mark would not warn him, the zone must. With a route that
@@ -450,7 +450,8 @@ object HazardAlertService {
     }
     if (marked) return true
     // The stretch itself may lie elsewhere: a camera on it does not prove that it is this zone's radar.
-    if (zone.isApproximate) return false
+    // In a town the list allows checks on the whole street: one camera on it says nothing of the rest.
+    if (zone.isApproximate || WatchedZone.isTownStreet(zone)) return false
     val box = LineBounds.of(zone) ?: return false
     return store.activeHazardsInBox(nowUtc, box[0] - NEAR_LINE_DEG, box[2] - NEAR_LINE_DEG,
       box[1] + NEAR_LINE_DEG, box[3] + NEAR_LINE_DEG).any { camera ->

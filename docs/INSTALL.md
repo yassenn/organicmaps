@@ -558,13 +558,13 @@ To build, install and run e.g. a _Web Debug_ version on your device/emulator:
 Or to compile a redistributable _Fdroid Beta_ APK for testing:
 
 ```bash
-./gradlew assembleFdroidBeta
+./gradlew assembleFdroidBeta -PradarSet=sellable
 ```
 
 Or to build _Beta_ APKs for all _Flavors_:
 
 ```bash
-./gradlew assembleBeta
+./gradlew assembleBeta -PradarSet=sellable
 ```
 
 Run `./gradlew tasks` to see all possible build variants.

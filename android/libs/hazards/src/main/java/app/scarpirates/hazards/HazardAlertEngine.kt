@@ -788,8 +788,8 @@ class HazardAlertEngine(
     /** This close to a zone's line, and not at one of its ends, the driver is inside it. */
     const val INSIDE_CORRIDOR_M = 150.0
     const val INSIDE_MARGIN_M = 50.0
-    /** Half a wide avenue and the GPS error: further off is the next street. */
-    const val ON_STREET_M = 35.0
+    /** The line may be the other carriageway's (the lines are drawn over up to 45 m): further off is the next street. */
+    const val ON_STREET_M = 45.0
     /** Driving along the zone, not across it. */
     const val ALONG_DEG = 50.0
     /** Joined with less than this left: nothing useful to say any more. */
