@@ -305,7 +305,9 @@ private:
   void SubmitSideQuad(glsl::vec2 const & p1, glsl::vec2 const & p2, float depth, SideEdge const & right,
                       SideEdge const & left)
   {
-    for (auto const & p : {p1, p2})
+    // A little over the ends: where a tile ends, the next one begins with a rounding of its own.
+    glsl::vec2 const over = 0.005f * (p2 - p1);
+    for (auto const & p : {p1 - over, p2 + over})
       for (auto const & edge : {right, left})
         m_sides.emplace_back(glsl::vec3(p, depth), TNormal(edge.first, edge.second), m_colorCoord);
   }

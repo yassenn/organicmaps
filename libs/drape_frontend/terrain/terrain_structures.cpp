@@ -974,7 +974,7 @@ private:
 };
 }  // namespace
 
-std::vector<bool> FindTunnelMouths(std::vector<TunnelEnd> const & ends)
+std::vector<bool> FindTunnelMouths(std::vector<TunnelEnd> const & ends, std::vector<m2::PointD> const & innerPoints)
 {
   std::vector<bool> isMouth(ends.size(), true);
   for (size_t i = 0; i < ends.size(); ++i)
@@ -988,6 +988,8 @@ std::vector<bool> FindTunnelMouths(std::vector<TunnelEnd> const & ends)
         isMouth[i] = isMouth[j] = false;
       }
     }
+    if (base::AnyOf(innerPoints, [&](auto const & pt) { return pt.EqualDxDy(ends[i].m_point, kMwmPointAccuracy); }))
+      isMouth[i] = false;
   }
   return isMouth;
 }

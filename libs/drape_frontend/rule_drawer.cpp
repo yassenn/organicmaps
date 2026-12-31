@@ -622,9 +622,11 @@ void RuleDrawer::DrawTunnels()
 {
   std::vector<TunnelEnd> ends;
   std::vector<bool *> flags;
+  std::vector<m2::PointD> innerPoints;
   for (auto & [spline, params] : m_tunnels)
   {
     auto const & path = spline->GetPath();
+    innerPoints.insert(innerPoints.end(), path.begin() + 1, path.end() - 1);
     if (params.m_hasFirstMouth)
     {
       ends.push_back({path.front(), path[1]});
@@ -636,7 +638,7 @@ void RuleDrawer::DrawTunnels()
       flags.push_back(&params.m_hasLastMouth);
     }
   }
-  auto const isMouth = FindTunnelMouths(ends);
+  auto const isMouth = FindTunnelMouths(ends, innerPoints);
   for (size_t i = 0; i < flags.size(); ++i)
     *flags[i] = isMouth[i];
 

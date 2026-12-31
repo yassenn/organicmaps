@@ -69,6 +69,9 @@ void main()
   vec2 z = terrainRoadZ(u_terrainTex, u_terrainRow0, u_terrainRow1, axis, direction);
   float roadZ = z.x;
   v_shade = vec2(0.0);
+  // Nothing is drawn of a shadow right under the bridge.
+  if (point == kShadow && z.y - roadZ <= 0.6 * abs(u_terrainRow0.w))
+    pos.xy = axis;
   if (u_terrainRow0.w != 0.0)
   {
     // Up is negative, and a unit of the texels is half a metre.
@@ -110,8 +113,6 @@ void main()
     else if (point == kShadow)
     {
       z.x = z.y;
-      if (depth > -0.3)
-        pos.xy = axis;
       v_shade = vec2(0.0, 0.5 * clamp(-0.25 * depth, 0.0, 1.0));
     }
     else

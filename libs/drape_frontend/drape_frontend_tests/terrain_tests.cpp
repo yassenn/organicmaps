@@ -751,10 +751,12 @@ UNIT_TEST(TerrainLevels_TunnelMouths)
       {{20, 0}, {19, 0}}, {{20, 0}, {21, 1}}, {{30, 9}, {29, 8}}, {{20, 0}, {21, -1}}, {{30, -9}, {29, -8}},
   };
   std::vector<bool> const expected = {true, false, true, false, false, false, false, true, false, true};
-  TEST_EQUAL(FindTunnelMouths(ends), expected, ());
+  TEST_EQUAL(FindTunnelMouths(ends, {}), expected, ());
+  // One that joins the first line from the side.
+  TEST_EQUAL(FindTunnelMouths({{{5, 0}, {5, 5}}, {{5, 9}, {5, 5}}}, {{5, 0}}), std::vector<bool>({false, true}), ());
   // Two tunnels that begin at the same point.
-  TEST_EQUAL(FindTunnelMouths({{{0, 0}, {1, 1}}, {{0, 0}, {1, -0.5}}}), std::vector<bool>({true, true}), ());
-  TEST(FindTunnelMouths({}).empty(), ());
+  TEST_EQUAL(FindTunnelMouths({{{0, 0}, {1, 1}}, {{0, 0}, {1, -0.5}}}, {}), std::vector<bool>({true, true}), ());
+  TEST(FindTunnelMouths({}, {}).empty(), ());
 }
 
 UNIT_TEST(TerrainLevels_OddLines)

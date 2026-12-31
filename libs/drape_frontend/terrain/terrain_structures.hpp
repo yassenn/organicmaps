@@ -60,8 +60,9 @@ struct TunnelEnd
   m2::PointD m_next;
 };
 
-/// Which of the ends are mouths. A tunnel is often several lines, one after another: there it goes on.
-std::vector<bool> FindTunnelMouths(std::vector<TunnelEnd> const & ends);
+/// Which of the ends are mouths. A tunnel is often several lines, one after another: there it goes on. And it may join
+/// another one at one of the |innerPoints| of the lines.
+std::vector<bool> FindTunnelMouths(std::vector<TunnelEnd> const & ends, std::vector<m2::PointD> const & innerPoints);
 
 /// The tunnels and the bridges that touch the rect, and with |withGround| the roads, the paths and the railways on
 /// the ground too: without them nothing is moved to its level.

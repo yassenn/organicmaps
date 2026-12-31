@@ -136,7 +136,7 @@ float terrainRampDepth(float depth, vec4 row0, vec2 z)
 }
 
 // How well the route is seen, |z| from terrainRoadZ(): faint as deep as a tunnel under a street is, or it would look as
-// if it went up over the mouth. A cutting is so deep only right before the mouth.
+// if it went up over the mouth. A cutting under one street is so deep only right before the mouth.
 float terrainTunnelOpacity(vec4 row0, vec2 z)
 {
   if (row0.w == 0.0)
