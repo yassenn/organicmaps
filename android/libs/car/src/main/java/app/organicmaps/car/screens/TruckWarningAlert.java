@@ -16,6 +16,7 @@ import androidx.core.graphics.drawable.IconCompat;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 import app.scarpirates.trucks.TruckLimits;
+import app.scarpirates.trucks.TruckSigns;
 import app.scarpirates.trucks.TruckText;
 import app.scarpirates.trucks.TruckWarning;
 import java.util.List;
@@ -30,6 +31,7 @@ final class TruckWarningAlert implements DefaultLifecycleObserver
   private static final long ALERT_MS = 10_000L;
   private static final int NEAR_M = 400;
   private static final int BACK_M = 500;
+  private static final int SIGN_PX = 192;
 
   @NonNull
   private final CarContext mCarContext;
@@ -76,8 +78,8 @@ final class TruckWarningAlert implements DefaultLifecycleObserver
         .showAlert(new Alert.Builder(ALERT_ID, CarText.create(title), ALERT_MS)
                        .setSubtitle(CarText.create(place))
                        .setIcon(new CarIcon
-                                    .Builder(IconCompat.createWithResource(
-                                        mCarContext, app.scarpirates.hazards.R.drawable.ic_truck_limit))
+                                    .Builder(IconCompat.createWithBitmap(TruckSigns.bitmapOf(
+                                        mCarContext, warning.getSpots().get(0).getLimit(), SIGN_PX)))
                                     .build())
                        .build());
   }

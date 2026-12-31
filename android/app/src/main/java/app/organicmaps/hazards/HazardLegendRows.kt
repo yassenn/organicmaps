@@ -1,7 +1,6 @@
 package app.organicmaps.hazards
 
 import androidx.annotation.ColorRes
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import app.organicmaps.R
 import app.scarpirates.hazards.HazardType
@@ -13,7 +12,8 @@ sealed interface HazardLegendRow {
 
   /** Something drawn on the map that is not a type of its own (no spoken phrase). */
   data class Extra(
-    @DrawableRes val icon: Int,
+    /** The camera's sign on the green tile. */
+    val isOtherSide: Boolean,
     @StringRes val name: Int,
     @StringRes val meaning: Int,
   ) : HazardLegendRow
@@ -45,12 +45,12 @@ object HazardLegendRows {
   @JvmField
   val CAMERA_EXTRAS: List<HazardLegendRow.Extra> = listOf(
     HazardLegendRow.Extra(
-      R.drawable.scar_hazard_fixed_camera,
+      false,
       R.string.hazard_legend_name_average_speed_section,
       R.string.hazard_legend_meaning_average_speed_section,
     ),
     HazardLegendRow.Extra(
-      R.drawable.scar_hazard_camera_other_side,
+      true,
       R.string.hazard_legend_name_camera_other_side,
       R.string.hazard_legend_meaning_camera_other_side,
     ),

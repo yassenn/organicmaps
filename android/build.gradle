@@ -121,5 +121,6 @@ dependencies {
     nmcpAggregation project(':sdk:location:gms:foss')
     nmcpAggregation project(':sdk:maps:world')
     nmcpAggregation project(':sdk:widgets:lanes')
+    nmcpAggregation project(':sdk:widgets:roadsigns')
     nmcpAggregation project(':sdk:widgets:speedlimit')
 }

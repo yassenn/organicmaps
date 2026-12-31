@@ -94,35 +94,26 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
     }
 
     // SCA-180 Rev 3 §R2 — report-sheet row chrome. A primary row is a filled accent pill
-    // (Send report); a row with a chip tints its glyph with the type's report token and its chip
-    // fill with the low-alpha chip token; everything else keeps the sheet's default chrome.
+    // (Send report); everything else keeps the sheet's default chrome. A picture keeps its colours.
     final Context context = viewHolder.getContainer().getContext();
-    final FrameLayout iconContainer = viewHolder.getIconContainer();
     if (item.primaryAction)
     {
-      iconContainer.setBackground(null);
-      ImageViewCompat.setImageTintList(iv, ColorStateList.valueOf(Color.WHITE));
       viewHolder.getTitleTextView().setTextColor(Color.WHITE);
       final Drawable pill = ContextCompat.getDrawable(context, R.drawable.bg_scar_primary_action);
       pill.setTint(ContextCompat.getColor(context, R.color.scar_accent));
       viewHolder.getContainer().setBackground(pill);
     }
-    else if (item.chipColorRes != 0)
-    {
-      viewHolder.getContainer().setBackground(viewHolder.getDefaultContainerBackground());
-      iconContainer.setBackgroundResource(R.drawable.bg_scar_report_chip);
-      final int fillRes = item.chipFillColorRes != 0 ? item.chipFillColorRes : item.chipColorRes;
-      iconContainer.getBackground().setTint(ContextCompat.getColor(context, fillRes));
-      ImageViewCompat.setImageTintList(iv, ColorStateList.valueOf(ContextCompat.getColor(context, item.chipColorRes)));
-      viewHolder.getTitleTextView().setTextColor(viewHolder.getDefaultTitleColor());
-    }
     else
     {
       viewHolder.getContainer().setBackground(viewHolder.getDefaultContainerBackground());
-      iconContainer.setBackground(null);
-      ImageViewCompat.setImageTintList(iv, viewHolder.getDefaultIconTint());
       viewHolder.getTitleTextView().setTextColor(viewHolder.getDefaultTitleColor());
     }
+    // A sign has to be read, so it gets the whole icon container.
+    final ViewGroup.LayoutParams iconSize = iv.getLayoutParams();
+    iconSize.width = iconSize.height =
+        item.isPicture ? viewHolder.getIconContainer().getLayoutParams().width : viewHolder.getDefaultIconSize();
+    iv.setLayoutParams(iconSize);
+    ImageViewCompat.setImageTintList(iv, item.isPicture ? null : viewHolder.getDefaultIconTint());
   }
 
   @Override
@@ -144,6 +135,7 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
     @Nullable
     private final Drawable defaultContainerBackground;
     private final int defaultTitleColor;
+    private final int defaultIconSize;
 
     public ViewHolder(View view)
     {
@@ -154,10 +146,16 @@ public class MenuAdapter extends RecyclerView.Adapter<MenuAdapter.ViewHolder>
       titleTextView = view.findViewById(R.id.bottom_sheet_menu_item_text);
       subtitleTextView = view.findViewById(R.id.bottom_sheet_menu_item_subtitle);
       badgeTextView = view.findViewById(R.id.bottom_sheet_menu_item_badge);
-      // Defaults restored on rows that carry no chip / are not the primary action (row recycling).
+      // Defaults restored on rows that carry no picture / are not the primary action (row recycling).
       defaultIconTint = iconImageView.getImageTintList();
       defaultContainerBackground = container.getBackground();
       defaultTitleColor = titleTextView.getCurrentTextColor();
+      defaultIconSize = iconImageView.getLayoutParams().width;
+    }
+
+    public int getDefaultIconSize()
+    {
+      return defaultIconSize;
     }
 
     @Nullable
