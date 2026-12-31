@@ -33,7 +33,9 @@ std::array<char const *, 14> constexpr kClasses = {
 // The points are at most 200 metres apart, and one is in the middle of a shorter road.
 double constexpr kMaxDistanceAlongM = 110.0;
 // Covers rounding in the file and in the maps. Parallel roads of one class are farther from each other.
-double constexpr kMaxDistanceFromRoadM = 4.0;
+double constexpr kMaxDistanceFromRoadM = 2.0;
+// A point on the next road can be that near to the end of this one. The points of this one are never beyond its ends.
+double constexpr kMaxDistanceFromEndM = 0.5;
 double constexpr kMaxAngle = math::pi / 8.0;
 
 std::optional<uint8_t> ToLanes(uint8_t value)
@@ -105,6 +107,10 @@ RoadLanes RoadLanesPack::Get(std::vector<m2::PointD> const & road, std::string c
     return res;
   };
   double const atAlong = project(at).m_along;
+  double length = 0.0;
+  for (size_t i = 1; i < road.size(); ++i)
+    length += road[i - 1].Length(road[i]);
+  length *= 1.0 - 1e-9;
 
   // The nearest points before and after the place.
   struct Found
@@ -142,7 +148,8 @@ RoadLanes RoadLanesPack::Get(std::vector<m2::PointD> const & road, std::string c
           continue;
 
         auto const p = project({corner.x + (point.m_x + 0.5) * unit, corner.y - (point.m_y + 0.5) * unit});
-        if (p.m_distance2 > math::Pow2(kMaxDistanceFromRoadM * metre))
+        bool const isEnd = p.m_along == 0.0 || p.m_along >= length;
+        if (p.m_distance2 > math::Pow2((isEnd ? kMaxDistanceFromEndM : kMaxDistanceFromRoadM) * metre))
           continue;
         double const distance = std::fabs(p.m_along - atAlong);
         if (distance > kMaxDistanceAlongM * metre)
@@ -210,11 +217,10 @@ RoadLanes GetRoadLanes(FeatureType & ft, m2::PointD const & at)
 
   static uint32_t const highwayType = classif().GetTypeByPath({"highway"});
   std::string highway;
-  feature::TypesHolder(ft).ForEach([&highway](uint32_t type)
-  {
+  feature::TypesHolder const types(ft);
+  for (uint32_t const type : types)
     if (ftype::Trunc(type, 1) == highwayType && ftype::GetLevel(type) > 1)
       highway = classif().GetFullObjectNamePath(type)[1];
-  });
   if (highway.empty())
     return {};
 

@@ -76,8 +76,8 @@ def parse_nodes(lines):
         head, _, xy = line.rpartition(' x')
         x, _, y = xy.partition(' y')
         if x and y.strip():
-            rows.append((int(head.split(' ', 1)[0][1:]), float(x), float(y)))
-    return np.array([r[0] for r in rows], np.int64), np.array([r[1:] for r in rows], np.float64).reshape(-1, 2)
+            rows.append((int(head.split(' ', 1)[0][1:]), round(float(x) * 1e7), round(float(y) * 1e7)))
+    return np.array([r[0] for r in rows], np.int64), np.array([r[1:] for r in rows], np.int32).reshape(-1, 2)
 
 
 def project(lon, lat):
@@ -113,7 +113,8 @@ def to_points(ways, counts, x, y):
     share = np.clip(1.0 - (end[k] - place) / metres[k], 0.0, 1.0)
     px, py = x[use[k]] + dx[k] * share, y[use[k]] + dy[k] * share
     direction = np.rint(np.arctan2(dy[k], dx[k]) / (2.0 * math.pi) * 256.0).astype(np.int64) % 256
-    return np.column_stack((px.astype(np.int64), py.astype(np.int64), direction, ways[of_way].astype(np.int64)))
+    return np.column_stack((px.astype(np.int32), py.astype(np.int32), direction.astype(np.int32),
+                            ways[of_way].astype(np.int32)))
 
 
 def varint(value, out):
@@ -144,10 +145,14 @@ def write(points, name, version):
     cell = points[:, :2] // UNITS
     points[:, :2] %= UNITS
     order = np.lexsort((points[:, 0], points[:, 1] // (UNITS // ROWS), cell[:, 0], cell[:, 1]))
-    points, cell = points[order], cell[order]
+    cell = cell[order]
     begins = np.flatnonzero(np.any(np.diff(cell, axis=0, prepend=-1) != 0, axis=1))
+    ends = np.append(begins[1:], len(points))
+    cells = []
     with ProcessPoolExecutor() as pool:
-        cells = list(pool.map(encode, np.split(points, begins[1:]), chunksize=50))
+        for i in range(0, len(begins), 2000):
+            part = [points[order[b:e]] for b, e in zip(begins[i:i + 2000], ends[i:i + 2000])]
+            cells.extend(pool.map(encode, part, chunksize=50))
     offset = 16 + 16 * len(cells)
     with open(name, 'wb') as out:
         out.write(b'SCLN' + struct.pack('<III', VERSION, ZOOM, len(cells)))
@@ -160,6 +165,7 @@ def write(points, name, version):
 
 
 def read_nodes(path):
+    """Ids in ascending order, longitudes and latitudes in 1e-7 degrees: the world has to fit into 16 GB."""
     with open(path, encoding='utf-8') as f, ProcessPoolExecutor() as pool:
         jobs = []
         parts = []
@@ -170,8 +176,9 @@ def read_nodes(path):
         parts.extend(j.result() for j in jobs)
     ids = np.concatenate([p[0] for p in parts])
     lon_lat = np.concatenate([p[1] for p in parts])
-    order = np.argsort(ids, kind='stable')
-    return ids[order], lon_lat[order]
+    if np.any(ids[1:] <= ids[:-1]):
+        raise SystemExit('The nodes must be sorted by id')
+    return ids, lon_lat
 
 
 def main():
@@ -197,7 +204,7 @@ def main():
     parts = []
     for ways, counts, refs in read_ways(args.ways):
         at = np.minimum(np.searchsorted(ids, refs), len(ids) - 1)
-        lon, lat = np.where(ids[at] == refs, lon_lat[at].T, np.nan)
+        lon, lat = np.where(ids[at] == refs, lon_lat[at].T / 1e7, np.nan)
         if borders is not None:
             outside = ~shapely.contains_xy(borders, lon, lat)
             lon[outside] = np.nan

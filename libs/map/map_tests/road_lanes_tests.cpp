@@ -163,7 +163,7 @@ UNIT_TEST(RoadLanes_OtherRoadsNearby)
       // A crossing one, a parallel one, and the next one behind the end.
       {At(200, 1), math::pi / 2, kPrimary, {2, kUnknown, kUnknown, kUnknown}},
       {At(200, 9), 0.0, kPrimary, {3, kUnknown, kUnknown, kUnknown}},
-      {At(410, 0), 0.0, kPrimary, {5, kUnknown, kUnknown, kUnknown}},
+      {At(401.5, 0), 0.0, kPrimary, {5, kUnknown, kUnknown, kUnknown}},
       {At(200, 0), 0.0, kResidential, {1, kUnknown, kUnknown, kUnknown}},
   });
   TEST(pack->Get(kRoad, "primary", At(200, 0)).IsUnknown(), ());
