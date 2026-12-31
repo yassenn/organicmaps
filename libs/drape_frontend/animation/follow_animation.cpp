@@ -193,10 +193,8 @@ bool MapFollowAnimation::GetProperty(Object object, ObjectProperty property, boo
     else
     {
       double const scale = m_scaleInterpolator.GetScale() / m_scaleInterpolator.GetStartScale();
-      double const angle = m_angleInterpolator.GetAngle() - m_angleInterpolator.GetStartAngle();
-      m2::PointD offset = m_offsetInterpolator.GetPosition() * scale;
-      offset.Rotate(angle);
-      m2::PointD pos = m_globalPosition + offset;
+      // Not turned with the map: the marker goes straight over the ground too, and stays where it is on the screen.
+      m2::PointD const pos = m_globalPosition + m_offsetInterpolator.GetPosition() * scale;
 
       tmp.SetFromParams(m_globalPosition, m_angleInterpolator.GetAngle(), m_scaleInterpolator.GetScale());
       tmp.MatchGandP3d(pos, m_endPixelPosition);

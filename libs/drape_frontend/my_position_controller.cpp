@@ -700,7 +700,7 @@ void MyPositionController::Render(ref_ptr<dp::GraphicsContext> context, ref_ptr<
     /// @todo Put under !m_hints.m_screenshotMode?
     /// Why do we have 6 modifiers (and 6 variables inside), if better to make 1 function m_shape->Render(Params)?
     m_shape->SetPositionObsolete(m_positionIsObsolete);
-    m_shape->SetPosition(m2::PointF(GetDrawablePosition()));
+    m_shape->SetPosition(GetDrawablePosition());
     m_shape->SetAzimuth(static_cast<float>(GetDrawableAzimut()));
     m_shape->SetPitch(m_pitch);
     m_shape->SetIsValidAzimuth(IsRotationAvailable());
@@ -943,13 +943,16 @@ void MyPositionController::CreateAnim(m2::PointD const & oldPos, double oldAzimu
     moveDuration = std::max(moveDuration, minDuration);
     if (IsModeChangeViewport())
     {
-      m_animCreator = [this, moveDuration, minDuration](ref_ptr<Animation> syncAnim) -> drape_ptr<Animation>
+      // To where the map goes with it: a newer update may come before the animation is made, and has a map move of its
+      // own.
+      m_animCreator = [this, moveDuration, minDuration, position = m_position,
+                       direction = m_drawDirection](ref_ptr<Animation> syncAnim) -> drape_ptr<Animation>
       {
         if (syncAnim != nullptr && minDuration > 0.0)
           syncAnim->SetMinDuration(minDuration);
         drape_ptr<Animation> anim = make_unique_dp<ArrowAnimation>(
-            GetDrawablePosition(), m_position, syncAnim == nullptr ? moveDuration : syncAnim->GetDuration(),
-            GetDrawableAzimut(), m_drawDirection);
+            GetDrawablePosition(), position, syncAnim == nullptr ? moveDuration : syncAnim->GetDuration(),
+            GetDrawableAzimut(), direction);
         if (syncAnim != nullptr)
         {
           anim->SetMaxDuration(syncAnim->GetMaxDuration());
