@@ -613,7 +613,7 @@ void TransitMark::GetDefaultTransitTitle(dp::TitleDecl & titleDecl)
 
 bool IsMotorwayCamera(BookmarkManager const & bmManager, m2::PointD const & point)
 {
-  double constexpr kSameCameraMeters = 30.0;
+  double constexpr kSameCameraMeters = 50.0;
   auto const & ids = bmManager.GetUserMarkIds(UserMark::Type::HAZARD);
   return std::any_of(ids.begin(), ids.end(), [&](kml::MarkId id)
   {
@@ -621,6 +621,14 @@ bool IsMotorwayCamera(BookmarkManager const & bmManager, m2::PointD const & poin
     return mark->GetHazardType() == HazardMark::Type::MotorwayCamera &&
            mercator::DistanceOnEarth(mark->GetPivot(), point) < kSameCameraMeters;
   });
+}
+
+void UpdateSpeedCameraSigns(BookmarkManager & bmManager)
+{
+  auto session = bmManager.GetEditSession();
+  for (auto const id : bmManager.GetUserMarkIds(UserMark::Type::SPEED_CAM))
+    if (IsMotorwayCamera(bmManager, bmManager.GetUserMark(id)->GetPivot()))
+      session.GetMarkForEdit<SpeedCameraMark>(id)->SetOnMotorway();
 }
 
 SpeedCameraMark::SpeedCameraMark(m2::PointD const & ptOrg) : UserMark(ptOrg, Type::SPEED_CAM)

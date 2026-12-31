@@ -173,6 +173,8 @@ private:
 
 // Whether the app's own radar list has this camera on a Spanish motorway.
 bool IsMotorwayCamera(BookmarkManager const & bmManager, m2::PointD const & point);
+// For the cameras of the route that were drawn before the radar list was.
+void UpdateSpeedCameraSigns(BookmarkManager & bmManager);
 
 class SpeedCameraMark : public UserMark
 {

@@ -5,6 +5,8 @@
 #include "map/road_sign_country.hpp"
 #include "map/routing_mark.hpp"
 
+#include "drape_frontend/drape_frontend_tests/visual_params_fixture.hpp"
+
 #include "platform/platform.hpp"
 
 #include "geometry/mercator.hpp"
@@ -16,6 +18,7 @@
 namespace hazard_mark_tests
 {
 using Type = HazardMark::Type;
+using df::test_support::VisualParamsFixture;
 
 UNIT_TEST(HazardMark_ClosureHasItsOwnSymbol)
 {
@@ -94,7 +97,7 @@ UNIT_TEST(HazardMark_MotorwayCameraIsACameraWithItsOwnSpanishSign)
 }
 
 // While driving, the map's own camera is drawn over the hazard mark of the same camera: it must not hide the blue sign.
-UNIT_TEST(HazardMark_CameraOnTheRouteTakesTheBlueSign)
+UNIT_CLASS_TEST(VisualParamsFixture, HazardMark_CameraOnTheRouteTakesTheBlueSign)
 {
   Framework framework({}, false /* loadMaps */);
   auto & bookmarks = framework.GetBookmarkManager();
@@ -109,7 +112,7 @@ UNIT_TEST(HazardMark_CameraOnTheRouteTakesTheBlueSign)
 
   auto * camera = session.CreateUserMark<SpeedCameraMark>(at(41.0, 1.0));
   TEST_EQUAL(camera->GetSymbolNames()->begin()->second, "scar-sign-radar_es", ());
-  camera->SetOnMotorway();
+  UpdateSpeedCameraSigns(bookmarks);
   TEST_EQUAL(camera->GetSymbolNames()->size(), 1, ());
   TEST_EQUAL(camera->GetSymbolNames()->begin()->second, "scar-sign-radar_es_motorway", ());
 }
