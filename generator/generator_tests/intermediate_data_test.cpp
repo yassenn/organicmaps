@@ -8,10 +8,17 @@
 
 #include "testing/testing.hpp"
 
+#include "generator/generate_info.hpp"
+#include "generator/intermediate_data.hpp"
 #include "generator/intermediate_elements.hpp"
+
+#include "platform/platform.hpp"
 
 #include "coding/reader.hpp"
 #include "coding/writer.hpp"
+
+#include "base/logging.hpp"
+#include "base/scope_guard.hpp"
 
 #include <cstdint>
 #include <string>
@@ -19,6 +26,30 @@
 
 namespace intermediate_data_test
 {
+UNIT_TEST(Intermediate_Data_PointStorage_UnknownNode)
+{
+  using feature::GenerateInfo;
+  using namespace generator::cache;
+
+  for (auto const type : {GenerateInfo::NodeStorageType::File, GenerateInfo::NodeStorageType::Index})
+  {
+    std::string const name = GetPlatform().TmpPathForFile();
+    SCOPE_GUARD(cleanup, [&name] { Platform::RemoveFileIfExists(name); });
+    CreatePointStorageWriter(type, name)->AddPoint(2, 10.0, 20.0);
+
+    auto const reader = CreatePointStorageReader(type, name);
+    double lat, lon;
+    TEST(reader->GetPoint(2, lat, lon), ());
+    TEST_ALMOST_EQUAL_ABS(lat, 10.0, 1.0E-7, ());
+    TEST_ALMOST_EQUAL_ABS(lon, 20.0, 1.0E-7, ());
+
+    // Inside of the file, right after its end and far from it.
+    base::ScopedLogAbortLevelChanger const noAbort(base::LCRITICAL);
+    for (uint64_t const id : {1ULL, 3ULL, 1ULL << 40})
+      TEST(!reader->GetPoint(id, lat, lon), (id));
+  }
+}
+
 UNIT_TEST(Intermediate_Data_empty_way_element_save_load_test)
 {
   WayElement e1(1 /* fake osm id */);

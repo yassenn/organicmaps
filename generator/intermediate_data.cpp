@@ -67,10 +67,12 @@ public:
   // PointStorageReaderInterface overrides:
   bool GetPoint(uint64_t id, double & lat, double & lon) const override
   {
-    LatLon ll;
-    m_mmapReader.Read(id * sizeof(ll), &ll, sizeof(ll));
+    // The file ends at the biggest known id, and an extract may refer to nodes that it doesn't have.
+    LatLon ll{};
+    if (id < m_mmapReader.Size() / sizeof(ll))
+      m_mmapReader.Read(id * sizeof(ll), &ll, sizeof(ll));
 
-    bool ret = FromLatLon(ll, lat, lon);
+    bool const ret = FromLatLon(ll, lat, lon);
     if (!ret)
       LOG(LERROR, ("Node with id =", id, "not found!"));
     return ret;
@@ -116,7 +118,7 @@ public:
   // PointStorageReaderInterface overrides:
   bool GetPoint(uint64_t id, double & lat, double & lon) const override
   {
-    LatLon const & ll = m_data[id];
+    LatLon const ll = id < m_data.size() ? m_data[id] : LatLon{};
     bool const ret = FromLatLon(ll, lat, lon);
     if (!ret)
       LOG(LERROR, ("Node with id =", id, "not found!"));

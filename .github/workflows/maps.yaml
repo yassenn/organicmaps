@@ -96,9 +96,34 @@ jobs:
           compression-level: 0
           retention-days: 3
 
+  overview:
+    name: Collect the world overview
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: tools/python/own_maps
+          persist-credentials: false
+
+      - name: Collect
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q osmium-tool
+          mkdir "$RUNNER_TEMP/overview"
+          tools/python/own_maps/world_overview.sh "$DATE" "$RUNNER_TEMP/overview" $DROP_WAYS
+          mv "$RUNNER_TEMP/overview/world.osm.pbf" .
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: overview
+          path: world.osm.pbf
+          compression-level: 0
+          retention-days: 3
+
   world:
-    name: World overview and coasts
-    needs: tools
+    name: World maps and coasts
+    needs: [tools, overview]
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
@@ -109,23 +134,22 @@ jobs:
       - uses: actions/download-artifact@v6
         with:
           name: tools
+      - uses: actions/download-artifact@v6
+        with:
+          name: overview
 
       - name: Prepare
         run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo apt-get update -q
           sudo apt-get install -y -q $PACKAGES
           pip install --break-system-packages -r tools/python/maps_generator/requirements.txt
-          mkdir "$RUNNER_TEMP/tools" "$RUNNER_TEMP/overview"
+          mkdir "$RUNNER_TEMP/tools"
           tar xf tools.tar -C "$RUNNER_TEMP/tools"
           df -h
 
-      - name: Collect the overview
-        run: tools/python/own_maps/world_overview.sh "$DATE" "$RUNNER_TEMP/overview" $DROP_WAYS
-
       - name: Build the maps
         run: |
-          tools/python/own_maps/build.sh world "$DATE" "$RUNNER_TEMP/overview/world.osm.pbf" "$RUNNER_TEMP/tools" \
+          tools/python/own_maps/build.sh world "$DATE" world.osm.pbf "$RUNNER_TEMP/tools" \
             "$RUNNER_TEMP/work"
 
       - name: Show the logs
