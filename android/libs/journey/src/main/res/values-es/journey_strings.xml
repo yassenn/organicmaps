@@ -38,4 +38,8 @@
   <string name="scar_country_road">Carretera</string>
   <string name="scar_country_motorway">Autopista</string>
   <string name="scar_country_km_h">Límites en km/h. Mandan las señales.</string>
+  <!-- Rows and titles on the car screen -->
+  <string name="scar_stops_fuel_ahead">Gasolineras en la ruta</string>
+  <string name="scar_stops_food_ahead">Comida en la ruta</string>
+  <string name="scar_stops_parking_ahead">Aparcamientos en la ruta</string>
 </resources>

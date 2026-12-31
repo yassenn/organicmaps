@@ -2,35 +2,12 @@
 <!-- The 3D terrain and the third-person view, see app.organicmaps.sdk.Terrain3d. -->
 <resources>
   <string name="pref_terrain3d" translatable="false">Terrain3d</string>
-  <string name="pref_terrain3d_title">3D terrain</string>
   <string name="pref_terrain3d_summary">The tilted map follows mountains and valleys, with the relief shaded. Roads in tunnels go straight through the mountain, bridges straight over the valley.</string>
   <string name="pref_terrain3d_height" translatable="false">Terrain3dHeight</string>
-  <string name="pref_terrain3d_height_title">3D terrain height</string>
   <string name="pref_buildings_height" translatable="false">BuildingsHeight</string>
-  <string name="pref_buildings_height_title">3D building height</string>
   <string name="pref_third_person_view" translatable="false">ThirdPersonView</string>
-  <string name="pref_third_person_view_title">Third-person view</string>
   <string name="pref_third_person_view_summary">While you follow a route with automatic zoom, the camera sits close behind you and follows the road, as in a driving game.</string>
   <string name="pref_third_person_distance" translatable="false">ThirdPersonDistance</string>
-  <string name="pref_third_person_distance_title">Third-person camera distance</string>
-  <string-array name="terrain3d_heights">
-    <item>Low</item>
-    <item>Normal</item>
-    <item>High</item>
-    <item>Very high</item>
-  </string-array>
-  <string-array name="buildings_heights">
-    <item>Real</item>
-    <item>Taller</item>
-    <item>Twice as tall</item>
-    <item>Three times as tall</item>
-  </string-array>
-  <string-array name="third_person_distances">
-    <item>Closest</item>
-    <item>Close</item>
-    <item>Far</item>
-    <item>Farthest</item>
-  </string-array>
   <string-array name="terrain3d_height_values" translatable="false">
     <item>0</item>
     <item>1</item>

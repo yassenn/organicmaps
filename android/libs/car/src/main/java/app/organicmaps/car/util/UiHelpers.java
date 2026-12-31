@@ -15,6 +15,7 @@ import androidx.car.app.model.Row;
 import androidx.car.app.navigation.model.MapController;
 import androidx.core.graphics.drawable.IconCompat;
 import app.organicmaps.car.R;
+import app.organicmaps.car.screens.DriveMenuScreen;
 import app.organicmaps.car.screens.settings.SettingsScreen;
 import app.organicmaps.sdk.Map;
 import app.organicmaps.sdk.bookmarks.data.MapObject;
@@ -28,6 +29,7 @@ import app.organicmaps.sdk.location.LocationState;
 import app.organicmaps.sdk.location.LocationUtils;
 import app.organicmaps.utils.Utils;
 import java.util.Calendar;
+import java.util.function.Supplier;
 
 public final class UiHelpers
 {
@@ -79,19 +81,24 @@ public final class UiHelpers
   @NonNull
   public static Action createSettingsAction(@NonNull BaseMapScreen mapScreen, @NonNull Renderer surfaceRenderer)
   {
-    return createSettingsAction(mapScreen, surfaceRenderer, null);
+    return createSettingsAction(
+        mapScreen,
+        () -> new SettingsScreen(mapScreen.getCarContext(), mapScreen.getOrganicMapsContext(), surfaceRenderer), null);
   }
 
   @NonNull
-  public static Action createSettingsActionForResult(@NonNull BaseMapScreen mapScreen,
-                                                     @NonNull Renderer surfaceRenderer,
-                                                     @NonNull OnScreenResultListener onScreenResultListener)
+  public static Action createDriveMenuAction(@NonNull BaseMapScreen mapScreen, @NonNull Renderer surfaceRenderer,
+                                             @NonNull OnScreenResultListener onScreenResultListener)
   {
-    return createSettingsAction(mapScreen, surfaceRenderer, onScreenResultListener);
+    return createSettingsAction(
+        mapScreen,
+        ()
+            -> new DriveMenuScreen(mapScreen.getCarContext(), mapScreen.getOrganicMapsContext(), surfaceRenderer),
+        onScreenResultListener);
   }
 
   @NonNull
-  private static Action createSettingsAction(@NonNull BaseMapScreen mapScreen, @NonNull Renderer surfaceRenderer,
+  private static Action createSettingsAction(@NonNull BaseMapScreen mapScreen, @NonNull Supplier<Screen> screen,
                                              @Nullable OnScreenResultListener onScreenResultListener)
   {
     final CarContext context = mapScreen.getCarContext();
@@ -112,7 +119,7 @@ public final class UiHelpers
           //   * Action.onClickListener is called for action from root screen (A)
           if (mapScreen.getScreenManager().getTop() != mapScreen)
             return;
-          final Screen settingsScreen = new SettingsScreen(context, mapScreen.getOrganicMapsContext(), surfaceRenderer);
+          final Screen settingsScreen = screen.get();
           if (onScreenResultListener != null)
             mapScreen.getScreenManager().pushForResult(settingsScreen, onScreenResultListener);
           else

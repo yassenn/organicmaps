@@ -33,6 +33,7 @@ data class JunctionSign(
         private const val MAX_PLACES = 2
 
         /** Null when the map does not know what the board says. */
+        @JvmStatic
         fun of(info: RoutingInfo): JunctionSign? =
             of(info.carDirection, info.nextStreet.orEmpty(), info.nextStreetRoadShields)
 

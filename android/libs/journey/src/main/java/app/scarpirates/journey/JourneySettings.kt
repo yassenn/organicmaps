@@ -9,8 +9,12 @@ class JourneySettings(context: Context) {
     private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
 
     val hasRouteBar: Boolean get() = prefs.getBoolean("scar_route_bar", true)
-    val hasJunctionView: Boolean get() = prefs.getBoolean("scar_junction_view", true)
-    val hasCountryCard: Boolean get() = prefs.getBoolean("scar_country_card", true)
+    var hasJunctionView: Boolean
+        get() = prefs.getBoolean("scar_junction_view", true)
+        set(value) = prefs.edit { putBoolean("scar_junction_view", value) }
+    var hasCountryCard: Boolean
+        get() = prefs.getBoolean("scar_country_card", true)
+        set(value) = prefs.edit { putBoolean("scar_country_card", value) }
 
     /** Where the car was last seen, as the map regions name the country. */
     var lastCountry: String?

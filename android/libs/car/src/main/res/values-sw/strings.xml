@@ -47,6 +47,8 @@
     <string name="auto">Auto</string>
     <!-- Settings «Map» category: «3D buildings» title -->
     <string name="pref_map_3d_buildings_title">Majengo ya 3D</string>
+    <string name="pref_map_3d_title">Mtazamo wa mtazamo</string>
+    <string name="pref_map_auto_zoom">Kuzoom kiotomatiki</string>
     <!-- Settings «Route» category: «Tts unavailable» subtitle. Also used as a CarToast in Android Auto when the user taps the muted voice icon. -->
     <string name="pref_tts_unavailable">Haipatikani</string>
     <!-- Text in menu -->

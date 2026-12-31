@@ -234,6 +234,7 @@ class JunctionPicture(private val context: Context, private val density: Float, 
         /** At this one the lines and letters are as large in the picture as on the phone. */
         private const val CAR_DENSITY = 1.7f
 
+        @JvmStatic
         fun bitmap(context: Context, junction: Junction, sign: JunctionSign?, isNight: Boolean, region: String): Bitmap {
             val picture = JunctionPicture(context, CAR_DENSITY, isNight)
             picture.setSize(CAR_WIDTH, CAR_HEIGHT)

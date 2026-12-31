@@ -44,6 +44,7 @@ object DriveCards {
     /** The destination that was far away when last seen, as latitude and longitude. */
     private var farDestination: Pair<Double, Double>? = null
 
+    @JvmStatic
     var card: Card? = null
         private set
 
@@ -65,6 +66,7 @@ object DriveCards {
         listeners.remove(listener)
     }
 
+    @JvmStatic
     fun close() = show(null, 0)
 
     @VisibleForTesting
@@ -101,6 +103,7 @@ object DriveCards {
         private set
 
     /** With every position on a car route. */
+    @JvmStatic
     fun onRemaining(distance: Distance) {
         val routing = RoutingController.get()
         remainingM = if (routing.isNavigating) meters(distance) else null

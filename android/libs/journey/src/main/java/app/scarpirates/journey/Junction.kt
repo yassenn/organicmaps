@@ -30,6 +30,7 @@ data class Junction(
          * Null when there is no picture to draw: only for forks and exits with known lanes, where a driver has to be
          * in the right lane early.
          */
+        @JvmStatic
         fun of(info: RoutingInfo): Junction? {
             val meters = DriveCards.meters(info.distToTurn)
             if (meters !in HIDE_M..SHOW_M) return null

@@ -37,8 +37,6 @@
 
   <string name="scar_pref_route_bar">Route bar</string>
   <string name="scar_pref_route_bar_summary">Radars, jams, roadworks and stops ahead, at the side of the map</string>
-  <string name="scar_pref_junction_view">Junction picture</string>
   <string name="scar_pref_junction_view_summary">Shows which lanes to take before a motorway exit or fork</string>
-  <string name="scar_pref_country_card">Rules at the border</string>
   <string name="scar_pref_country_card_summary">Speed limits and emergency numbers when you enter another country</string>
 </resources>

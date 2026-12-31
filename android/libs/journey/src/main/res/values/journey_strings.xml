@@ -41,4 +41,10 @@
   <string name="scar_country_road">Road</string>
   <string name="scar_country_motorway">Motorway</string>
   <string name="scar_country_km_h">Limits in km/h. Road signs come first.</string>
+  <!-- On the car screen: "Town 50 · Road 90 · Motorway 120 km/h" -->
+  <string name="scar_country_limits" translatable="false">%1$s km/h</string>
+  <!-- Rows and titles on the car screen -->
+  <string name="scar_stops_fuel_ahead">Fuel ahead</string>
+  <string name="scar_stops_food_ahead">Food ahead</string>
+  <string name="scar_stops_parking_ahead">Parking ahead</string>
 </resources>

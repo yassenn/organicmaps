@@ -1,6 +1,7 @@
 package app.organicmaps.car.screens;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.location.Location;
 import android.text.format.DateFormat;
 import androidx.annotation.DrawableRes;
@@ -35,6 +36,7 @@ import app.organicmaps.sdk.car.RoutingUtils;
 import app.organicmaps.sdk.car.renderer.DrivePanel;
 import app.organicmaps.sdk.car.renderer.Renderer;
 import app.organicmaps.sdk.car.screens.BaseMapScreen;
+import app.organicmaps.sdk.downloader.MapManager;
 import app.organicmaps.sdk.location.LocationListener;
 import app.organicmaps.sdk.location.LocationUtils;
 import app.organicmaps.sdk.routing.JunctionInfo;
@@ -43,6 +45,9 @@ import app.organicmaps.sdk.routing.RoutingInfo;
 import app.organicmaps.sdk.sound.TtsPlayer;
 import app.organicmaps.sdk.util.StringUtils;
 import app.organicmaps.sdk.util.log.Logger;
+import app.scarpirates.journey.AvoidRoad;
+import app.scarpirates.journey.DriveCards;
+import app.scarpirates.journey.JourneySettings;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
@@ -69,6 +74,10 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
   private Trip mTrip = new Trip.Builder().setLoading(true).build();
   @Nullable
   private RoutingInfo mRoutingInfo;
+  @NonNull
+  private final JunctionImage mJunctionImage = new JunctionImage();
+  @Nullable
+  private Bitmap mJunction;
 
   // This value is used to decide whether to display the "trip finished" toast or not
   // False: trip is finished -> show toast
@@ -85,6 +94,7 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
     mNavigationManager = builder.mCarContext.getCarService(NavigationManager.class);
     setMarker(MARKER);
     new TruckWarningAlert(this);
+    new DriveCardAlert(this, getLocationHelper(), this::openParking);
   }
 
   @NonNull
@@ -156,19 +166,20 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
     }
     getSurfaceRenderer().setDrivePanel(new DrivePanel(
         ThemeUtils.isNight(getCarContext()),
-        mTrip.isLoading() || mRoutingInfo == null ? null : createDirections(getCarContext(), mRoutingInfo),
+        mTrip.isLoading() || mRoutingInfo == null ? null : createDirections(getCarContext(), mRoutingInfo, mJunction),
         mRadarHere.createPanelButton()));
   }
 
   @VisibleForTesting
   @NonNull
-  static DrivePanel.Directions createDirections(@NonNull Context context, @NonNull RoutingInfo info)
+  static DrivePanel.Directions createDirections(@NonNull Context context, @NonNull RoutingInfo info,
+                                                @Nullable Bitmap junction)
   {
     final long arrivalMs = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(info.totalTimeInSeconds);
     final String arrival = DateFormat.getTimeFormat(context).format(new Date(arrivalMs));
     return new DrivePanel.Directions(info.carDirection.getTurnRes(info.exitNum), info.distToTurn.toString(context),
                                      info.nextStreet, info.hasNextNextTurn() ? info.nextCarDirection.getTurnRes() : 0,
-                                     info.lanes, formatDuration(context, info.totalTimeInSeconds),
+                                     info.lanes, junction, formatDuration(context, info.totalTimeInSeconds),
                                      arrival + " • " + info.distToTarget.toString(context));
   }
 
@@ -294,7 +305,7 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
   {
     return createActionStrip(
         mRadarHere.createAction(), createTtsAction(),
-        UiHelpers.createSettingsActionForResult(this, getSurfaceRenderer(), this::onSettingsResult),
+        UiHelpers.createDriveMenuAction(this, getSurfaceRenderer(), this::onSettingsResult),
         // The host's time card has its own button to stop the navigation; before that card comes, ours is needed.
         mTrip.isLoading()
             ? createStopAction()
@@ -359,6 +370,8 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
     builder.setCurrentStep(steps.get(0), Objects.requireNonNull(stepsEstimates.get(0).getRemainingDistance()));
     if (steps.size() > 1)
       builder.setNextStep(steps.get(1));
+    if (mJunction != null)
+      builder.setJunctionImage(new CarIcon.Builder(IconCompat.createWithBitmap(mJunction)).build());
 
     return builder.build();
   }
@@ -411,9 +424,39 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
     mTrip = RoutingUtils.createTrip(getCarContext(), info, RoutingController.get().getEndPoint(), Colors.DISTANCE);
     mNavigationManager.updateTrip(mTrip);
     mRoutingInfo = info;
+    final boolean hasJunctions = new JourneySettings(getCarContext()).getHasJunctionView();
+    mJunction = mJunctionImage.of(getCarContext(), hasJunctions ? info : null, ThemeUtils.isNight(getCarContext()),
+                                  this::getRegion);
     if (info != null)
+    {
+      DriveCards.onRemaining(info.distToTarget);
       updateSpeedLimit(info, location);
+    }
     refresh();
+  }
+
+  /** The map region the car is in, or an empty text. */
+  @NonNull
+  private String getRegion()
+  {
+    final Location location = getLocationHelper().getSavedLocation();
+    final String region =
+        location == null ? null : MapManager.nativeFindCountry(location.getLatitude(), location.getLongitude());
+    return region == null ? "" : region;
+  }
+
+  private void openParking(double lat, double lon)
+  {
+    // Details in UiHelpers.createSettingsAction()
+    if (getScreenManager().getTop() == this)
+      getScreenManager().push(
+          StopsScreen.parking(getCarContext(), getOrganicMapsContext(), getSurfaceRenderer(), lat, lon));
+  }
+
+  @Override
+  public void onBuiltRoute()
+  {
+    AvoidRoad.onRouteBuilt(message -> AvoidRoadScreen.tell(getCarContext(), message));
   }
 
   private void updateSpeedLimit(@NonNull final RoutingInfo info, @Nullable Location location)

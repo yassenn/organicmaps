@@ -43,6 +43,8 @@ public class MapScreen extends BaseMapScreen
                    @NonNull Renderer surfaceRenderer)
   {
     super(carContext, organicMapsContext, surfaceRenderer);
+    // No route, so no parking to offer near its end.
+    new DriveCardAlert(this, getLocationHelper(), (lat, lon) -> {});
   }
 
   @NonNull

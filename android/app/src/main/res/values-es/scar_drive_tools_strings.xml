@@ -34,8 +34,6 @@
 
   <string name="scar_pref_route_bar">Barra de la ruta</string>
   <string name="scar_pref_route_bar_summary">Radares, atascos, obras y paradas que vienen, al lado del mapa</string>
-  <string name="scar_pref_junction_view">Dibujo del cruce</string>
   <string name="scar_pref_junction_view_summary">Muestra qué carriles tomar antes de una salida o bifurcación de autopista</string>
-  <string name="scar_pref_country_card">Normas en la frontera</string>
   <string name="scar_pref_country_card_summary">Límites de velocidad y teléfonos de emergencia al entrar en otro país</string>
 </resources>

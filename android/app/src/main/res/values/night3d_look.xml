@@ -2,10 +2,7 @@
 <!-- "3D driving look": opt-in, see app.organicmaps.sdk.Night3dLook. -->
 <resources>
   <string name="pref_night3d_look" translatable="false">Night3dLook</string>
-  <string name="pref_night3d_look_title">3D driving look</string>
   <string name="pref_night3d_look_summary">3D buildings and a tilted map while navigating, by day and by night. In night mode the map turns navy. On the phone and on Android Auto.</string>
-  <string name="pref_3d_by_look_summary">Always on with the 3D driving look</string>
-  <string name="pref_3d_power_saving_summary">Off in this power saving mode</string>
 
   <color name="night3d_panel">#FF14223F</color>
   <color name="night3d_panel_next">#FF1E3A63</color>

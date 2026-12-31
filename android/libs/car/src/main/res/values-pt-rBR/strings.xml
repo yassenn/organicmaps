@@ -34,6 +34,8 @@
     <string name="auto">Automotivo</string>
     <!-- Settings «Map» category: «3D buildings» title -->
     <string name="pref_map_3d_buildings_title">Prédios em 3D</string>
+    <string name="pref_map_3d_title">Visão em perspectiva</string>
+    <string name="pref_map_auto_zoom">Zoom automático</string>
     <!-- Context menu item for downloader. -->
     <string name="downloader_download_map">Baixar o mapa</string>
     <!-- Item status in downloader. -->

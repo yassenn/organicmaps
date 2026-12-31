@@ -17,8 +17,14 @@ import android.widget.TextView;
 import app.organicmaps.sdk.routing.CarDirection;
 import app.organicmaps.sdk.routing.LaneInfo;
 import app.organicmaps.sdk.routing.LaneWay;
+import app.organicmaps.sdk.routing.roadshield.RoadShield;
+import app.organicmaps.sdk.routing.roadshield.RoadShieldType;
+import app.scarpirates.journey.Junction;
+import app.scarpirates.journey.JunctionPicture;
+import app.scarpirates.journey.JunctionSign;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.lang.reflect.Constructor;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -56,8 +62,8 @@ public class DrivePanelViewTest
     final int icon = CarDirection.UTurnLeft.getTurnRes();
     return new DrivePanel(
         isNight,
-        new DrivePanel.Directions(icon, "210 m", "Rue Arfoud", CarDirection.TurnRight.getTurnRes(), lanes, "1 min",
-                                  "8:22 PM • 330 m"),
+        new DrivePanel.Directions(icon, "210 m", "Rue Arfoud", CarDirection.TurnRight.getTurnRes(), lanes, null,
+                                  "1 min", "8:22 PM • 330 m"),
         new DrivePanel.Button(app.organicmaps.car.R.drawable.ic_radar_here, "Radar here", () -> mTaps++));
   }
 
@@ -128,7 +134,7 @@ public class DrivePanelViewTest
         true,
         new DrivePanel.Directions(CarDirection.TurnLeft.getTurnRes(), "12.5 km",
                                   "Avenue Mohammed VI, Route de Zaers, Rabat", CarDirection.TurnRight.getTurnRes(),
-                                  lanes(), "12 h 55 min", "12:52 PM • 1330 km"),
+                                  lanes(), null, "12 h 55 min", "12:52 PM • 1330 km"),
         button));
     layout();
     for (final int id : new int[] {app.organicmaps.sdk.car.R.id.distance, app.organicmaps.sdk.car.R.id.time_left,
@@ -197,6 +203,58 @@ public class DrivePanelViewTest
         assertEquals(isNight ? 255 * 0.7 : 255 * 0.3, Color.red(bitmap.getPixel(button.left + 30, button.centerY())),
                      2);
     }
+  }
+
+  private DrivePanel junctionPanel(boolean isNight) throws ReflectiveOperationException
+  {
+    final Junction junction = new Junction(3, 2, 2, /* isRight */ true, 1, /* takesExit */ true);
+    final Constructor<?> constructor = RoadShield.class.getDeclaredConstructors()[0];
+    constructor.setAccessible(true);
+    final RoadShield road = (RoadShield) constructor.newInstance(RoadShieldType.GenericBlue, "C-17", null);
+    final JunctionSign sign =
+        JunctionSign.Companion.of(CarDirection.ExitHighwayToRight, "14", new RoadShield[] {road}, " > Mollet;Vic");
+    return new DrivePanel(
+        isNight,
+        new DrivePanel.Directions(CarDirection.ExitHighwayToRight.getTurnRes(), "400 m", "C-17: Mollet, Vic", 0,
+                                  lanes(), JunctionPicture.bitmap(mContext, junction, sign, isNight, "Spain_Catalonia"),
+                                  "12 min", "8:22 PM • 14 km"),
+        panel(isNight, null).button());
+  }
+
+  @Test
+  public void theJunctionTakesThePlaceOfTheLanesWhereItFits() throws Exception
+  {
+    for (final Rect area : new Rect[] {WHOLE, new Rect(0, 0, 800, 480), new Rect(0, 0, 800, 400)})
+    {
+      final boolean fits = area.height() > 400;
+      mView.setPanel(null);
+      mView.onVisibleAreaChanged(area);
+      mView.setPanel(junctionPanel(area == WHOLE));
+      final Rect directions = rect(app.organicmaps.sdk.car.R.id.directions);
+      assertTrue(directions + " in " + area, directions.bottom <= rect(app.organicmaps.sdk.car.R.id.button).top);
+      final View picture = mView.findViewById(app.organicmaps.sdk.car.R.id.junction);
+      final View lanes = mView.findViewById(app.organicmaps.sdk.car.R.id.lanes);
+      final String preview = System.getenv("PANEL_PREVIEW_DIR");
+      if (preview != null)
+      {
+        final Bitmap bitmap = Bitmap.createBitmap(area.width(), area.height(), Bitmap.Config.ARGB_8888);
+        final Canvas canvas = new Canvas(bitmap);
+        canvas.drawColor(area == WHOLE ? 0xFF1B2A41 : 0xFFE8E4D8);
+        mSurface.draw(canvas);
+        try (FileOutputStream out = new FileOutputStream(new File(preview, "junction-" + area.height() + ".png")))
+        {
+          bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
+      }
+      assertEquals(area.toString(), fits ? View.VISIBLE : View.GONE, picture.getVisibility());
+      assertEquals(area.toString(), fits ? View.GONE : View.VISIBLE, lanes.getVisibility());
+      if (fits)
+        assertTrue(picture.getHeight() >= 110);
+    }
+    // Past the junction the lanes are back.
+    mView.setPanel(panel(true, lanes()));
+    assertEquals(View.GONE, mView.findViewById(app.organicmaps.sdk.car.R.id.junction).getVisibility());
+    assertEquals(View.VISIBLE, mView.findViewById(app.organicmaps.sdk.car.R.id.lanes).getVisibility());
   }
 
   private static LaneInfo[] lanes()

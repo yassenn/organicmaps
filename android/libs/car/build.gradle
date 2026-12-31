@@ -24,6 +24,7 @@ dependencies {
   implementation project(':libs:googleassistant')
   implementation project(':libs:fuel')
   implementation project(':libs:hazards')
+  implementation project(':libs:journey')
   implementation project(':libs:routing')
   implementation project(':libs:utils')
 

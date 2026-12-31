@@ -47,6 +47,8 @@
     <string name="auto">אוטומטי</string>
     <!-- Settings «Map» category: «3D buildings» title -->
     <string name="pref_map_3d_buildings_title">מבנים בתלת-מימד</string>
+    <string name="pref_map_3d_title">פרספקטיבה</string>
+    <string name="pref_map_auto_zoom">זום אוטומטי</string>
     <!-- Settings «Route» category: «Tts unavailable» subtitle. Also used as a CarToast in Android Auto when the user taps the muted voice icon. -->
     <string name="pref_tts_unavailable">לא זמין</string>
     <!-- Text in menu -->

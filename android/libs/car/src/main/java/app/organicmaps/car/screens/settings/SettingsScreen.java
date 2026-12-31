@@ -15,8 +15,6 @@ import androidx.car.app.navigation.model.MapWithContentTemplate;
 import app.organicmaps.car.R;
 import app.organicmaps.car.util.ThemeUtils;
 import app.organicmaps.car.util.UiHelpers;
-import app.organicmaps.sdk.Framework;
-import app.organicmaps.sdk.Night3dLook;
 import app.organicmaps.sdk.OrganicMaps;
 import app.organicmaps.sdk.car.renderer.Renderer;
 import app.organicmaps.sdk.car.screens.BaseMapScreen;
@@ -65,8 +63,7 @@ public class SettingsScreen extends BaseMapScreen
     final ItemList.Builder builder = new ItemList.Builder();
     builder.addItem(createThemeItem());
     builder.addItem(createRoutingOptionsItem());
-    if (!Night3dLook.isEnabled()) // It has the buildings always on.
-      builder.addItem(create3dBuildingsItem());
+    builder.addItem(createViewItem());
     builder.addItem(createSharedPrefsToggle(R.string.big_font, Config::isLargeFontsSize, Config::setLargeFontsSize));
     builder.addItem(
         createSharedPrefsToggle(R.string.transliteration_title, Config::isTransliteration, Config::setTransliteration));
@@ -101,22 +98,15 @@ public class SettingsScreen extends BaseMapScreen
   }
 
   @NonNull
-  private Item create3dBuildingsItem()
+  private Item createViewItem()
   {
-    final Framework.Params3dMode _3d = new Framework.Params3dMode();
-    Framework.nativeGet3dMode(_3d);
-
-    final Toggle.OnCheckedChangeListener listener = (unused) ->
-    {
-      // As it is now: it may have changed on the phone or by a tap just before.
-      Framework.nativeGet3dMode(_3d);
-      Framework.nativeSet3dMode(_3d.enabled, !_3d.buildings);
-      invalidate();
-    };
-    final Row.Builder toggle = new Row.Builder();
-    toggle.setTitle(getCarContext().getString(R.string.pref_map_3d_buildings_title));
-    toggle.setToggle(new Toggle.Builder(listener).setChecked(_3d.buildings).build());
-    return toggle.build();
+    return new Row.Builder()
+        .setTitle(getCarContext().getString(R.string.scar_view_settings))
+        .setOnClickListener(()
+                                -> getScreenManager().push(new ViewSettingsScreen(
+                                    getCarContext(), getOrganicMapsContext(), getSurfaceRenderer())))
+        .setBrowsable(true)
+        .build();
   }
 
   @NonNull
