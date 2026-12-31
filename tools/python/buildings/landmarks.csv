@@ -1,0 +1,4 @@
+# Buildings whose estimate is wrong, for build_heights_pack.py: they were built or changed after the images were taken.
+# All estimates within the radius around the centre of the building give way to this one.
+lat,lon,radius_m,storeys,name,reason
+33.95979,-6.88906,150,12,Prince Moulay Abdellah Stadium in Rabat,"Rebuilt until 2025, no published height found. As high as Al Bayt Stadium with as many seats, 37 m: https://stadiumdb.com/stadiums/qat/al_bayt_stadium"

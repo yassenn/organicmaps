@@ -7,7 +7,7 @@ is for a private build only, never for a public release and never in this reposi
 
   build_heights_pack.py --out building_heights.sctr data/borders/Morocco_*.poly
 
-The heights come from satellite images and are rough: see to_storeys.
+The heights come from satellite images and are rough: see to_storeys. landmarks.csv corrects single ones.
 
 Layout, little endian: header and index as in build_buildings_pack.py, with "SCBH" at the beginning. A cell is divided
 into 32 x 32 squares, in rows from its top left corner. For each square:
@@ -17,7 +17,9 @@ The boxes are cut to 1/8 of the cell, about 130 metres.
 """
 
 import argparse
+import csv
 import math
+import os
 import zlib
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
@@ -84,8 +86,7 @@ def download(borders):
         half_x = (x1 - x0)[keep] / 720.0 * world
         half_y = (y1 - y0)[keep] / 720.0 * world / np.cos(np.radians(lat))
         halves = np.minimum(np.rint(np.column_stack((half_x, half_y))), MAX_HALF_SIZE).astype(np.int64)
-        x = (lon / 360.0 + 0.5) * world
-        y = (0.5 - np.arcsinh(np.tan(np.radians(lat))) / (2.0 * math.pi)) * world
+        x, y = project(lon, lat)
         return np.column_stack((x.astype(np.int64), y.astype(np.int64), halves, to_storeys(height)))
 
     west, south, east, north = (math.floor(v / DEGREES) * DEGREES for v in borders.bounds)
@@ -94,6 +95,27 @@ def download(borders):
     with ThreadPoolExecutor(16) as pool:
         groups = sum(pool.map(find_groups, files), [])
         return np.concatenate(list(pool.map(read, groups)))
+
+
+def project(lon, lat):
+    world = float(UNITS << ZOOM)
+    return (lon / 360.0 + 0.5) * world, (0.5 - np.arcsinh(np.tan(np.radians(lat))) / (2.0 * math.pi)) * world
+
+
+def add_landmarks(buildings):
+    """Puts the buildings of landmarks.csv in the place of the estimates there."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'landmarks.csv'), encoding='utf-8') as f:
+        landmarks = list(csv.DictReader(line for line in f if not line.startswith('#')))
+    for landmark in landmarks:
+        lat = float(landmark['lat'])
+        x, y = project(float(landmark['lon']), lat)
+        radius = float(landmark['radius_m']) / (EARTH_LENGTH_M * math.cos(math.radians(lat)) / (UNITS << ZOOM))
+        around = np.hypot(buildings[:, 0] - x, buildings[:, 1] - y) <= radius
+        print(landmark['name'], 'replaces', np.count_nonzero(around), 'estimates')
+        half = min(round(radius), MAX_HALF_SIZE)
+        row = np.array([[int(x), int(y), half, half, int(landmark['storeys'])]])
+        buildings = np.concatenate((buildings[~around], row))
+    return buildings
 
 
 def encode(buildings):
@@ -116,7 +138,7 @@ def main():
     parser.add_argument('borders', nargs='+', help='.poly files')
     args = parser.parse_args()
 
-    buildings = download(read_borders(args.borders))
+    buildings = add_landmarks(download(read_borders(args.borders)))
     storeys, counts = np.unique(np.minimum(buildings[:, 4], 10), return_counts=True)
     print(len(buildings), 'buildings, by storeys (the last one: and more):', dict(zip(storeys.tolist(), counts.tolist())))
 
