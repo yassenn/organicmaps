@@ -69,15 +69,13 @@ int main(int argc, char ** argv)
   for (auto const & highway : highwayTypes)
   {
     auto const it = roadsFromOsm.m_ways.find(highway);
-    CHECK(it != roadsFromOsm.m_ways.end(), (highway));
+    if (it == roadsFromOsm.m_ways.end())
+      continue;
 
     auto const & ways = it->second;
 
     for (auto const & [wayId, wayData] : ways)
     {
-      if (wayData.m_regions.size() == 1)
-        continue;
-
       bool const foundSegments = FillCrossBorderGraph(graph, curSegmentId, wayData.m_way.Nodes(), roadsFromOsm.m_nodes,
                                                       mwmMatcher, regionsToIds);
 

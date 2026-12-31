@@ -36,14 +36,14 @@ struct RoadData
 using RoadsData = std::unordered_map<uint64_t, RoadData>;
 using HighwayTypeToRoads = std::unordered_map<std::string, RoadsData>;
 
-// Ways and corresponding nodes of roads extracted from OSM file.
+// Ways between regions and their nodes, extracted from OSM file.
 struct RoadsFromOsm
 {
   HighwayTypeToRoads m_ways;
   std::unordered_map<uint64_t, ms::LatLon> m_nodes;
 };
 
-// Reads roads from |reader| and finds its mwms with |mwmMatcher|.
+// Reads roads from |reader|, finds their mwms with |mwmMatcher| and keeps only the ones between mwms.
 RoadsFromOsm GetRoadsFromOsm(generator::SourceReader & reader, feature::CountriesFilesAffiliation const & mwmMatcher,
                              std::vector<std::string> const & highways);
 

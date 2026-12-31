@@ -61,47 +61,49 @@ RoadsFromOsm GetRoadsFromOsm(generator::SourceReader & reader, feature::Countrie
 {
   RoadsFromOsm roadsFromOsm;
 
-  ProcessOsmElementsFromO5M(reader, [&roadsFromOsm, &highways](OsmElement && e)
+  // Nodes come first in the file and are sorted by id. A map of all of them needs too much memory for the planet.
+  std::vector<std::pair<uint64_t, ms::LatLon>> nodes;
+  auto const getNode = [&nodes](uint64_t id) -> ms::LatLon const &
   {
-    if (e.IsWay())
-    {
-      std::string const & highway = e.GetTag("highway");
+    auto const it = std::ranges::lower_bound(nodes, id, {}, &std::pair<uint64_t, ms::LatLon>::first);
+    CHECK(it != nodes.end() && it->first == id, (id));
+    return it->second;
+  };
 
-      if (!highway.empty() && base::IsExist(highways, highway))
-      {
-        auto id = e.m_id;
-        roadsFromOsm.m_ways[highway].emplace(id, RoadData({}, std::move(e)));
-      }
-    }
-    else if (e.IsNode())
+  ProcessOsmElementsFromO5M(reader, [&](OsmElement && e)
+  {
+    if (e.IsNode())
     {
-      roadsFromOsm.m_nodes.emplace(e.m_id, ms::LatLon(e.m_lat, e.m_lon));
+      CHECK(nodes.empty() || nodes.back().first < e.m_id, (e.m_id));
+      nodes.emplace_back(e.m_id, ms::LatLon(e.m_lat, e.m_lon));
+      return;
     }
+
+    if (!e.IsWay() || e.Nodes().empty())
+      return;
+
+    std::string const & highway = e.GetTag("highway");
+    if (highway.empty() || !base::IsExist(highways, highway))
+      return;
+
+    std::set<std::string> regions;
+    for (auto const nodeId : {e.Nodes().front(), e.Nodes().back()})
+      for (auto const & region : mwmMatcher.GetAffiliations(mercator::FromLatLon(getNode(nodeId))))
+        regions.emplace(region);
+
+    // Such roads don't cross borders.
+    if (regions.size() == 1)
+      return;
+
+    for (auto const nodeId : e.Nodes())
+      roadsFromOsm.m_nodes.emplace(nodeId, getNode(nodeId));
+    auto const id = e.m_id;
+    roadsFromOsm.m_ways[highway].emplace(id, RoadData(std::move(regions), std::move(e)));
   });
 
-  LOG(LINFO, ("Extracted", roadsFromOsm.m_nodes.size(), "nodes from OSM."));
-
-  for (auto & [highway, ways] : roadsFromOsm.m_ways)
-  {
-    LOG(LINFO, ("Extracted", ways.size(), highway, "highways from OSM."));
-
-    for (auto & [wayId, wayData] : ways)
-    {
-      for (auto const & nodeId : {wayData.m_way.Nodes().front(), wayData.m_way.Nodes().back()})
-      {
-        auto const nodeIt = roadsFromOsm.m_nodes.find(nodeId);
-        CHECK(nodeIt != roadsFromOsm.m_nodes.end(), (nodeId));
-
-        m2::PointD const & point = mercator::FromLatLon(nodeIt->second);
-        auto const & regions = mwmMatcher.GetAffiliations(point);
-
-        for (auto const & region : regions)
-          wayData.m_regions.emplace(region);
-      }
-    }
-  }
-
-  LOG(LINFO, ("Filled regions for ways."));
+  LOG(LINFO, ("Read", nodes.size(), "nodes from OSM."));
+  for (auto const & [highway, ways] : roadsFromOsm.m_ways)
+    LOG(LINFO, ("Extracted", ways.size(), highway, "highways between regions from OSM."));
 
   return roadsFromOsm;
 }
