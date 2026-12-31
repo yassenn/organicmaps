@@ -538,10 +538,23 @@ UNIT_CLASS_TEST(VisualParamsFixture, ChosenZoom_KeptUntilTheUserChangesIt)
   // From an overview of a whole country, standing.
   controller->NextMode(screen);
   listener.m_autoScale = 0.0;
-  controller->NextMode(MakeScreen(1.0e-2, df::AutoTilt::Flat));
-  TEST_EQUAL(listener.m_zoomLevel, df::kDoNotChangeZoom, ());
+  auto const country = MakeScreen(1.0e-2, df::AutoTilt::Flat);
+  controller->OnUpdateScreen(country);
+  controller->NextMode(country);
+  controller->OnUpdateScreen(screen);
+  TEST_EQUAL(listener.m_zoomLevel, std::lround(df::GetZoomLevel(2.0 * kChosen)), ("Quickly"));
   controller->FollowPosition();
   TEST_ALMOST_EQUAL_ABS(listener.m_autoScale, 2.0 * kChosen, 1e-9, ());
+
+  // Turned off while the map is dragged away and the route ends: not left as close as the view was.
+  controller->SetThirdPersonView(true, 12.0);
+  controller->OnUpdateScreen(MakeScreen(closeUp, df::AutoTilt::Flat));
+  controller->StopLocationFollow();
+  controller->SetThirdPersonView(false, 12.0);
+  controller->DeactivateRouting();
+  TEST_EQUAL(listener.m_zoomLevel, 17, ());
+  controller->OnUpdateScreen(screen);
+  activate(*controller);
 
   // The next route, and after the start of the app.
   double const firstSaved = saved.m_driving;

@@ -465,7 +465,7 @@ void MyPositionController::NextMode(ScreenBase const & screen)
   if (m_mode == location::NotFollow)
   {
     ChangeMode(m_isInRouting ? location::FollowAndRotate : location::Follow);
-    UpdateViewport(TakeZoomAfterChase(preferredZoomLevel));
+    ReturnToPosition(preferredZoomLevel);
     return;
   }
 
@@ -476,7 +476,7 @@ void MyPositionController::NextMode(ScreenBase const & screen)
     if (IsRotationAvailable() || m_isInRouting)
     {
       ChangeMode(location::FollowAndRotate);
-      UpdateViewport(TakeZoomAfterChase(preferredZoomLevel));
+      ReturnToPosition(preferredZoomLevel);
     }
     return;
   }
@@ -728,6 +728,9 @@ bool MyPositionController::UpdateViewportWithAutoZoom()
 
 void MyPositionController::FollowPosition()
 {
+  if (m_isChosenWidthUnsaved && m_savedTimer->ElapsedSeconds() > kMinSaveIntervalSec)
+    SaveChosenWidths();
+
   bool const isBlocked = m_needBlockAnimation || (m_isTiltChanging && m_mode == location::Follow);
   if ((m_isDirtyViewport || m_isDirtyAutoZoom) && !isBlocked)
   {
@@ -853,7 +856,7 @@ void MyPositionController::OnEnterForeground(double backgroundTime)
     if (m_mode == location::NotFollow)
     {
       ChangeMode(m_isInRouting ? location::FollowAndRotate : location::Follow);
-      UpdateViewport(TakeZoomAfterChase(kDoNotChangeZoom));
+      ReturnToPosition(kDoNotChangeZoom);
     }
 
     // When location was stopped by the user manually app will try to find position but without following.
@@ -1070,7 +1073,7 @@ void MyPositionController::SetThirdPersonView(bool isEnabled, double viewWidthMe
   m_isReturnToChosen = m_isReturnToChosen || IsChaseView() != wasChaseView;
   if (IsChaseView())
     UpdateViewportWithAutoZoom();
-  else if (wasChaseView && HasChosenWidth())
+  else if (wasChaseView && HasChosenWidth() && m_mode == location::FollowAndRotate)
     m_isDirtyAutoZoom = true;
   else if (wasChaseView)
     LeaveChaseScale();
@@ -1105,10 +1108,26 @@ int MyPositionController::TakeZoomAfterChase(int zoomLevel)
   bool const isLeft = m_isChaseScaleLeft && !IsChaseView() && m_screenScale > 0.0 &&
                       m_screenScale < GetScreenScale(kAfterChaseZoom);
   m_isChaseScaleLeft = false;
-  // The zoom chosen by hand is next, and an animation to another one could not be interrupted.
-  if (HasChosenWidth())
-    return kDoNotChangeZoom;
   return isLeft && zoomLevel == kDoNotChangeZoom ? kAfterChaseZoom : zoomLevel;
+}
+
+void MyPositionController::ReturnToPosition(int zoomLevel)
+{
+  double const scale =
+      m_mode == location::FollowAndRotate && HasChosenWidth() ? GetScaleOfWidth(ChosenWidth()) : kUnknownAutoZoom;
+  if (scale <= 0.0 || m_screenScale <= 0.0)
+  {
+    UpdateViewport(TakeZoomAfterChase(zoomLevel));
+    return;
+  }
+
+  m_isChaseScaleLeft = false;
+  // The automatic zoom is slow over a far way: a quick one to about the chosen scale first.
+  double constexpr kFarRatio = 1.5;
+  bool const isFar = std::max(scale / m_screenScale, m_screenScale / scale) > kFarRatio;
+  ChangeModelView(m_position, m_drawDirection, GetRoutingRotationPixelCenter(),
+                  isFar ? static_cast<int>(std::lround(df::GetZoomLevel(scale))) : kDoNotChangeZoom,
+                  [this](ref_ptr<Animation>) { UpdateViewportWithAutoZoom(); });
 }
 
 double MyPositionController::GetScaleOfMeter() const
@@ -1219,7 +1238,7 @@ void MyPositionController::CheckNotFollowRouting()
     if (m_routingNotFollowTimer.ElapsedSeconds() >= kMaxNotFollowRoutingTimeSec)
     {
       ChangeMode(location::FollowAndRotate);
-      UpdateViewport(TakeZoomAfterChase(kDoNotChangeZoom));
+      ReturnToPosition(kDoNotChangeZoom);
     }
   }
 }
@@ -1234,8 +1253,6 @@ void MyPositionController::CheckBlockAutoZoom()
       m_needBlockAutoZoom = false;
       // The chosen zoom did not wait for it.
       m_isDirtyAutoZoom = m_isDirtyAutoZoom || !HasChosenWidth();
-      if (m_isChosenWidthUnsaved)
-        SaveChosenWidths();
     }
   }
 }

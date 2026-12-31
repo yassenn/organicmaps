@@ -1685,7 +1685,7 @@ UNIT_CLASS_TEST(PhoneFixture, ChosenZoom_StaysWhileDriving)
     map.Wait(2.0);
     TEST_GREATER(map.Screen().GetScale(), 2.0 * pinched, ());
     map.m_controller.NextMode(map.Screen());
-    map.Wait(40.0);
+    map.Wait(5.0);
     TEST_ALMOST_EQUAL_ABS(map.Screen().GetScale() / pinched, 1.0, 0.02, (isChaseView));
 
     // The next route.

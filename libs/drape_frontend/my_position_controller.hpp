@@ -226,6 +226,8 @@ private:
   void LeaveChaseScale();
   /// The zoom for a return to the position: the given one, or the one after the chase view when it is due.
   int TakeZoomAfterChase(int zoomLevel);
+  /// Follows the position again, in the zoom chosen by hand if there is one, otherwise see TakeZoomAfterChase().
+  void ReturnToPosition(int zoomLevel);
   void CheckUpdateLocation();
 
   ref_ptr<DrapeNotifier> m_notifier;
