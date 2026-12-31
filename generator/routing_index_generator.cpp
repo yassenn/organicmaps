@@ -41,6 +41,8 @@
 #include "base/timer.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <future>
 #include <map>
 #include <memory>
 #include <unordered_map>
@@ -368,119 +370,161 @@ void CalcCrossMwmConnectors(string const & path, string const & mwmFile, string 
   LOG(LINFO, ("Transitions count =", builder.GetTransitionsCount(), "elapsed:", timer.ElapsedSeconds(), "seconds"));
 }
 
+// We use leaps for cars only. To use leaps for other vehicle types add weights generation
+// here and change WorldGraph mode selection rule in IndexRouter::CalculateSubroute.
+VehicleType constexpr kLeapsVehicleType = VehicleType::Car;
+
+/// Loads its own road graph, because IndexGraph and its caches can't be shared between threads.
+class LeapsGraph
+{
+public:
+  LeapsGraph(string const & path, string const & mwmFile, string const & country,
+             CountryParentNameGetterFn const & countryParentNameGetterFn, time_t currentTime)
+    : m_vehicleModel(CarModelFactory(countryParentNameGetterFn).GetVehicleModelForCountry(country))
+    , m_mwmValue(LocalCountryFile(path, platform::CountryFile(country), 0 /* version */))
+    , m_graph(std::make_shared<Geometry>(GeometryLoader::CreateFromFile(mwmFile, m_vehicleModel),
+                                         DeserializeIndexGraphNumRoads(m_mwmValue, kLeapsVehicleType)),
+              EdgeEstimator::Create(kLeapsVehicleType, *m_vehicleModel, nullptr /* trafficStash */,
+                                    nullptr /* dataSource */, nullptr /* numMvmIds */))
+  {
+    m_graph.SetCurrentTimeGetter([currentTime] { return currentTime; });
+    DeserializeIndexGraph(m_mwmValue, kLeapsVehicleType, m_graph);
+  }
+
+  IndexGraph & Get() { return m_graph; }
+
+private:
+  std::shared_ptr<VehicleModelInterface> m_vehicleModel;
+  MwmValue m_mwmValue;
+  IndexGraph m_graph;
+};
+
 template <typename CrossMwmId>
 void FillWeights(string const & path, string const & mwmFile, string const & country,
-                 CountryParentNameGetterFn const & countryParentNameGetterFn,
+                 CountryParentNameGetterFn const & countryParentNameGetterFn, unsigned threadsCount,
                  CrossMwmConnectorBuilderEx<CrossMwmId> & builder)
 {
   base::Timer timer;
 
-  // We use leaps for cars only. To use leaps for other vehicle types add weights generation
-  // here and change WorldGraph mode selection rule in IndexRouter::CalculateSubroute.
-  VehicleType const vhType = VehicleType::Car;
-  std::shared_ptr<VehicleModelInterface> vehicleModel =
-      CarModelFactory(countryParentNameGetterFn).GetVehicleModelForCountry(country);
+  auto const & connector = builder.PrepareConnector(kLeapsVehicleType);
 
-  MwmValue mwmValue(LocalCountryFile(path, platform::CountryFile(country), 0 /* version */));
-  uint32_t mwmNumRoads = DeserializeIndexGraphNumRoads(mwmValue, vhType);
-  IndexGraph graph(std::make_shared<Geometry>(GeometryLoader::CreateFromFile(mwmFile, vehicleModel), mwmNumRoads),
-                   EdgeEstimator::Create(vhType, *vehicleModel, nullptr /* trafficStash */, nullptr /* dataSource */,
-                                         nullptr /* numMvmIds */));
-  graph.SetCurrentTimeGetter([time = GetCurrentTimestamp()] { return time; });
-  DeserializeIndexGraph(mwmValue, vhType, graph);
+  std::vector<Segment> enters;
+  enters.reserve(connector.GetNumEnters());
+  connector.ForEachEnter([&enters](uint32_t, Segment const & enter) { enters.push_back(enter); });
 
-  std::map<Segment, std::map<Segment, RouteWeight>> weights;
+  // Results are stored by index of |enters|, so they don't depend on the threads count.
+  std::vector<std::map<Segment, RouteWeight>> weights(enters.size());
+  std::atomic<size_t> nextEnter = 0;
 
-  auto const & connector = builder.PrepareConnector(vhType);
-  uint32_t const numEnters = connector.GetNumEnters();
-  uint32_t i = 0;
-  connector.ForEachEnter([&](uint32_t, Segment const & enter)
+  auto const processEnters = [&](IndexGraph & graph)
   {
-    if (i % 10 == 0)
-      LOG(LINFO, ("Building leaps:", i, "/", numEnters, "waves passed"));
-    ++i;
-
-    using Algorithm = AStarAlgorithm<JointSegment, JointEdge, RouteWeight>;
-
-    Algorithm astar;
-    IndexGraphWrapper indexGraphWrapper(graph, enter);
-    DijkstraWrapperJoints wrapper(indexGraphWrapper, enter);
-    Algorithm::Context context(wrapper);
-
-    std::unordered_map<uint32_t, vector<JointSegment>> visitedVertexes;
-    astar.PropagateWave(wrapper, wrapper.GetStartJoint(), [&](JointSegment const & vertex)
+    for (size_t idx = nextEnter++; idx < enters.size(); idx = nextEnter++)
     {
-      if (vertex.IsFake())
+      Segment const & enter = enters[idx];
+      if (idx % 10 == 0)
+        LOG(LINFO, ("Building leaps:", idx, "/", enters.size(), "waves passed"));
+
+      using Algorithm = AStarAlgorithm<JointSegment, JointEdge, RouteWeight>;
+
+      Algorithm astar;
+      IndexGraphWrapper indexGraphWrapper(graph, enter);
+      DijkstraWrapperJoints wrapper(indexGraphWrapper, enter);
+      Algorithm::Context context(wrapper);
+
+      std::unordered_map<uint32_t, vector<JointSegment>> visitedVertexes;
+      astar.PropagateWave(wrapper, wrapper.GetStartJoint(), [&](JointSegment const & vertex)
       {
-        auto const & start = wrapper.GetSegmentOfFakeJoint(vertex, true /* start */);
-        auto const & end = wrapper.GetSegmentOfFakeJoint(vertex, false /* start */);
-        if (start.IsForward() != end.IsForward())
-          return true;
-
-        visitedVertexes[end.GetFeatureId()].emplace_back(start, end);
-      }
-      else
-      {
-        visitedVertexes[vertex.GetFeatureId()].emplace_back(vertex);
-      }
-
-      return true;
-    }, context);
-
-    connector.ForEachExit([&](uint32_t, Segment const & exit)
-    {
-      auto const it = visitedVertexes.find(exit.GetFeatureId());
-      if (it == visitedVertexes.cend())
-        return;
-
-      uint32_t const id = exit.GetSegmentIdx();
-      bool const forward = exit.IsForward();
-      for (auto const & jointSegment : it->second)
-      {
-        if (jointSegment.IsForward() != forward)
-          continue;
-
-        if ((jointSegment.GetStartSegmentId() <= id && id <= jointSegment.GetEndSegmentId()) ||
-            (jointSegment.GetEndSegmentId() <= id && id <= jointSegment.GetStartSegmentId()))
+        if (vertex.IsFake())
         {
-          RouteWeight weight;
-          Segment parentSegment;
-          if (context.HasParent(jointSegment))
-          {
-            JointSegment const & parent = context.GetParent(jointSegment);
-            parentSegment = wrapper.GetSegmentFromJoint(parent, false /* start */);
-            weight = context.GetDistance(parent);
-          }
-          else
-          {
-            parentSegment = enter;
-          }
+          auto const & start = wrapper.GetSegmentOfFakeJoint(vertex, true /* start */);
+          auto const & end = wrapper.GetSegmentOfFakeJoint(vertex, false /* start */);
+          if (start.IsForward() != end.IsForward())
+            return true;
 
-          Segment const & firstChild = jointSegment.GetSegment(true /* start */);
-          uint32_t const lastPoint = exit.GetPointId(true /* front */);
+          visitedVertexes[end.GetFeatureId()].emplace_back(start, end);
+        }
+        else
+        {
+          visitedVertexes[vertex.GetFeatureId()].emplace_back(vertex);
+        }
 
-          auto const edge = graph.GetJointEdgeByLastPoint(parentSegment, firstChild, true /* isOutgoing */, lastPoint);
-          if (!edge)
+        return true;
+      }, context);
+
+      connector.ForEachExit([&](uint32_t, Segment const & exit)
+      {
+        auto const it = visitedVertexes.find(exit.GetFeatureId());
+        if (it == visitedVertexes.cend())
+          return;
+
+        uint32_t const id = exit.GetSegmentIdx();
+        bool const forward = exit.IsForward();
+        for (auto const & jointSegment : it->second)
+        {
+          if (jointSegment.IsForward() != forward)
             continue;
 
-          weight += (*edge).GetWeight();
-          weights[enter][exit] = weight;
-          break;
+          if ((jointSegment.GetStartSegmentId() <= id && id <= jointSegment.GetEndSegmentId()) ||
+              (jointSegment.GetEndSegmentId() <= id && id <= jointSegment.GetStartSegmentId()))
+          {
+            RouteWeight weight;
+            Segment parentSegment;
+            if (context.HasParent(jointSegment))
+            {
+              JointSegment const & parent = context.GetParent(jointSegment);
+              parentSegment = wrapper.GetSegmentFromJoint(parent, false /* start */);
+              weight = context.GetDistance(parent);
+            }
+            else
+            {
+              parentSegment = enter;
+            }
+
+            Segment const & firstChild = jointSegment.GetSegment(true /* start */);
+            uint32_t const lastPoint = exit.GetPointId(true /* front */);
+
+            auto const edge = graph.GetJointEdgeByLastPoint(parentSegment, firstChild, true /* isOutgoing */, lastPoint);
+            if (!edge)
+              continue;
+
+            weight += (*edge).GetWeight();
+            weights[idx][exit] = weight;
+            break;
+          }
         }
-      }
-    });
-  });
+      });
+    }
+  };
+
+  auto const currentTime = GetCurrentTimestamp();
+  LeapsGraph mainGraph(path, mwmFile, country, countryParentNameGetterFn, currentTime);
+  {
+    std::vector<std::future<void>> helpers;
+    for (size_t i = 1; i < std::min<size_t>(threadsCount, enters.size()); ++i)
+    {
+      helpers.push_back(std::async(std::launch::async, [&]()
+      {
+        LeapsGraph graph(path, mwmFile, country, countryParentNameGetterFn, currentTime);
+        processEnters(graph.Get());
+      }));
+    }
+    processEnters(mainGraph.Get());
+    for (auto & helper : helpers)
+      helper.get();
+  }
+  IndexGraph & graph = mainGraph.Get();
+
+  std::map<Segment, size_t> enterToIdx;
+  for (size_t i = 0; i < enters.size(); ++i)
+    enterToIdx.emplace(enters[i], i);
 
   uint32_t edgesCount = 0;
   uint32_t badWeightsCount = 0;
-  builder.FillWeights([&weights, &edgesCount, &badWeightsCount](Segment const & enter, Segment const & exit)
+  builder.FillWeights([&](Segment const & enter, Segment const & exit)
   {
-    auto it0 = weights.find(enter);
-    if (it0 == weights.end())
-      return connector::kNoRoute;
-
-    auto it1 = it0->second.find(exit);
-    if (it1 == it0->second.end())
+    auto const & exits = weights[enterToIdx.at(enter)];
+    auto const it1 = exits.find(exit);
+    if (it1 == exits.end())
       return connector::kNoRoute;
 
     double const weight = it1->second.ToCrossMwmWeight();
@@ -557,16 +601,14 @@ void SerializeCrossMwm(string const & mwmFile, string const & sectionName,
 void BuildRoutingCrossMwmSection(string const & path, string const & mwmFile, string const & country,
                                  string const & intermediateDir,
                                  CountryParentNameGetterFn const & countryParentNameGetterFn,
-                                 string const & osmToFeatureFile)
+                                 string const & osmToFeatureFile, unsigned threadsCount)
 {
   LOG(LINFO, ("Building cross mwm section for", country));
   CrossMwmConnectorBuilderEx<base::GeoObjectId> builder;
 
   CalcCrossMwmConnectors(path, mwmFile, intermediateDir, country, countryParentNameGetterFn, osmToFeatureFile, builder);
 
-  // We use leaps for cars only. To use leaps for other vehicle types add weights generation
-  // here and change WorldGraph mode selection rule in IndexRouter::CalculateSubroute.
-  FillWeights(path, mwmFile, country, countryParentNameGetterFn, builder);
+  FillWeights(path, mwmFile, country, countryParentNameGetterFn, threadsCount, builder);
 
   SerializeCrossMwm(mwmFile, CROSS_MWM_FILE_TAG, builder);
 }
