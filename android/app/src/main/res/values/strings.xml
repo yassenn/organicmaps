@@ -284,7 +284,7 @@
     <string name="hazard_legend_subtitle">Every hazard icon and route colour, and what you will hear</string>
     <string name="hazard_legend_footer">Voice alerts use the same words.</string>
     <string name="hazard_legend_meaning_fixed_camera">Permanent camera, from open data</string>
-    <string name="hazard_legend_meaning_mobile_camera">Reported by drivers, expires. In Spain also official watched zones for mobile radar, helicopter or drone: an orange sign, and purple on the route where the road number confirms the road.</string>
+    <string name="hazard_legend_meaning_mobile_camera">Reported by drivers, expires.</string>
     <string name="hazard_legend_meaning_police">Reported nearby police</string>
     <string name="hazard_legend_meaning_accident">Crash reported ahead</string>
     <string name="hazard_legend_meaning_hazard">Anything dangerous on the road</string>
@@ -312,6 +312,8 @@
     <string name="hazard_legend_says_danger_zone">Danger zone 500 meters ahead</string>
     <string name="hazard_legend_says_surveillance_camera">Surveillance camera 300 meters ahead (only when turned on)</string>
     <!-- Hazard legend: rows that are not a hazard type of their own -->
+    <string name="hazard_legend_name_watched_stretch">Watched stretch (Spain)</string>
+    <string name="hazard_legend_meaning_watched_stretch">Official stretch watched by mobile radar, helicopter or drone. Purple on the route where the road number confirms the road.</string>
     <string name="hazard_legend_name_average_speed_section">Average-speed camera section</string>
     <string name="hazard_legend_meaning_average_speed_section">Speed is measured between two points. The stretch is red on the route.</string>
     <string name="hazard_legend_name_camera_other_side">Camera on the other side</string>
