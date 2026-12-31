@@ -62,11 +62,11 @@ public:
   int GetHeading() const { return m_heading; }
 
   // The driver answered "other side" for this camera: still drawn (the answer may be wrong),
-  // but GREEN instead of red so it reads as "not enforcing you".
+  // but on a GREEN tile so it reads as "not enforcing you".
   void SetOtherSide(bool otherSide);
   bool IsOtherSide() const { return m_otherSide; }
 
-  // Speed / mobile / red-light cameras: drawn as the red camera glyph with no plate.
+  // Speed / mobile / red-light cameras.
   static bool IsCamera(Type type);
 
   // df::UserPointMark overrides.
@@ -84,18 +84,12 @@ public:
 
   drape_ptr<df::UserPointMark::SymbolNameZoomInfo> GetSymbolNames() const override;
 
-  // Severity ring: a coloured plate drawn behind the hazard glyph, coloured by the
-  // reserved severity token (§3.6). Shape/label keep the level separable without hue.
+  // Behind the symbol: the green tile of a camera for the other side, the plate of a bridge without height.
   drape_ptr<df::UserPointMark::ColoredSymbolZoomInfo> GetColoredSymbols() const override;
 
-  static char const * SymbolName(Type type);
-
-  // Reserved severity colour constant (defined in the styles' colours block) that a
-  // hazard type maps to, per the approved SCA-47 Rev B §3.6 mapping.
-  static df::ColorConstant SeverityColor(Type type);
+  static char const * SymbolName(Type type, bool isMoroccan = false);
 
 private:
-  // SCA-54 §5: plates-only city view — hazards visible from z7.
   static int constexpr kMinZoom = 7;
   static int constexpr kBridgeMinZoom = 11;
 

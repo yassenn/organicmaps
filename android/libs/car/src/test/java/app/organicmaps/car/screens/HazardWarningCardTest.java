@@ -67,6 +67,11 @@ public class HazardWarningCardTest
     HazardAlertService.onLocationChanged(location);
   }
 
+  private static int signOf(MessageInfo message)
+  {
+    return Objects.requireNonNull(Objects.requireNonNull(message.getImage()).getIcon()).getResId();
+  }
+
   @Test
   public void contentIsTypeDistanceAndLimit()
   {
@@ -74,6 +79,11 @@ public class HazardWarningCardTest
         mContext, new HazardWarning(HazardType.FIXED_CAMERA, 450, null, 25.0), "90 km/h");
     assertEquals("450 m: fixed camera", Objects.requireNonNull(camera.getTitle()).toString());
     assertEquals("Speed limit: 90 km/h", Objects.requireNonNull(camera.getText()).toString());
+    assertEquals(app.scarpirates.hazards.R.drawable.scar_sign_radar_es, signOf(camera));
+
+    final MessageInfo moroccan = HazardWarningCard.createMessage(
+        mContext, new HazardWarning(HazardType.FIXED_CAMERA, 450, null, 25.0, false, true), "90 km/h");
+    assertEquals(app.scarpirates.hazards.R.drawable.scar_sign_radar_ma, signOf(moroccan));
 
     final MessageInfo zone = HazardWarningCard.createMessage(
         mContext, new HazardWarning(HazardType.POSSIBLE_RADAR, 0, 7, null), null);

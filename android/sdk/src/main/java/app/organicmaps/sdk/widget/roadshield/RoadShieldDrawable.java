@@ -80,6 +80,18 @@ public class RoadShieldDrawable extends Drawable
   private float mDrawingOffset;
   private final Rect mTextBounds = new Rect();
 
+  @ColorInt
+  static int textColor(@NonNull RoadShieldType type)
+  {
+    return Objects.requireNonNull(SHIELD_TEXT_COLORS.get(type));
+  }
+
+  @ColorInt
+  static int backgroundColor(@NonNull RoadShieldType type)
+  {
+    return Objects.requireNonNull(SHIELD_BACKGROUND_COLORS.get(type));
+  }
+
   public RoadShieldDrawable(@NonNull RoadShield shield, float textSize, boolean drawOutline)
   {
     mShield = shield;
@@ -130,19 +142,14 @@ public class RoadShieldDrawable extends Drawable
 
   private void init(float textSize)
   {
-    @ColorInt
-    final int textColor = Objects.requireNonNull(SHIELD_TEXT_COLORS.get(mShield.type));
-    @ColorInt
-    final int backgroundColor = Objects.requireNonNull(SHIELD_BACKGROUND_COLORS.get(mShield.type));
-
-    mTextPaint.setColor(textColor);
+    mTextPaint.setColor(textColor(mShield.type));
     mTextPaint.setTextAlign(Paint.Align.CENTER);
     mTextPaint.setStyle(Paint.Style.FILL);
     mTextPaint.setTextSize(textSize);
     mTextPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
     mTextPaint.getTextBounds(mShield.text, 0, mShield.text.length(), mTextBounds);
 
-    mBorderPaint.setColor(backgroundColor);
+    mBorderPaint.setColor(backgroundColor(mShield.type));
     mBorderPaint.setStyle(Paint.Style.FILL);
 
     mWidth = (int) (mTextBounds.width() + mTextPaint.getTextSize() * 1.5f);

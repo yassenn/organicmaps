@@ -111,6 +111,7 @@ android {
 
 dependencies {
   api project(':sdk:location:core')
+  api project(':sdk:widgets:roadsigns')
   api libs.androidx.lifecycle
   api libs.androidx.recyclerview
   api libs.androidx.fragment

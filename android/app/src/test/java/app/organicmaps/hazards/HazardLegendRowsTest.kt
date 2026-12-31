@@ -3,6 +3,7 @@ package app.organicmaps.hazards
 import app.organicmaps.R
 import app.scarpirates.hazards.HazardType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,9 +23,9 @@ class HazardLegendRowsTest {
     val section = rows[at + 1] as HazardLegendRow.Extra
     val otherSide = rows[at + 2] as HazardLegendRow.Extra
     assertEquals(R.string.hazard_legend_name_average_speed_section, section.name)
-    assertEquals(R.drawable.scar_hazard_fixed_camera, section.icon)
+    assertFalse(section.isOtherSide)
     assertEquals(R.string.hazard_legend_name_camera_other_side, otherSide.name)
-    assertEquals(R.drawable.scar_hazard_camera_other_side, otherSide.icon)
+    assertTrue(otherSide.isOtherSide)
     assertEquals(2, rows.count { it is HazardLegendRow.Extra })
   }
 

@@ -1,5 +1,7 @@
 #include "map/routing_mark.hpp"
 
+#include "map/road_sign_country.hpp"
+
 #include "drape_frontend/color_constants.hpp"
 #include "drape_frontend/visual_params.hpp"
 
@@ -615,7 +617,7 @@ SpeedCameraMark::SpeedCameraMark(m2::PointD const & ptOrg) : UserMark(ptOrg, Typ
   m_titleDecl.m_primaryOffset.x = kSpeedCameraOutlineWidth + kSpeedCameraMarkTextMargin;
   m_titleDecl.m_anchor = dp::Left;
 
-  m_symbolNames.insert(std::make_pair(kMinSpeedCameraZoom, "speedcam-alert-l"));
+  m_symbolNames.insert(std::make_pair(kMinSpeedCameraZoom, RadarSignName(IsMoroccanRoad(ptOrg))));
 
   df::ColoredSymbolViewParams params;
   params.m_color = df::GetColorConstant(kSpeedCameraMarkBg);
