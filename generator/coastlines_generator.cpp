@@ -14,6 +14,7 @@
 #include <cmath>
 #include <condition_variable>
 #include <functional>
+#include <limits>
 #include <thread>
 
 namespace coastlines_generator
@@ -137,9 +138,12 @@ class DoDifference
 {
   RectT m_src;
   std::vector<RegionT> m_res;
+  size_t const m_maxInputPoints;
+  size_t m_inputPoints = 0;
 
 public:
-  explicit DoDifference(RegionT const & rgn)
+  /// @param maxInputPoints Give up when the coasts near the cell have more points.
+  DoDifference(RegionT const & rgn, size_t maxInputPoints) : m_maxInputPoints(maxInputPoints)
   {
     m_res.push_back(rgn);
     m_src = rgn.GetRect();
@@ -147,10 +151,17 @@ public:
 
   void operator()(RegionT const & r)
   {
+    // The cell will be split anyway.
+    if (IsTooComplex())
+      return;
+
     // if r is fully inside source rect region,
     // put it to the result vector without any intersection
     if (m_src.IsRectInside(r.GetRect()))
+    {
       m_res.push_back(r);
+      m_inputPoints += r.GetPointsCount();
+    }
     else
     {
       // A continent has millions of points and is cut by hundreds of cells, so throw away everything far from the
@@ -159,10 +170,13 @@ public:
       RectT rect = m_src;
       rect.Inflate(kMargin, kMargin);
       auto const clipped = ClipByRect(r, rect);
-      if (clipped.IsValid())
+      m_inputPoints += clipped.GetPointsCount();
+      if (clipped.IsValid() && !IsTooComplex())
         m2::IntersectRegions(m_res.front(), clipped, m_res);
     }
   }
+
+  bool IsTooComplex() const { return m_inputPoints > m_maxInputPoints; }
 
   size_t GetPointsCount() const
   {
@@ -300,11 +314,13 @@ public:
 
     // Do 'and' with all regions and accumulate the result, including bound region.
     // In 'odd' parts we will have an ocean.
-    DoDifference doDiff(rectR);
+    // The exact operation drops a few points, so be sure that the result will be too big when it is skipped.
+    bool const canSplit = cell.Level() < kHighLevel;
+    DoDifference doDiff(rectR, canSplit ? 2 * kMaxPoints : std::numeric_limits<size_t>::max());
     m_index.ForEachInRect(GetLimitRect(rectR), std::bind<void>(std::ref(doDiff), std::placeholders::_1));
 
     // Check if too many points for feature.
-    if (cell.Level() < kHighLevel && doDiff.GetPointsCount() >= kMaxPoints)
+    if (canSplit && (doDiff.IsTooComplex() || doDiff.GetPointsCount() >= kMaxPoints))
       return false;
 
     m_ctx.processResultFunc(cell, doDiff);
