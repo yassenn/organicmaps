@@ -2136,38 +2136,31 @@ public class MwmActivity extends BaseMwmFragmentActivity
     return false;
   }
 
+  private void showBookmarksFileError(@NonNull String message)
+  {
+    dismissAlertDialog();
+    final String title = getString(R.string.load_kmz_title);
+    final MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this, R.style.MwmTheme_AlertDialog)
+                                                   .setTitle(title)
+                                                   .setMessage(message)
+                                                   .setPositiveButton(R.string.ok, null)
+                                                   .setOnDismissListener(dialog -> mAlertDialog = null);
+    if (!BuildConfig.SUPPORT_MAIL.isEmpty())
+      builder.setNegativeButton(R.string.report_a_bug,
+                                (dialog, which) -> Utils.sendBugReport(mShareLauncher, this, title, message));
+    mAlertDialog = builder.show();
+  }
+
   @Override
   public void onBookmarksFileUnsupported(@NonNull Uri uri)
   {
-    dismissAlertDialog();
-    mAlertDialog =
-        new MaterialAlertDialogBuilder(this, R.style.MwmTheme_AlertDialog)
-            .setTitle(R.string.load_kmz_title)
-            .setMessage(getString(R.string.unknown_file_type, uri))
-            .setPositiveButton(R.string.ok, null)
-            .setNegativeButton(R.string.report_a_bug,
-                               (dialog, which)
-                                   -> Utils.sendBugReport(mShareLauncher, this, getString(R.string.load_kmz_title),
-                                                          getString(R.string.unknown_file_type, uri)))
-            .setOnDismissListener(dialog -> mAlertDialog = null)
-            .show();
+    showBookmarksFileError(getString(R.string.unknown_file_type, uri));
   }
 
   @Override
   public void onBookmarksFileDownloadFailed(@NonNull Uri uri, @NonNull String error)
   {
-    dismissAlertDialog();
-    mAlertDialog =
-        new MaterialAlertDialogBuilder(this, R.style.MwmTheme_AlertDialog)
-            .setTitle(R.string.load_kmz_title)
-            .setMessage(getString(R.string.failed_to_open_file, uri, error))
-            .setPositiveButton(R.string.ok, null)
-            .setNegativeButton(R.string.report_a_bug,
-                               (dialog, which)
-                                   -> Utils.sendBugReport(mShareLauncher, this, getString(R.string.load_kmz_title),
-                                                          getString(R.string.failed_to_open_file, uri, error)))
-            .setOnDismissListener(dialog -> mAlertDialog = null)
-            .show();
+    showBookmarksFileError(getString(R.string.failed_to_open_file, uri, error));
   }
 
   @Override

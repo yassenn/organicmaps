@@ -123,14 +123,17 @@ public class SplashActivity extends AppCompatActivity
   private void showFatalErrorDialog(@StringRes int titleId, @StringRes int messageId, Exception error)
   {
     mCanceled = true;
-    new MaterialAlertDialogBuilder(this, R.style.MwmTheme_AlertDialog)
-        .setTitle(titleId)
-        .setMessage(messageId)
-        .setPositiveButton(
-            R.string.report_a_bug,
-            (dialog, which) -> Utils.sendBugReport(mShareLauncher, this, "Fatal Error", Log.getStackTraceString(error)))
-        .setCancelable(false)
-        .show();
+    final MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this, R.style.MwmTheme_AlertDialog)
+                                                   .setTitle(titleId)
+                                                   .setMessage(messageId)
+                                                   .setCancelable(false);
+    if (BuildConfig.SUPPORT_MAIL.isEmpty())
+      builder.setPositiveButton(R.string.ok, (dialog, which) -> finish());
+    else
+      builder.setPositiveButton(R.string.report_a_bug, (dialog, which)
+                                                           -> Utils.sendBugReport(mShareLauncher, this, "Fatal Error",
+                                                                                  Log.getStackTraceString(error)));
+    builder.show();
   }
 
   private void init()

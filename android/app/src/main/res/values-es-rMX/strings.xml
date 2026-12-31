@@ -74,7 +74,7 @@
     <!-- SECTION: Other translations -->
     <!-- Email Subject when sharing bookmark list -->
     <string name="share_bookmarks_email_subject">Los favoritos de Scar Hazard Maps se han compartido contigo</string>
-    <string name="share_bookmarks_email_body">Hola!\n\Adjunto mis marcadores de la aplicación Scar Hazard Maps. Por favor, ábralos si tiene instalado Scar Hazard Maps.\n¡Disfrute viajando con Scar Hazard Maps!</string>
+    <string name="share_bookmarks_email_body">Hola!\n\nAdjunto mis marcadores de la aplicación Scar Hazard Maps. Por favor, ábralos si tiene instalado Scar Hazard Maps.\n¡Disfrute viajando con Scar Hazard Maps!</string>
     <!-- message title of loading file -->
     <string name="load_kmz_title">Cargando favoritos</string>
     <!-- Kmz file successful loading -->
