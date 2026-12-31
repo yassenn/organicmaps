@@ -84,6 +84,10 @@ dp::BindingInfo GetSelectionLineVertexBindingInfo()
   return filler.m_info;
 }
 
+// The axis of a line has a normal too small to move it: the shader takes the direction of the line from the normal,
+// for its height on the 3D terrain (see terrainDirection in shaders_lib.glsl).
+float constexpr kAxisNormalScale = 1e-3f;
+
 float SideByNormal(glsl::vec2 const & normal, bool isLeft)
 {
   float const kEps = 1e-5;
@@ -93,8 +97,11 @@ float SideByNormal(glsl::vec2 const & normal, bool isLeft)
 
 void GenerateJoinsTriangles(glsl::vec3 const & pivot, std::vector<glsl::vec2> const & normals,
                             glsl::vec2 const & colorCoord, glsl::vec2 const & length, bool isLeft,
-                            std::vector<SelectionLineVertex> & geometry)
+                            glsl::vec2 const & lineNormal, std::vector<SelectionLineVertex> & geometry)
 {
+  // The center has the direction of the line too, see kAxisNormalScale.
+  auto const getNormal = [&lineNormal](glsl::vec2 const & normal)
+  { return SideByNormal(normal, true) == kCenter ? lineNormal * kAxisNormalScale : normal; };
   size_t const trianglesCount = normals.size() / 3;
   for (size_t j = 0; j < trianglesCount; j++)
   {
@@ -102,9 +109,9 @@ void GenerateJoinsTriangles(glsl::vec3 const & pivot, std::vector<glsl::vec2> co
     auto const len2 = glsl::vec3(length.x, length.y, SideByNormal(normals[3 * j + 1], isLeft));
     auto const len3 = glsl::vec3(length.x, length.y, SideByNormal(normals[3 * j + 2], isLeft));
 
-    geometry.emplace_back(pivot, normals[3 * j], colorCoord, len1);
-    geometry.emplace_back(pivot, normals[3 * j + 1], colorCoord, len2);
-    geometry.emplace_back(pivot, normals[3 * j + 2], colorCoord, len3);
+    geometry.emplace_back(pivot, getNormal(normals[3 * j]), colorCoord, len1);
+    geometry.emplace_back(pivot, getNormal(normals[3 * j + 1]), colorCoord, len2);
+    geometry.emplace_back(pivot, getNormal(normals[3 * j + 2]), colorCoord, len3);
   }
 }
 }  // namespace
@@ -264,21 +271,23 @@ drape_ptr<RenderNode> SelectionShapeGenerator::GenerateSelectionGeometry(ref_ptr
     float const projRightStart = -segments[i].m_rightWidthScalar[StartPoint].y;
     float const projRightEnd = segments[i].m_rightWidthScalar[EndPoint].y;
 
-    geometry.emplace_back(startPivot, glsl::vec2(0, 0), colorCoord, glsl::vec3(length, 0, kCenter));
+    auto const & lineNormal = segments[i].m_leftBaseNormal;
+    glsl::vec2 const axisNormal = lineNormal * kAxisNormalScale;
+    geometry.emplace_back(startPivot, axisNormal, colorCoord, glsl::vec3(length, 0, kCenter));
     geometry.emplace_back(startPivot, leftNormalStart, colorCoord, glsl::vec3(length, projLeftStart, kLeftSide));
-    geometry.emplace_back(endPivot, glsl::vec2(0, 0), colorCoord, glsl::vec3(length, 0, kCenter));
+    geometry.emplace_back(endPivot, axisNormal, colorCoord, glsl::vec3(length, 0, kCenter));
 
-    geometry.emplace_back(endPivot, glsl::vec2(0, 0), colorCoord, glsl::vec3(length, 0, kCenter));
+    geometry.emplace_back(endPivot, axisNormal, colorCoord, glsl::vec3(length, 0, kCenter));
     geometry.emplace_back(startPivot, leftNormalStart, colorCoord, glsl::vec3(length, projLeftStart, kLeftSide));
     geometry.emplace_back(endPivot, leftNormalEnd, colorCoord, glsl::vec3(length, projLeftEnd, kLeftSide));
 
     geometry.emplace_back(startPivot, rightNormalStart, colorCoord, glsl::vec3(length, projRightStart, kRightSide));
-    geometry.emplace_back(startPivot, glsl::vec2(0, 0), colorCoord, glsl::vec3(length, 0, kCenter));
+    geometry.emplace_back(startPivot, axisNormal, colorCoord, glsl::vec3(length, 0, kCenter));
     geometry.emplace_back(endPivot, rightNormalEnd, colorCoord, glsl::vec3(length, projRightEnd, kRightSide));
 
     geometry.emplace_back(endPivot, rightNormalEnd, colorCoord, glsl::vec3(length, projRightEnd, kRightSide));
-    geometry.emplace_back(startPivot, glsl::vec2(0, 0), colorCoord, glsl::vec3(length, 0, kCenter));
-    geometry.emplace_back(endPivot, glsl::vec2(0, 0), colorCoord, glsl::vec3(length, 0, kCenter));
+    geometry.emplace_back(startPivot, axisNormal, colorCoord, glsl::vec3(length, 0, kCenter));
+    geometry.emplace_back(endPivot, axisNormal, colorCoord, glsl::vec3(length, 0, kCenter));
 
     // Generate joins.
     if (segments[i].m_generateJoin && i < segsCount - 1)
@@ -294,7 +303,7 @@ drape_ptr<RenderNode> SelectionShapeGenerator::GenerateSelectionGeometry(ref_ptr
       std::vector<glsl::vec2> normals =
           GenerateJoinNormals(dp::RoundJoin, n1, n2, 1.0f, segments[i].m_hasLeftJoin[EndPoint], widthScalar);
       GenerateJoinsTriangles(endPivot, normals, colorCoord, glsl::vec2(length, 0), segments[i].m_hasLeftJoin[EndPoint],
-                             geometry);
+                             lineNormal, geometry);
     }
 
     // Generate caps.
@@ -304,7 +313,7 @@ drape_ptr<RenderNode> SelectionShapeGenerator::GenerateSelectionGeometry(ref_ptr
           GenerateCapNormals(dp::RoundCap, segments[i].m_leftNormals[StartPoint],
                              segments[i].m_rightNormals[StartPoint], -segments[i].m_tangent, 1.0f, true /* isStart */);
 
-      GenerateJoinsTriangles(startPivot, normals, colorCoord, glsl::vec2(length, 0), true, geometry);
+      GenerateJoinsTriangles(startPivot, normals, colorCoord, glsl::vec2(length, 0), true, lineNormal, geometry);
     }
 
     if (i == segsCount - 1)
@@ -313,7 +322,7 @@ drape_ptr<RenderNode> SelectionShapeGenerator::GenerateSelectionGeometry(ref_ptr
           GenerateCapNormals(dp::RoundCap, segments[i].m_leftNormals[EndPoint], segments[i].m_rightNormals[EndPoint],
                              segments[i].m_tangent, 1.0f, false /* isStart */);
 
-      GenerateJoinsTriangles(endPivot, normals, colorCoord, glsl::vec2(length, 0), true, geometry);
+      GenerateJoinsTriangles(endPivot, normals, colorCoord, glsl::vec2(length, 0), true, lineNormal, geometry);
     }
 
     length += glsl::length(segments[i].m_points[EndPoint] - segments[i].m_points[StartPoint]);

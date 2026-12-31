@@ -126,7 +126,7 @@ float terrainZ(HIGH_P sampler2D tex, vec4 row0, vec4 row1, vec2 pos, float direc
 
 // The order of the layers is the order of the roads that cross, but a ramp is on the layer of the ground: it is
 // put over what is beside it, and stays under the bridges, whose priorities begin at 155 of the next layer while no
-// road on the ground has more than 310. |depth| is the one of a line, |z| is from terrainRoadZ() with the same |row0|.
+// line on the ground has more than 340. |depth| is the one of a line, |z| is from terrainRoadZ() with the same |row0|.
 float terrainRampDepth(float depth, vec4 row0, vec2 z)
 {
   if (row0.w == 0.0 || depth < 0.0 || depth >= kTerrainLayerDepth)

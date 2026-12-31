@@ -2,6 +2,7 @@
 #include "drape_frontend/batcher_bucket.hpp"
 #include "drape_frontend/line_shape_helper.hpp"
 #include "drape_frontend/shape_view_params.hpp"
+#include "drape_frontend/terrain/terrain_patch.hpp"
 #include "drape_frontend/tile_utils.hpp"
 #include "drape_frontend/traffic_generator.hpp"
 #include "drape_frontend/visual_params.hpp"
@@ -358,8 +359,12 @@ void RouteShape::PrepareArrowGeometry(std::vector<m2::PointD> const & path, m2::
     m2::PointD const endPt =
         MapShape::ConvertToLocal(glsl::FromVec2(segments[i].m_points[EndPoint]), pivot, kShapeCoordScalar);
 
-    glsl::vec4 const startPivot = glsl::vec4(glsl::ToVec2(startPt), depth, 1.0);
-    glsl::vec4 const endPivot = glsl::vec4(glsl::ToVec2(endPt), depth, 1.0);
+    // One more than the direction, for the height on the 3D terrain: the axis has no normal to take it from.
+    auto const & tangent = segments[i].m_tangent;
+    float const direction = 1.0f + static_cast<float>(TerrainPatch::ToDirection(std::atan2(tangent.y, tangent.x)));
+
+    glsl::vec4 const startPivot = glsl::vec4(glsl::ToVec2(startPt), depth, direction);
+    glsl::vec4 const endPivot = glsl::vec4(glsl::ToVec2(endPt), depth, direction);
     depth += depthInc;
 
     glsl::vec2 const leftNormalStart = GetNormal(segments[i], true /* isLeft */, StartNormal);
@@ -408,7 +413,7 @@ void RouteShape::PrepareArrowGeometry(std::vector<m2::PointD> const & path, m2::
                                          kArrowHeadFactor * segments[i].m_tangent};
       float const u = 1.0f - static_cast<float>(kArrowHeadSize);
       std::vector<glsl::vec2> uv = {glsl::vec2(u, 1.0f), glsl::vec2(u, 0.0f), glsl::vec2(1.0f, 0.5f)};
-      glsl::vec4 const headPivot = glsl::vec4(glsl::ToVec2(endPt), depth, 1.0);
+      glsl::vec4 const headPivot = glsl::vec4(glsl::ToVec2(endPt), depth, direction);
       depth += depthInc;
       rs::GenerateArrowsTriangles(headPivot, normals, texRect, uv, true /* normalizedUV */, joinsGeometry);
     }

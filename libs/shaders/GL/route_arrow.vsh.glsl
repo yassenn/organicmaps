@@ -40,5 +40,5 @@ void main()
   v_colorTexCoords = a_colorTexCoords;
   vec4 pos = vec4(transformedAxisPos, a_position.z, 1.0) * u_projection;
   gl_Position = applyPivotTransform(pos, u_pivotTransform,
-                                    terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, heightPos, terrainDirection(a_normal)));
+                                    terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, heightPos, a_position.w - 1.0));
 }

@@ -819,7 +819,8 @@ private:
       {
         auto const & node = m_nodes[own[k]];
         double const offset = GetOffset(node);
-        if (std::fabs(offset) > kNotSeen)
+        // A bridge or a tunnel is off the ground without that too.
+        if (!heights.empty() || std::fabs(offset) > kNotSeen)
         {
           m2::RectD rect(node.m_point, node.m_point);
           rect.Inflate(kNeighbourDistance / m_metres, kNeighbourDistance / m_metres);

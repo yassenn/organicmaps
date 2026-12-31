@@ -257,13 +257,14 @@ private:
   {
     // Here we use an equilateral triangle to render circle (incircle of a triangle).
     static float const kSqrt3 = sqrt(3.0f);
-    // Without the casing, which does not grow with the map: under the road it is not seen anyway.
-    float const radius = GetHalfWidth() - m_params.m_pxHalfCasingWidth;
-    // With the direction of the line, for its height on the 3D terrain: see circle.vsh.glsl.
+    float const radius = GetHalfWidth();
+    // The radius that grows with the map: not the one of the casing around it. With the direction of the line, for its
+    // height on the 3D terrain: see circle.vsh.glsl.
+    float const growingRadius = radius - m_params.m_pxHalfCasingWidth;
     float constexpr kDirectionStep = 1024.0f;
-    ASSERT_LESS(radius, kDirectionStep, ());
-    float const z = radius + kDirectionStep * (1.0f + std::floor(static_cast<float>(TerrainPatch::ToDirection(
-                                                          std::atan2(tangent.y, tangent.x)))));
+    ASSERT_LESS(growingRadius, kDirectionStep, ());
+    float const z = growingRadius + kDirectionStep * (1.0f + std::floor(static_cast<float>(TerrainPatch::ToDirection(
+                                                                 std::atan2(tangent.y, tangent.x)))));
 
     m_capGeometry.emplace_back(CapVertex::TPosition(pos, m_params.m_depth),
                                CapVertex::TNormal(-radius * kSqrt3, -radius, z), CapVertex::TTexCoord(m_colorCoord));

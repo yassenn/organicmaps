@@ -475,8 +475,8 @@ vertex CapJoinFragment_T vsCapJoin(const CapJoinVertex_T in [[stage_in]],
   float4 p = float4(in.a_position, 1.0) * uniforms.u_modelView;
   float4 pos = float4(in.a_normal.xy, 0.0, 0.0) + p;
   out.position = ApplyPivotTransform(pos * uniforms.u_projection, uniforms.u_pivotTransform, 0.0);
-  // Without the direction of the line, see circle.vsh.glsl.
-  out.radius = float3(in.a_normal.xy, fmod(in.a_normal.z, 1024.0));
+  // The corners of the triangle are two radiuses away, see circle.vsh.glsl.
+  out.radius = float3(in.a_normal.xy, 0.5 * length(in.a_normal.xy));
   float4 color = u_colorTex.sample(u_colorTexSampler, in.a_texCoords);
   color.a *= uniforms.u_opacity;
   out.color = color;
