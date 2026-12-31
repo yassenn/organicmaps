@@ -138,7 +138,8 @@ void MapFilesDownloader::DownloadAsString(std::string url, std::function<bool(st
     ++m_generation;
 
     // Servers are sorted from best to worst.
-    platform::HttpClient client(url::Join(m_serversList.front(), url));
+    platform::HttpClient client(downloader::MakeServerUrl(m_serversList.front(), url));
+    client.SetFollowRedirects(true);
     m_downloadHandle = client.RunHttpRequestAsync(
         [this, alive, gen = m_generation, callback = std::move(callback)](platform::HttpClient::Result result)
     {
@@ -225,7 +226,7 @@ std::vector<std::string> MapFilesDownloader::MakeUrlList(std::string const & rel
   std::vector<std::string> urls;
   urls.reserve(m_serversList.size());
   for (auto const & server : m_serversList)
-    urls.emplace_back(url::Join(server, relativeUrl));
+    urls.emplace_back(downloader::MakeServerUrl(server, relativeUrl));
 
   return urls;
 }

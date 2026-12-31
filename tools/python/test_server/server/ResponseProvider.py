@@ -172,6 +172,7 @@ class ResponseProvider:
                 "/unit_tests/500": self.test_500,
                 "/unit_tests/403": self.test_403,
                 "/unit_tests/redirect_to_1txt": self.test_redirect_to_1txt,
+                "/unit_tests/redirect_to_47kb": self.test_redirect_to_47_kb,
                 "/unit_tests/set_cookies": self.test_set_cookies,
                 "/unit_tests/multi_set_cookies": self.test_multi_set_cookies,
                 "/unit_tests/204": self.test_204,
@@ -299,6 +300,9 @@ class ResponseProvider:
 
     def test_redirect_to_1txt(self):
         return Payload("", 301, {"Location": "http://localhost:24568/unit_tests/1.txt"})
+
+    def test_redirect_to_47_kb(self):
+        return Payload("", 302, {"Location": "http://localhost:24568/unit_tests/47kb.file"})
 
     def test_set_cookies(self):
         return Payload("ok", 200, {"Set-Cookie": "session=abc123; Path=/"})

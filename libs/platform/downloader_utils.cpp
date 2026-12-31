@@ -10,6 +10,8 @@
 
 #include "std/target_os.hpp"
 
+#include <algorithm>
+
 namespace
 {
 std::string const kMapsPath = "maps";
@@ -26,6 +28,22 @@ std::string GetFileDownloadUrl(std::string const & fileName, int64_t dataVersion
 
   return url::Join(kDiffsPath, strings::to_string(dataVersion), strings::to_string(diffVersion),
                    url::UrlEncode(fileName));
+}
+
+std::string MakeServerUrl(std::string const & server, std::string const & relativeUrl)
+{
+  if (!server.starts_with("https://github.com/") || server.find("/releases/download") == std::string::npos)
+    return url::Join(server, relativeUrl);
+
+  auto const nameStart = relativeUrl.rfind('/');
+  if (nameStart == std::string::npos)
+    return url::Join(server, kMapsPath, relativeUrl);
+
+  auto release = relativeUrl.substr(0, nameStart);
+  std::replace(release.begin(), release.end(), '/', '-');
+  auto name = url::UrlDecode(relativeUrl.substr(nameStart + 1));
+  std::replace(name.begin(), name.end(), ' ', '.');
+  return url::Join(server, release, url::UrlEncode(name));
 }
 
 bool IsUrlSupported(std::string const & url)

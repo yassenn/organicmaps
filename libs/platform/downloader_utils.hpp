@@ -6,6 +6,10 @@
 namespace downloader
 {
 std::string GetFileDownloadUrl(std::string const & fileName, int64_t dataVersion, uint64_t diffVersion = 0);
+/// Joins the server with the url made by GetFileDownloadUrl or a plain file name.
+/// GitHub releases ("https://github.com/<owner>/<repo>/releases/download/") have no folders and no spaces in names:
+/// "maps/<version>/<file>" is the file of the release "maps-<version>", and a plain file is in the release "maps".
+std::string MakeServerUrl(std::string const & server, std::string const & relativeUrl);
 bool IsUrlSupported(std::string const & url);
 std::string GetFilePathByUrl(std::string const & url);
 }  // namespace downloader

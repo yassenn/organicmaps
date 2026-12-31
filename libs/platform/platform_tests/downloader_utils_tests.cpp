@@ -43,6 +43,27 @@ UNIT_TEST(Downloader_GetFilePathByUrl)
              base::JoinPath(GetPlatform().WritableDir(), "220314", "Belarus_Brest Region.mwm.ready"), ());
 }
 
+UNIT_TEST(Downloader_MakeServerUrl)
+{
+  using downloader::GetFileDownloadUrl, downloader::MakeServerUrl;
+
+  std::string const cdn = "https://example.com/";
+  TEST_EQUAL(MakeServerUrl(cdn, "data_version.json"), "https://example.com/data_version.json", ());
+  TEST_EQUAL(MakeServerUrl(cdn, GetFileDownloadUrl("Morocco_Western Sahara.mwm", 261231)),
+             "https://example.com/maps/261231/Morocco_Western%20Sahara.mwm", ());
+
+  for (std::string const github :
+       {"https://github.com/owner/repo/releases/download/", "https://github.com/owner/repo/releases/download"})
+  {
+    TEST_EQUAL(MakeServerUrl(github, "data_version.json"),
+               "https://github.com/owner/repo/releases/download/maps/data_version.json", ());
+    TEST_EQUAL(MakeServerUrl(github, GetFileDownloadUrl("Morocco_Western Sahara.mwm", 261231)),
+               "https://github.com/owner/repo/releases/download/maps-261231/Morocco_Western.Sahara.mwm", ());
+    TEST_EQUAL(MakeServerUrl(github, GetFileDownloadUrl("countries.json", 261231)),
+               "https://github.com/owner/repo/releases/download/maps-261231/countries.json", ());
+  }
+}
+
 UNIT_TEST(Downloader_IsUrlSupported)
 {
   std::string const mwmName = "Luna";

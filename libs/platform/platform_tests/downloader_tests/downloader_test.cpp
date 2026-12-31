@@ -28,6 +28,7 @@ using std::bind, std::string, std::string_view, std::vector;
 
 char constexpr kTestUrl1[] = "http://localhost:24568/unit_tests/1.txt";
 char constexpr kTestUrl404[] = "http://localhost:24568/unit_tests/notexisting_unittest";
+char constexpr kTestUrlRedirect[] = "http://localhost:24568/unit_tests/redirect_to_47kb";
 char constexpr kTestUrlBigFile[] = "http://localhost:24568/unit_tests/47kb.file";
 
 // Should match file size in tools/python/ResponseProvider.py
@@ -556,6 +557,21 @@ UNIT_TEST(HttpRequest_Success_AlwaysCleansArtifacts_DespiteNoClean)
   TEST(base::GetFileSize(files.m_path, size), ("Result must exist"));
   TEST(!base::GetFileSize(files.Downloading(), size), ("Downloading wiped on success"));
   TEST(!base::GetFileSize(files.Resume(), size), ("Resume wiped on success"));
+}
+
+UNIT_TEST(HttpRequest_FollowsRedirect)
+{
+  ScopedDownloadArtifacts files{"http_redirect_"};
+  DownloadObserver obs;
+  {
+    auto req = MakeRequest({kTestUrlRedirect}, files.m_path, kBigFileSize, obs);
+    QCoreApplication::exec();
+  }
+  obs.TestOk();
+
+  uint64_t size = 0;
+  TEST(base::GetFileSize(files.m_path, size), ());
+  TEST_EQUAL(size, kBigFileSize, ());
 }
 
 // On failure, OnChunkFinished's save-on-fail path must run regardless of doCleanOnCancel.
