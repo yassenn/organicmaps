@@ -28,6 +28,14 @@ class TripMeter(private val startUtcMs: Long) {
     private var stoppedS = 0.0
     private var maxMps = 0.0
 
+    /** Goes on with a drive of which only the numbers are left. */
+    constructor(begun: Trip) : this(begun.startUtcMs) {
+        distanceM = begun.distanceM
+        movingS = begun.movingS
+        stoppedS = begun.stoppedS
+        maxMps = begun.maxMps
+    }
+
     /** The fixes come once a second; the speed is the GPS's own, or null. */
     fun onFix(atMs: Long, lat: Double, lon: Double, speedMps: Double?, accuracyM: Double) {
         if (accuracyM > MAX_ACCURACY_M) return
@@ -84,6 +92,9 @@ class TripMeter(private val startUtcMs: Long) {
 class TripFile(private val file: File) {
     private val unfinished = File(file.path + ".tmp")
 
+    /** The numbers of the drive going on, in case the app is closed before its end. */
+    private val current = File(file.path + ".now")
+
     /** A damaged line is left out, the others stay. */
     fun read(): List<Trip> = try {
         file.readLines().mapNotNull(::parse)
@@ -91,21 +102,41 @@ class TripFile(private val file: File) {
         emptyList()
     }
 
+    /** Also ends the current one, which is the same: written twice after a crash it still counts once. */
     fun add(trip: Trip): List<Trip> {
-        val trips = (listOf(trip) + read()).take(MAX_TRIPS)
-        try {
-            FileOutputStream(unfinished).use {
-                it.write(trips.joinToString("\n", transform = ::format).toByteArray())
-                it.fd.sync()
-            }
-            unfinished.renameTo(file)
-        } catch (_: IOException) {
-            unfinished.delete()
-        }
+        val trips = (listOf(trip) + read().filter { it.startUtcMs != trip.startUtcMs }).take(MAX_TRIPS)
+        if (write(file, trips)) deleteCurrent()
         return trips
     }
 
+    fun saveCurrent(trip: Trip) {
+        write(current, listOf(trip))
+    }
+
+    /** The drive that was going on, and when it was last heard of, or null. */
+    fun readCurrent(): Pair<Trip, Long>? = try {
+        current.readLines().firstNotNullOfOrNull(::parse)?.let { it to current.lastModified() }
+    } catch (_: IOException) {
+        null
+    }
+
+    fun deleteCurrent() {
+        current.delete()
+    }
+
+    private fun write(to: File, trips: List<Trip>): Boolean = try {
+        FileOutputStream(unfinished).use {
+            it.write(trips.joinToString("\n", transform = ::format).toByteArray())
+            it.fd.sync()
+        }
+        unfinished.renameTo(to)
+    } catch (_: IOException) {
+        unfinished.delete()
+        false
+    }
+
     fun delete() {
+        deleteCurrent()
         unfinished.delete()
         file.delete()
     }

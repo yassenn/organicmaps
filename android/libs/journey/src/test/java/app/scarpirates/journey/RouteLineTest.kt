@@ -59,4 +59,20 @@ class RouteLineTest {
             assertTrue(route.boxes(0.0, 1000.0, 100.0, 10.0).isEmpty())
         }
     }
+
+    @Test
+    fun aRoadDrivenThereAndBack() {
+        // 10 km east and back on the same road.
+        val east = 10_000 / 111_320.0
+        val line = RouteLine(doubleArrayOf(0.0, 0.0, 0.0, east, 0.0, 0.0))
+        val at = east * 0.3
+        assertEquals(3000.0, line.project(0.0, at, 50.0)!!.alongM, 5.0)
+        assertEquals(3000.0, line.projectCar(0.0, at, 50.0, null)!!.alongM, 5.0)
+        assertEquals(3000.0, line.projectCar(0.0, at, 50.0, 17_400.0)!!.alongM, 5.0)
+        assertEquals(17_000.0, line.projectCar(0.0, at, 50.0, 2_600.0)!!.alongM, 5.0)
+        // A remaining distance of another route says nothing.
+        assertEquals(3000.0, line.projectCar(0.0, at, 50.0, 90_000.0)!!.alongM, 5.0)
+        assertEquals(listOf(3000, 17_000), line.projectAll(0.0, at, 50.0).map { Math.round(it.alongM).toInt() })
+        assertEquals(emptyList<RouteLine.Place>(), line.projectAll(1.0, at, 50.0))
+    }
 }

@@ -32,11 +32,16 @@ object PreviewControl {
 
     fun setListener(listener: Listener) {
         this.listener = listener
+        val drive = drive ?: return
+        drive.setHidden(false)
+        if (drive.isAtEnd) MainThread.runLater(::stopIfShown, END_PAUSE_MS)
     }
 
     /** The screen that takes over may already have set its own. */
     fun removeListener(listener: Listener) {
-        if (this.listener === listener) this.listener = null
+        if (this.listener !== listener) return
+        this.listener = null
+        drive?.setHidden(true)
     }
 
     /** Only from the plan of a route that can be shown. */
@@ -56,25 +61,31 @@ object PreviewControl {
         }
         this.drive = drive
         drive.setListener { onDriveChanged() }
-        Framework.nativeSetDriveLearningPaused(true)
+        Framework.nativeSetPreviewDrive(true)
         helper = MwmApplication.from(context).locationHelper.also { it.startPreview(drive) }
         routing.startPreview()
         listener?.onPreviewChanged()
     }
 
-    /** Back to the plan it was started from. */
+    /** Back to the plan it was started from. False if there is no preview. */
     @JvmStatic
-    fun stop() {
-        if (drive == null) return
+    fun stop(): Boolean {
+        if (drive == null) return false
         RoutingController.get().endPreview()
         // A plan from the user's position begins where the engine knows them to be: it has to hear of that first.
         MainThread.runLater({ RoutingController.get().restorePreviewed() }, POSITION_BACK_MS)
+        return true
     }
 
     private fun onDriveChanged() {
         listener?.onPreviewChanged()
         // Not from inside the position that ended it.
-        if (drive?.isAtEnd == true) MainThread.runLater(::stop, END_PAUSE_MS)
+        if (drive?.isAtEnd == true) MainThread.runLater(::stopIfShown, END_PAUSE_MS)
+    }
+
+    /** Without a screen nothing could bring the plan back: then it ends when the screen is there again. */
+    private fun stopIfShown() {
+        if (listener != null && drive?.isAtEnd == true) stop()
     }
 
     /** By [stop], or in any other way: the phone's own position comes back at once. */
@@ -87,7 +98,7 @@ object PreviewControl {
             // A new preview may have begun meanwhile.
             if (drive != null) return@runLater
             helper?.stopPreview()
-            Framework.nativeSetDriveLearningPaused(false)
+            Framework.nativeSetPreviewDrive(false)
         }
         listener?.onPreviewChanged()
     }

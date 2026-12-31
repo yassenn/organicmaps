@@ -1,14 +1,15 @@
 package app.scarpirates.journey
 
 /** General limits for a car in km/h where no sign says otherwise. Null: not known, or there is none. */
-data class SpeedRules(val town: Int, val country: Int, val motorway: Int?)
+data class SpeedRules(val town: Int?, val country: Int, val motorway: Int?)
 
 /** A country as the regions of the offline maps name it: "Spain_Andalusia_Cadiz" is in Spain. */
 object CountryRules {
     // Checked on 2026-12-31 on Wikipedia's "Speed limits by country" and "Speed limits in Morocco". Only countries
     // with one general limit outside towns are here: a wrong number is worse than none.
     private val RULES = mapOf(
-        "Spain" to SpeedRules(50, 90, 120),
+        // In towns 20, 30 or 50, by the lanes of the street, since May 2021.
+        "Spain" to SpeedRules(null, 90, 120),
         "Morocco" to SpeedRules(60, 100, 120),
         "Portugal" to SpeedRules(50, 90, 120),
         "France" to SpeedRules(50, 80, 130),

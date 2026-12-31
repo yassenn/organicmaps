@@ -29,6 +29,7 @@ public final class PreviewDrive
   private double mSpeedMps;
   private int mFactor = 1;
   private boolean mIsPaused;
+  private boolean mIsHidden;
   private boolean mIsAtEnd;
   @Nullable
   private Listener mListener;
@@ -89,6 +90,12 @@ public final class PreviewDrive
     changed();
   }
 
+  /** While nobody looks the car waits, and so it never arrives in the background. */
+  public void setHidden(boolean isHidden)
+  {
+    mIsHidden = isHidden;
+  }
+
   /** 1, 2, 4 and again 1. */
   public void nextFactor()
   {
@@ -99,7 +106,7 @@ public final class PreviewDrive
   /** Drives on for this long in the time of the drive. */
   void advance(double seconds)
   {
-    if (mIsPaused || mIsAtEnd)
+    if (mIsPaused || mIsHidden || mIsAtEnd)
       return;
     final double bend = Math.abs(mRoute.bearingAt(mAlongM + LOOK_AHEAD_M) - mRoute.bearingAt(mAlongM));
     final double part = Geo.clamp(bend / FULL_BEND_DEG, 0, 1);
@@ -127,7 +134,7 @@ public final class PreviewDrive
 
   double getSpeed()
   {
-    return mIsPaused || mIsAtEnd ? 0 : mSpeedMps;
+    return mIsPaused || mIsHidden || mIsAtEnd ? 0 : mSpeedMps;
   }
 
   /** In degrees from 0 to 360. */

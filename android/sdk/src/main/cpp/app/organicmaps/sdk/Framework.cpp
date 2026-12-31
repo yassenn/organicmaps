@@ -1268,9 +1268,9 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeStopAvoiding(JNIEnv *, j
   frm()->GetRoutingManager().StopAvoiding();
 }
 
-JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeIsAvoidedOnRoute(JNIEnv *, jclass)
+JNIEXPORT jint Java_app_organicmaps_sdk_Framework_nativeGetAvoidState(JNIEnv *, jclass)
 {
-  return static_cast<jboolean>(frm()->GetRoutingManager().IsAvoidedOnRoute());
+  return static_cast<jint>(frm()->GetRoutingManager().GetAvoidState());
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeShowRouteOverview(JNIEnv *, jclass)
@@ -1815,9 +1815,9 @@ JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetDriveLearningEnabled(
   frm()->GetRoutingManager().SetDriveLearningEnabled(enabled);
 }
 
-JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetDriveLearningPaused(JNIEnv *, jclass, jboolean paused)
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeSetPreviewDrive(JNIEnv *, jclass, jboolean isPreview)
 {
-  frm()->GetRoutingManager().SetDriveLearningPaused(paused);
+  frm()->GetRoutingManager().SetPreviewDrive(isPreview);
 }
 
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeEraseDriveHistory(JNIEnv *, jclass)

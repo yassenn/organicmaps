@@ -67,6 +67,7 @@ import app.organicmaps.editor.FeatureCategoryActivity;
 import app.organicmaps.editor.OsmLoginActivity;
 import app.organicmaps.journey.DriveCards;
 import app.organicmaps.journey.DriveTools;
+import app.organicmaps.journey.PreviewControl;
 import app.organicmaps.journey.StopAdder;
 import app.organicmaps.hazards.HazardIcons;
 import app.organicmaps.help.HelpActivity;
@@ -1268,7 +1269,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   {
     final RoutingController routingController = RoutingController.get();
     return (closeBottomSheet(MAIN_MENU_ID) || closeBottomSheet(LAYERS_MENU_ID) || collapseNavMenu() || closePlacePage()
-            || closePositionChooser() || closeSearchFragment() || routingController.resetToPlanningStateIfNavigating()
+            || closePositionChooser() || closeSearchFragment() || PreviewControl.stop()
+            || routingController.resetToPlanningStateIfNavigating()
             || routingController.cancel());
   }
 
@@ -1556,6 +1558,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void onPlanningCancelled()
   {
+    StopAdder.forget();
     closeFloatingToolbarsAndPanels();
     mMapButtonsViewModel.setLayoutMode(MapButtonsController.LayoutMode.regular);
     refreshLightStatusBar();
@@ -1682,6 +1685,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void onCommonBuildError(int lastResultCode, @NonNull String[] lastMissingMaps)
   {
+    StopAdder.forget();
     // Missing maps are also told of after a route that was found; that one stays.
     final boolean isRouteFound = lastResultCode == ResultCodes.NEED_MORE_MAPS && RoutingController.get().isBuilt();
     if (!isRouteFound && undoRandomDriveCorrection())
@@ -1695,6 +1699,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   @Override
   public void onDrivingOptionsBuildError()
   {
+    StopAdder.forget();
     if (undoRandomDriveCorrection())
       return;
     mRoutingPlanViewModel.triggerDrivingOptionsError();

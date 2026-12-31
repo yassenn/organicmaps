@@ -111,4 +111,19 @@ class StopsAheadTest {
         assertFalse(StopsAhead.isLeftHandTraffic("Spain_Catalonia_Provincia de Girona"))
         assertFalse(StopsAhead.isLeftHandTraffic(null))
     }
+
+    @Test
+    fun knowsEveryWordOfTheEngine() {
+        // kKinds in OfflinePoisJni.cpp, in the order of the bits of OfflinePois.KIND_*.
+        val words = listOf(
+            "fuel", "hospital", "clinic", "pharmacy", "police", "parking", "charging_station", "restaurant", "fast_food",
+            "cafe", "services", "rest_area",
+        )
+        val wanted = Service.entries.map { it.kind } +
+            listOf(app.organicmaps.sdk.scar.OfflinePois.KIND_MOTORWAY_SERVICES, app.organicmaps.sdk.scar.OfflinePois.KIND_REST_AREA)
+        for ((bit, word) in words.withIndex()) {
+            val kinds = StopsAhead.parse(arrayOf(word, "41.0", "2.0", "", "", "", "", "unknown")).map { it.kind }
+            assertEquals(word, listOf(1 shl bit).filter { it in wanted }, kinds)
+        }
+    }
 }

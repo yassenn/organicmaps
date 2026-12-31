@@ -98,9 +98,14 @@ object DriveCards {
             show(Card.Country(MapManager.nativeGetName(entered) ?: entered, region!!), COUNTRY_SHOWN_MS)
     }
 
+    /** To the end of the route, as the navigation told it last; null when there is none. */
+    var remainingM: Double? = null
+        private set
+
     /** With every position on a car route. */
     fun onRemaining(distance: Distance) {
         val routing = RoutingController.get()
+        remainingM = if (routing.isNavigating) meters(distance) else null
         val end = routing.endPoint
         if (!routing.isVehicleNavigation || routing.isPreview || end == null) {
             farDestination = null

@@ -107,7 +107,7 @@ class DriveCardView private constructor(
         val limits = card.findViewById<LinearLayout>(R.id.scar_drive_card_limits)
         limits.removeAllViews()
         if (rules != null) {
-            addLimit(limits, R.string.scar_country_town, rules.town, country.region)
+            rules.town?.let { addLimit(limits, R.string.scar_country_town, it, country.region) }
             addLimit(limits, R.string.scar_country_road, rules.country, country.region)
             rules.motorway?.let { addLimit(limits, R.string.scar_country_motorway, it, country.region) }
             lines += activity.getString(R.string.scar_country_km_h)

@@ -101,7 +101,7 @@ class RouteBarController private constructor(private val view: RouteBarView) {
         val current = if (ready == null || location == null) {
             null
         } else {
-            ready.line.project(location.latitude, location.longitude, OFF_ROUTE_M)
+            ready.line.projectCar(location.latitude, location.longitude, OFF_ROUTE_M, DriveCards.remainingM)
         }
         // On a low screen there is no room for it between the other buttons.
         val hasRoom = view.height >= MIN_HEIGHT_DP * view.resources.displayMetrics.density
@@ -129,8 +129,8 @@ class RouteBarController private constructor(private val view: RouteBarView) {
                 // The middle of a long stretch may lie beside a bend: then one of its ends is on the route.
                 val places = listOf(listOf(hazard.lat, hazard.lon)) +
                     hazard.line?.filter { it.size >= 2 }.orEmpty().let { listOfNotNull(it.firstOrNull(), it.lastOrNull()) }
-                val at = places.firstNotNullOfOrNull { line.project(it[0], it[1], ON_ROUTE_M) } ?: continue
-                out += BarMark(at.alongM, priority(type), RouteBarView.Icon(HazardIcons.legend(type)))
+                val at = places.firstNotNullOfOrNull { p -> line.projectAll(p[0], p[1], ON_ROUTE_M).ifEmpty { null } }
+                at?.mapTo(out) { BarMark(it.alongM, priority(type), RouteBarView.Icon(HazardIcons.legend(type))) }
             }
             for (stop in stops) {
                 val at = line.project(stop[0], stop[1], ON_ROUTE_M) ?: continue

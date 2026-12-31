@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import android.location.Location
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.UiThread
 import app.organicmaps.sdk.location.LocationHelper
 import app.organicmaps.sdk.location.LocationListener
@@ -34,6 +35,8 @@ object TripLogService {
     /** Rerouting and adding a stop leave the navigation for a moment: that is still the same drive. */
     private const val PAUSE_MS = 5 * 60_000L
 
+    private const val SAVE_EVERY_MS = 60_000L
+
     private val handler = Handler(Looper.getMainLooper())
     private val disk = Executors.newSingleThreadExecutor { Thread(it, "TripLog") }
     private val listeners = CopyOnWriteArraySet<Listener>()
@@ -44,6 +47,7 @@ object TripLogService {
     private lateinit var locationHelper: LocationHelper
     private var meter: TripMeter? = null
     private var isListening = false
+    private var savedAtMs = 0L
 
     /** Null while the file is being read. */
     @JvmStatic
@@ -61,10 +65,7 @@ object TripLogService {
         get() = prefs.getBoolean(KEY_ON, true)
         set(value) {
             prefs.edit().putBoolean(KEY_ON, value).apply()
-            if (!value) {
-                handler.removeCallbacks(finish)
-                meter = null
-            }
+            if (!value) forgetCurrent()
             listen()
         }
 
@@ -77,7 +78,10 @@ object TripLogService {
         RoutingController.get().addNavigationStateListener { onNavigation(it) }
         disk.execute {
             file = TripFile(File(app.noBackupFilesDir, FILE))
-            publish(file.read())
+            val left = file.readCurrent()
+            // The app was closed in the middle of a drive, or after it.
+            if (left != null && System.currentTimeMillis() - left.second in 0..PAUSE_MS) handler.post { goOn(left.first) }
+            publish(if (left == null) file.read() else file.add(left.first))
         }
     }
 
@@ -91,9 +95,24 @@ object TripLogService {
         listeners.remove(listener)
     }
 
-    /** The trips so far; the one being driven goes on. */
+    /** A drive that is still going on is written again under the same start, with what came since. */
+    private fun goOn(trip: Trip) {
+        if (meter != null || !isOn) return
+        meter = TripMeter(trip)
+        onNavigation(RoutingController.get().isNavigating)
+    }
+
+    private fun forgetCurrent() {
+        handler.removeCallbacks(finish)
+        meter = null
+        disk.execute { file.deleteCurrent() }
+    }
+
+    /** The trips so far; the one being driven begins again. */
     @JvmStatic
     fun erase() {
+        handler.removeCallbacks(finish)
+        meter = null
         disk.execute {
             file.delete()
             publish(emptyList())
@@ -109,7 +128,11 @@ object TripLogService {
 
     private fun onNavigation(isNavigating: Boolean) {
         handler.removeCallbacks(finish)
-        if (!isNavigating && meter != null) handler.postDelayed(finish, PAUSE_MS)
+        if (!isNavigating && meter != null) {
+            // The app may be closed right after the arrival.
+            save()
+            handler.postDelayed(finish, PAUSE_MS)
+        }
         listen()
     }
 
@@ -131,6 +154,12 @@ object TripLogService {
             speedMps = if (location.hasSpeed()) location.speed.toDouble() else null,
             accuracyM = if (location.hasAccuracy()) location.accuracy.toDouble() else 0.0,
         )
+        if (SystemClock.elapsedRealtime() - savedAtMs > SAVE_EVERY_MS) save()
+    }
+
+    private fun save() {
+        savedAtMs = SystemClock.elapsedRealtime()
+        meter?.finish()?.let { disk.execute { file.saveCurrent(it) } }
     }
 
     private fun finishTrip() {

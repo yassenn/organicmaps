@@ -656,7 +656,9 @@ void RoutingManager::OnRoutePointPassed(RouteMarkType type, size_t intermediateI
   if (type == RouteMarkType::Finish)
     RemoveRoute(false /* deactivateFollowing */);
 
-  SaveRoutePoints();
+  // The stops passed in a preview are still to be driven to.
+  if (!m_isPreviewDrive)
+    SaveRoutePoints();
 }
 
 void RoutingManager::OnLocationUpdate(location::GpsInfo const & info)
@@ -719,9 +721,13 @@ bool RoutingManager::UpdateRoadBlocks(bool forceRebuild)
   // CheckRoadBlocks looks at it when it is there.
   bool const isBuilding = m_routingSession.IsCalculating();
   if (isBuilding)
+  {
     m_routeBlocks.OnChangeWhileBuilding(m_roadBlocks);
+    m_isRebuildDue |= forceRebuild;
+  }
   m_roadBlocks = std::move(blocks);
-  bool const isRebuildNeeded = !isBuilding && (forceRebuild || HasNewBlockOnRoute());
+  // The car of a preview would go on along the old route.
+  bool const isRebuildNeeded = !isBuilding && !m_isPreviewDrive && (forceRebuild || HasNewBlockOnRoute());
   m_routingSession.SetRoadBlocks(m_roadBlocks, isRebuildNeeded);
   return isRebuildNeeded;
 }
@@ -736,7 +742,7 @@ bool RoutingManager::AvoidRouteAhead(double lengthM)
   auto const [from, to] =
       route_ahead::SegmentsToAvoid(route->GetSegDistanceMeters(), segments.size(),
                                    route->GetCurrentDistanceFromBeginMeters(), kGapBeforeAvoidedM, lengthM);
-  bool isAny = false;
+  std::vector<std::pair<MwmSet::MwmId, traffic::TrafficInfo::RoadSegmentId>> roads;
   for (size_t i = from; i < to; ++i)
   {
     auto const & segment = segments[i].GetSegment();
@@ -745,12 +751,16 @@ bool RoutingManager::AvoidRouteAhead(double lengthM)
     auto const mwmId = GetMwmId(segment.GetMwmId());
     if (!mwmId.IsAlive())
       continue;
-    m_avoidedRoads[mwmId][ToRoadSegment(segment)] = traffic::SpeedGroup::TempBlock;
-    isAny = true;
+    roads.emplace_back(mwmId, ToRoadSegment(segment));
   }
-  if (isAny)
-    UpdateRoadBlocks(false /* forceRebuild */);
-  return isAny;
+  if (roads.empty())
+    return false;
+
+  for (auto const & [mwmId, road] : roads)
+    m_avoidedRoads[mwmId][road] = traffic::SpeedGroup::TempBlock;
+  m_lastAvoided = std::move(roads);
+  UpdateRoadBlocks(false /* forceRebuild */);
+  return true;
 }
 
 void RoutingManager::StopAvoiding()
@@ -758,25 +768,30 @@ void RoutingManager::StopAvoiding()
   if (m_avoidedRoads.empty())
     return;
   m_avoidedRoads.clear();
+  m_lastAvoided.clear();
   UpdateRoadBlocks(m_routingSession.IsRouteValid() /* forceRebuild */);
 }
 
-bool RoutingManager::IsAvoidedOnRoute() const
+RoutingManager::AvoidState RoutingManager::GetAvoidState() const
 {
+  if (m_avoidedRoads.empty())
+    return AvoidState::Nothing;
   auto const route = m_routingSession.GetRoute();
-  if (m_avoidedRoads.empty() || !m_routingSession.IsRouteValid() || !route || !m_numMwmIDs)
-    return false;
+  if (m_routingSession.IsCalculating() || !m_routingSession.IsRouteValid() || !route || !m_numMwmIDs)
+    return AvoidState::Calculating;
 
+  std::set<std::pair<MwmSet::MwmId, traffic::TrafficInfo::RoadSegmentId>> ahead;
   auto const & segments = route->GetRouteSegments();
-  return std::any_of(segments.begin() + std::min(route->GetCurrentIter().m_ind, segments.size()), segments.end(),
-                     [this](RouteSegment const & routeSegment)
+  for (size_t i = std::min(route->GetCurrentIter().m_ind, segments.size()); i < segments.size(); ++i)
   {
-    auto const & segment = routeSegment.GetSegment();
-    if (!segment.IsRealSegment() || !m_numMwmIDs->ContainsFileForMwm(segment.GetMwmId()))
-      return false;
-    auto const it = m_avoidedRoads.find(GetMwmId(segment.GetMwmId()));
-    return it != m_avoidedRoads.end() && it->second.count(ToRoadSegment(segment)) != 0;
-  });
+    auto const & segment = segments[i].GetSegment();
+    if (segment.IsRealSegment() && m_numMwmIDs->ContainsFileForMwm(segment.GetMwmId()))
+      ahead.emplace(GetMwmId(segment.GetMwmId()), ToRoadSegment(segment));
+  }
+  // The new route has to leave the old one somewhere, so a part of it may stay.
+  auto const count = std::count_if(m_lastAvoided.begin(), m_lastAvoided.end(),
+                                   [&ahead](auto const & road) { return ahead.contains(road); });
+  return 2 * static_cast<size_t>(count) > m_lastAvoided.size() ? AvoidState::NoWayAround : AvoidState::Avoided;
 }
 
 void RoutingManager::ShowRouteOverview()
@@ -807,16 +822,19 @@ traffic::TrafficInfo::RoadSegmentId RoutingManager::ToRoadSegment(Segment const 
 
 void RoutingManager::CheckRoadBlocks(RouterResultCode code)
 {
-  if (m_routeBlocks.OnRouteReady(m_roadBlocks, code == RouterResultCode::NoError))
-    RebuildIfNewBlockOnRoute();
+  bool const isRebuildDue = std::exchange(m_isRebuildDue, false);
+  if (m_routeBlocks.OnRouteReady(m_roadBlocks, code == RouterResultCode::NoError) || isRebuildDue)
+    RebuildIfNewBlockOnRoute(isRebuildDue);
 }
 
-void RoutingManager::RebuildIfNewBlockOnRoute()
+void RoutingManager::RebuildIfNewBlockOnRoute(bool forceRebuild)
 {
   // After everybody has got the route.
-  GetPlatform().RunTask(Platform::Thread::Gui, [this]()
+  GetPlatform().RunTask(Platform::Thread::Gui, [this, forceRebuild]()
   {
-    if (!m_routingSession.IsCalculating() && HasNewBlockOnRoute())
+    if (m_routingSession.IsCalculating() || m_isPreviewDrive)
+      return;
+    if (forceRebuild ? m_routingSession.IsRouteValid() : HasNewBlockOnRoute())
       m_routingSession.SetRoadBlocks(m_roadBlocks, true /* rebuild */);
   });
 }
@@ -1413,11 +1431,12 @@ void RoutingManager::SetDriveLearningEnabled(bool enabled)
   m_driveHistory->SetEnabled(enabled);
 }
 
-void RoutingManager::SetDriveLearningPaused(bool paused)
+void RoutingManager::SetPreviewDrive(bool isPreview)
 {
+  m_isPreviewDrive = isPreview;
   bool learnFromDrives = true;
   settings::TryGet(kLearnFromDrivesKey, learnFromDrives);
-  m_driveHistory->SetEnabled(learnFromDrives && !paused);
+  m_driveHistory->SetEnabled(learnFromDrives && !isPreview);
 }
 
 void RoutingManager::EraseDriveHistory()
@@ -1440,7 +1459,7 @@ bool RoutingManager::SwapActiveAlternative(size_t idx)
   LoadRouteHeights();
   CallRouteBuilded(hasWarnings ? RouterResultCode::HasWarnings : RouterResultCode::NoError, storage::CountriesSet());
   // The variants that were not active have not been looked at.
-  RebuildIfNewBlockOnRoute();
+  RebuildIfNewBlockOnRoute(false /* forceRebuild */);
   return true;
 }
 
@@ -1540,6 +1559,7 @@ void RoutingManager::CloseRouting(bool removeRoutePoints)
     CancelRecommendation(Recommendation::RebuildAfterPointsLoading);
     m_timetables->SetTime({});  // The next trip is for now again.
     StopAvoiding();
+    m_isRebuildDue = false;
   }
 }
 

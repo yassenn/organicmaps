@@ -83,9 +83,11 @@ class StopsAheadSheet : BottomSheetDialogFragment() {
         val points = Framework.nativeGetRoutePolyline()
         if (location == null || points.size < 4) return found(emptyList())
         val region = MapManager.nativeFindCountry(location.latitude, location.longitude)
+        val remainingM = DriveCards.remainingM
         search {
             val route = RouteLine(points)
-            val currentM = route.project(location.latitude, location.longitude, MAX_OFF_ROUTE_M)?.alongM ?: 0.0
+            val currentM =
+                route.projectCar(location.latitude, location.longitude, MAX_OFF_ROUTE_M, remainingM)?.alongM ?: 0.0
             StopsAhead.find(route, currentM, StopsAhead.AHEAD_M, StopsAhead.isLeftHandTraffic(region))
                 .map { Row(it.alongM - currentM, it) }
         }

@@ -50,6 +50,12 @@ std::string OpenState(std::string const & hours)
     return "closed";
   return "unknown";
 }
+/// A parking nobody else may use, or a charging point for bicycles, is no place to stop at with a car.
+bool IsForCars(Classificator const & c, uint32_t type)
+{
+  auto const name = c.GetReadableObjectName(type);
+  return !name.ends_with("-private") && !name.ends_with("-no-access") && !name.ends_with("-bicycle");
+}
 }  // namespace
 
 extern "C"
@@ -76,11 +82,12 @@ JNIEXPORT jobjectArray Java_app_organicmaps_sdk_scar_OfflinePois_nativeFind(JNIE
   frm()->GetDataSource().ForEachInRect([&](FeatureType & ft)
   {
     int kind = -1;
-    ft.ForEachType([&](uint32_t type)
+    ft.ForEachType([&](uint32_t const fullType)
     {
+      uint32_t type = fullType;
       ftype::TruncValue(type, 2);
       for (size_t i = 0; i < types.size(); ++i)
-        if (kind < 0 && type == types[i] && (kindsMask & (1 << i)) != 0)
+        if (kind < 0 && type == types[i] && (kindsMask & (1 << i)) != 0 && IsForCars(c, fullType))
           kind = static_cast<int>(i);
     });
     if (kind < 0)

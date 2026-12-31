@@ -65,9 +65,17 @@ object StopsAhead {
 
     private const val AREAS = OfflinePois.KIND_MOTORWAY_SERVICES or OfflinePois.KIND_REST_AREA
     private val ALL_KINDS = Service.entries.fold(AREAS) { mask, service -> mask or service.kind }
+    private val GROUPS = listOf(
+        AREAS,
+        OfflinePois.KIND_FUEL or OfflinePois.KIND_CHARGING,
+        OfflinePois.KIND_RESTAURANT or OfflinePois.KIND_FAST_FOOD or OfflinePois.KIND_CAFE,
+        OfflinePois.KIND_PARKING,
+    )
+
+    /** The words of kKinds in OfflinePoisJni.cpp. */
     private val KINDS = mapOf(
         "fuel" to OfflinePois.KIND_FUEL,
-        "charging" to OfflinePois.KIND_CHARGING,
+        "charging_station" to OfflinePois.KIND_CHARGING,
         "restaurant" to OfflinePois.KIND_RESTAURANT,
         "fast_food" to OfflinePois.KIND_FAST_FOOD,
         "cafe" to OfflinePois.KIND_CAFE,
@@ -107,8 +115,8 @@ object StopsAhead {
         route.boxes(currentM, currentM + aheadM, BOX_M, MAX_OFFSET_M).flatMap { places(it, kinds) }.distinct()
 
     private fun places(box: RouteLine.Box, kinds: Int): List<MapPlace> {
-        // The areas come apart from the rest: in a town the limit would leave them out.
-        return listOf(kinds and AREAS, kinds and AREAS.inv()).filter { it != 0 }.flatMap { mask ->
+        // Each group has its own limit: in a town the restaurants alone would leave out the fuel stations.
+        return GROUPS.map { it and kinds }.filter { it != 0 }.flatMap { mask ->
             parse(OfflinePois.nativeFind(box.minLat, box.minLon, box.maxLat, box.maxLon, mask, MAX_PER_BOX))
         }
     }

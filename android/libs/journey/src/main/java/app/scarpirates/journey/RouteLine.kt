@@ -34,6 +34,26 @@ class RouteLine(private val points: DoubleArray) {
     private fun lat(i: Int) = points[2 * i]
     private fun lon(i: Int) = points[2 * i + 1]
 
+    /**
+     * Where the car is. A route can use a road twice, there and back: [remainingM] to the end, as the navigation knows
+     * it, tells which time it is. It may be rounded, or null.
+     */
+    fun projectCar(lat: Double, lon: Double, maxOffsetM: Double, remainingM: Double?): Place? {
+        val near = remainingM?.let { lengthM - it }
+            ?.let { project(lat, lon, maxOffsetM, it - REMAINING_ERROR_M, it + REMAINING_ERROR_M) }
+        return near ?: project(lat, lon, maxOffsetM)
+    }
+
+    /** Each time the route passes a place, not only the first. */
+    fun projectAll(lat: Double, lon: Double, maxOffsetM: Double): List<Place> {
+        val first = project(lat, lon, maxOffsetM) ?: return emptyList()
+        return listOfNotNull(
+            project(lat, lon, maxOffsetM, toM = first.alongM - APART_M),
+            first,
+            project(lat, lon, maxOffsetM, fromM = first.alongM + APART_M),
+        )
+    }
+
     /** The closest place on the route between [fromM] and [toM], or null if none is within [maxOffsetM]. */
     fun project(
         lat: Double,
@@ -60,7 +80,7 @@ class RouteLine(private val points: DoubleArray) {
                 val at = along[i] + t * (along[i + 1] - along[i])
                 if (at < fromM || at > toM) continue
                 val offset = hypot(px - t * dx, py - t * dy)
-                if (offset > (best?.offsetM ?: maxOffsetM)) continue
+                if (offset > maxOffsetM || best != null && offset >= best.offsetM) continue
                 best = Place(at, offset, isLeft = dx * py - dy * px > 0)
             }
         }
@@ -120,6 +140,8 @@ class RouteLine(private val points: DoubleArray) {
 
     private companion object {
         const val BLOCK = 64
+        const val REMAINING_ERROR_M = 1_500.0
+        const val APART_M = 1_000.0
         const val METERS_PER_DEGREE = 111_320.0
 
         fun scaleAt(lat: Double) = METERS_PER_DEGREE * max(0.01, abs(cos(Math.toRadians(lat))))

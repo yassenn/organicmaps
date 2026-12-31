@@ -150,8 +150,21 @@ public class Framework
   /** Takes back everything avoided with {@link #nativeAvoidRouteAhead}; the route is built again. */
   public static native void nativeStopAvoiding();
 
-  /** Whether the current route still takes a road to avoid: there is no way around it. */
-  public static native boolean nativeIsAvoidedOnRoute();
+  /** Same order as RoutingManager::AvoidState in C++. */
+  public static final int AVOID_NOTHING = 0;
+  public static final int AVOID_DONE = 1;
+  /** The route still takes most of what was to be avoided last. */
+  public static final int AVOID_NO_WAY = 2;
+  /** The next route will tell. */
+  public static final int AVOID_CALCULATING = 3;
+
+  @IntDef({AVOID_NOTHING, AVOID_DONE, AVOID_NO_WAY, AVOID_CALCULATING})
+  @Retention(RetentionPolicy.SOURCE)
+  public @interface AvoidState
+  {}
+
+  @AvoidState
+  public static native int nativeGetAvoidState();
 
   /** Shows the rest of the route on the map. The map follows the car again after 20 seconds. */
   public static native void nativeShowRouteOverview();
@@ -168,8 +181,8 @@ public class Framework
   public static native boolean nativeIsDriveLearningEnabled();
   public static native void nativeSetDriveLearningEnabled(boolean enabled);
 
-  /** While the drive is only shown its times are not learned. Not kept after the app ends. */
-  public static native void nativeSetDriveLearningPaused(boolean paused);
+  /** A drive that is only shown: nothing is learned from it, and the saved plan and the route stay. */
+  public static native void nativeSetPreviewDrive(boolean isPreview);
   public static native void nativeEraseDriveHistory();
 
   /** @return how many trips are remembered, and by how many percent the times of the latest ones were wrong. */

@@ -352,7 +352,8 @@ public class RoutingController
     Logger.d(TAG, "[B] State: " + mState + ", BuildState: " + mBuildState + " -> " + newState);
     mBuildState = newState;
 
-    if (mBuildState == BuildState.BUILT)
+    // A preview is followed from wherever it starts.
+    if (mBuildState == BuildState.BUILT && !mIsPreview)
     {
       final MapObject startPoint = getStartPoint();
       if (startPoint == null || !startPoint.isMyPosition())
@@ -428,6 +429,7 @@ public class RoutingController
       updateProgress();
     }
     processRoutingEvent();
+    restorePreviewed();
   }
 
   public void onSaveState()
@@ -611,12 +613,15 @@ public class RoutingController
     cancel(false);
   }
 
-  /** Back to the plan as it was before {@link #startPreview}, with the stops the preview has passed. */
+  /**
+   * Back to the plan as it was before {@link #startPreview}, with the stops the preview has passed. Waits for the
+   * screen: without it nothing would build the route.
+   */
   public void restorePreviewed()
   {
-    if (mPreviewedRouter == null || mState != State.NONE)
+    if (mState != State.NONE)
       mPreviewedRouter = null;
-    else
+    else if (mPreviewedRouter != null && mContainer != null)
       restoreRoute();
   }
 

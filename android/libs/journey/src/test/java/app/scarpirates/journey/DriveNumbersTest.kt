@@ -60,7 +60,7 @@ class DriveNumbersTest {
     @Test
     fun rules() {
         assertEquals(SpeedRules(60, 100, 120), CountryRules.of("Morocco"))
-        assertEquals(SpeedRules(50, 90, 120), CountryRules.of(CountryRules.countryOf("Spain_Catalonia_X")!!))
+        assertEquals(SpeedRules(null, 90, 120), CountryRules.of(CountryRules.countryOf("Spain_Catalonia_X")!!))
         assertNull(CountryRules.of("Belgium"))
     }
 
@@ -97,6 +97,30 @@ class DriveNumbersTest {
         meter.onFix(1000, 0.0, 0.0, 10.0, 5.0)
         meter.onFix(11_000, 0.0, 100 / 111_320.0, 10.0, 5.0)
         assertNull(meter.finish())
+    }
+
+    @Test
+    fun aDriveCutOffIsNotLostAndCountsOnce() {
+        val file = TripFile(folder.root.resolve("trips.txt"))
+        assertNull(file.readCurrent())
+        val trip = Trip(7, 5000.0, 300.0, 20.0, 30.0)
+        file.saveCurrent(trip)
+        assertTrue(file.read().isEmpty())
+        assertEquals(trip, file.readCurrent()!!.first)
+
+        assertEquals(listOf(trip), file.add(trip))
+        assertNull(file.readCurrent())
+        // It went on after the app was opened again.
+        val meter = TripMeter(trip)
+        meter.onFix(1000, 0.0, 0.0, 20.0, 5.0)
+        meter.onFix(11_000, 0.0, 200 / 111_320.0, 20.0, 5.0)
+        val whole = meter.finish()!!
+        assertEquals(5200.0, whole.distanceM, 1.0)
+        assertEquals(310.0, whole.movingS, 0.1)
+        assertEquals(listOf(whole), file.add(whole))
+        file.saveCurrent(trip)
+        file.delete()
+        assertNull(file.readCurrent())
     }
 
     @Test

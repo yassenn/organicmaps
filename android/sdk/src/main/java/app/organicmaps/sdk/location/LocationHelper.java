@@ -444,6 +444,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
   public void startNavigationSimulation(JunctionInfo[] points)
   {
     Logger.i(TAG);
+    // The provider to come back to is the phone's, never the one of a preview.
+    stopPreview();
     mOldLocationProvider = mLocationProvider;
     mLocationProvider.stop();
     stopEstimation();
@@ -479,6 +481,8 @@ public class LocationHelper implements BaseLocationProvider.Listener
     if (!(mLocationProvider instanceof PreviewDriveProvider))
       return;
     Logger.i(TAG);
+    // Stopped meanwhile when nobody needed positions in the background: it stays so.
+    final boolean isNeeded = mActive && mWasActiveBeforePreview;
     mLocationProvider.stop();
     mLocationProvider = mOldLocationProvider;
     mOldLocationProvider = null;
@@ -487,7 +491,7 @@ public class LocationHelper implements BaseLocationProvider.Listener
     mMyPosition = null;
     if (mSavedLocation != null)
       notifyLocationUpdated();
-    mActive = mWasActiveBeforePreview;
+    mActive = isNeeded;
     if (mActive)
       mLocationProvider.start(mInterval);
     else

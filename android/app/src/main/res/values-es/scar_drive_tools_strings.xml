@@ -48,7 +48,7 @@
   <string name="scar_preview_resume">Seguir con la simulación</string>
   <string name="scar_preview_speed">Velocidad de la simulación: %d veces</string>
   <string name="scar_preview_end">Terminar la simulación</string>
-  <string name="scar_preview_recording">Deja antes de grabar tu recorrido: la simulación quedaría escrita en él</string>
+  <string name="scar_preview_recording">Detén primero la grabación del recorrido: la simulación quedaría guardada en ella</string>
 
   <string name="scar_country_title">Ahora estás en %s</string>
   <string name="scar_country_town">Ciudad</string>
