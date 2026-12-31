@@ -34,7 +34,8 @@ void main()
   LOW_P vec4 finalColor = texture(u_colorTex, v_colorTexCoords);
 #endif
   finalColor.rgb *= v_light;
-  float smallRadius = v_radius.z - aaPixelsCount;
+  // The radius grows with the map, the pixels do not: a wide line would have a notch at the join.
+  float smallRadius = v_radius.z - aaPixelsCount / max(u_lineWidthScale, 1.0);
   float stepValue = smoothstep(smallRadius * smallRadius, v_radius.z * v_radius.z,
                                v_radius.x * v_radius.x + v_radius.y * v_radius.y);
   finalColor.a = finalColor.a * u_opacity * (1.0 - stepValue);

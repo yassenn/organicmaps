@@ -230,38 +230,53 @@ public:
     {
       // What is around the camera when it or the car is in the tunnel. Its depth is made by the shader.
       SubmitSideQuad(p1, p2, 0.0f, {-left, RoomBottom}, {left, RoomBottom});
-      SubmitSideQuad(p1, p2, 0.0f, {-left, RoomTop}, {-left, RoomBottom});
-      SubmitSideQuad(p1, p2, 0.0f, {left, RoomBottom}, {left, RoomTop});
+      // The walls have a bright panel, the roof two rows of lamps.
+      SubmitSideQuad(p1, p2, 0.0f, {-left, RoomMiddle + kFloor}, {-left, RoomBottom + kFloor});
+      SubmitSideQuad(p1, p2, 0.0f, {left, RoomBottom + kFloor}, {left, RoomMiddle + kFloor});
+      SubmitSideQuad(p1, p2, 0.0f, {-left, RoomTop}, {-left, RoomMiddle});
+      SubmitSideQuad(p1, p2, 0.0f, {left, RoomMiddle}, {left, RoomTop});
+      SubmitSideQuad(p1, p2, 0.0f, {left, RoomTop}, {-left, RoomTop});
       ForEachRegularly(p1, p2, kLampDistance, [&](glsl::vec2 const & p, glsl::vec2 const & tangent)
       {
         glsl::vec2 const half = 0.5f * kLampLength * tangent;
-        SubmitSideQuad(p - half, p + half, 0.0f, {-left, LampTop}, {-left, LampBottom});
-        SubmitSideQuad(p - half, p + half, 0.0f, {left, LampBottom}, {left, LampTop});
+        glsl::vec2 const outer = 0.55f * left;
+        glsl::vec2 const inner = 0.45f * left;
+        SubmitSideQuad(p - half, p + half, 0.0f, {outer, RoofLamp}, {inner, RoofLamp});
+        SubmitSideQuad(p - half, p + half, 0.0f, {-inner, RoofLamp}, {-outer, RoofLamp});
       });
       return;
     }
-    auto const submitWalls = [&](float depth, SidePoint atRoad, SidePoint away)
+    auto const submitWalls = [&](float depth, float atRoad, float away)
     {
       SubmitSideQuad(p1, p2, depth, {-left, away}, {-left, atRoad});
       SubmitSideQuad(p1, p2, depth, {left, atRoad}, {left, away});
+    };
+    // Seen from both sides, with a bright coping: so the rails of two roads beside each other can be told apart.
+    auto const submitRails = [&](float depth)
+    {
+      submitWalls(depth, RailTop + kFloor, RailBottom);
+      submitWalls(depth, RailTop, RailTop + kCoping);
+      submitWalls(depth, RailBottom, RailTop + kFloor);
+      submitWalls(depth, RailTop + kCoping, RailTop);
     };
     // Right over the line: a wall never covers its own road, but the joins of the road have corners that are not seen.
     float const depth = m_params.m_depth + kSideDepth;
     if (m_params.m_sides == Sides::Ramp)
     {
       submitWalls(depth, WallAtRoad, WallAtGround);
+      submitRails(depth);
       // Over all roads on the ground, under the ones that are raised, see terrainRampDepth() in shaders_lib.glsl.
       float constexpr kUnderRamps = 0.6f * drule::kLayerPriorityRange - kUnderLayer;
       SubmitShadow(p1, p2, left, kUnderRamps);
-      SubmitPiers(p1, p2, left, kUnderRamps + kPierDepth);
+      SubmitPiers(p1, p2, kPierDistance, kUnderRamps + kPierDepth);
       return;
     }
     float const layer = GetLayerDepth(m_params.m_depth);
     SubmitShadow(p1, p2, left, layer - kUnderLayer);
-    SubmitPiers(p1, p2, left, layer - kUnderLayer + kPierDepth);
+    SubmitPiers(p1, p2, kBridgePierDistance, layer - kUnderLayer + kPierDepth);
     float const railsDepth = layer + drule::kLayerPriorityRange - kUnderLayer;
-    submitWalls(railsDepth, RailTop, BridgeBottom);
-    submitWalls(railsDepth, RailBottom, RailTop);
+    submitWalls(railsDepth, RailBottom + kFloor, BridgeBottom);
+    submitRails(railsDepth);
   }
 
   void SubmitShadow(glsl::vec2 const & p1, glsl::vec2 const & p2, glsl::vec2 const & left, float depth)
@@ -284,25 +299,34 @@ public:
     m_shadowLeft = left;
   }
 
-  /// Boxes across the road at regular distances, under its middle.
-  void SubmitPiers(glsl::vec2 const & p1, glsl::vec2 const & p2, glsl::vec2 const & left, float depth)
+  /// A box across the road, under its middle.
+  void SubmitPier(glsl::vec2 const & p, glsl::vec2 const & tangent, float depth)
   {
-    ForEachRegularly(p1, p2, kPierDistance, [&](glsl::vec2 const & p, glsl::vec2 const & tangent)
+    glsl::vec2 const across = kPierWidth * GetHalfWidth() * glsl::vec2(-tangent.y, tangent.x);
+    glsl::vec2 const along = kPierThickness * GetHalfWidth() * tangent;
+    auto const face = [&](glsl::vec2 const & right, glsl::vec2 const & left, float light)
     {
-      glsl::vec2 const across = kPierWidth * left;
-      glsl::vec2 const along = kPierThickness * GetHalfWidth() * tangent;
-      auto const face = [&](glsl::vec2 const & right, glsl::vec2 const & left, float light)
-      {
-        for (auto const point : {PierBottom, PierTop})
-          for (auto const & normal : {right, left})
-            m_sides.emplace_back(glsl::vec3(p, depth), TNormal(normal, point + light), m_colorCoord);
-      };
-      // The ones that are seen from the back are not drawn.
-      face(-across - along, across - along, kFloor);
-      face(across + along, -across + along, kFloor);
-      face(across - along, across + along, 0.0f);
-      face(-across + along, -across - along, 0.0f);
-    });
+      for (auto const point : {PierBottom, PierTop})
+        for (auto const & normal : {right, left})
+          m_sides.emplace_back(glsl::vec3(p, depth), TNormal(normal, point + light), m_colorCoord);
+    };
+    // The ones that are seen from the back are not drawn.
+    face(-across - along, across - along, kFloor);
+    face(across + along, -across + along, kFloor);
+    face(across - along, across + along, 0.0f);
+    face(-across + along, -across - along, 0.0f);
+  }
+
+  /// At the end |p| of a bridge: beside of what is under it.
+  void SubmitBridgeEnd(glsl::vec2 const & p, glsl::vec2 const & tangent)
+  {
+    SubmitPier(p, tangent, GetLayerDepth(m_params.m_depth) - kUnderLayer + kPierDepth);
+  }
+
+  void SubmitPiers(glsl::vec2 const & p1, glsl::vec2 const & p2, float distance, float depth)
+  {
+    ForEachRegularly(p1, p2, distance,
+                     [&](glsl::vec2 const & p, glsl::vec2 const & tangent) { SubmitPier(p, tangent, depth); });
   }
 
   /// Calls |fn| with the points at every |distance| of the line, |p1|, |p2| is its next part.
@@ -369,8 +393,10 @@ private:
   static float constexpr kPierDepth = 5.0f;
   // About 40 metres in Morocco and Spain.
   static float constexpr kPierDistance = 0.00045f * kShapeCoordScalar;
-  static float constexpr kLampDistance = 0.00012f * kShapeCoordScalar;
-  static float constexpr kLampLength = 0.00003f * kShapeCoordScalar;
+  // Only a long bridge has some between its ends, a short one has what it crosses there.
+  static float constexpr kBridgePierDistance = 0.0012f * kShapeCoordScalar;
+  static float constexpr kLampDistance = 0.00008f * kShapeCoordScalar;
+  static float constexpr kLampLength = 0.00005f * kShapeCoordScalar;
   // Of the half width of the road.
   static float constexpr kPierWidth = 0.6f;
   static float constexpr kPierThickness = 0.15f;
@@ -398,11 +424,13 @@ private:
     PierTop,
     RoomBottom,
     RoomTop,
-    LampBottom,
-    LampTop
+    RoomMiddle,
+    RoofLamp
   };
-  // Added to a point of the inside that is of the floor, and to one of a pier that is brighter.
+  // Added to a point that has another brightness or height, what it means depends on the point.
   static float constexpr kFloor = 0.25f;
+  // Added to the top of a rail for the lower edge of its coping.
+  static float constexpr kCoping = 0.4f;
 
   static float GetLayerDepth(float depth)
   {
@@ -410,7 +438,7 @@ private:
     return std::floor(depth / kRange) * kRange;
   }
 
-  using SideEdge = std::pair<glsl::vec2, SidePoint>;
+  using SideEdge = std::pair<glsl::vec2, float>;
 
   void SubmitSideQuad(glsl::vec2 const & p1, glsl::vec2 const & p2, float depth, SideEdge const & right,
                       SideEdge const & left)
@@ -653,10 +681,17 @@ void LineShape::Construct<SolidLineBuilder>(SolidLineBuilder & builder) const
       begin = end;
     }
 
-    if ((flag & 0x1) && m_params.m_hasFirstMouth)
-      builder.SubmitMouth(p1, tangent);
-    if ((flag & 0x2) && m_params.m_hasLastMouth)
-      builder.SubmitMouth(p2, -tangent);
+    auto const submitEnd = [&](glsl::vec2 const & p, glsl::vec2 const & inward)
+    {
+      if (m_params.m_sides == LineViewParams::Sides::Bridge)
+        builder.SubmitBridgeEnd(p, inward);
+      else
+        builder.SubmitMouth(p, inward);
+    };
+    if ((flag & 0x1) && m_params.m_hasFirstEnd)
+      submitEnd(p1, tangent);
+    if ((flag & 0x2) && m_params.m_hasLastEnd)
+      submitEnd(p2, -tangent);
 
     // Generate joins.
     if (flag & 0x1)  // p1 - first point

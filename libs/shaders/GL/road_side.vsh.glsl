@@ -53,11 +53,17 @@ const int kPierBottom = 16;
 const int kPierTop = 17;
 const int kRoomBottom = 18;
 const int kRoomTop = 19;
-const int kLampBottom = 20;
-const int kLampTop = 21;
+const int kRoomMiddle = 20;
+const int kRoofLamp = 21;
 
 const float kBridgeMetres = 1.0;
-const float kRailMetres = 0.5;
+// One brightness for a whole side: one that changes over it looks round.
+const float kDeckShade = 0.55;
+const float kRailShade = 0.8;
+const float kCopingShade = 1.3;
+// How much of the height of a rail is under its coping.
+const float kRailWallShare = 0.7;
+const float kRailMetres = 0.8;
 const float kBeamMetres = 2.0;
 const float kParapetMetres = 1.0;
 const float kFrameScale = 1.14;
@@ -78,8 +84,16 @@ const float kRoomDepth = 21000.0;
 const float kRoomNearDepth = 24500.0;
 const float kRoomNearDistance = 0.1;
 const float kLampDepth = 50.0;
-const float kRoomDarkness = 0.12;
+const float kRoomDarkness = 0.06;
 const float kRoomMetres = 5.0;
+const float kRoofMetres = 8.0;
+// From where on, and to where, the roof comes down, counted from the camera.
+const float kRoofHighTexels = 2.5;
+const float kRoofLowTexels = 10.0;
+// The road in it is under the route.
+const float kRoomFloorDepth = 8500.0;
+// Synchronized with road_side.fsh.glsl.
+const float kLampShade = 2.0;
 // How far beside the camera a tunnel can be to be the one around it, and how much more where it goes elsewhere.
 const float kRoomWidths = 1.8;
 const float kRoomTurnTexels = 60.0;
@@ -110,14 +124,16 @@ void main()
     // Up is negative, and a unit of the texels is half a metre.
     float metre = 2.0 * abs(u_terrainRow0.w);
     float depth = g_terrainUnder;
+    bool isRamp = a_position.z < kTerrainLayerDepth;
+    // The nearer of two sides is over the farther one: the two directions of a road are often beside each other.
+    float sideDepth = terrainRampDepth(a_position.z, u_terrainRow0, 2.0) + terrainRaisedDepth(depth) - 4.0 * pos.y;
     if (point >= kBridgeBottom && point <= kRailTop)
-      pos.z = (vec4(edgePos, a_position.z + terrainRaisedDepth(depth), 1.0) * u_projection).z;
+      pos.z = (vec4(edgePos, sideDepth, 1.0) * u_projection).z;
     if (point <= kWallAtGround)
     {
       // As deep as a road that is far from the ground: the round joins of this road have corners that are not seen, and
       // that would cut a wall whose depth changes along the ramp.
-      pos.z = (vec4(edgePos, terrainRampDepth(a_position.z, u_terrainRow0, 2.0) + terrainRaisedDepth(depth), 1.0) *
-               u_projection).z;
+      pos.z = (vec4(edgePos, sideDepth, 1.0) * u_projection).z;
       // The other direction of a road is mostly at the same height, and there is nothing between the two. So this is
       // the height beside: right behind the texels of this road.
       vec2 across = pos.xy - axis;
@@ -136,18 +152,26 @@ void main()
       if (groundZ < roadZ)
         v_shade = vec2(point == kWallAtGround ? 1.0 : 0.4, 1.0);
       else
-        v_shade = vec2(point == kWallAtGround ? 0.5 : 0.9, 1.0);
+        v_shade = vec2(kDeckShade, 1.0);
     }
     else if (point == kBridgeBottom)
     {
       z.x = max(roadZ, min(z.y, roadZ + kBridgeMetres * metre));
-      v_shade = vec2(0.5, 1.0);
+      v_shade = vec2(kDeckShade, 1.0);
     }
     else if (point <= kRailTop)
     {
+      // On a ramp they begin where it is well over the ground.
+      float kind = fract(a_normal.z);
       if (point == kRailTop)
-        z.x -= kRailMetres * metre;
-      v_shade = vec2(point == kRailTop ? 1.35 : 1.0, 1.0);
+      {
+        z.x -= (kind > 0.1 ? kRailWallShare : 1.0) * kRailMetres * metre * (isRamp ? smoothstep(0.5, 2.5, -depth) : 1.0);
+        v_shade = vec2(kind > 0.1 && kind < 0.3 ? kRailShade : kCopingShade, 1.0);
+      }
+      else
+      {
+        v_shade = vec2(kind > 0.1 ? kDeckShade : kRailShade, 1.0);
+      }
     }
     else if (point >= kRoomBottom && u_interpolation > 0.5)
     {
@@ -163,29 +187,39 @@ void main()
       mat2 toTexels = transpose(mat2(u_terrainRow0.xy, u_terrainRow1.xy));
       vec2 across = toTexels * (pos.xy - axis);
       vec2 fromAxis = toTexels * (eye.xy - axis);
-      vec2 way = normalize(toTexels * eye.xy);
+      vec2 way = -normalize(toTexels * eye.xy);
       float halfWidth = length(across);
       across /= max(halfWidth, 0.0001);
-      inside = abs(dot(fromAxis, across)) < kRoomWidths * halfWidth + kRoomTurnTexels * abs(dot(way, across));
-      float up = (1.0 + kRoomOverEye) * max(roadZ - eye.z, kRoomMetres * metre);
+      inside = abs(dot(fromAxis, across)) <
+               kRoomWidths * halfWidth * (point == kRoofLamp ? 2.0 : 1.0) + kRoomTurnTexels * abs(dot(way, across));
+      // Over the camera the roof is higher than it is, and ahead it comes down to its height.
+      float high = (1.0 + kRoomOverEye) * max(roadZ - eye.z, kRoomMetres * metre);
+      float low = min(high, min(kRoofMetres * metre, max(roadZ - z.y - kBeamMetres * metre, kRoomMetres * metre)));
+      float ahead = length(fromAxis) * step(0.0, -dot(fromAxis, way));
+      float up = mix(high, low, clamp((ahead - kRoofHighTexels) / (kRoofLowTexels - kRoofHighTexels), 0.0, 1.0));
       float roomZ = roadZ;
-      v_shade = vec2(0.6, 1.0);
-      if (point == kRoomTop)
+      bool isPanel = fract(a_normal.z) > 0.1;
+      if (point == kRoomBottom)
+      {
+        v_shade = vec2(isPanel ? 1.25 : 0.85, 1.0);
+      }
+      else if (point == kRoomMiddle)
+      {
+        roomZ -= 0.35 * low;
+        v_shade = vec2(isPanel ? 1.45 : 0.75, 1.0);
+      }
+      else
       {
         roomZ -= up;
-        v_shade.x = 0.25;
-      }
-      else if (point >= kLampBottom)
-      {
-        roomZ -= (point == kLampTop ? 0.44 : 0.4) * up;
-        v_shade.x = 1.7;
+        v_shade = vec2(point == kRoofLamp ? kLampShade : 0.5, 1.0);
       }
       if (inside)
       {
         insidePos = u_pivotTransform * vec4(pos.xy, roomZ, 1.0);
-        float lampDepth = point >= kLampBottom ? kLampDepth : 0.0;
-        float farZ = (vec4(edgePos, kRoomDepth + lampDepth, 1.0) * u_projection).z;
-        float nearZ = (vec4(edgePos, kRoomNearDepth + lampDepth, 1.0) * u_projection).z;
+        bool isFloor = point == kRoomBottom && !isPanel;
+        float lampDepth = point == kRoofLamp ? kLampDepth : 0.0;
+        float farZ = (vec4(edgePos, isFloor ? kRoomFloorDepth : kRoomDepth + lampDepth, 1.0) * u_projection).z;
+        float nearZ = (vec4(edgePos, isFloor ? kRoomFloorDepth : kRoomNearDepth + lampDepth, 1.0) * u_projection).z;
         insidePos.z = farZ * insidePos.w + (nearZ - farZ) * kRoomNearDistance;
         // The same as in applyPivotTransform(), for something that is over everything.
         if (u_terrainRow0.w > 0.0)
@@ -194,7 +228,7 @@ void main()
         insidePos.y = -insidePos.y;
         insidePos.z = 0.5 * (insidePos.z + insidePos.w);
 #endif
-        if (point < kLampBottom)
+        if (point != kRoofLamp)
           v_shade.x *= exp(-kRoomDarkness * max(insidePos.w, 0.0));
       }
       else

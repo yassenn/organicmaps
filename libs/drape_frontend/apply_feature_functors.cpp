@@ -798,11 +798,15 @@ void ApplyLineFeatureGeometry::ProcessRule(drule::LineRule const & lineRule, boo
 
     for (auto const & spline : m_clippedSplines)
     {
-      if (params.m_sides == LineViewParams::Sides::Tunnel)
+      using Sides = LineViewParams::Sides;
+      if (params.m_sides == Sides::Tunnel || params.m_sides == Sides::Bridge)
       {
         auto const & path = spline->GetPath();
-        params.m_hasFirstMouth = path.front().EqualDxDy(m_f.GetPoint(0), kMwmPointAccuracy);
-        params.m_hasLastMouth = path.back().EqualDxDy(m_f.GetPoint(m_f.GetPointsCount() - 1), kMwmPointAccuracy);
+        params.m_hasFirstEnd = path.front().EqualDxDy(m_f.GetPoint(0), kMwmPointAccuracy);
+        params.m_hasLastEnd = path.back().EqualDxDy(m_f.GetPoint(m_f.GetPointsCount() - 1), kMwmPointAccuracy);
+      }
+      if (params.m_sides == Sides::Tunnel)
+      {
         m_params.m_insertTunnel(spline, params);
         continue;
       }

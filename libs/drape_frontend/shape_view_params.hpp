@@ -99,9 +99,9 @@ struct LineViewParams : CommonViewParams
     Tunnel   // The mouths.
   };
   Sides m_sides = Sides::None;
-  /// Of a tunnel: whether there is a mouth at the ends of the line.
-  bool m_hasFirstMouth = false;
-  bool m_hasLastMouth = false;
+  /// Of a tunnel or a bridge: whether it ends where the line does. A line also ends at the border of a tile.
+  bool m_hasFirstEnd = false;
+  bool m_hasLastEnd = false;
   /// How much of the width of a solid line is what goes around the line over it: it does not grow with the map.
   float m_casingWidth = 0.0f;
 

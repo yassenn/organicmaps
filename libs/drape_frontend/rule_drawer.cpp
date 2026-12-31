@@ -627,15 +627,15 @@ void RuleDrawer::DrawTunnels()
   {
     auto const & path = spline->GetPath();
     innerPoints.insert(innerPoints.end(), path.begin() + 1, path.end() - 1);
-    if (params.m_hasFirstMouth)
+    if (params.m_hasFirstEnd)
     {
       ends.push_back({path.front(), path[1]});
-      flags.push_back(&params.m_hasFirstMouth);
+      flags.push_back(&params.m_hasFirstEnd);
     }
-    if (params.m_hasLastMouth)
+    if (params.m_hasLastEnd)
     {
       ends.push_back({path.back(), path[path.size() - 2]});
-      flags.push_back(&params.m_hasLastMouth);
+      flags.push_back(&params.m_hasLastEnd);
     }
   }
   auto const isMouth = FindTunnelMouths(ends, innerPoints);

@@ -1885,8 +1885,11 @@ bool FrontendRenderer::IsInTunnel(ScreenBase const & modelView) const
 
 double FrontendRenderer::GetRouteHiddenInTunnels(ScreenBase const & modelView)
 {
-  // In a tunnel the driver needs the line.
-  if (m_frameValues.m_terrainRow0.w == 0.0f || m_frameValues.m_isInTunnel || IsMarkerInTunnel())
+  // In a tunnel the driver needs the line: nothing of it is hidden, but its depth is the one between the road and the
+  // walls, see terrainRouteDepth() in shaders_lib.glsl.
+  if (m_frameValues.m_isInTunnel)
+    return 0.001;
+  if (m_frameValues.m_terrainRow0.w == 0.0f || IsMarkerInTunnel())
     return 0.0;
   // From afar the mouths are not drawn, and the line should not have gaps.
   return math::Clamp(GetZoomLevel(modelView.GetScale()) - kRampsZoomLevel, 0.0, 1.0);
@@ -1906,9 +1909,9 @@ void FrontendRenderer::RenderRouteLayer(ScreenBase const & modelView)
     m_routeRenderer->SetMarkerDistanceBehind(m_isMarkerOnRoute ? m_myPositionController->GetDistanceBehindUpdate()
                                                                : 0.0);
     m_routeRenderer->SetHiddenInTunnels(GetRouteHiddenInTunnels(modelView));
-    // The traffic and the buildings leave a depth that does not fit, and in a tunnel the walls are over the whole map.
+    // The traffic and the buildings leave a depth that does not fit. In a tunnel they are not drawn.
     if (!m_routeRenderer->NeedsMapDepth() || !m_buildingsFramebuffer->IsSupported() ||
-        m_trafficRenderer->HasRenderData() || m_frameValues.m_isInTunnel)
+        (m_trafficRenderer->HasRenderData() && !m_frameValues.m_isInTunnel))
       m_context->Clear(dp::ClearBits::DepthBit, dp::kClearBitsStoreAll);
     m_routeRenderer->RenderRoute(m_context, make_ref(m_gpuProgramManager), modelView,
                                  m_trafficRenderer->HasRenderData(), m_frameValues);
