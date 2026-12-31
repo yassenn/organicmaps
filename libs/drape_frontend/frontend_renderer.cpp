@@ -2494,6 +2494,11 @@ void FrontendRenderer::CorrectScalePoint(m2::PointD & pt1, m2::PointD & pt2) con
   m_myPositionController->CorrectScalePoint(pt1, pt2);
 }
 
+void FrontendRenderer::OnScaleChosen(double scale)
+{
+  m_myPositionController->OnScaleChosen(scale);
+}
+
 void FrontendRenderer::OnScaleEnded()
 {
   m_myPositionController->ScaleEnded();

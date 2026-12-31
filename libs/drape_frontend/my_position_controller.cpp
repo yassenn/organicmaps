@@ -54,6 +54,8 @@ double const kMaxTimeInBackgroundSec = 60.0 * 60 * 30;  // 30 hours before start
 double const kMaxNotFollowRoutingTimeSec = 20.0;
 double const kMaxUpdateLocationInvervalSec = 30.0;
 double const kMaxBlockAutoZoomTimeSec = 10.0;
+// A pinch on a car screen comes as scrolls and scales together, and the scroll ends the following first.
+double const kPinchAfterScrollSec = 1.0;
 
 int const kZoomThreshold = 10;
 int const kMaxScaleZoomLevel = 16;
@@ -162,6 +164,8 @@ MyPositionController::MyPositionController(Params && params, ref_ptr<DrapeNotifi
   , m_oldPosition(m2::PointD::Zero())
   , m_oldDrawDirection(0.0)
   , m_enablePerspectiveInRouting(false)
+  , m_chosenWidths(params.m_chosenWidths)
+  , m_chosenWidthsCallback(std::move(params.m_chosenWidthsCallback))
   , m_enableAutoZoomInRouting(params.m_isAutozoomEnabled)
   , m_autoScale2d(GetScreenScale(kDefaultAutoZoom))
   , m_autoScale3d(m_autoScale2d)
@@ -276,6 +280,33 @@ void MyPositionController::ScaleStarted()
   ResetBlockAutoZoomTimer();
 }
 
+void MyPositionController::OnScaleChosen(double scale)
+{
+  bool const isPinchAfterScroll = m_mode == location::NotFollow && m_scrolledAwayTimer &&
+                                  m_scrolledAwayTimer->ElapsedSeconds() < kPinchAfterScrollSec;
+  // A look around or at the whole route does not change how the driving is seen.
+  if (!m_isInRouting || !m_enableAutoZoomInRouting || m_isRouteOverview ||
+      (m_mode != location::FollowAndRotate && !isPinchAfterScroll))
+  {
+    return;
+  }
+
+  double const scaleOfMeter = GetScaleOfMeter();
+  if (scaleOfMeter <= 0.0)
+    return;
+  if (isPinchAfterScroll)
+    m_scrolledAwayTimer->Reset();
+  ChosenWidth() = scale / scaleOfMeter;
+  m_isChosenWidthUnsaved = true;
+}
+
+void MyPositionController::SaveChosenWidths()
+{
+  m_isChosenWidthUnsaved = false;
+  if (m_chosenWidthsCallback)
+    m_chosenWidthsCallback(m_chosenWidths);
+}
+
 void MyPositionController::ScaleEnded()
 {
   m_needBlockAnimation = false;
@@ -317,7 +348,11 @@ void MyPositionController::Scrolled(m2::PointD const & distance)
     return;
 
   if (distance.Length() > 0)
+  {
+    if (m_isInRouting && m_mode == location::FollowAndRotate)
+      m_scrolledAwayTimer.emplace();
     StopLocationFollow();
+  }
 
   UpdateViewport(kDoNotChangeZoom);
 }
@@ -660,11 +695,15 @@ void MyPositionController::AdvancePitch(double elapsedSeconds)
 
 bool MyPositionController::UpdateViewportWithAutoZoom()
 {
-  // The chase view keeps its distance at every speed, standing too.
-  double const autoScale =
-      IsChaseView() ? GetChaseScale() : (m_enablePerspectiveInRouting ? m_autoScale3d : m_autoScale2d);
+  // The chase view and a zoom chosen by hand keep their distance at every speed, standing too.
+  bool const isChosen = HasChosenWidth();
+  double autoScale = m_enablePerspectiveInRouting ? m_autoScale3d : m_autoScale2d;
+  if (isChosen)
+    autoScale = GetScaleOfWidth(ChosenWidth());
+  else if (IsChaseView())
+    autoScale = GetChaseScale();
   if (autoScale > 0.0 && m_mode == location::FollowAndRotate && m_isInRouting && m_enableAutoZoomInRouting &&
-      !m_needBlockAutoZoom)
+      (isChosen || !m_needBlockAutoZoom))
   {
     ChangeModelView(autoScale, m_position, m_drawDirection, GetRoutingRotationPixelCenter());
     return true;
@@ -752,7 +791,12 @@ void MyPositionController::ChangeMode(location::EMyPositionMode newMode)
     ResetBlockAutoZoomTimer();
 
   if (newMode == location::FollowAndRotate)
+  {
     m_isRouteOverview = false;
+    // Back to the zoom chosen by hand, standing too.
+    if (m_mode != newMode && HasChosenWidth())
+      m_isDirtyAutoZoom = true;
+  }
 
   m_mode = newMode;
   // The map does not go there any more.
@@ -997,6 +1041,13 @@ void MyPositionController::EnablePerspectiveInRouting(bool enablePerspective)
 void MyPositionController::SetThirdPersonView(bool isEnabled, double viewWidthMeters)
 {
   bool const wasChaseView = IsChaseView();
+  // Another distance in the settings replaces the one chosen by hand. The first call only brings the saved settings.
+  if (m_isThirdPersonViewSet && viewWidthMeters != m_chaseViewWidthMeters)
+  {
+    m_chosenWidths.m_chase = 0.0;
+    SaveChosenWidths();
+  }
+  m_isThirdPersonViewSet = true;
   m_isThirdPersonView = isEnabled;
   m_chaseViewWidthMeters = viewWidthMeters;
   if (IsChaseView())
@@ -1037,14 +1088,21 @@ int MyPositionController::TakeZoomAfterChase(int zoomLevel)
   return isLeft && zoomLevel == kDoNotChangeZoom ? kAfterChaseZoom : zoomLevel;
 }
 
-double MyPositionController::GetChaseScale() const
+double MyPositionController::GetScaleOfMeter() const
 {
   if (m_horizontalAccuracy <= 0.0 || m_pixelRect.SizeX() <= 0.0)
     return kUnknownAutoZoom;
   double const mercatorPerMeter = m_errorRadius / m_horizontalAccuracy;
+  return mercatorPerMeter / m_pixelRect.SizeX();
+}
+
+double MyPositionController::GetScaleOfWidth(double widthMeters) const
+{
+  double const scaleOfMeter = GetScaleOfMeter();
+  if (scaleOfMeter <= 0.0)
+    return kUnknownAutoZoom;
   // Not closer than the map can be brought, or the view would not change at all.
-  return std::max(mercatorPerMeter * m_chaseViewWidthMeters / m_pixelRect.SizeX(),
-                  GetScreenScale(scales::GetUpperStyleScale() + kMagnifiedScales - 0.5));
+  return std::max(scaleOfMeter * widthMeters, GetScreenScale(scales::GetUpperStyleScale() + kMagnifiedScales - 0.5));
 }
 
 AutoTilt MyPositionController::GetAutoTilt() const
@@ -1060,6 +1118,9 @@ void MyPositionController::EnableAutoZoomInRouting(bool enableAutoZoom)
 {
   bool const wasChaseView = IsChaseView();
   m_enableAutoZoomInRouting = enableAutoZoom;
+  // The way back to the automatic zoom.
+  m_chosenWidths = {};
+  SaveChosenWidths();
   ResetBlockAutoZoomTimer();
   if (wasChaseView && !IsChaseView())
     LeaveChaseScale();
@@ -1079,8 +1140,8 @@ void MyPositionController::ActivateRouting(int zoomLevel, bool enableAutoZoom, b
     ChangeModelView(m_position, m_isDirectionAssigned ? m_drawDirection : 0.0, GetRoutingRotationPixelCenter(),
                     zoomLevel, [this](ref_ptr<Animation> anim)
     {
-      // Into the chase view from there, standing too, when nothing else would ask for it.
-      if (!(IsChaseView() && UpdateViewportWithAutoZoom()))
+      // Into the chase view or to the chosen zoom from there, standing too, when nothing else would ask for it.
+      if (!((IsChaseView() || HasChosenWidth()) && UpdateViewportWithAutoZoom()))
         UpdateViewport(kDoNotChangeZoom);
     });
     ResetRoutingNotFollowTimer();
@@ -1095,6 +1156,8 @@ void MyPositionController::DeactivateRouting()
   if (m_isInRouting)
   {
     bool const wasChaseView = IsChaseView();
+    if (m_isChosenWidthUnsaved)
+      SaveChosenWidths();
     m_isInRouting = false;
     m_isArrowGluedInRouting = false;
     m_targetPitch = 0.0;
@@ -1146,7 +1209,11 @@ void MyPositionController::CheckBlockAutoZoom()
     if (m_blockAutoZoomTimer.ElapsedSeconds() >= kMaxBlockAutoZoomTimeSec)
     {
       m_needBlockAutoZoom = false;
-      m_isDirtyAutoZoom = true;
+      // The chosen zoom did not wait for it.
+      m_isDirtyAutoZoom = m_isDirtyAutoZoom || !HasChosenWidth();
+      // Not at every step of a pinch: it writes a file.
+      if (m_isChosenWidthUnsaved)
+        SaveChosenWidths();
     }
   }
 }

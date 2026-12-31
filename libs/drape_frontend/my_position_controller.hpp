@@ -49,6 +49,14 @@ public:
                                  m2::PointD const & pxZero, TAnimationCreator const & parallelAnimCreator) = 0;
   };
 
+  /// The zoom chosen by hand while a route is followed, in metres across the screen, not positive when there is none.
+  /// The chase view is many times closer than the driving view, so each has its own.
+  struct ChosenWidths
+  {
+    double m_driving = 0.0;
+    double m_chase = 0.0;
+  };
+
   struct Params
   {
     Params(location::EMyPositionMode initMode, double timeInBackground, Hints const & hints, bool isRoutingActive,
@@ -67,6 +75,9 @@ public:
     bool m_isRoutingActive;
     bool m_isAutozoomEnabled;
     location::TMyPositionModeChanged m_myPositionModeCallback;
+    /// The distances the user chose by hand before, see OnScaleChosen(), and who saves the new ones.
+    ChosenWidths m_chosenWidths;
+    std::function<void(ChosenWidths const &)> m_chosenWidthsCallback;
   };
 
   MyPositionController(Params && params, ref_ptr<DrapeNotifier> notifier);
@@ -87,6 +98,9 @@ public:
   void DragEnded(m2::PointD const & distance);
 
   void ScaleStarted();
+  /// The user zoomed by hand to the |scale|. While a route is followed with the automatic zoom, it is kept from now on
+  /// instead of the automatic one, until the user zooms again or changes the settings of the zoom.
+  void OnScaleChosen(double scale);
   void ScaleEnded();
 
   void TiltStarted();
@@ -127,7 +141,7 @@ public:
   /// keep it farther for a while, and it is the driving view then.
   bool IsChaseScale() const;
   /// The scale of the chase view, not positive while unknown.
-  double GetChaseScale() const;
+  double GetChaseScale() const { return GetScaleOfWidth(m_chaseViewWidthMeters); }
 
   void StopLocationFollow();
   void NextMode(ScreenBase const & screen);
@@ -182,6 +196,13 @@ private:
 
   void UpdateViewport(int zoomLevel);
   bool UpdateViewportWithAutoZoom();
+  /// The scale with a metre across the screen, not positive while unknown.
+  double GetScaleOfMeter() const;
+  /// The scale with so many metres across the screen, not positive while unknown.
+  double GetScaleOfWidth(double widthMeters) const;
+  double & ChosenWidth() { return IsChaseView() ? m_chosenWidths.m_chase : m_chosenWidths.m_driving; }
+  bool HasChosenWidth() const { return (IsChaseView() ? m_chosenWidths.m_chase : m_chosenWidths.m_driving) > 0.0; }
+  void SaveChosenWidths();
   m2::PointD GetRotationPixelCenter() const;
 
   void CreateAnim(m2::PointD const & oldPos, double oldAzimut, ScreenBase const & screen, double minDuration);
@@ -241,6 +262,10 @@ private:
   bool m_isRouteOverview = false;
   bool m_isThirdPersonView = false;
   double m_chaseViewWidthMeters = 12.0;
+  bool m_isThirdPersonViewSet = false;
+  ChosenWidths m_chosenWidths;
+  std::function<void(ChosenWidths const &)> m_chosenWidthsCallback;
+  bool m_isChosenWidthUnsaved = false;
   double m_screenScale = 0.0;
   // The chase view ended while the map was not following: its scale is left at the next return to the position.
   bool m_isChaseScaleLeft = false;
@@ -251,6 +276,8 @@ private:
   base::Timer m_lastGPSBearingTimer;
   base::Timer m_routingNotFollowTimer;
   bool m_blockRoutingNotFollowTimer = false;
+  // Since a scroll ended the following of a route.
+  std::optional<base::Timer> m_scrolledAwayTimer;
   base::Timer m_blockAutoZoomTimer;
   base::Timer m_updateLocationTimer;
   double m_lastLocationTimestamp;

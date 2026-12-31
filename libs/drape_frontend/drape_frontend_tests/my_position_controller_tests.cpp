@@ -20,6 +20,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <utility>
 
 namespace my_position_controller_tests
 {
@@ -447,6 +449,107 @@ UNIT_CLASS_TEST(VisualParamsFixture, ChaseView_StartAndReturn)
   listener.m_zoomLevel = 0;
   controller.DeactivateRouting();
   TEST_EQUAL(listener.m_zoomLevel, 17, ());
+}
+
+// The zoom chosen by hand replaces the automatic one, which comes back only by the settings.
+UNIT_CLASS_TEST(VisualParamsFixture, ChosenZoom_KeptUntilTheUserChangesIt)
+{
+  using Widths = df::MyPositionController::ChosenWidths;
+  double constexpr kChosen = 0.7e-5;
+  auto const screen = MakeScreen(1.0e-5, df::AutoTilt::Flat);
+  Widths saved;
+  ViewListener listener;
+  auto const makeController = [&](Widths const & widths)
+  {
+    df::MyPositionController::Params params(location::FollowAndRotate, 0.0 /* timeInBackground */, {},
+                                            false /* isRoutingActive */, true /* isAutozoomEnabled */, {});
+    params.m_chosenWidths = widths;
+    params.m_chosenWidthsCallback = [&saved](Widths const & w) { saved = w; };
+    auto controller = std::make_unique<df::MyPositionController>(std::move(params), nullptr);
+    controller->SetListener(make_ref(&listener));
+    controller->EnablePerspectiveInRouting(true);
+    controller->SetThirdPersonView(false, 12.0);
+    controller->OnUpdateScreen(screen);
+    controller->OnLocationUpdate(MakeFix(1.0, 20.0), true /* isNavigable */, screen);
+    return controller;
+  };
+  double time = 1.0;
+  auto const scaleAt = [&](df::MyPositionController & controller, double speed)
+  {
+    listener.m_autoScale = 0.0;
+    controller.OnLocationUpdate(MakeFix(++time, speed), true /* isNavigable */, screen);
+    controller.FollowPosition();
+    return listener.m_autoScale;
+  };
+  auto const activate = [](df::MyPositionController & controller)
+  { controller.ActivateRouting(17 /* zoomLevel */, true /* enableAutoZoom */, true /* isArrowGlued */); };
+
+  auto controller = makeController({});
+  // Not without a route.
+  controller->OnScaleChosen(kChosen);
+  activate(*controller);
+  double const slow = scaleAt(*controller, 20.0);
+  TEST_GREATER(scaleAt(*controller, 120.0), 2.0 * slow, ());
+
+  controller->OnScaleChosen(kChosen);
+  controller->ResetBlockAutoZoomTimer();
+  for (double const speed : {0.0, 20.0, 120.0})
+    TEST_ALMOST_EQUAL_ABS(scaleAt(*controller, speed), kChosen, 1e-9, (speed));
+
+  // The route is built again.
+  activate(*controller);
+  TEST_ALMOST_EQUAL_ABS(scaleAt(*controller, 60.0), kChosen, 1e-9, ());
+
+  // A zoom of a map dragged away long ago is a look around.
+  controller->StopLocationFollow();
+  controller->OnScaleChosen(10.0 * kChosen);
+  controller->NextMode(screen);
+  listener.m_autoScale = 0.0;
+  controller->FollowPosition();
+  TEST_ALMOST_EQUAL_ABS(listener.m_autoScale, kChosen, 1e-9, ("At once, standing too"));
+
+  // But a pinch that comes as a scroll first is one of the driving view.
+  controller->Scrolled({5.0, 5.0});
+  TEST_EQUAL(controller->GetCurrentMode(), location::NotFollow, ());
+  controller->OnScaleChosen(2.0 * kChosen);
+  controller->NextMode(screen);
+  TEST_ALMOST_EQUAL_ABS(scaleAt(*controller, 60.0), 2.0 * kChosen, 1e-9, ());
+
+  // The chase view has its own.
+  controller->SetThirdPersonView(true, 12.0);
+  TEST(controller->IsChaseView(), ());
+  double const closeUp = 2.0 * controller->GetChaseScale();
+  controller->OnScaleChosen(closeUp);
+  TEST_ALMOST_EQUAL_ABS(scaleAt(*controller, 60.0), closeUp, 1e-3 * closeUp, ());
+  controller->SetThirdPersonView(false, 12.0);
+  TEST_ALMOST_EQUAL_ABS(scaleAt(*controller, 60.0), 2.0 * kChosen, 1e-9, ());
+
+  // The next route, and after the start of the app.
+  TEST_EQUAL(saved.m_driving, 0.0, ());
+  controller->DeactivateRouting();
+  TEST_GREATER(saved.m_driving, 0.0, ());
+  TEST_GREATER(saved.m_chase, 0.0, ());
+  activate(*controller);
+  TEST_ALMOST_EQUAL_ABS(scaleAt(*controller, 60.0), 2.0 * kChosen, 1e-9, ());
+
+  controller = makeController(saved);
+  activate(*controller);
+  TEST_ALMOST_EQUAL_ABS(scaleAt(*controller, 60.0), 2.0 * kChosen, 1e-9, ());
+  // Another distance in the settings of the chase view.
+  controller->SetThirdPersonView(true, 12.0);
+  TEST_ALMOST_EQUAL_ABS(scaleAt(*controller, 60.0), closeUp, 1e-3 * closeUp, ());
+  controller->SetThirdPersonView(true, 20.0);
+  TEST_EQUAL(saved.m_chase, 0.0, ());
+  TEST_GREATER(saved.m_driving, 0.0, ());
+  scaleAt(*controller, 60.0);
+  TEST_GREATER(controller->GetChaseScale(), 0.0, ());
+
+  // The setting of the automatic zoom, off and on.
+  controller->SetThirdPersonView(false, 20.0);
+  controller->EnableAutoZoomInRouting(false);
+  controller->EnableAutoZoomInRouting(true);
+  TEST_EQUAL(saved.m_driving, 0.0, ());
+  TEST_EQUAL(scaleAt(*controller, 60.0), 0.0, ("Waits after a change of the settings"));
 }
 
 // The automatic zoom gets into the chase view, a hundred times closer, in seconds, and small steps take as before.

@@ -1463,11 +1463,11 @@ public:
       Frame();
   }
 
-  void StartNavigation()
+  void StartNavigation(bool enableAutoZoom = false)
   {
     if (!m_controller.IsInRouting())
       Send<ManualTiltEvent>(ManualTiltEvent::Action::Reset);
-    m_controller.ActivateRouting(17, false /* enableAutoZoom */, true /* isArrowGlued */);
+    m_controller.ActivateRouting(17, enableAutoZoom, true /* isArrowGlued */);
     Wait(2.0);
   }
 
@@ -1490,7 +1490,9 @@ public:
     Map::OnScaleStarted();
     m_controller.ScaleStarted();
   }
+  void OnScaleChosen(double scale) override { m_controller.OnScaleChosen(scale); }
   void OnScaleEnded() override { m_controller.ScaleEnded(); }
+  void OnAnimatedScaleEnded() override { m_controller.ResetBlockAutoZoomTimer(); }
   void OnRotated() override { m_controller.Rotated(); }
   void OnTiltStarted() override
   {
@@ -1619,5 +1621,61 @@ UNIT_CLASS_TEST(PhoneFixture, Tilt_StatesOfFreeMap)
     }
   }
   TEST(failed.empty(), (failed));
+}
+
+// The buttons and the fingers while a route is followed: the map stays at the scale they brought it to.
+UNIT_CLASS_TEST(PhoneFixture, ChosenZoom_StaysWhileDriving)
+{
+  for (bool const isChaseView : {false, true})
+  {
+    FreeMap map(location::FollowAndRotate, kStreetScale);
+    map.m_controller.EnablePerspectiveInRouting(true);
+    map.m_controller.SetThirdPersonView(isChaseView, 12.0);
+    map.StartNavigation(true /* enableAutoZoom */);
+    map.Wait(6.0);
+    double const automatic = map.Screen().GetScale();
+    if (isChaseView)
+      TEST_ALMOST_EQUAL_ABS(automatic / map.m_controller.GetChaseScale(), 1.0, 0.01, ());
+
+    // Presses of the button, some in the middle of the moves of the map.
+    double expected = automatic;
+    for (int i = 0; i < 3; ++i)
+    {
+      map.Add<df::ScaleEvent>(0.5, kScreenCenter, true /* isAnim */);
+      map.Wait(0.95);
+      expected *= 2.0;
+      TEST_ALMOST_EQUAL_ABS(map.Screen().GetScale() / expected, 1.0, 0.02, (isChaseView, i));
+    }
+    map.Wait(20.0);
+    TEST_ALMOST_EQUAL_ABS(map.Screen().GetScale() / expected, 1.0, 0.02, (isChaseView));
+
+    // A pinch.
+    map.Down({{400, 1200}, {700, 1200}});
+    map.Move({-150, 0}, {150, 0});
+    double const pinched = map.Screen().GetScale();
+    TEST_LESS(pinched, 0.7 * expected, ());
+    map.Up();
+    map.Wait(20.0);
+    TEST_EQUAL(map.m_controller.GetCurrentMode(), location::FollowAndRotate, ());
+    TEST_ALMOST_EQUAL_ABS(map.Screen().GetScale() / pinched, 1.0, 0.02, (isChaseView));
+
+    // A look at the whole route and back.
+    map.m_controller.NextMode(map.Screen());
+    TEST_EQUAL(map.m_controller.GetCurrentMode(), location::Follow, ());
+    map.Wait(2.0);
+    map.Add<df::ScaleEvent>(0.1, kScreenCenter, true /* isAnim */);
+    map.Wait(2.0);
+    TEST_GREATER(map.Screen().GetScale(), 2.0 * pinched, ());
+    map.m_controller.NextMode(map.Screen());
+    map.Wait(10.0);
+    TEST_ALMOST_EQUAL_ABS(map.Screen().GetScale() / pinched, 1.0, 0.02, (isChaseView));
+
+    // The next route.
+    map.EndNavigation();
+    map.StartNavigation(true /* enableAutoZoom */);
+    map.Wait(8.0);
+    TEST_ALMOST_EQUAL_ABS(map.Screen().GetScale() / pinched, 1.0, 0.02, (isChaseView));
+    map.EndNavigation();
+  }
 }
 }  // namespace tilt_tests

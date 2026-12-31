@@ -442,6 +442,9 @@ bool UserEventStream::OnSetScale(ref_ptr<ScaleEvent> scaleEvent)
       if (m_listener)
         m_listener->OnAnimatedScaleEnded();
     });
+    Animation::PropertyValue target;
+    if (m_listener && anim->GetTargetProperty(Animation::Object::MapPlane, Animation::ObjectProperty::Scale, target))
+      m_listener->OnScaleChosen(target.m_valueD);
 
     m_animationSystem.CombineAnimation(std::move(anim));
     return false;
@@ -451,7 +454,10 @@ bool UserEventStream::OnSetScale(ref_ptr<ScaleEvent> scaleEvent)
 
   m_navigator.Scale(scaleCenter, factor);
   if (m_listener)
+  {
+    m_listener->OnScaleChosen(GetCurrentScreen().GetScale());
     m_listener->OnAnimatedScaleEnded();
+  }
 
   return true;
 }
@@ -1424,6 +1430,7 @@ void UserEventStream::EndScale(Touch const & t1, Touch const & t2)
   if (m_listener)
   {
     m_listener->CorrectScalePoint(touch1, touch2);
+    m_listener->OnScaleChosen(GetCurrentScreen().GetScale());
     m_listener->OnScaleEnded();
   }
 
@@ -1681,7 +1688,10 @@ void UserEventStream::EndDoubleTapAndHold(Touch const & touch)
   ASSERT_EQUAL(m_state, STATE_DOUBLE_TAP_HOLD, ());
   m_state = STATE_EMPTY;
   if (m_listener)
+  {
+    m_listener->OnScaleChosen(GetCurrentScreen().GetScale());
     m_listener->OnScaleEnded();
+  }
 }
 
 bool UserEventStream::IsInUserAction() const
