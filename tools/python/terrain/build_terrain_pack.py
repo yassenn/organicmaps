@@ -93,12 +93,12 @@ class Copernicus:
                                                                'W' if lon < 0 else 'E', abs(lon))
       for attempt in range(5):
         try:
-          with rasterio.open(self.URL.format(name)) as source:
+          with rasterio.Env(GDAL_HTTP_MAX_RETRY=5, GDAL_HTTP_RETRY_DELAY=2), rasterio.open(self.URL.format(name)) as source:
             metres = source.read(1, out_shape=(self.SIDE, self.SIDE), resampling=rasterio.enums.Resampling.average)
           square = np.clip(np.round(np.nan_to_num(metres) * 10.0), 0, 65535).astype(np.uint16)
           break
         except rasterio.errors.RasterioIOError as e:
-          # There are no files for the squares without land.
+          # There are no files for the squares without land. Nor for Armenia and Azerbaijan: not for a bbox with them.
           if '404' in str(e):
             square = np.zeros((0, 0), np.uint16)
             break
