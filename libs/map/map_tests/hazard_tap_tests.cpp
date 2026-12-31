@@ -43,7 +43,8 @@ UNIT_TEST(HazardTap_OnlyCamerasOpenACard)
     auto const mark = Mark({5.0, 5.0}, type);
     auto finder = Tap();
     finder(mark);
-    bool const isCamera = type == Type::FixedCamera || type == Type::MobileCamera || type == Type::RedLightCamera;
+    bool const isCamera = type == Type::FixedCamera || type == Type::MobileCamera || type == Type::RedLightCamera ||
+                          type == Type::WatchedStretch;
     TEST_EQUAL(finder.GetBest() != nullptr, isCamera, (t));
   }
 }

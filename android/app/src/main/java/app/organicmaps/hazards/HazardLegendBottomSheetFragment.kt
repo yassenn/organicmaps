@@ -75,7 +75,7 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
             when (val row = rows[position]) {
                 is HazardLegendRow.Type -> {
                     holder as RowHolder
-                    holder.icon.setImageResource(HazardSigns.of(row.type, isMoroccan))
+                    holder.icon.setImageResource(signOf(row.type))
                     holder.name.setText(HazardLegendRows.nameOf(row.type))
                     holder.meaning.setText(HazardLegendRows.meaningOf(row.type))
                     // Spoken phrase in typographic quotes; the words are the voice words.
@@ -105,6 +105,10 @@ class HazardLegendBottomSheetFragment : BottomSheetDialogFragment() {
                 is HazardLegendRow.Note -> (holder as TextHolder).text.setText(row.text)
             }
         }
+
+        /** The official radar zones, which that row is about, are Moroccan. */
+        private fun signOf(type: HazardType): Int =
+            HazardSigns.of(type, isMoroccan || type == HazardType.POSSIBLE_RADAR)
 
         override fun getItemCount(): Int = rows.size
 

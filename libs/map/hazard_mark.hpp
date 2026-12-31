@@ -37,8 +37,16 @@ public:
     PossibleRadar,
     // Only on a planned route, for the truck entered in the settings: a limit it exceeds, and a
     // bridge whose height nobody recorded.
-    TruckLimit,
+    NoTrucks,
     BridgeWithoutHeight,
+    MaxHeight,
+    MaxWeight,
+    MaxAxleWeight,
+    MaxLength,
+    MaxWidth,
+    UnsuitableForTrucks,
+    // A Spanish stretch watched by mobile radar, helicopter or drone: a mobile camera with its own sign.
+    WatchedStretch,
     Count
   };
 

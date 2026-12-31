@@ -31,7 +31,20 @@ object HazardSigns {
   /** The sign for [hazard] as the map shows it. */
   @JvmStatic
   @DrawableRes
-  fun of(hazard: Hazard): Int = of(WatchedZone.shownType(hazard), isMoroccan(hazard.lat, hazard.lon))
+  fun of(hazard: Hazard): Int =
+    of(if (isWatchedStretch(hazard)) HazardType.POSSIBLE_RADAR else WatchedZone.shownType(hazard), isMoroccan(hazard.lat, hazard.lon))
+
+  /** The sign for [warning]. */
+  @JvmStatic
+  @DrawableRes
+  fun of(warning: HazardWarning): Int {
+    val isStretch = warning.type == HazardType.MOBILE_CAMERA && warning.zoneKm != null
+    return of(if (isStretch) HazardType.POSSIBLE_RADAR else warning.type, warning.isMoroccan)
+  }
+
+  /** A stretch watched by mobile radar, helicopter or drone has the orange sign, not the one of a radar at a known place. */
+  @JvmStatic
+  fun isWatchedStretch(hazard: Hazard): Boolean = hazard.type == HazardType.MOBILE_CAMERA && WatchedZone.isZone(hazard)
 
   /**
    * Whether the signs there are Moroccan. Rough borders are enough to choose a picture: Ceuta, Melilla and

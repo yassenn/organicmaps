@@ -229,6 +229,15 @@ def signs(letters):
     s["police"] = round_sign() + [fill(box(17, 45.5, 66, 9), BLACK), letters.text("POLICE", 50, 40.5, 11, BLACK),
                                   letters.text("STOP", 50, 71, 11.5, BLACK)]
     s["truck_limit"] = round_sign() + moved(truck_side(BLACK), 0.95, 21.5, 37)
+    # Truck limits on the map, which can't draw the number; the cards draw these signs with it (RoadSignDrawable).
+    up, left = "M41,16.5H59L50,29.5ZM41,83.5H59L50,70.5Z", "M16.5,41V59L28.5,50ZM83.5,41V59L71.5,50Z"
+    s["max_height"] = round_sign() + [fill(up, BLACK), letters.text("m", 50, 60, 26, BLACK)]
+    s["max_width"] = round_sign() + [fill(left, BLACK), letters.text("m", 50, 60, 26, BLACK)]
+    s["max_length"] = round_sign() + moved(truck_side(BLACK), 0.8, 26, 26) + [
+        fill("M19,68L29,61.5V74.5ZM81,68L71,61.5V74.5ZM28,66.2H72V69.8H28Z", BLACK)]
+    s["max_weight"] = round_sign() + [letters.text("t", 50, 67, 38, BLACK)]
+    s["max_axle_weight"] = round_sign() + [letters.text("t", 50, 47, 24, BLACK), fill(
+        "M32,55H40V64H44A6.5,6.5 0 0,1 56,64H60V55H68V78H60V69H56A6.5,6.5 0 0,1 44,69H40V78H32Z", BLACK)]
     s["surveillance"] = [fill(box(8, 2, 84, 96, 6), WHITE), fill(box(9.8, 3.8, 80.4, 92.4, 5), BLACK),
                          fill(box(12.6, 6.6, 74.8, 86.8, 3), "#FFD400")] + moved(cctv(BLACK), 1.05, 16, 22)
 
@@ -298,6 +307,7 @@ def arabic_radar(cx, y):
 MAP_DP = 36
 MAP_NAME = "scar-sign-"
 NOT_ON_MAP = {"motorway", "town"}
+ONLY_ON_MAP = ("truck_limit", "max_height", "max_width", "max_length", "max_weight", "max_axle_weight")
 
 
 def svg(shapes, dp):
@@ -393,7 +403,8 @@ def main():
     for name, shapes in drawn.items():
         for theme in ("light", "dark") if name not in NOT_ON_MAP else ():
             (ROOT / f"data/styles/default/{theme}/symbols/{MAP_NAME}{name}.svg").write_text(svg(shapes, MAP_DP))
-        (ROOT / f"android/libs/hazards/src/main/res/drawable/scar_sign_{name}.xml").write_text(vector(shapes, name))
+        if name not in ONLY_ON_MAP:
+            (ROOT / f"android/libs/hazards/src/main/res/drawable/scar_sign_{name}.xml").write_text(vector(shapes, name))
     if args.atlas:
         for folder in sorted((ROOT / "data/symbols").glob("*/*")):
             if (folder / "symbols.xml").exists():

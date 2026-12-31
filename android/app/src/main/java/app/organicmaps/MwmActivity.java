@@ -94,7 +94,6 @@ import app.scarpirates.hazards.HazardMapLayer;
 import app.scarpirates.hazards.HazardReporter;
 import app.scarpirates.hazards.HazardSettings;
 import app.scarpirates.hazards.HazardStore;
-import app.scarpirates.hazards.HazardSigns;
 import app.scarpirates.hazards.HazardType;
 import app.scarpirates.hazards.ReportPosition;
 import app.scarpirates.nearby.NearbyMapLayer;
@@ -156,6 +155,29 @@ import app.organicmaps.widget.FreeDriveSpeedPanel;
 import app.organicmaps.widget.RoadClosureFeeder;
 import app.organicmaps.widget.placepage.PlacePageController;
 import app.organicmaps.widget.placepage.PlacePageViewModel;
+import app.scarpirates.drive.DriveStyle;
+import app.scarpirates.drive.LatLon;
+import app.scarpirates.drive.RandomDrive;
+import app.scarpirates.drive.RandomDriveFit;
+import app.scarpirates.drive.RoundTripPlan;
+import app.scarpirates.hazards.CameraCard;
+import app.scarpirates.hazards.HazardMapLayer;
+import app.scarpirates.hazards.HazardReporter;
+import app.scarpirates.hazards.HazardSettings;
+import app.scarpirates.hazards.HazardSigns;
+import app.scarpirates.hazards.HazardStore;
+import app.scarpirates.hazards.HazardType;
+import app.scarpirates.hazards.ReportPosition;
+import app.scarpirates.nearby.NearbyMapLayer;
+import app.scarpirates.parking.ParkingMapLayer;
+import app.scarpirates.parking.ParkingSpot;
+import app.scarpirates.parking.ParkingSpotManager;
+import app.scarpirates.parking.SharedPrefsParkingSpotStore;
+import app.scarpirates.places.PlaceButtons;
+import app.scarpirates.places.PlaceKind;
+import app.scarpirates.places.SavedPlace;
+import app.scarpirates.places.SavedPlaceManager;
+import app.scarpirates.places.SharedPrefsSavedPlaceStore;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.ArrayList;
@@ -2992,8 +3014,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     final ArrayList<MenuBottomSheetItem> items = new ArrayList<>();
     if (mPendingType == null)
       return items;
-    items.add(MenuBottomSheetItem.primary(R.string.scar_report_send, hazardSignRes(mPendingType),
-                                          this::confirmHazardReport));
+    items.add(
+        MenuBottomSheetItem.primary(R.string.scar_report_send, hazardSignRes(mPendingType), this::confirmHazardReport));
     items.add(new MenuBottomSheetItem(R.string.cancel, R.drawable.ic_close, this::cancelHazardReport));
     return items;
   }
@@ -3107,8 +3129,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
   private int hazardSignRes(@NonNull HazardType type)
   {
     final Location location = MwmApplication.from(this).getLocationHelper().getSavedLocation();
-    return HazardSigns.of(type, location != null
-                                    && HazardSigns.isMoroccan(location.getLatitude(), location.getLongitude()));
+    return HazardSigns.of(type,
+                          location != null && HazardSigns.isMoroccan(location.getLatitude(), location.getLongitude()));
   }
 
   @Override

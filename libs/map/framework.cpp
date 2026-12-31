@@ -980,7 +980,8 @@ void Framework::FillHazardMarkInfo(HazardMark const & hazardMark, place_page::In
     switch (hazardMark.GetHazardType())
     {
     case HazardMark::Type::FixedCamera: title = "scar_camera_fixed"; break;
-    case HazardMark::Type::MobileCamera: title = "scar_camera_mobile"; break;
+    case HazardMark::Type::MobileCamera:
+    case HazardMark::Type::WatchedStretch: title = "scar_camera_mobile"; break;
     case HazardMark::Type::RedLightCamera: title = "scar_camera_red_light"; break;
     default: break;
     }

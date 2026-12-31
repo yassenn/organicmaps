@@ -57,8 +57,12 @@ public final class DirectionBoardDrawable extends Drawable
   private static final float ARROW = 0.2f;
   private static final float PLATE_HEIGHT = 0.16f;
 
-  private record Shield(@NonNull String text, @ColorInt int ground, @ColorInt int letters, @NonNull RectF rect) {}
-  private record Line(@NonNull String text, float size, float x, float baseline) {}
+  private record Shield(@NonNull String text, @ColorInt int ground, @ColorInt int letters, @NonNull RectF rect)
+  {
+  }
+  private record Line(@NonNull String text, float size, float x, float baseline)
+  {
+  }
 
   private final int mWidth;
   private final int mHeight;
@@ -180,7 +184,8 @@ public final class DirectionBoardDrawable extends Drawable
     for (final Line line : mLines)
       canvas.drawText(line.text, line.x, line.baseline, sized(line.size));
     final float arrow = ARROW * mWidth;
-    final float arrowX = mArrow == Arrow.SLIGHT_LEFT ? PADDING * mWidth + arrow / 2 : (1 - PADDING) * mWidth - arrow / 2;
+    final float arrowX =
+        mArrow == Arrow.SLIGHT_LEFT ? PADDING * mWidth + arrow / 2 : (1 - PADDING) * mWidth - arrow / 2;
     drawArrow(canvas, arrowX, (mBoardTop + mHeight) / 2, arrow);
     canvas.restore();
   }

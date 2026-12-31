@@ -79,13 +79,13 @@ UNIT_TEST(RoadShields_SpainPlateColours)
   };
 
   for (auto const * ref : {"A-7", "A-92", "AP-7", "AP-68", "M-30", "B-20", "SE-30", "MA-20", "Ma-19", "GC-1", "TF-5",
-                           "C-32", "C-58", "CV-35", "R-3", "EX-A1"})
+                           "C-32", "C-58", "CV-35", "R-3", "EX-A1", "AS-II"})
     TEST_EQUAL(typeOf(ref), RoadShieldType::Generic_Blue, (ref));
 
   for (auto const * ref : {"N-340", "N-340a", "N-VI", "N-2"})
     TEST_EQUAL(typeOf(ref), RoadShieldType::Generic_Red, (ref));
 
-  for (auto const * ref : {"A-372", "A-4028", "C-55", "C-1413a", "CV-50", "BV-1462", "M-501", "Ma-10", "LZ-2"})
+  for (auto const * ref : {"A-372", "A-4028", "C-55", "C-1413a", "CV-50", "BV-1462", "M-501", "Ma-10", "LZ-2", "AS-15"})
     TEST_EQUAL(typeOf(ref), RoadShieldType::Generic_Orange, (ref));
 
   TEST_EQUAL(typeOf("E 15"), RoadShieldType::Generic_Green, ());

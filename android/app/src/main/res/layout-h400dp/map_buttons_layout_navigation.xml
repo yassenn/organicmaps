@@ -88,7 +88,7 @@
     layout="@layout/truck_warning_card"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:layout_marginStart="104dp"
+    android:layout_marginStart="@dimen/truck_warning_margin_start"
     android:layout_marginTop="@dimen/action_bar_extended_height"
     android:layout_marginEnd="8dp"
     app:layout_constrainedWidth="true"

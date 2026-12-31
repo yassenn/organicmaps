@@ -58,9 +58,16 @@ UNIT_TEST(HazardMark_PossibleRadarIsType13)
 {
   TEST_EQUAL(static_cast<int>(Type::PossibleRadar), 13, ());
   TEST_EQUAL(static_cast<int>(Type::Surveillance), 12, ());
-  TEST_EQUAL(static_cast<int>(Type::TruckLimit), 14, ());
+  TEST_EQUAL(static_cast<int>(Type::NoTrucks), 14, ());
   TEST_EQUAL(static_cast<int>(Type::BridgeWithoutHeight), 15, ());
-  TEST_EQUAL(static_cast<int>(Type::Count), 16, ());
+  TEST_EQUAL(static_cast<int>(Type::MaxHeight), 16, ());
+  TEST_EQUAL(static_cast<int>(Type::MaxWeight), 17, ());
+  TEST_EQUAL(static_cast<int>(Type::MaxAxleWeight), 18, ());
+  TEST_EQUAL(static_cast<int>(Type::MaxLength), 19, ());
+  TEST_EQUAL(static_cast<int>(Type::MaxWidth), 20, ());
+  TEST_EQUAL(static_cast<int>(Type::UnsuitableForTrucks), 21, ());
+  TEST_EQUAL(static_cast<int>(Type::WatchedStretch), 22, ());
+  TEST_EQUAL(static_cast<int>(Type::Count), 23, ());
 }
 
 // An official radar zone is not a camera at a known place: own sign, never the radar sign.
@@ -69,14 +76,15 @@ UNIT_TEST(HazardMark_PossibleRadarHasItsOwnGlyphAndIsNotACamera)
   std::string const zone = HazardMark::SymbolName(Type::PossibleRadar);
   TEST_EQUAL(zone, "scar-sign-possible_radar_es", ());
   for (int t = 0; t < static_cast<int>(Type::Count); ++t)
-    if (static_cast<Type>(t) != Type::PossibleRadar)
+    if (static_cast<Type>(t) != Type::PossibleRadar && static_cast<Type>(t) != Type::WatchedStretch)
       TEST_NOT_EQUAL(zone, HazardMark::SymbolName(static_cast<Type>(t)), (t));
   TEST(!HazardMark::IsCamera(Type::PossibleRadar), ());
 }
 
 UNIT_TEST(HazardMark_TruckMarksHaveTheirOwnGlyphsAndAreNoCameras)
 {
-  for (auto const type : {Type::TruckLimit, Type::BridgeWithoutHeight})
+  for (auto const type : {Type::NoTrucks, Type::BridgeWithoutHeight, Type::MaxHeight, Type::MaxWeight,
+                          Type::MaxAxleWeight, Type::MaxLength, Type::MaxWidth})
   {
     std::string const symbol = HazardMark::SymbolName(type);
     for (int t = 0; t < static_cast<int>(Type::Count); ++t)

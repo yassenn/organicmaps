@@ -284,7 +284,7 @@
     <string name="hazard_legend_subtitle">Every hazard icon and route colour, and what you will hear</string>
     <string name="hazard_legend_footer">Voice alerts use the same words.</string>
     <string name="hazard_legend_meaning_fixed_camera">Permanent camera, from open data</string>
-    <string name="hazard_legend_meaning_mobile_camera">Reported by drivers, expires. In Spain also official watched zones for mobile radar, helicopter or drone: purple on the route where the road number confirms the road.</string>
+    <string name="hazard_legend_meaning_mobile_camera">Reported by drivers, expires. In Spain also official watched zones for mobile radar, helicopter or drone: an orange sign, and purple on the route where the road number confirms the road.</string>
     <string name="hazard_legend_meaning_police">Reported nearby police</string>
     <string name="hazard_legend_meaning_accident">Crash reported ahead</string>
     <string name="hazard_legend_meaning_hazard">Anything dangerous on the road</string>
