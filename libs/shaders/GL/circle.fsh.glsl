@@ -38,5 +38,8 @@ void main()
   float stepValue = smoothstep(smallRadius * smallRadius, v_radius.z * v_radius.z,
                                v_radius.x * v_radius.x + v_radius.y * v_radius.y);
   finalColor.a = finalColor.a * u_opacity * (1.0 - stepValue);
+  // The corners around the circle would hide what is under a bridge.
+  if (finalColor.a < 0.01)
+    discard;
   v_FragColor = finalColor;
 }

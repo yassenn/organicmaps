@@ -34,8 +34,6 @@ const float kTerrainLayersDepth = 1.0 / 128.0;
 const float kTerrainAreaDistance = 0.97;
 // The price of the difference: close to the eye a line that should be under an area is drawn over it.
 const float kTerrainLineDistance = 0.96;
-// A shadow is wide and lies on the ground, that is not as even as it is.
-const float kTerrainShadowDistance = 0.9;
 // How much lower than the ground a tunnel is, in the units of the texels: the ends of bridges are not.
 const float kTerrainTunnelDepth = 6.0;
 // Of the tilted map: nothing is nearer to the eye or further from it, see ScreenBase::SetRotationAngle().
@@ -46,7 +44,6 @@ const float kTerrainDepthOff = 0.0;
 const float kTerrainDepthArea = 1.0;
 const float kTerrainDepthLine = 2.0;
 const float kTerrainDepthTunnel = 3.0;
-const float kTerrainDepthShadow = 4.0;
 // The ground itself, see terrain_shade.vsh.glsl.
 const float kTerrainDepthSurface = 4.0;
 float g_terrainDepth = kTerrainDepthOff;
@@ -212,8 +209,6 @@ vec4 applyPivotTransform(vec4 pivot, mat4 pivotTransform, float pivotRealZ)
       distance *= kTerrainAreaDistance;
     else if (g_terrainDepth == kTerrainDepthLine)
       distance *= kTerrainLineDistance;
-    else if (g_terrainDepth == kTerrainDepthShadow)
-      distance *= kTerrainShadowDistance;
     distance = clamp(distance, kTerrainNear, kTerrainFar);
     float depth = ((kTerrainFar + kTerrainNear) - 2.0 * kTerrainFar * kTerrainNear / distance) /
                   (kTerrainFar - kTerrainNear);

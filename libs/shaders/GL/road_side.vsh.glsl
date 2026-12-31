@@ -150,6 +150,7 @@ void main()
     else if (point >= kRoomBottom)
     {
       // The camera is higher than the tunnel is, so its walls go up beside it.
+      // The eye is where x, y and w of the transformation are 0.
       mat3 toEye = mat3(u_pivotTransform[0].xyw, u_pivotTransform[1].xyw, u_pivotTransform[2].xyw);
       vec3 eye = -(inverse(toEye) * u_pivotTransform[3].xyw);
       // Not the one of the other direction, which is beside. Where this one turns it may be far from the camera.
@@ -206,9 +207,7 @@ void main()
     else if (point == kShadow)
     {
       z.x = z.y;
-      if (g_terrainDepth != kTerrainDepthOff)
-        g_terrainDepth = kTerrainDepthShadow;
-      v_shade = vec2(0.0, 0.5 * clamp(-0.25 * depth, 0.0, 1.0));
+      v_shade = vec2(0.0, 0.5 * clamp(-0.25 * (depth + kMinPierMetres), 0.0, 1.0));
     }
     else
     {

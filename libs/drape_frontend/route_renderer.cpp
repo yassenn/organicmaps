@@ -623,8 +623,8 @@ void RouteRenderer::RenderSubrouteMarkers(ref_ptr<dp::GraphicsContext> context, 
   auto const mv = AdjustedScreen(screen, subrouteInfo.m_markersData->m_pivot).GetShapeModelView();
   params.m_modelView = glsl::make_mat4(mv.m_data);
   // Over everything of the map, see NeedsMapDepth().
-  params.m_routeParams = glsl::vec4(currentHalfWidth, dist, 0.0f,
-                                    GetHiddenInTunnels(subrouteInfo) > 0.0f ? 0.8f * dp::kMaxDepth : 0.0f);
+  params.m_routeParams =
+      glsl::vec4(currentHalfWidth, dist, 0.0f, GetHiddenInTunnels(subrouteInfo) > 0.0f ? 0.8f * dp::kMaxDepth : 0.0f);
   params.m_angleCosSin =
       glsl::vec2(static_cast<float>(cos(screen.GetAngle())), static_cast<float>(sin(screen.GetAngle())));
 
