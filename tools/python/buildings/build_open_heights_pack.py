@@ -2,13 +2,14 @@
 """Makes the file of estimated numbers of storeys from sources that allow commercial use.
 
 For the buildings of Overture Maps (ODbL, see build_buildings_pack.py), in this order:
-  the storeys or the height that OpenStreetMap has;
+  the storeys or the height that Overture has, nearly all from OpenStreetMap;
   the storeys of the mapped buildings within 200 metres, if there are three or more: the near ones count more;
   the mean height of the buildings around in 2018, in squares of 3 arc seconds: GHS-BUILT-H R2023A (ANBH) of the Joint
   Research Centre of the European Commission, CC BY 4.0 (https://registry.opendata.aws/jrc-ghsl).
 A building with none of them is left out, and the app draws it with its usual height.
 The file is a derived database under the ODbL, and both sources need their credit (data/copyright.html). Same layout and
-the same place in the app as the one of build_heights_pack.py, whose source forbids commercial use: never mix them up.
+the same place in the app as the one of build_heights_pack.py, whose source forbids commercial use. This one ends with
+NOTE: without that android/app/build.gradle takes the file only for a private build.
 Needs rasterio, pyarrow, shapely 2, numpy.
 
   build_open_heights_pack.py --release 2026-12-16.0 --out building_heights.sctr data/borders/Morocco_*.poly
@@ -27,6 +28,7 @@ from build_heights_pack import MAX_STOREYS, MIN_AREA_M2, add_landmarks, to_rows,
 
 GHSL = ('/vsicurl/https://s3.eu-central-1.amazonaws.com/jrc-ghsl/ghs-built-h-anbh/r2023a/4326/3asec/2018/'
         'GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_4326_3ss_V1_0.tif')
+NOTE = b'Commercial use allowed: ODbL (Overture Maps, OpenStreetMap), CC BY 4.0 (GHS-BUILT-H R2023A)'
 STOREY_M = 3.0
 NEAR_M = 200.0
 MIN_NEAR = 3
@@ -86,7 +88,8 @@ def from_satellites(lon, lat):
         left, top = columns.min(), rows.min()
         window = Window(left, top, columns.max() - left + 1, rows.max() - top + 1)
         metres = source.read(1, window=window)[rows - top, columns - left].astype(float)
-        metres[(metres == source.nodata) | (metres < 0)] = 0
+        # The file names no value for no data. No square has such a mean height.
+        metres[~((metres >= 0) & (metres < 200))] = 0
     return to_storeys(metres)
 
 
@@ -128,7 +131,7 @@ def main():
           'from near ones,', np.count_nonzero(~known & (near == 0) & (satellites > 0)), 'from satellites,',
           np.count_nonzero(storeys == 0), 'unknown')
     keep = storeys > 0
-    write_buildings(add_landmarks(to_rows(*corners[keep].T, storeys[keep])), args.out)
+    write_buildings(add_landmarks(to_rows(*corners[keep].T, storeys[keep])), args.out, NOTE)
 
 
 if __name__ == '__main__':

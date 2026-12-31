@@ -400,6 +400,9 @@ abstract class PackTerrain extends DefaultTask {
   @PathSensitive(PathSensitivity.NAME_ONLY)
   abstract RegularFileProperty getBuildingHeights()
 
+  @Input
+  abstract Property<Boolean> getAllowPrivateHeights()
+
   @OutputDirectory
   abstract DirectoryProperty getOutputDir()
 
@@ -419,7 +422,16 @@ abstract class PackTerrain extends DefaultTask {
     else
       logger.warn("There is no buildings.sctr in ${sourceDir.get().asFile}: only the buildings of the maps are drawn")
     if (buildingHeights.present) {
-      logger.warn("The app has estimated building heights that forbid commercial use: it is NOT for publishing")
+      // The note at the end of the file of tools/python/buildings/build_open_heights_pack.py.
+      def end = buildingHeights.get().asFile.withInputStream { input ->
+        input.skip(Math.max(0L, buildingHeights.get().asFile.length() - 200))
+        new String(input.readAllBytes(), 'ISO-8859-1')
+      }
+      if (!end.contains('Commercial use allowed: ')) {
+        if (!allowPrivateHeights.get())
+          throw new GradleException('These building heights forbid commercial use. Only for your own phone: add -PprivateBuildingHeights')
+        logger.warn("The app has estimated building heights that forbid commercial use: it is NOT for publishing")
+      }
       java.nio.file.Files.copy(buildingHeights.get().asFile.toPath(), new File(target, 'building_heights.sctr').toPath())
     }
   }
@@ -432,7 +444,8 @@ def packTerrain = null
 if (project.hasProperty('terrainDir')) {
   packTerrain = tasks.register('packTerrain', PackTerrain) {
     sourceDir = file(project.property('terrainDir'))
-    // For private builds only, see the licence in tools/python/buildings/build_heights_pack.py.
+    // From tools/python/buildings: the file of build_heights_pack.py is for private builds only.
+    allowPrivateHeights = project.hasProperty('privateBuildingHeights')
     if (project.hasProperty('buildingHeights'))
       buildingHeights = file(project.property('buildingHeights'))
   }

@@ -152,7 +152,7 @@ def encode(outlines):
     return zlib.compress(bytes(data), 9)
 
 
-def write(cells, name, magic):
+def write(cells, name, magic, note=b''):
     keys = sorted(cells)
     offset = 16 + 16 * len(keys)
     with open(name, 'wb') as out:
@@ -162,6 +162,7 @@ def write(cells, name, magic):
             offset += len(cells[y, x])
         for key in keys:
             out.write(cells[key])
+        out.write(note)
 
 
 def main():

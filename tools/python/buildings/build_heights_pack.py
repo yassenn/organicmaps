@@ -137,7 +137,7 @@ def encode(buildings):
     return zlib.compress(bytes(data), 9)
 
 
-def write_buildings(buildings, name):
+def write_buildings(buildings, name, note=b''):
     storeys, counts = np.unique(np.minimum(buildings[:, 4], 10), return_counts=True)
     print(len(buildings), 'buildings, by storeys (the last one: and more):', dict(zip(storeys.tolist(), counts.tolist())))
 
@@ -150,7 +150,7 @@ def write_buildings(buildings, name):
     with ProcessPoolExecutor() as pool:
         encoded = dict(zip(keys, pool.map(encode, np.split(buildings, begins[1:]), chunksize=200)))
     print(len(encoded), 'cells')
-    write(encoded, name, b'SCBH')
+    write(encoded, name, b'SCBH', note)
 
 
 def main():
