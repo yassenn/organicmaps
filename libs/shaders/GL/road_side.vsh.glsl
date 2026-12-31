@@ -70,6 +70,7 @@ const float kMinPierMetres = 3.0;
 // How far one sees into a tunnel, in the half widths of its road.
 const float kInsideWidths = 10.0;
 const float kMinDistance = 0.05;
+const float kSideNear = 0.5;
 const float kNearLight = 0.8;
 const float kInsideDarkness = 1.7;
 const float kMinMouthMetres = 4.0;
@@ -85,11 +86,9 @@ const float kLampDepth = 50.0;
 const float kRoomDarkness = 0.06;
 const float kRoomMetres = 5.0;
 const float kRoofMetres = 5.5;
-// From where on, and to where, the roof comes down, of the distance of the camera from what it looks at. It ends under
-// the camera, but not so far that it would cover the road.
-const float kRoofBegin = 0.0;
-const float kRoofEnd = 0.3;
 const float kRoofOfEye = 0.15;
+// The roof comes down from over the camera, and the road is seen under it up to here on the screen, from -1 to 1.
+const float kRoofScreenY = 0.35;
 // The road in it is over the map and under the route, see terrainRouteDepth().
 const float kRoomFloorDepth = 19500.0;
 // Synchronized with road_side.fsh.glsl.
@@ -124,16 +123,8 @@ void main()
     // Up is negative, and a unit of the texels is half a metre.
     float metre = 2.0 * abs(u_terrainRow0.w);
     float depth = g_terrainUnder;
-    // The nearer of two sides is over the farther one: the two directions of a road are often beside each other.
-    float sideDepth = terrainRampDepth(a_position.z, u_terrainRow0, 2.0) + terrainRaisedDepth(depth) +
-                      2.0 - 2.0 * clamp(pos.y, -1.0, 1.0);
-    if (point >= kBridgeBottom && point <= kRailTop)
-      pos.z = (vec4(edgePos, sideDepth, 1.0) * u_projection).z;
     if (point <= kWallAtGround)
     {
-      // As deep as a road that is far from the ground: the round joins of this road have corners that are not seen, and
-      // that would cut a wall whose depth changes along the ramp.
-      pos.z = (vec4(edgePos, sideDepth, 1.0) * u_projection).z;
       // The other direction of a road is mostly at the same height, and there is nothing between the two. So this is
       // the height beside: right behind the texels of this road.
       vec2 across = pos.xy - axis;
@@ -194,8 +185,13 @@ void main()
       float eyeHeight = max(roadZ - eye.z, kRoomMetres * metre);
       float high = (1.0 + kRoomOverEye) * eyeHeight;
       float low = max(kRoofMetres * metre, kRoofOfEye * eyeHeight);
-      float ahead = dot(fromAxis, way) < 0.0 ? length(eye.xy - axis) / (length(eye.xy) + eyeHeight) : 0.0;
-      float up = mix(high, min(high, low), smoothstep(kRoofBegin, kRoofEnd, ahead));
+      // Where the road is at this place of the screen, and the end of the slope on the way from the eye to there. The
+      // slope begins over the eye, so nothing of it is between the eye and the road that is nearer.
+      mat4 m = u_pivotTransform;
+      float seenY = (kRoofScreenY * (m[0].w * eye.x + m[2].w * roadZ + m[3].w) -
+                     (m[0].y * eye.x + m[2].y * roadZ + m[3].y)) / (m[1].y - kRoofScreenY * m[1].w);
+      float slope = max(seenY - eye.y, 0.001) * (1.0 - min(low / eyeHeight, 0.9));
+      float up = mix(high, min(high, low), clamp((axis.y - eye.y) / slope, 0.0, 1.0));
       float roomZ = roadZ;
       bool isPanel = fract(a_normal.z) > 0.1;
       if (point == kRoomBottom)
@@ -315,6 +311,16 @@ void main()
         }
         v_shade.x = light * (fract(a_normal.z) > 0.1 ? 0.75 : 1.0);
       }
+    }
+    if (point <= kRailTop)
+    {
+      // As deep as a road that is far from the ground: the round joins of this road have corners that are not seen, and
+      // that would cut a wall whose depth changes along the ramp.
+      float sideDepth = terrainRampDepth(a_position.z, u_terrainRow0, 2.0) + terrainRaisedDepth(depth);
+      // The nearer of two sides is over the farther one: the two directions of a road are often beside each other.
+      float distance = (u_pivotTransform * vec4(pos.xy, z.x, 1.0)).w;
+      sideDepth += (a_position.z < kTerrainLayerDepth ? 4.0 : 12.0) * kSideNear / max(distance, kSideNear);
+      pos.z = (vec4(edgePos, sideDepth, 1.0) * u_projection).z;
     }
   }
   else
