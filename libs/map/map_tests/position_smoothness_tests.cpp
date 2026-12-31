@@ -723,8 +723,7 @@ UNIT_TEST(PositionSmoothness_ChaseView)
     {
       auto params = RealParams(true, isBusy ? 1.0 / 12.0 : 1.0 / 30.0, isBusy ? 0.15 : 0.03);
       params.m_isChaseView = true;
-      // The map is brought that close first.
-      params.m_measureFrom = 14.0;
+      params.m_measureFrom = 8.0;
       auto const res =
           Simulator(s.m_drive, params).Run(s.m_name + (isBusy ? " (busy)" : " (real)"), s.m_duration, s.m_fixes);
       if (IsMeasureOnly())

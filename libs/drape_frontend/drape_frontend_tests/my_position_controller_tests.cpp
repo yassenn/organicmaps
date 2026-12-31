@@ -1,5 +1,6 @@
 #include "testing/testing.hpp"
 
+#include "drape_frontend/animation/follow_animation.hpp"
 #include "drape_frontend/animation/interpolators.hpp"
 #include "drape_frontend/animation_system.hpp"
 #include "drape_frontend/drape_frontend_tests/visual_params_fixture.hpp"
@@ -67,7 +68,11 @@ class ViewListener : public df::MyPositionController::Listener
 {
 public:
   void PositionChanged(m2::PointD const &, bool) override {}
-  void ChangeModelView(m2::PointD const &, int, df::TAnimationCreator const &) override {}
+  void ChangeModelView(m2::PointD const & center, int, df::TAnimationCreator const & creator) override
+  {
+    m_center = center;
+    m_creator = creator;
+  }
   void ChangeModelView(double, df::TAnimationCreator const &) override {}
   void ChangeModelView(m2::RectD const &, df::TAnimationCreator const &) override {}
   void ChangeModelView(m2::PointD const &, double azimuth, m2::PointD const &, int zoomLevel,
@@ -83,6 +88,8 @@ public:
     m_autoScale = autoScale;
   }
 
+  m2::PointD m_center{0.0, 0.0};
+  df::TAnimationCreator m_creator;
   double m_autoScale = 0.0;
   double m_azimuth = 0.0;
   int m_zoomLevel = 0;
@@ -502,6 +509,91 @@ UNIT_CLASS_TEST(VisualParamsFixture, DistanceBehindUpdate_IsWhereTheMarkerIsDraw
     controller.OnLocationUpdate(fix, true /* isNavigable */, screen);
     TEST_EQUAL(controller.GetDistanceBehindUpdate(), 0.0, ());
     df::AnimationSystem::Instance().Advance(100.0);
+  }
+}
+
+// An update that came while the map was dragged away waits for the map. By the time the user goes back to the position,
+// that is somewhere else.
+UNIT_CLASS_TEST(VisualParamsFixture, MarkerGoesWhereTheMapGoes)
+{
+  SCOPE_GUARD(finish, [] { df::AnimationSystem::Instance().Advance(100.0); });
+  ViewListener listener;
+  df::MyPositionController controller({location::Follow, 0.0 /* timeInBackground */, {}, false, false, {}}, nullptr);
+  controller.SetListener(make_ref(&listener));
+  auto const screen = MakeScreen(1.0e-6, df::AutoTilt::Flat);
+  controller.OnUpdateScreen(screen);
+  auto const update = [&](double timestamp, double metresNorth)
+  {
+    auto fix = MakeFix(timestamp, 40.0);
+    fix.m_latitude += metresNorth / 111194.9;
+    controller.OnLocationUpdate(fix, false /* isNavigable */, screen);
+    return mercator::FromLatLon(fix.m_latitude, fix.m_longitude);
+  };
+  auto const getTarget = [&listener]
+  {
+    TEST(listener.m_creator != nullptr, ());
+    df::Animation::PropertyValue value;
+    TEST(listener.m_creator(nullptr)->GetTargetProperty(df::Animation::Object::MyPositionArrow,
+                                                       df::Animation::ObjectProperty::Position, value), ());
+    return value.m_valuePointD;
+  };
+
+  update(1.0, 0.0);
+  controller.FollowPosition();
+  controller.DragStarted();
+  update(1.2, 2.0);
+  controller.FollowPosition();
+  controller.DragEnded({500.0, 0.0});
+  TEST_EQUAL(controller.GetCurrentMode(), location::NotFollow, ());
+  auto const now = update(1.4, 40.0);
+  controller.NextMode(screen);
+  TEST_EQUAL(controller.GetCurrentMode(), location::Follow, ());
+  TEST(listener.m_center.EqualDxDy(now, 1e-9), ());
+  if (listener.m_creator)
+    TEST(getTarget().EqualDxDy(now, 1e-9), ());
+
+  // And the other way round: a newer update before the animation of the last one is made.
+  auto const first = update(1.6, 42.0);
+  controller.FollowPosition();
+  update(1.8, 44.0);
+  TEST(listener.m_center.EqualDxDy(first, 1e-9), ());
+  TEST(getTarget().EqualDxDy(first, 1e-9), ());
+}
+
+UNIT_CLASS_TEST(VisualParamsFixture, FollowAnimation_GoesWithTheMarker)
+{
+  auto const screen = MakeScreen(1.0e-7, df::AutoTilt::Flat);
+  m2::PointD const pixel(540.0, 1600.0);
+  m2::PointD const start = screen.PtoG(pixel);
+  // The marker's pixel while the map turns by 90 degrees and is brought twice as close.
+  auto const getPixel = [&](df::MapFollowAnimation & animation, m2::PointD const & marker)
+  {
+    df::Animation::PropertyValue org, angle, scale;
+    using Property = df::Animation::ObjectProperty;
+    auto const plane = df::Animation::Object::MapPlane;
+    df::AnimationSystem::Instance().UpdateLastScreen(screen);
+    TEST(animation.GetProperty(plane, Property::Position, org), ());
+    TEST(animation.GetProperty(plane, Property::Angle, angle), ());
+    TEST(animation.GetProperty(plane, Property::Scale, scale), ());
+    ScreenBase res = screen;
+    res.SetFromParams(org.m_valuePointD, angle.m_valueD, scale.m_valueD);
+    return res.PtoP3d(res.GtoP(marker));
+  };
+
+  m2::PointD const end = start + m2::PointD(2.0e-5, 5.0e-5);
+  df::MapFollowAnimation driving(screen, end, pixel, 0.5e-7, math::pi / 2.0, false /* isAutoZoom */);
+  driving.SetMarkerMove(start - end);
+  double const duration = driving.GetDuration();
+  // It stands: the map brings it to its place in a straight line on the screen.
+  df::MapFollowAnimation standing(screen, end, pixel, 0.5e-7, math::pi / 2.0, false /* isAutoZoom */);
+  m2::PointD const from = screen.GtoP(end) - pixel;
+  for (int i = 0; i < 10; ++i)
+  {
+    TEST_LESS(getPixel(driving, start + (end - start) * (i / 10.0)).Length(pixel), 0.01, (i));
+    m2::PointD const way = getPixel(standing, end) - pixel;
+    TEST_LESS(std::fabs(m2::CrossProduct(way, from)) / from.Length(), 0.01, (i));
+    driving.Advance(duration / 10.0);
+    standing.Advance(standing.GetDuration() / 10.0);
   }
 }
 }  // namespace my_position_controller_tests

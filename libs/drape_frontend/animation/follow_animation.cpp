@@ -193,8 +193,14 @@ bool MapFollowAnimation::GetProperty(Object object, ObjectProperty property, boo
     else
     {
       double const scale = m_scaleInterpolator.GetScale() / m_scaleInterpolator.GetStartScale();
-      // Not turned with the map: the marker goes straight over the ground too, and stays where it is on the screen.
-      m2::PointD const pos = m_globalPosition + m_offsetInterpolator.GetPosition() * scale;
+      double const angle = m_angleInterpolator.GetAngle() - m_angleInterpolator.GetStartAngle();
+      double const length = m_offset.Length();
+      double const left = length > 0.0 ? m_offsetInterpolator.GetPosition().Length() / length : 0.0;
+      // The marker goes straight over the ground: what it still has to go is not turned with the map, or it would leave
+      // its place on the screen in every bend.
+      m2::PointD offset = (m_offset - m_markerOffset) * left * scale;
+      offset.Rotate(angle);
+      m2::PointD const pos = m_globalPosition + m_markerOffset * left + offset;
 
       tmp.SetFromParams(m_globalPosition, m_angleInterpolator.GetAngle(), m_scaleInterpolator.GetScale());
       tmp.MatchGandP3d(pos, m_endPixelPosition);
@@ -215,6 +221,13 @@ bool MapFollowAnimation::GetProperty(Object object, ObjectProperty property, boo
   }
   ASSERT(false, ("Wrong property:", static_cast<int>(property)));
   return false;
+}
+
+void MapFollowAnimation::SetMarkerMove(m2::PointD const & offset)
+{
+  m_markerOffset = offset;
+  if (m_offsetInterpolator.IsActive())
+    m_offsetInterpolator.SetMinDuration(CalculateDuration());
 }
 
 bool MapFollowAnimation::HasScale() const

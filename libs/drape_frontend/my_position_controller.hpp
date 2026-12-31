@@ -171,6 +171,8 @@ private:
   void ChangeMode(location::EMyPositionMode newMode);
   void SetDirection(double bearing);
 
+  /// The animation of the marker that waits for the map, to where the map is sent now.
+  TAnimationCreator TakeAnimCreator();
   void ChangeModelView(m2::PointD const & center, int zoomLevel);
   void ChangeModelView(double azimuth);
   void ChangeModelView(m2::RectD const & rect);
@@ -264,7 +266,9 @@ private:
   bool m_isPendingPosition = false;
   bool m_isPendingDirection = false;
 
-  TAnimationCreator m_animCreator;
+  /// Makes the animation of the marker to the position and the direction given, along with the one of the map.
+  using TMarkerAnimationCreator = std::function<drape_ptr<Animation>(ref_ptr<Animation>, m2::PointD const &, double)>;
+  TMarkerAnimationCreator m_animCreator;
 
   bool m_isPositionAssigned;
   bool m_isDirectionAssigned;

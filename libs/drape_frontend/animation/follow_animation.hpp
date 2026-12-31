@@ -36,6 +36,10 @@ public:
   bool GetProperty(Object object, ObjectProperty property, PropertyValue & value) const override;
   bool GetTargetProperty(Object object, ObjectProperty property, PropertyValue & value) const override;
 
+  /// The marker moves at the same time, from |offset| before its end. The map goes with it, on the same line and as
+  /// long, and only the rest of the way is turned and scaled as the map is.
+  void SetMarkerMove(m2::PointD const & offset);
+
   bool IsAutoZoom() const { return m_isAutoZoom; }
 
   bool HasScale() const;
@@ -56,6 +60,7 @@ private:
   double const m_endAngle;
 
   m2::PointD m_offset;
+  m2::PointD m_markerOffset{0.0, 0.0};
 
   TObjectProperties m_properties;
   TAnimObjects m_objects;

@@ -1,6 +1,7 @@
 #include "drape_frontend/my_position_controller.hpp"
 
 #include "drape_frontend/animation/arrow_animation.hpp"
+#include "drape_frontend/animation/follow_animation.hpp"
 #include "drape_frontend/animation_system.hpp"
 #include "drape_frontend/animation_utils.hpp"
 #include "drape_frontend/drape_notifier.hpp"
@@ -17,6 +18,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <utility>
 
 namespace df
 {
@@ -726,9 +728,9 @@ bool MyPositionController::IsRouteFollowingActive() const
 
 bool MyPositionController::AlmostCurrentPosition(m2::PointD const & pos) const
 {
-  // About 1 cm. Up to 20 km/h the position moves less than a metre between two updates, and each of these moves counts:
+  // About 1 mm, less than a pixel in the chase view. Up to 20 km/h the position moves less than a metre between two updates, and each of these moves counts:
   // what is left out here is drawn as a jump, without the map.
-  double constexpr kPositionEqualityDelta = 1e-7;
+  double constexpr kPositionEqualityDelta = 1e-8;
   return pos.EqualDxDy(m_position, kPositionEqualityDelta);
 }
 
@@ -812,41 +814,45 @@ void MyPositionController::OnCompassTapped()
   }
 }
 
+TAnimationCreator MyPositionController::TakeAnimCreator()
+{
+  if (!m_animCreator)
+    return {};
+  // To where the map goes with it: a newer update may come before the animation is made, and has a map move of its own.
+  return [creator = std::exchange(m_animCreator, nullptr), position = m_position,
+          direction = m_drawDirection](ref_ptr<Animation> syncAnim) { return creator(syncAnim, position, direction); };
+}
+
 void MyPositionController::ChangeModelView(m2::PointD const & center, int zoomLevel)
 {
   if (m_listener)
-    m_listener->ChangeModelView(center, zoomLevel, m_animCreator);
-  m_animCreator = nullptr;
+    m_listener->ChangeModelView(center, zoomLevel, TakeAnimCreator());
 }
 
 void MyPositionController::ChangeModelView(double azimuth)
 {
   if (m_listener)
-    m_listener->ChangeModelView(azimuth, m_animCreator);
-  m_animCreator = nullptr;
+    m_listener->ChangeModelView(azimuth, TakeAnimCreator());
 }
 
 void MyPositionController::ChangeModelView(m2::RectD const & rect)
 {
   if (m_listener)
-    m_listener->ChangeModelView(rect, m_animCreator);
-  m_animCreator = nullptr;
+    m_listener->ChangeModelView(rect, TakeAnimCreator());
 }
 
 void MyPositionController::ChangeModelView(m2::PointD const & userPos, double azimuth, m2::PointD const & pxZero,
                                            int zoomLevel, Animation::TAction const & onFinishAction)
 {
   if (m_listener)
-    m_listener->ChangeModelView(userPos, azimuth, pxZero, zoomLevel, onFinishAction, m_animCreator);
-  m_animCreator = nullptr;
+    m_listener->ChangeModelView(userPos, azimuth, pxZero, zoomLevel, onFinishAction, TakeAnimCreator());
 }
 
 void MyPositionController::ChangeModelView(double autoScale, m2::PointD const & userPos, double azimuth,
                                            m2::PointD const & pxZero)
 {
   if (m_listener)
-    m_listener->ChangeModelView(autoScale, userPos, azimuth, pxZero, m_animCreator);
-  m_animCreator = nullptr;
+    m_listener->ChangeModelView(autoScale, userPos, azimuth, pxZero, TakeAnimCreator());
 }
 
 void MyPositionController::UpdateViewport(int zoomLevel)
@@ -943,15 +949,16 @@ void MyPositionController::CreateAnim(m2::PointD const & oldPos, double oldAzimu
     moveDuration = std::max(moveDuration, minDuration);
     if (IsModeChangeViewport())
     {
-      // To where the map goes with it: a newer update may come before the animation is made, and has a map move of its
-      // own.
-      m_animCreator = [this, moveDuration, minDuration, position = m_position,
-                       direction = m_drawDirection](ref_ptr<Animation> syncAnim) -> drape_ptr<Animation>
+      m_animCreator = [this, moveDuration, minDuration](ref_ptr<Animation> syncAnim, m2::PointD const & position,
+                                                        double direction) -> drape_ptr<Animation>
       {
         if (syncAnim != nullptr && minDuration > 0.0)
           syncAnim->SetMinDuration(minDuration);
+        m2::PointD const start = GetDrawablePosition();
+        if (syncAnim != nullptr && syncAnim->GetType() == Animation::Type::MapFollow)
+          static_cast<MapFollowAnimation *>(syncAnim.get())->SetMarkerMove(start - position);
         drape_ptr<Animation> anim = make_unique_dp<ArrowAnimation>(
-            GetDrawablePosition(), position, syncAnim == nullptr ? moveDuration : syncAnim->GetDuration(),
+            start, position, syncAnim == nullptr ? moveDuration : syncAnim->GetDuration(),
             GetDrawableAzimut(), direction);
         if (syncAnim != nullptr)
         {
