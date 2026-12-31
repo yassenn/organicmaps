@@ -755,6 +755,9 @@ void MyPositionController::ChangeMode(location::EMyPositionMode newMode)
     m_isRouteOverview = false;
 
   m_mode = newMode;
+  // The map does not go there any more.
+  if (!IsModeChangeViewport())
+    m_animCreator = nullptr;
   if (m_modeChangeCallback)
     m_modeChangeCallback(m_mode, m_isInRouting);
 }
@@ -956,7 +959,7 @@ void MyPositionController::CreateAnim(m2::PointD const & oldPos, double oldAzimu
           syncAnim->SetMinDuration(minDuration);
         m2::PointD const start = GetDrawablePosition();
         if (syncAnim != nullptr && syncAnim->GetType() == Animation::Type::MapFollow)
-          static_cast<MapFollowAnimation *>(syncAnim.get())->SetMarkerMove(start - position);
+          static_cast<MapFollowAnimation *>(syncAnim.get())->SetMarkerMove(start, position);
         drape_ptr<Animation> anim = make_unique_dp<ArrowAnimation>(
             start, position, syncAnim == nullptr ? moveDuration : syncAnim->GetDuration(),
             GetDrawableAzimut(), direction);

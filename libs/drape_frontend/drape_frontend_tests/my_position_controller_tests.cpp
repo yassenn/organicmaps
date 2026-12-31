@@ -549,8 +549,7 @@ UNIT_CLASS_TEST(VisualParamsFixture, MarkerGoesWhereTheMapGoes)
   controller.NextMode(screen);
   TEST_EQUAL(controller.GetCurrentMode(), location::Follow, ());
   TEST(listener.m_center.EqualDxDy(now, 1e-9), ());
-  if (listener.m_creator)
-    TEST(getTarget().EqualDxDy(now, 1e-9), ());
+  TEST(listener.m_creator == nullptr, ());
 
   // And the other way round: a newer update before the animation of the last one is made.
   auto const first = update(1.6, 42.0);
@@ -582,7 +581,7 @@ UNIT_CLASS_TEST(VisualParamsFixture, FollowAnimation_GoesWithTheMarker)
 
   m2::PointD const end = start + m2::PointD(2.0e-5, 5.0e-5);
   df::MapFollowAnimation driving(screen, end, pixel, 0.5e-7, math::pi / 2.0, false /* isAutoZoom */);
-  driving.SetMarkerMove(start - end);
+  driving.SetMarkerMove(start, end);
   double const duration = driving.GetDuration();
   // It stands: the map brings it to its place in a straight line on the screen.
   df::MapFollowAnimation standing(screen, end, pixel, 0.5e-7, math::pi / 2.0, false /* isAutoZoom */);
