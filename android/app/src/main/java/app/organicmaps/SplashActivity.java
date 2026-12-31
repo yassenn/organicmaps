@@ -130,9 +130,9 @@ public class SplashActivity extends AppCompatActivity
     if (BuildConfig.SUPPORT_MAIL.isEmpty())
       builder.setPositiveButton(R.string.ok, (dialog, which) -> finish());
     else
-      builder.setPositiveButton(R.string.report_a_bug, (dialog, which)
-                                                           -> Utils.sendBugReport(mShareLauncher, this, "Fatal Error",
-                                                                                  Log.getStackTraceString(error)));
+      builder.setPositiveButton(
+          R.string.report_a_bug,
+          (dialog, which) -> Utils.sendBugReport(mShareLauncher, this, "Fatal Error", Log.getStackTraceString(error)));
     builder.show();
   }
 
