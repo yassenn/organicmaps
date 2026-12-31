@@ -663,7 +663,7 @@ UNIT_TEST(TerrainLevels_UnderpassOnFlatGround)
   {
     double const height = GetHeightAt(structures, {x, 0}, true).value_or(50.0);
     TEST_GREATER_OR_EQUAL(height, last - 0.01, (x));
-    TEST_LESS(height - last, 5.0 * 0.12, (x));
+    TEST_LESS(height - last, 5.0 * 0.12 * kLevelScale, (x));
     TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {-x, 0}, true).value_or(50.0), height, kEps, (x));
     last = height;
   }

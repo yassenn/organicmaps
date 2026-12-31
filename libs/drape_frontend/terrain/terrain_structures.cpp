@@ -786,10 +786,7 @@ private:
     return (levels + t * t * (3.0 - 2.0 * t)) * kLevelHeight;
   }
 
-  static double GetOffset(Node const & node)
-  {
-    return kLevelScale * (Round(node.m_moves[Up]) - Round(node.m_moves[Down]));
-  }
+  static double GetOffset(Node const & node) { return Round(node.m_moves[Up]) - Round(node.m_moves[Down]); }
 
   std::vector<TerrainStructure> GetResult() const
   {
@@ -840,7 +837,7 @@ private:
             continue;
           }
           structure.m_points.push_back(node.m_point);
-          structure.m_heights.push_back(static_cast<float>(m_groundHeight(node.m_point) + offset));
+          structure.m_heights.push_back(static_cast<float>(m_groundHeight(node.m_point) + kLevelScale * offset));
         }
         else
         {
@@ -849,7 +846,8 @@ private:
           double const length = line.m_points[segment].Length(line.m_points[segment + 1]);
           double const share = length > 0.0 ? line.m_points[segment].Length(node.m_point) / length : 0.0;
           structure.m_points.push_back(node.m_point);
-          structure.m_heights.push_back(static_cast<float>(GetHeight(i, segment, std::min(share, 1.0)) + offset));
+          structure.m_heights.push_back(
+              static_cast<float>(GetHeight(i, segment, std::min(share, 1.0)) + kLevelScale * offset));
         }
       }
       flush();
