@@ -459,6 +459,32 @@ if (project.hasProperty('terrainDir')) {
   }
 }
 
+// Numbers of lanes made with tools/python/lanes: -ProadLanes=<file>. Without it the app doesn't know them. The data is
+// from OpenStreetMap, like the maps.
+abstract class PackRoadLanes extends DefaultTask {
+  @InputFile
+  @PathSensitive(PathSensitivity.NONE)
+  abstract RegularFileProperty getSource()
+
+  @OutputDirectory
+  abstract DirectoryProperty getOutputDir()
+
+  @TaskAction
+  void pack() {
+    def target = outputDir.get().asFile
+    target.deleteDir()
+    target.mkdirs()
+    java.nio.file.Files.copy(source.get().asFile.toPath(), new File(target, 'road_lanes.sctr').toPath())
+  }
+}
+
+def packRoadLanes = null
+if (project.hasProperty('roadLanes')) {
+  packRoadLanes = tasks.register('packRoadLanes', PackRoadLanes) {
+    source = file(project.property('roadLanes'))
+  }
+}
+
 // The radars of Spain and Morocco built into the app: -PradarSet=own or -PradarSet=sellable. "own" (src/radarsOwn) is
 // for the owner's phone only: some of its sources forbid selling or passing on. "sellable" (src/radarsSellable) has only
 // sources that allow both; it is made by sellable.py in the hazard-service repository. A build that could go to others
@@ -515,6 +541,11 @@ androidComponents {
   if (packTimetables != null) {
     onVariants(selector().all()) { variant ->
       variant.sources.assets.addGeneratedSourceDirectory(packTimetables) { it.outputDir }
+    }
+  }
+  if (packRoadLanes != null) {
+    onVariants(selector().all()) { variant ->
+      variant.sources.assets.addGeneratedSourceDirectory(packRoadLanes) { it.outputDir }
     }
   }
   if (packTerrain != null) {

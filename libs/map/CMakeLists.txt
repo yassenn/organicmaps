@@ -69,6 +69,8 @@ set(SRC
   route_roads.hpp
   routing_manager.cpp
   routing_manager.hpp
+  road_lanes.cpp
+  road_lanes.hpp
   routing_mark.cpp
   routing_mark.hpp
   hazard_mark.cpp
