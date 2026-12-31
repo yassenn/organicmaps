@@ -485,7 +485,7 @@ abstract class PackRadars extends DefaultTask {
     def source = sourceDir.get().asFile
     def target = outputDir.get().asFile
     target.deleteDir()
-    ['trip-es-ma.hazards', 'camera-directions.txt', 'LICENCE.txt'].each { name ->
+    ['trip-es-ma.hazards', 'camera-directions.txt', 'motorway-cameras.txt', 'LICENCE.txt'].each { name ->
       def from = new File(source, "hazards/${name}")
       if (!from.isFile())
         throw new GradleException("There is no ${from}")

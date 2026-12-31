@@ -876,12 +876,13 @@
   <symbol minX="246" maxY="1019" name="scar-sign-possible_radar_es" minY="965" maxX="300"/>
   <symbol minX="302" maxY="1019" name="scar-sign-possible_radar_ma" minY="965" maxX="356"/>
   <symbol minX="358" maxY="1019" name="scar-sign-radar_es" minY="965" maxX="412"/>
-  <symbol minX="414" maxY="1019" name="scar-sign-radar_ma" minY="965" maxX="468"/>
-  <symbol minX="877" maxY="1069" name="scar-sign-red_light_camera" minY="1015" maxX="931"/>
-  <symbol minX="933" maxY="1069" name="scar-sign-roadworks" minY="1015" maxX="987"/>
-  <symbol minX="735" maxY="1071" name="scar-sign-surveillance" minY="1017" maxX="789"/>
-  <symbol minX="791" maxY="1071" name="scar-sign-traffic_jam" minY="1017" maxX="845"/>
-  <symbol minX="470" maxY="1073" name="scar-sign-truck_limit" minY="1019" maxX="524"/>
-  <symbol minX="526" maxY="1073" name="scar-sign-weather" minY="1019" maxX="580"/>
+  <symbol minX="414" maxY="1019" name="scar-sign-radar_es_motorway" minY="965" maxX="468"/>
+  <symbol minX="877" maxY="1069" name="scar-sign-radar_ma" minY="1015" maxX="931"/>
+  <symbol minX="933" maxY="1069" name="scar-sign-red_light_camera" minY="1015" maxX="987"/>
+  <symbol minX="735" maxY="1071" name="scar-sign-roadworks" minY="1017" maxX="789"/>
+  <symbol minX="791" maxY="1071" name="scar-sign-surveillance" minY="1017" maxX="845"/>
+  <symbol minX="470" maxY="1073" name="scar-sign-traffic_jam" minY="1019" maxX="524"/>
+  <symbol minX="526" maxY="1073" name="scar-sign-truck_limit" minY="1019" maxX="580"/>
+  <symbol minX="582" maxY="1073" name="scar-sign-weather" minY="1019" maxX="636"/>
  </file>
 </root>

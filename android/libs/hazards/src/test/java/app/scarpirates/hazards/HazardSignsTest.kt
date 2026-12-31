@@ -67,4 +67,24 @@ class HazardSignsTest {
     val warning = HazardWarning.of(HazardAlert(radar(34.02, -6.84), 500.0), null, null)
     assertTrue(warning.isMoroccan)
   }
+
+  /** The number is checked on the other side by HazardMark_PossibleRadarIsType13. */
+  @Test
+  fun aCameraOnASpanishMotorwayHasTheBlueSignEverywhere() {
+    val list = MotorwayCameras.parse("# id lat lon\nblue 41.0 1.0\nmoroccan 34.02 -6.84\n".reader())
+    fun camera(id: String, lat: Double, lon: Double, type: HazardType = HazardType.FIXED_CAMERA) =
+      list.applyTo(Hazard(id = id, type = type, lat = lat, lon = lon, createdAt = "2026-12-22T00:00:00Z"))
+    fun ordinals(vararg hazards: Hazard) = hazards.map { HazardLayerController.ordinalFor(it) }
+
+    val blue = camera("blue", 41.0001, 1.0)
+    assertEquals(R.drawable.scar_sign_radar_es_motorway, HazardSigns.of(blue))
+    assertEquals(R.drawable.scar_sign_radar_es_motorway, HazardSigns.of(HazardWarning.of(HazardAlert(blue, 500.0), null, null)))
+
+    val unknown = camera("other", 41.0, 1.0)
+    val moved = camera("blue", 41.001, 1.0)
+    val mobile = camera("blue", 41.0, 1.0, HazardType.MOBILE_CAMERA)
+    for (h in listOf(unknown, moved, mobile)) assertEquals(R.drawable.scar_sign_radar_es, HazardSigns.of(h))
+    assertEquals(R.drawable.scar_sign_radar_ma, HazardSigns.of(camera("moroccan", 34.02, -6.84)))
+    assertEquals(listOf(23, 0, 0, 1), ordinals(blue, unknown, moved, mobile))
+  }
 }

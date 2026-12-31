@@ -242,7 +242,7 @@ public final class HazardLayerController {
       ids[k] = h.getId();
       latlons[2 * k] = h.getLat();
       latlons[2 * k + 1] = h.getLon();
-      ordinals[k] = HazardSigns.isWatchedStretch(h) ? WATCHED_STRETCH_ORDINAL : ordinalFor(WatchedZone.shownType(h));
+      ordinals[k] = ordinalFor(h);
       // Compass direction the camera enforces (0..359); -1 when the row has none.
       final Integer heading = h.getHeading();
       headings[k] = (heading != null) ? heading : -1;
@@ -298,6 +298,14 @@ public final class HazardLayerController {
   /// HazardMark::Type values that are no hazard type.
   private static final int BRIDGE_WITHOUT_HEIGHT_ORDINAL = 15;
   private static final int WATCHED_STRETCH_ORDINAL = 22;
+  private static final int MOTORWAY_CAMERA_ORDINAL = 23;
+
+  static int ordinalFor(Hazard hazard) {
+    if (HazardSigns.isWatchedStretch(hazard))
+      return WATCHED_STRETCH_ORDINAL;
+    final HazardType type = WatchedZone.shownType(hazard);
+    return hazard.isOnMotorway() && type == HazardType.FIXED_CAMERA ? MOTORWAY_CAMERA_ORDINAL : ordinalFor(type);
+  }
 
   static int truckOrdinalFor(LimitKind kind)
   {

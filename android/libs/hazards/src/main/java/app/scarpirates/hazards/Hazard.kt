@@ -41,6 +41,8 @@ data class Hazard @JvmOverloads constructor(
   @SerializedName("both_ways") val isBothWays: Boolean? = null,
   /** An average-speed section placed at its entry to warn there ([CameraSection]); never stored. */
   @Transient val isSectionEntry: Boolean = false,
+  /** A camera on a Spanish motorway, where its sign is blue ([MotorwayCameras]); never stored. */
+  @Transient val isOnMotorway: Boolean = false,
 ) {
   /** A zone the driver is told is approximate. */
   val isApproximate: Boolean get() = approxM != null

@@ -44,7 +44,7 @@ UNIT_TEST(HazardTap_OnlyCamerasOpenACard)
     auto finder = Tap();
     finder(mark);
     bool const isCamera = type == Type::FixedCamera || type == Type::MobileCamera || type == Type::RedLightCamera ||
-                          type == Type::WatchedStretch;
+                          type == Type::WatchedStretch || type == Type::MotorwayCamera;
     TEST_EQUAL(finder.GetBest() != nullptr, isCamera, (t));
   }
 }

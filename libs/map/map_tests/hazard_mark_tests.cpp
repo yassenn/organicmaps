@@ -67,7 +67,8 @@ UNIT_TEST(HazardMark_PossibleRadarIsType13)
   TEST_EQUAL(static_cast<int>(Type::MaxWidth), 20, ());
   TEST_EQUAL(static_cast<int>(Type::UnsuitableForTrucks), 21, ());
   TEST_EQUAL(static_cast<int>(Type::WatchedStretch), 22, ());
-  TEST_EQUAL(static_cast<int>(Type::Count), 23, ());
+  TEST_EQUAL(static_cast<int>(Type::MotorwayCamera), 23, ());
+  TEST_EQUAL(static_cast<int>(Type::Count), 24, ());
 }
 
 // An official radar zone is not a camera at a known place: own sign, never the radar sign.
@@ -79,6 +80,15 @@ UNIT_TEST(HazardMark_PossibleRadarHasItsOwnGlyphAndIsNotACamera)
     if (static_cast<Type>(t) != Type::PossibleRadar && static_cast<Type>(t) != Type::WatchedStretch)
       TEST_NOT_EQUAL(zone, HazardMark::SymbolName(static_cast<Type>(t)), (t));
   TEST(!HazardMark::IsCamera(Type::PossibleRadar), ());
+}
+
+// Blue on Spanish motorways only: a Moroccan camera keeps the Moroccan sign.
+UNIT_TEST(HazardMark_MotorwayCameraIsACameraWithItsOwnSpanishSign)
+{
+  TEST(HazardMark::IsCamera(Type::MotorwayCamera), ());
+  TEST_EQUAL(std::string(HazardMark::SymbolName(Type::MotorwayCamera, false)), "scar-sign-radar_es_motorway", ());
+  TEST_EQUAL(std::string(HazardMark::SymbolName(Type::MotorwayCamera, true)),
+             HazardMark::SymbolName(Type::FixedCamera, true), ());
 }
 
 UNIT_TEST(HazardMark_TruckMarksHaveTheirOwnGlyphsAndAreNoCameras)
