@@ -14,7 +14,6 @@ from maps_generator.generator.env import Env
 from maps_generator.generator.env import PathProvider
 from maps_generator.generator.env import WORLDS_NAMES
 from maps_generator.generator.env import WORLD_NAME
-from maps_generator.generator.env import get_all_countries_list
 from maps_generator.generator.exceptions import ValidationError
 from maps_generator.generator.exceptions import wait_and_raise_if_fail
 from maps_generator.generator.gen_tool import run_gen_tool
@@ -120,8 +119,8 @@ def step_features(env: Env, **kwargs):
         kwargs.update({"generate_packed_borders": True})
     if any(x == WORLD_NAME for x in env.countries):
         kwargs.update({"generate_world": True})
-    if len(env.countries) == len(get_all_countries_list(PathProvider.borders_path())):
-        kwargs.update({"have_borders_for_whole_world": True})
+    # Env.setup_borders() always provides the borders of the whole world.
+    kwargs.update({"have_borders_for_whole_world": True})
 
     run_gen_tool(
         env.gen_tool,

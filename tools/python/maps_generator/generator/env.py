@@ -527,7 +527,9 @@ class Env:
     def setup_borders(self):
         temp_borders = self.paths.generation_borders_path
         borders = PathProvider.borders_path()
-        for x in self.countries:
+        # Neighbours are needed too: without their borders a region swallows every
+        # feature near its own border. Only self.countries are made into mwm files.
+        for x in get_all_countries_list(borders):
             if x in WORLDS_NAMES:
                 continue
 
