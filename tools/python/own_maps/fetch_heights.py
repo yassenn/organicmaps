@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Downloads the open AWS Terrain Tiles heights (hgt) that cover the given border files."""
-import concurrent.futures as cf, glob, gzip, math, os, sys, urllib.error, urllib.request, zipfile
+import array, concurrent.futures as cf, glob, gzip, math, os, sys, urllib.error, urllib.request, zipfile
 
 borders, out, *names = sys.argv[1:]
 os.makedirs(out, exist_ok=True)
@@ -24,6 +24,16 @@ for n in names:
                 ring = []
 
 
+def flatten_sea(data):
+    """These tiles hold sea depths, the generator expects 0 there (else it draws depth lines and
+    logs every pixel deeper than 435 m). Land below sea level becomes 0 too."""
+    heights = array.array("h", data)
+    heights.byteswap()  # hgt is big-endian.
+    heights = array.array("h", [0 if -32768 < h < 0 else h for h in heights])
+    heights.byteswap()
+    return heights.tobytes()
+
+
 def get(t):
     la, lo = t
     b = f"{'N' if la >= 0 else 'S'}{abs(la):02}{'E' if lo >= 0 else 'W'}{abs(lo):03}"
@@ -37,7 +47,7 @@ def get(t):
             return 1
         raise
     with zipfile.ZipFile(z + ".tmp", "w", zipfile.ZIP_DEFLATED, compresslevel=1) as f:
-        f.writestr(b + ".hgt", d)
+        f.writestr(b + ".hgt", flatten_sea(d))
     os.rename(z + ".tmp", z)
     return 0
 

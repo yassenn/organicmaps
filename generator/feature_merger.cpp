@@ -209,8 +209,7 @@ void FeatureMergeProcessor::DoMerge(FeatureEmitterIFace & emitter)
     size_t ind = 0;
     while (ind < curr.GetKeyPointsCount())  // GetKeyPointsCount() can be different on each iteration
     {
-      std::pair<m2::PointD, bool> const pt =
-          curr.GetKeyPoint(m_growAtBack ? curr.GetKeyPointsCount() - 1 - ind : ind);
+      std::pair<m2::PointD, bool> const pt = curr.GetKeyPoint(m_growAtBack ? curr.GetKeyPointsCount() - 1 - ind : ind);
       ++ind;
       auto it = m_map.find(GetKey(pt.first));
 

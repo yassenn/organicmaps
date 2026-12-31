@@ -483,7 +483,8 @@ void FillWeights(string const & path, string const & mwmFile, string const & cou
             Segment const & firstChild = jointSegment.GetSegment(true /* start */);
             uint32_t const lastPoint = exit.GetPointId(true /* front */);
 
-            auto const edge = graph.GetJointEdgeByLastPoint(parentSegment, firstChild, true /* isOutgoing */, lastPoint);
+            auto const edge =
+                graph.GetJointEdgeByLastPoint(parentSegment, firstChild, true /* isOutgoing */, lastPoint);
             if (!edge)
               continue;
 

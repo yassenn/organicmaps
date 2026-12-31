@@ -13,6 +13,8 @@ Build `generator_tool`, `world_roads_builder_tool` and `mwm_diff_tool` from the 
 2. World overview and coasts: `./world_overview.sh 261221 <empty dir>`. If one way of the coastline is broken in
    OpenStreetMap, the coast step names it ("Not merged coastline, way ..."); drop it with `osmium removeid`.
 3. Heights: `python3 fetch_heights.py ../../../data/borders <dir> 'Morocco_*' 'Spain_*'`, then set `SRTM_PATH`.
+   Contour lines: build `topography_generator_tool` and run it with the profiles in `data/conf/isolines`
+   (`countries-to-generate.json` cut down to the wanted regions), then set `ISOLINES_PATH` to its country output.
 4. Run `maps_generator` (see its README) for `World, WorldCoasts` with `NODE_STORAGE: raw`, then for the regions with
    `PLANET_COASTS_URL` set to a folder with that build's `latest_coasts.geom` and `latest_coasts.rawgeom`.
 
