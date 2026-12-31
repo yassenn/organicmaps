@@ -350,24 +350,22 @@ void RuleDrawer::ProcessAreaAndPointStyle(FeatureType & f, Stylist const & s)
   }
 }
 
-float RuleDrawer::GetRoadSideHeight(FeatureType & f) const
+LineViewParams::Sides RuleDrawer::GetRoadSides(FeatureType & f) const
 {
-  // Of a bridge only its own thickness is seen: under it is the other road.
-  float constexpr kBridgeMetres = 1.2f;
-  // Of a ramp everything down to the ground, and more than any ramp has.
-  float constexpr kRampMetres = 100.0f;
-
+  using Sides = LineViewParams::Sides;
   if (m_zoomLevel < kRampsZoomLevel)
-    return 0.0f;
+    return Sides::None;
   feature::TypesHolder const types(f);
   using ftypes::HighwayClass;
   auto const highwayClass = ftypes::GetHighwayClass(types);
-  if (highwayClass <= HighwayClass::Undefined || highwayClass > HighwayClass::Service || m_isTunnel(types))
-    return 0.0f;
+  if (highwayClass <= HighwayClass::Undefined || highwayClass > HighwayClass::Service)
+    return Sides::None;
+  if (m_isTunnel(types))
+    return Sides::Tunnel;
   if (m_isBridgeOrTunnel(types))
-    return kBridgeMetres;
+    return Sides::Bridge;
   // It is not known here which roads have a ramp. The many small ones seldom do, and go without its sides.
-  return highwayClass <= HighwayClass::Tertiary ? kRampMetres : 0.0f;
+  return highwayClass <= HighwayClass::Tertiary ? Sides::Ramp : Sides::None;
 }
 
 void RuleDrawer::ProcessLineStyle(FeatureType & f, Stylist const & s)
@@ -378,7 +376,7 @@ void RuleDrawer::ProcessLineStyle(FeatureType & f, Stylist const & s)
 
   if (applyGeom.HasGeometry())
   {
-    applyGeom.SetSideHeight(GetRoadSideHeight(f));
+    applyGeom.SetSides(GetRoadSides(f));
     applyGeom.ProcessLineRules(s.m_lineRules, isIsoline);
   }
 

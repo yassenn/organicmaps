@@ -4,7 +4,7 @@ layout (location = 0) in LOW_P vec4 v_color;
 layout (location = 1) in vec2 v_colorTexCoord;
 layout (binding = 1) uniform sampler2D u_colorTex;
 #endif
-layout (location = 2) in float v_shade;
+layout (location = 2) in vec2 v_shade;
 
 layout (location = 0) out vec4 v_FragColor;
 
@@ -30,6 +30,7 @@ void main()
 #else
   LOW_P vec4 color = texture(u_colorTex, v_colorTexCoord);
 #endif
-  // Darker than the road, the more so the lower.
-  v_FragColor = vec4(color.rgb * mix(0.8, 0.5, v_shade), color.a * u_opacity);
+  // Concrete: greyer than the road.
+  LOW_P vec3 concrete = mix(color.rgb, vec3(dot(color.rgb, vec3(0.3, 0.59, 0.11))), 0.5);
+  v_FragColor = vec4(min(concrete * v_shade.x, vec3(1.0)), color.a * u_opacity * v_shade.y);
 }

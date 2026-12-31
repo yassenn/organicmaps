@@ -8,6 +8,8 @@ layout (location = 0) out LOW_P vec4 v_color;
 layout (location = 1) out vec2 v_colorTexCoord;
 #endif
 
+layout (location = 2) out float v_light;
+
 layout (binding = 0) uniform UBO
 {
   mat4 u_modelView;
@@ -49,5 +51,6 @@ void main()
   v_colorTexCoord = a_colorTexCoord;
 #endif
   vec4 pos = vec4(transformedAxisPos, terrainRampDepth(a_position.z, u_terrainRow0, z), 1.0) * u_projection;
+  v_light = terrainRoadLight(u_terrainRow0, z);
   gl_Position = applyPivotTransform(pos, u_pivotTransform, z.x);
 }

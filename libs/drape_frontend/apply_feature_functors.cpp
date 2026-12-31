@@ -791,13 +791,21 @@ void ApplyLineFeatureGeometry::ProcessRule(drule::LineRule const & lineRule, boo
     {
       params.m_maxPartLength = kRampPartMetres * mercator::Bounds::kDegreesInMeter;
       if (&lineRule == mainRule)
-        params.m_sideHeight = m_sideHeight;
+        params.m_sides = m_sides;
       else if (mainRule != nullptr && mainRule->width < lineRule.width)
         params.m_casingWidth = static_cast<float>(params.m_width * (1.0 - mainRule->width / lineRule.width));
     }
 
     for (auto const & spline : m_clippedSplines)
+    {
+      if (params.m_sides == LineViewParams::Sides::Tunnel)
+      {
+        auto const & path = spline->GetPath();
+        params.m_hasFirstMouth = path.front().EqualDxDy(m_f.GetPoint(0), kMwmPointAccuracy);
+        params.m_hasLastMouth = path.back().EqualDxDy(m_f.GetPoint(m_f.GetPointsCount() - 1), kMwmPointAccuracy);
+      }
       m_params.m_insertShape(make_unique_dp<LineShape>(spline, params));
+    }
 
     // Place rainbow color stripes using a color strip texture on the same geometry.
     if (m_relsInfo.HasColors())

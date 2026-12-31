@@ -786,7 +786,10 @@ private:
     return (levels + t * t * (3.0 - 2.0 * t)) * kLevelHeight;
   }
 
-  static double GetOffset(Node const & node) { return Round(node.m_moves[Up]) - Round(node.m_moves[Down]); }
+  static double GetOffset(Node const & node)
+  {
+    return kLevelScale * (Round(node.m_moves[Up]) - Round(node.m_moves[Down]));
+  }
 
   std::vector<TerrainStructure> GetResult() const
   {

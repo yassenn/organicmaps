@@ -11,10 +11,12 @@
 #include "drape/texture_manager.hpp"
 #include "drape/utils/vertex_decl.hpp"
 
+#include "indexer/drawing_rule_def.hpp"
 #include "indexer/scales.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 namespace df
@@ -53,7 +55,7 @@ struct BaseBuilderParams
   DepthLayer m_depthLayer;
   dp::LineCap m_cap;
   dp::LineJoin m_join;
-  float m_sideHeight = 0.0f;
+  LineViewParams::Sides m_sides = LineViewParams::Sides::None;
   float m_pxHalfCasingWidth = 0.0f;
 
   /// Optional rainbow mode: per-side color UV coords for a color strip texture.
@@ -216,26 +218,47 @@ public:
       CreateRoundCap(pos, tangent);
   }
 
-  /// The sides of a part of a road between its edges and the ground, see road_side.vsh.glsl. On the ground they
-  /// have no height. Their front is seen from the road when they go up, and from outside when they go down.
+  /// What is built at a part of a road, see road_side.vsh.glsl. The walls have no height on the ground. Their front is
+  /// seen from the road when they go up, and from outside when they go down.
   void SubmitSides(glsl::vec2 const & p1, glsl::vec2 const & p2, glsl::vec2 const & leftNormal)
   {
-    if (m_params.m_sideHeight == 0.0f)
+    using Sides = LineViewParams::Sides;
+    if (m_params.m_sides != Sides::Ramp && m_params.m_sides != Sides::Bridge)
       return;
+    glsl::vec2 const left = GetHalfWidth() * leftNormal;
+    auto const submitWalls = [&](float depth, SidePoint atRoad, SidePoint away)
+    {
+      SubmitSideQuad(p1, p2, depth, {-left, away}, {-left, atRoad});
+      SubmitSideQuad(p1, p2, depth, {left, atRoad}, {left, away});
+    };
     // Right under the line, over what is under it.
     float const depth = m_params.m_depth - kSideDepth;
-    for (float const side : {1.0f, -1.0f})
+    if (m_params.m_sides == Sides::Ramp)
     {
-      TNormal const edge(GetHalfWidth() * side * leftNormal, 0.0f);
-      TNormal const ground(GetHalfWidth() * side * leftNormal, m_params.m_sideHeight);
-      auto const & right = side > 0.0f ? edge : ground;
-      auto const & left = side > 0.0f ? ground : edge;
-      for (auto const & p : {p1, p2})
-      {
-        m_sides.emplace_back(glsl::vec3(p, depth), right, m_colorCoord);
-        m_sides.emplace_back(glsl::vec3(p, depth), left, m_colorCoord);
-      }
+      submitWalls(depth, WallAtRoad, WallAtGround);
+      return;
     }
+    float const layer = GetLayerDepth(m_params.m_depth);
+    SubmitSideQuad(p1, p2, layer - kUnderLayer, {-left, Shadow}, {left, Shadow});
+    float const railsDepth = layer + drule::kLayerPriorityRange - kUnderLayer;
+    submitWalls(railsDepth, RailTop, BridgeBottom);
+    submitWalls(railsDepth, RailBottom, RailTop);
+  }
+
+  /// The mouth of a tunnel at its end |p|, |tangent| goes into the tunnel.
+  void SubmitMouth(glsl::vec2 const & p, glsl::vec2 const & tangent)
+  {
+    glsl::vec2 const left = GetHalfWidth() * glsl::vec2(-tangent.y, tangent.x);
+    // Over the roads that lead into the tunnel.
+    float const depth = GetLayerDepth(m_params.m_depth) + 2 * drule::kLayerPriorityRange - kUnderLayer;
+    auto const submit = [&](SidePoint bottom, SidePoint top)
+    {
+      for (auto const point : {bottom, top})
+        for (auto const & normal : {-left, left})
+          m_sides.emplace_back(glsl::vec3(p, depth), TNormal(normal, point), m_colorCoord);
+    };
+    submit(MouthBottom, MouthTop);
+    submit(BeamBottom, BeamTop);
   }
 
   dp::RenderState GetSidesState() override
@@ -252,6 +275,39 @@ public:
 
 private:
   static float constexpr kSideDepth = 0.5f;
+  // Over everything of a layer, and under the next one.
+  static float constexpr kUnderLayer = 15.0f;
+
+  /// Synchronized with road_side.vsh.glsl.
+  enum SidePoint : uint8_t
+  {
+    WallAtRoad,
+    WallAtGround,
+    BridgeBottom,
+    RailBottom,
+    RailTop,
+    Shadow,
+    MouthBottom,
+    MouthTop,
+    BeamBottom,
+    BeamTop
+  };
+
+  static float GetLayerDepth(float depth)
+  {
+    float constexpr kRange = drule::kLayerPriorityRange;
+    return std::floor(depth / kRange) * kRange;
+  }
+
+  using SideEdge = std::pair<glsl::vec2, SidePoint>;
+
+  void SubmitSideQuad(glsl::vec2 const & p1, glsl::vec2 const & p2, float depth, SideEdge const & right,
+                      SideEdge const & left)
+  {
+    for (auto const & p : {p1, p2})
+      for (auto const & edge : {right, left})
+        m_sides.emplace_back(glsl::vec3(p, depth), TNormal(edge.first, edge.second), m_colorCoord);
+  }
 
   void CreateRoundCap(glsl::vec2 const & pos, glsl::vec2 const & tangent)
   {
@@ -478,6 +534,11 @@ void LineShape::Construct<SolidLineBuilder>(SolidLineBuilder & builder) const
       begin = end;
     }
 
+    if ((flag & 0x1) && m_params.m_hasFirstMouth)
+      builder.SubmitMouth(p1, tangent);
+    if ((flag & 0x2) && m_params.m_hasLastMouth)
+      builder.SubmitMouth(p2, -tangent);
+
     // Generate joins.
     if (flag & 0x1)  // p1 - first point
       builder.SubmitCap(p1, tangent);
@@ -531,7 +592,7 @@ void LineShape::Prepare(ref_ptr<dp::TextureManager> textures) const
     p.m_depthLayer = m_params.m_depthLayer;
     p.m_join = m_params.m_join;
     p.m_pxHalfWidth = m_params.m_width / 2;
-    p.m_sideHeight = m_params.m_sideHeight;
+    p.m_sides = m_params.m_sides;
     p.m_pxHalfCasingWidth = m_params.m_casingWidth / 2;
 
     if (!m_params.m_rainbowColors.empty())

@@ -5,6 +5,7 @@ layout (location = 1) in vec2 v_colorTexCoords;
 layout (binding = 1) uniform sampler2D u_colorTex;
 #endif
 layout (location = 2) in vec3 v_radius;
+layout (location = 3) in float v_light;
 
 layout (location = 0) out vec4 v_FragColor;
 
@@ -32,9 +33,13 @@ void main()
 #else
   LOW_P vec4 finalColor = texture(u_colorTex, v_colorTexCoords);
 #endif
+  finalColor.rgb *= v_light;
   float smallRadius = v_radius.z - aaPixelsCount;
   float stepValue = smoothstep(smallRadius * smallRadius, v_radius.z * v_radius.z,
                                v_radius.x * v_radius.x + v_radius.y * v_radius.y);
   finalColor.a = finalColor.a * u_opacity * (1.0 - stepValue);
+  // The corners of the triangle would hide what is drawn later under them, as the walls beside a road.
+  if (finalColor.a < 0.01)
+    discard;
   v_FragColor = finalColor;
 }

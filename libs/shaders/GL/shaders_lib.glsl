@@ -135,6 +135,16 @@ float terrainRampDepth(float depth, vec4 row0, vec2 z)
   return depth + 0.6 * kTerrainLayerDepth * clamp(0.5 * abs(z.x - z.y) / abs(row0.w) - 0.5, 0.0, 1.0);
 }
 
+// How bright a road is by its height over the ground, |z| from terrainRoadZ(): darker in a cutting, where the sky is
+// far, and a little brighter up on a bridge.
+float terrainRoadLight(vec4 row0, vec2 z)
+{
+  if (row0.w == 0.0)
+    return 1.0;
+  float metres = 0.5 * (z.y - z.x) / abs(row0.w);
+  return 1.0 + 0.5 * clamp(metres / 12.0, -1.0, 0.0) + 0.12 * clamp(metres / 12.0, 0.0, 1.0);
+}
+
 // This function applies a 2D->3D transformation matrix |pivotTransform| to |pivot|.
 vec4 applyPivotTransform(vec4 pivot, mat4 pivotTransform, float pivotRealZ)
 {

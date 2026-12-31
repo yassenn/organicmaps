@@ -49,6 +49,9 @@ std::vector<TerrainStructure> BuildTerrainStructures(std::vector<StructureLine> 
 
 /// Metres between the surfaces of two roads that cross: 5 to drive under, and the bridge itself.
 double constexpr kLevelHeight = 6.0;
+/// The moves are drawn so many times higher: close up the roads are drawn several times wider than they are, and
+/// next to that the real heights look flat.
+double constexpr kLevelScale = 2.0;
 
 /// The tunnels and the bridges that touch the rect, and with |withGround| the roads, the paths and the railways on
 /// the ground too: without them nothing is moved to its level.

@@ -533,6 +533,8 @@ namespace terrain_structures_tests
 {
 using namespace df;
 
+double constexpr kDrawnLevel = kLevelHeight * kLevelScale;
+
 UNIT_TEST(TerrainStructures_TunnelOfSeveralLines)
 {
   // A ridge between x = 0 and x = 10: the ground is 100 at the west portal, 160 at the east one, 900 inside.
@@ -653,10 +655,10 @@ UNIT_TEST(TerrainLevels_UnderpassOnFlatGround)
 
   // The whole tunnel is under the street, which stays.
   for (double const x : {-30.0, 0.0, 30.0})
-    TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {x, 0}, true).value(), 50.0 - kLevelHeight, kEps, (x));
+    TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {x, 0}, true).value(), 50.0 - kDrawnLevel, kEps, (x));
   TEST(!GetHeightAt(structures, {0, 0}, false), ());
   // The ramps come up to the ground without steps, and no steeper than a road is.
-  double last = 50.0 - kLevelHeight;
+  double last = 50.0 - kDrawnLevel;
   for (double x = 30.0; x < 140.0; x += 5.0)
   {
     double const height = GetHeightAt(structures, {x, 0}, true).value_or(50.0);
@@ -673,7 +675,7 @@ UNIT_TEST(TerrainLevels_UnderpassOnFlatGround)
   std::vector<float> const ground(TerrainPatch::kSide * TerrainPatch::kSide, 50.0f);
   m2::PointD const origin(-texel * TerrainPatch::kSide / 2, -texel * TerrainPatch::kSide / 2);
   TerrainPatch const patch(origin, texel, ground, structures);
-  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(m2::PointD(-30, 0) * kMetre, 0.0), 50.0 - kLevelHeight, 0.6, ());
+  TEST_ALMOST_EQUAL_ABS(patch.GetHeight(m2::PointD(-30, 0) * kMetre, 0.0), 50.0 - kDrawnLevel, 0.6, ());
   TEST_ALMOST_EQUAL_ABS(patch.GetHeight(m2::PointD(-30, 12) * kMetre, 0.0), 50.0, 0.6, ());
   TEST_ALMOST_EQUAL_ABS(patch.GetHeight(m2::PointD(0, 0), math::pi2), 50.0, 0.01, ());
 }
@@ -688,7 +690,7 @@ UNIT_TEST(TerrainLevels_BridgeOverRoad)
       MakeLine({{0, -500}, {0, 500}}, 'g'),
   };
   auto structures = BuildTerrainStructures(lines, GetFlatGround);
-  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, true).value(), 50.0 + kLevelHeight, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, true).value(), 50.0 + kDrawnLevel, kEps, ());
   TEST_GREATER(GetHeightAt(structures, {50, 0}, true).value(), 52.0, ());
   TEST(!GetHeightAt(structures, {0, 1}, false), ());
 
@@ -700,7 +702,7 @@ UNIT_TEST(TerrainLevels_BridgeOverRoad)
   lines[2] = MakeLine({{25, 0}, {30, 0}, {500, 0}}, 'g');
   structures = BuildTerrainStructures(lines, GetFlatGround);
   TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, true).value(), 50.0, kEps, ());
-  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, false).value(), 50.0 - kLevelHeight, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, false).value(), 50.0 - kDrawnLevel, kEps, ());
   TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 200}, false).value_or(50.0), 50.0, kEps, ());
 }
 
@@ -735,10 +737,10 @@ UNIT_TEST(TerrainLevels_ThreeLevels)
       MakeLine({{800, 0}, {1200, 0}}, 'b', 1),      MakeLine({{1010, -300}, {1010, 300}}, 'b', 2),
   };
   auto const structures = BuildTerrainStructures(lines, GetFlatGround);
-  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {100, 1}, true).value(), 50.0 - kLevelHeight, kEps, ());
-  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {100, 1}, false).value(), 50.0 - 2 * kLevelHeight, kEps, ());
-  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {1000, 0}, true).value(), 50.0 + kLevelHeight, kEps, ());
-  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {1010, 0}, false).value(), 50.0 + 2 * kLevelHeight, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {100, 1}, true).value(), 50.0 - kDrawnLevel, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {100, 1}, false).value(), 50.0 - 2 * kDrawnLevel, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {1000, 0}, true).value(), 50.0 + kDrawnLevel, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {1010, 0}, false).value(), 50.0 + 2 * kDrawnLevel, kEps, ());
 }
 
 UNIT_TEST(TerrainLevels_OddLines)
@@ -755,7 +757,7 @@ UNIT_TEST(TerrainLevels_OddLines)
       MakeLine({}, 'b', 1),
   };
   auto structures = BuildTerrainStructures(lines, GetFlatGround);
-  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, true).value(), 50.0 - kLevelHeight, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, true).value(), 50.0 - kDrawnLevel, kEps, ());
 
   std::vector<StructureLine> rails = {
       MakeLine({{-800, 0}, {-20, 0}}, 'g'),
@@ -768,7 +770,7 @@ UNIT_TEST(TerrainLevels_OddLines)
   for (size_t i = 0; i < 3; ++i)
     rails[i].m_way = StructureLine::Way::Rail;
   structures = BuildTerrainStructures(rails, GetFlatGround);
-  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, true).value(), 50.0 + kLevelHeight, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, true).value(), 50.0 + kDrawnLevel, kEps, ());
   // 100 metres on a road would be down.
   TEST_GREATER(GetHeightAt(structures, {130, 0}, true).value(), 52.0, ());
   // With room for it the road goes under the railway.
@@ -776,7 +778,7 @@ UNIT_TEST(TerrainLevels_OddLines)
   rails.push_back(MakeLine({{0, -500}, {0, 500}}, 'g'));
   structures = BuildTerrainStructures(rails, GetFlatGround);
   TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, true).value(), 50.0, kEps, ());
-  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, false).value(), 50.0 - kLevelHeight, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {0, 0}, false).value(), 50.0 - kDrawnLevel, kEps, ());
 }
 
 UNIT_TEST(TerrainLevels_DenseCity)
@@ -803,7 +805,7 @@ UNIT_TEST(TerrainLevels_DenseCity)
   auto const structures = BuildTerrainStructures(lines, GetFlatGround);
   LOG(LINFO, (lines.size(), "lines", structures.size(), "structures in", timer.ElapsedMilliseconds(), "ms"));
   TEST_GREATER(structures.size(), 225, ());
-  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {300, 300}, true).value(), 50.0 - kLevelHeight, kEps, ());
+  TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {300, 300}, true).value(), 50.0 - kDrawnLevel, kEps, ());
 }
 }  // namespace terrain_structures_tests
 

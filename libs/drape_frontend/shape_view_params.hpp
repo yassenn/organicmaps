@@ -90,9 +90,18 @@ struct LineViewParams : CommonViewParams
 
   /// Parts of a solid line are at most so long, in mercator: for the ramps of the 3D terrain. 0 for no limit.
   double m_maxPartLength = 0.0;
-  /// Metres of the side that is seen under the edge of a road that is not on the ground, or of the wall over the
-  /// edge of a road in a cutting. 0 for none.
-  float m_sideHeight = 0.0f;
+  /// What is built around the road where it is not on the ground.
+  enum class Sides : uint8_t
+  {
+    None,
+    Ramp,    // Walls from the edges to the ground, up or down.
+    Bridge,  // The bridge itself, its rails, and its shadow.
+    Tunnel   // The mouths.
+  };
+  Sides m_sides = Sides::None;
+  /// Of a tunnel: whether it begins and ends where the line does, or the line is only cut there.
+  bool m_hasFirstMouth = false;
+  bool m_hasLastMouth = false;
   /// How much of the width of a solid line is what goes around the line over it: it does not grow with the map.
   float m_casingWidth = 0.0f;
 

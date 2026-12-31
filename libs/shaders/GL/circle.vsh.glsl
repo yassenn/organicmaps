@@ -9,6 +9,8 @@ layout (location = 1) out vec2 v_colorTexCoords;
 #endif
 layout (location = 2) out vec3 v_radius;
 
+layout (location = 3) out float v_light;
+
 layout (binding = 0) uniform UBO
 {
   mat4 u_modelView;
@@ -44,6 +46,7 @@ void main()
   vec2 z = terrainRoadZ(u_terrainTex, u_terrainRow0, u_terrainRow1, (p * u_projection).xy, direction - 0.5);
   p.z = (vec4(0.0, 0.0, terrainRampDepth(a_position.z, u_terrainRow0, z), 1.0) * u_modelView).z;
   vec4 pos = vec4(a_normal.xy * scale, 0, 0) + p;
+  v_light = terrainRoadLight(u_terrainRow0, z);
   gl_Position = applyPivotTransform(pos * u_projection, u_pivotTransform, z.x);
 #ifdef ENABLE_VTF
   v_color = texture(u_colorTex, a_colorTexCoords);

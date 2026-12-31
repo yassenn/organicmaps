@@ -50,8 +50,8 @@ public:
 
 private:
   void ProcessAreaAndPointStyle(FeatureType & f, Stylist const & s);
-  /// See LineViewParams::m_sideHeight.
-  float GetRoadSideHeight(FeatureType & f) const;
+  /// See LineViewParams::Sides.
+  LineViewParams::Sides GetRoadSides(FeatureType & f) const;
   void ProcessLineStyle(FeatureType & f, Stylist const & s);
   void ProcessPointStyle(FeatureType & f, Stylist const & s);
 
