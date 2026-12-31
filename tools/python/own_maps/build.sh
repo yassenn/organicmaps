@@ -75,7 +75,12 @@ python3 -m maps_generator --config="$work/maps.ini" --continue="$build" --countr
 mkdir -p "$work/result"
 cd "$work/out/$build"
 if [ "$kind" = world ]; then
-  mv "$date"/World.mwm "$date"/WorldCoasts.mwm "$date"/packed_polygons.bin "$work/result/"
+  mv "$date"/World.mwm "$date"/WorldCoasts.mwm "$work/result/"
+  # maps_generator makes this file only together with a region.
+  mkdir "$work/borders"
+  ln -s "$repo/data/borders" "$work/borders/borders"
+  "$tools/generator_tool" --data_path="$work/borders/" --user_resource_path="$repo/data" --generate_packed_borders
+  mv "$work/borders/packed_polygons.bin" "$work/result/"
   mkdir "$work/result/coasts"
   for ext in geom rawgeom; do
     mv "intermediate_data/coasts/WorldCoasts.$ext" "$work/result/coasts/latest_coasts.$ext"
