@@ -23,7 +23,7 @@ The GitHub job `Maps` (`.github/workflows/maps.yaml`) does all of this and makes
 
 Publishing: check the maps of the draft, publish it, then put `data_version.json` with `[{"1": <yymmdd>}]` in the release
 `maps`: the app looks there for a newer version. The app uses these maps when it is built with
-`-PownMapsDir=<folder with countries.json and packed_polygons.bin of the release>`.
+`-PownMapsDir=<folder with countries.json, packed_polygons.bin and the two World files of the release>`.
 
 Never set `SUBWAY_URL` to the Organic Maps server, and never feed one of their `.mwm` or `.bin` files into a build.
 Sources to credit: OpenStreetMap (ODbL) and Terrain Tiles on AWS.

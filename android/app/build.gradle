@@ -417,18 +417,18 @@ if (project.hasProperty('terrainDir')) {
   }
 }
 
-// Our own maps made with tools/python/own_maps: -PownMapsDir=<folder with countries.json and packed_polygons.bin of the
-// release>. The files replace the ones of the sdk, and the app downloads the maps from our releases. Without the property
-// the app uses the files and servers of Organic Maps.
+// Our own maps made with tools/python/own_maps: -PownMapsDir=<folder with the files below of the release>. They replace
+// the ones of the sdk and of sdk:maps:world, and the app downloads the maps from our releases. Without the property the
+// app uses the files and servers of Organic Maps.
 abstract class PackOwnMaps extends DefaultTask {
+  static final List<String> NAMES = ['countries.json', 'packed_polygons.bin', 'World.mwm', 'WorldCoasts.mwm']
+
   @Internal
   abstract DirectoryProperty getSourceDir()
 
   @InputFiles
   @PathSensitive(PathSensitivity.NAME_ONLY)
-  FileCollection getSources() {
-    return sourceDir.asFileTree.matching { include 'countries.json', 'packed_polygons.bin' }
-  }
+  FileCollection getSources() { return sourceDir.asFileTree.matching { include NAMES } }
 
   @OutputDirectory
   abstract DirectoryProperty getOutputDir()
@@ -438,7 +438,7 @@ abstract class PackOwnMaps extends DefaultTask {
     def target = outputDir.get().asFile
     target.deleteDir()
     target.mkdirs()
-    ['countries.json', 'packed_polygons.bin'].each { name ->
+    NAMES.each { name ->
       def source = new File(sourceDir.get().asFile, name)
       if (!source.isFile())
         throw new GradleException("There is no ${name} in ${sourceDir.get().asFile}")
