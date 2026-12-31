@@ -542,7 +542,7 @@ void RuleDrawer::DrawBuildingOutlines()
     std::vector<m2::PointD> m_triangles;
     BuildingOutline m_outline;
   };
-  std::map<int, Batch> batches;  // By the number of storeys.
+  std::map<int, Batch> batches;  // By the number of storeys, 0 for a flat map.
   // The lines of a shape go to one buffer, see kBatchSize in BackendRenderer.
   size_t constexpr kMaxPointsInShape = 1000;
 
@@ -550,9 +550,7 @@ void RuleDrawer::DrawBuildingOutlines()
   {
     if (batch.m_triangles.empty())
       return;
-    params.m_posZ = 0.0f;
-    if (is3d)
-      params.m_posZ = MetersToHeight(center, kMetersPerLevel * storeys);
+    params.m_posZ = MetersToHeight(center, kMetersPerLevel * storeys);
     batch.m_outline.m_generateOutline = hasBorder;
     m_applyParams.m_insertShape(
         make_unique_dp<AreaShape>(std::move(batch.m_triangles), std::move(batch.m_outline), params));
@@ -571,7 +569,7 @@ void RuleDrawer::DrawBuildingOutlines()
     if (std::max(rect.SizeX(), rect.SizeY()) < minSize)
       return;
 
-    int const storeys = GuessStoreys(rect, building.m_areaM2, building.m_hash);
+    int const storeys = is3d ? GuessStoreys(rect, building.m_areaM2, building.m_hash) : 0;
     auto & batch = batches[storeys];
     for (uint32_t const i : TriangulateOutline(points))
       batch.m_triangles.push_back(points[i]);

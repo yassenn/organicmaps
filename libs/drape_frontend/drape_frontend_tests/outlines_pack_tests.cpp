@@ -10,10 +10,10 @@
 
 #include "geometry/mercator.hpp"
 
-#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <initializer_list>
 #include <iterator>
 #include <memory>
 #include <string>
@@ -47,18 +47,30 @@ private:
   std::string m_data;
 };
 
-/// A file with one cell. The layout is described in build_buildings_pack.py.
-std::string PackCell(std::string const & magic, uint32_t x, uint32_t y, std::string const & raw)
+/// A file with cells side by side, the first one at |x|. The layout is described in build_buildings_pack.py.
+std::string PackCells(std::string const & magic, uint32_t x, uint32_t y, std::vector<std::string> const & raws)
 {
-  std::string cell;
-  coding::ZLib::Deflate const deflate(coding::ZLib::Deflate::Format::ZLib,
-                                      coding::ZLib::Deflate::Level::BestCompression);
-  TEST(deflate(raw.data(), raw.size(), std::back_inserter(cell)), ());
-
   std::string file = magic;
-  for (uint32_t const value : {1u, kZoom, 1u, x, y, 32u, static_cast<uint32_t>(cell.size())})
-    file.append(reinterpret_cast<char const *>(&value), sizeof(value));
-  return file + cell;
+  auto const add = [&file](std::initializer_list<size_t> values)
+  {
+    for (auto const v : values)
+    {
+      auto const value = static_cast<uint32_t>(v);
+      file.append(reinterpret_cast<char const *>(&value), sizeof(value));
+    }
+  };
+  add({1u, kZoom, raws.size()});
+  std::string cells;
+  for (size_t i = 0; i < raws.size(); ++i)
+  {
+    std::string cell;
+    coding::ZLib::Deflate const deflate(coding::ZLib::Deflate::Format::ZLib,
+                                        coding::ZLib::Deflate::Level::BestCompression);
+    TEST(deflate(raws[i].data(), raws[i].size(), std::back_inserter(cell)), ());
+    add({x + i, y, 16 + 16 * raws.size() + cells.size(), cell.size()});
+    cells += cell;
+  }
+  return file + cells;
 }
 
 std::string MakeFile(uint32_t x, uint32_t y, std::vector<Points> const & outlines)
@@ -78,7 +90,7 @@ std::string MakeFile(uint32_t x, uint32_t y, std::vector<Points> const & outline
     }
     first = points.front();
   }
-  return PackCell("SCBL", x, y, raw);
+  return PackCells("SCBL", x, y, {raw});
 }
 
 double GetArea(std::vector<m2::PointD> const & points, std::vector<uint32_t> const & triangles)
@@ -185,41 +197,56 @@ UNIT_TEST(OutlinesPack_DefaultStoreys)
   TEST(three > 400 && three < 600, (three));
 }
 
+struct Estimate
+{
+  int m_x, m_y, m_halfX, m_halfY, m_storeys;
+};
+
 /// The layout is described in build_heights_pack.py.
-std::string MakeHeights(uint32_t x, uint32_t y, std::vector<std::array<int, 4>> const & buildings)
+std::string MakeHeightsCell(std::vector<Estimate> const & buildings)
 {
   int constexpr kSquares = 32, kSide = 4096 / kSquares;
   std::string raw;
+  MemWriter<std::string> writer(raw);
   for (int square = 0; square < kSquares * kSquares; ++square)
   {
     std::string inside;
-    for (auto const & [bx, by, half, storeys] : buildings)
-      if (by / kSide * kSquares + bx / kSide == square)
-        inside += {static_cast<char>(bx % kSide), static_cast<char>(by % kSide), static_cast<char>(half / 2),
-                   static_cast<char>(half / 2), static_cast<char>(storeys)};
-    raw += static_cast<char>(inside.size() / 5);
-    raw += inside;
+    for (auto const & b : buildings)
+      if (b.m_y / kSide * kSquares + b.m_x / kSide == square)
+        for (int const value : {b.m_x % kSide, b.m_y % kSide, b.m_halfX / 2, b.m_halfY / 2, b.m_storeys})
+          inside += static_cast<char>(value);
+    WriteVarUint(writer, static_cast<uint32_t>(inside.size() / 5));
+    writer.Write(inside.data(), inside.size());
   }
-  return PackCell("SCBH", x, y, raw);
+  return raw;
 }
 
 UNIT_TEST(HeightsPack_GetStoreys)
 {
+  // Rabat, a unit is about 0.25 m.
   uint32_t constexpr kX = 15756, kY = 13065;
-  // Rabat, a unit is about 0.25 m. A house, another 20 m from it, four of a big building and its neighbour, one at the
-  // side of the cell, two around others.
-  auto const file = MakeHeights(kX, kY,
-                                {{1000, 1000, 20, 3},
-                                 {1080, 1000, 20, 7},
-                                 {2000, 2000, 40, 4},
-                                 {2100, 2000, 40, 5},
-                                 {2000, 2100, 40, 5},
-                                 {2100, 2100, 40, 5},
-                                 {2250, 2250, 40, 1},
-                                 {4094, 3000, 20, 6},
-                                 {3000, 1000, 200, 2},
-                                 {3100, 1000, 60, 8}});
-  auto const pack = HeightsPack::Open(std::make_unique<StringReader>(file));
+  std::vector<Estimate> left = {
+      // A house and another one 20 m from it.
+      {1000, 1000, 20, 20, 3},
+      {1080, 1000, 20, 20, 7},
+      // Four of a big building and its neighbour.
+      {2000, 2000, 40, 40, 4},
+      {2100, 2000, 40, 40, 5},
+      {2000, 2100, 40, 40, 5},
+      {2100, 2100, 40, 40, 5},
+      {2250, 2250, 40, 40, 1},
+      // A long one, and one inside another.
+      {3000, 1000, 200, 60, 2},
+      {3100, 1000, 60, 60, 8},
+      // At the side of the cell.
+      {4094, 3000, 20, 20, 6},
+  };
+  // More of them in a square than a byte of a varint can tell.
+  for (int i = 0; i < 200; ++i)
+    left.push_back({3200 + i % 100, 3600 + i / 100, 2, 2, 9});
+  std::vector<Estimate> const right = {{3, 3000, 20, 20, 4}, {10, 1500, 20, 20, 5}};
+  auto const pack = HeightsPack::Open(
+      std::make_unique<StringReader>(PackCells("SCBH", kX, kY, {MakeHeightsCell(left), MakeHeightsCell(right)})));
   TEST(pack != nullptr, ());
 
   auto const getStoreys = [&pack](double x, double y, double size)
@@ -235,9 +262,14 @@ UNIT_TEST(HeightsPack_GetStoreys)
   TEST_EQUAL(getStoreys(1040, 1000, 20), 0, ("Between the two"));
   // The mean of 4, 5, 5 and 5, without the one at its corner.
   TEST_EQUAL(getStoreys(2050, 2050, 420), 5, ());
-  TEST_EQUAL(getStoreys(4100, 3000, 40), 6, ("The centre is in the next cell, which is not in the file"));
-  TEST_EQUAL(getStoreys(2850, 900, 40), 2, ("A part of a bigger one"));
+  TEST_EQUAL(getStoreys(2850, 950, 40), 2, ("A part of a bigger one"));
+  TEST_EQUAL(getStoreys(3000, 850, 40), 0, ("It is not that high on the map"));
   TEST_EQUAL(getStoreys(3140, 1000, 40), 8, ("In both, the smaller one counts"));
+  TEST_EQUAL(getStoreys(3250, 3600, 40), 9, ());
+  TEST_EQUAL(getStoreys(4098, 3000, 40), 5, ("The mean of 6 and 4, of both cells"));
+  TEST_EQUAL(getStoreys(4106, 1500, 40), 5, ());
+  TEST_EQUAL(getStoreys(4090, 1500, 40), 5, ("From the cell before"));
+  TEST_EQUAL(getStoreys(-20, 100, 40), 0, ("The cell is not in the file"));
   TEST_EQUAL(getStoreys(100, 100, 40), 0, ());
   // At the ends of the world.
   TEST(!pack->GetStoreys({179.999, 179.999, 180.001, 180.001}), ());

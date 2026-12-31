@@ -425,6 +425,9 @@ abstract class PackTerrain extends DefaultTask {
   }
 }
 
+if (project.hasProperty('buildingHeights') && !project.hasProperty('terrainDir'))
+  throw new GradleException('-PbuildingHeights needs -PterrainDir')
+
 def packTerrain = null
 if (project.hasProperty('terrainDir')) {
   packTerrain = tasks.register('packTerrain', PackTerrain) {
