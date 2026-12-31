@@ -35,4 +35,7 @@ namespace coastlines_generator
 {
 /// @param[in]  poly  Closed polygon where poly.frotn() == poly.back() like in FeatureBuilder.
 m2::RegionI CreateRegionI(std::vector<m2::PointD> const & poly);
+
+/// @return |rgn| without its parts outside of |rect|. Separate parts stay connected by edges along the sides of |rect|.
+m2::RegionI ClipByRect(m2::RegionI const & rgn, m2::RectI const & rect);
 }  // namespace coastlines_generator

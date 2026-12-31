@@ -1,5 +1,6 @@
 #include "testing/testing.hpp"
 
+#include "generator/coastlines_generator.hpp"
 #include "generator/feature_builder.hpp"
 #include "generator/feature_generator.hpp"
 #include "generator/feature_helpers.hpp"
@@ -9,12 +10,14 @@
 #include "geometry/cellid.hpp"
 #include "geometry/mercator.hpp"
 #include "geometry/point2d.hpp"
+#include "geometry/region2d/binary_operators.hpp"
 
 #include "indexer/cell_id.hpp"
 #include "indexer/scales.hpp"
 
 #include "base/logging.hpp"
 
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -106,6 +109,50 @@ public:
 private:
   feature::FeaturesCollector m_collector;
 };
+
+// Cutting a coast near the cell first must not change what the exact intersection gives.
+UNIT_TEST(Coasts_ClipByRect)
+{
+  // A coast with deep bays: it enters and leaves each cell many times.
+  m2::RegionI coast;
+  int constexpr kPoints = 5000;
+  for (int i = 0; i < kPoints; ++i)
+  {
+    double const angle = 2 * math::pi * i / kPoints;
+    double const radius = 1.0E6 * (1.0 + 0.7 * std::sin(37 * angle) + 0.05 * std::sin(1001 * angle));
+    coast.AddPoint({static_cast<int32_t>(radius * std::cos(angle)), static_cast<int32_t>(radius * std::sin(angle))});
+  }
+
+  int constexpr kCell = 250000;
+  int nonEmpty = 0;
+  for (int x = -8; x < 8; ++x)
+  {
+    for (int y = -8; y < 8; ++y)
+    {
+      m2::RectI const rect(x * kCell, y * kCell, (x + 1) * kCell, (y + 1) * kCell);
+      m2::RegionI cell;
+      cell.AddPoint({rect.minX(), rect.minY()});
+      cell.AddPoint({rect.minX(), rect.maxY()});
+      cell.AddPoint({rect.maxX(), rect.maxY()});
+      cell.AddPoint({rect.maxX(), rect.minY()});
+
+      m2::MultiRegionI expected, actual;
+      m2::IntersectRegions(cell, coast, expected);
+
+      m2::RectI margin = rect;
+      margin.Inflate(16, 16);
+      auto const clipped = coastlines_generator::ClipByRect(coast, margin);
+      if (clipped.IsValid())
+        m2::IntersectRegions(cell, clipped, actual);
+
+      // Points on the cut edges are rounded, so allow one unit along the sides of the cell.
+      TEST_LESS(std::fabs(double(m2::Area(expected)) - double(m2::Area(actual))), 4.0 * kCell, (x, y));
+      TEST_EQUAL(expected.size(), actual.size(), (x, y));
+      nonEmpty += !expected.empty();
+    }
+  }
+  TEST_GREATER(nonEmpty, 100, ());
+}
 
 UNIT_TEST(CellID_CheckRectPoints)
 {

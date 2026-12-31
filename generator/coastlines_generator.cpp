@@ -11,6 +11,7 @@
 
 #include "base/logging.hpp"
 
+#include <cmath>
 #include <condition_variable>
 #include <functional>
 #include <thread>
@@ -42,6 +43,56 @@ m2::RegionI CreateRegionI(std::vector<m2::PointD> const & poly)
   for (auto it = poly.begin() + 1; it != poly.end(); ++it)
     rgn.AddPoint(D2I(*it));
   return rgn;
+}
+
+m2::RegionI ClipByRect(m2::RegionI const & rgn, m2::RectI const & rect)
+{
+  // Sutherland-Hodgman algorithm, one pass for each side of |rect|.
+  std::vector<PointT> src, dst;
+  auto const clip = [&dst](auto const & points, bool byX, int32_t bound, bool isMin)
+  {
+    dst.clear();
+    if (std::empty(points))
+      return;
+
+    auto const isInside = [&](PointT const & p)
+    {
+      int32_t const v = byX ? p.x : p.y;
+      return isMin ? v >= bound : v <= bound;
+    };
+
+    PointT prev = points.back();
+    bool prevInside = isInside(prev);
+    for (PointT const & curr : points)
+    {
+      bool const currInside = isInside(curr);
+      if (currInside != prevInside)
+      {
+        double const from = byX ? prev.x : prev.y;
+        double const to = byX ? curr.x : curr.y;
+        double const k = (bound - from) / (to - from);
+        if (byX)
+          dst.emplace_back(bound, static_cast<int32_t>(std::lround(prev.y + k * (double(curr.y) - prev.y))));
+        else
+          dst.emplace_back(static_cast<int32_t>(std::lround(prev.x + k * (double(curr.x) - prev.x))), bound);
+      }
+      if (currInside)
+        dst.push_back(curr);
+
+      prev = curr;
+      prevInside = currInside;
+    }
+  };
+
+  clip(rgn.Data(), true /* byX */, rect.minX(), true /* isMin */);
+  src.swap(dst);
+  clip(src, true /* byX */, rect.maxX(), false /* isMin */);
+  src.swap(dst);
+  clip(src, false /* byX */, rect.minY(), true /* isMin */);
+  src.swap(dst);
+  clip(src, false /* byX */, rect.maxY(), false /* isMin */);
+
+  return m2::RegionI(std::move(dst));
 }
 
 class DoAddToTree : public FeatureEmitterIFace
@@ -101,7 +152,16 @@ public:
     if (m_src.IsRectInside(r.GetRect()))
       m_res.push_back(r);
     else
-      m2::IntersectRegions(m_res.front(), r, m_res);
+    {
+      // A continent has millions of points and is cut by hundreds of cells, so throw away everything far from the
+      // cell before the slow exact operation. The margin keeps the edges made by clipping out of the result.
+      int32_t constexpr kMargin = 16;
+      RectT rect = m_src;
+      rect.Inflate(kMargin, kMargin);
+      auto const clipped = ClipByRect(r, rect);
+      if (clipped.IsValid())
+        m2::IntersectRegions(m_res.front(), clipped, m_res);
+    }
   }
 
   size_t GetPointsCount() const
