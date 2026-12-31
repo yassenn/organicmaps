@@ -4,6 +4,7 @@
 
 #include "geometry/mercator.hpp"
 
+#include <utility>
 #include <vector>
 
 namespace route_ahead_tests
@@ -40,5 +41,27 @@ UNIT_TEST(RouteAhead_EndsOfTheRoute)
   // The next stop is after the third segment.
   TEST_ALMOST_EQUAL_ABS(Collect(0, 10000, 2, 250, 3).back().m_point.m_lon, 3.0, 1e-9, ());
   TEST(route_ahead::Collect({}, {}, 0, 0, 0, 100, 100, [](size_t) { return true; }).empty(), ());
+}
+
+UNIT_TEST(RouteAhead_SegmentsToAvoid)
+{
+  using Range = std::pair<size_t, size_t>;
+  auto const avoid = [](double currentM, double gapM, double lengthM, size_t end = 5)
+  { return route_ahead::SegmentsToAvoid(kDistancesM, end, currentM, gapM, lengthM); };
+
+  // The car is at 50 m; the room to turn off ends at 150 m, in the second segment.
+  TEST_EQUAL(avoid(50, 100, 100), Range(2, 3), ());
+  TEST_EQUAL(avoid(50, 100, 10000), Range(2, 5), ());
+  // A short stretch is one segment at least, unless none begins there.
+  TEST_EQUAL(avoid(50, 100, 60), Range(2, 3), ());
+  // At a joint the next segment is the first.
+  TEST_EQUAL(avoid(100, 100, 100), Range(2, 3), ());
+  // Nothing begins behind the gap.
+  Range const none = avoid(450, 100, 1000);
+  TEST_EQUAL(none.first, none.second, ());
+  Range const past = avoid(500, 0, 1000);
+  TEST_EQUAL(past.first, past.second, ());
+  Range const empty = route_ahead::SegmentsToAvoid({}, 0, 0, 100, 1000);
+  TEST_EQUAL(empty.first, empty.second, ());
 }
 }  // namespace route_ahead_tests

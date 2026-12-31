@@ -23,7 +23,11 @@
 namespace
 {
 // Order matches OfflinePois.KIND_* bits on the Java side.
-constexpr std::array<std::string_view, 5> kKinds = {"fuel", "hospital", "clinic", "pharmacy", "police"};
+constexpr std::array<std::string_view, 12> kKinds = {"fuel",       "hospital",  "clinic",           "pharmacy",
+                                                     "police",     "parking",   "charging_station", "restaurant",
+                                                     "fast_food",  "cafe",      "services",         "rest_area"};
+// The last ones are highway=*, the others amenity=*.
+constexpr size_t kFirstHighwayKind = 10;
 constexpr size_t kFieldsPerPoi = 8;
 
 struct Poi
@@ -64,7 +68,7 @@ JNIEXPORT jobjectArray Java_app_organicmaps_sdk_scar_OfflinePois_nativeFind(JNIE
   auto const & c = classif();
   std::array<uint32_t, kKinds.size()> types{};
   for (size_t i = 0; i < kKinds.size(); ++i)
-    types[i] = c.GetTypeByPath(std::vector<std::string_view>{"amenity", kKinds[i]});
+    types[i] = c.GetTypeByPath(std::vector<std::string_view>{i < kFirstHighwayKind ? "amenity" : "highway", kKinds[i]});
 
   m2::RectD const rect(mercator::FromLatLon(minLat, minLon), mercator::FromLatLon(maxLat, maxLon));
   m2::PointD const center = rect.Center();

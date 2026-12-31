@@ -124,6 +124,17 @@ public:
   /// it is ready.
   bool SetRoadBlocks(traffic::AllMwmTrafficInfo && blocks);
 
+  /// Leads the car route around the next |lengthM| meters of it, until the routing is closed or StopAvoiding() is called.
+  /// \returns false when there is nothing to avoid: no car route, or it ends before.
+  bool AvoidRouteAhead(double lengthM);
+  /// Takes the avoided roads back; the route is built again if there were any.
+  void StopAvoiding();
+  /// \returns true when the current route still takes a road to avoid: there is no way around it.
+  bool IsAvoidedOnRoute() const;
+
+  /// Shows what is left of the route. While driving the map follows the position again by itself after a while.
+  void ShowRouteOverview();
+
   void SetBookmarkManager(BookmarkManager * bmManager);
   void SetTransitManager(TransitReadManager * transitManager);
 
@@ -477,6 +488,14 @@ private:
   void CheckRoadBlocks(routing::RouterResultCode code);
   void RebuildIfNewBlockOnRoute();
 
+  /// Hands |m_closedRoads| and |m_avoidedRoads| to the router. See SetRoadBlocks.
+  bool UpdateRoadBlocks(bool forceRebuild);
+  /// \returns the segment as the traffic of its map knows it.
+  static traffic::TrafficInfo::RoadSegmentId ToRoadSegment(routing::Segment const & segment);
+
+  traffic::AllMwmTrafficInfo m_closedRoads;
+  std::map<MwmSet::MwmId, traffic::TrafficInfo::Coloring> m_avoidedRoads;
+  /// Both of them, as the router has them.
   traffic::AllMwmTrafficInfo m_roadBlocks;
   road_closure::RouteBlocks<traffic::AllMwmTrafficInfo> m_routeBlocks;
   std::shared_ptr<m4::Tree<routing::NumMwmId>> m_numMwmTree;

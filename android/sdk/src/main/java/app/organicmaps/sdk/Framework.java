@@ -140,6 +140,23 @@ public class Framework
                                                      @NonNull int[] directions);
 
   /**
+   * Leads the car route around its next {@code lengthM} meters, until the routing is closed or
+   * {@link #nativeStopAvoiding}. The new route comes later, like any other.
+   *
+   * @return false when there is nothing to avoid.
+   */
+  public static native boolean nativeAvoidRouteAhead(double lengthM);
+
+  /** Takes back everything avoided with {@link #nativeAvoidRouteAhead}; the route is built again. */
+  public static native void nativeStopAvoiding();
+
+  /** Whether the current route still takes a road to avoid: there is no way around it. */
+  public static native boolean nativeIsAvoidedOnRoute();
+
+  /** Shows the rest of the route on the map. The map follows the car again after 20 seconds. */
+  public static native void nativeShowRouteOverview();
+
+  /**
    * The jams going on now, which make the times of the car routes longer. Same arrays as in
    * {@link #nativeSetRouteHighlights}, kinds 1 and 2 only. Call on the UI thread.
    *

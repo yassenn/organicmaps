@@ -1258,6 +1258,26 @@ JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeSetRoadClosures(JNIE
   return static_cast<jboolean>(frm()->SetRoadClosures(ToRoadClosures(env, latLons, roads, directions)));
 }
 
+JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeAvoidRouteAhead(JNIEnv *, jclass, jdouble lengthM)
+{
+  return static_cast<jboolean>(frm()->GetRoutingManager().AvoidRouteAhead(lengthM));
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeStopAvoiding(JNIEnv *, jclass)
+{
+  frm()->GetRoutingManager().StopAvoiding();
+}
+
+JNIEXPORT jboolean Java_app_organicmaps_sdk_Framework_nativeIsAvoidedOnRoute(JNIEnv *, jclass)
+{
+  return static_cast<jboolean>(frm()->GetRoutingManager().IsAvoidedOnRoute());
+}
+
+JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativeShowRouteOverview(JNIEnv *, jclass)
+{
+  frm()->GetRoutingManager().ShowRouteOverview();
+}
+
 JNIEXPORT void Java_app_organicmaps_sdk_Framework_nativePokeSearchInViewport(JNIEnv * env, jclass)
 {
   frm()->GetSearchAPI().PokeSearchInViewport();
