@@ -42,6 +42,10 @@ android {
             "-DENABLE_TRACE=$enableTrace", "-DDRAPE_QUEUE_TRACE=$drapeBenchmark", "-DDRAPE_SCENARIO=$drapeBenchmark"
         // Passed through only when set, so CMake keeps owning the defaults.
         // Use -Punity=OFF or -PunityBatchSize=3 to check that the code does not depend on the batching.
+        // See packOwnMaps in app/build.gradle.
+        if (project.hasProperty('ownMapsDir')) {
+          arguments '-DOWN_MAPS=ON'
+        }
         if (project.hasProperty('unity')) {
           arguments "-DCMAKE_UNITY_BUILD=${project.getProperty('unity')}"
         }

@@ -30,9 +30,14 @@ std::string GetFileDownloadUrl(std::string const & fileName, int64_t dataVersion
                    url::UrlEncode(fileName));
 }
 
+bool IsGitHubReleases(std::string const & url)
+{
+  return url.starts_with("https://github.com/") && url.find("/releases/download") != std::string::npos;
+}
+
 std::string MakeServerUrl(std::string const & server, std::string const & relativeUrl)
 {
-  if (!server.starts_with("https://github.com/") || server.find("/releases/download") == std::string::npos)
+  if (!IsGitHubReleases(server))
     return url::Join(server, relativeUrl);
 
   auto const nameStart = relativeUrl.rfind('/');

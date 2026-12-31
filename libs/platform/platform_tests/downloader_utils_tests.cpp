@@ -52,9 +52,11 @@ UNIT_TEST(Downloader_MakeServerUrl)
   TEST_EQUAL(MakeServerUrl(cdn, GetFileDownloadUrl("Morocco_Western Sahara.mwm", 261231)),
              "https://example.com/maps/261231/Morocco_Western%20Sahara.mwm", ());
 
+  TEST(!downloader::IsGitHubReleases(cdn), ());
   for (std::string const github :
        {"https://github.com/owner/repo/releases/download/", "https://github.com/owner/repo/releases/download"})
   {
+    TEST(downloader::IsGitHubReleases(github), ());
     TEST_EQUAL(MakeServerUrl(github, "data_version.json"),
                "https://github.com/owner/repo/releases/download/maps/data_version.json", ());
     TEST_EQUAL(MakeServerUrl(github, GetFileDownloadUrl("Morocco_Western Sahara.mwm", 261231)),

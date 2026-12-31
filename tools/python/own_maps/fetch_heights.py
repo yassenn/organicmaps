@@ -57,4 +57,6 @@ def get(t):
 
 with cf.ThreadPoolExecutor(6) as ex:
     missing = sum(ex.map(get, sorted(tiles)))
-print(len(tiles), "tiles,", missing, "without data")
+print(len(tiles), "tiles")
+if missing:
+    sys.exit(f"{missing} tiles are not on the server")

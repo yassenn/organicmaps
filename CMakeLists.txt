@@ -109,6 +109,11 @@ if (NOT MSVC)
   )
 endif()
 
+option(OWN_MAPS "Download our own maps, see tools/python/own_maps" OFF)
+if (OWN_MAPS)
+  add_compile_definitions(OWN_MAPS)
+endif()
+
 # For single-config generators we can still validate CMAKE_BUILD_TYPE early.
 get_property(_is_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if (NOT _is_multi_config)

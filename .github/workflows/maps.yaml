@@ -26,8 +26,8 @@ concurrency:
 env:
   DATE: ${{ inputs.date || '261221' }}
   REGIONS: ${{ inputs.regions || 'Morocco_* Spain_* Gibraltar' }}
-  DROP_WAYS: ${{ inputs.drop_ways || 'w1595808665' }}
-  AREA: -19,20.5,5,44.3  # All regions and about a degree around them.
+  DROP_WAYS: ${{ github.event_name == 'push' && 'w1595808665' || inputs.drop_ways }}
+  AREA: -20,20,5.6,45.1  # All regions and about a degree around them.
   PACKAGES: osmium-tool osmctools qt6-base-dev qt6-positioning-dev libqt6svg6-dev
 
 defaults:
@@ -211,9 +211,6 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -225,7 +222,7 @@ jobs:
           path: maps
           merge-multiple: true
 
-      - name: Make the list and the draft
+      - name: Make the list
         run: |
           pip install --break-system-packages -r tools/python/maps_generator/requirements.txt
           python3 tools/python/own_maps/make_countries.py data/countries.json maps "$DATE" maps/countries.json
@@ -233,6 +230,19 @@ jobs:
           cd maps
           for f in *\ *; do [ ! -e "$f" ] || mv "$f" "${f// /.}"; done
           ls -l
+
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd maps
+          # A draft of an earlier run is replaced, a published release never.
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"maps-$DATE\") | [.id, .draft] | @tsv" |
+            while read -r id draft; do
+              [ "$draft" = true ] || { echo "maps-$DATE is already published"; exit 1; }
+              gh api -X DELETE "repos/$GH_REPO/releases/$id"
+            done
           gh release create "maps-$DATE" --draft --latest=false --target "$GITHUB_SHA" --title "Maps $DATE" --notes \
             'Map data from OpenStreetMap contributors, Open Database License: https://www.openstreetmap.org/copyright. Heights: Terrain Tiles on AWS, https://registry.opendata.aws/terrain-tiles/'
           gh release upload "maps-$DATE" ./*

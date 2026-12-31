@@ -3,6 +3,7 @@
 #include "storage/downloader.hpp"
 
 #include "platform/downloader_defines.hpp"
+#include "platform/downloader_utils.hpp"
 #include "platform/platform.hpp"
 
 #include "defines.hpp"
@@ -52,6 +53,8 @@ void HttpMapFilesDownloader::Download()
   auto const urls = MakeUrlList(queuedCountry.GetRelativeUrl());
   auto const path = queuedCountry.GetFileDownloadPath();
   auto const size = queuedCountry.GetDownloadSize();
+  bool const isGitHub = !urls.empty() && downloader::IsGitHubReleases(urls.front());
+  int64_t const chunkSize = (isGitHub ? 4096 : 512) * 1024;
 
   m_request.reset();
 
@@ -66,7 +69,7 @@ void HttpMapFilesDownloader::Download()
     m_request.reset(downloader::HttpRequest::GetFile(
         urls, path, size, std::bind(&HttpMapFilesDownloader::OnMapFileDownloaded, this, queuedCountry, _1),
         std::bind(&HttpMapFilesDownloader::OnMapFileDownloadingProgress, this, queuedCountry, _1),
-        false /* doCleanOnCancel */));
+        false /* doCleanOnCancel */, chunkSize));
   }
   else
   {

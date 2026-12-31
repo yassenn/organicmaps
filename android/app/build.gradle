@@ -417,7 +417,49 @@ if (project.hasProperty('terrainDir')) {
   }
 }
 
+// Our own maps made with tools/python/own_maps: -PownMapsDir=<folder with countries.json and packed_polygons.bin of the
+// release>. The files replace the ones of the sdk, and the app downloads the maps from our releases. Without the property
+// the app uses the files and servers of Organic Maps.
+abstract class PackOwnMaps extends DefaultTask {
+  @Internal
+  abstract DirectoryProperty getSourceDir()
+
+  @InputFiles
+  @PathSensitive(PathSensitivity.NAME_ONLY)
+  FileCollection getSources() {
+    return sourceDir.asFileTree.matching { include 'countries.json', 'packed_polygons.bin' }
+  }
+
+  @OutputDirectory
+  abstract DirectoryProperty getOutputDir()
+
+  @TaskAction
+  void pack() {
+    def target = outputDir.get().asFile
+    target.deleteDir()
+    target.mkdirs()
+    ['countries.json', 'packed_polygons.bin'].each { name ->
+      def source = new File(sourceDir.get().asFile, name)
+      if (!source.isFile())
+        throw new GradleException("There is no ${name} in ${sourceDir.get().asFile}")
+      java.nio.file.Files.copy(source.toPath(), new File(target, name).toPath())
+    }
+  }
+}
+
+def packOwnMaps = null
+if (project.hasProperty('ownMapsDir')) {
+  packOwnMaps = tasks.register('packOwnMaps', PackOwnMaps) {
+    sourceDir = file(project.property('ownMapsDir'))
+  }
+}
+
 androidComponents {
+  if (packOwnMaps != null) {
+    onVariants(selector().all()) { variant ->
+      variant.sources.assets.addGeneratedSourceDirectory(packOwnMaps) { it.outputDir }
+    }
+  }
   if (packTimetables != null) {
     onVariants(selector().all()) { variant ->
       variant.sources.assets.addGeneratedSourceDirectory(packTimetables) { it.outputDir }

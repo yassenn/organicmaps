@@ -7,10 +7,17 @@
 #define OSM_OAUTH2_REDIRECT_URI "om://oauth2/osm/callback"
 #define OSM_OAUTH2_SCOPE "read_prefs write_api write_notes"
 #define MWM_GEOLOCATION_SERVER ""
-#define METASERVER_URL "https://meta.omaps.app/maps"
 #define DIFF_LIST_URL ""
+// Our own map files, see tools/python/own_maps. A server is asked for one chunk at a time, so it is listed 3 times.
+#ifdef OWN_MAPS
+#define METASERVER_URL ""
+#define OWN_MAPS_URL "https://github.com/yassenn/organicmaps/releases/download/"
+#define DEFAULT_URLS_JSON R"({"servers":[")" OWN_MAPS_URL R"(",")" OWN_MAPS_URL R"(",")" OWN_MAPS_URL R"("]})"
+#else
+#define METASERVER_URL "https://meta.omaps.app/maps"
 #define DEFAULT_URLS_JSON \
   R"({"servers":["https://cdn-nl1.organicmaps.app/","https://cdn-uk1.organicmaps.app/","https://cdn.organicmaps.app/"]})"
+#endif
 #define DEFAULT_CONNECTION_CHECK_IP "162.55.100.169"  // For now the IP of cdn.organicmaps.app
 #define TRAFFIC_DATA_BASE_URL ""
 #define USER_BINDING_PKCS12 ""

@@ -21,5 +21,9 @@ The GitHub job `Maps` (`.github/workflows/maps.yaml`) does all of this and makes
 4. `./build.sh world ...`, then `./cut_region.sh ...` and `./build.sh region ...` for each region. It also does step 3.
 5. `python3 make_countries.py ...` makes the list for the app.
 
+Publishing: check the maps of the draft, publish it, then put `data_version.json` with `[{"1": <yymmdd>}]` in the release
+`maps`: the app looks there for a newer version. The app uses these maps when it is built with
+`-PownMapsDir=<folder with countries.json and packed_polygons.bin of the release>`.
+
 Never set `SUBWAY_URL` to the Organic Maps server, and never feed one of their `.mwm` or `.bin` files into a build.
 Sources to credit: OpenStreetMap (ODbL) and Terrain Tiles on AWS.
