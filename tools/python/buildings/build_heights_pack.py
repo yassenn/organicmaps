@@ -81,13 +81,7 @@ def download(borders):
         degree = EARTH_LENGTH_M / 360.0
         area = (x1 - x0) * (y1 - y0) * degree**2 * np.cos(np.radians(lat))
         keep = (height > 0.0) & (area >= MIN_AREA_M2) & shapely.contains_xy(borders, lon, lat)
-        lon, lat, height = lon[keep], lat[keep], height[keep]
-        world = float(UNITS << ZOOM)
-        half_x = (x1 - x0)[keep] / 720.0 * world
-        half_y = (y1 - y0)[keep] / 720.0 * world / np.cos(np.radians(lat))
-        halves = np.minimum(np.rint(np.column_stack((half_x, half_y))), MAX_HALF_SIZE).astype(np.int64)
-        x, y = project(lon, lat)
-        return np.column_stack((x.astype(np.int64), y.astype(np.int64), halves, to_storeys(height)))
+        return to_rows(x0[keep], y0[keep], x1[keep], y1[keep], to_storeys(height[keep]))
 
     west, south, east, north = (math.floor(v / DEGREES) * DEGREES for v in borders.bounds)
     files = [(lon, lat) for lon in range(west, east + 1, DEGREES) for lat in range(south, north + 1, DEGREES)
@@ -100,6 +94,17 @@ def download(borders):
 def project(lon, lat):
     world = float(UNITS << ZOOM)
     return (lon / 360.0 + 0.5) * world, (0.5 - np.arcsinh(np.tan(np.radians(lat))) / (2.0 * math.pi)) * world
+
+
+def to_rows(x0, y0, x1, y1, storeys):
+    """The boxes in degrees as rows: centre and half sizes in units, storeys."""
+    lon, lat = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+    world = float(UNITS << ZOOM)
+    half_x = (x1 - x0) / 720.0 * world
+    half_y = (y1 - y0) / 720.0 * world / np.cos(np.radians(lat))
+    halves = np.minimum(np.rint(np.column_stack((half_x, half_y))), MAX_HALF_SIZE).astype(np.int64)
+    x, y = project(lon, lat)
+    return np.column_stack((x.astype(np.int64), y.astype(np.int64), halves, storeys))
 
 
 def add_landmarks(buildings):
@@ -132,13 +137,7 @@ def encode(buildings):
     return zlib.compress(bytes(data), 9)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--out', required=True)
-    parser.add_argument('borders', nargs='+', help='.poly files')
-    args = parser.parse_args()
-
-    buildings = add_landmarks(download(read_borders(args.borders)))
+def write_buildings(buildings, name):
     storeys, counts = np.unique(np.minimum(buildings[:, 4], 10), return_counts=True)
     print(len(buildings), 'buildings, by storeys (the last one: and more):', dict(zip(storeys.tolist(), counts.tolist())))
 
@@ -151,7 +150,16 @@ def main():
     with ProcessPoolExecutor() as pool:
         encoded = dict(zip(keys, pool.map(encode, np.split(buildings, begins[1:]), chunksize=200)))
     print(len(encoded), 'cells')
-    write(encoded, args.out, b'SCBH')
+    write(encoded, name, b'SCBH')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--out', required=True)
+    parser.add_argument('borders', nargs='+', help='.poly files')
+    args = parser.parse_args()
+
+    write_buildings(add_landmarks(download(read_borders(args.borders))), args.out)
 
 
 if __name__ == '__main__':
