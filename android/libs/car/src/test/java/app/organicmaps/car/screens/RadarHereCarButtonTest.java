@@ -144,6 +144,26 @@ public class RadarHereCarButtonTest
   }
 
   @Test
+  public void thePanelsButtonSavesAndUndoesToo() throws Exception
+  {
+    final LifecycleRegistry registry = LifecycleRegistry.createUnsafe(() -> null);
+    final RadarHereCarButton button = button(registry, true);
+    registry.setCurrentState(Lifecycle.State.STARTED);
+    onARoad();
+    mRefreshes = 0;
+    assertEquals("Radar here", button.createPanelButton().title());
+    button.createPanelButton().onTap().run();
+    assertEquals("the panel changes at once", 1, mRefreshes);
+    assertEquals(1, marks());
+    assertEquals("Undo", button.createPanelButton().title());
+
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(RadarHereCarButton.DEAF_MS));
+    button.createPanelButton().onTap().run();
+    assertEquals(0, marks());
+    assertEquals("Radar here", button.createPanelButton().title());
+  }
+
+  @Test
   public void aFixOfTheRealServiceIsWhereItSaves() throws Exception
   {
     HazardAlertService.start(mContext, new LocationHelper(mContext, new SensorHelper(mContext)));

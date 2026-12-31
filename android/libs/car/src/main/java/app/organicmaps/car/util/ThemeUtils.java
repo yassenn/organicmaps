@@ -46,6 +46,7 @@ public final class ThemeUtils
 
   private static final String ANDROID_AUTO_PREFERENCES_FILE_KEY = "ANDROID_AUTO_PREFERENCES_FILE_KEY";
   private static final String THEME_KEY = "ANDROID_AUTO_THEME_MODE";
+  private static final String CLEAN_VIEW_KEY = "ANDROID_AUTO_CLEAN_VIEW";
 
   @UiThread
   public static void update(@NonNull CarContext context, boolean isRenderingActive)
@@ -57,11 +58,8 @@ public final class ThemeUtils
   @UiThread
   public static void update(@NonNull CarContext context, @NonNull ThemeMode oldThemeMode, boolean isRenderingActive)
   {
-    final ThemeMode newThemeMode =
-        oldThemeMode == ThemeMode.AUTO ? (context.isDarkMode() ? ThemeMode.NIGHT : ThemeMode.LIGHT) : oldThemeMode;
-
     MapStyle newMapStyle;
-    if (newThemeMode == ThemeMode.NIGHT)
+    if (isNight(context, oldThemeMode))
       newMapStyle = RoutingController.get().isVehicleNavigation() ? MapStyle.VehicleDark : MapStyle.Dark;
     else
       newMapStyle = RoutingController.get().isVehicleNavigation() ? MapStyle.VehicleClear : MapStyle.Clear;
@@ -99,8 +97,30 @@ public final class ThemeUtils
     };
   }
 
+  /** Whether the car's map is the dark one. */
+  public static boolean isNight(@NonNull CarContext context)
+  {
+    return isNight(context, getThemeMode(context));
+  }
+
+  private static boolean isNight(@NonNull CarContext context, @NonNull ThemeMode mode)
+  {
+    return mode == ThemeMode.AUTO ? context.isDarkMode() : mode == ThemeMode.NIGHT;
+  }
+
+  /** Whether the driver hid all buttons and cards but the directions, the time and "Radar here". */
+  public static boolean isCleanView(@NonNull Context context)
+  {
+    return getSharedPreferences(context).getBoolean(CLEAN_VIEW_KEY, false);
+  }
+
+  public static void setCleanView(@NonNull Context context, boolean isClean)
+  {
+    getSharedPreferences(context).edit().putBoolean(CLEAN_VIEW_KEY, isClean).apply();
+  }
+
   @NonNull
-  private static SharedPreferences getSharedPreferences(@NonNull CarContext context)
+  private static SharedPreferences getSharedPreferences(@NonNull Context context)
   {
     return context.getSharedPreferences(ANDROID_AUTO_PREFERENCES_FILE_KEY, Context.MODE_PRIVATE);
   }

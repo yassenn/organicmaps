@@ -58,6 +58,15 @@ public final class UiHelpers
         .build();
   }
 
+  /**
+   * Shows no button on a touch screen, but without Pan the host sends the app neither taps nor drags.
+   */
+  @NonNull
+  public static ActionStrip createGesturesOnlyMapActionStrip()
+  {
+    return new ActionStrip.Builder().addAction(new Action.Builder(Action.PAN).build()).build();
+  }
+
   @NonNull
   public static MapController createMapController(@NonNull CarContext context, @NonNull Renderer surfaceRenderer,
                                                   @NonNull LocationHelper locationHelper)
@@ -123,6 +132,17 @@ public final class UiHelpers
                      .build())
         .setTitle(context.getString(isUndo ? R.string.hazards_radar_here_undo : R.string.hazards_radar_here))
         .setFlags(Action.FLAG_IS_PERSISTENT)
+        .setOnClickListener(onClick::run)
+        .build();
+  }
+
+  /** Hides everything but the necessary while driving, or brings it back. */
+  @NonNull
+  public static Action createCleanViewAction(@NonNull Context context, boolean isClean, @NonNull Runnable onClick)
+  {
+    final int icon = isClean ? R.drawable.ic_show_buttons : R.drawable.ic_hide_buttons;
+    return new Action.Builder()
+        .setIcon(new CarIcon.Builder(IconCompat.createWithResource(context, icon)).build())
         .setOnClickListener(onClick::run)
         .build();
   }

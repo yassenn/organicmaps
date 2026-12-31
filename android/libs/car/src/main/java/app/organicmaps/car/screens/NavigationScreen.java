@@ -1,6 +1,8 @@
 package app.organicmaps.car.screens;
 
+import android.content.Context;
 import android.location.Location;
+import android.text.format.DateFormat;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -19,6 +21,7 @@ import androidx.car.app.navigation.model.Step;
 import androidx.car.app.navigation.model.TravelEstimate;
 import androidx.car.app.navigation.model.Trip;
 import androidx.core.graphics.drawable.IconCompat;
+import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import app.organicmaps.car.R;
 import app.organicmaps.car.screens.settings.DrivingOptionsScreen;
@@ -29,6 +32,7 @@ import app.organicmaps.routing.NavigationService;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.OrganicMaps;
 import app.organicmaps.sdk.car.RoutingUtils;
+import app.organicmaps.sdk.car.renderer.DrivePanel;
 import app.organicmaps.sdk.car.renderer.Renderer;
 import app.organicmaps.sdk.car.screens.BaseMapScreen;
 import app.organicmaps.sdk.location.LocationListener;
@@ -39,8 +43,10 @@ import app.organicmaps.sdk.routing.RoutingInfo;
 import app.organicmaps.sdk.sound.TtsPlayer;
 import app.organicmaps.sdk.util.StringUtils;
 import app.organicmaps.sdk.util.log.Logger;
+import java.util.Date;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 public class NavigationScreen extends BaseMapScreen implements RoutingController.Container, NavigationManagerCallback
 {
@@ -57,10 +63,12 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
   @NonNull
   private final Runnable mTtsStateListener = this::invalidate;
   @NonNull
-  private final RadarHereCarButton mRadarHere = new RadarHereCarButton(this, /* isAnywhere */ true);
+  private final RadarHereCarButton mRadarHere = new RadarHereCarButton(this, /* isAnywhere */ true, this::refresh);
 
   @NonNull
   private Trip mTrip = new Trip.Builder().setLoading(true).build();
+  @Nullable
+  private RoutingInfo mRoutingInfo;
 
   // This value is used to decide whether to display the "trip finished" toast or not
   // False: trip is finished -> show toast
@@ -83,6 +91,9 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
   @Override
   protected Template onGetTemplateImpl()
   {
+    if (ThemeUtils.isCleanView(getCarContext()))
+      return createCleanTemplate(getCarContext(), () -> setCleanView(false));
+
     final NavigationTemplate.Builder builder = new NavigationTemplate.Builder();
     builder.setBackgroundColor(Colors.NAVIGATION_TEMPLATE_BACKGROUND);
     builder.setActionStrip(createActionStrip());
@@ -95,6 +106,69 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
 
     builder.setNavigationInfo(getNavigationInfo());
     return builder.build();
+  }
+
+  /** No cards: the host draws them solid, so the app draws the directions, the time and "Radar here" itself. */
+  @VisibleForTesting
+  @NonNull
+  static NavigationTemplate createCleanTemplate(@NonNull Context context, @NonNull Runnable onShow)
+  {
+    return new NavigationTemplate.Builder()
+        .setActionStrip(new ActionStrip.Builder()
+                            .addAction(UiHelpers.createCleanViewAction(context, /* isClean */ true, onShow))
+                            .build())
+        .setMapActionStrip(UiHelpers.createGesturesOnlyMapActionStrip())
+        .build();
+  }
+
+  private void setCleanView(boolean isClean)
+  {
+    ThemeUtils.setCleanView(getCarContext(), isClean);
+    if (isClean)
+      CarToast.makeText(getCarContext(), R.string.car_buttons_hidden, CarToast.LENGTH_LONG).show();
+    refresh();
+  }
+
+  private void refresh()
+  {
+    updateDrivePanel();
+    invalidate();
+  }
+
+  private void updateDrivePanel()
+  {
+    // Another screen may be on top, with the host's own cards.
+    final boolean isShown = getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED);
+    if (!isShown || !ThemeUtils.isCleanView(getCarContext()))
+    {
+      getSurfaceRenderer().setDrivePanel(null);
+      return;
+    }
+    getSurfaceRenderer().setDrivePanel(
+        new DrivePanel(ThemeUtils.isNight(getCarContext()),
+                       mTrip.isLoading() || mRoutingInfo == null ? null : createDirections(getCarContext(), mRoutingInfo),
+                       mRadarHere.createPanelButton()));
+  }
+
+  @VisibleForTesting
+  @NonNull
+  static DrivePanel.Directions createDirections(@NonNull Context context, @NonNull RoutingInfo info)
+  {
+    final long arrivalMs = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(info.totalTimeInSeconds);
+    final String arrival = DateFormat.getTimeFormat(context).format(new Date(arrivalMs));
+    return new DrivePanel.Directions(info.carDirection.getTurnRes(info.exitNum), info.distToTurn.toString(context),
+                                     info.nextStreet, info.hasNextNextTurn() ? info.nextCarDirection.getTurnRes() : 0,
+                                     info.lanes, formatDuration(context, info.totalTimeInSeconds),
+                                     arrival + " • " + info.distToTarget.toString(context));
+  }
+
+  @VisibleForTesting
+  @NonNull
+  static String formatDuration(@NonNull Context context, int seconds)
+  {
+    final long hours = TimeUnit.SECONDS.toHours(seconds);
+    final String minutes = TimeUnit.SECONDS.toMinutes(seconds) % 60 + "\u00A0" + context.getString(R.string.minute);
+    return hours == 0 ? minutes : hours + "\u00A0" + context.getString(R.string.hour) + " " + minutes;
   }
 
   @Override
@@ -164,6 +238,20 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
   }
 
   @Override
+  public void onStart(@NonNull LifecycleOwner owner)
+  {
+    super.onStart(owner);
+    updateDrivePanel();
+  }
+
+  @Override
+  public void onStop(@NonNull LifecycleOwner owner)
+  {
+    super.onStop(owner);
+    getSurfaceRenderer().setDrivePanel(null);
+  }
+
+  @Override
   public void onResume(@NonNull LifecycleOwner owner)
   {
     super.onResume(owner);
@@ -192,6 +280,18 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
   @NonNull
   private ActionStrip createActionStrip()
   {
+    return createActionStrip(
+        mRadarHere.createAction(), createTtsAction(),
+        UiHelpers.createSettingsActionForResult(this, getSurfaceRenderer(), this::onSettingsResult),
+        // The host's time card has its own button to stop the navigation; before that card comes, ours is needed.
+        mTrip.isLoading()
+            ? createStopAction()
+            : UiHelpers.createCleanViewAction(getCarContext(), /* isClean */ false, () -> setCleanView(true)));
+  }
+
+  @NonNull
+  private Action createStopAction()
+  {
     final Action.Builder stopActionBuilder = new Action.Builder();
     stopActionBuilder.setIcon(
         new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), R.drawable.ic_close)).build());
@@ -199,23 +299,19 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
       mNavigationCancelled = true;
       mRoutingController.cancel();
     });
-
-    return createActionStrip(
-        mRadarHere.createAction(), createTtsAction(),
-        UiHelpers.createSettingsActionForResult(this, getSurfaceRenderer(), this::onSettingsResult),
-        stopActionBuilder.build());
+    return stopActionBuilder.build();
   }
 
   /** Four buttons is the template's maximum. */
   @VisibleForTesting
   @NonNull
   static ActionStrip createActionStrip(@Nullable Action radarHere, @NonNull Action tts, @NonNull Action settings,
-                                       @NonNull Action stop)
+                                       @NonNull Action last)
   {
     final ActionStrip.Builder builder = new ActionStrip.Builder();
     if (radarHere != null)
       builder.addAction(radarHere);
-    return builder.addAction(tts).addAction(settings).addAction(stop).build();
+    return builder.addAction(tts).addAction(settings).addAction(last).build();
   }
 
   @Nullable
@@ -302,9 +398,10 @@ public class NavigationScreen extends BaseMapScreen implements RoutingController
     final RoutingInfo info = Framework.nativeGetRouteFollowingInfo();
     mTrip = RoutingUtils.createTrip(getCarContext(), info, RoutingController.get().getEndPoint(), Colors.DISTANCE);
     mNavigationManager.updateTrip(mTrip);
+    mRoutingInfo = info;
     if (info != null)
       updateSpeedLimit(info, location);
-    invalidate();
+    refresh();
   }
 
   private void updateSpeedLimit(@NonNull final RoutingInfo info, @Nullable Location location)

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.content.Context;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.ActionStrip;
 import androidx.car.app.navigation.model.NavigationTemplate;
@@ -81,6 +82,29 @@ public class MapScreenTest
       assertEquals(List.of(radarHere, others.get(0), others.get(1), others.get(2)), strip.getActions());
       assertTrue("there when the host hides the others", isPersistent(radarHere));
     }
+  }
+
+  @Test
+  public void cleanViewHasOnlyTheEyeAndKeepsTheGestures()
+  {
+    final NavigationTemplate template =
+        NavigationScreen.createCleanTemplate(RuntimeEnvironment.getApplication(), () -> {});
+    assertNull(template.getNavigationInfo());
+    assertNull(template.getDestinationTravelEstimate());
+    assertEquals(1, template.getActionStrip().getActions().size());
+    assertFalse("the host hides it too after ten seconds", isPersistent(template.getActionStrip().getActions().get(0)));
+    final List<Action> mapActions = template.getMapActionStrip().getActions();
+    assertEquals(1, mapActions.size());
+    assertEquals("without Pan no tap reaches Radar here", Action.TYPE_PAN, mapActions.get(0).getType());
+  }
+
+  @Test
+  public void timeLeftIsInHoursAndMinutes()
+  {
+    final Context context = RuntimeEnvironment.getApplication();
+    assertEquals("0\u00A0min", NavigationScreen.formatDuration(context, 59));
+    assertEquals("59\u00A0min", NavigationScreen.formatDuration(context, 3599));
+    assertEquals("2\u00A0h 5\u00A0min", NavigationScreen.formatDuration(context, 7500));
   }
 
   private static boolean isPersistent(Action action)

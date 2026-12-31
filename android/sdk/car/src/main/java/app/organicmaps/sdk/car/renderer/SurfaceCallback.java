@@ -36,6 +36,8 @@ final class SurfaceCallback extends SurfaceCallbackBase
   private VirtualDisplay mVirtualDisplay;
   @Nullable
   private CarPresentation mPresentation;
+  @Nullable
+  private DrivePanel mDrivePanel;
 
   public SurfaceCallback(@NonNull CarContext carContext, @NonNull LifecycleOwner lifecycleOwner,
                          @NonNull LocationHelper locationHelper, @NonNull MapRenderingListener mapRenderingListener,
@@ -70,6 +72,8 @@ final class SurfaceCallback extends SurfaceCallbackBase
 
     if (mPresentation == null)
       createPresentation();
+    else
+      mPresentation.onSurfaceReplaced();
     startPresenting();
   }
 
@@ -79,6 +83,13 @@ final class SurfaceCallback extends SurfaceCallbackBase
     super.onVisibleAreaChanged(visibleArea);
     if (mPresentation != null)
       mPresentation.setVisibleArea(visibleArea);
+  }
+
+  @Override
+  public void onClick(float x, float y)
+  {
+    if (mPresentation == null || !mPresentation.onTap(x, y))
+      super.onClick(x, y);
   }
 
   @Override
@@ -120,6 +131,13 @@ final class SurfaceCallback extends SurfaceCallbackBase
       mPresentation.setSpeedLimit(speedLimit, speedLimitExceeded);
   }
 
+  void setDrivePanel(@Nullable DrivePanel panel)
+  {
+    mDrivePanel = panel;
+    if (mPresentation != null)
+      mPresentation.setDrivePanel(panel);
+  }
+
   private void createPresentation()
   {
     if (mVirtualDisplay == null)
@@ -129,6 +147,7 @@ final class SurfaceCallback extends SurfaceCallbackBase
                                         mMapRenderingListener);
     mPresentation.create();
     mPresentation.setVisibleArea(mVisibleArea);
+    mPresentation.setDrivePanel(mDrivePanel);
   }
 
   private void clearPresentation()

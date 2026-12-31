@@ -25,4 +25,9 @@
         android:layout_margin="8dp" />
   </FrameLayout>
 
+  <app.organicmaps.sdk.car.renderer.DrivePanelView
+      android:id="@+id/drive_panel"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent" />
+
 </FrameLayout>
