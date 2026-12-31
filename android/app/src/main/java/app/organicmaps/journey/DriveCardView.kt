@@ -69,7 +69,7 @@ class DriveCardView private constructor(
 
     private fun update() {
         val content = DriveCards.card
-        val hasPlace = !isNavigation || !DriveCards.isJunctionShown && TruckLimits.getCurrentWarning() == null
+        val hasPlace = !isNavigation || !DriveCards.isJunctionShown && TruckLimits.currentWarning == null
         val isShown = isStarted && content != null && !isCovered && hasPlace
         if (isShown && content != filled) {
             filled = content
