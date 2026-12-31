@@ -41,16 +41,28 @@ const int kRailTop = 4;
 const int kShadow = 5;
 const int kMouthBottom = 6;
 const int kMouthTop = 7;
-const int kBeamBottom = 8;
-const int kBeamTop = 9;
+const int kFrameBottom = 8;
+const int kFrameTop = 9;
+const int kNearBottom = 10;
+const int kNearTop = 11;
+const int kFarBottomLeft = 12;
+const int kFarTopLeft = 13;
+const int kFarBottomRight = 14;
+const int kFarTopRight = 15;
 
 const float kBridgeMetres = 2.0;
 const float kRailMetres = 1.2;
-const float kBeamMetres = 2.5;
+const float kBeamMetres = 2.0;
+const float kParapetMetres = 1.0;
+const float kFrameScale = 1.14;
+// How far one sees into a tunnel, in the half widths of its road.
+const float kInsideWidths = 10.0;
+const float kNearLight = 0.8;
+const float kInsideDarkness = 1.7;
 const float kMinMouthMetres = 4.0;
 // Deeper is a line of a tunnel that ends inside of a mountain, where the next one begins.
 const float kMaxMouthMetres = 25.0;
-// The shadow is wider than the bridge.
+// The shadow is wider than the bridge, and the frame than the mouth.
 const float kShadowScale = 1.3;
 
 // What is built around a road that is not on the ground: the walls of a ramp or of a cutting, a bridge with its rails
@@ -58,10 +70,13 @@ const float kShadowScale = 1.3;
 void main()
 {
   int point = int(a_normal.z + 0.5);
+  bool inside = false;
+  vec4 insidePos = vec4(0.0);
   vec2 normal = a_normal.xy;
   vec2 axisPos = (vec4(a_position.xy, 0.0, 1.0) * u_modelView).xy;
+  float scale = point == kShadow ? kShadowScale : (point == kFrameBottom || point == kFrameTop ? kFrameScale : 1.0);
   vec2 edgePos = calcLineTransformedAxisPos(axisPos, a_position.xy + normal, u_modelView,
-                                            length(normal) * u_lineWidthScale * (point == kShadow ? kShadowScale : 1.0));
+                                            length(normal) * u_lineWidthScale * scale);
   vec2 axis = (vec4(axisPos, 0.0, 1.0) * u_projection).xy;
   vec4 pos = vec4(edgePos, a_position.z, 1.0) * u_projection;
   // The mouth is across the road, and its normal too is the one of the road.
@@ -118,11 +133,54 @@ void main()
     else
     {
       // The nearer one is over the farther one.
-      pos.z = (vec4(edgePos, a_position.z - 5.0 * axis.y, 1.0) * u_projection).z;
-      float beamZ = z.y + kBeamMetres * metre;
-      if (depth > kMinMouthMetres && depth < kMaxMouthMetres)
-        z.x = point == kMouthBottom ? roadZ : (point == kBeamTop ? z.y : beamZ);
-      v_shade = vec2(point >= kBeamBottom ? 1.2 : 0.08, 1.0);
+      // And the dark is over the frame, the inside over the dark.
+      float over = point >= kNearBottom ? 4.0 : (point >= kFrameBottom ? 0.0 : 2.0);
+      pos.z = (vec4(edgePos, a_position.z + over - 8.0 * axis.y, 1.0) * u_projection).z;
+      float topZ = z.y + kBeamMetres * metre;
+      if (depth <= kMinMouthMetres || depth >= kMaxMouthMetres)
+        pos.xy = axis;
+      else if (point == kMouthTop)
+        z.x = topZ;
+      else if (point == kFrameTop)
+        z.x = z.y - kParapetMetres * metre;
+      v_shade = vec2(point >= kFrameBottom ? 1.2 : 0.1, 1.0);
+      if (point >= kNearBottom && pos.xy != axis)
+      {
+        inside = true;
+        insidePos = applyPivotTransform(pos, u_pivotTransform, roadZ);
+        float w = insidePos.w;
+        insidePos /= w;
+        vec4 top = applyPivotTransform(pos, u_pivotTransform, topZ);
+        vec2 up = top.xy / top.w - insidePos.xy;
+        float light = kNearLight;
+        if (point == kNearTop)
+        {
+          insidePos.xy += up;
+        }
+        else if (point >= kFarBottomLeft)
+        {
+          // Into the tunnel: what is seen of the floor and the walls ends where the top of the mouth covers it.
+          vec2 inward = (point >= kFarBottomRight ? -1.0 : 1.0) * vec2(normal.y, -normal.x);
+          vec2 way = calcLineTransformedAxisPos(axisPos, a_position.xy + inward, u_modelView,
+                                                kInsideWidths * length(normal) * u_lineWidthScale) - axisPos;
+          vec4 farPos = vec4(edgePos + way, a_position.z, 1.0) * u_projection;
+          vec4 farBottom = applyPivotTransform(farPos, u_pivotTransform, roadZ);
+          vec4 farTop = applyPivotTransform(farPos, u_pivotTransform, topZ);
+          vec2 toFar = farBottom.xy / farBottom.w - insidePos.xy;
+          float size = max(dot(up, up), 1.0e-9);
+          float height = dot(toFar, up) / size;
+          // Not from behind.
+          float share = height <= 0.0 ? 0.0 : min(1.0, 1.0 / height);
+          float topHeight = dot(farTop.xy / farTop.w - insidePos.xy, up) / size;
+          float seen = min(max(height, 0.0), 1.0);
+          insidePos.xy += toFar * share;
+          if (share > 0.0 && (point == kFarTopLeft || point == kFarTopRight))
+            insidePos.xy += up * (clamp(topHeight, seen, 1.0) - seen);
+          // How far it is on the way, and the darker.
+          light *= exp(-kInsideDarkness * share * w / (farBottom.w - share * (farBottom.w - w)));
+        }
+        v_shade.x = light * (fract(a_normal.z) > 0.1 ? 0.75 : 1.0);
+      }
     }
   }
 #ifdef ENABLE_VTF
@@ -130,5 +188,5 @@ void main()
 #else
   v_colorTexCoord = a_colorTexCoord;
 #endif
-  gl_Position = applyPivotTransform(pos, u_pivotTransform, z.x);
+  gl_Position = inside ? insidePos : applyPivotTransform(pos, u_pivotTransform, z.x);
 }

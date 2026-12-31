@@ -3,6 +3,7 @@ layout (location = 1) in vec2 a_normal;
 layout (location = 2) in vec2 a_colorTexCoords;
 
 layout (location = 0) out vec2 v_colorTexCoords;
+layout (location = 1) out vec2 v_cover;
 
 layout (binding = 0) uniform UBO
 {
@@ -39,6 +40,8 @@ void main()
   }
   v_colorTexCoords = a_colorTexCoords;
   vec4 pos = vec4(transformedAxisPos, a_position.z, 1.0) * u_projection;
-  gl_Position = applyPivotTransform(pos, u_pivotTransform,
-                                    terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, heightPos, a_position.w - 1.0));
+  vec2 z = terrainRoadZ(u_terrainTex, u_terrainRow0, u_terrainRow1, heightPos, a_position.w - 1.0);
+  v_cover = terrainTunnelCover(u_terrainTex, u_terrainRow0, u_terrainRow1, heightPos, a_position.w - 1.0, z,
+                                   u_pivotTransform, abs(u_routeParams.w) - 1.0);
+  gl_Position = applyPivotTransform(pos, u_pivotTransform, z.x);
 }

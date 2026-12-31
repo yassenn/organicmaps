@@ -2,6 +2,7 @@
 // Unfortunately some CG algorithms cannot be implemented without discarding fragments from depth buffer.
 
 layout (location = 0) in vec2 v_colorTexCoords;
+layout (location = 1) in vec2 v_cover;
 
 layout (location = 0) out vec4 v_FragColor;
 
@@ -30,7 +31,7 @@ layout (binding = 1) uniform sampler2D u_colorTex;
 void main()
 {
   vec4 finalColor = texture(u_colorTex, v_colorTexCoords);
-  finalColor.a *= u_opacity;
+  finalColor.a *= u_opacity * terrainTunnelOpacity(v_cover);
   if (finalColor.a < 0.01)
     discard;
   finalColor = vec4(mix(finalColor.rgb, u_maskColor.rgb, u_maskColor.a), finalColor.a);

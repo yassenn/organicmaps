@@ -209,6 +209,8 @@ private:
   void RenderTransitSchemeLayer(ScreenBase const & modelView);
   void RenderTrafficLayer(ScreenBase const & modelView);
   void RenderRouteLayer(ScreenBase const & modelView);
+  /// See RouteRenderer::SetHiddenInTunnels().
+  double GetRouteHiddenInTunnels(ScreenBase const & modelView);
   void RenderTransitBackground();
   void RenderEmptyFrame();
 

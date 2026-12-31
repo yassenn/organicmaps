@@ -804,7 +804,7 @@ private:
       if (!m_isActive[i])
       {
         if (!heights.empty())
-          result.push_back({line.m_points, heights});
+          result.push_back({line.m_points, heights, false /* m_isGround */, line.m_isTunnel});
         continue;
       }
 
@@ -812,6 +812,7 @@ private:
       TerrainStructure structure;
       auto const flush = [&]
       {
+        structure.m_isTunnel = line.m_isTunnel;
         if (structure.m_points.size() >= 2)
           result.push_back(std::move(structure));
         structure = {};

@@ -3,7 +3,7 @@
 
 layout (location = 0) in vec3 v_length;
 layout (location = 1) in vec4 v_color;
-layout (location = 2) in float v_opacity;
+layout (location = 2) in vec2 v_cover;
 
 layout (location = 0) out vec4 v_FragColor;
 
@@ -48,6 +48,6 @@ void main()
   color.a *= (1.0 - smoothstep(kAntialiasingThreshold, 1.0, abs(v_length.y))) *
               alphaFromPattern(v_length.x, u_pattern.x, u_pattern.y);
   color = vec4(mix(color.rgb, u_maskColor.rgb, u_maskColor.a), color.a);
-  color.a *= v_opacity;
+  color.a *= terrainTunnelOpacity(v_cover);
   v_FragColor = color;
 }

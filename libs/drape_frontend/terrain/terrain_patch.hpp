@@ -17,14 +17,15 @@ struct TerrainStructure
   std::vector<float> m_heights;      // Metres above the sea at every point.
   /// A line on the ground beside another one, without heights: it takes the ground back from what goes along it.
   bool m_isGround = false;
+  bool m_isTunnel = false;
 };
 
 /// A square of ground heights in the mercator axes: what the shaders lift the map with (shaders_lib.glsl,
 /// terrainZ), and the same heights for the code. Immutable, so it is shared between threads.
 ///
-/// A texel is 32 bits, in the bytes of RGBA from the lowest: 14 bits of the height of the ground, 14 bits of the
-/// height of the tunnel or the bridge at it, 4 bits of the direction of this structure (0 for none). A height is
-/// in kMetresInUnit over kMinHeight.
+/// A texel is 32 bits, in the bytes of RGBA from the lowest: 14 bits of the height of the ground, 13 bits of how much
+/// higher the tunnel or the bridge at it is (over -kGroundRise), a bit for a tunnel, 4 bits of the direction of this
+/// structure (0 for none). A height is in kMetresInUnit over kMinHeight.
 class TerrainPatch : public m2::HeightField
 {
 public:
@@ -32,6 +33,8 @@ public:
   static double constexpr kMetresInUnit = 0.5;
   static double constexpr kMinHeight = -500.0;
   static uint32_t constexpr kHeightBits = 14;
+  static uint32_t constexpr kRiseBits = 13;
+  static uint32_t constexpr kGroundRise = 1u << (kRiseBits - 1);
   /// Directions of a half turn: a structure is the same both ways.
   static uint32_t constexpr kDirections = 15;
   /// What goes within this many directions of a structure, goes along it: 30 degrees.
@@ -56,6 +59,9 @@ public:
   // m2::HeightField overrides:
   double GetHeight(m2::PointD const & pt, double direction) const override;
 
+  /// Whether what is at |pt| and goes in |direction|, in radians, is in a tunnel.
+  bool IsInTunnel(m2::PointD const & pt, double direction) const;
+
   m2::PointD const & GetOrigin() const { return m_origin; }
   double GetTexelSize() const { return m_texelSize; }
   m2::RectD GetRect() const;
@@ -74,6 +80,7 @@ public:
 
 private:
   static uint32_t ToUnits(double metres);
+  static uint32_t ToGroundTexel(uint32_t units) { return units | (kGroundRise << kHeightBits); }
   double GetTexelHeight(uint32_t x, uint32_t y, double direction) const;
   double GetOwnHeight(double x, double y, double direction) const;
   void Rasterize(TerrainStructure const & structure, std::vector<float> & distances);

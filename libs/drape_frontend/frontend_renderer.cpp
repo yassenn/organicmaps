@@ -907,9 +907,9 @@ void FrontendRenderer::AcceptMessage(ref_ptr<Message> message)
           zoom = scales::GetAddNewPlaceScale();
         // The center of the plane is not in the center of the viewport if the map is tilted.
         m2::PointD const center = m_userEventStream.GetCurrentScreen().GetViewportCenter();
-        AddUserEvent(make_unique_dp<SetCenterEvent>(
-            pt ? *pt : center, zoom, true /* isAnim */,
-            true /* trackVisibleViewport */, nullptr /* parallelAnimCreator */));
+        AddUserEvent(make_unique_dp<SetCenterEvent>(pt ? *pt : center, zoom, true /* isAnim */,
+                                                    true /* trackVisibleViewport */,
+                                                    nullptr /* parallelAnimCreator */));
       }
       else
       {
@@ -1298,7 +1298,6 @@ void FrontendRenderer::InvalidateRect(m2::RectD const & gRect)
       tiles.insert(key);
   if (!tiles.empty())
   {
-
     // Remove tiles to invalidate from screen.
     auto eraseFunction = [&tiles](drape_ptr<RenderGroup> const & group)
     { return tiles.find(group->GetTileKey()) != tiles.end(); };
@@ -1845,6 +1844,22 @@ void FrontendRenderer::RenderTransitBackground()
                                      false /* invertV */);
 }
 
+double FrontendRenderer::GetRouteHiddenInTunnels(ScreenBase const & modelView)
+{
+  auto const patch = m_terrainRenderer.GetPatch();
+  if (patch == nullptr)
+    return 0.0;
+  // In a tunnel the driver needs the line.
+  if (m_myPositionController->IsModeHasPosition() &&
+      patch->IsInTunnel(m_myPositionController->GetDrawablePosition(),
+                        math::pi2 - m_myPositionController->GetDrawableAzimut()))
+  {
+    return 0.0;
+  }
+  // From afar the mouths are not drawn, and the line should not have gaps.
+  return math::Clamp(GetZoomLevel(modelView.GetScale()) - kRampsZoomLevel, 0.0, 1.0);
+}
+
 void FrontendRenderer::RenderRouteLayer(ScreenBase const & modelView)
 {
   TRACE_SECTION("[drape] RenderRouteLayer");
@@ -1857,7 +1872,9 @@ void FrontendRenderer::RenderRouteLayer(ScreenBase const & modelView)
     DEBUG_LABEL(m_context, "Route Layer");
     m_context->Clear(dp::ClearBits::DepthBit, dp::kClearBitsStoreAll);
     // The marker is on its way to the last position: the line starts at the marker, not at the position ahead of it.
-    m_routeRenderer->SetMarkerDistanceBehind(m_isMarkerOnRoute ? m_myPositionController->GetDistanceBehindUpdate() : 0.0);
+    m_routeRenderer->SetMarkerDistanceBehind(m_isMarkerOnRoute ? m_myPositionController->GetDistanceBehindUpdate()
+                                                               : 0.0);
+    m_routeRenderer->SetHiddenInTunnels(GetRouteHiddenInTunnels(modelView));
     m_routeRenderer->RenderRoute(m_context, make_ref(m_gpuProgramManager), modelView,
                                  m_trafficRenderer->HasRenderData(), m_frameValues);
   }
@@ -1949,7 +1966,8 @@ void FrontendRenderer::RenderFrame()
   // The car stays where it is drawn, whatever the ground does around it, and so does the road under it.
   bool const isFollowingRoute = m_myPositionController->IsRouteFollowingActive();
   m_userEventStream.SetHeightAnchor(
-      isFollowingRoute ? std::optional<m2::PointD>(m_myPositionController->GetRoutingRotationPixelCenter()) : std::nullopt,
+      isFollowingRoute ? std::optional<m2::PointD>(m_myPositionController->GetRoutingRotationPixelCenter())
+                       : std::nullopt,
       isFollowingRoute);
   ScreenBase const & modelView = ProcessEvents(modelViewChanged, viewportChanged, needActiveFrame);
   m_myPositionController->SetTiltChanging(m_userEventStream.IsAutoTiltChanging());
@@ -2664,9 +2682,7 @@ TTilesCollection FrontendRenderer::ResolveTileKeys(ScreenBase const & screen)
   // Remove old tiles: at once what is out of the view, and the others when the new ones are ready instead of them.
   auto const isUnwanted = [this](drape_ptr<RenderGroup> const & group) { return !IsTileWanted(group->GetTileKey()); };
   auto removePredicate = [&seenRect, &isUnwanted](drape_ptr<RenderGroup> const & group)
-  {
-    return isUnwanted(group) && !seenRect.IsIntersect(group->GetTileKey().GetGlobalRect());
-  };
+  { return isUnwanted(group) && !seenRect.IsIntersect(group->GetTileKey().GetGlobalRect()); };
   for (size_t i = 0; i < m_layers.size(); ++i)
   {
     m_layers[i].m_isDirty |=

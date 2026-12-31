@@ -74,9 +74,9 @@ void InterpolateByZoom(SubrouteConstPtr const & subroute, ScreenBase const & scr
   halfWidth = InterpolateByZoomLevels(index, lerpCoef, *halfWidthInPixel);
   // Wider on the magnified map, as the roads under it, but by half: it is wider than they are before that. In the
   // chase view, where the roads are wider again, it is wider too, but less: a lane inside a wide road.
-  halfWidth *= static_cast<float>(df::VisualParams::Instance().GetVisualScale() *
-                                  std::max(1.0, 0.5 * GetMagnification(screen)) *
-                                  std::lerp(1.0, kChaseRouteWidthScale, screen.GetChaseCloseness()));
+  halfWidth *=
+      static_cast<float>(df::VisualParams::Instance().GetVisualScale() * std::max(1.0, 0.5 * GetMagnification(screen)) *
+                         std::lerp(1.0, kChaseRouteWidthScale, screen.GetChaseCloseness()));
 }
 
 void ClipBorders(std::vector<ArrowBorders> & borders)
@@ -510,7 +510,9 @@ void RouteRenderer::RenderSubroute(ref_ptr<dp::GraphicsContext> context, ref_ptr
   // the traffic layer; traffic colours on such a route then show too, which is moot here (no
   // traffic data source in this app).
   bool const segmentColorsShown = trafficShown || !subrouteInfo.m_subroute->m_segmentColors.empty();
-  params.m_routeParams = glsl::vec4(currentHalfWidth, screenHalfWidth, dist, segmentColorsShown ? 1.0f : 0.0f);
+  // The last one is more than one by how much is hidden in the tunnels, see route.vsh.glsl.
+  params.m_routeParams = glsl::vec4(currentHalfWidth, screenHalfWidth, dist,
+                                    (segmentColorsShown ? 1.0f : -1.0f) * (1.0f + m_hiddenInTunnels));
 
   // Adjust line color depending on route type and subroute distance. After the first stop point
   // route color is adjusted according to RouteMaskCar, RouteMaskBicycle or RouteMaskPedestrian properties.
@@ -567,6 +569,7 @@ void RouteRenderer::RenderSubrouteArrows(ref_ptr<dp::GraphicsContext> context, r
   params.m_modelView = glsl::make_mat4(adjScreen.GetShapeModelView().m_data);
   auto const arrowHalfWidth = static_cast<float>(currentHalfWidth * kArrowHeightFactor);
   params.m_arrowHalfWidth = arrowHalfWidth;
+  params.m_routeParams = glsl::vec4(0.0f, 0.0f, 0.0f, 1.0f + m_hiddenInTunnels);
 
   // Adjust arrow color depending on route type and subroute distance
   params.m_maskColor =

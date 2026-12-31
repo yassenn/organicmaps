@@ -89,6 +89,8 @@ public:
   void UpdateDistanceFromBegin(double distanceFromBegin);
   /// @param distance How far in mercator the marker is drawn behind the distance from begin: the line starts there.
   void SetMarkerDistanceBehind(double distance);
+  /// How much of the route is not seen in the tunnels of the 3D terrain: from 0 to 1.
+  void SetHiddenInTunnels(double hidden) { m_hiddenInTunnels = static_cast<float>(hidden); }
   void SetFollowingEnabled(bool enabled);
 
   void AddPreviewSegment(dp::DrapeID id, PreviewInfo && info);
@@ -135,6 +137,7 @@ private:
 
   double m_distanceFromBegin;
   double m_markerDistanceBehind = 0.0;
+  float m_hiddenInTunnels = 0.0f;
   bool m_followingEnabled;
   Subroutes m_subroutes;
   std::unordered_set<dp::DrapeID> m_hiddenSubroutes;

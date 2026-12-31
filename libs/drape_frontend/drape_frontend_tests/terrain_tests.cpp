@@ -393,10 +393,17 @@ UNIT_TEST(TerrainPatch_TunnelGoesStraight)
   TerrainStructure tunnel;
   tunnel.m_points = {m2::PointD(150.5, 200.5) * texel, m2::PointD(350.5, 200.5) * texel};
   tunnel.m_heights = {100.0f, 140.0f};
+  tunnel.m_isTunnel = true;
   TerrainPatch const patch({}, texel, MakeHeights(ground), {tunnel});
   TEST(patch.HasStructures(), ());
 
   auto const at = [&](double x, double y) { return m2::PointD(x + 0.5, y + 0.5) * texel; };
+  TEST(patch.IsInTunnel(at(250, 200), 0.0), ());
+  TEST(patch.IsInTunnel(at(250, 200), math::pi), ());
+  TEST(!patch.IsInTunnel(at(250, 200), math::pi2), ());
+  TEST(!patch.IsInTunnel(at(250, 210), 0.0), ());
+  TEST(!patch.IsInTunnel(at(400, 200), 0.0), ());
+  TEST(!patch.IsInTunnel(at(-5, 200), 0.0), ());
   // Along the tunnel, both ways: its own heights.
   TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(250, 200), 0.0), 120.0, 0.3, ());
   TEST_ALMOST_EQUAL_ABS(patch.GetHeight(at(250, 200), math::pi), 120.0, 0.3, ());

@@ -258,8 +258,23 @@ public:
         for (auto const & normal : {-left, left})
           m_sides.emplace_back(glsl::vec3(p, depth), TNormal(normal, point), m_colorCoord);
     };
+    // One over the other: the frame, the dark, and what is seen of the inside.
+    submit(FrameBottom, FrameTop);
     submit(MouthBottom, MouthTop);
-    submit(BeamBottom, BeamTop);
+    auto const add = [&](glsl::vec2 const & normal, float point)
+    { m_sides.emplace_back(glsl::vec3(p, depth), TNormal(normal, point), m_colorCoord); };
+    add(-left, NearBottom + kFloor);
+    add(left, NearBottom + kFloor);
+    add(-left, FarBottomRight + kFloor);
+    add(left, FarBottomLeft + kFloor);
+    add(-left, NearBottom);
+    add(-left, FarBottomRight);
+    add(-left, NearTop);
+    add(-left, FarTopRight);
+    add(left, FarBottomLeft);
+    add(left, NearBottom);
+    add(left, FarTopLeft);
+    add(left, NearTop);
   }
 
   dp::RenderState GetSidesState() override
@@ -290,9 +305,17 @@ private:
     Shadow,
     MouthBottom,
     MouthTop,
-    BeamBottom,
-    BeamTop
+    FrameBottom,
+    FrameTop,
+    NearBottom,
+    NearTop,
+    FarBottomLeft,
+    FarTopLeft,
+    FarBottomRight,
+    FarTopRight
   };
+  // Added to a point of the inside that is of the floor.
+  static float constexpr kFloor = 0.25f;
 
   static float GetLayerDepth(float depth)
   {
