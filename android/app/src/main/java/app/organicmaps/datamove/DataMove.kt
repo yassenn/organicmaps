@@ -13,6 +13,7 @@ import app.organicmaps.sdk.util.log.Logger
 import app.scarpirates.journey.TripLogService
 import java.io.EOFException
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -107,8 +108,13 @@ object DataMove {
                 entries[FILES + path] = if (path == SETTINGS) ({ movedSettings(file) }) else ({ file.inputStream() })
             }
             for (name in PRIVATE_FILES) {
-                val file = File(context.noBackupFilesDir, name)
-                if (file.isFile) entries[name] = { file.inputStream() }
+                // Small, and the one of the current drive can go at any time.
+                val content = try {
+                    File(context.noBackupFilesDir, name).readBytes()
+                } catch (_: FileNotFoundException) {
+                    continue
+                }
+                entries[name] = { content.inputStream() }
             }
 
             val manifest = JSONObject()
@@ -180,6 +186,8 @@ object DataMove {
         try {
             for (path in MOVED_FILES) replace(File(dir, FILES + path), File(context.filesDir, path))
             for (name in PRIVATE_FILES) replace(File(dir, name), File(context.noBackupFilesDir, name))
+            // That drive is over: the next one must not go on with it.
+            File(context.noBackupFilesDir, TripLogService.CURRENT_FILE).setLastModified(0)
             val database = File(dir, DATABASE)
             if (database.exists()) {
                 val target = context.getDatabasePath(DATABASE)

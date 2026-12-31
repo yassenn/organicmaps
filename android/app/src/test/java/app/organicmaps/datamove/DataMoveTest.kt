@@ -135,6 +135,7 @@ class DataMoveTest {
         assertEquals("habits", habits.readText())
         assertEquals("trips", trips.readText())
         assertEquals("just driven", currentTrip.readText())
+        assertEquals("a drive that is over", 0L, currentTrip.lastModified())
         assertEquals(listOf(mark("one").id), marks())
         assertEquals(UserDirection.OPPOSITE, HazardDirectionStore(context).get("osm-n1"))
         val expected = mapOf(
