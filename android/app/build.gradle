@@ -395,6 +395,11 @@ abstract class PackTerrain extends DefaultTask {
   @PathSensitive(PathSensitivity.NAME_ONLY)
   FileCollection getSources() { return sourceDir.asFileTree.matching { include 'terrain.sctr', 'buildings.sctr' } }
 
+  @Optional
+  @InputFile
+  @PathSensitive(PathSensitivity.NAME_ONLY)
+  abstract RegularFileProperty getBuildingHeights()
+
   @OutputDirectory
   abstract DirectoryProperty getOutputDir()
 
@@ -413,6 +418,10 @@ abstract class PackTerrain extends DefaultTask {
       java.nio.file.Files.copy(buildings.toPath(), new File(target, buildings.name).toPath())
     else
       logger.warn("There is no buildings.sctr in ${sourceDir.get().asFile}: only the buildings of the maps are drawn")
+    if (buildingHeights.present) {
+      logger.warn("The app has estimated building heights that forbid commercial use: it is NOT for publishing")
+      java.nio.file.Files.copy(buildingHeights.get().asFile.toPath(), new File(target, 'building_heights.sctr').toPath())
+    }
   }
 }
 
@@ -420,6 +429,9 @@ def packTerrain = null
 if (project.hasProperty('terrainDir')) {
   packTerrain = tasks.register('packTerrain', PackTerrain) {
     sourceDir = file(project.property('terrainDir'))
+    // For private builds only, see the licence in tools/python/buildings/build_heights_pack.py.
+    if (project.hasProperty('buildingHeights'))
+      buildingHeights = file(project.property('buildingHeights'))
   }
 }
 

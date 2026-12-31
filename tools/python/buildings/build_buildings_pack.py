@@ -145,11 +145,11 @@ def encode(outlines):
     return zlib.compress(bytes(data), 9)
 
 
-def write(cells, name):
+def write(cells, name, magic):
     keys = sorted(cells)
     offset = 16 + 16 * len(keys)
     with open(name, 'wb') as out:
-        out.write(b'SCBL' + struct.pack('<III', VERSION, ZOOM, len(keys)))
+        out.write(magic + struct.pack('<III', VERSION, ZOOM, len(keys)))
         for y, x in keys:
             out.write(struct.pack('<IIII', x, y, offset, len(cells[y, x])))
             offset += len(cells[y, x])
@@ -174,7 +174,7 @@ def main():
                 cells.setdefault(key, []).extend(outlines)
         print(sum(map(len, cells.values())), 'outlines kept in', len(cells), 'cells')
         encoded = dict(zip(cells, pool.map(encode, cells.values(), chunksize=200)))
-    write(encoded, args.out)
+    write(encoded, args.out, b'SCBL')
 
 
 if __name__ == '__main__':
