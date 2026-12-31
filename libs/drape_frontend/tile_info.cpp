@@ -59,9 +59,9 @@ void TileInfo::ReadFeatures(MapDataProvider const & model)
 
     RuleDrawer drawer(model.m_isCountryLoadedByName, make_ref(m_context), m_context->GetMapLangIndex());
     model.ReadFeatures([&drawer](FeatureType & ft) { drawer(ft); }, m_featureInfo);
+    drawer.DrawTunnels();
     // Not over the map of the world, where there are no streets.
-    if (std::any_of(m_mwms.begin(), m_mwms.end(),
-                    [](MwmSet::MwmId const & id)
+    if (std::any_of(m_mwms.begin(), m_mwms.end(), [](MwmSet::MwmId const & id)
     { return id.IsAlive() && id.GetInfo()->GetType() == MwmInfo::COUNTRY; }))
     {
       drawer.DrawBuildingOutlines();

@@ -76,16 +76,19 @@ void main()
     float depth = (roadZ - z.y) / metre;
     if (point <= kWallAtGround)
     {
-      pos.z = (vec4(edgePos, terrainRampDepth(a_position.z, u_terrainRow0, z), 1.0) * u_projection).z;
+      // As deep as a road that is far from the ground: the round joins of this road have corners that are not seen, and
+      // that would cut a wall whose depth changes along the ramp.
+      pos.z = (vec4(edgePos, terrainRampDepth(a_position.z, u_terrainRow0, vec2(4.0 * metre, 0.0)), 1.0) *
+               u_projection).z;
       // The other direction of a road is mostly at the same height, and there is nothing between the two. So this is
       // the height beside: right behind the texels of this road.
       vec2 across = pos.xy - axis;
       vec2 texels = vec2(dot(u_terrainRow0.xy, across), dot(u_terrainRow1.xy, across));
       vec2 beside = axis + across * max(1.0, kTerrainBesideTexels / max(length(texels), 0.001));
-      float groundZ = terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, beside, direction);
+      vec2 besideZ = terrainRoadZ(u_terrainTex, u_terrainRow0, u_terrainRow1, beside, direction);
       // A road on the ground has no walls, also not beside a cutting: that has its own.
       // And no wall goes below the ground, into a cutting beside, or down from a road that is lower than the ground.
-      groundZ = min(groundZ, terrainZ(u_terrainTex, u_terrainRow0, u_terrainRow1, beside, kTerrainGround));
+      float groundZ = min(besideZ.x, besideZ.y);
       if (depth > 0.0)
         groundZ = min(groundZ, roadZ);
       groundZ = mix(roadZ, groundZ, smoothstep(0.3, 1.0, abs(depth)));
@@ -107,10 +110,14 @@ void main()
     else if (point == kShadow)
     {
       z.x = z.y;
+      if (depth > -0.3)
+        pos.xy = axis;
       v_shade = vec2(0.0, 0.5 * clamp(-0.25 * depth, 0.0, 1.0));
     }
     else
     {
+      // The nearer one is over the farther one.
+      pos.z = (vec4(edgePos, a_position.z - 5.0 * axis.y, 1.0) * u_projection).z;
       float beamZ = z.y + kBeamMetres * metre;
       if (depth > kMinMouthMetres && depth < kMaxMouthMetres)
         z.x = point == kMouthBottom ? roadZ : (point == kBeamTop ? z.y : beamZ);

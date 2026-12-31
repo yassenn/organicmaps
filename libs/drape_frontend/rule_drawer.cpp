@@ -5,7 +5,9 @@
 #include "drape_frontend/buildings/heights_pack.hpp"
 #include "drape_frontend/buildings/outlines_pack.hpp"
 #include "drape_frontend/engine_context.hpp"
+#include "drape_frontend/line_shape.hpp"
 #include "drape_frontend/metaline_manager.hpp"
+#include "drape_frontend/terrain/terrain_structures.hpp"
 #include "drape_frontend/traffic_renderer.hpp"
 
 #include "indexer/classificator.hpp"
@@ -215,6 +217,8 @@ RuleDrawer::RuleDrawer(TIsCountryLoadedByNameFn const & isLoadedFn, ref_ptr<Engi
     shape->SetFeatureMinZoom(0);
     m_mapShapes[index].push_back(std::move(shape));
   };
+  m_applyParams.m_insertTunnel = [this](m2::SharedSpline const & spline, LineViewParams const & params)
+  { m_tunnels.emplace_back(spline, params); };
 }
 
 RuleDrawer::~RuleDrawer()
@@ -611,6 +615,34 @@ void RuleDrawer::DrawBuildingOutlines()
   });
   for (auto & [storeys, batch] : batches)
     flush(storeys, batch);
+  FlushGeometry();
+}
+
+void RuleDrawer::DrawTunnels()
+{
+  std::vector<TunnelEnd> ends;
+  std::vector<bool *> flags;
+  for (auto & [spline, params] : m_tunnels)
+  {
+    auto const & path = spline->GetPath();
+    if (params.m_hasFirstMouth)
+    {
+      ends.push_back({path.front(), path[1]});
+      flags.push_back(&params.m_hasFirstMouth);
+    }
+    if (params.m_hasLastMouth)
+    {
+      ends.push_back({path.back(), path[path.size() - 2]});
+      flags.push_back(&params.m_hasLastMouth);
+    }
+  }
+  auto const isMouth = FindTunnelMouths(ends);
+  for (size_t i = 0; i < flags.size(); ++i)
+    *flags[i] = isMouth[i];
+
+  for (auto const & [spline, params] : m_tunnels)
+    m_applyParams.m_insertShape(make_unique_dp<LineShape>(spline, params));
+  m_tunnels.clear();
   FlushGeometry();
 }
 

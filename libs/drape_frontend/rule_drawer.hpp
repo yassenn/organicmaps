@@ -43,6 +43,8 @@ public:
   void operator()(FeatureType & f);
   /// Buildings that the maps do not have, see OutlinesPack.
   void DrawBuildingOutlines();
+  /// The lines of the tunnels, when all of them are known: see FindTunnelMouths().
+  void DrawTunnels();
 
 #ifdef DRAW_TILE_NET
   void DrawTileNet();
@@ -78,6 +80,7 @@ private:
   RelationsDrawSettings m_relsSettings;
 
   df::ApplyFeatureParams m_applyParams;
+  std::vector<std::pair<m2::SharedSpline, LineViewParams>> m_tunnels;
 
   uint8_t m_zoomLevel;
   int8_t m_deviceLang;

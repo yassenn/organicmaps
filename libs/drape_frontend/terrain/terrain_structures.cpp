@@ -8,6 +8,8 @@
 #include "indexer/feature_decl.hpp"
 #include "indexer/scales.hpp"
 
+#include "coding/point_coding.hpp"
+
 #include "geometry/mercator.hpp"
 
 #include "base/assert.hpp"
@@ -971,6 +973,24 @@ private:
   std::unordered_map<uint32_t, std::optional<Kind>> m_kinds;
 };
 }  // namespace
+
+std::vector<bool> FindTunnelMouths(std::vector<TunnelEnd> const & ends)
+{
+  std::vector<bool> isMouth(ends.size(), true);
+  for (size_t i = 0; i < ends.size(); ++i)
+  {
+    for (size_t j = i + 1; j < ends.size(); ++j)
+    {
+      // Two lines to the same side are two tunnels side by side, or a line that two maps have.
+      if (ends[i].m_point.EqualDxDy(ends[j].m_point, kMwmPointAccuracy) &&
+          m2::DotProduct(ends[i].m_next - ends[i].m_point, ends[j].m_next - ends[j].m_point) < 0.0)
+      {
+        isMouth[i] = isMouth[j] = false;
+      }
+    }
+  }
+  return isMouth;
+}
 
 std::vector<TerrainStructure> BuildTerrainStructures(std::vector<StructureLine> const & lines,
                                                      GroundHeightFn const & groundHeight)

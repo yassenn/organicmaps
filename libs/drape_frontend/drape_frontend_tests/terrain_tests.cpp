@@ -743,6 +743,20 @@ UNIT_TEST(TerrainLevels_ThreeLevels)
   TEST_ALMOST_EQUAL_ABS(GetHeightAt(structures, {1010, 0}, false).value(), 50.0 + 2 * kDrawnLevel, kEps, ());
 }
 
+UNIT_TEST(TerrainLevels_TunnelMouths)
+{
+  // A tunnel of two lines with a fork at the end of the second, and the first line once more from another map.
+  std::vector<TunnelEnd> const ends = {
+      {{0, 0}, {1, 0}},   {{10, 0}, {9, 0}},  {{0, 0}, {1, 0}},   {{10, 0}, {9, 0}},   {{10, 0}, {11, 0}},
+      {{20, 0}, {19, 0}}, {{20, 0}, {21, 1}}, {{30, 9}, {29, 8}}, {{20, 0}, {21, -1}}, {{30, -9}, {29, -8}},
+  };
+  std::vector<bool> const expected = {true, false, true, false, false, false, false, true, false, true};
+  TEST_EQUAL(FindTunnelMouths(ends), expected, ());
+  // Two tunnels that begin at the same point.
+  TEST_EQUAL(FindTunnelMouths({{{0, 0}, {1, 1}}, {{0, 0}, {1, -0.5}}}), std::vector<bool>({true, true}), ());
+  TEST(FindTunnelMouths({}).empty(), ());
+}
+
 UNIT_TEST(TerrainLevels_OddLines)
 {
   // Points one on another, a line of no length, a roundabout over a tunnel, a railway on a bridge: a train does not

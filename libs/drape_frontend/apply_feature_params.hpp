@@ -6,6 +6,8 @@
 
 #include "indexer/feature_decl.hpp"
 
+#include "geometry/spline.hpp"
+
 #include <functional>
 
 namespace osm
@@ -15,11 +17,13 @@ class Editor;
 namespace df
 {
 class MapShape;
+struct LineViewParams;
 
 /// Holds everything that calculated (initialized) _once_ for the tile processing.
 struct ApplyFeatureParams
 {
   std::function<void(drape_ptr<MapShape> && shape)> m_insertShape;
+  std::function<void(m2::SharedSpline const & spline, LineViewParams const & params)> m_insertTunnel;
   TileKey m_tileKey;
   m2::RectD m_tileRect;
 

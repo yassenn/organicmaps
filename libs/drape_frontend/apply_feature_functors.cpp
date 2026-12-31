@@ -803,6 +803,8 @@ void ApplyLineFeatureGeometry::ProcessRule(drule::LineRule const & lineRule, boo
         auto const & path = spline->GetPath();
         params.m_hasFirstMouth = path.front().EqualDxDy(m_f.GetPoint(0), kMwmPointAccuracy);
         params.m_hasLastMouth = path.back().EqualDxDy(m_f.GetPoint(m_f.GetPointsCount() - 1), kMwmPointAccuracy);
+        m_params.m_insertTunnel(spline, params);
+        continue;
       }
       m_params.m_insertShape(make_unique_dp<LineShape>(spline, params));
     }

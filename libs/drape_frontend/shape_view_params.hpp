@@ -99,7 +99,7 @@ struct LineViewParams : CommonViewParams
     Tunnel   // The mouths.
   };
   Sides m_sides = Sides::None;
-  /// Of a tunnel: whether it begins and ends where the line does, or the line is only cut there.
+  /// Of a tunnel: whether there is a mouth at the ends of the line.
   bool m_hasFirstMouth = false;
   bool m_hasLastMouth = false;
   /// How much of the width of a solid line is what goes around the line over it: it does not grow with the map.

@@ -5,7 +5,7 @@ layout (location = 3) in vec4 a_maskTexCoord;
 
 layout (location = 0) out vec2 v_colorTexCoord;
 layout (location = 1) out vec2 v_maskTexCoord;
-//layout (location = 2) out vec2 v_halfLength;
+layout (location = 2) out float v_light;
 
 layout (binding = 0) uniform UBO
 {
@@ -40,7 +40,7 @@ void main()
   float uOffset = min(length(vec4(kShapeCoordScalar, 0, 0, 0) * u_modelView) * a_maskTexCoord.x, 1.0);
   v_colorTexCoord = a_colorTexCoord;
   v_maskTexCoord = vec2(a_maskTexCoord.y + uOffset * a_maskTexCoord.z, a_maskTexCoord.w);
-  //v_halfLength = vec2(sign(a_normal.z) * halfWidth, abs(a_normal.z));
+  v_light = terrainRoadLight(u_terrainRow0, z);
   vec4 pos = vec4(transformedAxisPos, terrainRampDepth(a_position.z, u_terrainRow0, z), 1.0) * u_projection;
   gl_Position = applyPivotTransform(pos, u_pivotTransform, z.x);
 }

@@ -38,8 +38,5 @@ void main()
   float stepValue = smoothstep(smallRadius * smallRadius, v_radius.z * v_radius.z,
                                v_radius.x * v_radius.x + v_radius.y * v_radius.y);
   finalColor.a = finalColor.a * u_opacity * (1.0 - stepValue);
-  // The corners of the triangle would hide what is drawn later under them, as the walls beside a road.
-  if (finalColor.a < 0.01)
-    discard;
   v_FragColor = finalColor;
 }

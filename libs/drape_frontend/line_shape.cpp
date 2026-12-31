@@ -231,8 +231,8 @@ public:
       SubmitSideQuad(p1, p2, depth, {-left, away}, {-left, atRoad});
       SubmitSideQuad(p1, p2, depth, {left, atRoad}, {left, away});
     };
-    // Right under the line, over what is under it.
-    float const depth = m_params.m_depth - kSideDepth;
+    // Right over the line: a wall never covers its own road, but the joins of the road have corners that are not seen.
+    float const depth = m_params.m_depth + kSideDepth;
     if (m_params.m_sides == Sides::Ramp)
     {
       submitWalls(depth, WallAtRoad, WallAtGround);
@@ -249,8 +249,9 @@ public:
   void SubmitMouth(glsl::vec2 const & p, glsl::vec2 const & tangent)
   {
     glsl::vec2 const left = GetHalfWidth() * glsl::vec2(-tangent.y, tangent.x);
-    // Over the roads that lead into the tunnel.
-    float const depth = GetLayerDepth(m_params.m_depth) + 2 * drule::kLayerPriorityRange - kUnderLayer;
+    // Over the roads on the ground and the ones that lead into the tunnel, whatever its layer is, and under the
+    // bridges.
+    float constexpr depth = drule::kLayerPriorityRange - kUnderLayer;
     auto const submit = [&](SidePoint bottom, SidePoint top)
     {
       for (auto const point : {bottom, top})

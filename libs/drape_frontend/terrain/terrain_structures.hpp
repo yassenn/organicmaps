@@ -53,6 +53,16 @@ double constexpr kLevelHeight = 6.0;
 /// next to that the real heights look flat.
 double constexpr kLevelScale = 2.0;
 
+/// An end of a line of a tunnel, and the next point of the line.
+struct TunnelEnd
+{
+  m2::PointD m_point;
+  m2::PointD m_next;
+};
+
+/// Which of the ends are mouths. A tunnel is often several lines, one after another: there it goes on.
+std::vector<bool> FindTunnelMouths(std::vector<TunnelEnd> const & ends);
+
 /// The tunnels and the bridges that touch the rect, and with |withGround| the roads, the paths and the railways on
 /// the ground too: without them nothing is moved to its level.
 std::vector<StructureLine> ReadStructureLines(MapDataProvider const & model, m2::RectD const & rect, bool withGround);
