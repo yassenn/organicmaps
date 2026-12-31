@@ -33,14 +33,14 @@ class StaleLinesTest {
     // The store's upsert replaces the whole payload: a row arriving without a line clears the old one.
     assertTrue(SQL_UPSERT.contains("payload = excluded.payload"))
     // ... and the trip pack now sends this row without one.
-    val pack = java.io.File("../../app/src/main/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!
+    val pack = java.io.File("../../app/src/radarsOwn/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!
     val incoming = pack.rows.single { it.id == stale.id }
     assertNull(incoming.line)
   }
 
   @Test
   fun sanRoqueSectionKeepsItsLineAfterMigrationAndPack() {
-    val pack = java.io.File("../../app/src/main/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!
+    val pack = java.io.File("../../app/src/radarsOwn/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!
     val packRow = pack.rows.single { it.id == "osm-n992007183" } // A-7 San Roque average-speed section
     assertTrue(packRow.line != null)
     // Phone state after migration v3: every OSM line dropped.

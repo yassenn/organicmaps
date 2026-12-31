@@ -438,7 +438,59 @@ if (project.hasProperty('terrainDir')) {
   }
 }
 
+// The radars of Spain and Morocco built into the app: -PradarSet=own or -PradarSet=sellable. "own" (src/radarsOwn) is
+// for the owner's phone only: some of its sources forbid selling or passing on. "sellable" (src/radarsSellable) has only
+// sources that allow both; it is made by sellable.py in the hazard-service repository. A build that could go to others
+// must say which one it takes. Debug builds take the own set when nothing is said.
+abstract class PackRadars extends DefaultTask {
+  @Input
+  abstract Property<String> getRadarSet()
+
+  @Internal
+  abstract DirectoryProperty getSourceDir()
+
+  @InputFiles
+  @PathSensitive(PathSensitivity.RELATIVE)
+  FileCollection getSources() { return sourceDir.asFileTree }
+
+  @OutputDirectory
+  abstract DirectoryProperty getOutputDir()
+
+  @TaskAction
+  void pack() {
+    def set = radarSet.get()
+    if (set.isEmpty())
+      throw new GradleException('Say which radars this build takes: -PradarSet=sellable for an app for others, ' +
+                                '-PradarSet=own for the owner\'s phone only')
+    def source = sourceDir.get().asFile
+    def target = outputDir.get().asFile
+    target.deleteDir()
+    ['trip-es-ma.hazards', 'camera-directions.txt', 'LICENCE.txt'].each { name ->
+      def from = new File(source, "hazards/${name}")
+      if (!from.isFile())
+        throw new GradleException("There is no ${from}")
+      def to = new File(target, "hazards/${name}")
+      to.parentFile.mkdirs()
+      java.nio.file.Files.copy(from.toPath(), to.toPath())
+    }
+    if (set == 'own')
+      logger.warn('The app has radars that may not be sold or passed on: it is NOT for publishing')
+  }
+}
+
+def radarSetAsked = project.findProperty('radarSet')
+if (radarSetAsked != null && !(radarSetAsked in ['own', 'sellable']))
+  throw new GradleException("-PradarSet is own or sellable, not '${radarSetAsked}'")
+
 androidComponents {
+  onVariants(selector().all()) { variant ->
+    def set = radarSetAsked ?: (variant.buildType == 'debug' ? 'own' : '')
+    def packRadars = tasks.register("pack${variant.name.capitalize()}Radars", PackRadars) {
+      radarSet = set
+      sourceDir = file(set == 'sellable' ? 'src/radarsSellable/assets' : 'src/radarsOwn/assets')
+    }
+    variant.sources.assets.addGeneratedSourceDirectory(packRadars) { it.outputDir }
+  }
   if (packTimetables != null) {
     onVariants(selector().all()) { variant ->
       variant.sources.assets.addGeneratedSourceDirectory(packTimetables) { it.outputDir }

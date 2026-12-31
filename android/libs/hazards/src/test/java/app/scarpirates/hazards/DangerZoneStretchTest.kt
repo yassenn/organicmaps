@@ -20,7 +20,7 @@ import java.io.File
 @Config(manifest = Config.NONE, sdk = [34])
 class DangerZoneStretchTest {
   private val rows: List<Hazard> by lazy {
-    val asset = File("../../app/src/main/assets/hazards/trip-es-ma.hazards")
+    val asset = File("../../app/src/radarsOwn/assets/hazards/trip-es-ma.hazards")
     asset.inputStream().use { TripPack.read(it) }!!.rows.filter { it.type == HazardType.DANGER_ZONE && it.id.startsWith("ma-bo7052-") }
   }
 

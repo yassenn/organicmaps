@@ -28,7 +28,7 @@ class DrivenRoadTest {
   private var lookedAround = 0
   private var clock = 1_798_300_000_000L
   private var lookups = 0
-  private val packed by lazy { File("../../app/src/main/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!.rows }
+  private val packed by lazy { File("../../app/src/radarsOwn/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!.rows }
 
   private class Said(val north: Double, val east: Double, val alert: HazardAlert)
 

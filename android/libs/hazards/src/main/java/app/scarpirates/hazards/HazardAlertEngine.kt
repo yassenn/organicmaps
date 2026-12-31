@@ -485,6 +485,12 @@ class HazardAlertEngine(
     held?.exit?.let { if (toEnds[it] > MIN_LEFT_M) held.exit = null }
 
     val here = WatchedZone.project(line, fix.lat, fix.lon)
+    var wayAlong: Int? = null // the end he comes from, on a town's street without a route
+    if (pass == null && WatchedZone.isTownStreet(zone)) {
+      val off = HazardRouteFilter.headingDeltaDeg(bearing ?: return null, here.bearingDeg)
+      wayAlong = if (off <= ALONG_DEG) 0 else if (off >= 180 - ALONG_DEG) 1 else return null
+      if (here.distanceM > ON_STREET_M) return null
+    }
     // Known by its two ends only: its road may run anywhere between them. A drawn line tells his way itself, below.
     if (held != null && line.size == 2 && zone.id in fix.onItsRoad && bearing != null && here.alongM > INSIDE_MARGIN_M && here.alongM < length - INSIDE_MARGIN_M) {
       return joinedMidway(fix, zone, held, bearing, here, toEnds, length)
@@ -521,6 +527,7 @@ class HazardAlertEngine(
       val end = if (k == 0) a else b
       val other = if (k == 0) b else a
       if (toEnds[k] > threshold || toEnds[k] >= nearest || held?.exit == k) continue
+      if (wayAlong != null && wayAlong != k) continue
       // One-way: only for a driver going the way the line runs (leaving by its far end is no entry).
       // On a route its first bend may turn right round: only close to the zone does the way tell.
       if (oneWay && (pass == null || toEnds[k] <= WAY_TELLS_M) && HazardRouteFilter.headingDeltaDeg(bearing!!, here.bearingDeg) > 90.0) continue
@@ -781,6 +788,8 @@ class HazardAlertEngine(
     /** This close to a zone's line, and not at one of its ends, the driver is inside it. */
     const val INSIDE_CORRIDOR_M = 150.0
     const val INSIDE_MARGIN_M = 50.0
+    /** Half a wide avenue and the GPS error: further off is the next street. */
+    const val ON_STREET_M = 35.0
     /** Driving along the zone, not across it. */
     const val ALONG_DEG = 50.0
     /** Joined with less than this left: nothing useful to say any more. */

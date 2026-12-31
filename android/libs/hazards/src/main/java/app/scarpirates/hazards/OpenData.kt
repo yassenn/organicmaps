@@ -111,7 +111,7 @@ interface OpenHazardSource {
 
   /**
    * True when the licence lets us store and share the data, so it may be uploaded to our backend.
-   * Key-based commercial providers are false: their data stays on the phone.
+   * Key-based commercial providers and the Catalan list are false: their data stays on the phone.
    */
   val redistributable: Boolean
 
@@ -398,7 +398,7 @@ class OverpassSource(
 class SctRadarSource(private val http: OpenHttp) : OpenHazardSource {
   override val id = "sct"
   override val licence = "LOUI-Catalunya"
-  override val redistributable = true
+  override val redistributable = false // its licence allows reuse, not sublicensing: the points stay on the phone
   private var cached: List<OpenPoint>? = null
 
   override fun covers(tile: GeoBox) = tile.intersects(CATALONIA)

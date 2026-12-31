@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 class SpanishDoubleWarningsTest {
   private val context get() = RuntimeEnvironment.getApplication()
   private var clock = 1_798_300_000_000L
-  private val rows by lazy { File("../../app/src/main/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!.rows }
+  private val rows by lazy { File("../../app/src/radarsOwn/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!.rows }
 
   /** A drive along [road] through the ends of its stretches: (stretch, 0 = first end of its line, 1 = last). */
   private class Place(val road: String, val stretches: List<Int>, val way: List<Pair<Int, Int>>)

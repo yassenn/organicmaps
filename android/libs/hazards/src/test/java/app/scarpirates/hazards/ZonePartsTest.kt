@@ -26,7 +26,7 @@ class ZonePartsTest {
   private fun at(northKm: Double, eastKm: Double = 0.0) =
     listOf(40.0 + northKm / 111.132, -3.0 + eastKm / (111.32 * Math.cos(Math.toRadians(40.0))))
 
-  private val packRows by lazy { File("../../app/src/main/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!.rows }
+  private val packRows by lazy { File("../../app/src/radarsOwn/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!.rows }
 
   @Before
   fun freshEngine() = HazardAlertService.applyDistanceFactor(1f)

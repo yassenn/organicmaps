@@ -120,7 +120,7 @@ class WatchedZoneTest {
   fun realN340ZoneBesideTheAp7() {
     // INVIVE zone 355 (N-340, Castellón), from the shipped trip pack; its ends lie within 20 m
     // of the AP-7 route on the Barcelona -> Rabat trip.
-    val pack = File("../../app/src/main/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!
+    val pack = File("../../app/src/radarsOwn/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!
     val real = pack.rows.single { it.id == "dgt-invive-guid_tramo_invive_355-mid" }
     assertTrue(WatchedZone.isZone(real))
     val (a, b) = WatchedZone.ends(real)!!

@@ -288,7 +288,7 @@ class CameraCardTest {
 
   @Test
   fun everyCameraOfThePacksHasAKnownSource() {
-    val packs = listOf("main/assets/hazards/trip-es-ma", "main/assets/hazards/spain", "debug/assets/hazards/spain")
+    val packs = listOf("radarsOwn/assets/hazards/trip-es-ma", "radarsSellable/assets/hazards/trip-es-ma", "main/assets/hazards/spain", "debug/assets/hazards/spain")
     for (pack in packs) {
       val lines = GZIPInputStream(File("../../app/src/$pack.hazards").inputStream()).bufferedReader().readLines()
       val ids = lines.drop(1).filter { it.startsWith("{") }.map(::JSONObject)

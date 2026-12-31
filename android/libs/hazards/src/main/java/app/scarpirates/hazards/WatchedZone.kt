@@ -42,6 +42,12 @@ object WatchedZone {
   fun isRadarStretch(h: Hazard): Boolean =
     h.type == HazardType.POSSIBLE_RADAR || isMotorwaySection(h)
 
+  /**
+   * A street inside a town that the official Moroccan list names (its annex 1). Other streets run close beside it
+   * and it mostly has no number to tell it by: without a route only a driver on it, going along it, hears of it.
+   */
+  internal fun isTownStreet(h: Hazard): Boolean = h.type == HazardType.POSSIBLE_RADAR && h.id.startsWith("ma-bo7052-street-")
+
   /** One of the official Moroccan list's sections "on the motorway axes" (its annex 2, part 2). */
   private fun isMotorwaySection(h: Hazard): Boolean =
     h.type == HazardType.DANGER_ZONE && h.id.startsWith("ma-bo") && isZone(h)

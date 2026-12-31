@@ -275,6 +275,7 @@ class OpenDataTest {
   fun sctOnlyAsksForCataloniaAndOnce() {
     val http = FakeHttp(sctText)
     val src = SctRadarSource(http)
+    assertFalse("no sublicensing: stays on the phone", src.redistributable)
     assertFalse(src.covers(tile))
     val cat = GeoBox(41.0, 1.5, 42.0, 2.5)
     assertTrue(src.covers(cat))

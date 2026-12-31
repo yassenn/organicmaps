@@ -203,7 +203,7 @@ class ZoneRoadEvidenceTest {
   // ---- N1: every way a road number is written ----
 
   private fun packRows(): List<Hazard> =
-    java.io.File("../../app/src/main/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!.rows
+    java.io.File("../../app/src/radarsOwn/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!.rows
 
   @Test
   fun spanishRoadNumbersAreReadInEverySpelling() {

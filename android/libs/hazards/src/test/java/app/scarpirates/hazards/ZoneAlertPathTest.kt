@@ -146,7 +146,7 @@ class ZoneAlertPathTest {
 
   @Test
   fun everySpanishZoneOfThePackIsFoundFromBothEnds() {
-    val pack = java.io.File("../../app/src/main/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!
+    val pack = java.io.File("../../app/src/radarsOwn/assets/hazards/trip-es-ma.hazards").inputStream().use { TripPack.read(it) }!!
     val store = HazardStore(context)
     try {
       TripPack.apply(store, pack.rows)

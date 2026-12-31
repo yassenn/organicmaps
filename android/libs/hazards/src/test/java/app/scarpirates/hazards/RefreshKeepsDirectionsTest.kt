@@ -18,7 +18,7 @@ import java.io.File
 class RefreshKeepsDirectionsTest {
   private val context get() = RuntimeEnvironment.getApplication()
   private val now = "2026-12-30T00:00:00Z"
-  private val assets = File("../../app/src/main/assets/hazards")
+  private val assets = File("../../app/src/radarsOwn/assets/hazards")
   private lateinit var store: HazardStore
 
   @Before
