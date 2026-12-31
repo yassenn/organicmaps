@@ -70,18 +70,21 @@ public:
   void ChangeModelView(m2::PointD const &, int, df::TAnimationCreator const &) override {}
   void ChangeModelView(double, df::TAnimationCreator const &) override {}
   void ChangeModelView(m2::RectD const &, df::TAnimationCreator const &) override {}
-  void ChangeModelView(m2::PointD const &, double, m2::PointD const &, int zoomLevel, df::Animation::TAction const &,
-                       df::TAnimationCreator const &) override
+  void ChangeModelView(m2::PointD const &, double azimuth, m2::PointD const &, int zoomLevel,
+                       df::Animation::TAction const &, df::TAnimationCreator const &) override
   {
+    m_azimuth = azimuth;
     m_zoomLevel = zoomLevel;
   }
-  void ChangeModelView(double autoScale, m2::PointD const &, double, m2::PointD const &,
+  void ChangeModelView(double autoScale, m2::PointD const &, double azimuth, m2::PointD const &,
                        df::TAnimationCreator const &) override
   {
+    m_azimuth = azimuth;
     m_autoScale = autoScale;
   }
 
   double m_autoScale = 0.0;
+  double m_azimuth = 0.0;
   int m_zoomLevel = 0;
 };
 
@@ -212,6 +215,42 @@ UNIT_CLASS_TEST(VisualParamsFixture, AutoTilt_ByMode)
     TEST(controller.GetAutoTilt() == AutoTilt::Flat, ());
   }
 }
+
+// Standing beside the road before the start: the route then puts the marker on the road, which may be less than
+// kStandingRadiusM away, and turns it along the road.
+UNIT_CLASS_TEST(VisualParamsFixture, StandingMarkerTurnsAlongTheRouteAtItsStart)
+{
+  auto const screen = MakeScreen(1.0e-5, df::AutoTilt::Flat);
+  auto const makeFix = [](double timestamp, double bearing, double offsetM)
+  {
+    auto fix = MakeFix(timestamp, 0.0 /* speedKmPH */);
+    fix.m_latitude += offsetM / 111000.0;
+    fix.m_bearing = bearing;
+    return fix;
+  };
+  ViewListener listener;
+  df::MyPositionController controller(
+      {location::FollowAndRotate, 0.0 /* timeInBackground */, {}, false /* isRoutingActive */, true, {}}, nullptr);
+  controller.SetListener(make_ref(&listener));
+  controller.OnUpdateScreen(screen);
+  double time = 1.0;
+  for (; time < 10.0; time += 1.0)
+    controller.OnLocationUpdate(makeFix(time, 20.0, 0.0), true /* isNavigable */, screen);
+  location::CompassInfo compass;
+  compass.m_bearing = math::DegToRad(20.0);
+  controller.OnCompassUpdate(compass, screen);
+
+  controller.ActivateRouting(17 /* zoomLevel */, true /* enableAutoZoom */, true /* isArrowGlued */);
+  controller.OnLocationUpdate(makeFix(time, 340.0, 1.5), true /* isNavigable */, screen);
+  controller.FollowPosition();
+  TEST_ALMOST_EQUAL_ABS(listener.m_azimuth, math::DegToRad(340.0), 1e-9, ());
+
+  // Then it is held: another direction of the road beside it does not turn it.
+  controller.OnLocationUpdate(makeFix(time + 1.0, 70.0, 2.5), true /* isNavigable */, screen);
+  controller.FollowPosition();
+  TEST_ALMOST_EQUAL_ABS(listener.m_azimuth, math::DegToRad(340.0), 1e-9, ());
+}
+
 UNIT_CLASS_TEST(VisualParamsFixture, RoadGrade_TurnsTheMarkerSmoothly)
 {
   // 6% is 3.4 degrees, shown 2.5 times larger, and up is up.
